@@ -28,6 +28,7 @@ Status: accepted 2026-11-16 (user decision); amends the profile of [ADR 0001](00
   - The manifest maps each shadowing path to the git blob hash of the kit file it was checked against, plus the kit commit when that file was committed there. The base never goes into the override itself, because models read style files, and frontmatter would leak into prompts.
   - `profile.mjs pin <path>` records the current kit file as the base, after the user has compared the two by hand.
   - `profile.mjs doctor` lists each override whose kit file changed since its base, with the kit commits that touched it when the plugin is a git checkout. Otherwise it compares blob hashes and says only that the file changed. A stale or unpinned override warns and never fails, so setup does not nag on every run.
+  - The manifest syncs with the profile, so a machine whose plugin does not hold the base commit says to update the plugin, and neither `pin` nor `rebase` moves the shared base back there.
   - `profile.mjs rebase <path>` applies the kit's commits since the base one at a time with `git merge-file`, and moves the base forward after each one. A conflict stops it, writes the merged file with markers into the override, and offers four resolutions:
     - keep-old: restore the override as it was before the rebase and pin;
     - use-upstream: take the kit file and pin;
@@ -39,7 +40,7 @@ Status: accepted 2026-11-16 (user decision); amends the profile of [ADR 0001](00
 
 ## Consequences
 - The live profile keeps its `.md` map until the user migrates it after this release; releases before this one read only `.md`.
-- The generated schema marks `paths`, `repos`, `language` and `language.pr_review` required, the fields `doctor` already required, so an editor and `doctor` agree.
+- The generated schema marks `paths`, `repos`, `language` and `language.pr_review` required, the fields `doctor` already required. An empty `paths` or `repos` list still passes the editor and fails `doctor`.
 - Overrides made before this release have no base. `doctor` names each one until it is pinned.
 
 ## Prior art
@@ -63,7 +64,8 @@ Status: accepted 2026-11-16 (user decision); amends the profile of [ADR 0001](00
 - obra/superpowers (MIT, studied 2026-11-16, via github)
   - card: superpowers
   - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/docs/superpowers/specs/2026-05-05-platform-neutral-config-refs-design.md#L7 "The plugin runs on multiple harnesses, and each one reads its own instruction file."
-  - Lesson: superpowers dropped its `~/.config/superpowers` clone for each harness's own instruction files, because it holds no per-project data.
+  - ~/Documents/workspace/plans/reports/research-261116-1710-where-kit-user-config-lives.md:40 "In v2.0.1 (2025-10-12) the plugin cloned skills into `~/.config/superpowers/skills/`."
+  - Lesson: superpowers dropped its `~/.config/superpowers` clone and reads preferences from each harness's own instruction files.
   - Not taken: the kit's maps span repositories and name clients, which no native location holds or syncs.
 - mattpocock/skills (MIT, studied 2026-11-16, via github)
   - card: mattpocock-skills
