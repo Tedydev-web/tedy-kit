@@ -44,8 +44,8 @@ A JSON array, one object per work package:
 - `id` targets an existing work package the sidecar does not know yet, such as one the PM created by hand; `apply` adds its slug to the sidecar only after that update succeeds. Nothing else writes the sidecar, so it is never edited by hand or by a script outside `apply`.
 - `parent`, `relates` and `blocks` take ids, or slugs of drafts earlier in the same file.
 - `fields` sets custom fields by their OpenProject name; option fields take the option name, or a list for a multi-select. A type can require custom fields, for example a Bug needing `"fields": {"Environment": "Dev", "Module": "<module>", "Expected Result": "…"}`; `preview` reports `Environment can't be blank` when one is missing, so add the fields it names instead of writing to the API another way.
-- `estimate` is in hours: the agent's own estimate halved. `startDate` and `dueDate` follow the assignee's queue at 8 hours a day; ask only for the start date of a new story.
-- `status` is applied in its own PATCH after the main write. The API token moves a story only up to Ready for QA and a task to Merged, Code Review or Closed.
+- `estimate` is in hours; `startDate` and `dueDate` follow the assignee's queue. How to estimate and schedule comes from the map's `tracker.rules`.
+- `status` is applied in its own PATCH after the main write; which statuses the API token may set depends on the instance's workflow; the map's `tracker.rules` name the limit.
 
 ## Commands
 

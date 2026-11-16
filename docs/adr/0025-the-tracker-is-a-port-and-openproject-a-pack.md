@@ -37,6 +37,7 @@ Status: accepted 2026-11-16 (user decision); amends the tracker parts of [ADR 00
 - **Not now:**
   - A second real adapter, which waits for a mapped project that needs it.
   - Writes through MCP.
+- **Amended 2026-11-16 (user decision): a project's process lives in its map's `tracker.rules`.** The shared skills and the OpenProject reference no longer carry one project's branch names, task split, estimate factor or token status limits; `/tedy:dev` and `/tedy:pm` read `tracker.rules` and `truth_overrides` and fall back to generic defaults (`fix/<slug>`, `feat/<slug>`). A test fails when a shared skill, reference, agent or tracker reference names such a rule again.
 
 ## Prior art
 
