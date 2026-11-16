@@ -7,6 +7,7 @@ import { ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from ".
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
 import { batchSummary, itemCommand, parseArgs, readBatch, shownSummary, SHOWS_REFUSAL } from "../lib/publish-batch.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
+import { pushedSettingsLeak } from "../lib/pushed-claude-settings.mjs";
 import { shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import { check as checkQuoted } from "./publish-quote-gate.mjs";
@@ -464,6 +465,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       continue;
     }
     if (action.kind === "push") {
+      const leak = pushedSettingsLeak(action.args, action.dir);
+      if (leak) return { allow: false, reason: leak };
       const risk = pushRisk(action.args, action.dir, gates.pushExempt);
       if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
       continue;

@@ -19,5 +19,7 @@ Status: accepted (2026-10-07 to 2026-10-08, recorded 2026-10-17)
 ## Enforcement
 git-gate asks on merge, ready and integration-branch pushes and on a dirty tree; the no-comments gate reports after a push. The rules keep only the instruction and the reason.
 
+Amended 2026-11-16 (user decision): git-gate also refuses, without asking, a push whose commits the target remote lacks add or change a `.claude/settings.local.json` at any depth, or add a secret-looking value to a `.claude/settings*.json`. The reason names the file and the rule, never the value. The post-push report stays as it was; this check runs before the push, because once a file is on a remote it is public. Source: a Hacker News thread on 1,122 public repositories whose committed `settings.local.json` "Don't ask again" allow rules exposed credentials (https://news.ycombinator.com/item?id=50408126).
+
 ## What it avoids
 Withdrawn PRs, a broken `dev`, threads closed before the fix was verified, and unanswered questions.

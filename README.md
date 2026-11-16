@@ -53,6 +53,7 @@ The gates keep an honest but careless agent from publishing, merging, rewriting 
 |---|---|---|
 | Integration-branch push | always on | Asks before a push to `main`, `master`, `dev`, `develop`, `production` or `staging`, unless the repository is in `gates.pushExempt` |
 | History rewrite | always on | Asks before a force push, a deleting refspec or `--mirror` |
+| Claude settings in a push | always on | Refuses, without asking the user, a push whose commits (those the target remote lacks) add or change a `.claude/settings.local.json` at any depth, or add a secret-looking value to a `.claude/settings*.json`; the reason names the file, never the value |
 | PR merge and ready | always on | Asks before `gh pr merge`, `gh pr ready` and the equivalent `gh api` calls, in any form the gate can read |
 | Work package in the PR body | always on in a project whose map has a `tracker` | Refuses `gh pr create`, and a `gh pr edit` body change, whose body carries neither the tracker's reference nor its no-item first line (OpenProject: `OP#<id>`, `OP#none: <reason>`; the user chose no work package) |
 | Unchecked publish | always on | Asks before a `node <script>` publish that no `permissions.ask` rule covers, or whose draft the gate could not read |
