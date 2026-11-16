@@ -14,7 +14,6 @@ test("every language pack has exactly the keys of the English pack", () => {
 
 test("the Vietnamese pack keeps the labels the menus use today", () => {
   const vi = labels("vi");
-  assert.equal(vi["merge.yes"], "Merge và cập nhật task (Recommended)");
   assert.equal(vi["next.header"], "Bước tiếp");
   assert.equal(vi["next.stop"], "Dừng ở đây");
   assert.equal(vi["readiness.missing"], "thiếu nặng");
@@ -42,7 +41,7 @@ test("the command prints the table for the profile's chat language, or the one a
   const vi = spawnSync("node", [SCRIPT], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" } }) } });
   assert.equal(vi.status, 0);
   assert.match(vi.stdout, /^language: vi$/m);
-  assert.match(vi.stdout, /^\| `merge\.header` \| Merge \|$/m);
+  assert.match(vi.stdout, /^\| `next\.header` \| Bước tiếp \|$/m);
   const en = spawnSync("node", [SCRIPT, "en"], { encoding: "utf8" });
   assert.match(en.stdout, /^\| `next\.header` \| Next step \|$/m);
 });

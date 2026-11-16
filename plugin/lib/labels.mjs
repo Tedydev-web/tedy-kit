@@ -6,9 +6,6 @@ export const LABELS = {
   en: {
     "next.header": "Next step",
     "next.stop": "Stop here",
-    "merge.header": "Merge",
-    "merge.yes": "Merge and update the tasks (Recommended)",
-    "merge.no": "Keep it open",
     "run.header": "Run PR code",
     "run.lint": "Typecheck and lint only",
     "run.all": "Typecheck, lint and tests",
@@ -68,9 +65,6 @@ export const LABELS = {
   vi: {
     "next.header": "Bước tiếp",
     "next.stop": "Dừng ở đây",
-    "merge.header": "Merge",
-    "merge.yes": "Merge và cập nhật task (Recommended)",
-    "merge.no": "Để mở",
     "run.header": "Chạy code PR",
     "run.lint": "Chỉ typecheck và lint",
     "run.all": "Typecheck, lint và test",

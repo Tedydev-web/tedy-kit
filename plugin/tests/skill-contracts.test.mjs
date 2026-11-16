@@ -68,7 +68,11 @@ test("every kit write a skill runs is approved at its own permission prompt afte
   assert.match(flow, /show its preview line as the item \(`<plugin>\/shared\/decision-points\.md`\), then run the same command with `--apply --lock <n>` through `publish-batch\.mjs`; its permission prompt is the approval/);
   const merge = read("skills/review-pr/references/status-after-merge.md");
   assert.doesNotMatch(merge, /approved those lines/);
-  assert.match(merge, /`merge\.yes` approves the merge alone/);
+  assert.doesNotMatch(merge, /AskUserQuestion`?, header|merge\.yes|asks once more/);
+  assert.match(merge, /as a command of its own: one PR per command, with no `cd`, loop or other command in it/);
+  assert.match(merge, /that prompt \(git-gate's ask\) is the one approval/);
+  assert.match(merge, /as one `publish-batch\.mjs` run[\s\S]*?never `set --apply` on its own/);
+  assert.match(merge, /nothing is reported as merged or moved before its command has run/);
   const menu = /`(?:approve|post)\.[a-zA-Z]+`/;
   for (const path of ["shared/decision-points.md", "shared/status-flow.md", "skills/dev/references/rebut.md", "skills/dev/references/pr-body-refresh.md", "skills/review-pr/SKILL.md", "skills/review-pr/references/follow-up.md", "skills/review-pr/references/draft-format.md", "skills/review-pr/references/status-after-merge.md", "skills/pm/SKILL.md", "trackers/openproject/reference.md", "skills/pm/references/comment-channels.md", "skills/pending/SKILL.md"]) assert.doesNotMatch(read(path), menu, path);
 });
@@ -78,7 +82,7 @@ test("every role that moves a work package's status follows one status procedure
   for (const phrase of ["op-status.mjs plan", "--started", "--merging", "without `--apply`", "--apply --lock"]) assert.ok(procedure.includes(phrase), phrase);
   assert.equal(read("skills/dev/SKILL.md").match(/shared\/status-flow\.md/g)?.length, 2);
   const merge = read("skills/review-pr/references/status-after-merge.md");
-  for (const phrase of ["`merge.header`", "`merge.yes`", "`merge.no`", "--merging <n>", "gh pr merge <n>", "status-flow.md"]) assert.ok(merge.includes(phrase), phrase);
+  for (const phrase of ["--merging <n>", "gh pr merge <n>", "status-flow.md"]) assert.ok(merge.includes(phrase), phrase);
   assert.match(read("skills/review-pr/SKILL.md"), /^4\. Merge only on the user's yes \(`references\/status-after-merge\.md`\), never close a PR;/m);
   assert.ok(script("op-status"));
 });

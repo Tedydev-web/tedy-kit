@@ -1,6 +1,6 @@
 # 0022: One approval per publish, at the command prompt
 
-Status: accepted 2026-11-12 (user decisions); supersedes [ADR 0016](0016-publish-approval-answer-mode.md) and [ADR 0020](0020-answer-tickets-without-annotations-need-the-preview-shown-in-chat.md), and the approval parts of [ADR 0021](0021-the-cockpit-asks-each-jobs-open-cards-on-arrival.md) (the ask-time gate and the `approve.*` menu for publish cards); live check pending (Consequences); amended 2026-11-13: every kit write goes out through `publish-batch.mjs`, one batch per turn, and its command carries a summary line the script and git-gate check (`--shows`), so every client's prompt shows what is published
+Status: accepted 2026-11-12 (user decisions); supersedes [ADR 0016](0016-publish-approval-answer-mode.md) and [ADR 0020](0020-answer-tickets-without-annotations-need-the-preview-shown-in-chat.md), and the approval parts of [ADR 0021](0021-the-cockpit-asks-each-jobs-open-cards-on-arrival.md) (the ask-time gate and the `approve.*` menu for publish cards); live check pending (Consequences); amended 2026-11-13: every kit write goes out through `publish-batch.mjs`, one batch per turn, and its command carries a summary line the script and git-gate check (`--shows`), so every client's prompt shows what is published; amended 2026-11-16 for merges
 
 ## Context
 - Until v0.3.3 a publish was approved in an AskUserQuestion menu (`post.asIs`, `approve.all` and their trim, reword, hold and drop options). In `gates.publishApproval: "ask"` the kit's `permissions.ask` rule then prompted a second time; in `"answer"` (ADR 0016) a PostToolUse hook minted a one-use ticket from the approving answer, each kit writer spent it, and ADR 0020 and ADR 0021 added the rules that the chat must show the preview and a PreToolUse gate that checks it when the question is asked.
@@ -26,6 +26,7 @@ Status: accepted 2026-11-12 (user decisions); supersedes [ADR 0016](0016-publish
 - **The prompt shows the target.** Every `github-write.mjs` `post`, `edit`, `reply` and `pr-body` that writes must name `--repo <owner/repo>`, and refuses without it; a `--dry-run` does not need it.
 - **Small fixes.** `github-write.mjs post` prints each posted comment's line (the drafted line when the API reply has none); `job.mjs start` outside every mapped folder names the mapped roots.
 - **Standard v5.** `verbatim-preview` now asks for the verbatim quote in the reply before the publish command, and `answer-mode-target` is retired with answer mode.
+- **Amended 2026-11-16 (user decision): a merge is one approval too.** `/tedy:review-pr`'s merge step no longer asks an `AskUserQuestion` before `gh pr merge`; the reply shows the PR, base, method and status preview lines, the merge runs as a command of its own, one PR per command, and git-gate's ask is the one approval. The status moves after it go out as one `publish-batch.mjs` run, and nothing is reported as merged or moved before its command ran. A tonpass review on 2026-11-16 asked three times for two merges and reported them done before the command ran.
 
 ## Prior art
 
