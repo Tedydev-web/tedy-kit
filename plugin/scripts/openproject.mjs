@@ -1,2 +1,2 @@
-import { run } from "../lib/openproject.mjs";
+import { run } from "../trackers/openproject/cli.mjs";
 run();

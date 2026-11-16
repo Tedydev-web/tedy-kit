@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { stamp } from "./pending.mjs";
 import { itemCommand } from "./publish-batch.mjs";
 import { STATE_DIR } from "./hook-io.mjs";
-import { loadConfig } from "./openproject-client.mjs";
+import { loadConfig } from "../trackers/openproject/client.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
 import { gatherFacts, listPullRequests } from "./op-status.mjs";

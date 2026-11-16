@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addSlugs, buildPayload, forgetSlugs, isoDuration, matchName, mergeDescription, mergePayload, planWrites, recordLastApply, setPayload } from "../lib/openproject-client.mjs";
+import { addSlugs, buildPayload, forgetSlugs, isoDuration, matchName, mergeDescription, mergePayload, planWrites, recordLastApply, setPayload } from "../trackers/openproject/client.mjs";
 
 test("estimates become ISO 8601 durations", () => {
   assert.equal(isoDuration(2), "PT2H");

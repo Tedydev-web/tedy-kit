@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { mappedProfile, tempDir } from "./temp-dir-for-tests.mjs";
 
 const run = promisify(execFile);
-const SCRIPT = new URL("../lib/openproject.mjs", import.meta.url).pathname;
+const SCRIPT = new URL("../trackers/openproject/cli.mjs", import.meta.url).pathname;
 const DESCRIPTION = "## Goal\nShow the pop-up when a 4th vault is started on Free.\n\n## Checklist\n- [ ] Show the pop-up.\n\n## AC\n- [ ] On Free, a 4th vault cannot be started.";
 
 function fakeOpenProject(workPackages) {

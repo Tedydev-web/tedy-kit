@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { loadConfig } from "./openproject-client.mjs";
+import { loadConfig } from "../trackers/openproject/client.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { mapRepos } from "./source-pin-git.mjs";
 import { flowOf, linkedIds, planStatus } from "./status-flow.mjs";

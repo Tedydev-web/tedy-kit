@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bareWorkPackageRefs, foreignWorkPackageRefs } from "../lib/work-package-refs.mjs";
+import { bareWorkPackageRefs, foreignWorkPackageRefs } from "../trackers/openproject/refs.mjs";
 import { fakeOpenProject, world } from "./fake-services-for-tests.mjs";
 
 const DESCRIPTION = "## Goal\nShow the PRD message when a category name exists.\n\n## Checklist\n- [ ] Show the message.\n\n## AC\n- [ ] A taken name shows the message.";

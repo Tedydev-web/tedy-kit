@@ -7,7 +7,7 @@ import { trackerCheck } from "../lib/project-map.mjs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("every command the OpenProject adapter accepts has a section in the tracker contract", () => {
-  const usage = read("../lib/openproject.mjs").match(/usage: openproject\.mjs ([^"]+)"/)[1];
+  const usage = read("../trackers/openproject/cli.mjs").match(/usage: openproject\.mjs ([^"]+)"/)[1];
   const commands = [...new Set(usage.split(" | ").map((part) => part.split(" ")[0]))];
   assert.deepEqual(commands, ["get", "list", "preview", "apply", "set", "comment", "comment-edit", "relation", "relation-delete", "pr-body", "rollback"]);
   const contract = read("../shared/tracker-contract.md");

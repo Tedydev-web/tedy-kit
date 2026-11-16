@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const GUARD = "if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)";
-const entries = ["../gates/", "../lib/"].flatMap((dir) => {
+const entries = ["../gates/", "../lib/", "../trackers/openproject/"].flatMap((dir) => {
   const url = new URL(dir, import.meta.url);
   return readdirSync(url).filter((file) => file.endsWith(".mjs")).map((file) => new URL(file, url)).filter((file) => readFileSync(file, "utf8").includes(GUARD));
 });

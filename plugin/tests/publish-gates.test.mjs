@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { evaluate } from "../gates/git-gate.mjs";
 import { prBodyRefusal } from "../lib/github-write.mjs";
-import { prBodyFrom, sameComment } from "../lib/openproject.mjs";
+import { prBodyFrom, sameComment } from "../trackers/openproject/cli.mjs";
 import { check, publishes, reasonFor, unshown } from "../gates/publish-quote-gate.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 import { ALL_GATES_ON } from "../lib/hook-io.mjs";
@@ -193,7 +193,7 @@ test("pr-body writes only to the user's PR: a draft takes any OP-linked body, a 
 });
 
 test("openproject pr-body records what it generated, so a hand-edited body is told apart", async () => {
-  const { generatedPrBodyOp, recordPrBody } = await import("../lib/openproject.mjs");
+  const { generatedPrBodyOp, recordPrBody } = await import("../trackers/openproject/cli.mjs");
   const body = prBodyFrom({ id: 21453, updatedAt: "2026-10-22T07:00:00Z", subject: "Record test", description: { raw: "goal" } });
   assert.equal(generatedPrBodyOp(body), null);
   recordPrBody(body);

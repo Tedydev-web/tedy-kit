@@ -6,11 +6,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { pairRelation, says } from "../lib/openproject-relation.mjs";
+import { pairRelation, says } from "../trackers/openproject/relation.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const run = promisify(execFile);
-const SCRIPT = new URL("../lib/openproject.mjs", import.meta.url).pathname;
+const SCRIPT = new URL("../trackers/openproject/cli.mjs", import.meta.url).pathname;
 const wpHref = (id) => `/api/v3/work_packages/${id}`;
 const idOf = (href) => Number(href.split("/").pop());
 const rel = (id, from, type, to, reverseType = type) => ({ id, type, reverseType, _links: { from: { href: wpHref(from) }, to: { href: wpHref(to) } } });

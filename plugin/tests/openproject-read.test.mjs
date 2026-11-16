@@ -6,12 +6,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { foreignActivity, setPayload, workPackageFilters, workPackageLine } from "../lib/openproject-client.mjs";
-import { getPaths } from "../lib/openproject.mjs";
+import { foreignActivity, setPayload, workPackageFilters, workPackageLine } from "../trackers/openproject/client.mjs";
+import { getPaths } from "../trackers/openproject/cli.mjs";
 import { mappedProfile, tempDir } from "./temp-dir-for-tests.mjs";
 
 const run = promisify(execFile);
-const SCRIPT = new URL("../lib/openproject.mjs", import.meta.url).pathname;
+const SCRIPT = new URL("../trackers/openproject/cli.mjs", import.meta.url).pathname;
 const REFS = {
   statuses: [{ name: "In progress", _links: { self: { href: "/api/v3/statuses/7" } } }],
   types: { task: "/api/v3/types/1", bug: "/api/v3/types/7" },

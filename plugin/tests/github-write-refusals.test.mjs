@@ -158,7 +158,7 @@ test("--dry-run is refused on a verb that does not support it, and a valued --dr
 });
 
 test("pr-body refreshes a ready PR only with the recorded pr-body output for the same work package", async () => {
-  const { prBodyFrom, recordPrBody } = await import("../lib/openproject.mjs");
+  const { prBodyFrom, recordPrBody } = await import("../trackers/openproject/cli.mjs");
   const dir = tempDir("tedy-ghcwd-");
   const body = prBodyFrom({ id: 21453, updatedAt: "2026-10-22T07:00:00Z", subject: "Ready refresh", description: { raw: "- [ ] goal" } });
   writeFileSync(join(dir, "b.md"), body);

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { requestJson } from "./api-request.mjs";
+import { requestJson } from "../../lib/api-request.mjs";
 
 const RESERVED = /^_/;
 const CHECK_LINE = /^\s*[-*]\s*\[[ xX]\]\s*(.+?)\s*$/;

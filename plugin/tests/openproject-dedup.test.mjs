@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closestWorkPackage, HIGH_SIMILARITY, subjectSimilarity, subjectTokens } from "../lib/openproject-dedup.mjs";
+import { closestWorkPackage, HIGH_SIMILARITY, subjectSimilarity, subjectTokens } from "../trackers/openproject/dedup.mjs";
 
 test("subject tokens drop component tags, punctuation and filler words", () => {
   assert.deepEqual(subjectTokens("[FE] Vault limit pop-up on the Free plan"), ["vault", "limit", "pop", "up", "free", "plan"]);

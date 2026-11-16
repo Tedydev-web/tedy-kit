@@ -38,6 +38,8 @@ const run = (dir, name, args, input = "") => {
   return { status, stdout: frames(stdout), stderr: frames(stderr) };
 };
 const home_ = (name) => (GATES.includes(name) || name === "publish-quote-gate" ? "gates" : "lib");
+const MODULE_AT = { openproject: ["trackers/openproject", "cli"] };
+const module_ = (name) => MODULE_AT[name] ?? [home_(name), name];
 
 test("every shim in scripts/ names a module that exists, and every guarded module has a shim", () => {
   const shims = readdirSync(join(PLUGIN, "scripts")).map((file) => file.replace(/\.mjs$/, "")).sort();
@@ -53,18 +55,18 @@ test("each hooked gate shim prints the same non-empty decision as the gate on un
 });
 
 test("each hook shim matches its module on an empty event", () => {
-  for (const hook of HOOKS) assert.deepEqual(run("scripts", hook, [], "{}"), run(home_(hook), hook, [], "{}"), hook);
+  for (const hook of HOOKS) assert.deepEqual(run("scripts", hook, [], "{}"), run(...module_(hook), [], "{}"), hook);
 });
 
 test("each command-line shim matches its module on failure, and on success where a local call succeeds", () => {
   for (const cli of CLIS) {
     const failing = run("scripts", cli, ["zz-unknown-command"]);
     if (!NO_FAILURE_PATH.includes(cli)) assert.notEqual(failing.status, 0, cli);
-    assert.deepEqual(failing, run(home_(cli), cli, ["zz-unknown-command"]), cli);
+    assert.deepEqual(failing, run(...module_(cli), ["zz-unknown-command"]), cli);
     if (!PASSING[cli]) continue;
     const passing = run("scripts", cli, PASSING[cli]);
     assert.equal(passing.status, 0, `${cli}: ${passing.stderr}`);
-    assert.deepEqual(passing, run(home_(cli), cli, PASSING[cli]), cli);
+    assert.deepEqual(passing, run(...module_(cli), PASSING[cli]), cli);
   }
 });
 

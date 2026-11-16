@@ -6,7 +6,7 @@ import { GITHUB_WRITE_DRY_RUN_VERBS, githubWriteDryRun, parseFlags } from "./cli
 import { lintComment, lintDraft, mapLanguage, parseDraft, readDiff, snapshotPath, SPEC_HEADER } from "./draft-lint.mjs";
 import { fetchTab, indexTab, quoteInText, UC_ID } from "./prd-section.mjs";
 import { logGate, logRefusal, refusedLine } from "./hook-io.mjs";
-import { generatedPrBodyOp } from "./openproject.mjs";
+import { generatedPrBodyOp } from "../trackers/openproject/cli.mjs";
 import { prdFiles, resolveMap } from "./project-map.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { pinnedSources, recheckPinned } from "./source-pins.mjs";
