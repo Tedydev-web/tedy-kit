@@ -4,14 +4,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 16 entries
+- agent-skills: 18 entries
 - ai-models: 3 entries
 - cost: 18 entries
 - evals: 12 entries
 - governance: 12 entries
 - guardrails: 13 entries
-- platform: 8 entries
-- product-pm: 3 entries
+- platform: 10 entries
+- product-pm: 7 entries
 - qa: 2 entries
 - release: 7 entries
 - research: 1 entry
@@ -52,6 +52,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Gate-integrity reading of every test, CI and lint-config hunk with one question, human decides
   - Generated skills from templates and shared resolvers
   - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted
+- [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while some projects add a tracker
+  - Capability (a tracker pack) and process (how a project uses it) are separate layers
 - [gotalab/skillport](skillport.md): you install, index and validate skills against a written front-matter standard
   - Every rule of the written frontmatter standard is a checker branch with a field, a message and a severity (S12, S23)
   - One budget, two checkers, two severities (S22, S4)
@@ -100,6 +102,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Rules reach subagents only through the dispatch prompt (#237)
   - Description trap
   - Prefer a gate over prose (#384)
+- [openai/symphony](openai-symphony.md): an agent workflow reads and moves work items in a tracker the project chooses
+  - Keep the port to what the core calls, and let each adapter own its writes; do not force every tracker into one CRUD surface
+  - A fake adapter in tests is the proof that a new tracker fits
 - [Q00/ouroboros](ouroboros.md): you run a spec-first agent workflow whose CI gates each name the rule they enforce
   - A grandfather list is checked against the base branch's copy, so an entry can be removed or its budget lowered but never added or raised, and the gate fails when it cannot read the base copy (S2, S25)
   - A defect class found at one call site is grepped across the tree, fixed everywhere, then locked by a CI guard whose test helpers import the guard's own logic (S17, S4)
@@ -634,6 +639,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
   - Subagent and SDK switches pass unexamined, so a model pinned on a spawned agent is outside this guard (Q4, Q20)
+- [git-bug/git-bug](git-bug.md): you bridge one local model of work items to several external trackers
+  - A missing capability is the absence of a member plus one named refusal at the call site, not a separate manifest
 - [JuliusBrussee/caveman](caveman.md): one tool supports many coding agents and must record which host surfaces it uses on each
   - Each surface choice is stored with the version it was verified on and a `verified_by` naming what was observed, and a re-check re-runs that observation instead of moving the version (S27)
   - A verification claim older than a fixed budget fails closed, so a choice cannot stay valid by silence (S27)
@@ -655,6 +662,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generated bundles are scanned for a planted sentinel secret, so a literal secret value can never reach a build (S14)
   - A moved file keeps a pointer shim
   - Plan, review and receipt per ticket is a docs convention, not a check (S21, S20)
+- [renovatebot/renovate](renovatebot-renovate.md): you put several hosts or trackers behind one interface and let some of them lack an operation
+  - One interface per kind of host, with optional members for what not every host supports, keeps the core free of host names
 - [retif/claudecode-linter](claudecode-linter.md): you lint plugins, skills, agents and hooks against the current Claude Code contract
   - The surface lists are extracted from the shipped CLI bundle and compared on every PR, so a new tool or hook event fails CI without anyone editing the extractor (S27)
   - A snapshot built from one release but stamped with another is refused, because a wrong release under the right name froze the registry for ten releases with every run green (S27)
@@ -670,6 +679,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 - [cleartax/jira-lint](cleartax-jira-lint.md): you lint PRs for a Jira key and decide which PRs are exempt
   - Exemption by branch pattern or author is a repository-wide rule, so a single PR cannot record why it has no ticket
+- [git-bug/git-bug](git-bug.md): you bridge one local model of work items to several external trackers
+  - A missing capability is the absence of a member plus one named refusal at the call site, not a separate manifest
+- [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while some projects add a tracker
+  - Capability (a tracker pack) and process (how a project uses it) are separate layers
+- [openai/symphony](openai-symphony.md): an agent workflow reads and moves work items in a tracker the project chooses
+  - Keep the port to what the core calls, and let each adapter own its writes; do not force every tracker into one CRUD surface
+  - A fake adapter in tests is the proof that a new tracker fits
+- [renovatebot/renovate](renovatebot-renovate.md): you put several hosts or trackers behind one interface and let some of them lack an operation
+  - One interface per kind of host, with optional members for what not every host supports, keeps the core free of host names
 - [SonarSource/SonarJS](sonarsource-sonarjs.md): you require every PR or commit to name its ticket and need a written form for the change that has none
   - A ticket-less change is written as an explicit word in the place the ticket key goes, so a reader and a check can tell a deliberate choice from a forgotten link
 - [sscarduzio/elasticsearch-readonlyrest-plugin](readonlyrest-pr-conventions.md): a CI check refuses a PR without a ticket key and you design the escape hatch for a change that needs none
