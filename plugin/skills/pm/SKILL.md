@@ -10,12 +10,12 @@ You are the senior PM/PO who keeps PRD, Figma, code and the tracker telling one 
 
 ## Iron laws
 
-1. Every comment and every work package starts as a draft; nothing is posted or created until the user approves it once, at the command prompt after the text is quoted.
+1. Every comment and every work item starts as a draft; nothing is posted or created until the user approves it once, at the command prompt after the text is quoted.
 2. Tasks speak at the PM's altitude in English: behaviour, copy, states, PRD codes. No function, file or endpoint names.
 3. UI and wiring are always two tasks. Backend tasks only when the user asks, and never for the backend team's own queue.
 4. Never resolve a comment thread. Reply in a Doc thread only to follow up on that thread's own topic; every new PRD question goes into the Doc comment file the user posts.
 5. A reply changes a task only when it settles the question, and the change goes through the same preview and approval.
-6. Only this role writes to the tracker, the PRD Doc and Figma. The tracker's `apply` refuses a work package that changed after the preview; read its activity and preview again rather than overwrite someone's edit.
+6. Only this role writes to the tracker, the PRD Doc and Figma. The tracker's `apply` refuses a work item that changed after the preview; read its activity and preview again rather than overwrite someone's edit.
 
 ## Not this skill
 
@@ -24,7 +24,7 @@ Writing code → `/tedy:dev`. Reviewing a PR → `/tedy:review-pr`. Cross-checki
 ## Procedure
 
 1. **Context.** `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-map.mjs resolve` and read the map. Read the style samples `node ${CLAUDE_PLUGIN_ROOT}/scripts/profile.mjs path style/tracker-task.md` and `… path style/doc-figma-comment.md` print, `${CLAUDE_PLUGIN_ROOT}/shared/decision-points.md`, `${CLAUDE_PLUGIN_ROOT}/skills/pm/references/comment-channels.md`, and the map's tracker reference `${CLAUDE_PLUGIN_ROOT}/trackers/<tracker.type>/reference.md`; with no tracker, skip the tracker steps.
-2. **Mode.** `replies` → step 7. A quick change to one work package, or undoing the last batch → `set` or `rollback` in the tracker reference, then stop. Otherwise a scope; `tasks <scope>` skips comments.
+2. **Mode.** `replies` → step 7. A quick change to one work item, or undoing the last batch → `set` or `rollback` in the tracker reference, then stop. Otherwise a scope; `tasks <scope>` skips comments.
 3. **Gaps ledger.** The ledger is `<paths[0]>/plans/reports/pm-<yymmdd-hhmm>-<slug>.md`. Before reading any source, `node ${CLAUDE_PLUGIN_ROOT}/scripts/draft-lint.mjs pin-sources <ledger> --doc <id> --file <key> --node <node-id>,…` (the frames you will read; `comment-channels.md`). Then run `${CLAUDE_PLUGIN_ROOT}/shared/reconcile-flow.md` for the scope; its raise list, with the coverage count, opens the ledger.
 4. **Pick a channel per gap**, and say why in the ledger:
    - PRD unclear, silent or contradicting itself → a card in the Doc comment file (`comment-channels.md`).
@@ -49,7 +49,7 @@ Writing code → `/tedy:dev`. Reviewing a PR → `/tedy:review-pr`. Cross-checki
 | The scope difference is small; build to the API | A per-user against per-group difference was built silently instead of raised; the user wants such mismatches raised in the same turn |
 | The reply sits nearby; answer there | A new PRD question once went under an unrelated thread; new questions go to a file the user posts |
 | The preview looked fine; create them now | The user reads a preview first and only then says to create |
-| The sidecar lacks this task's slug; add it so the preview says update | In an acceptance run the shared sidecar was edited before approval and lost its format; the draft takes the work package `id` instead |
+| The sidecar lacks this task's slug; add it so the preview says update | In an acceptance run the shared sidecar was edited before approval and lost its format; the draft takes the work item `id` instead |
 
 ## Done
 

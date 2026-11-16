@@ -1,6 +1,6 @@
-# Work package status from PRs
+# Work item status from PRs
 
-The map's `tracker.flow` (`<plugin>/shared/project-map-schema.md`) says where each type goes; `op-status.mjs` decides from facts: every PR whose body links the package, only those into the repo's integration branch, and the author's project roles. It moves forward only, a revert is the only way back, and a status outside the flow (On hold, Blocked, Rejected…) is a person's choice it leaves alone.
+The map's `tracker.flow` (`<plugin>/shared/project-map-schema.md`) says where each type goes; `op-status.mjs` decides from facts: every PR whose body links the work item, only those into the repo's integration branch, and the author's project roles. It moves forward only, a revert is the only way back, and a status outside the flow (On hold, Blocked, Rejected…) is a person's choice it leaves alone.
 
 ## Steps
 
@@ -8,9 +8,9 @@ A map without a tracker has nothing to move: `op-status.mjs` says so in one line
 
 1. From the checkout of a map repository: `node <plugin>/scripts/op-status.mjs plan <id>... [--started] [--merging <PR number>]`. `--started` when the work begins and no PR exists yet; `--merging <n>` previews the status as if PR `<n>` of this checkout were merged.
 2. A `skip:` line goes into the reply as one line; never force it.
-3. For each printed `set` command, run it without `--apply` and quote its preview line. A package with several `set` lines (a `merged` list such as `["Fixed (Dev Done)", "Closed"]`, because the tracker allows no shortcut) previews only its first: the later steps fail the form until the one before them is saved.
-4. For each `set` command, show its preview line as the item (`<plugin>/shared/decision-points.md`), then run the same command with `--apply --lock <n>` through `publish-batch.mjs`; its permission prompt is the approval, and no menu answer stands in for it (`<plugin>/shared/decision-points.md`). The later steps of one package go into the same batch, in order, at `--lock <n+1>`, `<n+2>`…, each shown as its `<from> → <status>` line; a lock that moved otherwise refuses that step and the ones after it. A "No" leaves the status as it is.
-5. A package handed back to its author (a tester's bug) shows the new assignee in the same preview line.
+3. For each printed `set` command, run it without `--apply` and quote its preview line. A work item with several `set` lines (a `merged` list such as `["Fixed (Dev Done)", "Closed"]`, because the tracker allows no shortcut) previews only its first: the later steps fail the form until the one before them is saved.
+4. For each `set` command, show its preview line as the item (`<plugin>/shared/decision-points.md`), then run the same command with `--apply --lock <n>` through `publish-batch.mjs`; its permission prompt is the approval, and no menu answer stands in for it (`<plugin>/shared/decision-points.md`). The later steps of one work item go into the same batch, in order, at `--lock <n+1>`, `<n+2>`…, each shown as its `<from> → <status>` line; a lock that moved otherwise refuses that step and the ones after it. A "No" leaves the status as it is.
+5. A work item handed back to its author (a tester's bug) shows the new assignee in the same preview line.
 
 ## Callers
 

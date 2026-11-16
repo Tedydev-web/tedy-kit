@@ -95,7 +95,7 @@ test("one blast-radius procedure sees every tracked file, reads siblings from th
 test("a bug fix sweeps for siblings of the same defect, and a sibling outside the package goes to the user", () => {
   const access = read("shared/source-access.md");
   const section = access.slice(access.indexOf("## Sibling sweep"), access.indexOf("## PM demo"));
-  for (const phrase of ["before the first source edit", "same defect", "intentional", "out of scope", "Blast radius step 1", "not finished", "outside the work package's checklist", "AskUserQuestion", "never fixed silently"]) assert.ok(section.includes(phrase), phrase);
+  for (const phrase of ["before the first source edit", "same defect", "intentional", "out of scope", "Blast radius step 1", "not finished", "outside the work item's checklist", "AskUserQuestion", "never fixed silently"]) assert.ok(section.includes(phrase), phrase);
   const dev = read("skills/dev/SKILL.md");
   assert.match(dev, /^4\. \*\*Build\.\*\* A bug fix is made where the code first goes wrong and covers its siblings \(Sibling sweep in `\$\{CLAUDE_PLUGIN_ROOT\}\/shared\/source-access\.md`\)\. Red first:/m);
   assert.ok(dev.includes("the red run, the sibling sweep, verify output"));
@@ -175,8 +175,8 @@ test("no file in the plugin uses the retired publish menus or answer-mode ticket
 
 test("a project without a PRD or Figma still reconciles and reviews: the truth ladder falls back and a missing source never stops the run", () => {
   const reconcile = read("shared/reconcile-flow.md");
-  assert.match(reconcile, /falls back, for behaviour and copy, to the written spec in `prd\.files`.*then the work package's checklist and acceptance criteria or the user's words, then the code/);
-  assert.match(reconcile, /Without a PRD, items come from the work package's checklist and acceptance criteria/);
+  assert.match(reconcile, /falls back, for behaviour and copy, to the written spec in `prd\.files`.*then the work item's checklist and acceptance criteria or the user's words, then the code/);
+  assert.match(reconcile, /Without a PRD, items come from the work item's checklist and acceptance criteria/);
   assert.match(reconcile, /fills its column with `match\.nosource` and never stops the run/);
   assert.match(read("shared/source-access.md"), /an accepted decision binds, a proposed one is a claim to raise/);
   assert.match(read("skills/review-pr/SKILL.md"), /^5\. \*\*Compare\.\*\* .*the `prd\.files` line.*the Figma node when the map has one/m);
