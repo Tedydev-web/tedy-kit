@@ -13,7 +13,7 @@ Default samples for tracker work items. A profile copy at `<profile>/style/track
 ## Rules the samples carry
 
 - A task speaks at the PM's altitude: behaviour, copy, states and PRD codes. Function names, files, endpoints and libraries stay out; scouting results go into a task comment for whoever implements it.
-- Every screen gets two tasks, UI on sample data and its wire task, even when one person does both; the UI task ends its Goal with "Wiring is the next task".
+- Work splits into tasks as the map's `tracker.rules` say. Where they split a screen into a UI task on sample data and its wire task, as in the samples below, the UI task ends its Goal with "Wiring is the next task".
 - `## Open questions` lists each gap as a fact: what is missing and who was asked. A gap that stops the build opens with `Blocking:` and carries `Tried:` with where it was looked up.
 - Backend tasks are drafted only when the user asks for them.
 - How the tracker renders text (auto-links, markup) is in its reference, `<plugin>/trackers/<tracker.type>/reference.md`.
@@ -130,7 +130,7 @@ PRD UC_ST_16 BR6: every toast comes from the toast registry, one line, translate
 | Pattern | Why |
 |---|---|
 | Hook, function, file or endpoint names in the Checklist | Tasks inform the developer; how to build it is theirs |
-| One task for UI and wiring | UI and wiring are always two tasks |
+| One task where the map's `tracker.rules` ask for a split | The rules are the team's agreement; the split holds when one person does both |
 | A task without estimate or dates | Planning reads them |
 | A backend task nobody asked for | Backend work outside the user's remit is not ticketed by the agent |
 | Creating or changing items before the user approved the preview | The user reads the preview first |

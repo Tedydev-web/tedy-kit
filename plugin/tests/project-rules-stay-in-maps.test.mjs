@@ -9,6 +9,7 @@ const markdownIn = (dir, { recursive = true } = {}) => readdirSync(new URL(dir, 
 const SHARED_TEXT = [
   ...markdownIn("skills/"),
   ...markdownIn("shared/", { recursive: false }),
+  ...markdownIn("shared/style/"),
   ...markdownIn("agents/"),
   ...readdirSync(new URL("trackers/", PLUGIN)).map((pack) => `trackers/${pack}/reference.md`).filter((path) => existsSync(new URL(path, PLUGIN))),
 ];
