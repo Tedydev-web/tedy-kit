@@ -10,6 +10,7 @@ Status: accepted (2026-10-17)
 
 ## Decision
 - One engine repository. Personal rules, project maps, style overrides and gate switches live in a profile directory (`~/.config/tedy` by default, `TEDY_PROFILE_DIR` to override), kept in its own local git repository.
+- Amended 2026-11-16 ([ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md)): the profile stays after a comparison with `userConfig`, `pluginConfigs`, `${CLAUDE_PLUGIN_DATA}` and config in each repository; an override that shadows a kit file records its base in `overrides.json`.
 - Sessions run a release worktree checked out at a tag; the marketplace points at that worktree. Development happens on `main` and reaches sessions only when the worktree moves to a new tag.
 - Gates are Claude Code PreToolUse hooks with `onFailure: "block"`. Always on: git-gate, tracker-token-gate, profile-guard-gate. Personal, switched in the profile: no-comments, role, draft-PR-only, GitHub writes, publish quote. A command the gate cannot classify asks instead of passing.
 - `plugin/` is split into `gates/`, `lib/` and `tests/`. Every old `plugin/scripts/<name>.mjs` path stays as a two-line shim that imports the module and calls its exported `run`, so hooks, skills, ask rules and sessions started on an older release keep working.
