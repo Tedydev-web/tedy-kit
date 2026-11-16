@@ -2,35 +2,40 @@ import { chmodSync, copyFileSync, readFileSync, realpathSync, renameSync, statSy
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { STATE_DIR } from "./state-dir.mjs";
-import { trackerWriters } from "./tracker.mjs";
+import { TRACKERS, trackerWriters } from "./tracker.mjs";
 
 export const CLAUDE_SETTINGS = process.env.TEDY_CLAUDE_SETTINGS ?? join(homedir(), ".claude", "settings.json");
 
-const trackerVerbs = (pick) => Object.fromEntries(trackerWriters().filter((adapter) => pick(adapter).length).map((adapter) => [adapter.cli, Object.freeze([...pick(adapter)])]));
+export function publishTables(registry = TRACKERS) {
+  const verbs = (pick) => Object.fromEntries(trackerWriters(registry).filter((adapter) => pick(adapter).length).map((adapter) => [adapter.cli, Object.freeze([...pick(adapter)])]));
+  const write = Object.freeze({
+    "github-write.mjs": Object.freeze(["post", "reply", "edit", "minimize", "resolve", "unresolve", "pr-body"]),
+    ...verbs((adapter) => adapter.writeVerbs),
+    "figma-comments.mjs": Object.freeze(["post", "reply", "delete"]),
+    "gdoc-comments.mjs": Object.freeze(["reply", "anchor", "edit", "delete"]),
+  });
+  const apply = Object.freeze({
+    ...verbs((adapter) => adapter.applyVerbs),
+    "doc-comment-file.mjs": Object.freeze(["post"]),
+  });
+  const rules = (table, suffix) => (script) => (table[script] ?? []).map((verb) => `Bash(*${script}*${verb}*${suffix})`);
+  const writeRules = rules(write, "");
+  const applyRules = rules(apply, "--apply*");
+  const ask = Object.freeze([
+    ...writeRules("github-write.mjs"),
+    ...trackerWriters(registry).flatMap((adapter) => [...writeRules(adapter.cli), ...applyRules(adapter.cli)]),
+    ...writeRules("figma-comments.mjs"),
+    ...writeRules("gdoc-comments.mjs"),
+    ...applyRules("doc-comment-file.mjs"),
+    "Bash(*publish-batch.mjs*--shows*)",
+  ]);
+  return { write, apply, ask };
+}
 
-export const KIT_PUBLISH_WRITE_VERBS = Object.freeze({
-  "github-write.mjs": Object.freeze(["post", "reply", "edit", "minimize", "resolve", "unresolve", "pr-body"]),
-  ...trackerVerbs((adapter) => adapter.writeVerbs),
-  "figma-comments.mjs": Object.freeze(["post", "reply", "delete"]),
-  "gdoc-comments.mjs": Object.freeze(["reply", "anchor", "edit", "delete"]),
-});
-
-export const KIT_PUBLISH_APPLY_VERBS = Object.freeze({
-  ...trackerVerbs((adapter) => adapter.applyVerbs),
-  "doc-comment-file.mjs": Object.freeze(["post"]),
-});
-
-const writeRules = (script) => KIT_PUBLISH_WRITE_VERBS[script].map((verb) => `Bash(*${script}*${verb}*)`);
-const applyRules = (script) => KIT_PUBLISH_APPLY_VERBS[script].map((verb) => `Bash(*${script}*${verb}*--apply*)`);
-
-export const KIT_PUBLISH_ASK_RULES = Object.freeze([
-  ...writeRules("github-write.mjs"),
-  ...trackerWriters().flatMap((adapter) => [...writeRules(adapter.cli), ...applyRules(adapter.cli)]),
-  ...writeRules("figma-comments.mjs"),
-  ...writeRules("gdoc-comments.mjs"),
-  ...applyRules("doc-comment-file.mjs"),
-  "Bash(*publish-batch.mjs*--shows*)",
-]);
+const TABLES = publishTables();
+export const KIT_PUBLISH_WRITE_VERBS = TABLES.write;
+export const KIT_PUBLISH_APPLY_VERBS = TABLES.apply;
+export const KIT_PUBLISH_ASK_RULES = TABLES.ask;
 
 export const retiredDenyRules = (state = STATE_DIR) => [`Edit(/${resolve(state, "approvals")}/**)`];
 

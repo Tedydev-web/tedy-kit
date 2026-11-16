@@ -11,7 +11,7 @@ A tracker is a pack under `plugin/trackers/<type>/`, registered in `plugin/lib/t
 ## The port
 
 - `adapter.mjs`, data only and no I/O (gates import it statically): `type`, `label`, `cli` (the shim name under `plugin/scripts/`, kept stable because settings ask rules and batch files name it), `writeVerbs`, `applyVerbs`, `ref` (`example`, `noneExample`, `hasRef`, `hasNone`, `first`, `format`), `linkedIds`, `token` (`file`, `patterns`, `host`, `reason`) and `summarize` for `publish-batch.mjs --summary`; `runtime` loads the rest.
-- The runtime, imported only by the status scripts and `github-write.mjs pr-body`: `connect`, `gatherFacts`, `planLines`, `sweepPlan`, `batchItems` and `generatedFor`. Lock handling stays inside it.
+- The runtime, imported only by the status scripts and `github-write.mjs pr-body`: `connect`, `gatherFacts` (returns a neutral item `{ id, subject, lock, author, assigneeId }` and the status facts), `statusPreview` (the command line shown before a write), `statusItem` (the batch item that writes one step) and `generatedFor`. Lock handling stays inside it. Planning stays in core, in `plugin/lib/status-plan.mjs` and `plugin/lib/status-flow.mjs`, so every pack gets the same rules.
 - `reference.md`: what the skills call (read one item, the PR body, the reference forms, the no-item line) and everything else specific to the tracker.
 
 ## Required and optional commands
@@ -24,7 +24,7 @@ A pack's CLI must offer `get` and `pr-body`. Every other command below is option
 2. Add its CLI under `plugin/trackers/<type>/` and a shim in `plugin/scripts/`.
 3. Write `plugin/trackers/<type>/reference.md`, starting with the "What the skills call" table.
 4. Add one line to `TRACKERS` in `plugin/lib/tracker.mjs`.
-5. `npm test`: the contract test in `tracker.test.mjs` and the gate and status tests in `tracker-gate.test.mjs` run on every registered pack, and `tracker-structure.test.mjs` keeps core code free of its name.
+5. `npm test`: the contract test in `tracker.test.mjs` and the PR reference test in `tracker-gate.test.mjs` run on every registered pack, the fake tracker there shows the status path a pack must fit, and `tracker-structure.test.mjs` keeps core code free of its name.
 
 ## Inputs
 

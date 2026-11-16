@@ -4,6 +4,8 @@ The map's `tracker.flow` (`<plugin>/shared/project-map-schema.md`) says where ea
 
 ## Steps
 
+A map without a tracker has nothing to move: `op-status.mjs` says so in one line, and these steps are skipped.
+
 1. From the checkout of a map repository: `node <plugin>/scripts/op-status.mjs plan <id>... [--started] [--merging <PR number>]`. `--started` when the work begins and no PR exists yet; `--merging <n>` previews the status as if PR `<n>` of this checkout were merged.
 2. A `skip:` line goes into the reply as one line; never force it.
 3. For each printed `set` command, run it without `--apply` and quote its preview line. A package with several `set` lines (a `merged` list such as `["Fixed (Dev Done)", "Closed"]`, because the tracker allows no shortcut) previews only its first: the later steps fail the form until the one before them is saved.

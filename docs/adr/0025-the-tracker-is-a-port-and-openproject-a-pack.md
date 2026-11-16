@@ -21,7 +21,8 @@ Status: accepted 2026-11-16 (user decision); amends the tracker parts of [ADR 00
   - The profile's `rules.md` holds the user's policy, in words that name no tracker.
 - **The port is what the core calls.** It has two parts:
   - The data module `adapter.mjs` has no I/O, so gates can import it statically: `type`, `label`, `cli`, `writeVerbs`, `applyVerbs`, `ref` (`example`, `noneExample`, `hasRef`, `hasNone`, `first`), `linkedIds` and `token`.
-  - The runtime part (status facts, status write items, PR body) is imported only by the status scripts. Lock handling stays in the pack.
+  - The runtime part is imported only by the status scripts and `github-write.mjs pr-body`: `connect`, `gatherFacts` (a neutral item `{ id, subject, lock, author, assigneeId }` plus the status facts), `statusPreview`, `statusItem` and `generatedFor`. Lock handling stays in the pack.
+  - The policy stays in core: `plugin/lib/status-plan.mjs` (`planLines`, `sweepPlan` with its "assigned to someone else" rule, `batchItems`) and `plugin/lib/status-flow.mjs` (`planStatus`) serve every pack.
 - **The registry is `plugin/lib/tracker.mjs`.**
   - It maps a type to its pack.
   - `trackerOf(map)` returns the `none` adapter for a missing `tracker` or `tracker: false`.
@@ -70,7 +71,7 @@ Not cited as a source, because the lint takes only pinned GitHub blobs: Taskmast
 position: none (no position page covers the tracker port; `tracker-status` covers status moves, which this ADR leaves unchanged)
 
 ## Consequences
-- **Adding a tracker** means adding a pack folder (`adapter.mjs`, its runtime and its `reference.md`) and one registry line. The tests decide whether it fits: the contract test and the gate and status tests run on every registered adapter.
+- **Adding a tracker** means adding a pack folder (`adapter.mjs`, its runtime and its `reference.md`) and one registry line. The tests decide whether it fits: the contract test and the PR reference test run on every registered pack, and a test-only fake tracker (`GH-<n>`, no lock) runs through the gate, `planLines`, `sweepPlan` and `batchItems`.
 - **A project without a tracker** writes `tracker: false`:
   - `doctor` stops reporting the tracker as unset;
   - PRs need no reference;

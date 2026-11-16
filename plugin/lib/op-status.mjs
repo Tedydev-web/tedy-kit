@@ -5,6 +5,7 @@ import { resolveMap } from "./project-map.mjs";
 import { mapRepos } from "./source-pin-git.mjs";
 import { flowOf } from "./status-flow.mjs";
 import { trackerOf } from "./tracker.mjs";
+import { planLines } from "./status-plan.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 export function listPullRequests(repo, id) {
@@ -43,7 +44,7 @@ async function main(argv) {
   }
   for (const id of ids) {
     const gathered = await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, started: argv.includes("--started"), merging });
-    for (const line of runtime.planLines(gathered, map.tracker)) console.log(line);
+    for (const line of planLines(gathered, map.tracker, runtime)) console.log(line);
   }
   return 0;
 }

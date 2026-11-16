@@ -6,6 +6,7 @@ import { stamp } from "./pending.mjs";
 import { itemCommand } from "./publish-batch.mjs";
 import { STATE_DIR } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
+import { batchItems, sweepPlan } from "./status-plan.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
 import { listPullRequests } from "./op-status.mjs";
@@ -102,13 +103,13 @@ async function main(argv) {
         gathered.push({ id });
       }
     }
-    const picked = runtime.sweepPlan({ gathered, meId, tracker: map.tracker });
+    const picked = sweepPlan({ gathered, meId, tracker: map.tracker });
     updates = picked.updates;
     for (const update of updates) console.log(`update #${update.id} ${update.type} ${[update.from, ...update.via, update.to].join(" → ")}${update.assign ? `, assign ${update.assign}` : ""} · ${update.event} ${update.prs.map((pr) => `${pr.repo}#${pr.number}`).join(", ")}`);
     for (const skip of picked.skipped) console.log(`skip #${skip.id}: ${skip.why}`);
   }
   if (updates.length) {
-    const path = writeBatch(map, runtime.batchItems(updates));
+    const path = writeBatch(map, batchItems(updates, runtime));
     console.log(`batch: ${path}\n${itemCommand(["publish-batch.mjs", path, "--summary"])}`);
   }
   if (skipped.length) console.log(`mark kept at ${since}: ${skipped.length} repo(s) could not be listed`);

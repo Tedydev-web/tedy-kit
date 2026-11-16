@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { evaluate } from "../gates/git-gate.mjs";
 import { ALL_GATES_ON } from "../lib/hook-io.mjs";
 import { TRACKERS } from "../lib/tracker.mjs";
-import { planStatus } from "../lib/status-flow.mjs";
+import { batchItems, planLines, sweepPlan } from "../lib/status-plan.mjs";
 import { fakeTracker } from "./fake-tracker-for-tests.mjs";
 import { mappedProfile, tempDir } from "./temp-dir-for-tests.mjs";
 import { spawnSync } from "node:child_process";
@@ -37,14 +37,17 @@ test("a project with no tracker, or tracker: false, opens a PR with no reference
   }
 });
 
-test("an OpenProject project still needs OP#<id> or the OP#none line, worded from its pack", () => {
-  const op = project({ type: "openproject", instance: "https://op.example", project: 1 });
-  const refused = create(op, "plain body");
-  assert.equal(refused.allow, false);
-  assert.match(refused.reason, /tracks work in OpenProject, so every PR body carries its work package as `OP#<id>`/);
-  assert.match(refused.reason, /first line is `OP#none: <reason>`/);
-  assert.equal(create(op, "OP#21 fixes it").allow, true);
-  assert.equal(create(op, "OP#none: spike only").allow, true);
+test("every registered pack makes a PR carry its reference or its no-item line, worded from the pack", () => {
+  for (const adapter of Object.values(TRACKERS)) {
+    const mapped = project({ type: adapter.type, instance: "https://tracker.example", project: 1 });
+    const refused = create(mapped, "plain body");
+    assert.equal(refused.allow, false, adapter.type);
+    assert.ok(refused.reason.includes(`tracks work in ${adapter.label}, so every PR body carries its work package as \`${adapter.ref.example}\``), adapter.type);
+    assert.ok(refused.reason.includes(`first line is \`${adapter.ref.noneExample}\``), adapter.type);
+    assert.equal(create(mapped, `${adapter.ref.format(21)} fixes it`).allow, true, adapter.type);
+    assert.equal(create(mapped, adapter.ref.noneExample.replace("<reason>", "spike only")).allow, true, adapter.type);
+  }
+  assert.match(create(project({ type: "openproject" }), "plain body").reason, /tracks work in OpenProject, so every PR body carries its work package as `OP#<id>`/);
 });
 
 test("a fake tracker added to the registry drives the same check with its own reference, with no core change", () => {
@@ -76,10 +79,27 @@ test("the status scripts say a map without a tracker has nothing to move, and ex
   }
 });
 
-test("the status flow plans a fake tracker's items from its own references, with no lock in the plan", () => {
-  const tracker = { not_started: ["To do"], flow: { Issue: { start: "Doing", review: "Review", merged: "Done", revert: "Doing" } } };
-  const body = "GH-7 fixes the fee";
-  const pr = { number: 3, state: "merged", base: "main", integration: "main", title: "fix: fee", mergedAt: "2026-11-16T00:00:00Z" };
-  assert.deepEqual(fakeTracker.linkedIds(body), [7]);
-  assert.deepEqual(planStatus({ type: "Issue", status: "Review", authorRoles: [], started: false, assigneeIsAuthor: true, prs: [pr] }, tracker), { to: "Done", assign: null, event: "merged" });
+test("a fake tracker's items run through the core plan, sweep and batch with its own commands and no lock", async () => {
+  const tracker = { not_started: ["To do"], flow: { Issue: { start: "Doing", review: "Review", merged: ["Verified", "Done"], revert: "Doing" } } };
+  const pr = { repo: "fe", number: 3, state: "merged", base: "main", integration: "main", title: "fix: fee", mergedAt: "2026-11-16T00:00:00Z" };
+  const facts = (status) => ({ type: "Issue", status, authorRoles: [], started: false, assigneeIsAuthor: true, prs: [pr] });
+  const issues = {
+    7: { item: { id: 7, subject: "Fee shows twice", author: "Ann", assigneeId: "me" }, facts: facts("Review") },
+    8: { item: { id: 8, subject: "Someone else's", author: "Bo", assigneeId: "bo" }, facts: facts("Review") },
+  };
+  const runtime = await fakeTracker.runtime();
+  const ids = fakeTracker.linkedIds("GH-7 and GH-8, not OP#9");
+  assert.deepEqual(ids, [7, 8]);
+  const gathered = await Promise.all(ids.map(async (id) => ({ id, ...(await runtime.gatherFacts(id, { issues })) })));
+  assert.deepEqual(planLines(gathered[0], tracker, runtime), [
+    "#7 Issue [Review] → Verified → Done · merged: fe#3 · Fee shows twice",
+    'node <plugin>/scripts/fake-tracker.mjs move 7 "Verified"',
+    'node <plugin>/scripts/fake-tracker.mjs move 7 "Done"',
+  ]);
+  const { updates, skipped } = sweepPlan({ gathered, meId: await runtime.connect().me(), tracker });
+  assert.deepEqual(skipped, [{ id: 8, why: "assigned to someone else" }]);
+  assert.deepEqual(batchItems(updates, runtime), [
+    ["fake-tracker.mjs", "move", "7", "Verified"],
+    ["fake-tracker.mjs", "move", "7", "Done"],
+  ]);
 });

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readSince, searchSince, writeSince } from "../lib/merged-sweep.mjs";
-import { batchItems, sweepPlan } from "../trackers/openproject/status.mjs";
+import * as openproject from "../trackers/openproject/status.mjs";
+import { batchItems, sweepPlan } from "../lib/status-plan.mjs";
 import { linkedIds } from "../trackers/openproject/adapter.mjs";
 import { batchSummary, readBatch } from "../lib/publish-batch.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -16,7 +17,7 @@ const wp = (id, type, status, assignee = 140) => ({
   _links: { type: { title: type }, status: { title: status }, assignee: assignee ? { href: `/api/v3/users/${assignee}` } : { href: null }, author: { href: "/api/v3/users/9", title: "Tess Ter" } },
 });
 const pr = (number, state, extra = {}) => ({ repo: "shop-fe", number, state, base: "dev", integration: "dev", title: `fix: pr ${number}`, mergedAt: state === "merged" ? `2026-10-09T0${number % 10}:00:00Z` : null, url: `https://github.com/o/shop-fe/pull/${number}`, ...extra });
-const entry = (workPackage, prs, authorRoles = ["Developer"]) => ({ id: workPackage.id, workPackage, facts: { type: workPackage._links.type.title, status: workPackage._links.status.title, authorRoles, started: false, assigneeIsAuthor: false, prs } });
+const entry = (workPackage, prs, authorRoles = ["Developer"]) => ({ id: workPackage.id, item: openproject.itemOf(workPackage), facts: { type: workPackage._links.type.title, status: workPackage._links.status.title, authorRoles, started: false, assigneeIsAuthor: false, prs } });
 const TRACKER = {
   not_started: ["New", "Specified"],
   flow: {
@@ -77,7 +78,7 @@ test("the sweep remembers where it stopped per project", () => {
 test("the sweep's GitHub search mark is the same instant as the stored mark, whatever offset it carries, and a missing subject is tolerated", () => {
   assert.equal(searchSince("2026-10-17T10:00:00+07:00"), "2026-10-17T03:00:00Z");
   assert.equal(searchSince("2026-10-17T03:00:00.000Z"), "2026-10-17T03:00:00Z");
-  assert.doesNotThrow(() => batchItems([{ id: 2, type: "Task", from: "a", to: "b", assign: null, lock: 1, event: "merged", prs: [pr(11, "merged")] }]));
+  assert.doesNotThrow(() => batchItems([{ id: 2, type: "Task", from: "a", to: "b", assign: null, lock: 1, event: "merged", prs: [pr(11, "merged")] }], openproject));
 });
 
 const sweepRun = async (args, ghExit) => {
@@ -113,7 +114,7 @@ test("a repo that cannot be listed keeps the stored mark so its merged PRs are s
 
 test("the batch holds one set item per work package with --apply and the lock it was planned at, and publish-batch reads and summarises it", () => {
   const { updates } = sweepPlan({ gathered: [entry(wp(1, "Task", "Merged/Code Review"), [pr(1, "merged")]), entry(wp(2, "Bug", "In progress"), [pr(2, "merged")], ["Tester"])], meId: 140, tracker: TRACKER });
-  const items = batchItems(updates);
+  const items = batchItems(updates, openproject);
   assert.deepEqual(items, [
     ["openproject.mjs", "set", "1", "--status", "Closed", "--apply", "--lock", "3"],
     ["openproject.mjs", "set", "2", "--status", "Fixed (Dev Done)", "--assignee", "Tess Ter", "--apply", "--lock", "3"],
@@ -131,7 +132,7 @@ test("a merged status list becomes one set item per step, each at the lock the s
     [2, "Merged/Code Review", ["Fixed (Dev Done)"], "Closed"],
     [3, "Fixed (Dev Done)", [], "Closed"],
   ]);
-  assert.deepEqual(batchItems(updates), [
+  assert.deepEqual(batchItems(updates, openproject), [
     ["openproject.mjs", "set", "2", "--status", "Fixed (Dev Done)", "--apply", "--lock", "3"],
     ["openproject.mjs", "set", "2", "--status", "Closed", "--apply", "--lock", "4"],
     ["openproject.mjs", "set", "3", "--status", "Closed", "--apply", "--lock", "3"],

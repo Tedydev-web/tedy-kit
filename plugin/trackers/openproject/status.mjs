@@ -1,7 +1,6 @@
 import { loadConfig } from "./client.mjs";
-export { generatedPrBodyOp as generatedFor } from "./cli.mjs";
 import { linkedIds } from "./adapter.mjs";
-import { planStatus } from "../../lib/status-flow.mjs";
+export { generatedPrBodyOp as generatedFor } from "./cli.mjs";
 
 const userId = (link) => link?.href?.split("/").pop() ?? null;
 
@@ -9,6 +8,14 @@ export function connect() {
   const client = loadConfig();
   return { request: (path) => client.request(path), me: async () => (await client.request("/api/v3/users/me")).id };
 }
+
+export const itemOf = (workPackage) => ({
+  id: workPackage.id,
+  subject: workPackage.subject,
+  lock: workPackage.lockVersion,
+  author: workPackage._links.author?.title ?? null,
+  assigneeId: Number(userId(workPackage._links.assignee)) || null,
+});
 
 export async function gatherFacts(id, { request, listPrs, repos, project, started, merging = null, now = new Date().toISOString() }) {
   const workPackage = await request(`/api/v3/work_packages/${id}`);
@@ -23,50 +30,9 @@ export async function gatherFacts(id, { request, listPrs, repos, project, starte
       .map((pr) => (merging?.repo === pr.repo && merging.number === pr.number && pr.state === "open" ? { ...pr, state: "merged", mergedAt: now } : pr)),
   );
   const facts = { type: workPackage._links.type.title, status: workPackage._links.status.title, authorRoles, started, assigneeIsAuthor: userId(workPackage._links.assignee) === author, prs };
-  return { workPackage, facts };
+  return { item: itemOf(workPackage), facts };
 }
 
-export function planLines({ workPackage, facts }, tracker) {
-  const plan = planStatus(facts, tracker);
-  const head = `#${workPackage.id} ${facts.type} [${facts.status}]`;
-  if (plan.skip) return [`${head} skip: ${plan.skip} · ${workPackage.subject}`];
-  const author = workPackage._links.author.title;
-  const prs = facts.prs.filter((pr) => pr.base === pr.integration && pr.state !== "closed").map((pr) => `${pr.repo}#${pr.number}`);
-  const assign = plan.assign === "author" ? `, assign ${author}` : "";
-  const steps = [...(plan.via ?? []), plan.to];
-  return [
-    `${head} → ${steps.join(" → ")}${assign} · ${plan.event}${prs.length ? `: ${prs.join(", ")}` : ""} · ${workPackage.subject}`,
-    ...steps.map((status) => `node <plugin>/scripts/openproject.mjs set ${workPackage.id} --status "${status}"${status === plan.to && plan.assign === "author" ? ` --assignee "${author}"` : ""}`),
-  ];
-}
+export const statusPreview = (item, status, assignee) => `node <plugin>/scripts/openproject.mjs set ${item.id} --status "${status}"${assignee ? ` --assignee "${assignee}"` : ""}`;
 
-const assigneeId = (workPackage) => Number(workPackage._links.assignee?.href?.split("/").pop()) || null;
-
-export function sweepPlan({ gathered, meId, tracker }) {
-  const updates = [];
-  const skipped = [];
-  for (const { id, workPackage, facts } of [...gathered].sort((a, b) => a.id - b.id)) {
-    if (!workPackage) {
-      skipped.push({ id, why: "not found" });
-      continue;
-    }
-    if (assigneeId(workPackage) !== meId) {
-      skipped.push({ id, why: "assigned to someone else" });
-      continue;
-    }
-    const plan = planStatus(facts, tracker);
-    if (plan.skip) skipped.push({ id, why: plan.skip });
-    else {
-      const prs = facts.prs.filter((pr) => pr.base === pr.integration && pr.state !== "closed");
-      updates.push({ id, subject: workPackage.subject, type: facts.type, from: facts.status, via: plan.via ?? [], to: plan.to, assign: plan.assign === "author" ? workPackage._links.author.title : null, lock: workPackage.lockVersion, event: plan.event, prs });
-    }
-  }
-  return { updates, skipped };
-}
-
-export const batchItems = (updates) =>
-  updates.flatMap((update) => {
-    const steps = [...(update.via ?? []), update.to];
-    return steps.map((status, step) => ["openproject.mjs", "set", String(update.id), "--status", status, ...(status === update.to && update.assign ? ["--assignee", update.assign] : []), "--apply", "--lock", String(update.lock + step)]);
-  });
-
+export const statusItem = (update, status, assignee, step) => ["openproject.mjs", "set", String(update.id), "--status", status, ...(assignee ? ["--assignee", assignee] : []), "--apply", "--lock", String(update.lock + step)];

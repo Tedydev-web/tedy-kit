@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NO_TRACKER, registeredTypes, TRACKERS, trackerOf } from "../lib/tracker.mjs";
 import { fakeTracker } from "./fake-tracker-for-tests.mjs";
+import { publishTables } from "../lib/publish-approval-settings.mjs";
 
 const isVerbList = (value) => Array.isArray(value) && value.every((verb) => typeof verb === "string" && /^[a-z-]+$/.test(verb));
 
@@ -24,7 +25,24 @@ function assertAdapter(adapter) {
   assert.equal(adapter.ref.hasNone(`text first\n${adapter.ref.noneExample.replace("<reason>", "x")}`), false);
   assert.equal(adapter.ref.hasRef("no reference at all"), false);
   assert.ok(adapter.token === null || (typeof adapter.token.file === "string" && adapter.token.patterns.every((pattern) => pattern instanceof RegExp)), `${adapter.type}: token`);
+  if (adapter.token) {
+    assert.equal(typeof adapter.token.host, "function", `${adapter.type}: token.host`);
+    assert.match(adapter.token.reason, /^tedy gate: /, `${adapter.type}: token.reason`);
+  }
+  assert.equal(typeof adapter.summarize, "function", `${adapter.type}: summarize`);
+  assert.equal(typeof adapter.summarize("get", ["1"], {}, { body: "", excerpt: (text) => text, readJson: () => null }), "string", `${adapter.type}: summarize returns text`);
+  assert.equal(typeof adapter.runtime, "function", `${adapter.type}: runtime`);
 }
+
+test("a pack with only apply verbs, or none at all, still builds the approval tables and ask rules", () => {
+  const applyOnly = { ...fakeTracker, type: "applyonly", cli: "apply-only.mjs", writeVerbs: Object.freeze([]), applyVerbs: Object.freeze(["move"]) };
+  const { write, apply, ask } = publishTables({ ...TRACKERS, applyonly: applyOnly, fake: fakeTracker });
+  assert.equal(write["apply-only.mjs"], undefined);
+  assert.deepEqual(apply["apply-only.mjs"], ["move"]);
+  assert.ok(ask.includes("Bash(*apply-only.mjs*move*--apply*)"));
+  assert.ok(ask.includes("Bash(*fake-tracker.mjs*create*)"));
+  assert.deepEqual(publishTables({}).ask.filter((rule) => /openproject/.test(rule)), []);
+});
 
 test("every registered adapter, the none adapter and a fake one meet the port's data contract", () => {
   for (const adapter of [...Object.values(TRACKERS), NO_TRACKER, fakeTracker]) assertAdapter(adapter);
