@@ -34,7 +34,7 @@ Run `node <plugin>/scripts/project-map.mjs resolve` in the repository. When `rev
 - `CONFIRMED`: you read the line and the source that proves it this run. `PLAUSIBLE`: follows from what you read, with one link you could not check; name that link. Anything weaker stays out.
 - Run `git log -L` or `git blame` on the line. A problem that predates the change goes under "Pre-existing", not in the findings.
 - Skip what the author already knows: a `TODO` they left and the stub under it, and Figma-identical placeholder data in a UI-only PR.
-- Every finding carries a `Precondition:` line: the input, data shape, state or ordering that makes the defect reachable, and what shows it is reached (a caller, a route, a test, a stored value). A defect with no reachable precondition is not a finding.
+- Every finding carries a `Precondition:` line: the input, data shape, state or ordering that makes the defect reachable, and what shows it is reached (a caller, a route, a test, a stored value). A spec or standards finding that holds for every input (wrong copy, a missing i18n key, a comment in source) names the screen, flow or file where it shows. This line is the finding's own reachability, not the PRD use case's Precondition field, which a spec finding cites under Evidence. A `bugs` finding with no reachable precondition is not a finding.
 - No severity scores and no confidence percentages; the label and the evidence carry the weight.
 
 ## Output

@@ -195,6 +195,10 @@ test("every reviewer finding states its precondition: the state or input that ma
   const block = reviewer.slice(reviewer.indexOf("## Output")).match(/```text\n([\s\S]*?)```/)[1];
   assert.match(block, /^### <n>\. CONFIRMED \| PLAUSIBLE · <path>:<line>\nState: .*\nPrecondition: <[^>]*reachable[^>]*show[^>]*>\n/m);
   assert.match(reviewer, /^- Every finding carries a `Precondition:` line/m);
+  const rule = reviewer.split("\n").find((line) => line.startsWith("- Every finding carries a `Precondition:` line")) ?? "";
+  assert.match(rule, /not the PRD use case's Precondition field/);
+  assert.match(rule, /A `bugs` finding with no reachable precondition is not a finding/);
+  assert.match(rule, /spec or standards finding/);
   assert.match(reviewer, /No severity scores and no confidence percentages/);
 });
 
