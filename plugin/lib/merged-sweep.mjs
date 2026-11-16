@@ -37,13 +37,17 @@ export function sweepPlan({ gathered, meId, tracker }) {
     if (plan.skip) skipped.push({ id, why: plan.skip });
     else {
       const prs = facts.prs.filter((pr) => pr.base === pr.integration && pr.state !== "closed");
-      updates.push({ id, subject: workPackage.subject, type: facts.type, from: facts.status, to: plan.to, assign: plan.assign === "author" ? workPackage._links.author.title : null, lock: workPackage.lockVersion, event: plan.event, prs });
+      updates.push({ id, subject: workPackage.subject, type: facts.type, from: facts.status, via: plan.via ?? [], to: plan.to, assign: plan.assign === "author" ? workPackage._links.author.title : null, lock: workPackage.lockVersion, event: plan.event, prs });
     }
   }
   return { updates, skipped };
 }
 
-export const batchItems = (updates) => updates.map((update) => ["openproject.mjs", "set", String(update.id), "--status", update.to, ...(update.assign ? ["--assignee", update.assign] : []), "--apply", "--lock", String(update.lock)]);
+export const batchItems = (updates) =>
+  updates.flatMap((update) => {
+    const steps = [...(update.via ?? []), update.to];
+    return steps.map((status, step) => ["openproject.mjs", "set", String(update.id), "--status", status, ...(status === update.to && update.assign ? ["--assignee", update.assign] : []), "--apply", "--lock", String(update.lock + step)]);
+  });
 
 function writeBatch(map, updates) {
   const dir = join(map.paths[0], "plans", "drafts");
@@ -125,7 +129,7 @@ async function main(argv) {
     }
     const picked = sweepPlan({ gathered, meId, tracker: map.tracker });
     updates = picked.updates;
-    for (const update of updates) console.log(`update #${update.id} ${update.type} ${update.from} → ${update.to}${update.assign ? `, assign ${update.assign}` : ""} · ${update.event} ${update.prs.map((pr) => `${pr.repo}#${pr.number}`).join(", ")}`);
+    for (const update of updates) console.log(`update #${update.id} ${update.type} ${[update.from, ...update.via, update.to].join(" → ")}${update.assign ? `, assign ${update.assign}` : ""} · ${update.event} ${update.prs.map((pr) => `${pr.repo}#${pr.number}`).join(", ")}`);
     for (const skip of picked.skipped) console.log(`skip #${skip.id}: ${skip.why}`);
   }
   if (updates.length) {

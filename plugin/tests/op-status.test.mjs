@@ -54,3 +54,13 @@ test("the plan prints one line per package and the set command, with the author 
   const elsewhere = await gatherFacts(21, { request, listPrs: (repo) => open[repo.name], repos, project: 183, started: false, merging: { repo: "be", number: 4 } });
   assert.match(planLines(elsewhere, TRACKER)[0], /skip: already Merged\/Code Review/);
 });
+
+test("a merged status list prints one set command per step, in order, each run after the one before it", async () => {
+  const steps = { ...TRACKER, flow: { Bug: { ...TRACKER.flow.Bug, merged: ["Fixed (Dev Done)", "Closed"], by_role: {} } } };
+  const gathered = await gatherFacts(21, { request, listPrs: (repo) => listed[repo.name], repos, project: 183, started: false });
+  assert.deepEqual(planLines(gathered, steps), [
+    "#21 Bug [Merged/Code Review] → Fixed (Dev Done) → Closed · merged: fe#1, be#3 · Fee shows twice",
+    'node <plugin>/scripts/openproject.mjs set 21 --status "Fixed (Dev Done)"',
+    'node <plugin>/scripts/openproject.mjs set 21 --status "Closed"',
+  ]);
+});

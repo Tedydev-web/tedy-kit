@@ -122,6 +122,20 @@ test("the batch holds one set item per work package with --apply and the lock it
   assert.equal(batchSummary(items, "/", "en"), "Publish 2 items under your name: 1) OP #1 set status=Closed; 2) OP #2 set status=Fixed (Dev Done), assignee=Tess Ter");
 });
 
+test("a merged status list becomes one set item per step, each at the lock the step before it leaves", () => {
+  const steps = { ...TRACKER, flow: { ...TRACKER.flow, Bug: { ...TRACKER.flow.Bug, merged: ["Fixed (Dev Done)", "Closed"] } } };
+  const { updates } = sweepPlan({ gathered: [entry(wp(2, "Bug", "Merged/Code Review"), [pr(2, "merged")]), entry(wp(3, "Bug", "Fixed (Dev Done)"), [pr(3, "merged")])], meId: 140, tracker: steps });
+  assert.deepEqual(updates.map((update) => [update.id, update.from, update.via, update.to]), [
+    [2, "Merged/Code Review", ["Fixed (Dev Done)"], "Closed"],
+    [3, "Fixed (Dev Done)", [], "Closed"],
+  ]);
+  assert.deepEqual(batchItems(updates), [
+    ["openproject.mjs", "set", "2", "--status", "Fixed (Dev Done)", "--apply", "--lock", "3"],
+    ["openproject.mjs", "set", "2", "--status", "Closed", "--apply", "--lock", "4"],
+    ["openproject.mjs", "set", "3", "--status", "Closed", "--apply", "--lock", "3"],
+  ]);
+});
+
 async function inboxWorld({ sessions }) {
   const { execFile } = await import("node:child_process");
   const { chmodSync, mkdirSync, writeFileSync } = await import("node:fs");

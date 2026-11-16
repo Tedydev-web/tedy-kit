@@ -1,6 +1,6 @@
 # 0012: A work package's status follows its pull requests, decided by one function and applied by the session that acts
 
-Status: accepted (2026-10-29); amended by 0015 for maps with `jobs`
+Status: accepted (2026-10-29); amended by 0015 for maps with `jobs`; amended 2026-11-16 for a merged status the tracker reaches only in steps
 
 ## Context
 - Under ADR 0004 and the user's rule 25, status moved only through one batch hand-off from the review session to the PM session and one approval. On 2026-10-29 the user found that too slow and asked for the skills to move status themselves: In progress when `/tedy:dev` starts a task, Merged/Code Review when its PR opens, and, after a review that passes, a merge the user approves followed by Closed, or Fixed (Dev Done) and back to the tester for a bug a tester filed.
@@ -11,6 +11,7 @@ Status: accepted (2026-10-29); amended by 0015 for maps with `jobs`
 - One pure function (`plugin/lib/status-flow.mjs`) derives the target from facts: every PR whose body links the package, only those into the repo's integration branch, the package's type and status, and the author's project roles. An open PR means review, all merged means merged, a revert merged after the last work means revert, no PR yet means start once the work begins.
 - The map holds the flow per type (`tracker.flow`), with a per-role override that hands a package back to its author; maps that still hold `merge_status`, `open_status` and `revert_status` keep working.
 - It moves forward only; a revert is the only way back and reopens even a closed package; a status outside the flow (On hold, Blocked, Rejected) is a person's choice and is left alone with the reason.
+- Amended 2026-11-16 (user decision): a flow's `merged` may be an ordered list, walked from the current status. In project 183 the form refuses a bug's `Merged/Code Review → Closed` ("no valid transition exists from old to new status for the current user's roles") and accepts `Merged/Code Review → Fixed (Dev Done)` and `Fixed (Dev Done) → Closed`, so the bug flow's `merged` is `["Fixed (Dev Done)", "Closed"]`. Each step is its own `set` in one batch, the later ones at the lock the step before leaves; a tester's bug still stops at Fixed (Dev Done) through its role override.
 - `/tedy:dev` and `/tedy:review-pr` apply it through `openproject.mjs set`, with the preview lines in the question the step already asks (`plugin/shared/status-flow.md`). `/tedy:review-pr` merges a passed PR only on the user's yes. The role gate lets the dev and review sessions change a status or assignee; any other tracker write still belongs to the PM session. `merged-sweep.mjs` stays as the catch-up for events outside the skills and plans through the same function.
 
 ## Prior art

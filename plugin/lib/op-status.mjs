@@ -32,9 +32,10 @@ export function planLines({ workPackage, facts }, tracker) {
   const author = workPackage._links.author.title;
   const prs = facts.prs.filter((pr) => pr.base === pr.integration && pr.state !== "closed").map((pr) => `${pr.repo}#${pr.number}`);
   const assign = plan.assign === "author" ? `, assign ${author}` : "";
+  const steps = [...(plan.via ?? []), plan.to];
   return [
-    `${head} → ${plan.to}${assign} · ${plan.event}${prs.length ? `: ${prs.join(", ")}` : ""} · ${workPackage.subject}`,
-    `node <plugin>/scripts/openproject.mjs set ${workPackage.id} --status "${plan.to}"${plan.assign === "author" ? ` --assignee "${author}"` : ""}`,
+    `${head} → ${steps.join(" → ")}${assign} · ${plan.event}${prs.length ? `: ${prs.join(", ")}` : ""} · ${workPackage.subject}`,
+    ...steps.map((status) => `node <plugin>/scripts/openproject.mjs set ${workPackage.id} --status "${status}"${status === plan.to && plan.assign === "author" ? ` --assignee "${author}"` : ""}`),
   ];
 }
 

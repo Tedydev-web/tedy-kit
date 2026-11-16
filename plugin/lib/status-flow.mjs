@@ -27,22 +27,25 @@ export function statusEvent({ prs, started }) {
   return started ? "start" : null;
 }
 
+const statusList = (value) => (value === undefined ? [] : [value].flat());
+
 export function planStatus(facts, tracker) {
   const flow = flowOf(tracker)[facts.type];
   if (!flow) return { skip: `type ${facts.type} has no flow in the map` };
   const event = statusEvent(facts);
   if (!event) return { skip: "no PR into the integration branch and the work has not started" };
   const override = facts.authorRoles.map((role) => flow.by_role?.[role]).find(Boolean) ?? {};
-  const merged = override.merged ?? flow.merged;
-  const to = event === "merged" ? merged : flow[event];
+  const merged = statusList(override.merged ?? flow.merged);
+  const to = event === "merged" ? merged.at(-1) : flow[event];
   if (!to) return { skip: `type ${facts.type} has no ${event} status in the map` };
   const assign = event === "merged" && override.assign === "author" ? "author" : null;
-  const chain = [...new Set([...(tracker.not_started ?? []), flow.start, flow.review, merged])];
-  const inFlow = new Set([flow.start, flow.review, flow.merged, flow.revert, ...Object.values(flow.by_role ?? {}).map((role) => role.merged)]);
+  const chain = [...new Set([...(tracker.not_started ?? []), flow.start, flow.review, ...merged])];
+  const inFlow = new Set([flow.start, flow.review, ...statusList(flow.merged), flow.revert, ...Object.values(flow.by_role ?? {}).flatMap((role) => statusList(role.merged))]);
   if (facts.status === to) return assign && !facts.assigneeIsAuthor ? { to, assign, event } : { skip: `already ${to}` };
   if (event === "revert") return inFlow.has(facts.status) ? { to, assign, event } : { skip: `${facts.status} is outside the flow, so a person set it` };
   const at = chain.indexOf(facts.status);
   if (at < 0) return { skip: `${facts.status} is outside the flow, so a person set it` };
   if (at > chain.indexOf(to)) return { skip: `already past ${to} (${facts.status})` };
-  return { to, assign, event };
+  const via = event === "merged" ? merged.slice(0, -1).filter((status) => chain.indexOf(status) > at) : [];
+  return via.length ? { to, via, assign, event } : { to, assign, event };
 }

@@ -56,3 +56,15 @@ test("a status outside the flow, a type without a flow, or no event is left alon
   assert.deepEqual(planStatus(facts({ type: "Epic", prs: [pr(1, "merged")] }), TRACKER), { skip: "type Epic has no flow in the map" });
   assert.deepEqual(planStatus(facts({}), TRACKER), { skip: "no PR into the integration branch and the work has not started" });
 });
+
+test("a merged status given as a list walks every status left in it, in order, because the tracker allows no shortcut", () => {
+  const steps = { ...TRACKER, flow: { ...TRACKER.flow, Bug: { ...TRACKER.flow.Bug, merged: ["Fixed (Dev Done)", "Closed"] } } };
+  const bug = { type: "Bug", prs: [pr(1, "merged")] };
+  assert.deepEqual(planStatus(facts({ ...bug, status: "Merged/Code Review" }), steps), { to: "Closed", via: ["Fixed (Dev Done)"], assign: null, event: "merged" });
+  assert.deepEqual(planStatus(facts({ ...bug, status: "In progress" }), steps), { to: "Closed", via: ["Fixed (Dev Done)"], assign: null, event: "merged" });
+  assert.deepEqual(planStatus(facts({ ...bug, status: "Fixed (Dev Done)" }), steps), { to: "Closed", assign: null, event: "merged" });
+  assert.deepEqual(planStatus(facts({ ...bug, status: "Closed" }), steps), { skip: "already Closed" });
+  assert.deepEqual(planStatus(facts({ ...bug, status: "Merged/Code Review", authorRoles: ["Tester"] }), steps), { to: "Fixed (Dev Done)", assign: "author", event: "merged" });
+  assert.deepEqual(planStatus(facts({ ...bug, status: "Fixed (Dev Done)", prs: [pr(1, "merged"), pr(5, "merged", { title: "Revert x" })] }), steps), { to: "Re-Work", assign: null, event: "revert" });
+  assert.deepEqual(planStatus(facts({ ...bug, status: "Fixed (Dev Done)", prs: [pr(1, "merged"), pr(2, "open")] }), steps), { skip: "already past Merged/Code Review (Fixed (Dev Done))" });
+});

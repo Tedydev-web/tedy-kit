@@ -10,7 +10,7 @@ It finds the user's PRs opened, merged or reverted since the last sweep whose bo
 
 When a re-review of a teammate's PR leaves no finding, every review thread is resolved, `gh pr checks <n>` passes and the PR is not a draft:
 
-1. From the reviewed repo: `node <plugin>/scripts/op-status.mjs plan <id>... --merging <n>` for every package the PR body links, then each printed `set` command without `--apply`, quoting its preview line.
+1. From the reviewed repo: `node <plugin>/scripts/op-status.mjs plan <id>... --merging <n>` for every package the PR body links, then each printed `set` command without `--apply`, quoting its preview line; a package with several steps previews only its first (`<plugin>/shared/status-flow.md` step 3).
 2. One `AskUserQuestion`, header `merge.header`: `merge.yes` approves the merge alone, and its `preview` carries the PR, its base branch, the merge method and every status preview line; `merge.no` keeps the PR open. The method is the one the repository allows (`gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed`); when more than one is allowed, the method of its latest merged PRs.
 3. On `merge.yes`: `gh pr merge <n> --repo <owner/repo> --<method>` (git-gate asks once more). Once it has merged, `op-status.mjs plan <id>...` again, each printed `set` command without `--apply`, then per `<plugin>/shared/status-flow.md` step 4 show that dry run's line and run the command with `--apply --lock <n>`; its permission prompt is the approval.
 4. Report the merge commit and each package's new status and assignee in the reply.
