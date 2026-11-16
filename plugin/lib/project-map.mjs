@@ -7,7 +7,8 @@ import { profileDir } from "./profile.mjs";
 import { discover } from "./project-discover.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { registeredTypes } from "./tracker.mjs";
-import { degradedRoles, validateMap } from "./project-map-schema.mjs";
+import { degradedRoles, schemaEntries, validateMap, versionCheck } from "./project-map-schema.mjs";
+import { redact } from "./api-request.mjs";
 
 export const PROJECTS_DIR = join(profileDir(), "projects");
 
@@ -29,15 +30,49 @@ export function loadMaps(dir = PROJECTS_DIR) {
 }
 
 export function resolveMap(cwd, dir = PROJECTS_DIR) {
+  const maps = loadMaps(dir);
   let best = null;
-  for (const entry of loadMaps(dir)) {
+  for (const entry of maps) {
     for (const prefix of entry.map.paths ?? []) {
       const base = prefix.replace(/\/$/, "");
       const matches = cwd === base || cwd.startsWith(`${base}/`);
       if (matches && (!best || prefix.length > best.length)) best = { ...entry, length: prefix.length };
     }
   }
-  return best && { file: best.file, map: best.map };
+  if (best) return { file: best.file, map: best.map, by: "path" };
+  const found = byRepository(cwd, maps);
+  return found && { file: found.file, map: found.map, by: "repository" };
+}
+
+export const normalRemote = (url) =>
+  url
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+    .replace(/^[^@/]+@/, "")
+    .replace(/^([^/:]+):(?!\d+\/)/, "$1/")
+    .replace(/\/+$/, "")
+    .replace(/\.git$/i, "")
+    .toLowerCase();
+
+function repoDirs(map) {
+  const base = map.paths?.[0];
+  if (typeof base !== "string" || !Array.isArray(map.repos)) return [];
+  return map.repos.filter((repo) => typeof repo?.path === "string").map((repo) => resolve(base, repo.path));
+}
+
+function byRepository(cwd, maps) {
+  const identity = repoIdentity(cwd);
+  if (!identity) return null;
+  const remote = identity.remote && normalRemote(identity.remote);
+  const matches = maps.filter((entry) =>
+    repoDirs(entry.map).some((dir) => {
+      if (realPath(dir) === identity.root) return true;
+      if (!remote || !existsSync(dir)) return false;
+      const theirs = repoIdentity(dir);
+      return Boolean(theirs?.remote) && theirs.root === realPath(dir) && normalRemote(theirs.remote) === remote;
+    }),
+  );
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export function missingFields(map) {
@@ -155,7 +190,8 @@ async function doctor(cwd) {
     return 1;
   }
   const { file, map } = resolved;
-  const results = [{ check: "map", status: "ok", detail: file }];
+  const results = [{ check: "map", status: "ok", detail: resolved.by === "repository" ? `${file} (matched by git repository, outside its paths)` : file }];
+  if (map && typeof map === "object" && !Array.isArray(map)) results.push(versionCheck(map));
   const sibling = unlistedRepoWarning(cwd, resolved);
   if (sibling) results.push({ check: "map match", status: "warn", detail: sibling });
   const schema = validateMap(map).map((finding) => ({ check: `schema ${finding.path}`, status: finding.status, detail: finding.detail }));
@@ -203,7 +239,45 @@ function report(results, roles) {
   return ready ? 0 : 1;
 }
 
-async function main([command, cwd = process.cwd()]) {
+const shown = (value) => {
+  const text = redact(JSON.stringify(value));
+  return text.length > 160 ? `${text.slice(0, 159)}…` : text;
+};
+
+function valueAt(map, path) {
+  return path.split(".").reduce((value, key) => (value && typeof value === "object" && !Array.isArray(value) ? value[key] : undefined), map);
+}
+
+function explain(key) {
+  const resolved = resolveMap(process.cwd());
+  if (!resolved) {
+    console.error(`no project map in ${PROJECTS_DIR} covers ${process.cwd()}; run /tedy:setup`);
+    return 1;
+  }
+  const entries = schemaEntries();
+  const line = (entry) => {
+    if (!entry.concrete) return `${entry.path}: ${entry.meaning}`;
+    const value = valueAt(resolved.map, entry.path);
+    const text = value !== undefined ? shown(value) : entry.fallback ? `(unset, ${entry.fallback})` : "(unset)";
+    return `${entry.path}: ${entry.meaning} = ${text}`;
+  };
+  if (key) {
+    const entry = entries.find((candidate) => candidate.path === key);
+    if (!entry) {
+      console.error(`${key} is not a map key; \`project-map.mjs explain\` lists them`);
+      return 1;
+    }
+    console.log(line(entry));
+    return 0;
+  }
+  console.log(`${basename(resolved.file)}, map version ${resolved.map.version ?? 1}`);
+  for (const entry of entries) console.log(line(entry));
+  return 0;
+}
+
+async function main([command, argument]) {
+  if (command === "explain") return explain(argument);
+  const cwd = argument ?? process.cwd();
   if (command === "doctor") return doctor(cwd);
   if (command === "discover") {
     console.log(JSON.stringify(discover(cwd), null, 1));
@@ -225,7 +299,7 @@ async function main([command, cwd = process.cwd()]) {
     console.log(`required: ${gaps.required.join(", ") || "none"}\noptional: ${gaps.optional.join(", ") || "none"}`);
     return gaps.required.length ? 1 : 0;
   }
-  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd]");
+  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key]");
   return 2;
 }
 

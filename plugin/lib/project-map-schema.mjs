@@ -4,7 +4,7 @@ const string = (meaning, extra = {}) => ({ type: "string", meaning, ...extra });
 const list = (items, meaning) => ({ type: "list", items, meaning });
 const object = (keys, meaning, extra = {}) => ({ type: "object", keys, meaning, ...extra });
 const mapOf = (values, meaning) => ({ type: "map", values, meaning });
-const language = (meaning) => string(meaning, { values: ["vi", "en"] });
+const language = (meaning) => string(meaning, { values: ["vi", "en"], fallback: "en" });
 const statuses = (meaning) => ({ type: "statuses", meaning });
 
 const FLOW_STEP = object(
@@ -18,7 +18,11 @@ const FLOW_STEP = object(
   "status per event for one work item type",
 );
 
+export const MAP_VERSION = 1;
+const MIGRATIONS = {};
+
 export const MAP_SCHEMA = object({
+  version: { type: "number", meaning: "map format version; unset means 1" },
   name: string("same as the map's file name without .md", { required: true }),
   paths: list(string("absolute workspace path"), "workspace paths; a cwd under one of them uses this map, longest prefix first"),
   repos: list(
@@ -111,6 +115,36 @@ function check(schema, value, path, findings) {
   const types = [schema.type].flat();
   if (!types.includes(kindOf(value))) return fail(`is a ${kindOf(value)}; expected a ${types.join(" or a ")}`);
   if (schema.values && !schema.values.includes(value)) fail(`${JSON.stringify(value)} is not one of ${schema.values.join(", ")}`);
+}
+
+export function versionCheck(map) {
+  const version = map.version ?? 1;
+  if (!Number.isInteger(version) || version < 1) return { check: "map version", status: "fail", detail: `${JSON.stringify(map.version)} is not a whole number from 1` };
+  if (version > MAP_VERSION) return { check: "map version", status: "fail", detail: `${version} is newer than this kit's ${MAP_VERSION}; update the plugin` };
+  const unset = map.version === undefined ? " (unset means 1)" : "";
+  if (version === MAP_VERSION) return { check: "map version", status: "ok", detail: `${version}${unset}, the current version; no migration is pending` };
+  const adds = Array.from({ length: MAP_VERSION - version }, (_, index) => MIGRATIONS[version + index + 1]).join("; ");
+  return { check: "map version", status: "warn", detail: `${version}${unset}; this kit writes ${MAP_VERSION}, and a migration would add: ${adds}` };
+}
+
+const containerOf = (schema) => (schema.type === "list" ? { inner: schema.items, suffix: "[]" } : schema.type === "map" ? { inner: schema.values, suffix: ".<key>" } : null);
+
+export function schemaEntries(schema = MAP_SCHEMA, path = "", concrete = true) {
+  if (schema.type !== "object") return [];
+  return Object.entries(schema.keys)
+    .filter(([, child]) => child.type !== "obsolete")
+    .flatMap(([key, child]) => {
+      const at = path ? `${path}.${key}` : key;
+      let inner = child;
+      let suffix = at;
+      let fixed = concrete;
+      for (let next = containerOf(inner); next; next = containerOf(inner)) {
+        inner = next.inner;
+        suffix += next.suffix;
+        fixed = false;
+      }
+      return [{ path: at, meaning: child.meaning, concrete, fallback: child.fallback }, ...schemaEntries(inner, suffix, fixed)];
+    });
 }
 
 export function validateMap(map) {

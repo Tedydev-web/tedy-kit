@@ -8,8 +8,9 @@ A map keeps only what cannot be looked up. Repository remotes, default branches,
 
 | Field | Required | Meaning |
 |---|---|---|
+| `version` | no | Map format version; unset means 1, the current one. `doctor` names it, fails on a version newer than the kit, and says what a migration would add to an older one |
 | `name` | yes | Same as the file name without `.md` |
-| `paths` | yes | Absolute workspace paths; a session whose cwd starts with one of them uses this map, longest prefix first |
+| `paths` | yes | Absolute workspace paths; a session whose cwd starts with one of them uses this map, longest prefix first. When no path matches, a cwd inside a git repository that exactly one map lists in `repos[]` uses that map: a worktree anywhere through git's common dir, or another clone through its `origin` remote (`git@host:o/r`, `https://host/o/r` and `ssh://` forms count as one). Two maps listing it resolve to none |
 | `repos[]` | yes | `{ path, role, branch?, readonly? }`. `path` is relative to `paths[0]`. `role` is free text: `FE`, `BE`, `contract` (smart contracts or shared schemas such as proto), `admin-FE`, `admin-BE` and `prototype` keep their place on the truth ladder (`reconcile-flow.md`); any other word, such as `engine`, `infra` or `docs`, is read as code with no rank of its own. `branch` is the integration branch when it is not `origin/HEAD`. `readonly: true` means read and propose, never edit |
 | `language` | yes (`pr_review`) | `{ pr_review, pr_body, tracker, doc_figma }`, each `vi` or `en`; an unset one is `en`. `pr_review` is the review comments, `doc_figma` the Doc and Figma comments. `tracker` sets the language `task-lint` expects in work item subjects and descriptions (with `en`, Vietnamese prose is blocked; with `vi`, it is allowed), and `/tedy:pm` writes tasks in it. `pr_body` is the language of the prose the agent writes into a PR body, such as the reason on a no-item line; the tracker's PR-body output is kept as printed, because git-gate and the status sweep read its header |
 | `prd` | no | The written spec. Google Doc: `{ doc, tabs: { "<epic nn>": { tab, title, uc } } }`, one tab per epic, `uc` the use case prefix such as `UC_SW`. `prd.heading` (optional) is the regular expression a use case heading line matches, with one capture for the id and one for the title; the default `^(UC_[A-Z]{2,}_[A-Z0-9]+): (\S.*)# Project map schema
@@ -37,6 +38,8 @@ A map keeps only what cannot be looked up. Repository remotes, default branches,
 | `glossary` | no | `{ "<preferred term>": ["<term to avoid>", …] }`: one concept, one word in tracker tasks. `task-lint` and the tracker's `preview` warn on an avoided term in a subject or description, outside code spans, quoted copy and `{placeholders}` |
 
 Each role skill runs inline in the session the user types into; no key changes that. A map an older kit wrote may still hold `sessions` or `jobs`: both are ignored, and `project-map.mjs doctor` names them in one `warn` line.
+
+`node <plugin>/scripts/project-map.mjs explain [key]` prints every key with its one-line meaning and the map's value (`(unset)` when absent), or one key; it never prints a token, because every value passes the kit's redaction.
 
 ## What doctor checks
 
