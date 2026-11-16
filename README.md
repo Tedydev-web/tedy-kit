@@ -205,4 +205,4 @@ Authoring rules for skills:
 
 ## License
 
-No license has been chosen yet, so all rights are reserved.
+MIT, see [LICENSE](LICENSE).
