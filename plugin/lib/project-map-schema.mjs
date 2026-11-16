@@ -110,6 +110,9 @@ function check(schema, value, path, findings) {
       if (schema.keys[key]) check(schema.keys[key], item, child, findings);
       else findings.push({ status: "warn", path: child, detail: "unknown key, ignored by every script; a typo?" });
     }
+    for (const [key, child] of Object.entries(schema.keys)) {
+      if (child.required && !Object.hasOwn(value, key)) findings.push({ status: "fail", path: path ? `${path}.${key}` : key, detail: "is missing; it is required" });
+    }
     return;
   }
   const types = [schema.type].flat();

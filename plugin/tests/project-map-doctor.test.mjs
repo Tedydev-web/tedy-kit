@@ -104,3 +104,11 @@ test("git-gate says in its decision text that a PR outside every map was not che
   assert.equal(output.permissionDecision, undefined);
   assert.match(output.additionalContext, /work-item check for this PR create did not run/);
 });
+
+test("a required key the schema marks is reported missing, so doctor fails on a repo with no path instead of crashing", () => {
+  assert.deepEqual(validateMap({ ...BASE, repos: [{ role: "FE" }] }).map((finding) => [finding.status, finding.path, finding.detail]), [["fail", "repos[0].path", "is missing; it is required"]]);
+  const ws = workspace();
+  const doctor = run("doctor", { tracker: false, repos: [{ role: "FE" }] }, ws.root, ws);
+  assert.equal(doctor.status, 1, doctor.stderr);
+  assert.match(doctor.stdout, /^fail schema repos\[0\]\.path: is missing; it is required$/m);
+});
