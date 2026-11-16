@@ -1,6 +1,6 @@
 # Decision points
 
-How every `/tedy:*` skill hands a decision to the user. The user's rules say when to ask; this file says how. The user should never have to type a command or compose an answer.
+How every `/tedy:*` skill hands a decision to the user. The user's rules say when to ask; this file says how. The user never has to type a command. Options cover the usual answers, and the "Other" field takes a free value when one is needed.
 
 ## Asking
 
@@ -35,5 +35,5 @@ Skip the menu only when the user's request already named the next step.
 
 - Local, reversible choice: take the recommended option and open the next reply by naming the choice taken while the user was away (the user's rules may give the exact words).
 - Publishing under the user's name, push, PR, merge, a scope cut: do nothing; list it as pending at the top of the next reply.
-- Next-step menu: stop with the 80-character summary.
+- Next-step menu: stop with the summary of at least 80 characters.
 - Under Remote Control a question never times out and the session waits for the user. Do not ask there for a decision that should not wait: write it as a draft under `plans/drafts/` (`pending.mjs stub "<the question>"`), which `/tedy:pending` lists, and go on with the work that does not depend on it.

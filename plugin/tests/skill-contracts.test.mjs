@@ -224,3 +224,15 @@ test("dev and review-pr size their reviewer lenses by one threshold, dev caps it
   assert.match(step(8), /deviations/i);
   assert.doesNotMatch(dev.slice(dev.indexOf("## Done")), /all three reviewer lenses/);
 });
+
+test("rules a model reads as absolute name their exceptions: sources per finding kind, links asked again only when they fail, typed values in Other, and the stop summary as a minimum", () => {
+  const dirs = ["skills", "shared"].map((dir) => new URL(`../${dir}/`, import.meta.url));
+  const files = dirs.flatMap((dir) => readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".md")).map((name) => new URL(name, dir)));
+  for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), /80-character summary|never asked again|One source is never enough|never have to type a command or compose an answer/, file.pathname);
+  for (const name of ["dev", "review-pr", "pm", "reconcile"]) assert.match(read(`skills/${name}/SKILL.md`), /`next\.stop` with a summary of at least 80 characters/, name);
+  assert.match(read("skills/review-pr/SKILL.md"), /^3\. Read the code before judging it\. Compare each finding against every source that decides it\. A spec, copy or flow finding is checked against the PRD, Figma, backend, contract and demo the map lists, and is concluded only after all of them\. A logic or safety bug is checked against the code paths it touches\.$/m);
+  const askAgain = /Do not ask again for a link or id the map holds\. Ask only when reading it fails or the user wants it changed, through "Filling a gap mid-task" in `[^`]*setup-flow\.md` or `\/tedy:setup update`\./;
+  assert.match(read("skills/setup/SKILL.md"), askAgain);
+  assert.match(read("shared/reconcile-flow.md"), askAgain);
+  assert.match(read("shared/decision-points.md"), /The user never has to type a command\. Options cover the usual answers, and the "Other" field takes a free value when one is needed\./);
+});

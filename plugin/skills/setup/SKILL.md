@@ -13,7 +13,7 @@ You are the senior engineer who wires a workspace up once and right, so every ro
 
 1. Nothing outside `<profile>/projects/` is written (`~/.claude/settings.json`, `~/.claude/CLAUDE.md`, the profile's own files) until the user approves it through an `AskUserQuestion` whose option names that write. Committing the map in the profile's git counts as writing the map; pushing it does not.
 2. A guessed value is never written into the map; anything not proven by a command is a tier-3 question.
-3. Links and ids the map already holds are never asked again.
+3. Do not ask again for a link or id the map holds. Ask only when reading it fails or the user wants it changed, through "Filling a gap mid-task" in `${CLAUDE_PLUGIN_ROOT}/shared/setup-flow.md` or `/tedy:setup update`.
 
 ## Not this skill
 
