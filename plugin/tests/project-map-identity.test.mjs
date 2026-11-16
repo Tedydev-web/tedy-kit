@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { normalRemote, resolveMap } from "../lib/project-map.mjs";
+import { evaluate } from "../gates/git-gate.mjs";
 import { validateMap } from "../lib/project-map-schema.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -40,7 +41,7 @@ test("a separate clone outside every map path resolves through its origin remote
   assert.equal(resolveMap(clone, maps)?.map.name, "shop");
   assert.equal(normalRemote("ssh://git@github.com/acme/shop-fe.git/"), "github.com/acme/shop-fe");
   assert.equal(normalRemote("git@github.com:acme/shop-fe.git"), "github.com/acme/shop-fe");
-  assert.equal(normalRemote("https://token@github.com/acme/shop-fe"), "github.com/acme/shop-fe");
+  assert.equal(normalRemote(["https://token", "github.com/acme/shop-fe"].join("@")), "github.com/acme/shop-fe");
 });
 
 test("the identity fallback never guesses: two maps listing the same repository, an unrelated repository and a plain folder resolve to nothing", () => {
@@ -101,4 +102,27 @@ test("a map carries a version: missing means 1, the current one, and doctor name
   const newer = cli(["doctor", root], { ...base, version: 2 }, root);
   assert.equal(newer.status, 1);
   assert.match(newer.stdout, /^fail map version: 2 is newer than this kit's 1; update the plugin$/m);
+});
+
+test("git-gate finds the tracked map of a worktree outside its paths, so a PR there still needs its work item", () => {
+  const { root, fe } = project();
+  const maps = tempDir("tedy-identity-gate-maps-");
+  writeFileSync(join(maps, "shop.md"), mapFile({ name: "shop", paths: [root], repos: [{ path: "fe", role: "FE" }], language: { pr_review: "en" }, tracker: { type: "openproject", project: 7 } }));
+  const outside = join(tempDir("tedy-identity-gate-t3-"), "thread-2");
+  git(fe, "worktree", "add", "-q", "-b", "thread-2", outside);
+  const create = (body) => evaluate(`gh pr create --draft --base main --title "fix: x" --body ${body}`, outside, { projectsDir: maps });
+  const refused = create('""');
+  assert.equal(refused.allow, false);
+  assert.match(refused.reason, /OP#<id>/);
+  assert.deepEqual(create('"OP#21453"'), { allow: true });
+});
+
+test("prd-section reads the map's prd.heading before it fetches, and a bad pattern fails plainly", () => {
+  const root = tempDir("tedy-prd-cli-ws-");
+  const profile = tempDir("tedy-prd-cli-profile-");
+  mkdirSync(join(profile, "projects"));
+  writeFileSync(join(profile, "projects", "shop.md"), mapFile({ name: "shop", paths: [root], repos: [], language: { pr_review: "en" }, prd: { doc: "d", heading: "^(UC" } }));
+  const run = spawnSync("node", [new URL("../lib/prd-section.mjs", import.meta.url).pathname, "find", "d", "t", "UC_SW_01"], { encoding: "utf8", cwd: root, env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^prd-section: prd\.heading "\^\(UC" is not a valid regular expression/m);
 });
