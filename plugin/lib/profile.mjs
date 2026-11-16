@@ -253,7 +253,7 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
 
 const USAGE = "usage: profile.mjs <path <relative-path>|doctor|init [noComments] [draftPrOnly]|publish-approval [ask]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
 
-function rebaseReport(result) {
+export function rebaseReport(result) {
   if (result.status === "current") return `${result.rel}: no kit commit since its base; nothing to rebase`;
   if (result.status === "clean") return `clean: applied ${result.applied.length} kit commit${result.applied.length === 1 ? "" : "s"} to ${result.rel}: ${result.applied.join(", ")}`;
   const rel = result.rel;

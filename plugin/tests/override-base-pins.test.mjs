@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { blobHash, overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "../lib/override-base-pins.mjs";
+import { rebaseReport } from "../lib/profile.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const PROFILE_SCRIPT = new URL("../lib/profile.mjs", import.meta.url).pathname;
@@ -152,4 +153,32 @@ test("profile doctor lists each override's base without failing, and pin works o
   const refused = spawnSync("node", [PROFILE_SCRIPT, "rebase", "style/none.md"], { encoding: "utf8", env });
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /style\/none\.md is not an override/);
+});
+
+test("a checkout older than the shared base says to update the plugin, and neither pin nor rebase moves the base back", () => {
+  const s = setup("A\n", "A\nmine\n");
+  const old = git(s.repo, "rev-parse", "HEAD");
+  s.change("A2\n", "newer sample");
+  pinOverride(PATH, s.opts);
+  const pinned = pins(s.dir);
+  git(s.repo, "checkout", "-q", old);
+  const status = s.status();
+  assert.equal(status.status, "stale");
+  assert.match(status.detail, /which this plugin checkout does not hold; update the plugin here before a rebase or a pin/);
+  assert.throws(() => pinOverride(PATH, s.opts), /update the plugin here/);
+  assert.throws(() => rebaseOverride(PATH, s.opts), /update the plugin here/);
+  assert.deepEqual(pins(s.dir), pinned);
+});
+
+test("a Markdown heading underline is not a conflict marker", () => {
+  const s = setup("A\n", "Title\n=======\n\nA\n");
+  assert.equal(pinOverride(PATH, s.opts).rel, PATH);
+  assert.equal(s.status().status, "ok");
+});
+
+test("the conflict report names the commit, the commits left and the four resolutions with their commands", () => {
+  const text = rebaseReport({ status: "conflict", rel: PATH, file: "/p/style/x.md", at: "abc1234", subject: "reword B", applied: ["0000001 one"], remaining: 2 });
+  assert.match(text, /^conflict: style\/x\.md at kit abc1234 reword B, after 0000001 one applied cleanly; 2 more kit commits after it$/m);
+  for (const line of ["- keep-old: profile.mjs rebase style/x.md keep-old", "- use-upstream: profile.mjs rebase style/x.md use-upstream", "- edit-overlay: edit /p/style/x.md, remove the markers, then run profile.mjs rebase style/x.md again", "- fork: profile.mjs rebase style/x.md fork <new-path>"]) assert.ok(text.includes(line), line);
+  assert.equal(rebaseReport({ status: "clean", rel: PATH, applied: ["abc1234 one"] }), "clean: applied 1 kit commit to style/x.md: abc1234 one");
 });

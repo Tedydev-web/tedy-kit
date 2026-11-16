@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize } from "node:path";
 
 const MANIFEST = "overrides.json";
-const MARKERS = /^(?:<{7} |={7}$|>{7} )/m;
+const MARKERS = /^(?:<{7}|>{7}) /m;
 
 export const blobHash = (content) => {
   const bytes = Buffer.from(content);
@@ -58,6 +58,17 @@ function override(rel, { dir, shared }) {
 const backupOf = (rel, stateDir) => join(stateDir, "override-rebase", rel);
 const nameOf = (rel) => `\`profile.mjs pin ${rel}\``;
 const unpinned = (rel) => `no base recorded; run ${nameOf(rel)} after checking it`;
+const newer = (rel, commit) => `the base of ${rel} is kit commit ${commit.slice(0, 7)}, which this plugin checkout does not hold; update the plugin here before a rebase or a pin, because a pin here would move the shared base back`;
+
+function holds(run, commit) {
+  try {
+    run("merge-base", "--is-ancestor", commit, "HEAD");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const markersIn = (rel) => `${rel} holds conflict markers, which models would read as text; resolve them, then run \`profile.mjs rebase ${rel}\` or ${nameOf(rel)}`;
 
 export function overrideStatus(paths, opts) {
@@ -70,14 +81,11 @@ export function overrideStatus(paths, opts) {
     if (blobHash(readFileSync(kit)) === base.blob) return { path: rel, status: "ok", detail: `unchanged since its base ${base.blob.slice(0, 7)}` };
     const run = kitGit(opts.shared, rel);
     if (!run) return { path: rel, status: "stale", detail: `the kit file changed since its base, and the plugin is no git checkout to say how; compare the two by hand, then run ${nameOf(rel)}` };
-    let commits = [];
-    try {
-      commits = base.commit ? run("log", "--format=%h %s", `${base.commit}..HEAD`, "--", rel).trim().split("\n").filter(Boolean) : [];
-    } catch {
-      commits = [];
-    }
-    const since = commits.length ? ` in ${commits.join(", ")}` : ", in no kit commit this checkout holds";
-    return { path: rel, status: "stale", detail: `the kit file changed since its base${since}; run \`profile.mjs rebase ${rel}\`` };
+    if (!base.commit) return { path: rel, status: "stale", detail: `the kit file changed since its base, which was pinned outside a git checkout; compare the two by hand, then run ${nameOf(rel)}` };
+    if (!holds(run, base.commit)) return { path: rel, status: "stale", detail: newer(rel, base.commit) };
+    const commits = run("log", "--format=%h %s", `${base.commit}..HEAD`, "--", rel).trim().split("\n").filter(Boolean);
+    if (!commits.length) return { path: rel, status: "stale", detail: `the kit file differs from its base in no kit commit, so the plugin checkout has an uncommitted edit; compare the two by hand, then run ${nameOf(rel)}` };
+    return { path: rel, status: "stale", detail: `the kit file changed since its base in ${commits.join(", ")}; run \`profile.mjs rebase ${rel}\`` };
   });
 }
 
@@ -96,6 +104,9 @@ function currentBase(rel, kit, shared) {
 export function pinOverride(path, { dir, shared, stateDir }) {
   const { rel, mine, kit } = override(path, { dir, shared });
   if (MARKERS.test(readFileSync(mine, "utf8"))) throw new Error(markersIn(rel));
+  const recorded = readPins(dir)[rel]?.commit;
+  const run = kitGit(shared, rel);
+  if (recorded && run && !holds(run, recorded)) throw new Error(newer(rel, recorded));
   const base = currentBase(rel, kit, shared);
   writePin(dir, rel, base);
   rmSync(backupOf(rel, stateDir), { force: true });
@@ -126,12 +137,8 @@ export function rebaseOverride(path, { dir, shared, stateDir }) {
   const run = kitGit(shared, rel);
   if (!run) throw new Error(`rebase of ${rel} needs the plugin's git checkout; compare the two by hand, then run ${nameOf(rel)}`);
   if (!base.commit) throw new Error(`the base of ${rel} has no kit commit, because it was pinned outside a git checkout; compare the two by hand, then run ${nameOf(rel)}`);
-  let commits;
-  try {
-    commits = run("rev-list", "--reverse", `${base.commit}..HEAD`, "--", rel).trim().split("\n").filter(Boolean);
-  } catch {
-    throw new Error(`the base commit ${base.commit} of ${rel} is not in ${shared}'s history; compare the two by hand, then run ${nameOf(rel)}`);
-  }
+  if (!holds(run, base.commit)) throw new Error(newer(rel, base.commit));
+  const commits = run("rev-list", "--reverse", `${base.commit}..HEAD`, "--", rel).trim().split("\n").filter(Boolean);
   const backup = backupOf(rel, stateDir);
   if (!commits.length) {
     rmSync(backup, { force: true });
