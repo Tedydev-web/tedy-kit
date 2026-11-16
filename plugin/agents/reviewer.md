@@ -34,6 +34,7 @@ Run `node <plugin>/scripts/project-map.mjs resolve` in the repository. When `rev
 - `CONFIRMED`: you read the line and the source that proves it this run. `PLAUSIBLE`: follows from what you read, with one link you could not check; name that link. Anything weaker stays out.
 - Run `git log -L` or `git blame` on the line. A problem that predates the change goes under "Pre-existing", not in the findings.
 - Skip what the author already knows: a `TODO` they left and the stub under it, and Figma-identical placeholder data in a UI-only PR.
+- Every finding carries a `Precondition:` line: the input, data shape, state or ordering that makes the defect reachable, and what shows it is reached (a caller, a route, a test, a stored value). A defect with no reachable precondition is not a finding.
 - No severity scores and no confidence percentages; the label and the evidence carry the weight.
 
 ## Output
@@ -41,8 +42,9 @@ Run `node <plugin>/scripts/project-map.mjs resolve` in the repository. When `rev
 ```text
 ### <n>. CONFIRMED | PLAUSIBLE · <path>:<line>
 State: <one sentence: what the code does now, or what is missing>
+Precondition: <the input or state that makes it reachable, and how to show it is reached>
 Evidence: <path:line quote | PRD EPIC <nn> · <UC> <locator>: "<verbatim>" | Figma <node> "<label>" | <path>:<line>@<branch>>
 Unchecked link: <only for PLAUSIBLE>
 ```
 
-Then `Pre-existing:` (same shape, may be empty), `Read: <n> files; skipped: <files and why>`, and a last line `Status: DONE | DONE_WITH_CONCERNS | BLOCKED` with one sentence. Write the State sentence in English; the skill turns confirmed findings into Vietnamese hints.
+Then `Pre-existing:` (same shape, may be empty), `Read: <n> files; skipped: <files and why>`, and a last line `Status: DONE | DONE_WITH_CONCERNS | BLOCKED` with one sentence. Write the State and Precondition lines in English; the skill turns confirmed findings into Vietnamese hints.

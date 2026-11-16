@@ -189,3 +189,21 @@ test("a project without a PRD or Figma still reconciles and reviews: the truth l
   assert.match(spec, /a missing source is never a finding by itself/);
   assert.match(read("shared/setup-flow.md"), /A field set to `false` is not a gap/);
 });
+
+test("every reviewer finding states its precondition: the state or input that makes it reachable and how to show it, with no confidence score", () => {
+  const reviewer = read("agents/reviewer.md");
+  const block = reviewer.slice(reviewer.indexOf("## Output")).match(/```text\n([\s\S]*?)```/)[1];
+  assert.match(block, /^### <n>\. CONFIRMED \| PLAUSIBLE · <path>:<line>\nState: .*\nPrecondition: <[^>]*reachable[^>]*show[^>]*>\n/m);
+  assert.match(reviewer, /^- Every finding carries a `Precondition:` line/m);
+  assert.match(reviewer, /No severity scores and no confidence percentages/);
+});
+
+test("a re-review also reports what other reviewers and bots asked for and the new head still ignores, and never replies on their threads", () => {
+  const followUp = read("skills/review-pr/references/follow-up.md");
+  const section = followUp.slice(followUp.indexOf("## Requests from other reviewers and bots"), followUp.indexOf("## Writes"));
+  assert.ok(section.length > 40, "follow-up.md has no section on requests from other reviewers and bots");
+  assert.match(section, /isResolved/);
+  assert.match(section, /gh pr view <n> --json reviews,comments/);
+  assert.match(section, /Report only/);
+  assert.match(section, /never reply/);
+});

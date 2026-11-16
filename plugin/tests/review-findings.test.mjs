@@ -13,6 +13,7 @@ test("a planted problem counts as found when a finding header names one of its l
   const text = [
     "### 1. CONFIRMED · src/cart.ts:5",
     "State: the loop reads one past the end.",
+    "Precondition: a cart with one item, which the checkout route renders.",
     "### 2. PLAUSIBLE · /tmp/x/work/src/checkout.ts:4",
     "### 3. CONFIRMED · src/cart.ts:17",
     "### 4. CONFIRMED · src/cart.ts:14",
