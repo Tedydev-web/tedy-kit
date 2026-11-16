@@ -12,6 +12,7 @@ export const fakeTracker = Object.freeze({
     hasRef: (body) => /\bGH-\d+\b/.test(body),
     hasNone: (body) => /^GH-none:[ \t]*\S/.test(body),
     first: (text) => text?.match(/\bGH-(\d+)\b/)?.[1],
+    format: (id) => `GH-${id}`,
   }),
   linkedIds: (text) => [...new Set([...String(text ?? "").matchAll(LINK)].map((match) => Number(match[1])))],
   token: null,

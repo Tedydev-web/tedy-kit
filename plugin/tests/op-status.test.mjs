@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gatherFacts, planLines } from "../lib/op-status.mjs";
+import { gatherFacts, planLines } from "../trackers/openproject/status.mjs";
 
 const TRACKER = {
   not_started: ["New"],

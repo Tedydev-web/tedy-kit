@@ -15,3 +15,6 @@ export function trackerOf(map, registry = TRACKERS) {
   if (!adapter) throw new Error(`unsupported tracker ${tracker.type}; registered: ${registered}`);
   return adapter;
 }
+
+export const trackerWriters = (registry = TRACKERS) => Object.values(registry).filter((adapter) => adapter.cli);
+export const trackersWithToken = (registry = TRACKERS) => Object.values(registry).filter((adapter) => adapter.token);

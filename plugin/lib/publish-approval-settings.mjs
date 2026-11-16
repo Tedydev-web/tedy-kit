@@ -2,18 +2,21 @@ import { chmodSync, copyFileSync, readFileSync, realpathSync, renameSync, statSy
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { STATE_DIR } from "./state-dir.mjs";
+import { trackerWriters } from "./tracker.mjs";
 
 export const CLAUDE_SETTINGS = process.env.TEDY_CLAUDE_SETTINGS ?? join(homedir(), ".claude", "settings.json");
 
+const trackerVerbs = (pick) => Object.fromEntries(trackerWriters().filter((adapter) => pick(adapter).length).map((adapter) => [adapter.cli, Object.freeze([...pick(adapter)])]));
+
 export const KIT_PUBLISH_WRITE_VERBS = Object.freeze({
   "github-write.mjs": Object.freeze(["post", "reply", "edit", "minimize", "resolve", "unresolve", "pr-body"]),
-  "openproject.mjs": Object.freeze(["apply"]),
+  ...trackerVerbs((adapter) => adapter.writeVerbs),
   "figma-comments.mjs": Object.freeze(["post", "reply", "delete"]),
   "gdoc-comments.mjs": Object.freeze(["reply", "anchor", "edit", "delete"]),
 });
 
 export const KIT_PUBLISH_APPLY_VERBS = Object.freeze({
-  "openproject.mjs": Object.freeze(["set", "comment", "comment-edit", "relation", "relation-delete", "rollback"]),
+  ...trackerVerbs((adapter) => adapter.applyVerbs),
   "doc-comment-file.mjs": Object.freeze(["post"]),
 });
 
@@ -22,8 +25,7 @@ const applyRules = (script) => KIT_PUBLISH_APPLY_VERBS[script].map((verb) => `Ba
 
 export const KIT_PUBLISH_ASK_RULES = Object.freeze([
   ...writeRules("github-write.mjs"),
-  ...writeRules("openproject.mjs"),
-  ...applyRules("openproject.mjs"),
+  ...trackerWriters().flatMap((adapter) => [...writeRules(adapter.cli), ...applyRules(adapter.cli)]),
   ...writeRules("figma-comments.mjs"),
   ...writeRules("gdoc-comments.mjs"),
   ...applyRules("doc-comment-file.mjs"),

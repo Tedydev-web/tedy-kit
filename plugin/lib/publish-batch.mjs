@@ -1,3 +1,4 @@
+import { trackerWriters } from "./tracker.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -82,33 +83,12 @@ function readJson(dir, path) {
   }
 }
 
-function openprojectSummary(verb, positional, flags, body) {
-  const [first, second] = positional;
-  if (verb === "comment") return `OP #${first} comment${body}`;
-  if (verb === "comment-edit") return `OP comment-edit ${first}${body}`;
-  if (verb === "set") {
-    const fields = Object.entries(flags).filter(([key]) => !["apply", "lock"].includes(key)).map(([key, value]) => `${key}=${value}`);
-    return `OP #${first} set ${fields.join(", ")}`;
-  }
-  if (verb === "relation") return `OP #${first} ${flags.type ?? "relation"} #${second}`;
-  if (verb === "relation-delete") return `OP relation-delete ${first}`;
-  if (verb === "rollback") return `OP rollback${flags.delete ? " --delete" : ""}`;
-  return null;
-}
-
 export function itemSummary(item, dir) {
   const [script, verb, ...rest] = item;
   const { positional, flags } = parseArgs(rest);
   const body = quoted(excerpt(readText(dir, flags["body-file"])));
-  if (script === "openproject.mjs") {
-    if (verb === "apply") {
-      const drafts = readJson(dir, positional[0]);
-      const list = Array.isArray(drafts) ? drafts : [];
-      const shown = list.slice(0, 3).map((draft) => `${draft?.id ? `#${draft.id} ` : ""}«${excerpt(draft?.subject)}»`).join(", ");
-      return `OP apply ${list.length} task ${shown}${list.length > 3 ? ", …" : ""}`.trim();
-    }
-    return openprojectSummary(verb, positional, flags, body) ?? `OP ${verb}`;
-  }
+  const tracker = trackerWriters().find((adapter) => adapter.cli === script);
+  if (tracker) return tracker.summarize(verb, positional, flags, { body, excerpt, readJson: (file) => readJson(dir, file) });
   if (script === "figma-comments.mjs") {
     if (verb === "post") return `Figma ${flags.file ?? "?"} ${positional[0] ?? "?"} comment${body}`;
     return `Figma ${verb} ${positional[0] ?? "?"}${body}`;
@@ -181,7 +161,7 @@ export function run() {
   const argv = process.argv.slice(2);
   const { positional, flags } = parseArgs(argv);
   if (positional.length !== 1 || (!flags.summary && typeof flags.shows !== "string" && shownSummary(argv) === null)) {
-    console.error('usage: publish-batch.mjs <batch.json> --summary | publish-batch.mjs <batch.json> --shows "<the line --summary printed>"\n  batch.json = { "items": [["openproject.mjs", "comment", "<id>", "--body-file", "<file>", "--apply"], …] }');
+    console.error('usage: publish-batch.mjs <batch.json> --summary | publish-batch.mjs <batch.json> --shows "<the line --summary printed>"\n  batch.json = { "items": [["github-write.mjs", "reply", "<pr>", "<comment id>", "--body-file", "<file>", "--repo", "<owner/repo>"], …] }');
     process.exit(2);
   }
   const file = resolve(positional[0]);

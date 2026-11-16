@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { batchItems, linkedIds, readSince, searchSince, sweepPlan, writeSince } from "../lib/merged-sweep.mjs";
+import { readSince, searchSince, writeSince } from "../lib/merged-sweep.mjs";
+import { batchItems, sweepPlan } from "../trackers/openproject/status.mjs";
+import { linkedIds } from "../trackers/openproject/adapter.mjs";
 import { batchSummary, readBatch } from "../lib/publish-batch.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -87,7 +89,7 @@ const sweepRun = async (args, ghExit) => {
   const state = join(root, "state");
   const bin = join(root, "bin");
   for (const dir of [repo, join(profile, "projects"), bin]) mkdirSync(dir, { recursive: true });
-  writeFileSync(join(profile, "projects", "shop.md"), `# map\n\n\`\`\`json\n${JSON.stringify({ name: "shop", paths: [repo], repos: [{ path: ".", role: "FE" }], tracker: { merge_status: { Task: "Merged" } } })}\n\`\`\`\n`);
+  writeFileSync(join(profile, "projects", "shop.md"), `# map\n\n\`\`\`json\n${JSON.stringify({ name: "shop", paths: [repo], repos: [{ path: ".", role: "FE" }], tracker: { type: "openproject", merge_status: { Task: "Merged" } } })}\n\`\`\`\n`);
   writeFileSync(join(bin, "gh"), `#!/bin/sh\n${ghExit ? 'echo "gh: not logged in" >&2; exit 1' : "echo '[]'"}\n`);
   chmodSync(join(bin, "gh"), 0o755);
   const out = spawnSync("node", [new URL("../scripts/merged-sweep.mjs", import.meta.url).pathname, ...args], { cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state } });
@@ -165,7 +167,7 @@ async function inboxWorld({ sessions }) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
   writeFileSync(join(root, ".config", "op", "config.json"), JSON.stringify({ url: `http://127.0.0.1:${port}`, token: "test-" + "token-value" }));
-  const tracker = { project: 183, not_started: ["New"], flow: { Task: { start: "In progress", review: "Merged/Code Review", merged: "Closed", revert: "In progress" } } };
+  const tracker = { type: "openproject", project: 183, not_started: ["New"], flow: { Task: { start: "In progress", review: "Merged/Code Review", merged: "Closed", revert: "In progress" } } };
   writeFileSync(join(profile, "projects", "shop.md"), `# map\n\n\`\`\`json\n${JSON.stringify({ name: "shop", paths: [repo], repos: [{ path: ".", role: "FE", branch: "dev" }], tracker, sessions })}\n\`\`\`\n`);
   const env = { ...process.env, HOME: root, PATH: `${bin}:${process.env.PATH}`, GH_FIXTURE: join(root, "gh.json"), TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state };
   const run = (args) => promisify(execFile)("node", [new URL("../scripts/merged-sweep.mjs", import.meta.url).pathname, ...args], { cwd: repo, env }).then(({ stdout }) => stdout, (error) => assert.fail(`${error.stdout}${error.stderr}`));

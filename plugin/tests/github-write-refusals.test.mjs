@@ -10,6 +10,7 @@ import { pullRequestCheckout } from "./git-sibling-for-tests.mjs";
 
 const SCRIPT = new URL("../lib/github-write.mjs", import.meta.url).pathname;
 
+const OPENPROJECT_MAP = { tracker: { type: "openproject" } };
 const run = (args, options) => runWithFakeGh(SCRIPT, args, options);
 
 const CLEAN_DIFF = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -9,2 +10,2 @@\n context line\n+added line\n";
@@ -139,7 +140,7 @@ test("pr-body refuses a body with no OP link and writes nothing", () => {
   const body = join(dir, "b.md");
   writeFileSync(body, "just a body\n");
   const fixture = { prView: { number: 744, isDraft: true, author: { login: "tedy" }, body: "old" }, login: "tedy" };
-  const result = run(["pr-body", "744", "--repo", "o/r", "--body-file", body], { fixture, cwd: dir });
+  const result = run(["pr-body", "744", "--repo", "o/r", "--body-file", body], { fixture, cwd: dir, profileDir: mappedProfile(dir, undefined, OPENPROJECT_MAP) });
   assert.notEqual(result.status, 0);
   assert.match(result.out, /the body has no OP#<id>/);
   assert.equal(result.writes.length, 0);
@@ -164,7 +165,7 @@ test("pr-body refreshes a ready PR only with the recorded pr-body output for the
   writeFileSync(join(dir, "b.md"), body);
   const fixture = { prView: { number: 744, isDraft: false, author: { login: "tedy" }, body: "OP#21453\n\nTask read at earlier" }, login: "tedy" };
   const args = ["pr-body", "744", "--repo", "o/r", "--body-file", "b.md", "--dry-run"];
-  const options = { fixture, cwd: dir, stateDir: process.env.TEDY_STATE_DIR };
+  const options = { fixture, cwd: dir, stateDir: process.env.TEDY_STATE_DIR, profileDir: mappedProfile(dir, undefined, OPENPROJECT_MAP) };
   const handWritten = run(args, options);
   assert.equal(handWritten.status, 1);
   assert.match(handWritten.out, /^refused: #744 is ready; its body is replaced only with the unedited output of openproject\.mjs pr-body 21453$/m);

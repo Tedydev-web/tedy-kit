@@ -10,7 +10,8 @@ import { resolveMap } from "../lib/project-map.mjs";
 import { shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import { check as checkQuoted } from "./publish-quote-gate.mjs";
-import { evaluate as trackerToken, trackerHost } from "./tracker-token-gate.mjs";
+import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
+import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
 
 export { splitSegments, tokenize };
 
@@ -49,7 +50,8 @@ const WRAPPERS = new Map([
 ]);
 const WRAPPER_ARGUMENTS = new Map([["timeout", 1], ["flock", 1]]);
 const LOCAL_RUNNERS = new Set(["find", "script", "busybox"]);
-const KIT_SCRIPTS = ["github-write.mjs", "openproject.mjs", "figma-comments.mjs", "gdoc-comments.mjs", "doc-comment-file.mjs", "publish-batch.mjs"];
+const TRACKER_SCRIPTS = trackerWriters().map((adapter) => adapter.cli);
+const KIT_SCRIPTS = ["github-write.mjs", ...TRACKER_SCRIPTS, "figma-comments.mjs", "gdoc-comments.mjs", "doc-comment-file.mjs", "publish-batch.mjs"];
 const SEARCH_TOOLS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "fdfind", "ag", "ack"]);
 const SEARCH_EXEC = /^(?:-x|-X|--exec|--exec-batch|--pre|--pre-glob)(?:=|$)/;
 export const DATA_PROGRAMS = new Set(["printf", "echo", "cat", "tee", "mkdir", "cp", "mv", "rm", "touch", "chmod", "cd", "true"]);
@@ -64,12 +66,14 @@ const MAX_COMMAND = 10_000;
 const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no heredoc code and no command word in a variable. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
 const UNREADABLE_REASON = `tedy gate: this command runs code the gate cannot read (a command word built at run time, eval, a shell or interpreter reading code from stdin, a heredoc, a pipe or a process substitution, a shell given -c, an interpreter one-liner that mentions gh, or git -c alias/core). ${REWRITE}`;
 const MERGE_REASON = "tedy gate: merging or marking a PR ready belongs to the user. Allow it only if the user asked for this exact PR in this turn.";
-const PUBLISH = /(?:github-write\.mjs["']?\s+(?:post|reply|edit|minimize|resolve|unresolve|pr-body)|openproject\.mjs["']?\s+apply|figma-comments\.mjs["']?\s+(?:post|reply|delete)|gdoc-comments\.mjs["']?\s+(?:reply|anchor|edit|delete))\b|^(?=[\s\S]*--apply\b)[\s\S]*?(?:openproject\.mjs["']?\s+(?:set|comment|comment-edit|relation|relation-delete|rollback)|doc-comment-file\.mjs["']?\s+post)\b|publish-batch\.mjs["']?\s[\s\S]*?--shows\b/;
+const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `${escapeName(script)}["']?\\s+(?:${verbs.join("|")})`).join("|");
+const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\b|^(?=[\\s\\S]*--apply\\b)[\\s\\S]*?(?:${scriptVerbs(KIT_PUBLISH_APPLY_VERBS)})\\b|publish-batch\\.mjs["']?\\s[\\s\\S]*?--shows\\b`);
 export { CLAUDE_SETTINGS };
 const REWRITING_PUSH = /^(-f|--force|--force-with-lease(=.*)?|--force-if-includes|--mirror|--all|--prune|-d|--delete)$/;
 export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute)$/;
 const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the user's permission rules never ask. Run the publish as a plain Bash command of its own, so the permission rule asks the user before it goes out.";
-const KIT_WRITER = /(?:github-write|openproject|figma-comments|gdoc-comments|doc-comment-file)\.mjs/;
+const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
 const BATCH_SCRIPT = /publish-batch\.mjs/;
 const KIT_VERB = new RegExp(`(?<![\\w-])(?:${[...new Set([...Object.values(KIT_PUBLISH_WRITE_VERBS), ...Object.values(KIT_PUBLISH_APPLY_VERBS)].flat())].join("|")})(?![\\w-])`);
 const CTX_CODE_PUBLISH_REASON = "tedy gate: this context-mode code names a kit publish script with a write verb, and code in a language other than shell is not something the gate or the user's permission rules can read, so it would write with no prompt. It is refused. Run the publish as a plain Bash command of its own, `node <plugin>/scripts/<script>.mjs <verb> …`, so the permission rule asks the user before it writes.";
@@ -431,7 +435,7 @@ function mentionsGhMerge(segment) {
   return rest.includes("pr") && rest.some((word) => word === "merge" || word === "ready");
 }
 
-export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile } = {}) {
+export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, trackers } = {}) {
   if (command.length > MAX_COMMAND) return { allow: false, reason: `tedy gate: this command is longer than ${MAX_COMMAND} characters, too long to check. ${REWRITE}` };
   let asked = null;
   let rewrite = null;
@@ -472,9 +476,17 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
         askFor(`tedy gate: a project map could not be read, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
         return null;
       }
-      const body = found?.map?.tracker ? (prBody(args, dir) ?? "") : "";
-      if (found?.map?.tracker && !/\bOP#\d+\b/.test(body) && !/^OP#none:[ \t]*\S/.test(body)) {
-        return { allow: false, reason: `tedy gate: this project tracks work in OpenProject, so every PR body carries its work package as \`OP#<id>\`, and this ${verb} would leave it out. No work package yet: stop, ask the user whether to run /tedy:pm for one, and open or edit the PR once it exists. When the user chooses no work package, the body's first line is \`OP#none: <reason>\`. A body file must already exist when the command runs.` };
+      let tracker;
+      try {
+        tracker = trackerOf(found?.map, trackers);
+      } catch (error) {
+        askFor(`tedy gate: ${error.message}, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
+        return null;
+      }
+      if (!tracker.ref) return null;
+      const body = prBody(args, dir) ?? "";
+      if (!tracker.ref.hasRef(body) && !tracker.ref.hasNone(body)) {
+        return { allow: false, reason: `tedy gate: this project tracks work in ${tracker.label}, so every PR body carries its work package as \`${tracker.ref.example}\`, and this ${verb} would leave it out. No work package yet: stop, ask the user whether to run /tedy:pm for one, and open or edit the PR once it exists. When the user chooses no work package, the body's first line is \`${tracker.ref.noneExample}\`. A body file must already exist when the command runs.` };
       }
       return null;
     };
@@ -584,7 +596,7 @@ function judge(input, tool) {
   try {
     let result = CTX_TOOL.test(tool) && publishingSegments(command).length ? { allow: false, reason: CTX_PUBLISH_REASON } : evaluate(command, input.cwd ?? process.cwd(), { gates, settingsFile: CLAUDE_SETTINGS });
     if (result.allow || result.ask) {
-      const token = trackerToken(input.tool_input, trackerHost(), { cwd: input.cwd ?? process.cwd() });
+      const token = trackerToken(input.tool_input, input.cwd ?? process.cwd());
       if (token) result = { allow: false, reason: token };
     }
     if ((result.allow || result.ask) && gates.publishQuote) {

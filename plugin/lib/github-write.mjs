@@ -6,7 +6,7 @@ import { GITHUB_WRITE_DRY_RUN_VERBS, githubWriteDryRun, parseFlags } from "./cli
 import { lintComment, lintDraft, mapLanguage, parseDraft, readDiff, snapshotPath, SPEC_HEADER } from "./draft-lint.mjs";
 import { fetchTab, indexTab, quoteInText, UC_ID } from "./prd-section.mjs";
 import { logGate, logRefusal, refusedLine } from "./hook-io.mjs";
-import { generatedPrBodyOp } from "../trackers/openproject/cli.mjs";
+import { trackerOf } from "./tracker.mjs";
 import { prdFiles, resolveMap } from "./project-map.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { pinnedSources, recheckPinned } from "./source-pins.mjs";
@@ -281,16 +281,15 @@ async function reply(pr, id, flags) {
   });
 }
 
-const opOf = (text) => text?.match(/\bOP#(\d+)\b/)?.[1];
-
-export function prBodyRefusal(pr, me, body, generatedFor) {
-  const op = opOf(body);
-  if (!op) return "the body has no OP#<id>";
+export function prBodyRefusal(pr, me, body, generatedFor, tracker) {
+  const ref = tracker.ref;
+  const op = ref?.first(body);
+  if (ref && !op) return `the body has no ${ref.example}`;
   if (pr.author?.login !== me) return `#${pr.number} belongs to ${pr.author?.login}, not ${me}`;
-  if (pr.isDraft) return null;
-  const current = opOf(pr.body);
-  if (current !== op) return `#${pr.number} is ready and points to ${current ? `OP#${current}` : "no work package"}, not OP#${op}; a ready PR keeps its work package`;
-  if (generatedFor !== op) return `#${pr.number} is ready; its body is replaced only with the unedited output of openproject.mjs pr-body ${op}`;
+  if (pr.isDraft || !ref) return null;
+  const current = ref.first(pr.body);
+  if (current !== op) return `#${pr.number} is ready and points to ${current ? ref.format(current) : "no work package"}, not ${ref.format(op)}; a ready PR keeps its work package`;
+  if (generatedFor !== op) return `#${pr.number} is ready; its body is replaced only with the unedited output of ${tracker.cli} pr-body ${op}`;
   return null;
 }
 
@@ -301,7 +300,9 @@ function prBody(number, flags) {
   const view = () => JSON.parse(gh(["pr", "view", String(number), "--repo", repo, "--json", "number,isDraft,author,body"]));
   return writing(flags, [prKey(repo, number)], async (recorded) => {
     const pr = view();
-    const refusal = prBodyRefusal(pr, gh(["api", "user", "-q", ".login"]).trim(), body, generatedPrBodyOp(body));
+    const tracker = trackerOf(resolveMap(process.cwd())?.map);
+    const generatedFor = tracker.runtime ? (await tracker.runtime()).generatedFor(body) : null;
+    const refusal = prBodyRefusal(pr, gh(["api", "user", "-q", ".login"]).trim(), body, generatedFor, tracker);
     if (refusal) return refuse("github-write", [`refused: ${refusal}`]);
     if (pr.body.trim() === body) {
       console.log(`#${number} already has this body; nothing written`);

@@ -4,9 +4,10 @@ import { basename, dirname, join, matchesGlob, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
+import { trackersWithToken } from "../lib/tracker.mjs";
 
-const TOKEN_FILE = [/\.config\/op\/config\.json/, /["']op["']\s*[,/+]\s*["']config\.json["']/];
-const CONFIG_FILE = join(homedir(), ".config", "op", "config.json");
+const GUARDED = trackersWithToken();
+const FIRST = GUARDED[0];
 const PATH_FIELDS = ["file_path", "path", "notebook_path"];
 const GLOB = /[*?[]/;
 const RECURSIVE_READERS = new Set(["rg", "grep", "egrep", "fgrep", "ag", "ack", "tar", "zip"]);
@@ -15,8 +16,7 @@ const EXEC_FLAG = /^(-exec|-execdir|-ok|-okdir|-x|--exec|-X|--exec-batch)$/;
 const PIPED_TO_RUNNER = /\|\s*(xargs|parallel|while|for|sh|bash|zsh|env)\b/;
 const WRITE_VERB = /\b(POST|PATCH|PUT|DELETE)\b|(^|\s)(-X|--request)\b|method\s*[:=]|requests\.(post|patch|put|delete)\b|\.(post|patch|put|delete)\s*\(/i;
 
-export const REASON =
-  "tedy gate: the OpenProject token stays inside the kit's tracker scripts, and every tracker write goes through `openproject.mjs` (preview/apply, set, comment) so it gets the form check, lock, sidecar and read-back (pm/references/tracker-openproject.md). If the script lacks what you need, stop and tell the user; never write around it.";
+export const REASON = FIRST?.token.reason ?? "tedy gate: the tracker token stays inside the kit's tracker scripts.";
 
 export function strings(value) {
   if (typeof value === "string") return [value];
@@ -25,9 +25,10 @@ export function strings(value) {
   return [];
 }
 
-export function trackerHost(read = () => readFileSync(CONFIG_FILE, "utf8")) {
+export function trackerHost(read, adapter = FIRST) {
+  if (!adapter) return null;
   try {
-    return new URL(JSON.parse(read()).url).host;
+    return adapter.token.host(read ?? (() => readFileSync(adapter.token.file, "utf8")));
   } catch {
     return null;
   }
@@ -78,10 +79,12 @@ function namesConfig(path, config) {
   }
 }
 
-export function evaluate(toolInput, host, { configFile = CONFIG_FILE, cwd = process.cwd() } = {}) {
+export function evaluate(toolInput, host, { configFile = FIRST?.token.file, patterns = FIRST?.token.patterns ?? [], reason = REASON, cwd = process.cwd() } = {}) {
+  const REASON = reason;
   const texts = strings(toolInput);
-  if (texts.some((text) => TOKEN_FILE.some((pattern) => pattern.test(text)))) return REASON;
+  if (texts.some((text) => patterns.some((pattern) => pattern.test(text)))) return REASON;
   if (host && texts.some((text) => text.includes(host) && WRITE_VERB.test(text))) return REASON;
+  if (!configFile) return null;
   if (!existsSync(configFile)) return null;
   const config = real(configFile);
   const configDir = dirname(config);
@@ -99,10 +102,18 @@ export function evaluate(toolInput, host, { configFile = CONFIG_FILE, cwd = proc
   return null;
 }
 
+export function evaluateAll(toolInput, cwd) {
+  for (const adapter of GUARDED) {
+    const reason = evaluate(toolInput, trackerHost(undefined, adapter), { configFile: adapter.token.file, patterns: adapter.token.patterns, reason: adapter.token.reason, cwd });
+    if (reason) return reason;
+  }
+  return null;
+}
+
 export function run() {
   const input = readHookInput({ askOnFailure: true });
   try {
-    const reason = evaluate(input.tool_input, trackerHost(), { cwd: input.cwd ?? process.cwd() });
+    const reason = evaluateAll(input.tool_input, input.cwd ?? process.cwd());
     if (reason) {
       logGate({ hook: "tracker-token-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd });
       deny(reason);

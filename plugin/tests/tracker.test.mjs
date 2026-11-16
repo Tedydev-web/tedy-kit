@@ -19,7 +19,7 @@ function assertAdapter(adapter) {
   }
   assert.match(adapter.cli, /^[a-z-]+\.mjs$/);
   for (const field of ["example", "noneExample"]) assert.equal(typeof adapter.ref[field], "string", `${adapter.type}: ref.${field}`);
-  for (const field of ["hasRef", "hasNone", "first"]) assert.equal(typeof adapter.ref[field], "function", `${adapter.type}: ref.${field}`);
+  for (const field of ["hasRef", "hasNone", "first", "format"]) assert.equal(typeof adapter.ref[field], "function", `${adapter.type}: ref.${field}`);
   assert.equal(adapter.ref.hasNone(adapter.ref.noneExample.replace("<reason>", "spike only")), true);
   assert.equal(adapter.ref.hasNone(`text first\n${adapter.ref.noneExample.replace("<reason>", "x")}`), false);
   assert.equal(adapter.ref.hasRef("no reference at all"), false);

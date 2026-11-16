@@ -5,57 +5,26 @@ import { pathToFileURL } from "node:url";
 import { stamp } from "./pending.mjs";
 import { itemCommand } from "./publish-batch.mjs";
 import { STATE_DIR } from "./hook-io.mjs";
-import { loadConfig } from "../trackers/openproject/client.mjs";
+import { trackerOf } from "./tracker.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
-import { gatherFacts, listPullRequests } from "./op-status.mjs";
+import { listPullRequests } from "./op-status.mjs";
 import { mapRepos } from "./source-pin-git.mjs";
-import { flowOf, linkedIds, planStatus } from "./status-flow.mjs";
+import { flowOf } from "./status-flow.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 export const searchSince = (since) => `${new Date(sinceTime(since)).toISOString().slice(0, 19)}Z`;
 
 const FIRST_RUN_DAYS = 7;
 
-export { linkedIds };
 
-const assigneeId = (workPackage) => Number(workPackage._links.assignee?.href?.split("/").pop()) || null;
-
-export function sweepPlan({ gathered, meId, tracker }) {
-  const updates = [];
-  const skipped = [];
-  for (const { id, workPackage, facts } of [...gathered].sort((a, b) => a.id - b.id)) {
-    if (!workPackage) {
-      skipped.push({ id, why: "not found" });
-      continue;
-    }
-    if (assigneeId(workPackage) !== meId) {
-      skipped.push({ id, why: "assigned to someone else" });
-      continue;
-    }
-    const plan = planStatus(facts, tracker);
-    if (plan.skip) skipped.push({ id, why: plan.skip });
-    else {
-      const prs = facts.prs.filter((pr) => pr.base === pr.integration && pr.state !== "closed");
-      updates.push({ id, subject: workPackage.subject, type: facts.type, from: facts.status, via: plan.via ?? [], to: plan.to, assign: plan.assign === "author" ? workPackage._links.author.title : null, lock: workPackage.lockVersion, event: plan.event, prs });
-    }
-  }
-  return { updates, skipped };
-}
-
-export const batchItems = (updates) =>
-  updates.flatMap((update) => {
-    const steps = [...(update.via ?? []), update.to];
-    return steps.map((status, step) => ["openproject.mjs", "set", String(update.id), "--status", status, ...(status === update.to && update.assign ? ["--assignee", update.assign] : []), "--apply", "--lock", String(update.lock + step)]);
-  });
-
-function writeBatch(map, updates) {
+function writeBatch(map, items) {
   const dir = join(map.paths[0], "plans", "drafts");
   mkdirSync(dir, { recursive: true });
   for (let n = 1; ; n += 1) {
     const file = join(dir, `${stamp()}-status-from-prs${n === 1 ? "" : `-${n}`}.json`);
     try {
-      writeFileSync(file, `${JSON.stringify({ items: batchItems(updates) }, null, 2)}\n`, { flag: "wx" });
+      writeFileSync(file, `${JSON.stringify({ items }, null, 2)}\n`, { flag: "wx" });
       return file;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -96,13 +65,19 @@ function listedPrs(map, since, withOpen) {
 
 async function main(argv) {
   const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
-  if (["--handoff", "--from", "--job"].some((name) => argv.includes(name))) {
+  if (["--handoff", "--from", "--job"].some((name) => argv.includes(name)) || argv.some((arg, index) => !arg.startsWith("--") && argv[index - 1] !== "--since")) {
     console.error("usage: merged-sweep.mjs [--since <ISO time>]");
     return 2;
   }
   const resolved = resolveMap(process.cwd());
   if (!resolved) throw new Error(`no project map covers ${process.cwd()}; run /tedy:setup`);
   const { map } = resolved;
+  const adapter = trackerOf(map);
+  if (!adapter.runtime) {
+    console.log(`the map ${map.name} has no tracker, so no work item status moves`);
+    return 0;
+  }
+  const runtime = await adapter.runtime();
   if (!Object.keys(flowOf(map.tracker ?? {})).length) {
     console.log(`the map ${map.name} has no tracker.flow or tracker.merge_status; add the status per work package type with /tedy:setup update`);
     return 1;
@@ -111,29 +86,29 @@ async function main(argv) {
   const since = flag("--since") ?? readSince(map.name) ?? new Date(Date.now() - FIRST_RUN_DAYS * 86_400_000).toISOString();
   sinceTime(since);
   const { prs, skipped } = listedPrs(map, since, true);
-  const ids = [...new Set(prs.flatMap((pr) => linkedIds(pr.body)))];
+  const ids = [...new Set(prs.flatMap((pr) => adapter.linkedIds(pr.body)))];
   console.log(`since ${since}: ${prs.filter((pr) => pr.mergedAt).length} merged and ${prs.filter((pr) => !pr.mergedAt).length} newly opened PR(s), ${ids.length} linked work package(s)`);
   let updates = [];
   if (ids.length) {
-    const client = loadConfig();
-    const meId = (await client.request("/api/v3/users/me")).id;
+    const client = runtime.connect();
+    const meId = await client.me();
     const repos = mapRepos(map).map((repo) => ({ ...repo, integration: repo.branches[0] }));
     const gathered = [];
     for (const id of ids) {
       try {
-        gathered.push({ id, ...(await gatherFacts(id, { request: (path) => client.request(path), listPrs: listPullRequests, repos, project: map.tracker.project, started: false })) });
+        gathered.push({ id, ...(await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, started: false })) });
       } catch (error) {
         console.log(`#${id}: ${error.message}`);
         gathered.push({ id });
       }
     }
-    const picked = sweepPlan({ gathered, meId, tracker: map.tracker });
+    const picked = runtime.sweepPlan({ gathered, meId, tracker: map.tracker });
     updates = picked.updates;
     for (const update of updates) console.log(`update #${update.id} ${update.type} ${[update.from, ...update.via, update.to].join(" → ")}${update.assign ? `, assign ${update.assign}` : ""} · ${update.event} ${update.prs.map((pr) => `${pr.repo}#${pr.number}`).join(", ")}`);
     for (const skip of picked.skipped) console.log(`skip #${skip.id}: ${skip.why}`);
   }
   if (updates.length) {
-    const path = writeBatch(map, updates);
+    const path = writeBatch(map, runtime.batchItems(updates));
     console.log(`batch: ${path}\n${itemCommand(["publish-batch.mjs", path, "--summary"])}`);
   }
   if (skipped.length) console.log(`mark kept at ${since}: ${skipped.length} repo(s) could not be listed`);
