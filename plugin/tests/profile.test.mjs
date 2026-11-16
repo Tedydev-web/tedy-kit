@@ -118,7 +118,7 @@ test("doctor reports the profile, config, rules, overrides and maps, and exits 1
   assert.match(ok.stdout, /^ok config: personal gates on: noComments, ghWrites$/m);
   assert.match(ok.stdout, /^rules: present$/m);
   assert.match(ok.stdout, /^overrides: style\/pr-comment\.md$/m);
-  assert.match(ok.stdout, /^projects: 1 map$/m);
+  assert.match(ok.stdout, /^projects: 1 map \(1 legacy \.md\)$/m);
   for (const name of ["claude-md-imports", "claude-version", "release-worktree"]) assert.match(ok.stdout, new RegExp(`^ok ${name}: `, "m"));
   const empty = runDoctor({ TEDY_PROFILE_DIR: join(dir, "none") });
   assert.equal(empty.status, 0);

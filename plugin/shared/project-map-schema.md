@@ -1,6 +1,10 @@
 # Project map schema
 
-One file per project, `<profile>/projects/<name>.md` (profile layout: `plugin/shared/profile-layout.md`): a short note for people, then exactly one ```json block that `plugin/scripts/project-map.mjs` parses. `/tedy:setup` writes and updates maps; the user answers questions and never edits a map by hand.
+One file per project, `<profile>/projects/<name>.json` (profile layout: `plugin/shared/profile-layout.md`): plain JSON that `plugin/scripts/project-map.mjs` reads, starting with `"$schema": "./project-map.schema.json"`. `/tedy:setup` writes and updates maps through questions, and the user may also edit a map by hand: `project-map.mjs doctor` is the guard, and a map that does not parse makes it fail and name the file (ADR 0026).
+
+`plugin/shared/project-map.schema.json` is the JSON Schema of the table below, generated from `plugin/lib/project-map-schema.mjs` by `project-map.mjs schema`, and a test keeps the two equal. `project-map.mjs init-schema` copies it into `<profile>/projects/`, where an editor resolves the relative `$schema` and completes and checks each key; `doctor` warns when the copy is missing or differs from the kit's.
+
+A legacy map, `<profile>/projects/<name>.md` with a short note and one ```json block, is still read; `doctor` prints ``warn map format: legacy format; run `project-map.mjs migrate <name>` ``. `migrate <name>` writes `<name>.json` from it with `$schema` first, `"version": 1` when the map had none, and the note's lines in `description`; it never overwrites a `.json` and leaves the `.md` for the user to delete. When both files exist for one name, the `.json` wins and `doctor` warns.
 
 A folder named like the map, `<profile>/projects/<name>/`, holds optional notes too long for the map: `review-calibration.md` is how the project's stack really works, read by `/tedy:review-pr` and the `reviewer` agent.
 
@@ -9,7 +13,9 @@ A map keeps only what cannot be looked up. Repository remotes, default branches,
 | Field | Required | Meaning |
 |---|---|---|
 | `version` | no | Map format version; unset means 1, the current one. `doctor` names it, fails on a version newer than the kit, and says what a migration would add to an older one |
-| `name` | yes | Same as the file name without `.md` |
+| `$schema` | no | `./project-map.schema.json`, the schema copy editors check the map against; `doctor` warns when it is absent |
+| `name` | yes | Same as the file name without `.json` |
+| `description` | no | A note for people: what the map covers and what is out of scope. No script reads it |
 | `paths` | yes | Absolute workspace paths; a session whose cwd starts with one of them uses this map, longest prefix first. When no path matches, a cwd inside a git repository that exactly one map lists in `repos[]` uses that map: a worktree anywhere through git's common dir, or another clone through its `origin` remote (`git@host:o/r`, `https://host/o/r` and `ssh://` forms count as one). Two maps listing it resolve to none |
 | `repos[]` | yes | `{ path, role, branch?, readonly? }`. `path` is relative to `paths[0]`. `role` is free text: `FE`, `BE`, `contract` (smart contracts or shared schemas such as proto), `admin-FE`, `admin-BE` and `prototype` keep their place on the truth ladder (`reconcile-flow.md`); any other word, such as `engine`, `infra` or `docs`, is read as code with no rank of its own. `branch` is the integration branch when it is not `origin/HEAD`. `readonly: true` means read and propose, never edit |
 | `language` | yes (`pr_review`) | `{ pr_review, pr_body, tracker, doc_figma }`, each `vi` or `en`; an unset one is `en`. `pr_review` is the review comments, `doc_figma` the Doc and Figma comments. `tracker` sets the language `task-lint` expects in work item subjects and descriptions (with `en`, Vietnamese prose is blocked; with `vi`, it is allowed), and `/tedy:pm` writes tasks in it. `pr_body` is the language of the prose the agent writes into a PR body, such as the reason on a no-item line; the tracker's PR-body output is kept as printed, because git-gate and the status sweep read its header |

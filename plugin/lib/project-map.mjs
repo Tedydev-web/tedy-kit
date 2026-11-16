@@ -1,33 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fetchTab } from "./prd-section.mjs";
-import { profileDir } from "./profile.mjs";
 import { discover } from "./project-discover.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { registeredTypes } from "./tracker.mjs";
-import { degradedRoles, schemaEntries, validateMap, versionCheck } from "./project-map-schema.mjs";
+import { degradedRoles, jsonSchema, schemaEntries, validateMap, versionCheck } from "./project-map-schema.mjs";
+import { formatChecks, initSchema, loadMaps, migrateMap, PROJECTS_DIR } from "./project-map-files.mjs";
 import { redact } from "./api-request.mjs";
 
-export const PROJECTS_DIR = join(profileDir(), "projects");
-
-export function parseMap(text) {
-  const block = text.match(/```json\n([\s\S]*?)\n```/);
-  if (!block) throw new Error("no ```json block in the map file");
-  try {
-    return JSON.parse(block[1]);
-  } catch (error) {
-    throw new Error(`map JSON does not parse: ${error.message}`);
-  }
-}
-
-export function loadMaps(dir = PROJECTS_DIR) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".md") && !name.startsWith("_"))
-    .map((name) => ({ file: join(dir, name), map: parseMap(readFileSync(join(dir, name), "utf8")) }));
-}
+export { loadMaps, parseMap, PROJECTS_DIR } from "./project-map-files.mjs";
 
 export function resolveMap(cwd, dir = PROJECTS_DIR) {
   const maps = loadMaps(dir);
@@ -39,9 +22,12 @@ export function resolveMap(cwd, dir = PROJECTS_DIR) {
       if (matches && (!best || prefix.length > best.length)) best = { ...entry, length: prefix.length };
     }
   }
-  if (best) return { file: best.file, map: best.map, by: "path" };
+  if (best) {
+    const { length, ...entry } = best;
+    return { ...entry, by: "path" };
+  }
   const found = byRepository(cwd, maps);
-  return found && { file: found.file, map: found.map, by: "repository" };
+  return found && { ...found, by: "repository" };
 }
 
 export const normalRemote = (url) =>
@@ -184,13 +170,20 @@ export function checkRepos(map) {
 }
 
 async function doctor(cwd) {
-  const resolved = resolveMap(cwd);
+  let resolved;
+  try {
+    resolved = resolveMap(cwd);
+  } catch (error) {
+    console.log(`NOT_READY\nfail map: ${error.message}`);
+    return 1;
+  }
   if (!resolved) {
     console.log(`NOT_READY\nfail map: no project map in ${PROJECTS_DIR} covers ${cwd}; run /tedy:setup`);
     return 1;
   }
   const { file, map } = resolved;
   const results = [{ check: "map", status: "ok", detail: resolved.by === "repository" ? `${file} (matched by git repository, outside its paths)` : file }];
+  results.push(...formatChecks(resolved));
   if (map && typeof map === "object" && !Array.isArray(map)) results.push(versionCheck(map));
   const sibling = unlistedRepoWarning(cwd, resolved);
   if (sibling) results.push({ check: "map match", status: "warn", detail: sibling });
@@ -277,6 +270,24 @@ function explain(key) {
 
 async function main([command, argument]) {
   if (command === "explain") return explain(argument);
+  if (command === "schema") {
+    console.log(JSON.stringify(jsonSchema(), null, 2));
+    return 0;
+  }
+  if (command === "init-schema") {
+    const { file, written } = initSchema();
+    console.log(written ? `wrote ${file}; editors now check each map's "$schema"` : `${file} is already current`);
+    return 0;
+  }
+  if (command === "migrate") {
+    if (!argument) {
+      console.error("usage: project-map.mjs migrate <name>");
+      return 2;
+    }
+    const { source, target } = migrateMap(argument);
+    console.log(`wrote ${target}; ${source} is left for you to delete once doctor reads the JSON`);
+    return 0;
+  }
   const cwd = argument ?? process.cwd();
   if (command === "doctor") return doctor(cwd);
   if (command === "discover") {
@@ -299,7 +310,7 @@ async function main([command, argument]) {
     console.log(`required: ${gaps.required.join(", ") || "none"}\noptional: ${gaps.optional.join(", ") || "none"}`);
     return gaps.required.length ? 1 : 0;
   }
-  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key]");
+  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key] | migrate <name> | init-schema | schema");
   return 2;
 }
 

@@ -72,7 +72,7 @@ test("explain prints each key with its one-line meaning and its value, and one k
   const all = cli(["explain"], map, root);
   assert.equal(all.status, 0, all.stderr);
   assert.match(all.stdout, /^shop\.md, map version 1$/m);
-  assert.match(all.stdout, /^name: same as the map's file name without \.md = "shop"$/m);
+  assert.match(all.stdout, /^name: same as the map's file name without \.json = "shop"$/m);
   assert.match(all.stdout, /^language\.tracker: language of work item subjects and descriptions = \(unset, en\)$/m);
   assert.match(all.stdout, /^tracker\.flow: status flow keyed by work item type = \(unset\)$/m);
   assert.match(all.stdout, /^repos\[\]\.role: FE, BE, contract, admin-FE, admin-BE, prototype, or any other word$/m);
@@ -94,8 +94,9 @@ test("explain prints no secret, even one pasted into the map by mistake", () => 
 });
 
 test("a map carries a version: missing means 1, the current one, and doctor names it; a newer one fails", () => {
-  assert.deepEqual(validateMap({ name: "a", version: 1 }), []);
-  assert.equal(validateMap({ name: "a", version: "1" })[0].status, "fail");
+  const bare = { name: "a", paths: ["/w"], repos: [], language: { pr_review: "en" } };
+  assert.deepEqual(validateMap({ ...bare, version: 1 }), []);
+  assert.equal(validateMap({ ...bare, version: "1" })[0].status, "fail");
   const root = tempDir("tedy-version-ws-");
   const base = { name: "shop", paths: [root], repos: [], language: { pr_review: "en" } };
   assert.match(cli(["doctor", root], base, root).stdout, /^ok map version: 1 \(unset means 1\), the current version; no migration is pending$/m);

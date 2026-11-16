@@ -205,8 +205,11 @@ function doctor(dir, env = process.env) {
   lines.push(existsSync(join(dir, "rules.md")) ? "rules: present" : "rules: missing; run profile.mjs init");
   const shadowed = overrides(dir);
   lines.push(`overrides: ${shadowed.length ? shadowed.join(", ") : "none"}`);
-  const maps = files(join(dir, "projects")).filter((rel) => !rel.includes("/") && rel.endsWith(".md") && !rel.startsWith("_")).length;
-  lines.push(`projects: ${maps} map${maps === 1 ? "" : "s"}`);
+  const names = files(join(dir, "projects")).filter((rel) => !rel.includes("/") && !rel.startsWith("_") && rel !== "project-map.schema.json");
+  const json = names.filter((rel) => rel.endsWith(".json")).length;
+  const legacy = names.filter((rel) => rel.endsWith(".md") && !names.includes(`${rel.slice(0, -3)}.json`)).length;
+  const maps = json + legacy;
+  lines.push(`projects: ${maps} map${maps === 1 ? "" : "s"}${legacy ? ` (${legacy} legacy .md)` : ""}`);
   process.stdout.write(`${lines.join("\n")}\n`);
   return status;
 }

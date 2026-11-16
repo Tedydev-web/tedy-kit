@@ -7,7 +7,8 @@ The engine (this plugin) holds no personal or project data. Everything that belo
   config.json            gate switches and chat language; optional, defaults below
   rules.md               always-on rules, imported from ~/.claude/CLAUDE.md
   style/<name>.md        overrides plugin/shared/style/<name>.md
-  projects/<name>.md     project maps (fields in plugin/shared/project-map-schema.md)
+  projects/<name>.json   project maps (fields in plugin/shared/project-map-schema.md); a legacy <name>.md is read until migrated
+  projects/project-map.schema.json  the kit's map schema, copied by project-map.mjs init-schema for editors
   projects/<name>/       notes too long for a map, such as review-calibration.md
   public-denylist.txt    terms public-scan.mjs must never find in a public repository
   release-tag            the tag a linked-worktree plugin install must sit on; profile.mjs doctor checks it

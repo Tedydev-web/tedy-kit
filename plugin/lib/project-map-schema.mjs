@@ -1,10 +1,10 @@
 import { flowOf } from "./status-flow.mjs";
 
 const string = (meaning, extra = {}) => ({ type: "string", meaning, ...extra });
-const list = (items, meaning) => ({ type: "list", items, meaning });
+const list = (items, meaning, extra = {}) => ({ type: "list", items, meaning, ...extra });
 const object = (keys, meaning, extra = {}) => ({ type: "object", keys, meaning, ...extra });
 const mapOf = (values, meaning) => ({ type: "map", values, meaning });
-const language = (meaning) => string(meaning, { values: ["vi", "en"], fallback: "en" });
+const language = (meaning, extra = {}) => string(meaning, { values: ["vi", "en"], fallback: "en", ...extra });
 const statuses = (meaning) => ({ type: "statuses", meaning });
 
 const FLOW_STEP = object(
@@ -22,9 +22,11 @@ export const MAP_VERSION = 1;
 const MIGRATIONS = {};
 
 export const MAP_SCHEMA = object({
+  $schema: string("the JSON Schema editors check the map against: ./project-map.schema.json"),
   version: { type: "number", meaning: "map format version; unset means 1" },
-  name: string("same as the map's file name without .md", { required: true }),
-  paths: list(string("absolute workspace path"), "workspace paths; a cwd under one of them uses this map, longest prefix first"),
+  name: string("same as the map's file name without .json", { required: true }),
+  description: string("a note for people: what the map covers and what is out of scope"),
+  paths: list(string("absolute workspace path"), "workspace paths; a cwd under one of them uses this map, longest prefix first", { required: true }),
   repos: list(
     object(
       {
@@ -36,15 +38,17 @@ export const MAP_SCHEMA = object({
       "one repository of the project",
     ),
     "the project's repositories",
+    { required: true },
   ),
   language: object(
     {
-      pr_review: language("language of PR review comments"),
+      pr_review: language("language of PR review comments", { required: true }),
       pr_body: language("language of the prose the agent writes into a PR body"),
       tracker: language("language of work item subjects and descriptions"),
       doc_figma: language("language of Doc and Figma comments"),
     },
     "languages per channel; an unset one is en",
+    { required: true },
   ),
   prd: object(
     {
@@ -149,6 +153,23 @@ export function schemaEntries(schema = MAP_SCHEMA, path = "", concrete = true) {
       return [{ path: at, meaning: child.meaning, concrete, fallback: child.fallback }, ...schemaEntries(inner, suffix, fixed)];
     });
 }
+
+function toJsonSchema(schema) {
+  const about = schema.meaning ? { description: schema.meaning } : {};
+  if (schema.type === "obsolete") return { ...about, deprecated: true };
+  let body;
+  if (schema.type === "statuses") body = { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] };
+  else if (schema.type === "list") body = { type: "array", items: toJsonSchema(schema.items) };
+  else if (schema.type === "map") body = { type: "object", additionalProperties: toJsonSchema(schema.values) };
+  else if (schema.type === "object") {
+    const required = Object.keys(schema.keys).filter((key) => schema.keys[key].required);
+    const properties = Object.fromEntries(Object.entries(schema.keys).map(([key, child]) => [key, toJsonSchema(child)]));
+    body = { type: "object", properties, ...(required.length && { required }), additionalProperties: false };
+  } else body = { type: schema.type, ...(schema.values && { enum: schema.values }), ...(schema.fallback && { default: schema.fallback }) };
+  return schema.falseAllowed ? { ...about, anyOf: [body, { const: false }] } : { ...about, ...body };
+}
+
+export const jsonSchema = () => ({ $schema: "https://json-schema.org/draft/2020-12/schema", title: "tedy-kit project map", ...toJsonSchema(MAP_SCHEMA) });
 
 export function validateMap(map) {
   const findings = [];

@@ -1,0 +1,434 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tedy-kit project map",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "the JSON Schema editors check the map against: ./project-map.schema.json",
+      "type": "string"
+    },
+    "version": {
+      "description": "map format version; unset means 1",
+      "type": "number"
+    },
+    "name": {
+      "description": "same as the map's file name without .json",
+      "type": "string"
+    },
+    "description": {
+      "description": "a note for people: what the map covers and what is out of scope",
+      "type": "string"
+    },
+    "paths": {
+      "description": "workspace paths; a cwd under one of them uses this map, longest prefix first",
+      "type": "array",
+      "items": {
+        "description": "absolute workspace path",
+        "type": "string"
+      }
+    },
+    "repos": {
+      "description": "the project's repositories",
+      "type": "array",
+      "items": {
+        "description": "one repository of the project",
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "path relative to paths[0], or absolute",
+            "type": "string"
+          },
+          "role": {
+            "description": "FE, BE, contract, admin-FE, admin-BE, prototype, or any other word",
+            "type": "string"
+          },
+          "branch": {
+            "description": "integration branch when it is not origin/HEAD",
+            "type": "string"
+          },
+          "readonly": {
+            "description": "read and propose, never edit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "role"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "language": {
+      "description": "languages per channel; an unset one is en",
+      "type": "object",
+      "properties": {
+        "pr_review": {
+          "description": "language of PR review comments",
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ],
+          "default": "en"
+        },
+        "pr_body": {
+          "description": "language of the prose the agent writes into a PR body",
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ],
+          "default": "en"
+        },
+        "tracker": {
+          "description": "language of work item subjects and descriptions",
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ],
+          "default": "en"
+        },
+        "doc_figma": {
+          "description": "language of Doc and Figma comments",
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ],
+          "default": "en"
+        }
+      },
+      "required": [
+        "pr_review"
+      ],
+      "additionalProperties": false
+    },
+    "prd": {
+      "description": "the written spec, or false when there is none",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "doc": {
+              "description": "Google Doc id of the PRD",
+              "type": "string"
+            },
+            "tabs": {
+              "description": "PRD tabs keyed by two-digit epic",
+              "type": "object",
+              "additionalProperties": {
+                "description": "one epic's tab",
+                "type": "object",
+                "properties": {
+                  "tab": {
+                    "description": "Doc tab id",
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "tab title",
+                    "type": "string"
+                  },
+                  "uc": {
+                    "description": "use case prefix, such as UC_SW",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "files": {
+              "description": "written spec in the repositories",
+              "type": "array",
+              "items": {
+                "description": "spec file or folder relative to paths[0]",
+                "type": "string"
+              }
+            },
+            "heading": {
+              "description": "regex a use case heading matches: one capture for the id, one for the title",
+              "type": "string"
+            },
+            "fields": {
+              "description": "section names inside a use case",
+              "type": "array",
+              "items": {
+                "description": "section name",
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "const": false
+        }
+      ]
+    },
+    "figma": {
+      "description": "the design file, or false when there is none",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "file": {
+              "description": "Figma file key",
+              "type": "string"
+            },
+            "nodes": {
+              "description": "frames keyed by epic",
+              "type": "object",
+              "additionalProperties": {
+                "description": "frames of one epic",
+                "type": "array",
+                "items": {
+                  "description": "one frame",
+                  "type": "object",
+                  "properties": {
+                    "node": {
+                      "description": "node id",
+                      "type": "string"
+                    },
+                    "label": {
+                      "description": "name visible on screen",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "const": false
+        }
+      ]
+    },
+    "demo": {
+      "description": "PM demo pages used as a third reference",
+      "type": "array",
+      "items": {
+        "description": "one demo page",
+        "type": "object",
+        "properties": {
+          "url": {
+            "description": "demo page",
+            "type": "string"
+          },
+          "covers": {
+            "description": "what the page covers",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "verify_gotchas": {
+      "description": "traps the config does not reveal",
+      "type": "array",
+      "items": {
+        "description": "one trap",
+        "type": "string"
+      }
+    },
+    "tracker": {
+      "description": "the work item tracker, or false when the project tracks none",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "description": "a tracker pack registered in plugin/lib/tracker.mjs",
+              "type": "string"
+            },
+            "instance": {
+              "description": "tracker URL",
+              "type": "string"
+            },
+            "project": {
+              "description": "tracker project id",
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rules": {
+              "description": "the project's own process rules that dev and pm follow",
+              "type": "array",
+              "items": {
+                "description": "one rule",
+                "type": "string"
+              }
+            },
+            "flow": {
+              "description": "status flow keyed by work item type",
+              "type": "object",
+              "additionalProperties": {
+                "description": "status per event for one work item type",
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "description": "status when work on the item begins",
+                    "type": "string"
+                  },
+                  "review": {
+                    "description": "status while a PR into the integration branch is open",
+                    "type": "string"
+                  },
+                  "merged": {
+                    "description": "status, or ordered list of statuses, once every linked PR merged",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  },
+                  "revert": {
+                    "description": "status after a merged PR is reverted",
+                    "type": "string"
+                  },
+                  "by_role": {
+                    "description": "overrides keyed by the author's tracker role",
+                    "type": "object",
+                    "additionalProperties": {
+                      "description": "override for one author role",
+                      "type": "object",
+                      "properties": {
+                        "merged": {
+                          "description": "merged status for an author with this tracker role",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        },
+                        "assign": {
+                          "description": "`author` hands the item back to its author",
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "not_started": {
+              "description": "statuses a person sets before work starts",
+              "type": "array",
+              "items": {
+                "description": "status",
+                "type": "string"
+              }
+            },
+            "merge_status": {
+              "description": "legacy: status per type once its PR merged",
+              "type": "object",
+              "additionalProperties": {
+                "description": "status",
+                "type": "string"
+              }
+            },
+            "open_status": {
+              "description": "legacy: status per type when its PR opens",
+              "type": "object",
+              "additionalProperties": {
+                "description": "status",
+                "type": "string"
+              }
+            },
+            "revert_status": {
+              "description": "legacy: status per type after a revert",
+              "type": "object",
+              "additionalProperties": {
+                "description": "status",
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "const": false
+        }
+      ]
+    },
+    "truth_overrides": {
+      "description": "sentences that change the default truth order",
+      "type": "array",
+      "items": {
+        "description": "one override with its date and source",
+        "type": "string"
+      }
+    },
+    "team": {
+      "description": "assignment split keyed by area",
+      "type": "object",
+      "additionalProperties": {
+        "description": "person",
+        "type": "string"
+      }
+    },
+    "open_questions": {
+      "description": "what is unknown and what was tried",
+      "type": "array",
+      "items": {
+        "description": "one open question",
+        "type": "object",
+        "properties": {
+          "q": {
+            "description": "the question",
+            "type": "string"
+          },
+          "tried": {
+            "description": "what was already searched",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "glossary": {
+      "description": "preferred term keyed to the terms it replaces",
+      "type": "object",
+      "additionalProperties": {
+        "description": "terms to avoid",
+        "type": "array",
+        "items": {
+          "description": "term to avoid",
+          "type": "string"
+        }
+      }
+    },
+    "sessions": {
+      "description": "ignored; an older kit wrote it",
+      "deprecated": true
+    },
+    "jobs": {
+      "description": "ignored; an older kit wrote it",
+      "deprecated": true
+    }
+  },
+  "required": [
+    "name",
+    "paths",
+    "repos",
+    "language"
+  ],
+  "additionalProperties": false
+}
