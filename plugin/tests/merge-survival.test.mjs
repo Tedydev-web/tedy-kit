@@ -56,5 +56,7 @@ test("git-gate entry passes the profile's gates to evaluate", () => {
   assert.equal(JSON.parse(draftOnly.stdout).hookSpecificOutput.permissionDecision, "deny");
   const open = runGate("gh pr create --fill", { TEDY_PROFILE_DIR: profileWith({ gates: { draftPrOnly: false } }) });
   assert.equal(open.status, 0, open.stderr);
-  assert.equal(open.stdout, "");
+  const allowed = JSON.parse(open.stdout).hookSpecificOutput;
+  assert.equal(allowed.permissionDecision, undefined);
+  assert.match(allowed.additionalContext, /no project map covers/);
 });

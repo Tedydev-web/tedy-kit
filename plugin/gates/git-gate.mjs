@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
 import { batchSummary, itemCommand, parseArgs, readBatch, shownSummary, SHOWS_REFUSAL } from "../lib/publish-batch.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
@@ -440,6 +440,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   if (command.length > MAX_COMMAND) return { allow: false, reason: `tedy gate: this command is longer than ${MAX_COMMAND} characters, too long to check. ${REWRITE}` };
   let asked = null;
   let rewrite = null;
+  let note = null;
   const askFor = (reason) => {
     asked ??= { allow: false, ask: true, reason };
   };
@@ -479,9 +480,13 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
         askFor(`tedy gate: a project map could not be read, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
         return null;
       }
+      if (!found) {
+        note ??= `tedy gate: no project map covers ${dir}, so the work-item check for this PR ${verb} did not run. If this project tracks work items, run /tedy:setup here so its PRs are checked.`;
+        return null;
+      }
       let tracker;
       try {
-        tracker = trackerOf(found?.map, trackers);
+        tracker = trackerOf(found.map, trackers);
       } catch (error) {
         askFor(`tedy gate: ${error.message}, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
         return null;
@@ -531,7 +536,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     }
     return { allow: false, reason: "tedy gate: publish to GitHub through github-write.mjs after the user approves the draft. Reading with gh (view, diff, list, GET, GraphQL queries) stays open." };
   }
-  return rewrite ?? asked ?? { allow: true };
+  return rewrite ?? asked ?? (note ? { allow: true, note } : { allow: true });
 }
 
 function batchVerdict(words, dir, options) {
@@ -653,6 +658,13 @@ export function run() {
   const result = results.find((item) => !item.allow && !item.ask) ?? results.find((item) => item.ask);
   if (result?.ask) ask(result.reason);
   else if (result) deny(result.reason);
+  else {
+    const notes = results.map((item) => item.note).filter(Boolean);
+    if (notes.length) {
+      logGate({ hook: "git-gate", decision: "allow-unchecked", tool: input.tool_name, cwd: input.cwd, reason: notes.join("\n") });
+      addContext(notes.join("\n"));
+    }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

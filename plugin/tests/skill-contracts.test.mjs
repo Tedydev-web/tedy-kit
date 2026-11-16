@@ -250,3 +250,10 @@ test("the map's languages reach the skills: pm writes tracker content in languag
   const schema = read("shared/project-map-schema.md");
   for (const phrase of ["`prd.heading`", "`prd.fields`", "UC_SWP_01", "`tracker` sets the language `task-lint` expects", "`pr_body` is the language of the prose the agent writes into a PR body"]) assert.ok(schema.includes(phrase), phrase);
 });
+
+test("setup asks the tracker's status flow and not_started, and the update menu can change them", () => {
+  const flow = read("shared/setup-flow.md");
+  assert.match(flow, /a yes picks a registered type .* asks its instance and project, then the status flow: for each work item type, the `start`, `review`, `merged` and `revert` statuses, and the `not_started` statuses/);
+  assert.match(flow, /^- Tracker: change tracker rules, the status flow per work item type, or `not_started`\.$/m);
+  assert.match(flow, /`READY with gaps`/);
+});

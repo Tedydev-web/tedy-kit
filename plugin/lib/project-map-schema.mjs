@@ -1,0 +1,132 @@
+import { flowOf } from "./status-flow.mjs";
+
+const string = (meaning, extra = {}) => ({ type: "string", meaning, ...extra });
+const list = (items, meaning) => ({ type: "list", items, meaning });
+const object = (keys, meaning, extra = {}) => ({ type: "object", keys, meaning, ...extra });
+const mapOf = (values, meaning) => ({ type: "map", values, meaning });
+const language = (meaning) => string(meaning, { values: ["vi", "en"] });
+const statuses = (meaning) => ({ type: "statuses", meaning });
+
+const FLOW_STEP = object(
+  {
+    start: string("status when work on the item begins"),
+    review: string("status while a PR into the integration branch is open"),
+    merged: statuses("status, or ordered list of statuses, once every linked PR merged"),
+    revert: string("status after a merged PR is reverted"),
+    by_role: mapOf(object({ merged: statuses("merged status for an author with this tracker role"), assign: string("`author` hands the item back to its author") }, "override for one author role"), "overrides keyed by the author's tracker role"),
+  },
+  "status per event for one work item type",
+);
+
+export const MAP_SCHEMA = object({
+  name: string("same as the map's file name without .md", { required: true }),
+  paths: list(string("absolute workspace path"), "workspace paths; a cwd under one of them uses this map, longest prefix first"),
+  repos: list(
+    object(
+      {
+        path: string("path relative to paths[0], or absolute", { required: true }),
+        role: string("FE, BE, contract, admin-FE, admin-BE, prototype, or any other word", { required: true }),
+        branch: string("integration branch when it is not origin/HEAD"),
+        readonly: { type: "boolean", meaning: "read and propose, never edit" },
+      },
+      "one repository of the project",
+    ),
+    "the project's repositories",
+  ),
+  language: object(
+    {
+      pr_review: language("language of PR review comments"),
+      pr_body: language("language of the prose the agent writes into a PR body"),
+      tracker: language("language of work item subjects and descriptions"),
+      doc_figma: language("language of Doc and Figma comments"),
+    },
+    "languages per channel; an unset one is en",
+  ),
+  prd: object(
+    {
+      doc: string("Google Doc id of the PRD"),
+      tabs: mapOf(object({ tab: string("Doc tab id"), title: string("tab title"), uc: string("use case prefix, such as UC_SW") }, "one epic's tab"), "PRD tabs keyed by two-digit epic"),
+      files: list(string("spec file or folder relative to paths[0]"), "written spec in the repositories"),
+      heading: string("regex a use case heading matches: one capture for the id, one for the title"),
+      fields: list(string("section name"), "section names inside a use case"),
+    },
+    "the written spec, or false when there is none",
+    { falseAllowed: true },
+  ),
+  figma: object(
+    {
+      file: string("Figma file key"),
+      nodes: mapOf(list(object({ node: string("node id"), label: string("name visible on screen") }, "one frame"), "frames of one epic"), "frames keyed by epic"),
+    },
+    "the design file, or false when there is none",
+    { falseAllowed: true },
+  ),
+  demo: list(object({ url: string("demo page"), covers: string("what the page covers") }, "one demo page"), "PM demo pages used as a third reference"),
+  verify_gotchas: list(string("one trap"), "traps the config does not reveal"),
+  tracker: object(
+    {
+      type: string("a tracker pack registered in plugin/lib/tracker.mjs"),
+      instance: string("tracker URL"),
+      project: { type: ["number", "string"], meaning: "tracker project id" },
+      rules: list(string("one rule"), "the project's own process rules that dev and pm follow"),
+      flow: mapOf(FLOW_STEP, "status flow keyed by work item type"),
+      not_started: list(string("status"), "statuses a person sets before work starts"),
+      merge_status: mapOf(string("status"), "legacy: status per type once its PR merged"),
+      open_status: mapOf(string("status"), "legacy: status per type when its PR opens"),
+      revert_status: mapOf(string("status"), "legacy: status per type after a revert"),
+    },
+    "the work item tracker, or false when the project tracks none",
+    { falseAllowed: true },
+  ),
+  truth_overrides: list(string("one override with its date and source"), "sentences that change the default truth order"),
+  team: mapOf(string("person"), "assignment split keyed by area"),
+  open_questions: list(object({ q: string("the question"), tried: string("what was already searched") }, "one open question"), "what is unknown and what was tried"),
+  glossary: mapOf(list(string("term to avoid"), "terms to avoid"), "preferred term keyed to the terms it replaces"),
+  sessions: { type: "obsolete", meaning: "ignored; an older kit wrote it" },
+  jobs: { type: "obsolete", meaning: "ignored; an older kit wrote it" },
+});
+
+const kindOf = (value) => (value === null ? "null" : Array.isArray(value) ? "list" : typeof value);
+
+function check(schema, value, path, findings) {
+  const fail = (detail) => findings.push({ status: "fail", path, detail });
+  if (schema.type === "obsolete") return;
+  if (value === false && schema.falseAllowed) return;
+  if (schema.type === "statuses") {
+    if (typeof value === "string" || (Array.isArray(value) && value.every((item) => typeof item === "string"))) return;
+    return fail(`is a ${kindOf(value)}; expected a status or a list of statuses`);
+  }
+  if (schema.type === "list" || schema.type === "map" || schema.type === "object") {
+    const expected = schema.type === "list" ? "list" : "object";
+    if (kindOf(value) !== expected) return fail(`is a ${kindOf(value)}; expected ${expected === "list" ? "a list" : "an object"}`);
+    if (schema.type === "list") return value.forEach((item, index) => check(schema.items, item, `${path}[${index}]`, findings));
+    if (schema.type === "map") return Object.entries(value).forEach(([key, item]) => check(schema.values, item, `${path}.${key}`, findings));
+    for (const [key, item] of Object.entries(value)) {
+      const child = path ? `${path}.${key}` : key;
+      if (schema.keys[key]) check(schema.keys[key], item, child, findings);
+      else findings.push({ status: "warn", path: child, detail: "unknown key, ignored by every script; a typo?" });
+    }
+    return;
+  }
+  const types = [schema.type].flat();
+  if (!types.includes(kindOf(value))) return fail(`is a ${kindOf(value)}; expected a ${types.join(" or a ")}`);
+  if (schema.values && !schema.values.includes(value)) fail(`${JSON.stringify(value)} is not one of ${schema.values.join(", ")}`);
+}
+
+export function validateMap(map) {
+  const findings = [];
+  check(MAP_SCHEMA, map, "", findings);
+  return findings;
+}
+
+const SETUP = "add it with /tedy:setup update (Tracker)";
+
+export function degradedRoles(map) {
+  const tracker = map.tracker;
+  if (!tracker || typeof tracker !== "object" || !tracker.type) return [];
+  const gaps = [];
+  if (!Object.keys(flowOf(tracker)).length) gaps.push({ role: "status moves", ready: false, detail: `no tracker.flow, so op-status and merged-sweep skip every work item and no status moves with a PR; ${SETUP}` });
+  else if (!tracker.not_started?.length) gaps.push({ role: "status moves", ready: "gaps", detail: `no tracker.not_started, so a work item still in its tracker's first status never moves when work starts; ${SETUP}` });
+  if (!map.team || !Object.keys(map.team).length) gaps.push({ role: "pm", ready: "gaps", detail: "no team, so every new task's assignee is asked or taken from git history; add it with /tedy:setup update (People and language)" });
+  return gaps;
+}

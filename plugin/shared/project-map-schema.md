@@ -38,6 +38,16 @@ A map keeps only what cannot be looked up. Repository remotes, default branches,
 
 Each role skill runs inline in the session the user types into; no key changes that. A map an older kit wrote may still hold `sessions` or `jobs`: both are ignored, and `project-map.mjs doctor` names them in one `warn` line.
 
+## What doctor checks
+
+`plugin/lib/project-map-schema.mjs` holds the fields of the table above as data, with a one-line meaning each. `project-map.mjs doctor` checks the map against it: a key the schema does not know is a `warn` (a typo is ignored by every script), and a value of the wrong type, or a language other than `vi` or `en`, is a `fail` that stops the other checks. Then it checks the required fields, the repositories, the tracker type and the sources, and names each gap by the role it degrades:
+
+- `gap status moves: NOT_READY`: a tracker with no `flow` (and no legacy `merge_status`), so `op-status.mjs` and `merged-sweep.mjs` skip every work item.
+- `gap status moves: READY with gaps`: a flow with no `not_started`, so an item still in its tracker's first status never moves when work starts.
+- `gap pm: READY with gaps`: a tracker with no `team`, so every new task's assignee is asked.
+
+Its first line is `NOT_READY` on any `fail`, `READY with gaps` when only gaps remain, and `READY` otherwise. When the working directory is its own git repository under the map's path but in no `repos[]` entry, `doctor` prints a `warn map match` line and `resolve` a `warn:` line on stderr, because the map matched only through its broad path.
+
 ## Runtime state
 
 Times that change on every run stay out of the map, so a profile kept in git does not churn. `node <plugin>/scripts/project-state.mjs get|set <field> [<value>]` keeps them in `$TEDY_STATE_DIR/projects/<name>.json` (default `~/.local/state/tedy`), finding the map from the working directory or `--map <name>`. `project-state.mjs migrate` copies them once from maps that still carry them.

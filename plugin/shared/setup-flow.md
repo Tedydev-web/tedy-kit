@@ -29,7 +29,7 @@ Any other `fail` line in the `profile.mjs doctor` output (`release-worktree`, `r
 ## Bare run: `/tedy:setup`
 
 1. `node <plugin>/scripts/project-map.mjs doctor` in the current directory.
-2. `READY`: show the result, then offer the update menu below.
+2. `READY` or `READY with gaps`: show the result. Each `gap` line names the role it degrades and the update option that fills it; offer that option first, then the update menu below.
 3. No map, or `NOT_READY`: run `node <plugin>/scripts/project-map.mjs discover` from the workspace root before asking anything. It prints JSON with:
    - `repos[]`: remote, `origin/HEAD`, the integration branch with its evidence (base of the last 30 merged PRs, else `dev`/`develop`/`staging`), stack markers, and the package scripts that check code.
    - `instructions[]`: `AGENTS.md` and `CLAUDE.md` at the root and in each repository.
@@ -37,8 +37,8 @@ Any other `fail` line in the `profile.mjs doctor` output (`release-worktree`, `r
    - `specDirs[]`: ADR folders, named docs/adr, docs/decisions or adr, in the workspace and each repository, candidates for `prd.files` when the project has no PRD.
    - `links`: Google Doc ids with tabs and Figma files with nodes, each with the files it came from (instruction files, READMEs, `docs/`, the project's auto memory).
    Then, for each Doc tab found, `prd-section.mjs index <doc> <tab>` to learn its epic and use case prefix. When `links` lacks a Doc or Figma the map needs, one `AskUserQuestion` asks whether to read old session transcripts for links, with `setup.skip`; read them only on yes.
-4. Ask the tier-3 gaps, one topic per call, grouped: repositories (role, readonly; a role outside the schema's list is fine), languages, the written spec and Figma, tracker, then optional team, gotchas and truth overrides. Offer `setup.skip` for optional groups. For the spec and Figma, first ask whether the project has them at all: a no writes `prd: false` or `figma: false` and ends that topic; a project whose spec is its ADRs or architecture docs gets their folder in `prd.files`; only a Google Doc or a Figma file is asked per epic. For the tracker, ask the same way: a no writes `tracker: false`; a yes picks a registered type (`plugin/lib/tracker.mjs`) and asks its instance and project.
-5. Write `<profile>/projects/<name>.md` with Write (`node <plugin>/scripts/profile.mjs doctor` prints the profile directory): a two-line note for people, then the ```json block. Run `doctor` again until `READY`.
+4. Ask the tier-3 gaps, one topic per call, grouped: repositories (role, readonly; a role outside the schema's list is fine), languages, the written spec and Figma, tracker, then optional team, gotchas and truth overrides. Offer `setup.skip` for optional groups. For the spec and Figma, first ask whether the project has them at all: a no writes `prd: false` or `figma: false` and ends that topic; a project whose spec is its ADRs or architecture docs gets their folder in `prd.files`; only a Google Doc or a Figma file is asked per epic. For the tracker, ask the same way: a no writes `tracker: false`; a yes picks a registered type (`plugin/lib/tracker.mjs`) and asks its instance and project, then the status flow: for each work item type, the `start`, `review`, `merged` and `revert` statuses, and the `not_started` statuses, offering the tracker's own status names as options (`<plugin>/shared/status-flow.md`). Without a flow every status move is skipped.
+5. Write `<profile>/projects/<name>.md` with Write (`node <plugin>/scripts/profile.mjs doctor` prints the profile directory): a two-line note for people, then the ```json block. Run `doctor` again until `READY`, or `READY with gaps` for gaps the user chose to leave.
 6. When the profile is a git repository, commit the map there (`git -C <profile> add projects/<name>.md`, then commit with `feat: add <name> project map` or `feat: update <name> project map`); otherwise the written file is enough. Before any push, one `AskUserQuestion` names the remote and branch; push only on yes.
 
 ## Update: `/tedy:setup update`
@@ -47,7 +47,7 @@ Two `AskUserQuestion` steps, because one question holds at most four options. Fi
 
 - Sources: add an epic, a PRD tab, a spec folder or a Figma node; repoint a source that moved (new tracker host, new doc, new Figma file); mark a source the project does not have (`prd: false`, `figma: false`, `tracker: false`).
 - Repositories: change an integration branch or a readonly flag.
-- Tracker: change tracker rules.
+- Tracker: change tracker rules, the status flow per work item type, or `not_started`.
 - People and language: change the team split; change review or tracker language.
 
 Apply the answer, run `doctor`, commit as in step 6.

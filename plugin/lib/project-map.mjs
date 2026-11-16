@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fetchTab } from "./prd-section.mjs";
 import { profileDir } from "./profile.mjs";
 import { discover } from "./project-discover.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { registeredTypes } from "./tracker.mjs";
+import { degradedRoles, validateMap } from "./project-map-schema.mjs";
 
 export const PROJECTS_DIR = join(profileDir(), "projects");
 
@@ -85,6 +86,40 @@ function git(dir, ...args) {
   return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
 
+const realPath = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+export function repoIdentity(dir) {
+  let common;
+  try {
+    common = git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  } catch {
+    return null;
+  }
+  let remote = null;
+  try {
+    remote = git(dir, "remote", "get-url", "origin");
+  } catch {
+    remote = null;
+  }
+  return { root: basename(common) === ".git" ? dirname(common) : common, remote };
+}
+
+export function unlistedRepoWarning(cwd, { file, map }) {
+  const identity = repoIdentity(cwd);
+  const base = map.paths?.[0];
+  if (!identity || typeof base !== "string" || !Array.isArray(map.repos)) return null;
+  if (map.repos.some((repo) => typeof repo?.path === "string" && realPath(resolve(base, repo.path)) === identity.root)) return null;
+  const prefix = map.paths.filter((path) => typeof path === "string").map((path) => realPath(path.replace(/\/$/, ""))).find((path) => identity.root.startsWith(`${path}/`));
+  if (!prefix) return null;
+  return `${identity.root} is its own git repository, which ${basename(file)} lists in no repos[] entry; the map matched only through the path ${prefix}; add it to repos with /tedy:setup update, or give it its own map`;
+}
+
 export function checkRepos(map) {
   const base = map.paths?.[0] ?? process.cwd();
   return (map.repos ?? []).map((repo) => {
@@ -121,6 +156,11 @@ async function doctor(cwd) {
   }
   const { file, map } = resolved;
   const results = [{ check: "map", status: "ok", detail: file }];
+  const sibling = unlistedRepoWarning(cwd, resolved);
+  if (sibling) results.push({ check: "map match", status: "warn", detail: sibling });
+  const schema = validateMap(map).map((finding) => ({ check: `schema ${finding.path}`, status: finding.status, detail: finding.detail }));
+  results.push(...schema);
+  if (schema.some((result) => result.status === "fail")) return report(results, []);
   const gaps = missingFields(map);
   results.push({ check: "required fields", status: gaps.required.length ? "fail" : "ok", detail: gaps.required.join(", ") || "complete" });
   if (gaps.optional.length) results.push({ check: "optional fields", status: "warn", detail: `unset: ${gaps.optional.join(", ")}` });
@@ -152,9 +192,14 @@ async function doctor(cwd) {
       results.push({ check: "tracker", status: "fail", detail: `${map.tracker.instance} unreachable: ${error.message}` });
     }
   }
+  return report(results, degradedRoles(map));
+}
+
+function report(results, roles) {
   const ready = results.every((result) => result.status !== "fail");
-  console.log(ready ? "READY" : "NOT_READY");
+  console.log(!ready ? "NOT_READY" : roles.length ? "READY with gaps" : "READY");
   for (const result of results) console.log(`${result.status} ${result.check}: ${result.detail}`);
+  for (const gap of roles) console.log(`gap ${gap.role}: ${gap.ready === false ? "NOT_READY" : "READY with gaps"}: ${gap.detail}`);
   return ready ? 0 : 1;
 }
 
@@ -171,6 +216,8 @@ async function main([command, cwd = process.cwd()]) {
       return 1;
     }
     if (command === "resolve") {
+      const sibling = unlistedRepoWarning(cwd, resolved);
+      if (sibling) console.error(`warn: ${sibling}`);
       console.log(resolved.file);
       return 0;
     }
