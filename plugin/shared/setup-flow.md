@@ -26,6 +26,16 @@ Every run starts with `node <plugin>/scripts/profile.mjs doctor`. When its first
 
 Any other `fail` line in the `profile.mjs doctor` output (`release-worktree`, `rules-size`, `claude-md-imports`, `claude-version`, `publish-ask-rules`, `config`): quote it, then one `AskUserQuestion` whether to fix it now or continue with it open.
 
+## Overrides
+
+A profile file at the same relative path as a file in `<plugin>/shared/`, such as `style/pr-comment.md`, overrides it, and `<profile>/overrides.json` records the base it was checked against: the git blob of the kit file, plus the kit commit when the plugin is a git checkout (ADR 0026). The base never goes into the override, because models read style files. `profile.mjs doctor` prints one line per override; none of them fails:
+
+- `warn override <path>: no base recorded`: nothing says which kit version the override was written against. Show the user `git diff --no-index <plugin>/shared/<path> <profile>/<path>`, and after they confirm it is what they want, run `profile.mjs pin <path>`. Never pin without that review, and never pick a base by guessing: on 2026-11-16 a three-way merge against a guessed base replaced the user's Vietnamese style with the kit's neutral samples.
+- `warn override <path>: the kit file changed since its base in <commits>`: one `AskUserQuestion` whether to run `profile.mjs rebase <path>` now. It applies the kit's commits one at a time with `git merge-file`, moving the base after each.
+- A rebase that stops on a conflict leaves markers in the override, and `doctor` names it. One `AskUserQuestion` with the four resolutions `rebase` printed: keep-old (`rebase <path> keep-old`: the file as before, kit changes skipped), use-upstream (`rebase <path> use-upstream`: the kit file), edit-overlay (resolve the markers with the user, then `rebase <path>` again for the commits left), or fork (`rebase <path> fork <new-path>`: a copy under a name no kit file shadows, which no skill reads until one is pointed at it; then pick one of the other three for `<path>`).
+
+Prefer an additive override: a short "Personal rules" section after the kit's text, or a file that only adds, conflicts far less often than a full copy that restates the kit's sample.
+
 ## Bare run: `/tedy:setup`
 
 1. `node <plugin>/scripts/project-map.mjs doctor` in the current directory.

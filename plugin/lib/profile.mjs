@@ -5,6 +5,8 @@ import { isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
+import { STATE_DIR } from "./state-dir.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
 const PERSONAL_GATES = ["noComments", "draftPrOnly", "ghWrites", "publishQuote"];
@@ -205,6 +207,11 @@ function doctor(dir, env = process.env) {
   lines.push(existsSync(join(dir, "rules.md")) ? "rules: present" : "rules: missing; run profile.mjs init");
   const shadowed = overrides(dir);
   lines.push(`overrides: ${shadowed.length ? shadowed.join(", ") : "none"}`);
+  try {
+    for (const item of overrideStatus(shadowed, { dir, shared: SHARED })) lines.push(`${item.status === "ok" ? "ok" : "warn"} override ${item.path}: ${item.detail}`);
+  } catch (error) {
+    lines.push(`warn overrides.json: ${error.message}`);
+  }
   const names = files(join(dir, "projects")).filter((rel) => !rel.includes("/") && !rel.startsWith("_") && rel !== "project-map.schema.json");
   const json = names.filter((rel) => rel.endsWith(".json")).length;
   const legacy = names.filter((rel) => rel.endsWith(".md") && !names.includes(`${rel.slice(0, -3)}.json`)).length;
@@ -244,7 +251,31 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   return 0;
 }
 
-const USAGE = "usage: profile.mjs <path <relative-path>|doctor|init [noComments] [draftPrOnly]|publish-approval [ask]>";
+const USAGE = "usage: profile.mjs <path <relative-path>|doctor|init [noComments] [draftPrOnly]|publish-approval [ask]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
+
+function rebaseReport(result) {
+  if (result.status === "current") return `${result.rel}: no kit commit since its base; nothing to rebase`;
+  if (result.status === "clean") return `clean: applied ${result.applied.length} kit commit${result.applied.length === 1 ? "" : "s"} to ${result.rel}: ${result.applied.join(", ")}`;
+  const rel = result.rel;
+  return [
+    `conflict: ${rel} at kit ${result.at} ${result.subject}${result.applied.length ? `, after ${result.applied.join(", ")} applied cleanly` : ""}; ${result.remaining} more kit commit${result.remaining === 1 ? "" : "s"} after it`,
+    `${result.file} now holds conflict markers. Resolve it one way:`,
+    `- keep-old: profile.mjs rebase ${rel} keep-old restores your file as it was before this rebase and pins the kit file, skipping its changes`,
+    `- use-upstream: profile.mjs rebase ${rel} use-upstream takes the kit file and pins it`,
+    `- edit-overlay: edit ${result.file}, remove the markers, then run profile.mjs rebase ${rel} again for the commits left`,
+    `- fork: profile.mjs rebase ${rel} fork <new-path> copies your pre-rebase file to a path no kit file shadows, then pick one of the others for ${rel}`,
+  ].join("\n");
+}
+
+function overlay(command, arg, rest, dir) {
+  const opts = { dir, shared: SHARED, stateDir: STATE_DIR };
+  if (command === "pin") {
+    const base = pinOverride(arg, opts);
+    return `pinned ${base.rel} to the kit file ${base.blob.slice(0, 7)}${base.commit ? ` at kit commit ${base.commit.slice(0, 7)}` : ", outside a git checkout"}`;
+  }
+  if (!rest.length) return rebaseReport(rebaseOverride(arg, opts));
+  return resolveRebase(arg, rest[0], rest[1], opts);
+}
 
 function main([command, arg, ...rest]) {
   const dir = profileDir();
@@ -270,6 +301,15 @@ function main([command, arg, ...rest]) {
     const { created, kept } = initProfile(dir, conventions);
     process.stdout.write(`profile: ${dir}\ncreated: ${created.join(", ") || "nothing"}\nkept: ${kept.join(", ") || "nothing"}\n`);
     return 0;
+  }
+  if ((command === "pin" && arg && !rest.length) || (command === "rebase" && arg && rest.length <= (rest[0] === "fork" ? 2 : 1))) {
+    try {
+      process.stdout.write(`${overlay(command, arg, rest, dir)}\n`);
+      return 0;
+    } catch (error) {
+      process.stderr.write(`${error.message}\n`);
+      return 1;
+    }
   }
   if (command === "path" && arg) {
     try {
