@@ -43,6 +43,7 @@ test("prd: false and figma: false record a project without them, so neither is r
   const gaps = missingFields({ name: "a", paths: ["/w"], repos: [{ path: ".", role: "engine" }], language: { pr_review: "en" }, prd: false, figma: false });
   assert.deepEqual(gaps.required, []);
   assert.deepEqual(gaps.optional, ["tracker.type"]);
+  assert.deepEqual(missingFields({ name: "a", paths: ["/w"], repos: [{ path: ".", role: "engine" }], language: { pr_review: "en" }, prd: false, figma: false, tracker: false }).optional, []);
 });
 
 test("a prd.files directory stands for every markdown file under it, in path order", () => {

@@ -6,10 +6,9 @@ import { fetchTab } from "./prd-section.mjs";
 import { profileDir } from "./profile.mjs";
 import { discover } from "./project-discover.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { registeredTypes } from "./tracker.mjs";
 
 export const PROJECTS_DIR = join(profileDir(), "projects");
-
-const SUPPORTED_TRACKERS = ["openproject"];
 
 export function parseMap(text) {
   const block = text.match(/```json\n([\s\S]*?)\n```/);
@@ -49,7 +48,7 @@ export function missingFields(map) {
     if (!repo.role) required.push(`repos[${index}].role`);
   });
   if (!map.language?.pr_review) required.push("language.pr_review");
-  const optional = [["prd", map.prd === false || map.prd?.doc || map.prd?.files?.length], ["figma.file", map.figma === false || map.figma?.file], ["tracker.type", map.tracker?.type]]
+  const optional = [["prd", map.prd === false || map.prd?.doc || map.prd?.files?.length], ["figma.file", map.figma === false || map.figma?.file], ["tracker.type", map.tracker === false || map.tracker?.type]]
     .filter(([, value]) => !value)
     .map(([field]) => field);
   return { required, optional };
@@ -72,8 +71,8 @@ export function prdFiles(map) {
 export function trackerCheck(map) {
   const type = map.tracker?.type;
   if (!type) return null;
-  if (SUPPORTED_TRACKERS.includes(type)) return { check: "tracker type", status: "ok", detail: type };
-  return { check: "tracker type", status: "fail", detail: `${type} has no adapter; supported: ${SUPPORTED_TRACKERS.join(", ")} (see plugin/shared/tracker-contract.md)` };
+  if (registeredTypes().includes(type)) return { check: "tracker type", status: "ok", detail: type };
+  return { check: "tracker type", status: "fail", detail: `${type} has no adapter; supported: ${registeredTypes().join(", ")} (see plugin/shared/tracker-contract.md)` };
 }
 
 export function obsoleteCheck(map) {

@@ -45,7 +45,7 @@ Any other `fail` line in the `profile.mjs doctor` output (`release-worktree`, `r
 
 Two `AskUserQuestion` steps, because one question holds at most four options. First: sources, repositories, tracker, or people and language. Then the matching question:
 
-- Sources: add an epic, a PRD tab, a spec folder or a Figma node; repoint a source that moved (new tracker host, new doc, new Figma file); mark a source the project does not have (`prd: false`, `figma: false`).
+- Sources: add an epic, a PRD tab, a spec folder or a Figma node; repoint a source that moved (new tracker host, new doc, new Figma file); mark a source the project does not have (`prd: false`, `figma: false`, `tracker: false`).
 - Repositories: change an integration branch or a readonly flag.
 - Tracker: change tracker rules.
 - People and language: change the team split; change review or tracker language.
