@@ -207,3 +207,20 @@ test("a re-review also reports what other reviewers and bots asked for and the n
   assert.match(section, /Report only/);
   assert.match(section, /never reply/);
 });
+
+test("dev and review-pr size their reviewer lenses by one threshold, dev caps its fix rounds, and the dev report lists deviations", () => {
+  const checks = read("skills/review-pr/references/stack-checks.md");
+  const threshold = checks.slice(checks.indexOf("## Lens threshold"), checks.indexOf("## Pre-pass"));
+  for (const phrase of ["more than 400 hand-written lines", "money, signing, keys, auth, permissions, schemas or migrations, public API contracts, or concurrency", "review-pr step 6", "dev step 7", "lockfiles, generated code, snapshots, locale JSON and assets do not count"]) assert.ok(threshold.includes(phrase), phrase);
+  const review = read("skills/review-pr/SKILL.md");
+  assert.match(review.slice(review.indexOf("6. **Independent lenses.**"), review.indexOf("7. **Pass 1")), /lens threshold in `references\/stack-checks\.md`/);
+  const dev = read("skills/dev/SKILL.md");
+  const step = (n) => dev.slice(dev.indexOf("## Task procedure")).split("\n").find((line) => line.startsWith(`${n}. `)) ?? "";
+  assert.match(step(7), /lens threshold in `\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/review-pr\/references\/stack-checks\.md`/);
+  assert.match(step(7), /lenses `bugs`, `spec` and `standards` when the diff crosses/);
+  assert.match(step(7), /otherwise lens `bugs` alone/);
+  assert.match(step(6), /at most two fix rounds/);
+  assert.match(step(6), /stop and show the user the last failing output/);
+  assert.match(step(8), /deviations/i);
+  assert.doesNotMatch(dev.slice(dev.indexOf("## Done")), /all three reviewer lenses/);
+});

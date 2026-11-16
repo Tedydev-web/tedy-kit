@@ -4,9 +4,9 @@ What to look for first in a diff on the stacks the user's projects run: React an
 
 The repository's own patterns decide. A library the repository does not install is never a finding, and a pattern its sibling files already use is the baseline, not a defect. A project's `review-calibration.md` (next to its map) outranks this file.
 
-## Hand-written lines
+## Lens threshold
 
-The 400-line threshold for independent lenses (SKILL step 6) counts hand-written lines only: lockfiles, generated code, snapshots, locale JSON and assets do not count.
+A change crosses the threshold for independent lenses (review-pr step 6, dev step 7) when it has more than 400 hand-written lines or touches money, signing, keys, auth, permissions, schemas or migrations, public API contracts, or concurrency. Only hand-written lines count: lockfiles, generated code, snapshots, locale JSON and assets do not count.
 
 ## Pre-pass on the added lines
 
