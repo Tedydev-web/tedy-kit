@@ -32,7 +32,7 @@ export const token = Object.freeze({
   file: join(homedir(), ".config", "op", "config.json"),
   patterns: Object.freeze([/\.config\/op\/config\.json/, /["']op["']\s*[,/+]\s*["']config\.json["']/]),
   host: (read) => new URL(JSON.parse(read()).url).host,
-  reason: "tedy gate: the OpenProject token stays inside the kit's tracker scripts, and every tracker write goes through `openproject.mjs` (preview/apply, set, comment) so it gets the form check, lock, sidecar and read-back (pm/references/tracker-openproject.md). If the script lacks what you need, stop and tell the user; never write around it.",
+  reason: "tedy gate: the OpenProject token stays inside the kit's tracker scripts, and every tracker write goes through `openproject.mjs` (preview/apply, set, comment) so it gets the form check, lock, sidecar and read-back (plugin/trackers/openproject/reference.md). If the script lacks what you need, stop and tell the user; never write around it.",
 });
 
 function oneItemSummary(verb, positional, flags, body) {

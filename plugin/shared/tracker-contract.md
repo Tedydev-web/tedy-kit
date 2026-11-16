@@ -1,6 +1,30 @@
 # Tracker contract
 
-A tracker adapter is one script under `plugin/lib` (with its shim in `plugin/scripts`) that `/tedy:pm` calls to read and write work items. The only adapter today is `openproject.mjs`, for maps with `tracker.type: "openproject"`; its specifics are in `plugin/skills/pm/references/tracker-openproject.md`. A new adapter implements every command below with the same arguments, output lines and exit codes, adds its type to `SUPPORTED_TRACKERS` in `project-map.mjs` (so `doctor` stops reporting it as unsupported), and documents its own details in `plugin/skills/pm/references/tracker-<type>.md`.
+A tracker is a pack under `plugin/trackers/<type>/`, registered in `plugin/lib/tracker.mjs` (ADR 0025). The map's `tracker.type` picks it; a map with no `tracker`, or `tracker: false`, gets the `none` pack, so no PR needs a reference and the status scripts have nothing to move. The only real pack today is `openproject`; its specifics are in `plugin/trackers/openproject/reference.md`.
+
+## Three layers
+
+- **The pack** holds facts about the tracker product: its reference syntax and no-item line, how it renders text, its form check and lock, its token file, the write verbs that need approval.
+- **The map** (`tracker.flow`, `tracker.rules`) holds one project's process on that instance.
+- **The profile's `rules.md`** holds the user's policy, in words that name no tracker.
+
+## The port
+
+- `adapter.mjs`, data only and no I/O (gates import it statically): `type`, `label`, `cli` (the shim name under `plugin/scripts/`, kept stable because settings ask rules and batch files name it), `writeVerbs`, `applyVerbs`, `ref` (`example`, `noneExample`, `hasRef`, `hasNone`, `first`, `format`), `linkedIds`, `token` (`file`, `patterns`, `host`, `reason`) and `summarize` for `publish-batch.mjs --summary`; `runtime` loads the rest.
+- The runtime, imported only by the status scripts and `github-write.mjs pr-body`: `connect`, `gatherFacts`, `planLines`, `sweepPlan`, `batchItems` and `generatedFor`. Lock handling stays inside it.
+- `reference.md`: what the skills call (read one item, the PR body, the reference forms, the no-item line) and everything else specific to the tracker.
+
+## Required and optional commands
+
+A pack's CLI must offer `get` and `pr-body`. Every other command below is optional: a caller checks the pack's reference before using one, and a pack without it says so in its reference. Commands it does offer keep the arguments, output lines and exit codes below.
+
+## Adding a tracker
+
+1. Create `plugin/trackers/<type>/adapter.mjs` with the data fields above, and its runtime when it moves status.
+2. Add its CLI under `plugin/trackers/<type>/` and a shim in `plugin/scripts/`.
+3. Write `plugin/trackers/<type>/reference.md`, starting with the "What the skills call" table.
+4. Add one line to `TRACKERS` in `plugin/lib/tracker.mjs`.
+5. `npm test`: the contract test in `tracker.test.mjs` and the gate and status tests in `tracker-gate.test.mjs` run on every registered pack, and `tracker-structure.test.mjs` keeps core code free of its name.
 
 ## Inputs
 
@@ -60,7 +84,7 @@ Read-only without `--apply`: shows the relation. With `--apply` it removes it an
 
 ### `pr-body <id>`
 
-Read-only on the tracker. Prints a pull request body built from the item: `OP#<id>` as the first line, the time it was read, the goal, checklist and acceptance criteria. It records the body's SHA-256 in the kit's state directory, so `github-write.mjs pr-body` can tell this output from a hand-written body: a ready PR of the user's takes only an unedited body for the work package it already points to.
+Read-only on the tracker. Prints a pull request body built from the item: the tracker's reference as the first line, the time it was read, the goal, checklist and acceptance criteria. It records the body's SHA-256 in the kit's state directory, so `github-write.mjs pr-body` can tell this output from a hand-written body: a ready PR of the user's takes only an unedited body for the work package it already points to.
 
 ### `rollback [--delete]`
 

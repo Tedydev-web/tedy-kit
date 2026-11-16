@@ -43,3 +43,11 @@ _Avoid_: OK, green, healthy
 **Docs-claim**:
 A fact taken from documentation that has not yet been checked against the code.
 _Avoid_: documented behavior, known fact
+
+**Tracker pack**:
+The folder `plugin/trackers/<type>/` holding everything specific to one tracker product: its adapter data, its runtime, its CLI and its reference. The core reaches it only through the port in `plugin/lib/tracker.mjs`; `none` is the pack for a project without a tracker.
+_Avoid_: tracker integration, plugin, provider
+
+**Work item**:
+One unit of work in the project's tracker, whatever the tracker calls it (a work package in OpenProject). Core prose says work item; a pack's reference uses the tracker's own word.
+_Avoid_: ticket, task (for the general idea)

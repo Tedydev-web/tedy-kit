@@ -19,7 +19,7 @@ test("every numbered list in a skill's sections starts at 1 and runs on without 
 });
 
 test("no skill or shared procedure promises an approval menu, because a publish is approved once at the command prompt after the text is quoted", () => {
-  const dirs = ["skills", "shared"].map((dir) => new URL(`../${dir}/`, import.meta.url));
+  const dirs = ["skills", "shared", "trackers"].map((dir) => new URL(`../${dir}/`, import.meta.url));
   const files = dirs.flatMap((dir) => readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".md")).map((name) => new URL(name, dir)));
   for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), /approval menu|publish option/i, file.pathname);
   for (const name of ["review-pr", "pm"]) assert.match(read(`skills/${name}/SKILL.md`), /^1\. .*approves? .*once, at the command prompt/m, name);
@@ -70,7 +70,7 @@ test("every kit write a skill runs is approved at its own permission prompt afte
   assert.doesNotMatch(merge, /approved those lines/);
   assert.match(merge, /`merge\.yes` approves the merge alone/);
   const menu = /`(?:approve|post)\.[a-zA-Z]+`/;
-  for (const path of ["shared/decision-points.md", "shared/status-flow.md", "skills/dev/references/rebut.md", "skills/dev/references/pr-body-refresh.md", "skills/review-pr/SKILL.md", "skills/review-pr/references/follow-up.md", "skills/review-pr/references/draft-format.md", "skills/review-pr/references/status-after-merge.md", "skills/pm/SKILL.md", "skills/pm/references/tracker-openproject.md", "skills/pm/references/comment-channels.md", "skills/pending/SKILL.md"]) assert.doesNotMatch(read(path), menu, path);
+  for (const path of ["shared/decision-points.md", "shared/status-flow.md", "skills/dev/references/rebut.md", "skills/dev/references/pr-body-refresh.md", "skills/review-pr/SKILL.md", "skills/review-pr/references/follow-up.md", "skills/review-pr/references/draft-format.md", "skills/review-pr/references/status-after-merge.md", "skills/pm/SKILL.md", "trackers/openproject/reference.md", "skills/pm/references/comment-channels.md", "skills/pending/SKILL.md"]) assert.doesNotMatch(read(path), menu, path);
 });
 
 test("every role that moves a work package's status follows one status procedure, and review merges only on the user's yes", () => {
@@ -141,9 +141,9 @@ test("every publish shows where each item goes and its full text, with the lint'
   const review = read("skills/review-pr/SKILL.md");
   const approval = review.slice(review.indexOf("10. **Approval.**"), review.indexOf("12. **Next step.**"));
   for (const phrase of ["verbatim", "decision-points.md", "permission prompt"]) assert.ok(approval.includes(phrase), `review-pr steps 10 and 11: ${phrase}`);
-  for (const path of ["skills/review-pr/references/draft-format.md", "skills/review-pr/references/follow-up.md", "skills/dev/references/rebut.md", "skills/dev/references/pr-body-refresh.md", "skills/pm/SKILL.md", "skills/pm/references/comment-channels.md", "skills/pm/references/tracker-openproject.md", "shared/status-flow.md"]) assert.ok(read(path).includes("decision-points.md"), path);
+  for (const path of ["skills/review-pr/references/draft-format.md", "skills/review-pr/references/follow-up.md", "skills/dev/references/rebut.md", "skills/dev/references/pr-body-refresh.md", "skills/pm/SKILL.md", "skills/pm/references/comment-channels.md", "trackers/openproject/reference.md", "shared/status-flow.md"]) assert.ok(read(path).includes("decision-points.md"), path);
   const old = /fenced block|`pinned:`, `warning:` and `notice:` lines|on a line of its own|quote both/;
-  const dirs = ["skills", "shared"].map((dir) => new URL(`../${dir}/`, import.meta.url));
+  const dirs = ["skills", "shared", "trackers"].map((dir) => new URL(`../${dir}/`, import.meta.url));
   for (const file of dirs.flatMap((dir) => readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".md")).map((name) => new URL(name, dir)))) assert.doesNotMatch(readFileSync(file, "utf8"), old, file.pathname);
 });
 

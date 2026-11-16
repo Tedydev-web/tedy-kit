@@ -1,6 +1,20 @@
 # OpenProject
 
-This adapter implements the tracker contract in `<plugin>/shared/tracker-contract.md`: the commands, the drafts file, the sidecar and the guarantees every adapter shares. What follows is specific to OpenProject.
+This pack implements the tracker port in `<plugin>/shared/tracker-contract.md`: the commands, the drafts file, the sidecar and the guarantees every adapter shares. What follows is specific to OpenProject; the skills read it as `<plugin>/trackers/openproject/reference.md` when the map's `tracker.type` is `openproject`.
+
+## What the skills call
+
+| Need | OpenProject |
+|---|---|
+| Read one work item | `node <plugin>/scripts/openproject.mjs get /api/v3/work_packages/<id>` |
+| A PR body built from the item | `node <plugin>/scripts/openproject.mjs pr-body <id> > <tmp>/pr-body.md` |
+| The reference a PR body carries | `OP#<id>` (also read: a `/work_packages/<id>` link, or a five-digit `#id` next to the word OP) |
+| The no-item line, by the user's choice | `OP#none: <reason>` as the body's first line |
+| Drafts, status, comments, relations, rollback | `preview`/`apply`, `set`, `comment`, `relation`, `rollback` below |
+
+## Writing for OpenProject
+
+- OpenProject turns every bare `#N` into a link to work package N, even after a backslash. A number that is not one of this project's work packages (a PRD message, a pull request, a version) goes in backticks, `` `#61` ``; `openproject.mjs` refuses a description or comment that would link one.
 
 `node <plugin>/scripts/openproject.mjs` reads `~/.config/op/config.json` and the map's `tracker.project`; the token never leaves the process. Only the kit's scripts read that file, and every tracker write goes through `openproject.mjs`; when it lacks what the work needs, stop and tell the user instead of calling the API another way. A hook denies any tool call that names the token file or sends a write to the tracker host directly.
 

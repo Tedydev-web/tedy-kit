@@ -12,7 +12,7 @@ test("every command the OpenProject adapter accepts has a section in the tracker
   assert.deepEqual(commands, ["get", "list", "preview", "apply", "set", "comment", "comment-edit", "relation", "relation-delete", "pr-body", "rollback"]);
   const contract = read("../shared/tracker-contract.md");
   for (const command of commands) assert.match(contract, new RegExp(`^### \`${command}[ \`]`, "m"), command);
-  assert.match(read("../skills/pm/references/tracker-openproject.md"), /shared\/tracker-contract\.md/);
+  assert.match(read("../trackers/openproject/reference.md"), /shared\/tracker-contract\.md/);
 });
 
 test("doctor names a tracker type that has no adapter, and accepts openproject or no tracker", () => {
