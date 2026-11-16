@@ -104,3 +104,19 @@ test("the settings check stays silent outside a git repository", () => {
   assert.equal(evaluate("git push -u origin feat", "/w").allow, true);
   assert.equal(evaluate("git push", tempDir("tedy-not-a-repo-")).allow, true);
 });
+
+test("the secret check reads the patch the same way whatever the user's diff prefix or path quoting", () => {
+  const prefixed = workRepo();
+  prefixed.git("config", "diff.noprefix", "true");
+  prefixed.commit(".claude/settings.json", `{ "env": { "API_TOKEN": "${SECRETS["a GitHub token"]}" } }\n`);
+  refused(evaluate("git push", prefixed.work), ".claude/settings.json");
+  const accented = workRepo();
+  accented.commit("dự-án/.claude/settings.json", `{ "env": { "API_TOKEN": "${SECRETS["a GitHub token"]}" } }\n`);
+  refused(evaluate("git push", accented.work), "dự-án/.claude/settings.json");
+});
+
+test("push options that take a value do not hide the remote or the pushed branch", () => {
+  const { work, commit } = workRepo();
+  commit(".claude/settings.local.json", "{}\n");
+  for (const command of ["git push -o ci.skip origin feat", "git push --push-option ci.skip origin feat", "git push --receive-pack git-receive-pack origin feat"]) refused(evaluate(command, work), ".claude/settings.local.json");
+});
