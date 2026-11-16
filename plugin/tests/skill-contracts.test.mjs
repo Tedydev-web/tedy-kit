@@ -240,3 +240,13 @@ test("rules a model reads as absolute name their exceptions: sources per finding
   assert.match(read("shared/reconcile-flow.md"), askAgain);
   assert.match(read("shared/decision-points.md"), /The user never has to type a command\. Options cover the usual answers, and the "Other" field takes a free value when one is needed\./);
 });
+
+test("the map's languages reach the skills: pm writes tracker content in language.tracker, dev writes PR prose in language.pr_body", () => {
+  const pm = read("skills/pm/SKILL.md");
+  assert.match(pm, /^2\. Tasks speak at the PM's altitude in the map's `language\.tracker` \(English when unset\)/m);
+  assert.doesNotMatch(pm, /altitude in English/);
+  assert.match(read("skills/dev/SKILL.md"), /With no work item yet, or no `tracker` in the map, follow `\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/dev\/references\/opening-the-pr\.md`/);
+  assert.match(read("skills/dev/references/opening-the-pr.md"), /Prose you write into a PR body follows the map's `language\.pr_body` \(English when unset\)[^\n]*; the tracker's PR-body output stays as printed/);
+  const schema = read("shared/project-map-schema.md");
+  for (const phrase of ["`prd.heading`", "`prd.fields`", "UC_SWP_01", "`tracker` sets the language `task-lint` expects", "`pr_body` is the language of the prose the agent writes into a PR body"]) assert.ok(schema.includes(phrase), phrase);
+});

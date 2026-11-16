@@ -3,9 +3,27 @@ import { send } from "./api-request.mjs";
 
 export const MAX_WORDS = 400;
 const MAX_TEXT_HITS = 10;
-const FIELDS = ["Dependencies", "Description", "Precondition", "Actors", "Trigger", "Ordinary Sequence", "Postcondition", "Exceptions", "Alternate Flows", "Business Rules", "UI Components & Rules", "Error States"];
-export const UC_ID = /UC_[A-Z]{2}_[A-Z0-9]+/;
-const HEADING = /^(UC_[A-Z]{2}_[A-Z0-9]+): (\S.*)$/;
+const DEFAULT_FIELDS = ["Dependencies", "Description", "Precondition", "Actors", "Trigger", "Ordinary Sequence", "Postcondition", "Exceptions", "Alternate Flows", "Business Rules", "UI Components & Rules", "Error States"];
+export const UC_ID = /UC_[A-Z]{2,}_[A-Z0-9]+/;
+const DEFAULT_FORMAT = Object.freeze({ heading: /^(UC_[A-Z]{2,}_[A-Z0-9]+): (\S.*)$/, fields: DEFAULT_FIELDS });
+
+export function prdFormat(map) {
+  const prd = map?.prd || {};
+  if (prd.fields !== undefined && !(Array.isArray(prd.fields) && prd.fields.every((field) => typeof field === "string"))) throw new Error("prd.fields must be a list of section names");
+  let heading = DEFAULT_FORMAT.heading;
+  if (prd.heading !== undefined) {
+    try {
+      heading = new RegExp(prd.heading);
+    } catch (error) {
+      throw new Error(`prd.heading ${JSON.stringify(prd.heading)} is not a valid regular expression: ${error.message}`);
+    }
+    const groups = new RegExp(`${prd.heading}|`).exec("").length - 1;
+    if (groups < 2) throw new Error(`prd.heading needs two capture groups (the id, then the title); it has ${groups}`);
+  }
+  return { heading, fields: prd.fields ?? DEFAULT_FORMAT.fields };
+}
+
+const noUseCase = (format) => `no use case heading in this tab matches ${format.heading.source}; set prd.heading in the project map when the PRD names its use cases another way`;
 
 function cleanLines(text) {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
@@ -13,12 +31,12 @@ function cleanLines(text) {
   return (footer === -1 ? lines : lines.slice(0, footer)).map((line) => line.replace(/\[[a-z]{1,3}\]/g, "").replace(/^\t/, ""));
 }
 
-export function parseTab(text) {
+export function parseTab(text, format = DEFAULT_FORMAT) {
   const useCases = [];
   let current = null;
   let field = null;
   for (const line of cleanLines(text)) {
-    const heading = line.match(HEADING);
+    const heading = line.match(format.heading);
     if (heading) {
       current = { id: heading[1], title: heading[2].trim(), fields: [], lines: [] };
       field = null;
@@ -27,7 +45,7 @@ export function parseTab(text) {
     }
     if (!current) continue;
     current.lines.push(line);
-    if (FIELDS.includes(line.trim())) {
+    if (format.fields.includes(line.trim())) {
       field = { name: line.trim(), lines: [] };
       current.fields.push(field);
       continue;
@@ -48,8 +66,8 @@ function capWords(text) {
   return `${text.slice(0, last.index + last[0].length)} … [cut at ${MAX_WORDS} words; narrow with a locator such as BR3, step 2, AF1]`;
 }
 
-export function indexTab(text) {
-  return parseTab(text).map((useCase) => ({ id: useCase.id, title: useCase.title, words: countWords(useCase.lines.join(" ")) }));
+export function indexTab(text, format = DEFAULT_FORMAT) {
+  return parseTab(text, format).map((useCase) => ({ id: useCase.id, title: useCase.title, words: countWords(useCase.lines.join(" ")) }));
 }
 
 function section(useCase, field, text, locator) {
@@ -83,10 +101,12 @@ function searchLines(useCase, fields, matcher, locator) {
   return hits;
 }
 
-export function findSections(text, query) {
-  const useCases = parseTab(text);
-  const id = query.match(UC_ID)?.[0];
-  const rest = query.replace(UC_ID, "").trim();
+export function findSections(text, query, format = DEFAULT_FORMAT) {
+  const useCases = parseTab(text, format);
+  if (!useCases.length) return { hits: [], tried: noUseCase(format) };
+  const named = useCases.map((useCase) => useCase.id).filter((id) => query === id || query.startsWith(`${id} `)).sort((a, b) => b.length - a.length)[0];
+  const id = named ?? query.match(UC_ID)?.[0];
+  const rest = (named ? query.slice(named.length) : query.replace(UC_ID, "")).trim();
   if (!id) {
     const needle = rest.toLowerCase();
     const hits = useCases.flatMap((useCase) => searchLines(useCase, useCase.fields, { test: (line) => line.toLowerCase().includes(needle) })).slice(0, MAX_TEXT_HITS);
@@ -135,18 +155,29 @@ export async function fetchTab(doc, tab, { timeout } = {}) {
   return body;
 }
 
+async function mapFormat() {
+  const { resolveMap } = await import("./project-map.mjs");
+  return prdFormat(resolveMap(process.cwd())?.map);
+}
+
 async function main([command, doc, tab, ...queryWords]) {
   if (!["index", "find"].includes(command) || !doc || !tab || (command === "find" && !queryWords.length)) {
-    console.error("usage: prd-section.mjs index <doc-id> <tab-id> | find <doc-id> <tab-id> <UC_XX_nn [BRn|AFn|step n|#n|field]|text>");
+    console.error("usage: prd-section.mjs index <doc-id> <tab-id> | find <doc-id> <tab-id> <UC_XX_nn [BRn|AFn|step n|#n|field]|text>   (the project map's prd.heading and prd.fields set the use case format)");
     process.exit(2);
   }
+  const format = await mapFormat();
   const text = await fetchTab(doc, tab);
   if (command === "index") {
-    for (const entry of indexTab(text)) console.log(`${entry.id}: ${entry.title} · ${entry.words} words`);
+    const entries = indexTab(text, format);
+    if (!entries.length) {
+      console.log(`0 use cases in ${doc} ${tab}: ${noUseCase(format)}`);
+      process.exit(1);
+    }
+    for (const entry of entries) console.log(`${entry.id}: ${entry.title} · ${entry.words} words`);
     return;
   }
   const query = queryWords.join(" ");
-  const { hits, tried } = findSections(text, query);
+  const { hits, tried } = findSections(text, query, format);
   if (!hits.length) {
     console.log(`0 hits for "${query}" in ${doc} ${tab}. tried: ${tried}`);
     process.exit(1);

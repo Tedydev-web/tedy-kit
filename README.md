@@ -156,7 +156,7 @@ The independent review in `/tedy:review-pr`, `/tedy:dev` and `/tedy:reconcile` r
 
 `/tedy:review-pr` reads a PR in a sparse worktree made by `review-worktree.mjs`, which leaves the head's `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` and every `.claude/` folder off disk at any depth, so the PR's own agent instructions and nested skills are not loaded while the session reads its code; those files are read as data with `git show`. It needs git 2.35 or newer. Side effect: git sets `extensions.worktreeConfig=true` in the reviewed repo's `.git/config`, and it stays after the worktree is removed; the main checkout's working tree and its own checkout settings do not change.
 
-Menus and table words come in the profile's chat language (`language.chat`, English and Vietnamese today); comments follow the language each project map sets for PR reviews, the tracker, and Doc and Figma.
+Menus and table words come in the profile's chat language (`language.chat`, English and Vietnamese today); comments follow the language each project map sets for PR reviews, the prose of PR bodies, the tracker, and Doc and Figma.
 
 ## Roles
 

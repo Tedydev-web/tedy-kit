@@ -74,7 +74,9 @@ const kindOf = (draft) => String(draft.type ?? "").trim().toLowerCase();
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const blockingQuestions = (description) => (findSection(sections(description), ["open questions"]) ?? "").split("\n").filter((line) => BLOCKING_LINE.test(line));
 
-export function lintWorkPackage({ type, subject = "", description = "", estimate }) {
+export const trackerLanguage = (map) => map?.language?.tracker ?? "en";
+
+export function lintWorkPackage({ type, subject = "", description = "", estimate }, { language = "en" } = {}) {
   const kind = String(type ?? "").trim().toLowerCase();
   if (!REQUIRED[kind]) return [];
   const findings = [];
@@ -91,8 +93,8 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
     if (AUTHORED_TYPES.has(kind)) {
       const placeholder = description.match(PLACEHOLDER);
       if (placeholder) block("desc-placeholder", `placeholder "${placeholder[0]}" in the description`);
-      const vietnamese = vietnameseProse(description);
-      if (vietnamese.length) block("desc-language", `Vietnamese prose in the description (${vietnamese.slice(0, 3).join(" ")}); tracker content is English, names and quoted Figma titles excepted`);
+      const vietnamese = language === "en" ? vietnameseProse(description) : [];
+      if (vietnamese.length) block("desc-language", `Vietnamese prose in the description (${vietnamese.slice(0, 3).join(" ")}); the map's language.tracker is en, so tracker content is English, names and quoted Figma titles excepted`);
       const words = countWords(description);
       if (words > WORD_CEILING[kind]) block("desc-over", `${words} words > ${WORD_CEILING[kind]}; condense to PM altitude`);
       if (description.includes("```")) block("desc-codedump", "code fence in the description");
@@ -106,7 +108,7 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
       block("oq-untried", `blocking open question has no "Tried:" trail; record where you looked before it reaches the team: ${line.trim().slice(0, 80)}`);
     }
   }
-  if (AUTHORED_TYPES.has(kind) && VN_CHAR.test(subject)) block("subject-language", "the subject carries Vietnamese; tracker content is English");
+  if (language === "en" && AUTHORED_TYPES.has(kind) && VN_CHAR.test(subject)) block("subject-language", "the subject carries Vietnamese; the map's language.tracker is en, so tracker content is English");
   if ((kind === "task" || kind === "bug") && !COMPONENT_TAG.test(subject)) warn("subject-tag", "the subject has no leading [component] tag");
   const fat = description.split("\n").filter((line) => CHECKBOX_LINE.test(line) && proseWords(line) > LINE_WORD_CEILING);
   if (fat.length) warn("line-oversize", `${fat.length} checklist line(s) over ${LINE_WORD_CEILING} words: ${fat[0].trim().slice(0, 70)}…`);
@@ -116,10 +118,10 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
   return findings;
 }
 
-export function readiness(drafts, { updating = new Set() } = {}) {
+export function readiness(drafts, { updating = new Set(), language = "en" } = {}) {
   const parents = new Set(drafts.map((draft) => draft.parent).filter((parent) => typeof parent === "string"));
   const lintable = drafts.filter((draft) => REQUIRED[kindOf(draft)]);
-  const descOk = lintable.filter((draft) => !lintWorkPackage(draft).some((finding) => finding.severity === "BLOCK")).length;
+  const descOk = lintable.filter((draft) => !lintWorkPackage(draft, { language }).some((finding) => finding.severity === "BLOCK")).length;
   const leaves = drafts.filter((draft) => LEAF_TYPES.has(kindOf(draft)) && !parents.has(draft.slug) && draft.id === undefined && !updating.has(draft.slug));
   const estimated = leaves.filter((draft) => typeof draft.estimate === "number").length;
   const percent = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);
@@ -158,18 +160,20 @@ function main(files) {
     return 2;
   }
   let blocked = 0;
-  const glossary = resolveMap(process.cwd())?.map.glossary ?? {};
+  const map = resolveMap(process.cwd())?.map;
+  const glossary = map?.glossary ?? {};
+  const language = trackerLanguage(map);
   for (const file of files) {
     const drafts = JSON.parse(readFileSync(file, "utf8"));
     for (const draft of drafts) {
-      const findings = lintWorkPackage(draft);
+      const findings = lintWorkPackage(draft, { language });
       blocked += findings.filter((finding) => finding.severity === "BLOCK").length;
       const label = draft.slug ?? draft.subject;
       if (!findings.length) console.log(`clean ${label} (${countWords(draft.description ?? "")} words)`);
       for (const finding of findings) console.log(`${finding.severity} ${label}: ${finding.rule}: ${finding.message}`);
     }
     for (const finding of lintDrafts(drafts, { glossary })) console.log(`WARN ${finding.slug}: ${finding.rule}: ${finding.message}`);
-    console.log(readinessLine(readiness(drafts), chatLanguage()));
+    console.log(readinessLine(readiness(drafts, { language }), chatLanguage()));
   }
   return blocked ? 1 : 0;
 }

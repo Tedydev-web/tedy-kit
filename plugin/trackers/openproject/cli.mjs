@@ -12,7 +12,7 @@ import { snapshotPath } from "../../lib/draft-lint.mjs";
 import { chatLanguage } from "../../lib/labels.mjs";
 import { withRecords } from "../../lib/record-lock.mjs";
 import { describePin, pinSourcesOf, recheckPinned, recordPins, sayNotices } from "../../lib/source-pins.mjs";
-import { countWords, lintDrafts, lintWorkPackage, readiness, readinessLine } from "../../lib/task-lint.mjs";
+import { countWords, lintDrafts, lintWorkPackage, readiness, readinessLine, trackerLanguage } from "../../lib/task-lint.mjs";
 import { bareWorkPackageRefs, foreignRefsAdvice, foreignWorkPackageRefs } from "./refs.mjs";
 import { exitAfterOutput } from "../../lib/cli-exit.mjs";
 
@@ -35,10 +35,12 @@ async function check(client, project, drafts) {
   const existing = plan.some((step) => step.action === "create") ? await listWorkPackages(client, project, closed) : [];
   let failed = false;
   const locks = {};
+  const map = resolveMap(process.cwd())?.map;
+  const language = trackerLanguage(map);
   const projectHref = drafts.some((draft) => bareWorkPackageRefs(draft.description ?? "").length) ? (await client.request(`/api/v3/projects/${project}`))._links.self.href : null;
   for (const [index, draft] of drafts.entries()) {
     const step = plan[index];
-    const findings = lintWorkPackage(draft);
+    const findings = lintWorkPackage(draft, { language });
     const foreign = projectHref ? await foreignWorkPackageRefs(client, projectHref, draft.description ?? "") : [];
     if (foreign.length) findings.push({ severity: "BLOCK", rule: `foreign-ref ${foreignRefsAdvice(foreign)}` });
     const blocks = findings.filter((finding) => finding.severity === "BLOCK");
@@ -77,8 +79,8 @@ async function check(client, project, drafts) {
     const notes = `${mergeNote}${warns.length ? ` | warn ${warns.join(", ")}` : ""}${similar ? similarNote(similar) : ""}`;
     console.log(`${step.action}${step.id ? ` #${step.id}` : ""} ${draft.slug} | ${lint} | ${form}${notes}`);
   }
-  for (const finding of lintDrafts(drafts, { glossary: resolveMap(process.cwd())?.map.glossary ?? {} })) console.log(`warn ${finding.slug}: ${finding.rule}: ${finding.message}`);
-  console.log(readinessLine(readiness(drafts, { updating: new Set(drafts.filter((_, index) => plan[index].action === "update").map((draft) => draft.slug)) }), chatLanguage()));
+  for (const finding of lintDrafts(drafts, { glossary: map?.glossary ?? {} })) console.log(`warn ${finding.slug}: ${finding.rule}: ${finding.message}`);
+  console.log(readinessLine(readiness(drafts, { updating: new Set(drafts.filter((_, index) => plan[index].action === "update").map((draft) => draft.slug)), language }), chatLanguage()));
   const count = (action) => plan.filter((step) => step.action === action).length;
   console.log(`WRITE → ${client.host} · project ${project} : ${count("create")} create · ${count("update")} update · ${count("merge")} merge`);
   return { failed, plan, refs, mapping, locks };

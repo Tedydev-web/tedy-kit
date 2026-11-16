@@ -2,7 +2,7 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { countWords, lintDrafts, lintWorkPackage, readiness } from "../lib/task-lint.mjs";
+import { countWords, lintDrafts, lintWorkPackage, readiness, trackerLanguage } from "../lib/task-lint.mjs";
 
 const STYLE = readFileSync(new URL("../shared/style/tracker-task.md", import.meta.url), "utf8");
 const SAMPLES = [...STYLE.matchAll(/### \d+\. ([^:\n]+): #\d+ ([^\n]+)\n\n```markdown\n([\s\S]*?)\n```/g)].map((match) => ({
@@ -114,4 +114,18 @@ test("the readiness line names the verdict in the chat language", async () => {
   const stats = { verdict: "missing", descOk: 0, lintable: 1, estimated: 0, leaves: 1, blockingQuestions: 0 };
   assert.match(readinessLine(stats, "vi"), /^readiness thiếu nặng:/);
   assert.match(readinessLine(stats, "en"), /^readiness not ready:/);
+});
+
+test("the description language follows language.tracker: English by default, Vietnamese prose allowed with vi", () => {
+  const vietnamese = { ...task, subject: "[FE] Màn chọn ví", description: `${task.description}\nCần làm thêm phần này nha.` };
+  const rules = (draft, options) => lintWorkPackage(draft, options).map((finding) => finding.rule);
+  assert.ok(rules(vietnamese).includes("desc-language"));
+  assert.ok(rules(vietnamese, { language: "en" }).includes("subject-language"));
+  assert.deepEqual(rules(vietnamese, { language: "vi" }).filter((rule) => /language/.test(rule)), []);
+  assert.match(lintWorkPackage(vietnamese).find((finding) => finding.rule === "desc-language").message, /language\.tracker is en/);
+  assert.equal(readiness([vietnamese], { language: "vi" }).descOk, 1);
+  assert.equal(readiness([vietnamese]).descOk, 0);
+  assert.equal(trackerLanguage({ language: { tracker: "vi" } }), "vi");
+  assert.equal(trackerLanguage({ language: { pr_review: "vi" } }), "en");
+  assert.equal(trackerLanguage(undefined), "en");
 });

@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findSections, indexTab, quoteInText, MAX_WORDS } from "../lib/prd-section.mjs";
+import { findSections, indexTab, prdFormat, quoteInText, MAX_WORDS } from "../lib/prd-section.mjs";
 
 const lines = [
   "﻿EPIC 09: Sample Settings",
@@ -136,4 +136,31 @@ test("a quote extracted by find is found again in the full tab after whitespace 
   assert.ok(quoteInText("button  Ask the\ngroup.", TAB));
   assert.equal(quoteInText("button Ask the family.", TAB), false);
   assert.equal(quoteInText("the recipient's seal counts", TAB), false);
+});
+
+test("the default heading takes a prefix of two or more capitals, so UC_SWP_01 parses", () => {
+  const tab = ["UC_SWP_01: Swap tokens", "Description", "The user swaps one token for another.", "Business Rules", "• BR1 (Pair): both tokens are listed."].join("\n");
+  assert.deepEqual(indexTab(tab).map((entry) => entry.id), ["UC_SWP_01"]);
+  assert.deepEqual(findSections(tab, "UC_SWP_01 BR1").hits.map((hit) => hit.label), ["UC_SWP_01 · Business Rules · BR1"]);
+});
+
+test("the map's prd.heading and prd.fields replace the default use case format", () => {
+  const format = prdFormat({ prd: { heading: "^### (REQ-\\d+) (\\S.*)$", fields: ["Steps", "Rules"] } });
+  const tab = ["### REQ-12 Export a report", "Steps", "1. The user opens Reports.", "Rules", "Only admins export.", "### REQ-13 Share a report", "Rules", "A link expires after a day."].join("\n");
+  assert.deepEqual(indexTab(tab, format).map((entry) => [entry.id, entry.title]), [["REQ-12", "Export a report"], ["REQ-13", "Share a report"]]);
+  assert.deepEqual(findSections(tab, "REQ-13 Rules", format).hits.map((hit) => hit.text), ["A link expires after a day."]);
+  assert.deepEqual(findSections(tab, "admins", format).hits.map((hit) => hit.label), ["REQ-12 · Rules"]);
+  assert.deepEqual(prdFormat({ prd: false }), prdFormat(undefined));
+});
+
+test("a tab with no use case heading says so instead of returning nothing", () => {
+  const { hits, tried } = findSections("Overview\nThe product lets a user export reports.", "export");
+  assert.deepEqual(hits, []);
+  assert.match(tried, /no use case heading in this tab matches .*UC_\[A-Z\]\{2,\}.*; set prd\.heading in the project map/);
+});
+
+test("a prd.heading that does not compile or lacks its two captures fails plainly", () => {
+  assert.throws(() => prdFormat({ prd: { heading: "^(UC" } }), /prd\.heading .* is not a valid regular expression/);
+  assert.throws(() => prdFormat({ prd: { heading: "^(UC_\\d+) .*$" } }), /prd\.heading needs two capture groups \(the id, then the title\); it has 1/);
+  assert.throws(() => prdFormat({ prd: { fields: "Steps" } }), /prd\.fields must be a list of section names/);
 });

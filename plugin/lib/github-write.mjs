@@ -4,7 +4,7 @@ import { relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GITHUB_WRITE_DRY_RUN_VERBS, githubWriteDryRun, parseFlags } from "./cli-flags.mjs";
 import { lintComment, lintDraft, mapLanguage, parseDraft, readDiff, snapshotPath, SPEC_HEADER } from "./draft-lint.mjs";
-import { fetchTab, indexTab, quoteInText, UC_ID } from "./prd-section.mjs";
+import { fetchTab, indexTab, prdFormat, quoteInText, UC_ID } from "./prd-section.mjs";
 import { logGate, logRefusal, refusedLine } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
 import { prdFiles, resolveMap } from "./project-map.mjs";
@@ -37,7 +37,7 @@ function prdBlocks(lines) {
   return blocks;
 }
 
-export function verifyComment(comment, { prd, spec = {}, diff, inRepo }) {
+export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo }) {
   const refusals = [];
   const unverified = [];
   const [first, ...rest] = comment.body.split("\n");
@@ -56,7 +56,7 @@ export function verifyComment(comment, { prd, spec = {}, diff, inRepo }) {
       refusals.push(`PRD EPIC ${epic} has no source in the project map; add it with /tedy:setup update`);
       continue;
     }
-    const known = prd[epic] ? indexTab(text).some((entry) => entry.id === id) : text.includes(id);
+    const known = prd[epic] ? indexTab(text, format).some((entry) => entry.id === id) : text.includes(id);
     if (!known) refusals.push(`${id} is not a use case in PRD EPIC ${epic}`);
     const quoted = quote.join(" ");
     if (!quoteInText(quoted, text)) refusals.push(`the quote under "${header}" is not verbatim in the PRD: "${quoted.slice(0, 80)}"`);
@@ -102,7 +102,8 @@ async function loadPrd(comments) {
   const map = resolveMap(process.cwd())?.map;
   const prd = {};
   const spec = {};
-  if (!map?.prd) return { prd, spec };
+  const format = prdFormat(map);
+  if (!map?.prd) return { prd, spec, format };
   for (const file of prdFiles(map)) spec[relative(map.paths[0], file)] = readFileSync(file, "utf8");
   if (map.prd.files?.length) prd["*"] = Object.values(spec).join("\n");
   const epics = new Set(comments.flatMap((comment) => [...comment.body.matchAll(/^PRD EPIC (\d{2}) · /gm)].map((match) => match[1])));
@@ -110,7 +111,7 @@ async function loadPrd(comments) {
     const tab = map.prd.tabs?.[epic]?.tab;
     if (map.prd.doc && tab) prd[epic] = await fetchTab(map.prd.doc, tab);
   }
-  return { prd, spec };
+  return { prd, spec, format };
 }
 
 function refuse(layer, lines) {
