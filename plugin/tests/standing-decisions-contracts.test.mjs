@@ -29,6 +29,15 @@ test("the protocol records a decision or dismissal on one answer, never a lesson
   assert.ok(calibration.includes("node <plugin>/scripts/review-calibration.mjs record --kind dismissal"), "stack-checks Calibration");
 });
 
+test("the Calibration section, the profile layout, the map schema and the README describe the three kinds and the one-answer rule", () => {
+  const calibration = section(read("skills/review-pr/references/stack-checks.md"), "## Calibration", "## Lens threshold");
+  for (const phrase of ["- Kind: decision | dismissal | lesson", "- Decision:", "- Pin:", "- Revisit:", "`prd:<use case id> [locator]`", "`figma:<node id>`", "A decision or a dismissal is recorded on the user's one answer", "A new lesson needs two real occurrences, a trigger the diff can show, and the user's yes", "only for lessons", "revisit date has passed", "pin no longer matches"]) assert.ok(calibration.includes(phrase), phrase);
+  assert.ok(!calibration.includes("A new item needs two real occurrences"), "the old two-occurrence rule for every item");
+  assert.match(read("shared/profile-layout.md"), /projects\/<name>\/ +notes too long for a map, such as review-calibration\.md: stack lessons and the decisions and dismissals the user settled/);
+  assert.match(read("shared/project-map-schema.md"), /`review-calibration\.md` is how the project's stack really works and what the user settled \(decisions and dismissals\), read by every role/);
+  assert.match(read("../README.md"), /`record` writes a decision or dismissal the user settled on one answer/);
+});
+
 test("dev, rebut, pm, reconcile, review-pr and the reviewer agent run match before they raise a point or ask the user", () => {
   const flow = read("shared/reconcile-flow.md");
   const raise = section(flow, "6. **Raise list.**", "7. **Independent lens.**");

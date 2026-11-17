@@ -6,7 +6,7 @@ One file per project, `<profile>/projects/<name>.json` (profile layout: `plugin/
 
 A legacy map, `<profile>/projects/<name>.md` with a short note and one ```json block, is still read; `doctor` prints ``warn map format: legacy format; run `project-map.mjs migrate <name>` ``. `migrate <name>` writes `<name>.json` from it with `$schema` first, `"version": 1` when the map had none, and the note's lines in `description`; it never overwrites a `.json` and leaves the `.md` for the user to delete. When both files exist for one name, the `.json` wins and `doctor` warns.
 
-A folder named like the map, `<profile>/projects/<name>/`, holds optional notes too long for the map: `review-calibration.md` is how the project's stack really works, read by `/tedy:review-pr` and the `reviewer` agent.
+A folder named like the map, `<profile>/projects/<name>/`, holds optional notes too long for the map: `review-calibration.md` is how the project's stack really works and what the user settled (decisions and dismissals), read by every role and the `reviewer` agent (`<plugin>/shared/standing-decisions.md`).
 
 A map keeps only what cannot be looked up. Repository remotes, default branches, stacks and package scripts come from the repositories each run, because a copy here goes stale.
 
