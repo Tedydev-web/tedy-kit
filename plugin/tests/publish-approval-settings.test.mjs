@@ -112,3 +112,8 @@ test("the profile guard asks before the toggle rewrites the settings", () => {
   assert.equal(check("node /k/plugin/scripts/profile.mjs publish-approval"), null);
   assert.equal(check("node /k/plugin/scripts/profile.mjs doctor"), null);
 });
+
+test("the README names as many kit publish and infra ask rules as publish-approval ask restores", () => {
+  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+  assert.match(readme, new RegExp(`The first restores the ${KIT_PUBLISH_ASK_RULES.length} kit publish rules and the ${KIT_INFRA_ASK_RULES.length} infra runner rules`));
+});
