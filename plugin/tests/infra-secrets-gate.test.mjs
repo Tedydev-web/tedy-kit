@@ -72,6 +72,34 @@ for (const [name, input] of ALLOWED) {
   });
 }
 
+const PLAIN = join(process.env.HOME, "plain-state", "infra-secrets");
+mkdirSync(join(PLAIN, "input-xyz"), { recursive: true });
+writeFileSync(join(PLAIN, "input-xyz", "value"), "", { mode: 0o600 });
+const ctxShell = (code) => ({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "shell", code } });
+
+const MORE = [
+  ["a bare variable, with a state dir that has no dot folder", bash("echo $HOME"), PLAIN, false],
+  ["a script named by a variable", bash("node $SCRIPT"), PLAIN, false],
+  ["a variable and a glob that reach the folder", bash(`cat $TEDY_STATE_DIR/*/*/value`), PLAIN, true],
+  ["a ctx shell command that names the gate's own test file", ctxShell("node --test plugin/tests/infra-secrets-gate.test.mjs"), DIR, false],
+  ["ctx_index content that mentions the folder name", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_index", cwd: "/", tool_input: { content: "the runner writes under infra-secrets/run-*", source: "adr" } }, DIR, false],
+  ["fd listing names under a parent", bash(`fd value ${process.env.HOME}`), DIR, false],
+  ["find listing names under a parent", bash(`find ${process.env.HOME} -name value`), DIR, false],
+  ["find -exec cat under a parent", bash(`find ${process.env.HOME} -name value -exec cat {} ;`), DIR, true],
+  ["fd -x cat under a parent", bash(`fd value ${process.env.HOME} -x cat`), DIR, true],
+  ["fd piped to xargs cat", bash(`fd value ${process.env.HOME} | xargs cat`), DIR, true],
+  ["a script named infra-run.mjs that is not the plugin's runner", bash(`node /tmp/infra-run.mjs preview shop/dev --input ${FILE} -- pass insert -m projects/x`), DIR, true],
+  ["Grep with no path from a parent of the folder", { tool_name: "Grep", cwd: STATE, tool_input: { pattern: "DB_" } }, DIR, true],
+];
+
+for (const [name, input, secretDir, denied] of MORE) {
+  test(`the secrets gate ${denied ? "refuses" : "lets through"}: ${name}`, () => {
+    const reason = evaluate(input, { secretDir });
+    if (denied) assert.match(reason ?? "", /infra secrets gate/);
+    else assert.equal(reason, null);
+  });
+}
+
 test("the infra secrets hook denies a read of the input file end to end, and fails closed on bad input", () => {
   const script = join(HERE, "../scripts/infra-secrets-gate.mjs");
   const env = { ...process.env, TEDY_STATE_DIR: STATE };

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, join, matchesGlob, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { RUNNER_SECRET_DIR } from "../lib/infra-classify-aws.mjs";
 import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
@@ -10,8 +10,11 @@ export const REASON = "tedy infra secrets gate: the files under <state>/infra-se
 const NAMED = /infra-secrets[\\/]+[^\s'"`]/;
 const CTX = /^mcp__.*__ctx_/;
 const PATH_FIELDS = ["file_path", "path", "notebook_path"];
-const RECURSIVE_READERS = new Set(["rg", "grep", "egrep", "fgrep", "ag", "ack", "tar", "zip", "cp", "rsync", "scp", "find", "fd", "fdfind", "du", "duplicity", "restic", "borg"]);
-const RUNNER_SCRIPT = /(?:^|\/)infra-run\.mjs$/;
+const RECURSIVE_READERS = new Set(["rg", "grep", "egrep", "fgrep", "ag", "ack", "tar", "zip", "cp", "rsync", "scp", "duplicity", "restic", "borg"]);
+const LISTERS = new Set(["find", "fd", "fdfind"]);
+const EXEC_FLAG = /^(?:-exec|-execdir|-ok|-okdir|-x|--exec|-X|--exec-batch)$/;
+const PIPED_TO_RUNNER = /\|\s*(?:xargs|parallel|while|for|sh|bash|zsh|env)\b/;
+const RUNNER = fileURLToPath(new URL("../scripts/infra-run.mjs", import.meta.url));
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const VARIABLE = /\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/g;
 const GLOB = /[*?[]/;
@@ -56,14 +59,14 @@ function globMatches(candidate, pattern) {
 
 function reaches(path, dir, recursive) {
   const pattern = path.replace(VARIABLE, "**");
-  if (GLOB.test(pattern)) return [...entries(dir), ...(recursive ? ancestors(dir) : [])].some((candidate) => globMatches(candidate, pattern));
+  if (GLOB.test(path.replace(VARIABLE, ""))) return [...entries(dir), ...(recursive ? ancestors(dir) : [])].some((candidate) => globMatches(candidate, pattern));
   const target = real(path);
   return [dir, real(dir)].some((root) => contains(root, target) || (recursive && existsSync(dir) && contains(target, root)));
 }
 
-function runnerInputs(tokens) {
+function runnerInputs(tokens, at) {
   const start = tokens.findIndex((token) => !ENV_ASSIGNMENT.test(token));
-  if (start < 0 || basename(tokens[start]) !== "node" || !RUNNER_SCRIPT.test(tokens[start + 1] ?? "")) return new Set();
+  if (start < 0 || basename(tokens[start]) !== "node" || !tokens[start + 1] || real(resolve(at, expandHome(tokens[start + 1]))) !== real(RUNNER)) return new Set();
   const end = tokens.includes("--") ? tokens.indexOf("--") : tokens.length;
   const exempt = new Set();
   for (let index = start + 2; index < end; index += 1) {
@@ -76,9 +79,11 @@ function runnerInputs(tokens) {
 const pathsIn = (token) => [token, ...(token.includes("=") ? [token.slice(token.indexOf("=") + 1)] : []), ...(/^fileb?:\/\//.test(token) ? [token.replace(/^fileb?:\/\//, "")] : [])].filter(Boolean);
 
 function commandReaches(command, cwd, dir) {
+  const piped = PIPED_TO_RUNNER.test(command);
   for (const { dir: at, tokens } of walkSegments(command, cwd)) {
-    const exempt = runnerInputs(tokens);
-    const recursive = RECURSIVE_READERS.has(basename(tokens.find((token) => !ENV_ASSIGNMENT.test(token)) ?? ""));
+    const exempt = runnerInputs(tokens, at);
+    const program = basename(tokens.find((token) => !ENV_ASSIGNMENT.test(token)) ?? "");
+    const recursive = RECURSIVE_READERS.has(program) || (LISTERS.has(program) && (piped || tokens.some((token) => EXEC_FLAG.test(token))));
     for (const [index, token] of tokens.entries()) {
       if (exempt.has(index)) continue;
       if (NAMED.test(token)) return true;
@@ -88,25 +93,19 @@ function commandReaches(command, cwd, dir) {
   return false;
 }
 
-export function strings(value) {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap(strings);
-  if (value && typeof value === "object") return Object.values(value).flatMap(strings);
-  return [];
-}
-
 export function evaluate(input, { secretDir = secretDirOf() } = {}) {
   const tool = String(input?.tool_name ?? "");
   const toolInput = input?.tool_input ?? {};
   const cwd = typeof input?.cwd === "string" ? input.cwd : process.cwd();
   const dir = resolve(secretDir);
   if (CTX.test(tool)) {
-    if (strings(toolInput).some((text) => text.includes(RUNNER_SECRET_DIR))) return REASON;
+    if (toolInput.language !== "shell" && typeof toolInput.code === "string" && toolInput.code.includes(RUNNER_SECRET_DIR)) return REASON;
     const own = typeof toolInput.cwd === "string" ? toolInput.cwd : cwd;
     const commands = toolInput.language === "shell" ? [toolInput.code] : Array.isArray(toolInput.commands) ? toolInput.commands.map((item) => item?.command) : [];
     if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir))) return REASON;
   }
   if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir)) return REASON;
+  if (tool === "Grep" && typeof toolInput.path !== "string" && reaches(resolve(cwd), dir, true)) return REASON;
   for (const field of PATH_FIELDS) {
     const value = toolInput[field];
     if (typeof value !== "string") continue;
