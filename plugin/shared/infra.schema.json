@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tedy-kit infra inventory",
+  "description": "infrastructure several maps share: names and paths only",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "the JSON Schema editors check infra.json against: ./infra.schema.json",
+      "type": "string"
+    },
+    "jenkins": {
+      "description": "Jenkins servers keyed by name",
+      "type": "object",
+      "additionalProperties": {
+        "description": "one Jenkins server",
+        "type": "object",
+        "properties": {
+          "url": {
+            "description": "base URL, with no user or token in it",
+            "type": "string",
+            "pattern": "^https?://[^\\s/@]+(?:/\\S*)?$"
+          },
+          "credentials_file": {
+            "description": "path of the file that holds the API user and token, ~/ allowed; never the token itself",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "credentials_file"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ssh": {
+      "description": "ssh host aliases keyed by alias",
+      "type": "object",
+      "additionalProperties": {
+        "description": "one ssh alias from ~/.ssh/config",
+        "type": "object",
+        "properties": {
+          "tier": {
+            "description": "prod, staging or dev: the highest environment the host serves",
+            "type": "string",
+            "enum": [
+              "prod",
+              "staging",
+              "dev"
+            ]
+          }
+        },
+        "required": [
+          "tier"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "aws": {
+      "description": "AWS CLI profiles keyed by profile name",
+      "type": "object",
+      "additionalProperties": {
+        "description": "one AWS CLI profile",
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "description": "12-digit account id",
+            "type": "string",
+            "pattern": "^\\d{12}$"
+          },
+          "region": {
+            "description": "default region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "region"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pass": {
+      "description": "the pass store",
+      "type": "object",
+      "properties": {
+        "root": {
+          "description": "pass store directory, ~/ allowed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

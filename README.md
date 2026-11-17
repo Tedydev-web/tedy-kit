@@ -178,8 +178,8 @@ A tracker is a pack under `plugin/trackers/<type>/`, registered in `plugin/lib/t
 
 | What | Where |
 |---|---|
-| Rules, style samples, project maps, gate switches | Your profile: `TEDY_PROFILE_DIR`, else `$XDG_CONFIG_HOME/tedy`, else `~/.config/tedy` |
-| Gate log, draft snapshots, last reply check, review run approvals (`review-runs/`), record locks (`locks/`), write ledger (`records/`), the release tag doctor checks (`release-tag`) | `TEDY_STATE_DIR`, else `$XDG_STATE_HOME/tedy`, else `~/.local/state/tedy` |
+| Rules, style samples, project maps, the shared infra inventory (`infra.json`), gate switches | Your profile: `TEDY_PROFILE_DIR`, else `$XDG_CONFIG_HOME/tedy`, else `~/.config/tedy` |
+| Gate log, draft snapshots, last reply check, review run approvals (`review-runs/`), record locks (`locks/`), write ledger (`records/`), the release tag doctor checks (`release-tag`), the deploy tiers map doctor last accepted (`deploy-tiers/`) | `TEDY_STATE_DIR`, else `$XDG_STATE_HOME/tedy`, else `~/.local/state/tedy` |
 | Release worktree the profile guard watches | `TEDY_RELEASE_DIR` or `~/Documents/workspace/tedy-kit-release` |
 | `permissions.ask` rules git-gate checks a publish against | `TEDY_CLAUDE_SETTINGS` or `~/.claude/settings.json` |
 | Tracker slug map | `~/.config/op/sync/` |

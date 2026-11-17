@@ -8,6 +8,7 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir, xdgDir } from "./state-dir.mjs";
 import { expandHome } from "./shell-segments.mjs";
+import { infraPathChecks, INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF, readInfra, validateInfra } from "./deploy-inventory.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
 const PERSONAL_GATES = ["noComments", "draftPrOnly", "ghWrites", "publishQuote"];
@@ -89,7 +90,7 @@ function files(dir, root = dir) {
   });
 }
 
-export const overrides = (dir = profileDir()) => files(dir).filter((rel) => existsSync(join(SHARED, rel))).sort();
+export const overrides = (dir = profileDir()) => files(dir).filter((rel) => rel !== INFRA_SCHEMA_FILE && existsSync(join(SHARED, rel))).sort();
 
 export function initProfile(dir = profileDir(), conventions = []) {
   const unknown = conventions.filter((key) => !CONVENTION_GATES.includes(key));
@@ -264,8 +265,29 @@ function doctor(dir, env = process.env) {
   const legacy = names.filter((rel) => rel.endsWith(".md") && !names.includes(`${rel.slice(0, -3)}.json`)).length;
   const maps = json + legacy;
   lines.push(`projects: ${maps} map${maps === 1 ? "" : "s"}${legacy ? ` (${legacy} legacy .md)` : ""}`);
+  infraLines(dir, lines, check);
   process.stdout.write(`${lines.join("\n")}\n`);
   return status;
+}
+
+function infraLines(dir, lines, check) {
+  const { file, infra, error } = readInfra(dir);
+  if (!infra && !error) return lines.push("infra: none");
+  if (error) return check("infra", [false, error]);
+  const findings = validateInfra(infra);
+  for (const finding of findings) {
+    if (finding.status === "fail") check(`infra ${finding.path}`, [false, finding.detail]);
+    else lines.push(`warn infra ${finding.path}: ${finding.detail}`);
+  }
+  if (findings.some((finding) => finding.status === "fail")) return;
+  const count = (section) => Object.keys(infra[section] ?? {}).length;
+  check("infra", [true, `${file}: ${count("jenkins")} jenkins, ${count("ssh")} ssh, ${count("aws")} aws, pass store ${infra.pass ? "set" : "unset"}`]);
+  for (const warning of infraPathChecks(infra)) lines.push(`warn infra ${warning.path}: ${warning.detail}`);
+  if (infra.$schema !== INFRA_SCHEMA_REF) lines.push(`warn infra format: no "$schema": "${INFRA_SCHEMA_REF}", so editors do not check infra.json`);
+  const copy = join(dir, INFRA_SCHEMA_FILE);
+  if (!existsSync(copy)) lines.push(`warn infra schema copy: ${copy} is missing; run \`project-map.mjs init-schema\` so editors check infra.json`);
+  else if (readFileSync(copy, "utf8") !== readFileSync(join(SHARED, INFRA_SCHEMA_FILE), "utf8")) lines.push(`warn infra schema copy: ${copy} differs from the kit's; run \`project-map.mjs init-schema\``);
+  else lines.push(`ok infra schema copy: ${copy} matches the kit's`);
 }
 
 const OBSOLETE_ANSWER = 'obsolete: gates.publishApproval "answer" is read as ask, because a publish is approved once, at the command prompt (ADR 0022); run profile.mjs publish-approval ask to drop it, restore the kit publish ask rules and remove the retired deny rules';

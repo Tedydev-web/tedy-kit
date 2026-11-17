@@ -1,9 +1,7 @@
 import { flowOf } from "./status-flow.mjs";
+import { DEPLOY_SCHEMA } from "./deploy-schema.mjs";
+import { list, mapOf, object, string } from "./schema-builders.mjs";
 
-const string = (meaning, extra = {}) => ({ type: "string", meaning, ...extra });
-const list = (items, meaning, extra = {}) => ({ type: "list", items, meaning, ...extra });
-const object = (keys, meaning, extra = {}) => ({ type: "object", keys, meaning, ...extra });
-const mapOf = (values, meaning) => ({ type: "map", values, meaning });
 const language = (meaning, extra = {}) => string(meaning, { values: ["vi", "en"], fallback: "en", ...extra });
 const statuses = (meaning) => ({ type: "statuses", meaning });
 
@@ -100,13 +98,14 @@ export const MAP_SCHEMA = object({
   team: mapOf(string("person"), "assignment split keyed by area"),
   open_questions: list(object({ q: string("the question"), tried: string("what was already searched") }, "one open question"), "what is unknown and what was tried"),
   glossary: mapOf(list(string("term to avoid"), "terms to avoid"), "preferred term keyed to the terms it replaces"),
+  deploy: DEPLOY_SCHEMA,
   sessions: { type: "obsolete", meaning: "ignored; an older kit wrote it" },
   jobs: { type: "obsolete", meaning: "ignored; an older kit wrote it" },
 });
 
 const kindOf = (value) => (value === null ? "null" : Array.isArray(value) ? "list" : typeof value);
 
-function check(schema, value, path, findings) {
+export function check(schema, value, path, findings) {
   const fail = (detail) => findings.push({ status: "fail", path, detail });
   if (schema.type === "obsolete") return;
   if (value === false && schema.falseAllowed) return;
@@ -132,6 +131,7 @@ function check(schema, value, path, findings) {
   const types = [schema.type].flat();
   if (!types.includes(kindOf(value))) return fail(`is a ${kindOf(value)}; expected a ${types.join(" or a ")}`);
   if (schema.values && !schema.values.includes(value)) fail(`${JSON.stringify(value)} is not one of ${schema.values.join(", ")}`);
+  if (schema.pattern && !new RegExp(schema.pattern).test(value)) fail(`${JSON.stringify(value)} does not match ${schema.pattern}`);
 }
 
 export function versionCheck(map) {
@@ -164,7 +164,7 @@ export function schemaEntries(schema = MAP_SCHEMA, path = "", concrete = true) {
     });
 }
 
-function toJsonSchema(schema) {
+export function toJsonSchema(schema) {
   const about = schema.meaning ? { description: schema.meaning } : {};
   if (schema.type === "obsolete") return { ...about, deprecated: true };
   let body;
@@ -175,7 +175,7 @@ function toJsonSchema(schema) {
     const required = Object.keys(schema.keys).filter((key) => schema.keys[key].required);
     const properties = Object.fromEntries(Object.entries(schema.keys).map(([key, child]) => [key, toJsonSchema(child)]));
     body = { type: "object", properties, ...(required.length && { required }), additionalProperties: false };
-  } else body = { type: schema.type, ...(schema.values && { enum: schema.values }), ...(schema.fallback && { default: schema.fallback }) };
+  } else body = { type: schema.type, ...(schema.values && { enum: schema.values }), ...(schema.pattern && { pattern: schema.pattern }), ...(schema.fallback && { default: schema.fallback }) };
   return schema.falseAllowed ? { ...about, anyOf: [body, { const: false }] } : { ...about, ...body };
 }
 
