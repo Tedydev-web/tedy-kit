@@ -1,6 +1,6 @@
 # 0029: The DevOps role's boundary is the credentials, and the kit catches mistakes
 
-Status: draft 2026-11-17, updated the same day after the step 2 hardening (the real Jenkins client, the secret file sync, `secret set`, literal secrets, lazy packs, `deletion_protection` and checks against real tools). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as built on `feat/devops-role`, and the threat model. The decision is taken when the role ships.
+Status: draft 2026-11-17, updated the same day after the step 2 hardening (the real Jenkins client, the secret file sync, `secret set`, literal secrets, lazy packs, `deletion_protection` and checks against real tools), and again for the prod refusals the user decided at 15:45 and the infra secrets gate. It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as built on `feat/devops-role`, and the threat model. The decision is taken when the role ships.
 
 ## Context
 
@@ -106,6 +106,19 @@ An independent PreToolUse handler on `^(Bash|Monitor)$|^mcp__.*__ctx_(execute|ex
 | Runner preflight fails | `run` refused, "preview failed", nothing ran | same |
 | Identity mismatch | `run` refused, naming the expected and the actual account | same |
 
+### `infra-secrets-gate`
+
+Closes the 2c gap: until it shipped, the agent was told never to read the `secret set` input file the user fills, but no gate stopped a read. A PreToolUse handler on `^(Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|index)$`, with `onFailure: "block"`; a caught error refuses. It refuses a call when:
+
+- a Bash or Monitor token, or a ctx shell or batch command, resolves inside `<state>/infra-secrets/` after `~`, `cd` and symlinks, or names `infra-secrets/<something>` through a variable such as `$TEDY_STATE_DIR` or `$HOME`;
+- a glob in such a token matches the folder or anything in it;
+- a recursive reader (`rg`, `grep`, `tar`, `cp`, `rsync`, `find`, `fd` and others) names an ancestor of the folder that exists;
+- a Read path is inside the folder, or a Grep, ctx_execute_file or ctx_index path is inside it or an ancestor of it;
+- any context-mode input names `infra-secrets` at all, in any language.
+
+The one exception is the token after `--input`, or `--input=<file>`, before the `--` of a plain `node …/infra-run.mjs` call; the runner reads the file in its own process. Every other token of that call is checked, so `aws s3 cp <input file> s3://…` or `--value file://<input file>` in the runner's argv is refused. The runner makes its own `run-*` files, so the agent never needs to name one.
+
+
 ### `infra-run.mjs`
 
 `infra-run.mjs <read|preview|run|input> <map>/<environment> [--sha <40-hex>] [--preview <hash>] [--input <file>] -- <program> <args…>`. The permission prompt shows the environment and the literal argv, and the runner executes exactly that argv with `execFile` and no shell; terraform applies the plan file its own preflight made.
@@ -158,8 +171,8 @@ On 2026-11-17, offline. No real AWS account, Jenkins or host was called.
 - A mod approval where the guard is not seated.
 - An agent that edits the plugin or the inventory with the user's approval.
 - Anything the credentials allow. Read-only and MFA-gated credentials, deletion protection and backups bound the damage; the gate and the runner do not.
-- The runner writes a pass value to its temp file for the length of an SSM write. A runner killed by SIGKILL leaves `<state>/infra-secrets/run-*` behind, and nothing sweeps it yet.
-- The user fills the `secret set` input file, and the agent is told never to read it; no gate stops a read of it.
+- The runner writes a pass value to its temp file for the length of an SSM write. A runner killed by SIGKILL leaves `<state>/infra-secrets/run-*` behind, and nothing sweeps it yet. `infra-secrets-gate` keeps the agent from reading what is left.
+- Code that builds the folder's path at run time from parts that never spell `infra-secrets`, in a script file the gate does not open. An Edit or Write that overwrites the input file is not gated either; the preview hash covers the file's sha256, so a changed file needs a new preview.
 
 ## Open points
 

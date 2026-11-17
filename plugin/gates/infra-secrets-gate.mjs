@@ -1,0 +1,132 @@
+import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { basename, dirname, join, matchesGlob, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { RUNNER_SECRET_DIR } from "../lib/infra-classify-aws.mjs";
+import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
+import { stateDir } from "../lib/state-dir.mjs";
+
+export const REASON = "tedy infra secrets gate: the files under <state>/infra-secrets/ hold secret values the user typed in their own editor, or the runner wrote for one run; only infra-run.mjs reads them. Pass the input file to the runner as `--input <file>` and nothing else: never read, copy, list the content of or search that folder.";
+const NAMED = /infra-secrets[\\/]+[^\s'"`]/;
+const CTX = /^mcp__.*__ctx_/;
+const PATH_FIELDS = ["file_path", "path", "notebook_path"];
+const RECURSIVE_READERS = new Set(["rg", "grep", "egrep", "fgrep", "ag", "ack", "tar", "zip", "cp", "rsync", "scp", "find", "fd", "fdfind", "du", "duplicity", "restic", "borg"]);
+const RUNNER_SCRIPT = /(?:^|\/)infra-run\.mjs$/;
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const VARIABLE = /\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/g;
+const GLOB = /[*?[]/;
+
+export const secretDirOf = (env = process.env) => join(resolve(stateDir(env)), RUNNER_SECRET_DIR);
+
+function real(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+const contains = (dir, path) => path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
+
+function entries(dir) {
+  if (!existsSync(dir)) return [dir];
+  const children = readdirSync(dir).map((name) => join(dir, name));
+  return [dir, ...children, ...children.flatMap((child) => {
+    try {
+      return readdirSync(child).map((name) => join(child, name));
+    } catch {
+      return [];
+    }
+  })];
+}
+
+function ancestors(dir) {
+  const found = [];
+  for (let at = dir; dirname(at) !== at; at = dirname(at)) found.push(dirname(at));
+  return found;
+}
+
+function globMatches(candidate, pattern) {
+  try {
+    return matchesGlob(candidate, pattern);
+  } catch {
+    return true;
+  }
+}
+
+function reaches(path, dir, recursive) {
+  const pattern = path.replace(VARIABLE, "**");
+  if (GLOB.test(pattern)) return [...entries(dir), ...(recursive ? ancestors(dir) : [])].some((candidate) => globMatches(candidate, pattern));
+  const target = real(path);
+  return [dir, real(dir)].some((root) => contains(root, target) || (recursive && existsSync(dir) && contains(target, root)));
+}
+
+function runnerInputs(tokens) {
+  const start = tokens.findIndex((token) => !ENV_ASSIGNMENT.test(token));
+  if (start < 0 || basename(tokens[start]) !== "node" || !RUNNER_SCRIPT.test(tokens[start + 1] ?? "")) return new Set();
+  const end = tokens.includes("--") ? tokens.indexOf("--") : tokens.length;
+  const exempt = new Set();
+  for (let index = start + 2; index < end; index += 1) {
+    if (tokens[index] === "--input") exempt.add(index + 1);
+    if (tokens[index].startsWith("--input=")) exempt.add(index);
+  }
+  return exempt;
+}
+
+const pathsIn = (token) => [token, ...(token.includes("=") ? [token.slice(token.indexOf("=") + 1)] : []), ...(/^fileb?:\/\//.test(token) ? [token.replace(/^fileb?:\/\//, "")] : [])].filter(Boolean);
+
+function commandReaches(command, cwd, dir) {
+  for (const { dir: at, tokens } of walkSegments(command, cwd)) {
+    const exempt = runnerInputs(tokens);
+    const recursive = RECURSIVE_READERS.has(basename(tokens.find((token) => !ENV_ASSIGNMENT.test(token)) ?? ""));
+    for (const [index, token] of tokens.entries()) {
+      if (exempt.has(index)) continue;
+      if (NAMED.test(token)) return true;
+      if (pathsIn(token).some((value) => reaches(resolve(at, expandHome(value)), dir, recursive && !value.startsWith("-")))) return true;
+    }
+  }
+  return false;
+}
+
+export function strings(value) {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(strings);
+  if (value && typeof value === "object") return Object.values(value).flatMap(strings);
+  return [];
+}
+
+export function evaluate(input, { secretDir = secretDirOf() } = {}) {
+  const tool = String(input?.tool_name ?? "");
+  const toolInput = input?.tool_input ?? {};
+  const cwd = typeof input?.cwd === "string" ? input.cwd : process.cwd();
+  const dir = resolve(secretDir);
+  if (CTX.test(tool)) {
+    if (strings(toolInput).some((text) => text.includes(RUNNER_SECRET_DIR))) return REASON;
+    const own = typeof toolInput.cwd === "string" ? toolInput.cwd : cwd;
+    const commands = toolInput.language === "shell" ? [toolInput.code] : Array.isArray(toolInput.commands) ? toolInput.commands.map((item) => item?.command) : [];
+    if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir))) return REASON;
+  }
+  if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir)) return REASON;
+  for (const field of PATH_FIELDS) {
+    const value = toolInput[field];
+    if (typeof value !== "string") continue;
+    if (NAMED.test(value) || reaches(resolve(cwd, expandHome(value)), dir, tool !== "Read")) return REASON;
+  }
+  return null;
+}
+
+export function run() {
+  const input = readHookInput({ askOnFailure: true });
+  try {
+    const reason = evaluate(input);
+    if (reason) {
+      logGate({ hook: "infra-secrets-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd });
+      deny(reason);
+    }
+  } catch (error) {
+    logGate({ hook: "infra-secrets-gate", decision: "deny-on-error", error: error.message });
+    deny(`tedy infra secrets gate: could not check this call (${error.message}), so it is refused.`);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();
