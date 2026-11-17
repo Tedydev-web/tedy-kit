@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
-const TRACKER_WORDS = /openproject|OP#|work_packages|\.config\/op\b/i;
+const TRACKER_WORDS = /openproject|OP#|work_packages|\.config\/op\b|github-issues|trackers\/github/i;
 const REGISTRY = "lib/tracker.mjs";
 
 test("core code names no tracker: OpenProject lives only in its pack, the registry and the shims", () => {

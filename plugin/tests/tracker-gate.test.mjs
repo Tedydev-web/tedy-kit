@@ -61,6 +61,21 @@ test("a fake tracker added to the registry drives the same check with its own re
   assert.equal(create(fake, "GH-none: spike only", registry).allow, true);
 });
 
+test("a pack that owns raw gh issue writes denies them in its projects even with ghWrites off, and only there", () => {
+  const owned = project({ type: "github", repo: "acme/app" });
+  for (const command of ["gh issue create --title x --body y", "gh issue comment 5 --body hi", "gh issue edit 5 --add-label status:in-review", "gh api -X POST repos/acme/app/issues/5/labels -f labels[]=x"]) {
+    const result = evaluate(command, owned.work, { gates, projectsDir: owned.projects });
+    assert.equal(result.allow, false, command);
+    assert.match(result.reason, /tracks work in GitHub Issues, so every issue write .* goes through `github-issues\.mjs`/, command);
+  }
+  for (const command of ["gh issue view 5", "gh issue list --label status:in-review", "gh api repos/acme/app/issues/5"]) assert.equal(evaluate(command, owned.work, { gates, projectsDir: owned.projects }).allow, true, command);
+  const other = project({ type: "openproject" });
+  assert.equal(evaluate("gh issue create --title x --body y", other.work, { gates, projectsDir: other.projects }).allow, true);
+  const unreadable = project({ type: "github" });
+  writeFileSync(join(unreadable.projects, "w.md"), "```json\n{ not json\n```\n");
+  assert.equal(evaluate("gh issue create --title x --body y", unreadable.work, { gates, projectsDir: unreadable.projects }).ask, true);
+});
+
 test("a map naming a tracker type with no pack asks instead of passing or refusing", () => {
   const result = create(project({ type: "jira" }), "plain body");
   assert.equal(result.ask, true);

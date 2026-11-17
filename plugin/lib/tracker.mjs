@@ -1,7 +1,8 @@
 import * as none from "../trackers/none/adapter.mjs";
 import * as openproject from "../trackers/openproject/adapter.mjs";
+import * as github from "../trackers/github/adapter.mjs";
 
-export const TRACKERS = Object.freeze({ openproject });
+export const TRACKERS = Object.freeze({ openproject, github });
 export const NO_TRACKER = none;
 
 export const registeredTypes = (registry = TRACKERS) => Object.keys(registry);

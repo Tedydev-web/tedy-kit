@@ -16,7 +16,7 @@ const CONVENTION_GATES = ["noComments", "draftPrOnly"];
 const OBSERVABLE_GATES = ["noComments"];
 const OWNERSHIP_SWITCHES = ["draftPrOnly", "ghWrites", "publishQuote"];
 const GATE_MODES = Object.freeze({ off: false, enforce: true, observe: "observe" });
-const ALWAYS_ENFORCED = "git-gate's push, merge and PR-body checks, the tracker token gate, the profile guard, the review-run gate and the reviewer gate always enforce and take no key";
+const ALWAYS_ENFORCED = "git-gate's push, merge, PR-body and tracker issue-write checks, the tracker token gate, the profile guard, the review-run gate and the reviewer gate always enforce and take no key";
 const OBSOLETE_PUBLISH_APPROVAL = Object.freeze(["ask", "answer"]);
 
 export const DEFAULT_CONFIG = Object.freeze({

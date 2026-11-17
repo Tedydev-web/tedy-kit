@@ -76,6 +76,7 @@ export const MAP_SCHEMA = object({
       type: string("a tracker pack registered in plugin/lib/tracker.mjs"),
       instance: string("tracker URL"),
       project: { type: ["number", "string"], meaning: "tracker project id" },
+      repo: string("owner/name of the repository whose issues are the work items, for a tracker pack that keeps them in a repository"),
       rules: list(string("one rule"), "the project's own process rules that dev and pm follow"),
       split: object(
         {

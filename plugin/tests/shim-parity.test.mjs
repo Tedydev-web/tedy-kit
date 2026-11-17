@@ -10,7 +10,7 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
 const GATES = ["git-gate", "no-comments-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "review-run-gate"];
 const HOOKS = ["push-report", "review-run-approval", "session-hooks"];
-const CLIS = ["doc-comment-file", "draft-lint", "figma-comments", "figma-read", "gdoc-comments", "github-write", "labels", "lens-yield", "merged-sweep", "op-status", "openproject", "pending", "prd-section", "prior-art-index", "pr-execution-surface", "prior-art-verify", "profile", "project-map", "project-state", "public-scan", "publish-batch", "review-calibration", "review-worktree", "task-lint"];
+const CLIS = ["doc-comment-file", "draft-lint", "figma-comments", "figma-read", "gdoc-comments", "github-write", "labels", "lens-yield", "merged-sweep", "op-status", "openproject", "github-issues", "pending", "prd-section", "prior-art-index", "pr-execution-surface", "prior-art-verify", "profile", "project-map", "project-state", "public-scan", "publish-batch", "review-calibration", "review-worktree", "task-lint"];
 
 const NO_FAILURE_PATH = ["labels"];
 
@@ -38,7 +38,7 @@ const run = (dir, name, args, input = "") => {
   return { status, stdout: frames(stdout), stderr: frames(stderr) };
 };
 const home_ = (name) => (GATES.includes(name) || name === "publish-quote-gate" ? "gates" : "lib");
-const MODULE_AT = { openproject: ["trackers/openproject", "cli"] };
+const MODULE_AT = { openproject: ["trackers/openproject", "cli"], "github-issues": ["trackers/github", "cli"] };
 const module_ = (name) => MODULE_AT[name] ?? [home_(name), name];
 
 test("every shim in scripts/ names a module that exists, and every guarded module has a shim", () => {

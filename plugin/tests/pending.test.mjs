@@ -264,14 +264,16 @@ test("the publish verbs are exported and the ask rules built from them stay as t
     "Bash(*github-write.mjs*post*)", "Bash(*github-write.mjs*reply*)", "Bash(*github-write.mjs*edit*)", "Bash(*github-write.mjs*minimize*)", "Bash(*github-write.mjs*resolve*)", "Bash(*github-write.mjs*unresolve*)", "Bash(*github-write.mjs*pr-body*)",
     "Bash(*openproject.mjs*apply*)",
     "Bash(*openproject.mjs*set*--apply*)", "Bash(*openproject.mjs*comment*--apply*)", "Bash(*openproject.mjs*comment-edit*--apply*)", "Bash(*openproject.mjs*relation*--apply*)", "Bash(*openproject.mjs*relation-delete*--apply*)", "Bash(*openproject.mjs*rollback*--apply*)",
+    "Bash(*github-issues.mjs*apply*)",
+    "Bash(*github-issues.mjs*set*--apply*)", "Bash(*github-issues.mjs*comment*--apply*)", "Bash(*github-issues.mjs*relation*--apply*)", "Bash(*github-issues.mjs*rollback*--apply*)",
     "Bash(*figma-comments.mjs*post*)", "Bash(*figma-comments.mjs*reply*)", "Bash(*figma-comments.mjs*delete*)",
     "Bash(*gdoc-comments.mjs*reply*)", "Bash(*gdoc-comments.mjs*anchor*)", "Bash(*gdoc-comments.mjs*edit*)", "Bash(*gdoc-comments.mjs*delete*)",
     "Bash(*doc-comment-file.mjs*post*--apply*)",
     "Bash(*publish-batch.mjs*--shows*)",
   ]);
-  assert.deepEqual(Object.keys(KIT_PUBLISH_WRITE_VERBS), ["github-write.mjs", "openproject.mjs", "figma-comments.mjs", "gdoc-comments.mjs"]);
+  assert.deepEqual(Object.keys(KIT_PUBLISH_WRITE_VERBS), ["github-write.mjs", "openproject.mjs", "github-issues.mjs", "figma-comments.mjs", "gdoc-comments.mjs"]);
   assert.deepEqual(KIT_PUBLISH_WRITE_VERBS["openproject.mjs"], ["apply"]);
-  assert.deepEqual(KIT_PUBLISH_APPLY_VERBS, { "openproject.mjs": ["set", "comment", "comment-edit", "relation", "relation-delete", "rollback"], "doc-comment-file.mjs": ["post"] });
+  assert.deepEqual(KIT_PUBLISH_APPLY_VERBS, { "openproject.mjs": ["set", "comment", "comment-edit", "relation", "relation-delete", "rollback"], "github-issues.mjs": ["set", "comment", "relation", "rollback"], "doc-comment-file.mjs": ["post"] });
   assert.ok(Object.isFrozen(KIT_PUBLISH_WRITE_VERBS["github-write.mjs"]) && Object.isFrozen(KIT_PUBLISH_APPLY_VERBS));
 });
 

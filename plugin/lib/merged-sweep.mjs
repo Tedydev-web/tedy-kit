@@ -97,7 +97,7 @@ async function main(argv) {
     const gathered = [];
     for (const id of ids) {
       try {
-        gathered.push({ id, ...(await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, started: false })) });
+        gathered.push({ id, ...(await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, tracker: map.tracker, started: false })) });
       } catch (error) {
         console.log(`#${id}: ${error.message}`);
         gathered.push({ id });

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { fetchTab } from "./prd-section.mjs";
 import { discover } from "./project-discover.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { registeredTypes } from "./tracker.mjs";
+import { registeredTypes, trackerOf } from "./tracker.mjs";
 import { degradedRoles, jsonSchema, schemaEntries, validateMap, versionCheck } from "./project-map-schema.mjs";
 import { formatChecks, initSchema, loadMaps, migrateMap, PROJECTS_DIR } from "./project-map-files.mjs";
 import { redact } from "./api-request.mjs";
@@ -220,6 +220,11 @@ async function doctor(cwd) {
     } catch (error) {
       results.push({ check: "tracker", status: "fail", detail: `${map.tracker.instance} unreachable: ${error.message}` });
     }
+  }
+  if (tracker?.status === "ok") {
+    const pack = trackerOf(map);
+    const runtime = pack.runtime ? await pack.runtime() : null;
+    if (runtime?.doctor) results.push(...runtime.doctor(map.tracker));
   }
   return report(results, degradedRoles(map));
 }

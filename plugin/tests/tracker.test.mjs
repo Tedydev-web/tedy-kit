@@ -53,12 +53,13 @@ test("a map without a tracker, or with tracker: false, gets the none adapter; a 
   assert.equal(trackerOf({ tracker: false }), NO_TRACKER);
   assert.equal(trackerOf(null), NO_TRACKER);
   assert.equal(trackerOf({ tracker: { type: "openproject" } }).type, "openproject");
-  assert.deepEqual(registeredTypes(), ["openproject"]);
+  assert.equal(trackerOf({ tracker: { type: "github" } }).type, "github");
+  assert.deepEqual(registeredTypes(), ["openproject", "github"]);
 });
 
 test("an unknown or missing tracker type is refused with the registered types, so no caller guesses", () => {
-  assert.throws(() => trackerOf({ tracker: { type: "jira" } }), /unsupported tracker jira; registered: openproject/);
-  assert.throws(() => trackerOf({ tracker: { instance: "https://x" } }), /the map's tracker has no type; registered: openproject/);
+  assert.throws(() => trackerOf({ tracker: { type: "jira" } }), /unsupported tracker jira; registered: openproject, github/);
+  assert.throws(() => trackerOf({ tracker: { instance: "https://x" } }), /the map's tracker has no type; registered: openproject, github/);
 });
 
 test("a new tracker is one registry entry: the fake pack resolves and parses its own references", () => {
@@ -67,7 +68,7 @@ test("a new tracker is one registry entry: the fake pack resolves and parses its
   assert.equal(adapter, fakeTracker);
   assert.deepEqual(adapter.linkedIds("Fixes GH-12 and GH-7, again GH-12; OP#99 is not ours"), [12, 7]);
   assert.equal(adapter.ref.hasRef("GH-12 first"), true);
-  assert.deepEqual(registeredTypes(registry), ["openproject", "fake"]);
+  assert.deepEqual(registeredTypes(registry), ["openproject", "github", "fake"]);
 });
 
 test("the OpenProject pack reads OP#<id>, work package links and the kit's own PR body header", () => {
