@@ -63,3 +63,13 @@ test("follow-up records each teammate reply with its class through lens-yield, w
   assert.match(followUp, /node <plugin>\/scripts\/lens-yield\.mjs replies <n> --repo <owner\/repo> --classes <comment databaseId>=<fixed\|not-fixed\|fixed-differently\|argued>/);
   assert.match(read("../README.md"), /lens-yield\.mjs report/);
 });
+
+test("dev proposes property tests only where the repository already installs a library for them, and reports a flaky test instead of counting it green", () => {
+  assert.match(devStep(4), /Property tests: `references\/flaky-and-property-tests\.md`\./);
+  const dev = read("skills/dev/SKILL.md");
+  assert.match(dev, /Never weaken, skip or delete a deterministic failing test to get green; flaky ones: `references\/flaky-and-property-tests\.md`\./);
+  assert.doesNotMatch(dev, /Never weaken, skip or delete a test to get green\./);
+  const tests = read("skills/dev/references/flaky-and-property-tests.md");
+  for (const phrase of ["money, decimals, encode/decode or idempotency", "round-trip", "`fast-check`", "already in `package.json`", "never add the dependency", "a fixed seed", "fails, then passes on unchanged code", "flaky, not green", "both outputs", "No sleep, no retry loop", "root cause", "may be deleted", "the commit message and in the PR's Verification section", "deterministic failing test", "stays forbidden"]) assert.ok(tests.includes(phrase), phrase);
+  assert.ok(read("skills/dev/references/opening-the-pr.md").includes("(`flaky-and-property-tests.md`)"));
+});

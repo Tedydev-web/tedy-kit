@@ -12,7 +12,7 @@ Every PR body dev writes ends with a `## Verification` section, appended after t
 
 - the typecheck, lint and test commands that ran, with their counts;
 - the app flow that ran (`running-the-app.md`) and what was seen, with a screenshot path when there is one;
-- any flaky test, with both runs, and any test deleted, with its reason;
+- any flaky test, with both runs, and any test deleted, with its reason (`flaky-and-property-tests.md`);
 - or `none: <reason>` for a part that did not run.
 
 The heading stays in English, because `github-write.mjs pr-body` finds the section by it; the lines under it follow `language.pr_body`. The section holds no work item reference or link: the tracker reads links from the whole body. Commands and counts are enough; leave out full logs.
