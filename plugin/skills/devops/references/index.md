@@ -2,7 +2,7 @@
 
 Which reference to read, by mode and by the stack the project map declares. Route by the map's `deploy` block (runtime, CI, cloud, hosting); when the map declares no stack, detect it from the repository files and say which files decided it, or ask. Never assume a stack.
 
-The first provider and stack files cover AWS, Docker Swarm and Compose behind Traefik, Jenkins and AWS Amplify. Other providers and stacks (GCP, Azure, Cloudflare, Vercel, Kubernetes, GitHub Actions, GitLab CI) get their own files, in the same five sections, when a project needs them; until then, say the stack has no reference and apply only the stack-neutral files.
+Provider and stack files cover AWS, Docker Swarm and Compose behind Traefik, Jenkins, AWS Amplify, Vercel, GCP Cloud Run, and Kubernetes with Helm. Other providers and stacks (Azure, Cloudflare, Netlify, GitHub Actions, GitLab CI, other GCP services) get their own files, in the same five sections, when a project needs them; until then, say the stack has no reference and apply only the stack-neutral files.
 
 ## Decision table
 
@@ -18,6 +18,9 @@ The first provider and stack files cover AWS, Docker Swarm and Compose behind Tr
 | `swarm-and-docker-host.md` | stack: Docker Swarm, Compose, Traefik | assess, build, review, operate | the map declares Swarm or Compose |
 | `cicd-and-supply-chain.md` | stack: Jenkins, AWS Amplify | build, review, operate | the map declares Jenkins or Amplify, or any pipeline change |
 | `aws-iam-backup-and-dr.md` | provider: AWS | assess, design, review, operate | the map declares AWS, or any backup question |
+| `vercel.md` | stack: Vercel | operate, review | the map declares Vercel |
+| `gcp-cloud-run.md` | provider: GCP Cloud Run | incident, operate, review | the map declares Cloud Run |
+| `kubernetes-and-helm.md` | stack: Kubernetes, Helm | review, build, assess | the map declares Kubernetes or Helm, or the repository holds a chart or manifests |
 
 ## Checklist
 
@@ -27,7 +30,7 @@ The first provider and stack files cover AWS, Docker Swarm and Compose behind Tr
 
 ## Model mistakes
 
-- Applying a Swarm or AWS rule to a project that runs another stack.
+- Applying a Swarm, AWS or Vercel rule to a project that runs another stack.
 - Skipping the project's standards note.
 
 ## Validators

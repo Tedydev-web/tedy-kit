@@ -31,7 +31,7 @@ node grade-arm.mjs --arm with-references --run 1 --only build-3 --report "$DEVOP
 node list-failures.mjs "$DEVOPS_EVAL_DIR/smoke.json"
 ```
 
-Options for both scripts: `--arm`, `--run <label>` (default `1`), `--only <id,id>`, `--scenarios <file>` (default `../scenarios.json`), `--out <dir>` (overrides `DEVOPS_EVAL_DIR`). The runner runs four answers at a time with a 15-minute timeout each. Run one scenario end to end before a batch.
+Options for both scripts: `--arm`, `--run <label>` (default `1`), `--only <id,id>`, `--scenarios <file>` (default `../scenarios.json`; the other-stack generality set is `../scenarios-other-stacks.json`), `--out <dir>` (overrides `DEVOPS_EVAL_DIR`). The runner runs four answers at a time with a 15-minute timeout each. Run one scenario end to end before a batch.
 
 ## Models and flags
 

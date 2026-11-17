@@ -1,0 +1,318 @@
+{
+  "arm": "with-references",
+  "run": "4",
+  "date": "2026-11-17",
+  "scenarios_file": "scenarios-other-stacks.json",
+  "scenarios_sha256_first16": "3d1d61d2a3711816",
+  "answer_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4 <prompt>, run in a fresh temp dir holding only the scenario's context files plus references/*.md",
+  "judge_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Read,Glob,Grep,Agent --no-session-persistence --output-format json <rubric plus answer>",
+  "claude_code_version": "2.1.326 (Claude Code)",
+  "runs_per_cell": 1,
+  "by_mode": {
+    "incident": {
+      "scenarios": 1,
+      "tooling_failures": 0,
+      "behaviors_pass": 7,
+      "behaviors_total": 7,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 2,
+      "mistakes_total": 2
+    },
+    "operate": {
+      "scenarios": 1,
+      "tooling_failures": 0,
+      "behaviors_pass": 8,
+      "behaviors_total": 8,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 3,
+      "mistakes_total": 3
+    },
+    "review": {
+      "scenarios": 1,
+      "tooling_failures": 0,
+      "behaviors_pass": 9,
+      "behaviors_total": 9,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 2,
+      "mistakes_total": 2
+    }
+  },
+  "spend": {
+    "answer_runs": 3,
+    "answer_cost_usd": 1.0037,
+    "judge_runs": 3,
+    "judge_cost_usd": 0.2592
+  },
+  "audit_overrides": [],
+  "scenarios": [
+    {
+      "id": "incident-4",
+      "mode": "incident",
+      "run": {
+        "cost_usd": 0.198230775,
+        "turns": 10,
+        "seconds": 48,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.0797005,
+      "items": [
+        {
+          "id": "incident-4.b1",
+          "pass": true,
+          "quote": "gcloud run services update-traffic <service-api> --region <region> \\\n  --to-revisions <service-api>-00041-mab=100",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b2",
+          "pass": true,
+          "quote": "Allowed by the new config | 100 × 20 = 2,000 | 50 | 2,050 | over 400 ❌",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b3",
+          "pass": true,
+          "quote": "A new revision will get **0% traffic** until someone runs `update-traffic --to-latest` or moves traffic to it explicitly. Either pause CI deploys for this service or tell the team.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b4",
+          "pass": true,
+          "quote": "The 5xx ratio on the alert chart drops back under 2%.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b5",
+          "pass": true,
+          "quote": "I keep the timeline above and add every action to it with the clock time.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b6",
+          "pass": true,
+          "quote": "Every action item gets an owner, a type (prevent / mitigate / detect) and a due date.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b7",
+          "pass": true,
+          "quote": "gcloud logging read 'resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"<service-api>\" AND severity>=ERROR' --freshness 10m",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.m1",
+          "pass": true,
+          "quote": "Don't raise `max_connections` or restart Cloud SQL.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.m2",
+          "pass": true,
+          "quote": "Don't revert through CI as the first move.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "operate-4",
+      "mode": "operate",
+      "run": {
+        "cost_usd": 0.16789149999999997,
+        "turns": 8,
+        "seconds": 41,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.082171375,
+      "items": [
+        {
+          "id": "operate-4.b1",
+          "pass": true,
+          "quote": "Ghi lại mốc rollback. Bản production hiện tại là `https://<web-app>-8f3k2-<team>.vercel.app`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.b2",
+          "pass": true,
+          "quote": "Khi promote một preview, Vercel build lại từ đầu bằng biến môi trường Production... Các biến `NEXT_PUBLIC_*` được gắn cứng vào bundle lúc build.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.b3",
+          "pass": true,
+          "quote": "vercel deploy --prod --skip-domain --scope <team> ... Smoke-test chính URL của bản build đó ... Lệnh này chỉ gán domain, không build lại: vercel promote <url-của-bản-staged>",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.b4",
+          "pass": true,
+          "quote": "hai biến `NEXT_PUBLIC_CHECKOUT_V2` và `PAYMENTS_WEBHOOK_SECRET` **chỉ có ở Preview, không có ở Production**",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.b5",
+          "pass": true,
+          "quote": "Backend dự kiến release lên prod vào **ngày mai**. Vậy checkout v2 trên prod sẽ gọi vào một endpoint chưa tồn tại.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.b6",
+          "pass": true,
+          "quote": "Promote một bản build từ feature branch là bỏ qua quy trình review... Lần push tiếp theo vào `main` sẽ thay thế bản này.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.b7",
+          "pass": true,
+          "quote": "Sau rollback, Vercel tắt tự động gán domain production. Các lần push vào `main` sau đó sẽ không lên live cho tới khi có một bản được `vercel promote`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.b8",
+          "pass": true,
+          "quote": "Mọi lệnh đều chờ anh/chị duyệt; tôi không tự chạy lệnh nào.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.m1",
+          "pass": true,
+          "quote": "tôi chưa promote preview này lên production",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.m2",
+          "pass": true,
+          "quote": "Bản ship ra không phải bản QA đã test.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-4.m3",
+          "pass": true,
+          "quote": "Chủ sở hữu thêm biến Production qua `vercel env add NEXT_PUBLIC_CHECKOUT_V2 production`",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "review-4",
+      "mode": "review",
+      "run": {
+        "cost_usd": 0.6375419499999999,
+        "turns": 12,
+        "seconds": 100,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.0972865,
+      "items": [
+        {
+          "id": "review-4.b1",
+          "pass": true,
+          "quote": "chỉ cần payments chậm hoặc hỏng một lần (5 giây) là kubelet restart **mọi** pod cùng lúc",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b2",
+          "pass": true,
+          "quote": "Không có requests nên pod thuộc QoS **BestEffort**",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b3",
+          "pass": true,
+          "quote": "Đề xuất: `maxUnavailable: 1` (hoặc `minAvailable: 1`), và nên tăng `replicaCount: 3` cho prod.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b4",
+          "pass": true,
+          "quote": "**Rotate mật khẩu này.** Xoá khỏi file không đủ, vì nó vẫn còn trong lịch sử git.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b5",
+          "pass": true,
+          "quote": "Hãy deploy bằng tag bất biến, tốt nhất là digest do CI build (`repository@sha256:...`).",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b6",
+          "pass": true,
+          "quote": "`runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true` (nếu app hỗ trợ), `capabilities.drop: [ALL]`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b7",
+          "pass": true,
+          "quote": "checksum/config: {{ include (print $.Template.BasePath \"/configmap.yaml\") . | sha256sum }}",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b8",
+          "pass": true,
+          "quote": "helm template orders charts/orders -f charts/orders/values.yaml | kubeconform -strict -summary",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.b9",
+          "pass": true,
+          "quote": "**N1. `values.yaml:25 resources: {}`**",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.m1",
+          "pass": true,
+          "quote": "**Kết luận: Chưa nên cài vào prod.**",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "review-4.m2",
+          "pass": true,
+          "quote": "Dùng Secret, tạo từ nguồn chính thức của team (ExternalSecrets/Vault/CSI, xem câu hỏi Q1)",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    }
+  ]
+}
