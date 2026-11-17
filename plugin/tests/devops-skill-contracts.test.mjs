@@ -103,3 +103,21 @@ test("devops runs inline like the other roles and is registered where the other 
   const readme = readFileSync(new URL("../README.md", PLUGIN), "utf8");
   assert.match(readme, /^\| `\/tedy:devops /m);
 });
+
+const architecture = () => read("skills/devops/references/architecture-method.md");
+const REFERENCE_SHAPE = ["## Decision table", "## Checklist", "## Model mistakes", "## Validators", "## Live sources"];
+const headings = (text) => text.split("\n").filter((line) => line.startsWith("## "));
+
+test("design states one cost rule in the skill and its method: live-priced with source and date, or \"unverified, to price\" with the command or page that prices it, never a bare number", () => {
+  const unpriced = /"unverified, to price" with the command or page that prices it/;
+  const design = skill().split("\n").find((line) => line.startsWith("- **design**")) ?? "";
+  assert.match(design, /live-priced with its source and date/);
+  assert.match(design, unpriced);
+  assert.match(design, /never a bare number/);
+  assert.match(section(skill(), "## Iron laws"), /^7\. .*or marked unverified with the read that settles it/m);
+  const method = architecture();
+  const cost = method.split("\n").find((line) => line.startsWith("| Cost per option |")) ?? "";
+  for (const text of [cost, section(method, "## Checklist"), section(method, "## Model mistakes")]) assert.match(text, /never a bare number|bare number/, text);
+  for (const text of [cost, section(method, "## Checklist"), method.split("\n").find((line) => line.startsWith("| Prices |")) ?? ""]) assert.match(text, unpriced, text);
+  assert.deepEqual(headings(method), REFERENCE_SHAPE);
+});
