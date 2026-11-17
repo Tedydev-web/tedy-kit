@@ -1,0 +1,60 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { INFRA_FILE } from "./deploy-inventory.mjs";
+import { isObject, resolvedTiers, tierDowngrades } from "./deploy-tiers.mjs";
+import { SCHEMA_FILE } from "./project-map-files.mjs";
+
+const isMapName = (name) => name.endsWith(".json") && !name.startsWith("_") && name !== SCHEMA_FILE;
+
+export const isTierFile = (profile, path) => path === join(profile, INFRA_FILE) || (dirname(path) === join(profile, "projects") && isMapName(basename(path)));
+
+const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : null);
+
+function parsed(text) {
+  if (text === null) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function editedText(input, current) {
+  const toolInput = input.tool_input ?? {};
+  if (input.tool_name === "Write") return typeof toolInput.content === "string" ? toolInput.content : null;
+  const edits = input.tool_name === "Edit" ? [toolInput] : input.tool_name === "MultiEdit" && Array.isArray(toolInput.edits) ? toolInput.edits : null;
+  if (!edits || current === null) return null;
+  let text = current;
+  for (const edit of edits) {
+    const { old_string: from, new_string: to } = edit ?? {};
+    if (typeof from !== "string" || typeof to !== "string" || !from || !text.includes(from)) return null;
+    text = edit.replace_all ? text.split(from).join(to) : text.replace(from, () => to);
+  }
+  return text;
+}
+
+function record(pairs, infra, file) {
+  const map = pairs.find(([path]) => path === file)?.[1];
+  if (!isObject(map) || typeof map.name !== "string") return {};
+  return resolvedTiers({ maps: pairs.map(([, value]) => value).filter(isObject), infra }, map.name);
+}
+
+export function tierEditCheck(input, target, profile) {
+  const projects = join(profile, "projects");
+  const infraFile = join(profile, INFRA_FILE);
+  const current = read(target);
+  const next = editedText(input, current);
+  const after = next === null ? null : parsed(next);
+  if (after === null) return { undiffable: true };
+  const names = existsSync(projects) ? readdirSync(projects).filter(isMapName).map((name) => join(projects, name)) : [];
+  const files = [...new Set([...names, ...(target === infraFile ? [] : [target])])];
+  const beforeInfra = parsed(read(infraFile));
+  const afterInfra = target === infraFile ? after : beforeInfra;
+  const before = files.map((file) => [file, file === target ? parsed(current) : parsed(read(file))]);
+  const afterMaps = before.map(([file, map]) => [file, file === target ? after : map]);
+  const seen = new Map();
+  for (const file of files) {
+    for (const change of tierDowngrades(record(before, beforeInfra, file), record(afterMaps, afterInfra, file))) seen.set(`${change.key} ${change.from} ${change.to}`, change);
+  }
+  return { lowered: [...seen.values()] };
+}
