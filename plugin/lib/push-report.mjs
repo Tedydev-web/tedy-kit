@@ -84,7 +84,7 @@ export function run() {
     }
     const reports = targets
       .filter((dir) => tryGit(dir, ["rev-parse", "--is-inside-work-tree"])?.trim() === "true")
-      .map((dir) => reportText(dir, pushFindings(dir, { comments: gateSwitches().noComments })))
+      .map((dir) => reportText(dir, pushFindings(dir, { comments: gateSwitches().noComments !== false })))
       .filter(Boolean);
     logGate({ hook: "push-report", decision: reports.length ? "reported" : "clean", command: command.slice(0, 200), cwd: input.cwd });
     if (reports.length) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: reports.join("\n\n") } }));

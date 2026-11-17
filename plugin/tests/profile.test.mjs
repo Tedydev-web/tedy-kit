@@ -55,7 +55,7 @@ test("a config that still holds gates.roleGate loads, the key is ignored whateve
 
 test("an invalid config fails loudly, naming the file and the field", () => {
   const cases = [
-    [{ gates: { noComments: "yes" } }, /gates\.noComments must be a boolean/],
+    [{ gates: { noComments: "yes" } }, /gates\.noComments must be true, false, "off", "observe" or "enforce"/],
     [{ gates: { ghWrites: 1 } }, /gates\.ghWrites must be a boolean/],
     [{ gates: { publishQuote: "yes" } }, /gates\.publishQuote must be a boolean/],
     [{ gates: { publishApproval: "maybe" } }, /gates\.publishApproval is obsolete and, while it stays, must be "ask" or "answer"/],

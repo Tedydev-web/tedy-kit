@@ -24,8 +24,10 @@ export function checkEdit(toolName, toolInput) {
 export function run() {
   const input = readHookInput({ askOnFailure: true });
   try {
-    const result = gateSwitches().noComments ? checkEdit(input.tool_name, input.tool_input) : { allow: true };
-    if (!result.allow) {
+    const mode = gateSwitches().noComments;
+    const result = mode ? checkEdit(input.tool_name, input.tool_input) : { allow: true };
+    if (!result.allow && mode === "observe") logGate({ hook: "no-comments-edit", decision: "observe", file: input.tool_input?.file_path, reason: result.reason });
+    else if (!result.allow) {
       logGate({ hook: "no-comments-edit", decision: "deny", file: input.tool_input?.file_path });
       deny(result.reason);
     }

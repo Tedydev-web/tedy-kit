@@ -24,7 +24,7 @@ Runtime state (gate log, draft snapshots, last check times) lives in `TEDY_STATE
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `gates.noComments` | boolean | `false` | Block edits that add code comments; report comments a push carries |
+| `gates.noComments` | boolean, `"off"`, `"observe"` or `"enforce"` | `false` | Block edits that add code comments; report comments a push carries. `"observe"` logs what it would block as `decision: "observe"` in the gate log and allows it; only this gate may observe (ADR 0027), and `"observe"` on any other key is an error |
 | `gates.draftPrOnly` | boolean | `false` | Refuse a pull request that is not a draft |
 | `gates.roleGate` | boolean | none | Obsolete (ADR 0023): the role gate is removed with the job layer. The key loads and is ignored |
 | `gates.publishQuote` | boolean | `false` | Refuse a `github-write.mjs` post, reply or edit until the exact body was quoted to the user after its last change |

@@ -116,7 +116,7 @@ test("a broken profile config is announced at session start, a valid or missing 
   assert.match(configWarning(empty), /config\.json.*every personal gate is off/s);
   writeFileSync(join(empty, "rules.md"), "# rules\n");
   assert.match(configWarning(empty), /config\.json.*every personal gate is on/s);
-  assert.match(configWarning(profileWith({ gates: { noComments: "on" } })), /config\.json.*gates\.noComments must be a boolean.*every personal gate stays on/s);
+  assert.match(configWarning(profileWith({ gates: { noComments: "on" } })), /config\.json.*gates\.noComments must be true, false, "off", "observe" or "enforce".*every personal gate stays on/s);
 });
 
 function sessionStartFixture(map = {}) {
