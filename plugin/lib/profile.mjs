@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { isAbsolute, join, normalize, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -166,6 +166,37 @@ function publishAskRules(file) {
   return present === KIT_PUBLISH_ASK_RULES.length ? [true, count] : [false, `${count}, so a kit publish may not prompt; run profile.mjs publish-approval ask`];
 }
 
+function settingsGuard(file) {
+  const hooksFile = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
+  let entry;
+  try {
+    entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("profile-guard-gate.mjs")));
+  } catch (error) {
+    return [false, `${hooksFile}: ${error.message}`];
+  }
+  const matcher = entry ? new RegExp(entry.matcher) : null;
+  const unmatched = ["Edit", "Write", "Bash"].filter((tool) => !matcher?.test(tool));
+  if (unmatched.length) return [false, `profile-guard-gate is not registered for ${unmatched.join(", ")} in ${hooksFile}`];
+  const gate = fileURLToPath(new URL("../gates/profile-guard-gate.mjs", import.meta.url));
+  const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-guard-"));
+  const asks = (path) => {
+    const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: path }, cwd: "/" });
+    const out = execFileSync(process.execPath, [gate], { input, encoding: "utf8", env: { ...process.env, TEDY_CLAUDE_SETTINGS: file, TEDY_STATE_DIR: scratch } });
+    const output = out ? JSON.parse(out).hookSpecificOutput : null;
+    return output?.permissionDecision === "ask" && output.permissionDecisionReason.includes("Claude Code's user settings");
+  };
+  let missed;
+  try {
+    missed = [file, join(dirname(file), "settings.local.json")].filter((path) => !asks(path));
+  } catch (error) {
+    return [false, `profile-guard-gate could not be run: ${error.message}`];
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  if (missed.length) return [false, `profile-guard-gate does not ask before an edit to ${missed.join(" or ")}`];
+  return [true, `profile-guard-gate asks before an edit to ${file} and the settings.local.json beside it`];
+}
+
 function releaseWorktree(dir, env) {
   const file = env.TEDY_KNOWN_MARKETPLACES || join(homedir(), ".claude", "plugins", "known_marketplaces.json");
   let entry;
@@ -214,6 +245,7 @@ function doctor(dir, env = process.env) {
   check("claude-md-imports", claudeMdImports(env));
   check("claude-version", claudeVersion(env));
   check("publish-ask-rules", publishAskRules(CLAUDE_SETTINGS));
+  check("settings-guard", settingsGuard(CLAUDE_SETTINGS));
   check("release-worktree", releaseWorktree(resolve(dir), env));
   if (existsSync(join(dir, "rules.md"))) {
     const size = statSync(join(dir, "rules.md")).size;

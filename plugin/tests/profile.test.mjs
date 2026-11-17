@@ -155,6 +155,14 @@ test("doctor counts the kit's 23 publish ask rules in the settings and fails und
   assert.match(missing.stdout, /^fail publish-ask-rules: \/nonexistent\/settings\.json: not readable as JSON .*; run profile\.mjs publish-approval ask$/m);
 });
 
+test("doctor names the settings guard, which asks before an edit to the user settings and the settings.local.json beside it", () => {
+  const dir = profileWith({ "config.json": "{}", "rules.md": "r\n" });
+  const run = runDoctor({ TEDY_PROFILE_DIR: dir });
+  assert.equal(run.status, 0, run.stdout);
+  const file = FULL_SETTINGS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  assert.match(run.stdout, new RegExp(`^ok settings-guard: profile-guard-gate asks before an edit to ${file} and the settings\\.local\\.json beside it$`, "m"));
+});
+
 test("doctor prints one obsolete line, and still passes, for a config that says publishApproval answer", () => {
   const answer = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": JSON.stringify({ gates: { publishApproval: "answer" } }), "rules.md": "r\n" }) });
   assert.equal(answer.status, 0, answer.stdout);

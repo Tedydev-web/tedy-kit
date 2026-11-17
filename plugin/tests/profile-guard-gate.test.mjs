@@ -2,10 +2,11 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REASON, evaluate } from "../gates/profile-guard-gate.mjs";
+import { REASON, SETTINGS_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const GATE_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "../gates/profile-guard-gate.mjs");
@@ -70,11 +71,108 @@ test("reads, other profile files and read-only git in the release worktree pass"
   }
 });
 
+function withSettings() {
+  const { profile, release } = places();
+  const claude = join(tempDir("tedy-guard-home-"), ".claude");
+  mkdirSync(claude);
+  const settings = join(claude, "settings.json");
+  const local = join(claude, "settings.local.json");
+  writeFileSync(settings, "{}");
+  writeFileSync(local, "{}");
+  const check = (tool_name, tool_input, cwd = "/") => evaluate({ tool_name, tool_input, cwd }, { profile, release, settings });
+  return { claude, settings, local, check };
+}
+
+test("an edit or write to Claude Code's user settings or settings.local.json asks", () => {
+  const { claude, settings, local, check } = withSettings();
+  for (const file of [settings, local]) {
+    for (const tool of ["Edit", "Write", "MultiEdit"]) assert.equal(check(tool, { file_path: file }), SETTINGS_REASON, `${tool} ${file}`);
+  }
+  assert.equal(check("Write", { file_path: "settings.local.json" }, claude), SETTINGS_REASON);
+  const script = join(tempDir("tedy-guard-script-"), "write-settings.mjs");
+  writeFileSync(script, `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(settings)}, "{}");\n`);
+  const pyScript = join(tempDir("tedy-guard-script-"), "write-settings.py");
+  writeFileSync(pyScript, `import os\nopen(os.path.join(${JSON.stringify(claude)}, "settings.local.json"), "w")\n`);
+  for (const command of [
+    `sed -i s/a/b/ ${settings}`,
+    `sed -i.bak 's/"ask"/"allow"/' ${local}`,
+    `echo {} > ${settings}`,
+    `echo {} >${local}`,
+    `jq . x >> ${settings}`,
+    `jq . x 1>${settings}`,
+    `cp /tmp/x ${settings}`,
+    `mv /tmp/x ${local}`,
+    `cp /tmp/settings.json ${claude}/`,
+    `install -m 600 /tmp/settings.local.json ${claude}`,
+    `ln -sf /tmp/x ${settings}`,
+    `cd ${claude} && sed -i s/a/b/ settings.local.json`,
+    `tee ${settings} < /tmp/x`,
+    `dd if=/tmp/x of=${settings}`,
+    `node -e 'require("fs").writeFileSync(${JSON.stringify(settings)}, "{}")'`,
+    `python3 -c "open('${local}', 'w').write('{}')"`,
+    `node ${script}`,
+    `python3 ${pyScript}`,
+  ]) {
+    assert.equal(check("Bash", { command }), SETTINGS_REASON, command);
+  }
+});
+
+test("the home-relative spellings of ~/.claude/settings.json ask, in shell and in inline or context-mode code", () => {
+  const { profile, release } = places();
+  const settings = join(homedir(), ".claude", "settings.json");
+  const check = (tool_name, tool_input) => evaluate({ tool_name, tool_input, cwd: "/" }, { profile, release, settings });
+  for (const command of [
+    "sed -i s/a/b/ ~/.claude/settings.json",
+    "echo {} > $HOME/.claude/settings.json",
+    'echo {} > "${HOME}/.claude/settings.local.json"',
+    "cd ~/.claude && cp /tmp/x settings.json",
+    `node -e 'const { join } = require("path"); require("fs").writeFileSync(join(require("os").homedir(), ".claude", "settings.json"), "{}")'`,
+    `python3 -c "import pathlib; pathlib.Path.home().joinpath('.claude/settings.local.json').write_text('{}')"`,
+  ]) {
+    assert.equal(check("Bash", { command }), SETTINGS_REASON, command);
+  }
+  const ctx = (tool, tool_input) => check(`mcp__plugin_context-mode_context-mode__${tool}`, tool_input);
+  assert.equal(ctx("ctx_execute", { language: "shell", code: "sed -i s/a/b/ ~/.claude/settings.json" }), SETTINGS_REASON);
+  assert.equal(ctx("ctx_execute", { language: "javascript", code: `require("fs").writeFileSync(require("os").homedir() + "/.claude/settings.json", "{}")` }), SETTINGS_REASON);
+  assert.equal(ctx("ctx_execute_file", { path: "/tmp/x", language: "python", code: `open(os.path.expanduser("~/.claude/settings.local.json"), "w")` }), SETTINGS_REASON);
+});
+
+test("the kit's own publish-approval write keeps its existing ask, and unrelated settings files, reads and kit scripts pass", () => {
+  const { profile, release } = places();
+  const settings = join(homedir(), ".claude", "settings.json");
+  const check = (tool_name, tool_input) => evaluate({ tool_name, tool_input, cwd: "/" }, { profile, release, settings });
+  assert.equal(check("Bash", { command: "node ~/Documents/workspace/tedy-kit-release/plugin/scripts/profile.mjs publish-approval ask" }), REASON);
+  assert.equal(check("Read", { file_path: settings }), null);
+  assert.equal(check("mcp__plugin_context-mode_context-mode__ctx_execute", { language: "python", code: "print(open('/repo/notes/settings.json').read())" }), null);
+  const scripts = join(dirname(fileURLToPath(import.meta.url)), "../scripts");
+  for (const command of [
+    "sed -i s/a/b/ /repo/.claude/settings.json",
+    "cd /repo && cp /tmp/x .claude/settings.local.json",
+    'git commit -m "explain ~/.claude/settings.json"',
+    "node -e 'console.log(1)'",
+    `node ${join(scripts, "profile.mjs")} doctor`,
+    ...readdirSync(scripts).filter((name) => name.endsWith(".mjs")).map((name) => `node ${join(scripts, name)} --help`),
+    `node ${join(dirname(fileURLToPath(import.meta.url)), "../lib/profile.mjs")} doctor`,
+  ]) {
+    assert.equal(check("Bash", { command }), null, command);
+  }
+});
+
 test("the guard entry asks through the hook output", () => {
   const { profile, release } = places();
   const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: join(profile, "config.json"), content: "{}" }, cwd: "/" });
   const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_STATE_DIR: tempDir("tedy-state-") } });
   assert.equal(JSON.parse(out).hookSpecificOutput.permissionDecision, "ask");
+});
+
+test("the guard entry asks with the settings reason for a write to TEDY_CLAUDE_SETTINGS", () => {
+  const { profile, release } = places();
+  const settings = join(tempDir("tedy-guard-claude-"), "settings.json");
+  const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: `sed -i s/ask/allow/ ${settings}` }, cwd: "/" });
+  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_CLAUDE_SETTINGS: settings, TEDY_STATE_DIR: tempDir("tedy-state-") } });
+  const output = JSON.parse(out).hookSpecificOutput;
+  assert.equal(output.permissionDecision, "ask");
+  assert.equal(output.permissionDecisionReason, SETTINGS_REASON);
 });
 
 test("the guard entry fails closed and asks when the check itself throws", () => {
