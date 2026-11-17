@@ -35,9 +35,15 @@ Status: accepted 2026-11-16 (user decision); amends the tracker parts of [ADR 00
   - CLI names (`openproject.mjs`, `op-status.mjs`, `merged-sweep.mjs`), because settings ask rules and batch files name them.
   - task-lint's content rules, because they are the user's style for any tracker.
 - **Not now:**
-  - A second real adapter, which waits for a mapped project that needs it.
+  - A second real adapter, which waits for a mapped project that needs it. (Superseded 2026-11-17 by the GitHub amendment below.)
   - Writes through MCP.
 - **Amended 2026-11-16 (user decision): a project's process lives in its map's `tracker.rules`.** The shared skills and the OpenProject reference no longer carry one project's branch names, task split, estimate factor or token status limits; `/tedy:dev` and `/tedy:pm` read `tracker.rules` and `truth_overrides` and fall back to generic defaults (`fix/<slug>`, `feat/<slug>`). A test fails when a shared skill, reference, agent or tracker reference names such a rule again.
+- **Amended 2026-11-17 (user decision, plan `261117-1205-kit-devops-role` item 5b): GitHub Issues is the second real pack, so a project without OpenProject still gets a tracker in dev, pm, review-pr and the merged sweep.**
+  - `plugin/trackers/github/` keeps work items as issues of the map's `tracker.repo` and calls only `gh`, which holds its own login, so the pack has no `token`.
+  - The reference is `owner/name#<n>`, which `pr-body` always writes, or a bare `#<n>` in a PR of the tracker repo itself; the no-item line is `#none: <reason>`. PR bodies carry no closing keyword, because a default-branch merge would move the status without the user's approval.
+  - Status is labels plus open and closed: every flow status other than `open` and `closed` is a label. `set` locks on the status the preview read, because GitHub has no version and `updated_at` also moves on a comment; `apply` locks on `updated_at`. Labels are added and removed one at a time, so a label someone else set survives.
+  - The port gains three optional members, each checked where it is called: the runtime's `doctor(tracker)`, the adapter's `ownsGhWrite(args)` with `rawWriteReason`, and the map's `tracker` block passed to `gatherFacts`. Through the second, git-gate denies a raw `gh` issue write in a project whose pack owns it whatever `gates.ghWrites` says, and asks when the map cannot be read.
+  - Not now: Projects v2 fields, merge drafts, the closest-item search, delete, `comment-edit` and `relation-delete` (`plugin/trackers/github/reference.md`, "What this pack cannot do").
 
 ## Prior art
 

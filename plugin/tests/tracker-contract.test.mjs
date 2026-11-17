@@ -15,8 +15,8 @@ test("every command the OpenProject adapter accepts has a section in the tracker
   assert.match(read("../trackers/openproject/reference.md"), /shared\/tracker-contract\.md/);
 });
 
-test("doctor names a tracker type that has no adapter, and accepts openproject or no tracker", () => {
+test("doctor names a tracker type that has no adapter, and accepts a registered pack or no tracker", () => {
   assert.equal(trackerCheck({}), null);
   assert.deepEqual(trackerCheck({ tracker: { type: "openproject" } }), { check: "tracker type", status: "ok", detail: "openproject" });
-  assert.deepEqual(trackerCheck({ tracker: { type: "jira" } }), { check: "tracker type", status: "fail", detail: "jira has no adapter; supported: openproject (see plugin/shared/tracker-contract.md)" });
+  assert.deepEqual(trackerCheck({ tracker: { type: "jira" } }), { check: "tracker type", status: "fail", detail: "jira has no adapter; supported: openproject, github (see plugin/shared/tracker-contract.md)" });
 });

@@ -484,6 +484,27 @@ function mentionsGhMerge(segment) {
   return rest.includes("pr") && rest.some((word) => word === "merge" || word === "ready");
 }
 
+function ownedGhWrite(segment, dir, projectsDir, trackers) {
+  const tokens = commandTokens(segment);
+  const at = tokens.findIndex((token) => basename(token) === "gh");
+  const args = at < 0 ? [] : withoutRepoFlags(tokens.slice(at + 1));
+  const owners = trackerWriters(trackers).filter((adapter) => adapter.ownsGhWrite?.(args));
+  if (!owners.length) return null;
+  let found;
+  try {
+    found = projectsDir ? resolveMap(dir, projectsDir) : resolveMap(dir);
+  } catch {
+    return { ask: `tedy gate: a project map could not be read, so the gate cannot tell whether ${owners.map((adapter) => adapter.label).join(" or ")} tracks this project's work; this \`gh\` command writes issues. Allow it only if the user asked for this write, then fix the map.` };
+  }
+  let tracker;
+  try {
+    tracker = found ? trackerOf(found.map, trackers) : null;
+  } catch {
+    return null;
+  }
+  return owners.includes(tracker) ? { deny: tracker.rawWriteReason } : null;
+}
+
 export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, trackers } = {}) {
   if (command.length > MAX_COMMAND) return { allow: false, reason: `tedy gate: this command is longer than ${MAX_COMMAND} characters, too long to check. ${REWRITE}` };
   let asked = null;
@@ -565,6 +586,9 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (mentionsGhMerge(segment) || (commandTokens(segment)[0] !== "gh" && API_MERGE.test(shellWords(segment)) && /https?:\/\/|graphql/i.test(segment))) askFor(MERGE_REASON);
       continue;
     }
+    const owned = ownedGhWrite(segment, dir, projectsDir, trackers);
+    if (owned?.deny) return { allow: false, reason: owned.deny };
+    if (owned?.ask) askFor(owned.ask);
     if (action.pr && action.verbs.some((verb) => verb === "merge" || verb === "ready" || /^\$|`/.test(verb))) {
       askFor(MERGE_REASON);
       continue;

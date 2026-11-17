@@ -262,6 +262,10 @@
                 "string"
               ]
             },
+            "repo": {
+              "description": "owner/name of the repository whose issues are the work items, for a tracker pack that keeps them in a repository",
+              "type": "string"
+            },
             "rules": {
               "description": "the project's own process rules that dev and pm follow",
               "type": "array",

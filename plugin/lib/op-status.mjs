@@ -43,7 +43,7 @@ async function main(argv) {
     merging = { repo: here.name, number: mergingNumber };
   }
   for (const id of ids) {
-    const gathered = await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, started: argv.includes("--started"), merging });
+    const gathered = await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, tracker: map.tracker, started: argv.includes("--started"), merging });
     for (const line of planLines(gathered, map.tracker, runtime)) console.log(line);
   }
   return 0;
