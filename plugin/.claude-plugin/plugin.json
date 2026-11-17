@@ -1,7 +1,7 @@
 {
   "name": "tedy",
   "version": "0.12.1",
-  "description": "Pull request review, development and project management with drafts the user approves, a reconcile across PRD, design and code, and gates on publishing and pushing.",
+  "description": "Pull request review, development, project management and DevOps with drafts the user approves, a reconcile across PRD, design and code, and gates on publishing, pushing and infra commands.",
   "author": {
     "name": "tedydev"
   },

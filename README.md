@@ -162,6 +162,7 @@ Three gaps remain. A `path:line@<branch>` cite of the reviewed repo's own integr
 | `/tedy:dev <task>` or `rebut <review>` | Builds one task (reconcile, branch, verify on the commit, independent review, draft PR) or checks an external review claim by claim before any edit |
 | `/tedy:pm <scope>`, `replies` or `tasks <scope>` | Drafts tracker items and Doc or Figma comments from a gaps ledger, publishes after approval, checks replies |
 | `/tedy:pending [done <file> \| stub <action>]` | Lists what waits on you (drafts in `plans/drafts/`, stubs, unpushed branches, draft PRs) and archives a finished draft |
+| `/tedy:devops assess`, `design`, `build`, `operate`, `review` or `incident` | Works as the project's DevOps engineer from the map's `deploy` block, `infra.json` and the project's `devops-standards.md`: audits the infra, designs a target with options and an ADR, ships IaC and pipelines as draft PRs proven by their validators, runs reads and approved writes through `infra-run.mjs` with a Change / Verify / Rollback report, reviews infra diffs as the reviewer's `infra` lens, and runs an incident |
 
 
 The independent review in `/tedy:review-pr`, `/tedy:dev` and `/tedy:reconcile` runs the `tedy:reviewer` agent on `claude-sonnet-5-5` without your `CLAUDE.md` files (ADR 0014). Its standards lens reads the repository's own `AGENTS.md`, `CLAUDE.md` and lint config. A personal rule from your user `CLAUDE.md` reaches it only when the calling skill passes that rule in the prompt.
@@ -174,7 +175,7 @@ Menus and table words come in the profile's chat language (`language.chat`, Engl
 
 ## Roles
 
-`/tedy:pm`, `/tedy:dev` and `/tedy:review-pr` run inline in the session you type into and ask you directly with AskUserQuestion. Work for another role is named in the reply, and the skill asks whether to run that skill now ([ADR 0023](docs/adr/0023-roles-run-inline-and-the-job-layer-is-removed.md)). The only subagent a skill starts is the read-only `tedy:reviewer`.
+`/tedy:pm`, `/tedy:dev`, `/tedy:review-pr` and `/tedy:devops` run inline in the session you type into and ask you directly with AskUserQuestion. Work for another role is named in the reply, and the skill asks whether to run that skill now ([ADR 0023](docs/adr/0023-roles-run-inline-and-the-job-layer-is-removed.md)). The only subagent a skill starts is the read-only `tedy:reviewer`.
 
 The job and card layer of v0.2.24 to v0.4.2 (job files, the cockpit, inbox cards, the role gate and the four job agents) was removed in v0.5.0; tag `archive/jobs-v0.4.2` holds it. Upgrading from v0.4.2: finish or drop each open job first. Old job files under `plans/jobs/`, cards in `plans/drafts/` and the state folders `jobs/` and `session-roles/` are no longer read; `/tedy:pending` lists the leftover cards as drafts, `pending.mjs done <file>` archives one, and the state folders can be deleted. A `gates.roleGate` key in `config.json` is ignored.
 

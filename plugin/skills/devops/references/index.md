@@ -14,6 +14,7 @@ Provider and stack files cover AWS, Docker Swarm and Compose behind Traefik, Jen
 | `assess-method.md` | stack-neutral | assess | every assess |
 | `architecture-method.md` | stack-neutral, AWS examples | design | every design |
 | `incident.md` | stack-neutral | incident | every incident |
+| `operate.md` | stack-neutral | operate | every operate run: the runner forms, the writes, the prod refusals and the report |
 | `observability-and-alerts.md` | stack-neutral, Prometheus examples | assess, review, build | monitoring or alert changes |
 | `swarm-and-docker-host.md` | stack: Docker Swarm, Compose, Traefik | assess, build, review, operate | the map declares Swarm or Compose |
 | `cicd-and-supply-chain.md` | stack: Jenkins, AWS Amplify | build, review, operate | the map declares Jenkins or Amplify, or any pipeline change |

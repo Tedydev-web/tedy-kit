@@ -28,6 +28,8 @@ A trigger term is a path glob in backticks, matched against every changed path, 
 
 A change crosses the threshold for independent lenses (review-pr step 6, dev step 7) when it has more than 400 hand-written lines or touches money, signing, keys, auth, permissions, schemas or migrations, public API contracts, or concurrency. Only hand-written lines count: lockfiles, generated code, snapshots, locale JSON and assets do not count.
 
+A change that touches a CI pipeline (a Jenkinsfile or workflow file), a compose or stack file, a Dockerfile, Terraform, Ansible, a Helm chart or Kubernetes manifest, or an IAM or bucket policy crosses the threshold at any size and also gets lens `infra`, in review-pr step 6 and dev step 7.
+
 ## Pre-pass on the added lines
 
 Run these on `gh pr diff <n>` before the full read; each hit is a lead to verify, not a finding yet.
