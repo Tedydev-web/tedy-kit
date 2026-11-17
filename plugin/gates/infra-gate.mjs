@@ -2,7 +2,10 @@ import { basename } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deny, ask, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { classifyCommand, loadInventory, MEANING } from "../lib/infra-classify.mjs";
+import { readRecord } from "../lib/infra-run-preview.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
+import { stateDir } from "../lib/state-dir.mjs";
+import { mainTranscript, shownSince, transcriptSince } from "./publish-quote-gate.mjs";
 import { INTERPRETER, scriptOperand } from "../lib/shell-program-arguments.mjs";
 import { tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { bashInputs, CTX_TOOL, globMatches, loadAskRules, strippedWords, UNREADABLE_REASON } from "./git-gate.mjs";
@@ -39,7 +42,28 @@ export function runnerCall(segment) {
   return { verb: rest[0], spec: rest[1], args: rest, plain: first === "node" && program === "node" };
 }
 
-function runnerVerdicts(command, cwd, { settingsFile, fromContext }) {
+const collapse = (text) => String(text).replace(/\s+/g, " ").trim();
+
+function quoteVerdict(call, { state, input }) {
+  if (call.verb !== "run") return null;
+  const options = call.args.slice(0, call.args.includes("--") ? call.args.indexOf("--") : undefined);
+  const hash = options[options.indexOf("--preview") + 1];
+  if (!options.includes("--preview") || hash === undefined) return null;
+  const record = readRecord(state, hash);
+  if (!record) return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran, because no preview ${hash} was recorded; run preview first and quote its output to the user.` };
+  if (record.cls !== "P" && record.cls !== "D") return null;
+  const transcript = mainTranscript(input ?? {});
+  if (!transcript) return { allow: false, ask: true, reason: "tedy infra gate: cannot read this session's transcript to confirm the user saw the preview of this run; allow only if they did." };
+  const since = Date.parse(record.at);
+  const shown = shownSince(transcriptSince(transcript, since), since);
+  const shas = Object.entries({ live: record.shas?.live, "to-deploy": record.shas?.deploy, "branch-head": record.shas?.head }).filter(([, sha]) => sha);
+  const needs = [[`environment ${record.spec}`, record.spec], [`tier ${record.tier}`, `tier ${record.tier}`], [`argv \`${record.shown}\``, record.shown], [`preview hash ${hash}`, hash], ...shas.map(([label, sha]) => [`${label} SHA ${sha}`, sha])];
+  const missing = needs.filter(([, needle]) => !shown.includes(collapse(needle))).map(([label]) => label);
+  if (!missing.length) return null;
+  return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran. The user has not seen this ${record.cls} run's preview since it was taken; missing from the reply: ${missing.join(", ")}. Only a text block of the reply counts; thinking, AskUserQuestion and every tool's input do not. Quote the preview's environment, argv, preview and SHA lines verbatim, then run the command; its permission prompt is the approval.` };
+}
+
+function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input }) {
   const verdicts = [];
   let rules;
   for (const { text, changesDir } of walkCommands(command, cwd).parts) {
@@ -57,17 +81,20 @@ function runnerVerdicts(command, cwd, { settingsFile, fromContext }) {
     if (call.verb === "preview") continue;
     rules ??= loadAskRules(settingsFile);
     if (rules === null) verdicts.push({ allow: false, ask: true, reason: "tedy infra gate: could not read the ask rules, so this infra-run.mjs call would run with no prompt; allow it only if the user asked for this exact command." });
-    else if (!rules.some((glob) => globMatches(glob, text))) verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: no permission rule covers this infra-run.mjs call (\`${text.slice(0, 120)}\`); allow it only if the user asked for this exact command, then run profile.mjs publish-approval ask.` });
+    const quoted = quoteVerdict(call, { state, input });
+    if (quoted) verdicts.push(quoted);
+    if (rules === null) continue;
+    if (!rules.some((glob) => globMatches(glob, text))) verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: no permission rule covers this infra-run.mjs call (\`${text.slice(0, 120)}\`); allow it only if the user asked for this exact command, then run profile.mjs publish-approval ask.` });
   }
   return verdicts;
 }
 
 const strictest = (verdicts) => verdicts.find((verdict) => !verdict.allow && !verdict.ask) ?? verdicts.find((verdict) => verdict.ask) ?? verdicts[0] ?? null;
 
-export function evaluate(command, cwd, inventory, { settingsFile = CLAUDE_SETTINGS, fromContext = false } = {}) {
+export function evaluate(command, cwd, inventory, { settingsFile = CLAUDE_SETTINGS, fromContext = false, state = stateDir(), input = {} } = {}) {
   const { worst, findings } = classifyCommand(command, cwd, inventory);
   const classified = !worst ? null : worst.cls === "R0" ? { allow: true, cls: "R0", findings } : { allow: false, cls: worst.cls, reason: reasonFor(worst), findings };
-  const runner = runnerVerdicts(command, cwd, { settingsFile, fromContext });
+  const runner = runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input });
   if (!runner.length) return classified;
   const verdict = strictest([...(classified ? [classified] : []), ...runner]);
   return { ...verdict, cls: classified?.cls ?? "runner", findings };
@@ -95,7 +122,7 @@ export function run() {
     const verdicts = [];
     for (const item of inputs ?? []) {
       const command = item.tool_input?.command ?? "";
-      const verdict = evaluate(command, item.cwd ?? process.cwd(), inventory, { fromContext });
+      const verdict = evaluate(command, item.cwd ?? process.cwd(), inventory, { fromContext, input });
       if (!verdict) continue;
       logGate({ hook: "infra-gate", decision: verdict.allow ? "allow" : verdict.ask ? "ask" : "deny", class: verdict.cls, tool, command: command.slice(0, 200), cwd: item.cwd, ...(inventory.error && { inventory: inventory.error }), ...(verdict.reason && { reason: verdict.reason }) });
       verdicts.push(verdict);

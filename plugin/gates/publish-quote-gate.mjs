@@ -99,7 +99,7 @@ const differs = ({ label, expected, chat }) =>
 export const reasonFor = (missing, details = []) =>
   `tedy gate (publishQuote): refused, nothing was written. The user has not seen the exact text being published under their name since its last change; missing from the chat: ${missing.join(", ")}. Only a text block of the reply counts as shown; thinking, AskUserQuestion and every tool's input do not. Show in the reply where it goes and the whole body verbatim, with the lint's warning: lines, then run the command; its permission prompt is the approval.${details.length ? ` First difference: ${details.map(differs).join("; ")}.` : ""}`;
 
-function transcriptSince(path, sinceMs) {
+export function transcriptSince(path, sinceMs) {
   let size = 0;
   try {
     const descriptor = openSync(path, "r");
@@ -115,7 +115,7 @@ function transcriptSince(path, sinceMs) {
   }
 }
 
-function mainTranscript({ transcript_path: path, agent_id: agent }) {
+export function mainTranscript({ transcript_path: path, agent_id: agent }) {
   if (!agent || typeof path !== "string") return path;
   if (!/^agent-.*\.jsonl$/.test(basename(path))) return path;
   const subagents = dirname(path);
