@@ -24,9 +24,9 @@ For every thread you opened:
 
 From the second round on a PR the user already reviewed, review only what changed since the last posted review:
 
-1. The last posted head is the `commit_id` of the user's latest review: `gh api repos/<owner>/<repo>/pulls/<n>/reviews --jq '[.[] | select(.user.login == "<me>")] | last | .commit_id'`, with `<me>` from `gh api user --jq .login`. No review of the user's: a full review, from SKILL step 1.
+1. The last posted head is the `original_commit_id` of the user's newest top-level line comment, a comment the last posted review made: `gh api --paginate repos/<owner>/<repo>/pulls/<n>/comments --jq '.[] | select(.user.login == "<me>" and .in_reply_to_id == null) | "\(.created_at) \(.original_commit_id)"'`, the line that sorts last, with `<me>` from `gh api user --jq .login`. A reply is left out, because it posts at a head nobody reviewed. No such comment: a full review, from SKILL step 1.
 2. Pin the new head as in step 2 above, then `git merge-base --is-ancestor <last> <head>`. Not an ancestor (a rebase or force-push): a full review, because the range no longer says what changed.
-3. Otherwise run the main procedure on the new head with `<last>` as the base SHA: the pre-pass, the full read and the lenses cover `git diff <last>..<head>` plus the Blast radius callers of what that range changes or removes, and the lenses get `<last>` as the base SHA. The PR's full diff stays the scope of the spec comparison only.
+3. Otherwise run the main procedure on the new head with `<last>` as the diff start: the pre-pass, the calibration match, the full read and the lenses cover `git diff <last>..<head>` plus the Blast radius callers of what that range changes or removes. The PR's base SHA does not change: rule files are still read at it, the lenses get it as the base SHA and `<last>` as the diff start, and the PR's full diff stays the scope of the spec comparison.
 4. A finding already posted (a thread of the user's at the same `path` and line, or the same defect elsewhere) is never posted again: list it in the findings report and the thread table as still open, with the evidence at `<sha8>`, and leave the draft without it. A reply on that thread follows the Writes rules below.
 
 ## Requests from other reviewers and bots

@@ -84,7 +84,7 @@ Read-only without `--apply`: shows the relation. With `--apply` it removes it an
 
 ### `pr-body <id>`
 
-Read-only on the tracker. Prints a pull request body built from the item: the tracker's reference as the first line, the time it was read, the goal, checklist and acceptance criteria. It records the body's SHA-256 in the kit's state directory, so `github-write.mjs pr-body` can tell this output from a hand-written body: a ready PR of the user's takes only an unedited body for the work item it already points to.
+Read-only on the tracker. Prints a pull request body built from the item: the tracker's reference as the first line, the time it was read, the goal, checklist and acceptance criteria. It records the body's SHA-256 in the kit's state directory, so `github-write.mjs pr-body` can tell this output from a hand-written body: a ready PR of the user's takes only an unedited body for the work item it already points to, followed by its `## Verification` section (`github-write.mjs` hashes the body without that trailing section too, ADR 0027).
 
 ### `rollback [--delete]`
 

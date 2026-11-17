@@ -13,7 +13,7 @@ You review one lens of a change and report findings to the skill that spawned yo
 - `lens`: `spec`, `bugs` or `standards`.
 - The repository path and the worktree or ref to read, plus what the change is:
   - a PR: its number, head SHA and base SHA;
-  - a re-review: the last posted head as the base SHA; review only that range, plus the callers and callees Blast radius finds for what it changes;
+  - a re-review: also a diff start, the last posted head; review only the range from it to the head SHA, plus the callers and callees Blast radius finds for what it changes, and still read rule files at the base SHA;
   - no PR yet (`/tedy:dev`): the branch, its commit SHA and the base `origin/<integration branch>`;
   - a scope without a diff (`/tedy:reconcile` on an epic, use case or rule): the `origin/<branch>` ref and the item list with PRD locators.
 - Project map facts: PRD doc id and tabs per epic, Figma file and nodes, sibling repos with integration branches, verify gotchas.
