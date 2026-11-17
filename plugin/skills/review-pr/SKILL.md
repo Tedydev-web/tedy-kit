@@ -22,7 +22,7 @@ Your own branch before a PR → `/tedy:dev`. Cross-checking sources without a PR
 
 ## Procedure
 
-Entry points: a new PR starts at step 1. A request about an existing draft for the same head (show, approve, trim, reword, post) starts at step 9 after reading the draft; a request about replies goes to `references/follow-up.md`.
+Entry points: a new PR starts at step 1. A request about an existing draft for the same head (show, approve, trim, reword, post) starts at step 9 after reading the draft; replies and re-reviews go to `references/follow-up.md`.
 
 1. **Context.** Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-map.mjs resolve` and read the map it prints. No map: say so and offer `/tedy:setup` through the next-step menu. Read `${CLAUDE_PLUGIN_ROOT}/shared/source-access.md`, the file `node ${CLAUDE_PLUGIN_ROOT}/scripts/profile.mjs path style/pr-comment.md` prints and `${CLAUDE_PLUGIN_ROOT}/shared/decision-points.md`. When `projects/<map>/review-calibration.md` exists next to the printed map, read it. Comment rules exist for `language.pr_review` `vi` and `en`; for any other value, stop and tell the user.
 1a. **Status.** Follow `references/status-after-merge.md`; it never blocks the review.

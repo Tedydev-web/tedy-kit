@@ -28,3 +28,22 @@ test("dev runs the affected flow through the repository's own verify recipe, fou
   ]) assert.ok(run.includes(phrase), phrase);
   assert.match(run, /never put a token, password or signing secret in the recipe/);
 });
+
+test("the PR body ends with a Verification section that dev writes, the refresh re-attaches, and no work item is named in", () => {
+  assert.match(devStep(8), /then append its `## Verification` section \(`references\/opening-the-pr\.md`\)/);
+  const opening = read("skills/dev/references/opening-the-pr.md");
+  const section = opening.slice(opening.indexOf("## Verification section"));
+  for (const phrase of ["`## Verification`", "the last section of the body", "typecheck, lint and test", "with their counts", "the app flow", "`none: <reason>`", "flaky", "deleted", "`language.pr_body`", "stays in English", "no work item reference or link", "no-tracker"]) assert.ok(section.includes(phrase), phrase);
+  const refresh = read("skills/dev/references/pr-body-refresh.md");
+  assert.match(refresh, /append the PR's current `## Verification` section/);
+  assert.match(refresh, /refuses a body that drops it/);
+});
+
+test("a re-review from round two covers only the diff since the last posted head and never posts a finding twice", () => {
+  const followUp = read("skills/review-pr/references/follow-up.md");
+  const section = followUp.slice(followUp.indexOf("## Re-review"), followUp.indexOf("## Requests from other reviewers and bots"));
+  assert.ok(section.length > 40, "follow-up.md has no Re-review section before the other reviewers' section");
+  for (const phrase of ["`commit_id`", "gh api repos/<owner>/<repo>/pulls/<n>/reviews", "git merge-base --is-ancestor <last> <head>", "a full review", "git diff <last>..<head>", "Blast radius", "never posted again", "still open", "base SHA"]) assert.ok(section.includes(phrase), phrase);
+  assert.doesNotMatch(followUp, /New findings on the new head are a new review: run the main procedure again with the new head SHA\./);
+  assert.match(read("agents/reviewer.md"), /a re-review: the last posted head as the base SHA; review only that range/);
+});
