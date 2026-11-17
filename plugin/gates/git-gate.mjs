@@ -63,9 +63,9 @@ const EVAL_WORDS = new Set(["eval", "source", ".", "alias", "function"]);
 const NOT_LITERAL = /[$`(*?,{]|^\[(?!\[?$)|.}|[^[]\[/;
 const RUNNERS = new Set(["env", "script", "ssh", "su", "runuser", "sg", "setsid", "flock", "watch", "parallel", "tmux", "screen", "expect", "unbuffer", "at", "batch", "chroot", "systemd-run", "nsenter", "unshare", "firejail", "bwrap"]);
 const API_MERGE = /pulls\/\d+\/merge\b|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge/;
-const MAX_COMMAND = 10_000;
+export const MAX_COMMAND = 10_000;
 const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no heredoc code and no command word in a variable. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
-const UNREADABLE_REASON = `tedy gate: this command runs code the gate cannot read (a command word built at run time, eval, a shell or interpreter reading code from stdin, a heredoc, a pipe or a process substitution, a shell given -c, an interpreter one-liner that mentions gh, or git -c alias/core). ${REWRITE}`;
+export const UNREADABLE_REASON = `tedy gate: this command runs code the gate cannot read (a command word built at run time, eval, a shell or interpreter reading code from stdin, a heredoc, a pipe or a process substitution, a shell given -c, an interpreter one-liner that mentions gh, or git -c alias/core). ${REWRITE}`;
 const MERGE_REASON = "tedy gate: merging or marking a PR ready belongs to the user. This prompt is the approval: allow it only if you want this exact PR merged or marked ready now.";
 const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `${escapeName(script)}["']?\\s+(?:${verbs.join("|")})`).join("|");
@@ -135,7 +135,7 @@ function commandWords(segment, keep) {
 
 export const commandTokens = (segment, keep) => commandWords(segment, keep).tokens;
 
-function strippedWords(segment, keep = new Set()) {
+export function strippedWords(segment, keep = new Set()) {
   const quoted = [];
   const all = tokenize(segment, quoted);
   let at = 0;
@@ -165,7 +165,7 @@ function strippedWords(segment, keep = new Set()) {
 
 const strippedTokens = (segment, keep) => strippedWords(segment, keep).tokens;
 
-function unreadable(segment, piped = false) {
+export function unreadable(segment, piped = false) {
   const tokens = strippedTokens(segment);
   const [word = "", ...args] = tokens;
   if (NOT_LITERAL.test(word) || EVAL_WORDS.has(word)) return true;

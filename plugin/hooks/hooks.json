@@ -14,6 +14,12 @@
         ]
       },
       {
+        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/infra-gate.mjs\"", "timeout": 30, "onFailure": "block" }
+        ]
+      },
+      {
         "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/profile-guard-gate.mjs\"", "timeout": 15, "onFailure": "block" }
