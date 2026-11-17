@@ -29,13 +29,13 @@ claude plugin marketplace add ~/Documents/workspace/tedy-kit-release
 claude plugin install tedy@tedy-kit
 ```
 
-Write the tag to `<profile>/release-tag`; `profile.mjs doctor` fails when the worktree is dirty or sits at another tag. Changing an existing marketplace path needs `claude plugin uninstall`, `claude plugin marketplace remove`, then the two commands above; editing the path in settings does not move the install.
+Write the tag to `<state>/release-tag` (`TEDY_STATE_DIR`, default `~/.local/state/tedy`) on each machine; `profile.mjs doctor` fails when the worktree is dirty or sits at another tag. Changing an existing marketplace path needs `claude plugin uninstall`, `claude plugin marketplace remove`, then the two commands above; editing the path in settings does not move the install.
 
 Release steps:
 1. Change on a branch in the development clone, and test with `claude --plugin-dir <clone>/plugin`.
 2. Merge to `main`, and tag `vX.Y.Z` with `plugin.json` `version` equal to the tag.
 3. Smoke the tag in a temporary worktree, then push the branch and the tag.
-4. Write the tag to `<profile>/release-tag` and commit it in the profile.
+4. Write the tag to `<state>/release-tag`; it belongs to this machine's install, so it is neither committed nor synced with the profile.
 5. `git -C ~/Documents/workspace/tedy-kit-release checkout --detach <tag>`; the profile guard asks first.
 6. Run `/reload-plugins` in each open session.
 
@@ -179,7 +179,7 @@ A tracker is a pack under `plugin/trackers/<type>/`, registered in `plugin/lib/t
 | What | Where |
 |---|---|
 | Rules, style samples, project maps, gate switches | Your profile: `TEDY_PROFILE_DIR` or `~/.config/tedy` |
-| Gate log, draft snapshots, last reply check, review run approvals (`review-runs/`), record locks (`locks/`), write ledger (`records/`) | `TEDY_STATE_DIR` or `~/.local/state/tedy` |
+| Gate log, draft snapshots, last reply check, review run approvals (`review-runs/`), record locks (`locks/`), write ledger (`records/`), the release tag doctor checks (`release-tag`) | `TEDY_STATE_DIR` or `~/.local/state/tedy` |
 | Release worktree the profile guard watches | `TEDY_RELEASE_DIR` or `~/Documents/workspace/tedy-kit-release` |
 | `permissions.ask` rules git-gate checks a publish against | `TEDY_CLAUDE_SETTINGS` or `~/.claude/settings.json` |
 | Tracker slug map | `~/.config/op/sync/` |

@@ -178,7 +178,7 @@ test("doctor fails on a relative profile dir, a missing CLAUDE.md import and an 
   assert.match(old.stdout, /^fail claude-version: 2\.1\.300/m);
 });
 
-test("doctor checks a release worktree against the profile's release tag", () => {
+function releaseFixture() {
   const root = tempDir("tedy-release-");
   const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { stdio: "ignore" });
   const repo = join(root, "repo");
@@ -194,20 +194,45 @@ test("doctor checks a release worktree against the profile's release tag", () =>
     writeFileSync(file, JSON.stringify({ "tedy-kit": { source: { source: "directory", path }, installLocation: path } }));
     return file;
   };
-  const dir = profileWith({ "config.json": "{}", "release-tag": "v0.1.0\n" });
-  const matching = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_KNOWN_MARKETPLACES: known(release) });
+  return { repo, release, known };
+}
+
+const stateWith = (tag) => profileWith(tag === undefined ? {} : { "release-tag": `${tag}\n` });
+
+test("doctor checks a release worktree against the release tag in the state dir", () => {
+  const { repo, release, known } = releaseFixture();
+  const dir = profileWith({ "config.json": "{}" });
+  const state = stateWith("v0.1.0");
+  const matching = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_STATE_DIR: state, TEDY_KNOWN_MARKETPLACES: known(release) });
   assert.equal(matching.status, 0, matching.stdout);
   assert.match(matching.stdout, /^ok release-worktree: .*v0\.1\.0/m);
-  const plain = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_KNOWN_MARKETPLACES: known(repo) });
+  assert.doesNotMatch(matching.stdout, /release-tag/);
+  const plain = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_STATE_DIR: state, TEDY_KNOWN_MARKETPLACES: known(repo) });
   assert.equal(plain.status, 0, plain.stdout);
   assert.match(plain.stdout, /^ok release-worktree: .*not a linked worktree/m);
-  const wrongTag = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}", "release-tag": "v0.2.0\n" }), TEDY_KNOWN_MARKETPLACES: known(release) });
+  const wrongTag = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_STATE_DIR: stateWith("v0.2.0"), TEDY_KNOWN_MARKETPLACES: known(release) });
   assert.equal(wrongTag.status, 1);
-  assert.match(wrongTag.stdout, /^fail release-worktree: /m);
+  assert.match(wrongTag.stdout, /^fail release-worktree: .*at v0\.1\.0, .*release-tag says v0\.2\.0/m);
+  const stateWins = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}", "release-tag": "v0.2.0\n" }), TEDY_STATE_DIR: state, TEDY_KNOWN_MARKETPLACES: known(release) });
+  assert.equal(stateWins.status, 0, stateWins.stdout);
+  assert.doesNotMatch(stateWins.stdout, /^warn release-tag/m);
   writeFileSync(join(release, "a.txt"), "changed\n");
-  const dirty = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_KNOWN_MARKETPLACES: known(release) });
+  const dirty = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_STATE_DIR: state, TEDY_KNOWN_MARKETPLACES: known(release) });
   assert.equal(dirty.status, 1);
   assert.match(dirty.stdout, /^fail release-worktree: .*uncommitted/m);
+});
+
+test("doctor still reads a release tag left in the profile, with a warning to move it, and fails naming the state dir when there is none", () => {
+  const { release, known } = releaseFixture();
+  const state = stateWith();
+  const dir = profileWith({ "config.json": "{}", "release-tag": "v0.1.0\n" });
+  const fallback = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_STATE_DIR: state, TEDY_KNOWN_MARKETPLACES: known(release) });
+  assert.equal(fallback.status, 0, fallback.stdout);
+  assert.match(fallback.stdout, /^ok release-worktree: .*v0\.1\.0/m);
+  assert.ok(fallback.stdout.includes(`warn release-tag: read ${join(dir, "release-tag")}; move it to ${join(state, "release-tag")}, because the profile path is read for one more release only\n`), fallback.stdout);
+  const missing = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}" }), TEDY_STATE_DIR: state, TEDY_KNOWN_MARKETPLACES: known(release) });
+  assert.equal(missing.status, 1);
+  assert.ok(missing.stdout.includes(`fail release-worktree: ${join(state, "release-tag")} is missing; write the tag the release worktree sits on there\n`), missing.stdout);
 });
 
 test("path prints the file a skill should read", () => {

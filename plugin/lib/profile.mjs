@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
-import { STATE_DIR } from "./state-dir.mjs";
+import { STATE_DIR, stateDir } from "./state-dir.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
 const PERSONAL_GATES = ["noComments", "draftPrOnly", "ghWrites", "publishQuote"];
@@ -181,17 +181,22 @@ function releaseWorktree(dir, env) {
   if (!gitDir || gitDir === git(path, "rev-parse", "--path-format=absolute", "--git-common-dir")) return [true, `${path} is not a linked worktree`];
   if (git(path, "status", "--porcelain")) return [false, `${path} has uncommitted changes`];
   const tag = git(path, "describe", "--exact-match", "--tags");
-  const tagFile = join(dir, "release-tag");
-  const expected = existsSync(tagFile) ? readFileSync(tagFile, "utf8").trim() : null;
-  if (!expected) return [false, `${tagFile} is missing`];
-  return tag === expected ? [true, `${path} at ${tag}`] : [false, `${path} is at ${tag ?? "no tag"}, ${tagFile} says ${expected}`];
+  const stateFile = join(stateDir(env), "release-tag");
+  const legacyFile = join(dir, "release-tag");
+  const read = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim() : null);
+  const tagFile = read(stateFile) ? stateFile : read(legacyFile) ? legacyFile : null;
+  if (!tagFile) return [false, `${stateFile} is missing; write the tag the release worktree sits on there`];
+  const warning = tagFile === legacyFile ? `warn release-tag: read ${legacyFile}; move it to ${stateFile}, because the profile path is read for one more release only` : null;
+  const expected = read(tagFile);
+  return tag === expected ? [true, `${path} at ${tag}`, warning] : [false, `${path} is at ${tag ?? "no tag"}, ${tagFile} says ${expected}`, warning];
 }
 
 function doctor(dir, env = process.env) {
   const lines = [];
   let status = 0;
-  const check = (name, [ok, detail]) => {
+  const check = (name, [ok, detail, warning]) => {
     lines.push(`${ok ? "ok" : "fail"} ${name}: ${detail}`);
+    if (warning) lines.push(warning);
     if (!ok) status = 1;
   };
   const relativeDir = env.TEDY_PROFILE_DIR && !isAbsolute(env.TEDY_PROFILE_DIR);
