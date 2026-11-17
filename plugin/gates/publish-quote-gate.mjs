@@ -66,15 +66,38 @@ export function shownSince(entries, sinceMs) {
   );
 }
 
-export function unshown(found, entries, mtime) {
+const excerpt = (text, from) => [...text.slice(from)].slice(0, 60).join("");
+
+function divergence(body, shown) {
+  let low = 0;
+  let high = body.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (shown.includes(body.slice(0, mid))) low = mid;
+    else high = mid - 1;
+  }
+  return { expected: excerpt(body, low), chat: low ? excerpt(shown, shown.indexOf(body.slice(0, low)) + low) : null };
+}
+
+function missingBodies(found, entries, mtime) {
   return found.flatMap(({ file, bodies }) => {
     const shown = shownSince(entries, file ? mtime(file) : 0);
-    return bodies.filter((body) => normalise(body.text) && !shown.includes(normalise(body.text))).map((body) => `${body.label}${file ? ` of ${file}` : ""}`);
+    return bodies.flatMap((body) => {
+      const text = normalise(body.text);
+      return text && !shown.includes(text) ? [{ label: `${body.label}${file ? ` of ${file}` : ""}`, ...divergence(text, shown) }] : [];
+    });
   });
 }
 
-export const reasonFor = (missing) =>
-  `tedy gate (publishQuote): refused, nothing was written. The user has not seen the exact text being published under their name since its last change; missing from the chat: ${missing.join(", ")}. Only a text block of the reply counts as shown; thinking, AskUserQuestion and every tool's input do not. Show in the reply where it goes and the whole body verbatim, with the lint's warning: lines, then run the command; its permission prompt is the approval.`;
+export const unshown = (found, entries, mtime) => missingBodies(found, entries, mtime).map((body) => body.label);
+
+const differs = ({ label, expected, chat }) =>
+  chat === null
+    ? `${label} starts ${JSON.stringify(expected)}, and no part of it is in the chat`
+    : `${label} goes on ${JSON.stringify(expected)} ${chat ? `where the chat has ${JSON.stringify(chat)}` : "where the chat ends"}`;
+
+export const reasonFor = (missing, details = []) =>
+  `tedy gate (publishQuote): refused, nothing was written. The user has not seen the exact text being published under their name since its last change; missing from the chat: ${missing.join(", ")}. Only a text block of the reply counts as shown; thinking, AskUserQuestion and every tool's input do not. Show in the reply where it goes and the whole body verbatim, with the lint's warning: lines, then run the command; its permission prompt is the approval.${details.length ? ` First difference: ${details.map(differs).join("; ")}.` : ""}`;
 
 function transcriptSince(path, sinceMs) {
   let size = 0;
@@ -111,6 +134,6 @@ export function check(input) {
   if (!transcript) return { ask: true, reason: "tedy gate: cannot read this session's transcript to confirm the user saw the exact draft; allow only if they did." };
   const mtime = (file) => statSync(file).mtimeMs;
   const since = Math.min(...found.map(({ file }) => (file ? mtime(file) : 0)));
-  const missing = unshown(found, transcriptSince(transcript, since), mtime);
-  return missing.length ? { ask: false, reason: reasonFor(missing) } : null;
+  const missing = missingBodies(found, transcriptSince(transcript, since), mtime);
+  return missing.length ? { ask: false, reason: reasonFor(missing.map((body) => body.label), missing) } : null;
 }

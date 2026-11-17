@@ -179,6 +179,34 @@ test("a subagent's publish is checked against the main session's transcript, so 
   assert.match(unknown.reason, /cannot read this session's transcript/);
 });
 
+test("a refusal names where each missing body first differs from the chat, quoting only the body and the chat", () => {
+  const root = tempDir("tedy-quote-diverge-");
+  const transcript = join(root, "s.jsonl");
+  const said = (text) => writeFileSync(transcript, `${JSON.stringify({ type: "assistant", timestamp: new Date(Date.now() + 1_000).toISOString(), message: { content: [{ type: "text", text }] } })}\n`);
+  const reply = (body) => check({ tool_name: "Bash", tool_input: { command: `node /k/github-write.mjs reply 1 2 --body "${body}"` }, cwd: "/w", transcript_path: transcript });
+  const first60 = (text) => [...text].slice(0, 60).join("");
+  said(`Reply:\n> c check lại chỗ kia giúp e nha, ${"y".repeat(100)}`);
+  const diverged = reply(`c check lại chỗ này giúp e nha, ${"x".repeat(100)}`);
+  assert.equal(diverged.ask, false);
+  assert.ok(diverged.reason.startsWith(reasonFor(["reply body"])), diverged.reason);
+  assert.ok(diverged.reason.endsWith(` First difference: reply body goes on ${JSON.stringify(first60(`này giúp e nha, ${"x".repeat(100)}`))} where the chat has ${JSON.stringify(first60(`kia giúp e nha, ${"y".repeat(100)}`))}.`), diverged.reason);
+  assert.ok(!diverged.reason.includes("x".repeat(45)) && !diverged.reason.includes("y".repeat(45)), diverged.reason);
+  said("Reply thread 5?");
+  const none = reply("quét lại giúp e");
+  assert.ok(none.reason.endsWith(' First difference: reply body starts "quét lại giúp e", and no part of it is in the chat.'), none.reason);
+  assert.ok(!none.reason.includes("Reply thread"), none.reason);
+  said("Reply: c check lại chỗ");
+  assert.ok(reply("c check lại chỗ này").reason.endsWith(' First difference: reply body goes on " này" where the chat ends.'));
+
+  const file = join(root, "review-735-line-comments.md");
+  writeFileSync(file, draft);
+  said("> c check lại chỗ này giúp e nha\n\n> đoạn này thiếu case trống");
+  const post = check({ tool_name: "Bash", tool_input: { command: `node /k/github-write.mjs post ${file}` }, cwd: "/w", transcript_path: transcript });
+  assert.ok(post.reason.endsWith(` First difference: comment 2 of ${file} goes on "rỗng" where the chat has "trống".`), post.reason);
+  assert.ok(!post.reason.includes("abc1234") && !post.reason.includes("PR #735"), post.reason);
+  assert.equal(reasonFor(["reply body"]).includes("First difference"), false);
+});
+
 test("an OpenProject comment already on the work package is refused as a duplicate", () => {
   const activities = [{ id: 1, comment: { raw: "" } }, { id: 7, comment: { raw: "Đã fix ở PR #744\n" } }];
   assert.equal(sameComment(activities, "Đã fix ở PR #744")?.id, 7);
