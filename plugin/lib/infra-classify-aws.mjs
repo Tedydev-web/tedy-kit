@@ -1,3 +1,6 @@
+import { join, resolve } from "node:path";
+import { stateDir } from "./state-dir.mjs";
+
 const VALUE_GLOBALS = new Set(["--profile", "--region", "--endpoint-url", "--output", "--query", "--color", "--ca-bundle", "--cli-read-timeout", "--cli-connect-timeout", "--cli-binary-format"]);
 
 const SERVICES = new Set(
@@ -23,6 +26,44 @@ const SECRET_READ_PREFIX = /^(?:get-|batch-get-)/;
 const DESTROY_PREFIX = /^(?:delete-|terminate-|remove-|purge-|deregister-)/;
 const WRITE_PREFIX = /^(?:create-|put-|update-|start-|stop-|tag-|untag-|modify-|attach-|detach-|associate-|disassociate-|register-|enable-|disable-|set-|run-|reboot-|restore-|copy-|import-|export-|send-|publish-|add-|authorize-|revoke-|replace-|reset-|upload-|change-|accept-|reject-|cancel-|request-|rotate-|execute-|invoke-|apply-|allocate-|release-|assign-|unassign-|increase-|decrease-|deploy$|test-)/;
 const S3_FLAGS = new Set(["--recursive", "--dryrun", "--quiet", "--no-progress", "--only-show-errors", "--delete", "--exact-timestamps", "--size-only", "--follow-symlinks", "--no-follow-symlinks", "--force", "--no-guess-mime-type", "--ignore-glacier-warnings", "--force-glacier-transfer", "--no-paginate", "--debug", "--no-verify-ssl", "--no-sign-request"]);
+
+const SECRET_FLAGS = ["--secret-string", "--secret-binary"];
+const DB_PASSWORD = ["--master-user-password"];
+const SECRET_VALUE_FLAGS = new Map([
+  ["ssm put-parameter", ["--value"]],
+  ["secretsmanager put-secret-value", SECRET_FLAGS],
+  ["secretsmanager create-secret", SECRET_FLAGS],
+  ["secretsmanager update-secret", SECRET_FLAGS],
+  ["kms encrypt", ["--plaintext"]],
+  ["rds create-db-instance", DB_PASSWORD],
+  ["rds modify-db-instance", DB_PASSWORD],
+  ["rds create-db-cluster", DB_PASSWORD],
+  ["rds modify-db-cluster", DB_PASSWORD],
+  ["lambda create-function", ["--environment"]],
+  ["lambda update-function-configuration", ["--environment"]],
+  ["ecs register-task-definition", ["--container-definitions"]],
+]);
+const INPUT_FLAGS = ["--cli-input-json", "--cli-input-yaml"];
+export const RUNNER_SECRET_DIR = "infra-secrets";
+
+const flagValues = (words, flag) => words.flatMap((word, index) => (word === flag ? [words[index + 1] ?? ""] : word.startsWith(`${flag}=`) ? [word.slice(flag.length + 1)] : []));
+
+export function literalSecret(form, words, state = stateDir()) {
+  const flags = SECRET_VALUE_FLAGS.get(form);
+  if (!flags) return null;
+  const runnerDir = join(resolve(state), RUNNER_SECRET_DIR);
+  for (const flag of [...flags, ...INPUT_FLAGS]) {
+    for (const value of flagValues(words, flag)) {
+      if (value.startsWith("pass:") && !INPUT_FLAGS.includes(flag)) continue;
+      const file = value.match(/^fileb?:\/\/(.*)$/)?.[1];
+      if (file === "/dev/stdin" || file === "-") return `aws ${form} ${flag} ${value} cannot reach the CLI from the runner, whose child stdin is a socket the CLI cannot open as a paramfile; name the mapped pass entry as ${flag} pass:<entry>, and the runner writes it to a temp file of its own`;
+      if (file !== undefined && resolve(file).startsWith(`${runnerDir}/`)) continue;
+      const shown = file === undefined ? "a literal value" : `${value.slice(0, value.indexOf("://") + 3)}<a file the runner did not make>`;
+      return `aws ${form} ${flag} with ${shown} puts a secret in the command line or in a file the agent can write; name the mapped pass entry as ${flag} pass:<entry> instead`;
+    }
+  }
+  return null;
+}
 
 export function awsWords(args) {
   const words = [];
@@ -80,6 +121,8 @@ export function classifyAws(args, operations = {}) {
   const extra = Object.hasOwn(operations, form) ? operations[form] : null;
   if (extra?.refused || MINTS.has(form) || service === "login" || service === "logout") return verdict("P", `aws ${form} mints or prints credentials, runs code or changes local AWS config`, { refused: true });
   if (form === "configure get" && words.some((word) => /secret|session_token/i.test(word))) return verdict("P", "aws configure get prints a credential", { refused: true });
+  const literal = literalSecret(form, words);
+  if (literal) return verdict("P", literal, { refused: true, secretInArgv: true });
   if (!SERVICES.has(service) && !Object.keys(operations).some((known) => known.startsWith(`${service} `))) return verdict("P", `aws ${service} is not a service the gate knows, so it may be a CLI alias`);
   if (words.includes("--cli-input-json") || words.includes("--cli-input-yaml") || words.some((word) => /^--cli-input-(json|yaml)=/.test(word))) return verdict("P", `aws ${form} takes its parameters from --cli-input-*, which hides them`);
   if (op === undefined) return verdict(service === "configure" ? "R0" : "P", service === "configure" ? "aws configure prompts" : `aws ${service} with no operation`);

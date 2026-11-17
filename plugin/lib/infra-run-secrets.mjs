@@ -87,9 +87,17 @@ export function secretFor(context, argv) {
   const syncs = Object.entries(packSyncs());
   const packMatch = (sync) => syncs.some(([prefix, matches]) => sync.startsWith(`${prefix}:`) && matches(argv, sync.slice(prefix.length + 1)));
   const match = context.secrets.find((secret) => typeof secret.sync === "string" && ((parameter !== undefined && secret.sync === `ssm:${parameter}`) || packMatch(secret.sync)));
-  if (!match) return null;
+  if (!match) return parameter === undefined ? null : { refusal: `${context.spec} maps no pass entry to ssm:${parameter}` };
   if (!String(match.source).startsWith("pass:")) return { refusal: `secret source ${match.source} is not a pass: entry` };
   if (!context.passRoot) return { refusal: "infra.json names no pass.root, so the runner cannot read the secret" };
-  if (parameter !== undefined && valueOf(args, "--value") !== "file:///dev/stdin") return { refusal: "pass the value as --value file:///dev/stdin; the runner writes the pass entry to the command's stdin, never to its arguments" };
-  return { entry: match.source.slice("pass:".length).replace(/\.gpg$/, ""), sync: match.sync };
+  const entry = passEntry(match.source);
+  if (parameter === undefined) return { entry, sync: match.sync };
+  const named = valueOf(args, "--value");
+  if (!named?.startsWith("pass:")) return { refusal: `name the mapped pass entry as --value ${match.source.replace(/\.gpg$/, "")}; the runner writes it to a temp file of its own and passes that file to aws` };
+  if (passEntry(named) !== entry) return { refusal: `--value ${named} is not the pass entry ${context.spec} maps to ${match.sync} (${match.source})` };
+  return { entry, sync: match.sync, flag: "--value" };
 }
+
+const passEntry = (source) => String(source).slice("pass:".length).replace(/\.gpg$/, "");
+
+export const withFlag = (argv, flag, value) => argv.map((word, index) => (argv[index - 1] === flag ? value : word.startsWith(`${flag}=`) ? `${flag}=${value}` : word));

@@ -2,6 +2,8 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluate } from "../gates/infra-gate.mjs";
+import { join } from "node:path";
+import { stateDir } from "../lib/state-dir.mjs";
 import { infraInventory } from "./infra-fixtures-for-tests.mjs";
 
 const inventory = infraInventory();
@@ -45,11 +47,25 @@ const ROWS = {
     ["aws ec2 start-instances --instance-ids i-1 --profile nobody", "P"],
     ["aws iam attach-role-policy --role-name r --policy-arn a --profile dev_aws", "P"],
     ["aws route53 change-resource-record-sets --hosted-zone-id z --change-batch file://c.json --profile dev_aws", "P"],
-    ["aws ssm put-parameter --name /shop/db --type SecureString --value file:///dev/stdin --profile dev_aws", "P"],
+    ["aws ssm put-parameter --name /shop/db --type SecureString --value pass:projects/shop/db --profile dev_aws", "P"],
+    ["aws ssm put-parameter --name /shop/db --type SecureString --value file:///dev/stdin --profile dev_aws", REFUSED],
+    ["aws ssm put-parameter --name /shop/db --value hunter2-literal", REFUSED],
+    ["aws ssm put-parameter --name /shop/db --value=hunter2-literal", REFUSED],
+    ["aws ssm put-parameter --name /shop/db --value file://./db.env", REFUSED],
+    ["aws ssm put-parameter --name /shop/db --value file:///home/someone/outside-the-repo/db.env", REFUSED],
+    ["aws ssm put-parameter --name /shop/db --value file:///tmp/../tmp/db.env", REFUSED],
+    ["aws secretsmanager put-secret-value --secret-id shop/db --secret-string '{\"pw\":\"x\"}'", REFUSED],
+    ["aws secretsmanager create-secret --name shop/db --secret-binary fileb://blob.bin", REFUSED],
+    ["aws secretsmanager update-secret --secret-id shop/db --cli-input-json '{\"SecretString\":\"x\"}'", REFUSED],
+    ["aws kms encrypt --key-id k --plaintext hunter2", REFUSED],
+    ["aws rds modify-db-instance --db-instance-identifier db --master-user-password hunter2", REFUSED],
+    ["aws lambda update-function-configuration --function-name api --environment Variables={DB_PW=hunter2}", REFUSED],
+    ["aws ecs register-task-definition --family api --container-definitions file://defs.json", REFUSED],
     ["aws ec2 frobnicate-things --profile dev_aws", "P"],
     ["aws myalias", "P"],
     ["aws whoami list-things", "P"],
-    ["aws ssm put-parameter --cli-input-json file://p.json --profile dev_aws", "P"],
+    ["aws ssm put-parameter --cli-input-json file://p.json --profile dev_aws", REFUSED],
+    ["aws ec2 run-instances --cli-input-json file://p.json --profile dev_aws", "P"],
     ["aws ec2 terminate-instances --instance-ids i-1 --profile dev_aws", "D"],
     ["aws s3 rm s3://b/k --profile dev_aws", "D"],
     ["aws s3 rb s3://b", "D"],
@@ -252,4 +268,15 @@ test("every refusal outside R0 names the runner form or says it is refused every
       if ((expected === "P" || expected === "D") && !NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs preview <map>\/<environment> -- .*--preview <hash>/, command);
     }
   }
+});
+
+test("a secret value flag accepts only a pass: entry or a file the runner made, and the refusal never repeats the value", () => {
+  const runnerFile = join(stateDir(), "infra-secrets", "run-abc", "value");
+  assert.equal(classOf(evaluate(`aws ssm put-parameter --name /shop/db --value file://${runnerFile}`, "/", inventory)), "P");
+  assert.equal(classOf(evaluate(`aws ssm put-parameter --name /shop/db --value file://${join(stateDir(), "infra-secrets-other", "value")}`, "/", inventory)), REFUSED);
+  assert.equal(classOf(evaluate(`aws ssm put-parameter --name /shop/db --value file://${join(stateDir(), "infra-secrets", "..", "value")}`, "/", inventory)), REFUSED);
+  const literal = evaluate("aws ssm put-parameter --name /shop/db --value hunter2-literal-xyz", "/", inventory);
+  assert.doesNotMatch(literal.reason, /hunter2-literal-xyz/);
+  assert.match(literal.reason, /name the mapped pass entry as --value pass:<entry>/);
+  assert.match(evaluate("aws ssm put-parameter --name /shop/db --value file:///dev/stdin", "/", inventory).reason, /child stdin is a socket/);
 });

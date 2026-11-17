@@ -322,26 +322,38 @@ test("a compose deploy runs on the environment's host only when an image carries
   for (const call of calls) assert.deepEqual(call.env, { DOCKER_HOST: "ssh://dev-box" });
 });
 
-test("a secret write reads pass itself, hands the value over stdin only and redacts every form of it", () => {
+test("an SSM sync reads the mapped pass entry itself, hands it to aws only as a 0600 file the runner made and deletes, and redacts every form of it", () => {
   const ws = workspace();
-  const put = ["--", "aws", "ssm", "put-parameter", "--name", "/amplify-app/shop/prod/dotenv", "--type", "SecureString", "--value", "file:///dev/stdin", "--overwrite"];
-  assert.match(ws.run(["preview", "shop/prod", "--", "aws", "ssm", "put-parameter", "--name", "/amplify-app/shop/prod/dotenv", "--value", "inline"]).stderr, /pass the value as --value file:\/\/\/dev\/stdin/);
-  const preview = ws.run(["preview", "shop/prod", ...put]);
+  const entry = "pass:projects/amplify-app/shop/prod/dotenv.pass";
+  const put = (value, ...extra) => ["--", "aws", "ssm", "put-parameter", "--name", "/amplify-app/shop/prod/dotenv", "--type", "SecureString", "--value", value, "--overwrite", ...extra];
+  assert.match(ws.run(["preview", "shop/prod", ...put("file:///dev/stdin")]).stderr, /refused: .*child stdin is a socket/);
+  assert.match(ws.run(["preview", "shop/prod", ...put("inline-literal-value")]).stderr, /refused: .*name the mapped pass entry as --value pass:<entry>/);
+  assert.match(ws.run(["preview", "shop/prod", ...put("pass:projects/other/entry")]).stderr, /refused: --value pass:projects\/other\/entry is not the pass entry shop\/prod maps to ssm:\/amplify-app\/shop\/prod\/dotenv/);
+  assert.match(ws.run(["preview", "shop/prod", "--", "aws", "ssm", "put-parameter", "--name", "/amplify-app/shop/other", "--value", entry]).stderr, /refused: shop\/prod maps no pass entry to ssm:\/amplify-app\/shop\/other/);
+  const preview = ws.run(["preview", "shop/prod", ...put(entry)]);
   assert.equal(preview.status, 0, preview.stderr);
-  const ran = ws.run(["run", "shop/prod", "--preview", ws.previewOf(preview), ...put]);
+  const ran = ws.run(["run", "shop/prod", "--preview", ws.previewOf(preview), ...put(entry)]);
   assert.equal(ran.status, 0, ran.stderr);
   const calls = ws.calls();
   const passCall = calls.find((call) => call.bin === "pass");
   assert.deepEqual(passCall.args, ["show", "projects/amplify-app/shop/prod/dotenv.pass"]);
   assert.equal(passCall.env.PASSWORD_STORE_DIR, join(ws.root, "store"));
   const write = calls.find((call) => call.args[1] === "put-parameter");
-  assert.equal(write.stdin, SECRET);
-  assert.ok(!write.args.join(" ").includes("fake-s3cr3t"));
+  const fileArg = write.args[write.args.indexOf("--value") + 1];
+  assert.match(fileArg, new RegExp(`^file://${join(ws.state, "infra-secrets")}/run-[^/]+/value$`));
+  assert.equal(write.stdin, "");
+  assert.deepEqual(calls.find((call) => call.bin === "aws-paramfile"), { bin: "aws-paramfile", mode: "600", sameAsSecret: true });
+  assert.deepEqual(readdirSync(join(ws.state, "infra-secrets")), []);
   const forms = [SECRET, "fake-s3cr3t-value", "fake-token-789", Buffer.from(SECRET).toString("base64"), encodeURIComponent(SECRET)];
-  const seen = [ran.stdout, ran.stderr, preview.stdout, readFileSync(join(ws.state, "infra-audit.jsonl"), "utf8")].join("\n");
+  const seen = [ran.stdout, ran.stderr, preview.stdout, ws.leftovers()].join("\n");
   for (const form of forms) assert.ok(!seen.includes(form), form);
   assert.match(ran.stdout, /\{"Version":3\}/);
+  assert.match(readFileSync(join(ws.state, "infra-audit.jsonl"), "utf8"), /--value pass:projects\/amplify-app\/shop\/prod\/dotenv\.pass/);
+  const failed = ws.run(["run", "shop/prod", "--preview", ws.previewOf(preview), ...put(entry)], { FAKE_PUT_EXIT: "1" });
+  assert.equal(failed.status, 1);
+  assert.deepEqual(readdirSync(join(ws.state, "infra-secrets")), []);
 });
+
 
 test("the kill switch refuses every verb, from a state file or the environment", () => {
   const ws = workspace();

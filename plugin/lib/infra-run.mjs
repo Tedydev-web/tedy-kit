@@ -1,14 +1,14 @@
 import { execFile } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { packOwning } from "./deployers.mjs";
-import { awsWords } from "./infra-classify-aws.mjs";
+import { awsWords, RUNNER_SECRET_DIR } from "./infra-classify-aws.mjs";
 import { classifyArgv, loadInventory, MEANING } from "./infra-classify.mjs";
 import { childEnv, conflict, resolveEnvironment } from "./infra-run-env.mjs";
 import { pinCheck, preflight, previewHash, readRecord, shownArgv, writeRecord } from "./infra-run-preview.mjs";
-import { projectSecrets, redactor, SECRET_VALUE_READS, secretFor } from "./infra-run-secrets.mjs";
+import { projectSecrets, redactor, SECRET_VALUE_READS, secretFor, withFlag } from "./infra-run-secrets.mjs";
 import { profileDir } from "./profile.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { KILL_FILE, stateDir } from "./state-dir.mjs";
@@ -148,9 +148,23 @@ export async function main(args, { env = process.env, write = (text) => process.
       scrub = redactor([input], kept);
     }
     if (!audit({ decision: "start", tier: context.tier, class: cls, preview: parsed.preview, sha, ...(secret && { secret: secret.entry }) })) return refuse("the audit line could not be written");
-    const [program, ...rest] = preview?.execArgv ?? argv;
-    const owner = packOwning(argv);
-    const result = owner?.execute ? await owner.execute({ argv, context, input }) : await execute(program, rest, { env: vars, input });
+    let execArgv = preview?.execArgv ?? argv;
+    let secretDir = null;
+    let result;
+    try {
+      if (secret?.flag) {
+        mkdirSync(join(state, RUNNER_SECRET_DIR), { recursive: true, mode: 0o700 });
+        secretDir = mkdtempSync(join(state, RUNNER_SECRET_DIR, "run-"));
+        writeFileSync(join(secretDir, "value"), input, { mode: 0o600 });
+        execArgv = withFlag(execArgv, secret.flag, `file://${join(secretDir, "value")}`);
+        input = undefined;
+      }
+      const [program, ...rest] = execArgv;
+      const owner = packOwning(argv);
+      result = owner?.execute ? await owner.execute({ argv, context, input }) : await execute(program, rest, { env: vars, input });
+    } finally {
+      if (secretDir) rmSync(secretDir, { recursive: true, force: true });
+    }
     if (preview?.plan) rmSync(preview.plan, { force: true });
     const aws = argv[0] === "aws" ? awsWords(argv.slice(1)) : null;
     const body = aws && SECRET_VALUE_READS.has(`${aws.service} ${aws.op}`) ? projectSecrets(result.stdout) : result.stdout;

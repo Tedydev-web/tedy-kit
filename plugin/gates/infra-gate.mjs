@@ -27,7 +27,7 @@ const targetText = (finding) => (finding.target?.name ? `${finding.target.kind} 
 
 export function reasonFor(finding) {
   if (finding.cls === "X") return UNREADABLE_REASON;
-  const shown = `\`${finding.segment.slice(0, 160)}\``;
+  const shown = finding.secretInArgv ? `\`${finding.argv[0]} …\` (its secret value is not repeated here)` : `\`${finding.segment.slice(0, 160)}\``;
   if (finding.refused) return `tedy infra gate: ${shown} is refused in every form, the runner included: ${finding.why}. Tell the user what you need and let them run it.`;
   const blocked = NO_RUNNER[finding.argv[0]];
   if (blocked) return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}; ${targetText(finding)}), and infra-run.mjs has no path for ${finding.argv[0]}: ${blocked}. Tell the user what you need and let them run it; do not route around this gate.`;
@@ -134,7 +134,7 @@ export function run() {
       const command = item.tool_input?.command ?? "";
       const verdict = evaluate(command, item.cwd ?? process.cwd(), inventory, { fromContext, input });
       if (!verdict) continue;
-      logGate({ hook: "infra-gate", decision: verdict.allow ? "allow" : verdict.ask ? "ask" : "deny", class: verdict.cls, tool, command: command.slice(0, 200), cwd: item.cwd, ...(inventory.error && { inventory: inventory.error }), ...(verdict.reason && { reason: verdict.reason }) });
+      logGate({ hook: "infra-gate", decision: verdict.allow ? "allow" : verdict.ask ? "ask" : "deny", class: verdict.cls, tool, command: verdict.findings?.some((finding) => finding.secretInArgv) ? "(withheld: the command holds a secret value)" : command.slice(0, 200), cwd: item.cwd, ...(inventory.error && { inventory: inventory.error }), ...(verdict.reason && { reason: verdict.reason }) });
       verdicts.push(verdict);
     }
     const result = strictest(verdicts.filter((verdict) => !verdict.allow));

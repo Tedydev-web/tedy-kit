@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 const bin = basename(process.argv[1]);
@@ -22,7 +22,21 @@ if (bin === "aws") {
   if (has("sts", "get-caller-identity")) out(JSON.stringify({ Account: env.FAKE_ACCOUNT ?? ACCOUNTS[env.AWS_PROFILE] ?? "000000000000" }));
   else if (has("secretsmanager", "get-secret-value")) out(JSON.stringify({ Name: "shop/db", SecretString: "DB_URL=postgres://u:FAKEPASS-123@h/db\nAPI_KEY=fake-api-key-456" }));
   else if (has("amplify", "list-jobs")) out(JSON.stringify({ jobSummaries: [{ status: "FAILED", commitId: "1".repeat(40) }, { status: "SUCCEED", commitId: env.FAKE_LIVE }] }));
-  else if (has("ssm", "put-parameter")) out(`${stdin}\n${Buffer.from(stdin).toString("base64")}\n${encodeURIComponent(stdin)}\n{"Version":3}\n`);
+  else if (has("ssm", "put-parameter")) {
+    const source = value("--value");
+    let loaded = source;
+    if (source?.startsWith("file://")) {
+      try {
+        loaded = readFileSync(source.slice("file://".length), "utf8");
+      } catch (error) {
+        process.stderr.write(`aws: [ERROR]: Unable to load paramfile ${source}: ${error.code}\n`);
+        process.exit(252);
+      }
+      appendFileSync(env.FAKE_LOG, `${JSON.stringify({ bin: "aws-paramfile", mode: (statSync(source.slice("file://".length)).mode & 0o777).toString(8), sameAsSecret: loaded === env.FAKE_SECRET })}\n`);
+    }
+    out(`${loaded}\n${Buffer.from(loaded).toString("base64")}\n${encodeURIComponent(loaded)}\n{"Version":3}\n`);
+    if (env.FAKE_PUT_EXIT) process.exit(Number(env.FAKE_PUT_EXIT));
+  }
   else if (has("ec2", "start-instances")) out("started\n");
   else out("ok\n");
 } else if (bin === "terraform") {
