@@ -55,7 +55,16 @@ test("lens yield counts per lens how many findings reached the posted draft, how
     bugs: { runs: 1, confirmed: 1, plausible: 1, reached: 1, unique: 0, replies: {} },
     spec: { runs: 1, confirmed: 2, plausible: 0, reached: 2, unique: 1, replies: { fixed: 1 } },
     standards: { runs: 1, confirmed: 1, plausible: 0, reached: 0, unique: 0, replies: {} },
+    infra: { runs: 0, confirmed: 0, plausible: 0, reached: 0, unique: 0, replies: {} },
   });
+});
+
+test("the devops infra lens is read and counted like the other lenses", () => {
+  const { projects, drafts, replies } = world();
+  const subagents = join(projects, "-repo", "session-1", "subagents");
+  transcript(subagents, "7", { prompt: "Lens: infra. Repo: /r. PR #701, head SHA abc1234f9999, base SHA 0000000. Plugin root: /p.", output: `${finding(1, "CONFIRMED", "deploy/Jenkinsfile:7")}Status: DONE` });
+  assert.ok(reviewerRuns(projects).some((run) => run.lens === "infra" && run.pr === 701 && run.findings.length === 1));
+  assert.deepEqual(lensYield({ projects, drafts: [drafts], replies }).lenses.infra, { runs: 1, confirmed: 1, plausible: 0, reached: 0, unique: 0, replies: {} });
 });
 
 test("the report command prints one line per lens and reads nothing from GitHub", () => {

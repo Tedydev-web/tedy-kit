@@ -47,6 +47,9 @@ test("operate runs every infra command through infra-run.mjs as a plain Bash com
   assert.match(text, /its permission prompt is the one approval/);
   for (const command of ["status", "triage", "drift", "go-no-go", "plan promote", "backup-check", "promote", "secret set"]) assert.match(text, new RegExp(`^\\| \`${command}\\b`, "m"), command);
   assert.match(text, /names only/);
+  const status = text.split("\n").find((line) => line.startsWith("| `status ")) ?? "";
+  assert.match(status, /`jenkins-promote`.*jenkins last-build <job>/);
+  assert.match(status, /`amplify-pointer`.*aws amplify list-jobs --app-id <app> --branch-name <branch>.*`SUCCEED`.*commitId/);
   assert.doesNotMatch(text, /--profile /);
 });
 
