@@ -197,7 +197,7 @@ async function doctor(cwd) {
   if (gaps.optional.length) results.push({ check: "optional fields", status: "warn", detail: `unset: ${gaps.optional.join(", ")}` });
   const obsolete = obsoleteCheck(map);
   if (obsolete) results.push(obsolete);
-  const deploy = map.deploy ? deployDoctor(resolved, { maps: loadMaps(), profile: dirname(PROJECTS_DIR), state: STATE_DIR }) : { results: [], gaps: [] };
+  const deploy = map.deploy ? deployDoctor(resolved, { maps: loadMaps(), profile: dirname(PROJECTS_DIR), state: STATE_DIR }) : { results: [], gaps: [{ role: "devops", ready: "gaps", detail: "no deploy block, so infra-run.mjs has no <map>/<env> to read, preview or run against and devops works from the repositories' files only; add a deploy block to the map and the hosts, accounts and CI servers it names to the profile's infra.json (project-map.mjs explain lists the deploy keys, project-map.mjs schema infra the infra.json ones)" }] };
   results.push(...deploy.results);
   try {
     execFileSync("gh", ["auth", "status"], { stdio: "ignore" });

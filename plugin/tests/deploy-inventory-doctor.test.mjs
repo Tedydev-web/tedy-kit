@@ -50,6 +50,7 @@ test("map doctor reads the deploy block with infra.json and reports no devops ga
   const out = cli(MAP_CLI, ["doctor", ws.root], ws);
   assert.equal(out.status, 0, out.stdout);
   assert.deepEqual(lines(out, "gap devops"), [], out.stdout);
+  assert.match(out.stdout, /^READY$/m, out.stdout);
   assert.match(out.stdout, /^ok deploy: 3 environments, 2 targets, 2 secret pairs; infra\.json resolves every reference$/m);
 });
 

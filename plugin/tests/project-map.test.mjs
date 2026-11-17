@@ -118,7 +118,8 @@ test("doctor names the sessions and jobs keys an older kit used as ignored in on
   };
   const legacy = doctor({ sessions: [{ name: "PM - Shop", role: "pm" }], jobs: true });
   assert.equal(legacy.status, 0, legacy.stdout);
-  assert.match(legacy.stdout, /^READY$/m);
+  assert.match(legacy.stdout, /^READY with gaps$/m);
+  assert.deepEqual(legacy.stdout.split("\n").filter((line) => line.startsWith("gap ")).map((line) => line.split(":")[0]), ["gap devops"]);
   assert.deepEqual(legacy.stdout.split("\n").filter((line) => /sessions|jobs/.test(line)), ["warn obsolete fields: sessions, jobs are ignored: each role skill runs inline in the session the user types into; remove them with /tedy:setup update"]);
   assert.match(doctor({ jobs: false }).stdout, /^warn obsolete fields: jobs is ignored: /m);
   const current = doctor({});

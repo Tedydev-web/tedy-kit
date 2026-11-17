@@ -68,7 +68,9 @@ test("doctor says READY with gaps and NOT_READY for status moves when the tracke
   assert.match(noFlow.stdout, /^READY with gaps$/m);
   assert.match(noFlow.stdout, /^gap status moves: NOT_READY: no tracker\.flow, so op-status and merged-sweep skip every work item/m);
   const clean = run("doctor", { tracker: false }, ws.root, ws);
-  assert.match(clean.stdout, /^READY$/m, clean.stdout);
+  assert.equal(clean.status, 0, clean.stdout);
+  assert.deepEqual(clean.stdout.split("\n").filter((line) => line.startsWith("gap ")), ["gap devops: READY with gaps: no deploy block, so infra-run.mjs has no <map>/<env> to read, preview or run against and devops works from the repositories' files only; add a deploy block to the map and the hosts, accounts and CI servers it names to the profile's infra.json (project-map.mjs explain lists the deploy keys, project-map.mjs schema infra the infra.json ones)"], clean.stdout);
+  assert.match(clean.stdout, /^READY with gaps$/m, clean.stdout);
   const broken = run("doctor", { tracker: false, repos: "fe" }, ws.root, ws);
   assert.equal(broken.status, 1);
   assert.match(broken.stdout, /^NOT_READY$/m);
