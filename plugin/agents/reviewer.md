@@ -44,7 +44,7 @@ Run `node <plugin>/scripts/project-map.mjs resolve` in the repository, then `nod
 ### <n>. CONFIRMED | PLAUSIBLE · <path>:<line>
 State: <one sentence: what the code does now, or what is missing>
 Precondition: <the input or state that makes it reachable, and how to show it is reached>
-Evidence: <path:line quote | PRD EPIC <nn> · <UC> <locator>: "<verbatim>" | Figma <node> "<label>" | <path>:<line>@<branch>>
+Evidence: <path:line quote | PRD EPIC <nn> · <id> <locator>: "<verbatim>" | Figma <node> "<label>" | <path>:<line>@<branch>>
 Unchecked link: <only for PLAUSIBLE>
 ```
 

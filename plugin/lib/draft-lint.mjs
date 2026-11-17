@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STATE_DIR } from "./hook-io.mjs";
-import { UC_ID } from "./prd-section.mjs";
 import { chatLanguage } from "./labels.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { nodeId } from "./source-pin-links.mjs";
@@ -16,7 +15,7 @@ export const MAX_BODY = 360;
 export const MAX_CHAT = 600;
 const HEADER = /^# PR #(\d+)(:| —) comment line by line \(head ([0-9a-f]{7,40})\)\s*$/m;
 const SECTION = /^## (\d+)\. `([^`]+):(\d+)`\s*$/gm;
-const PRD_HEADER = new RegExp(`^PRD EPIC \\d{2} · ${UC_ID.source} .+:$`);
+export const PRD_HEADER = /^PRD EPIC (\d{2}) · (\S+) .+:$/;
 export const SPEC_HEADER = /^SPEC (\S+\.md):(\d+):$/;
 const FOREIGN_SCRIPT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 const MENTION = /(?<![\w.@/+-])@[A-Za-z0-9][\w-]*/;
@@ -122,7 +121,7 @@ export function lintComment(body, lang) {
     const previous = offset === 0 ? first : rest[offset - 1];
     if (!line.trim()) return;
     if (line.startsWith("PRD ") || line.startsWith("SPEC ")) {
-      if (line.startsWith("PRD ") && !PRD_HEADER.test(line)) problems.push(`PRD header must read "PRD EPIC <nn> · <UC> <locator>:", got "${line}"`);
+      if (line.startsWith("PRD ") && !PRD_HEADER.test(line)) problems.push(`PRD header must read "PRD EPIC <nn> · <id> <locator>:", got "${line}"`);
       if (line.startsWith("SPEC ") && !SPEC_HEADER.test(line)) problems.push(`SPEC header must read "SPEC <path>:<line>:" with the path of a prd.files markdown file, got "${line}"`);
       if (!rest[offset + 1]?.startsWith("> ")) problems.push(`"${line}" must be followed by a "> " quote line`);
       return;

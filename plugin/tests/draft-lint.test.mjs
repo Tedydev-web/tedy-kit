@@ -73,6 +73,12 @@ test("non-Latin text inside backticks and PRD symbols are allowed", () => {
   assert.deepEqual(lintComment("PRD ghi khác ạ.\n\nPRD EPIC 08 · UC_MB_S01 BR5:\n> One Owner — always → never two · ok.", "vi"), []);
 });
 
+test("a PRD header takes any id token after the epic, so a PRD without UC ids can be cited", () => {
+  assert.deepEqual(lintComment("The total ignores refunds.\n\nPRD EPIC 03 · FR-12 rule 2:\n> Refunds lower the total.", "en"), []);
+  assert.ok(lintComment("The total ignores refunds.\n\nPRD EPIC 03 · FR-12:\n> Refunds lower the total.", "en").some((problem) => /PRD header must read "PRD EPIC <nn> · <id> <locator>:"/.test(problem)));
+  assert.ok(lintComment("The total ignores refunds.\n\nPRD EPIC 3 · FR-12 rule 2:\n> Refunds lower the total.", "en").some((problem) => /PRD header/.test(problem)));
+});
+
 test("lintDraft checks every location against the diff and points to the full path", () => {
   const text = draft([
     { path: "src/a.ts", line: 12, body: "Giá trị đang là 3 ạ." },

@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GITHUB_WRITE_DRY_RUN_VERBS, githubWriteDryRun, parseFlags } from "./cli-flags.mjs";
-import { lintComment, lintDraft, mapLanguage, parseDraft, readDiff, snapshotPath, SPEC_HEADER } from "./draft-lint.mjs";
-import { fetchTab, indexTab, prdFormat, quoteInText, UC_ID } from "./prd-section.mjs";
+import { lintComment, lintDraft, mapLanguage, parseDraft, PRD_HEADER, readDiff, snapshotPath, SPEC_HEADER } from "./draft-lint.mjs";
+import { fetchTab, indexTab, prdFormat, quoteInText } from "./prd-section.mjs";
 import { logGate, logRefusal, refusedLine } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
 import { prdFiles, resolveMap } from "./project-map.mjs";
@@ -49,8 +49,7 @@ export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo })
       else if (!quoteInText(quoted, spec[specPath])) refusals.push(`the quote under "${header}" is not verbatim in ${specPath}: "${quoted.slice(0, 80)}"`);
       continue;
     }
-    const epic = header.match(/^PRD EPIC (\d{2}) · /)?.[1];
-    const id = header.match(UC_ID)?.[0];
+    const [, epic, id] = header.match(PRD_HEADER) ?? [];
     const text = prd[epic] ?? prd["*"];
     if (!text) {
       refusals.push(`PRD EPIC ${epic} has no source in the project map; add it with /tedy:setup update`);

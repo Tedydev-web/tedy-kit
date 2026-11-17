@@ -47,3 +47,22 @@ test("every github-write write that has a target repository names it with --repo
   }
 });
 
+test("a PRD id from the map's prd.heading passes draft-lint, and post refuses it when the epic tab has no such use case", async () => {
+  const tab = "FR-12: Refunds\nRules\nRefunds lower the total.\n";
+  const document = { tabs: [{ tabProperties: { tabId: "t.1" }, documentTab: { body: { content: [{ paragraph: { elements: [{ startIndex: 1, textRun: { content: tab } }] } }] } } }] };
+  const map = { name: "w", prd: { doc: "D", tabs: { "03": { tab: "t.1" } }, heading: "^(FR-\\d+): (\\S.*)$", fields: ["Rules"] } };
+  for (const [id, posts] of [["FR-12", true], ["FR-99", false]]) {
+    const w = world({ pr: 701, gh: { diff: DIFF, reviewComments: [{ id: 41, path: "src/a.ts", body: "x", commit_id: "c".repeat(40) }], write: { id: 9, html_url: "https://x/9" } }, web: { tabs: { "t.1": tab }, document }, map });
+    const head = w.checkout.pr(701);
+    w.file("d.md", `# PR #701: comment line by line (head ${head.slice(0, 7)})\n\n## 1. \`src/a.ts:10\`\nThe total ignores refunds.\n\nPRD EPIC 03 · ${id} rule 1:\n> Refunds lower the total.\n`);
+    const lint = await w.run("draft-lint", ["pr-comment", "d.md", "--repo", "o/r"]);
+    assert.equal(lint.code, 0, lint.out);
+    const posted = await w.run("github-write", ["post", "d.md", "--repo", "o/r"]);
+    assert.equal(posted.code === 0, posts, posted.out);
+    if (!posts) {
+      assert.match(posted.out, /FR-99 is not a use case in PRD EPIC 03/);
+      assert.deepEqual(w.writes(), []);
+    }
+  }
+});
+

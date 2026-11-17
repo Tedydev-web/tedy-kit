@@ -26,6 +26,14 @@ test("a paraphrased quote, an unknown use case or a missing PRD tab is refused",
   assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 07 · UC_LG_01 step 1:", "x")), sources).refusals[0], /EPIC 07/);
 });
 
+test("the PRD header's id is checked against the use cases the map's prd.heading finds, not only UC ids", () => {
+  const format = { heading: /^(FR-\d+): (\S.*)$/, fields: ["Rules"] };
+  const fr = { prd: { "03": "FR-12: Refunds\nRules\nRefunds lower the total.\n" }, diff: "", inRepo: () => false, format };
+  const body = (id) => `The total ignores refunds.\n\nPRD EPIC 03 · ${id} rule 1:\n> Refunds lower the total.`;
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), fr), { refusals: [], unverified: [] });
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-99")), fr).refusals, ["FR-99 is not a use case in PRD EPIC 03"]);
+});
+
 test("quoted copy must come from the diff, the repository or the PRD unless the sentence links its Figma frame", () => {
   const frame = "https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Family-Wallet-UI?node-id=3846-8503&m=dev";
   assert.deepEqual(verifyComment(c("a.ts", 1, 'Câu lỗi lại ghi "propose" ạ.'), sources).refusals, []);
