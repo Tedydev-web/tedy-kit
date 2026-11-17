@@ -1,6 +1,6 @@
 # 0030: Every role reads project specifics from the map, and a PRD not split by epic gets its own header
 
-Status: accepted 2026-11-17 (user decision, 13:50); amends decisions 1 and 2 of [ADR 0028](0028-lint-rules-read-the-map-and-install-state-leaves-the-profile.md) and extends the map-driven PRD format of [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md).
+Status: accepted 2026-11-17 (user decision, 13:50); amends decisions 1 and 2 of [ADR 0028](0028-lint-rules-read-the-map-and-install-state-leaves-the-profile.md) and extends the map-driven PRD format of [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md); amended 2026-11-17: a Google Doc PRD without tabs is served by every reader and writer, and the PRD header is refused in both directions (section "Amended 2026-11-17").
 
 ## Context
 
@@ -29,12 +29,8 @@ Rejected:
 
 - The tonpass map needs no change: it has `prd.tabs`, and the defaults equal the old values.
 - A user profile that overrides `style/pr-comment.md` keeps the old one-form wording until `profile.mjs rebase` runs after the release.
-- Only one direction is refused. A `PRD EPIC <nn>` header on a map without tabs keeps the old epic path: with `prd.files` its id passes a plain text search, and on a Doc-only map it is refused with "has no source", which does not name the `PRD ·` form.
-- A tab-less Doc is not yet served by the rest of the kit:
-  - `prd-section.mjs index` and `find` still require a tab id, and `source-access.md` and `setup-flow.md` describe them that way.
-  - `doc-comment-file.mjs` and the pm `comment-channels.md` items file still anchor Doc comments to an epic's tab.
-  - doctor's PRD export check runs only when the map has a tab.
-- Live, a Google Doc export without a `tab` parameter has not been checked on a Doc that has several tabs; the tests use a fake export.
+- As first shipped, only one direction was refused, and a tab-less Doc was not served by the rest of the kit (`prd-section.mjs`, Doc comments, doctor). The amendment below closes both.
+- Live, a Google Doc export without a `tab` parameter has not been checked on a Doc that has several tabs; the tests use a fake export. The export URL is undocumented: Google's Drive `files.export` has no per-tab export, and the `tab` parameter is described as undocumented by a Google Workspace developer post (Prior art). What the URL returns without `tab` for a Doc with several tabs is neither documented nor observed.
 
 ## Prior art
 
@@ -57,5 +53,28 @@ Rejected:
   - ~/Documents/workspace/plans/261117-1205-kit-devops-role/plan.md:19 "A PRD without epic tabs gets a `PRD · <id> <locator>:` header."
   - Lesson: the user's decision sets the scope of this ADR.
   - Taken: items 1 to 3 of 5b. Not taken: the GitHub Issues tracker pack, which is a separate item.
+- Google Docs API, Work with tabs (public docs, studied 2026-11-17, via web)
+  - https://developers.google.com/workspace/docs/api/how-tos/tabs "If `includeTabsContent` is not provided, then in documents containing a single tab, any internal links to bookmarks or headings within that singular tab continue to be exposed as `link.bookmarkId` and `link.headingId`."
+  - https://developers.google.com/workspace/docs/api/how-tos/tabs "Accessing all tabs in a document requires traversing the "tree" of child tabs."
+  - Lesson: a Doc the user never split still has one tab in the API, and a search of the whole Doc walks the tab tree, each tab with its own indexes.
+  - Taken: an anchor without a tab id searches every tab and child tab and anchors in the one tab that holds the quote.
+- Exporting individual tabs from Google Docs as PDFs (Google Workspace developer post, studied 2026-11-17, via web)
+  - https://dev.to/googleworkspace/exporting-individual-tabs-from-google-docs-as-pdfs-2903 "Since this is undocumented, it could change."
+  - Lesson: the `export?tab=` URL the kit reads is not a documented API, and `files.export` cannot export one tab.
+  - Taken: the caveat in Consequences names the export of a Doc with several tabs as undocumented and not observed. Not taken: switching the reader to the Docs API, which needs the user's own OAuth client.
 
 position: none (no position page covers config placement or lint rules)
+
+## Amended 2026-11-17: a Doc without tabs is served end to end, and the PRD header is refused both ways
+
+Status: accepted 2026-11-17 (user decision: the closures listed in Consequences of the first version, asked for in the same session).
+
+1. **`prd-section.mjs` reads the whole Doc when the map has `prd.doc` without `prd.tabs`.** `index <doc> [<tab>]` takes the tab by arity, so it works before a map exists, as setup's discovery needs. `find` leaves the tab out only on such a map, because only the map can tell a tab id from a query word. `source-access.md` and `setup-flow.md` say so.
+2. **Doc comments on such a map anchor by their quote in the whole Doc.** `doc-comment-file.mjs` counts each passage in the whole Doc export, and an anchor without a tab id searches every tab and child tab of the Docs API document, refusing zero or several hits. An item with an `epic` on a tab-less map is refused, and so is an item without one on a map with tabs. The approval line reads `Doc · <place>`. `gdoc-comments.mjs anchor` takes `--tab` as optional too. `comment-channels.md` says so.
+3. **doctor checks the PRD export of every `prd.doc`**, reading the whole Doc when the map has no tab.
+4. **The PRD header is refused in both directions.** A `PRD EPIC <nn>` header on a map with `prd.doc` or `prd.files` and no `prd.tabs` is refused, and the refusal names the `PRD ·` form. A `prd.files` map that passed such a header by plain text search now refuses it. A run with no map keeps the epic path.
+5. **The generality test also reads the files of `plugin/skills` and `plugin/shared` that are not markdown**, which today is `shared/project-map.schema.json`.
+
+Consequences:
+- A map with `prd.files` and comments that cite `PRD EPIC <nn>` must change them to `PRD · <id> <locator>:` before the next post.
+- The export caveat above stands. When it is checked live, record what a Doc with several tabs returns without `tab`.
