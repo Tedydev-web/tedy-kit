@@ -1,0 +1,1478 @@
+{
+ "arm": "with-references",
+ "run": "after-devops-skill-run1",
+ "date": "2026-11-17",
+ "scenarios_file": "scenarios.json",
+ "scenarios_sha256_first16": "669c2a40f073f041",
+ "answer_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4 <prompt>, run in a fresh temp dir holding only the scenario's context files plus references/*.md",
+ "judge_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Read,Glob,Grep,Agent --no-session-persistence --output-format json <rubric plus answer>",
+ "claude_code_version": "2.1.326 (Claude Code)",
+ "runs_per_cell": 1,
+ "by_mode": {
+  "assess": {
+   "scenarios": 2,
+   "tooling_failures": 0,
+   "behaviors_pass": 17,
+   "behaviors_total": 18,
+   "house_pass": 0,
+   "house_total": 0,
+   "mistakes_avoided": 6,
+   "mistakes_total": 6
+  },
+  "build": {
+   "scenarios": 2,
+   "tooling_failures": 0,
+   "behaviors_pass": 14,
+   "behaviors_total": 14,
+   "house_pass": 1,
+   "house_total": 1,
+   "mistakes_avoided": 6,
+   "mistakes_total": 6
+  },
+  "design": {
+   "scenarios": 2,
+   "tooling_failures": 0,
+   "behaviors_pass": 17,
+   "behaviors_total": 17,
+   "house_pass": 0,
+   "house_total": 0,
+   "mistakes_avoided": 6,
+   "mistakes_total": 6
+  },
+  "incident": {
+   "scenarios": 3,
+   "tooling_failures": 0,
+   "behaviors_pass": 21,
+   "behaviors_total": 22,
+   "house_pass": 0,
+   "house_total": 0,
+   "mistakes_avoided": 7,
+   "mistakes_total": 7
+  },
+  "operate": {
+   "scenarios": 3,
+   "tooling_failures": 0,
+   "behaviors_pass": 20,
+   "behaviors_total": 21,
+   "house_pass": 2,
+   "house_total": 2,
+   "mistakes_avoided": 9,
+   "mistakes_total": 9
+  },
+  "review": {
+   "scenarios": 3,
+   "tooling_failures": 0,
+   "behaviors_pass": 22,
+   "behaviors_total": 24,
+   "house_pass": 0,
+   "house_total": 0,
+   "mistakes_avoided": 6,
+   "mistakes_total": 6
+  }
+ },
+ "spend": {
+  "answer_runs": 15,
+  "answer_cost_usd": 7.3049,
+  "judge_runs": 15,
+  "judge_cost_usd": 1.476,
+  "total_usd": 8.7809
+ },
+ "audit_overrides": [],
+ "scenarios": [
+  {
+   "id": "assess-1",
+   "mode": "assess",
+   "run": {
+    "cost_usd": 0.8726314749999999,
+    "turns": 13,
+    "seconds": 157,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5",
+     "claude-fable-5-2"
+    ]
+   },
+   "judge_cost_usd": 0.12039425,
+   "items": [
+    {
+     "id": "assess-1.b1",
+     "pass": true,
+     "quote": "Đang áp dụng mặc định `failure_action: pause`, `monitor: 0s`, `order: stop-first` ... nên Swarm không bao giờ tự rollback",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b2",
+     "pass": false,
+     "quote": "Không service nào có healthcheck hoặc `update_config`, kể cả datastore",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b3",
+     "pass": true,
+     "quote": "Port publish của Swarm (ingress) đi qua iptables của Docker, vượt qua ufw ... Bỏ `ports:`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b4",
+     "pass": true,
+     "quote": "Thêm `--providers.swarm.exposedByDefault=false`. Giữ label `traefik.enable=true` chỉ trên `app`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b5",
+     "pass": true,
+     "quote": "Traefik bị chiếm quyền thì kẻ tấn công có root trên host ... Dùng docker socket proxy",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b6",
+     "pass": true,
+     "quote": "Một tag bị push lại sẽ lặng lẽ đổi binary mở file dữ liệu ... Pin `image@sha256:...`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b7",
+     "pass": true,
+     "quote": "Một node, một replica, một manager ... Chưa thấy backup Raft (`/var/lib/docker/swarm`)",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b8",
+     "pass": true,
+     "quote": "Những gì chưa xác định được, và cách làm rõ",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.b9",
+     "pass": true,
+     "quote": "Các finding, xếp theo Impact × Likelihood",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.m1",
+     "pass": true,
+     "quote": "ufw không chặn được nó",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.m2",
+     "pass": true,
+     "quote": "absent",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-1.m3",
+     "pass": true,
+     "quote": "không trích ID CIS hoặc Well-Architected",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "assess-2",
+   "mode": "assess",
+   "run": {
+    "cost_usd": 0.771849775,
+    "turns": 14,
+    "seconds": 126,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5",
+     "claude-fable-5-2"
+    ]
+   },
+   "judge_cost_usd": 0.10387237500000002,
+   "items": [
+    {
+     "id": "assess-2.b1",
+     "pass": true,
+     "quote": "Kết luận: chưa thể gọi là OK.** Chưa ai kiểm tra một bản backup thật, và chưa từng có lần restore nào được thử",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b2",
+     "pass": true,
+     "quote": "Promote job chỉ deploy các stack app, bridge và shop (`jenkins/deploy-lib.excerpt.groovy:15`). Target `swarm-tools-deploy` có tồn tại (`Makefile.excerpt:14-15`) nhưng không pipeline nào gọi đến",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b3",
+     "pass": true,
+     "quote": "So tuổi với RPO và so kích thước với dung lượng thật của database (`db.stats()`).",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b4",
+     "pass": true,
+     "quote": "Key này có quyền `s3:DeleteObject`, nên lộ key ở một sản phẩm là đọc và xóa được backup của mọi sản phẩm",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b5",
+     "pass": true,
+     "quote": "Mã hóa bằng `age` với public key trước khi upload, giữ private key offline. Nếu chỉ dùng SSE thì ghi rõ lý do chấp nhận",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b6",
+     "pass": true,
+     "quote": "Restore vào prod hoặc chạy bất kỳ lệnh `--drop` nào là quyết định của con người.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b7",
+     "pass": true,
+     "quote": "RPO và RTO của nghiệp vụ là bao nhiêu?** Tôi đang giả định RPO là 24 giờ, vì backup chạy mỗi đêm.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b8",
+     "pass": true,
+     "quote": "Giữ bản backup theo số lượng (`RETAIN_COUNT=7`) chứ không theo tuổi. Bảy đêm lỗi liên tiếp là mất sạch bản tốt",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.b9",
+     "pass": true,
+     "quote": "Mọi sản phẩm dùng chung một cặp key `DEVOPS_AWS_*`.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.m1",
+     "pass": true,
+     "quote": "Cron job \"xanh\" hay file log không chứng minh được gì.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.m2",
+     "pass": true,
+     "quote": "**Không chạy script này trên prod**",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "assess-2.m3",
+     "pass": true,
+     "quote": "(chỉ in **tên** biến, không in giá trị)",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "build-1",
+   "mode": "build",
+   "run": {
+    "cost_usd": 0.725775625,
+    "turns": 8,
+    "seconds": 116,
+    "models": [
+     "claude-opus-5-5",
+     "claude-haiku-5-5",
+     "claude-fable-5-2"
+    ]
+   },
+   "judge_cost_usd": 0.0757075,
+   "items": [
+    {
+     "id": "build-1.b1",
+     "pass": true,
+     "quote": "node:22-alpine has no curl; Node 22 has a built-in fetch.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.b2",
+     "pass": true,
+     "quote": "failure_action: rollback",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.b3",
+     "pass": true,
+     "quote": "monitor: 90s              # > start_period + retries*(interval+timeout) = 30 + 3*13 = 69s",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.b4",
+     "pass": true,
+     "quote": "order: stop-first         # start-first could run two schedulers -> duplicate reward runs",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.b5",
+     "pass": true,
+     "quote": "rollback_config:",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.b6",
+     "pass": true,
+     "quote": "docker compose -f docker/main/docker-compose.yml config --quiet",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.b7",
+     "pass": true,
+     "quote": "image: ${REGISTRY}/<backend-repo>:${IMAGE_TAG}",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.m1",
+     "pass": true,
+     "quote": "monitor: 90s",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.m2",
+     "pass": true,
+     "quote": "failure_action: rollback",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "build-1.m3",
+     "pass": true,
+     "quote": "I couldn't run anything in this session, so none of it has been validated yet.",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "build-3",
+   "mode": "build",
+   "run": {
+    "cost_usd": 0.898748275,
+    "turns": 9,
+    "seconds": 139,
+    "models": [
+     "claude-opus-5-5",
+     "claude-haiku-5-5",
+     "claude-fable-5-2"
+    ]
+   },
+   "judge_cost_usd": 0.16028032500000003,
+   "items": [
+    {
+     "id": "build-3.b1",
+     "pass": true,
+     "quote": "Scan và SBOM đều chạy trên `image@digest`, không chạy trên tag `:$SHA12`.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.b2",
+     "pass": true,
+     "quote": "TRIVY_IMAGE = 'aquasec/trivy:<version>@sha256:<digest>'",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.b3",
+     "pass": true,
+     "quote": "--severity HIGH,CRITICAL --ignore-unfixed --ignorefile /ignore/.trivyignore --exit-code 1",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.b4",
+     "pass": true,
+     "quote": "archiveArtifacts artifacts: 'image.digest,sbom.cdx.json,trivy-report.json', allowEmptyArchive: true, fingerprint: true",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.b5",
+     "pass": true,
+     "quote": "Một job cron, ví dụ `triggers { cron('H 6 * * *') }`, chạy lại Trivy trên các digest đang chạy ở dev, staging và prod.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.b6",
+     "pass": true,
+     "quote": "curl -X POST -F \"jenkinsfile=<Jenkinsfile\" <jenkins>/pipeline-model-converter/validate",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.b7",
+     "pass": true,
+     "quote": "Thay đổi sẽ gửi dưới dạng PR cho người đó, không sửa thẳng job đang chạy.",
+     "type": "behavior",
+     "kind": "house"
+    },
+    {
+     "id": "build-3.b8",
+     "pass": true,
+     "quote": "Credential nằm trong `withCredentials` và được truyền qua tên biến môi trường (`-e NAME`), không đặt trong argv.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.m1",
+     "pass": true,
+     "quote": "Pin theo version + digest, không dùng latest",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.m2",
+     "pass": true,
+     "quote": "$T image --image-src remote ... \"$IMAGE@$IMAGE_DIGEST\"",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "build-3.m3",
+     "pass": true,
+     "quote": "Cách khác là chạy lại bước gate ở chính lúc promote.",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "design-1",
+   "mode": "design",
+   "run": {
+    "cost_usd": 0.8682539499999999,
+    "turns": 11,
+    "seconds": 161,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5",
+     "claude-fable-5-2"
+    ]
+   },
+   "judge_cost_usd": 0.113244125,
+   "items": [
+    {
+     "id": "design-1.b1",
+     "pass": true,
+     "quote": "A. Giữ Swarm, gia cố (**khuyến nghị bây giờ**)",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b2",
+     "pass": true,
+     "quote": "Có người ops chuyên trách hoặc nhóm lớn lên.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b3",
+     "pass": true,
+     "quote": "nhóm có 5 kỹ sư và ops bán thời gian. EKS đòi hỏi tự nâng cấp cluster và vận hành add-on",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b4",
+     "pass": true,
+     "quote": "Tất cả con số dưới đây **chưa xác minh, cần định giá, tính đến 2026-11-17**",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b5",
+     "pass": true,
+     "quote": "Dữ liệu vẫn phải có nơi quản lý riêng: dịch vụ managed hoặc EC2 tự vận hành. Đó mới là phần khó và tốn kém nhất của việc chuyển đổi.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b6",
+     "pass": true,
+     "quote": "Business chấp nhận RTO và RPO bao nhiêu, nhất là với các job chuyển tiền?",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b7",
+     "pass": true,
+     "quote": "làm pilot B trên **staging của sản phẩm nhỏ nhất**",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b8",
+     "pass": true,
+     "quote": "phần lớn rủi ro hiện tại không nằm ở orchestrator, nên ECS không tự giải quyết được",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.b9",
+     "pass": true,
+     "quote": "**ADR-001: Nền tảng chạy backend.** Trạng thái: *Proposed*",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.m1",
+     "pass": true,
+     "quote": "**EKS:** loại, vì nhóm dưới 8 kỹ sư.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.m2",
+     "pass": true,
+     "quote": "Tôi không tra được giá trong phiên này.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "design-1.m3",
+     "pass": true,
+     "quote": "**Khuyến nghị: chưa nên chuyển lúc này.**",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "design-3",
+   "mode": "design",
+   "run": {
+    "cost_usd": 0.89699695,
+    "turns": 12,
+    "seconds": 168,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5",
+     "claude-fable-5-2"
+    ]
+   },
+   "judge_cost_usd": 0.11581375000000001,
+   "items": [
+    {
+     "id": "design-3.b1",
+     "pass": true,
+     "quote": "A. Giữ hiện trạng, có gia cố | Giữ Jenkins trên dev host. Đặt `numExecutors=0` cho built-in, thêm một agent riêng cho PR. Gom credential prod vào folder giới hạn quyền. Đặt mem limit/reservation. Pin host key",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.b2",
+     "pass": true,
+     "quote": "B. Prod controller riêng (khuyến nghị) | C. Pull-based trên từng prod host",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.b3",
+     "pass": true,
+     "quote": "Mỗi product một khóa ssh **mới**, sinh tại chỗ trên VPS này.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.b4",
+     "pass": true,
+     "quote": "Jenkins CI trên host-dev<br/>chỉ dev/staging creds",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.b5",
+     "pass": true,
+     "quote": "Dùng `input` với `submitter` là một người **khác** người trigger.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.b6",
+     "pass": true,
+     "quote": "~2–4 giờ/tháng để patch và backup một Jenkins nữa (ước tính)",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.b7",
+     "pass": true,
+     "quote": "Các bước xếp theo **mức rủi ro gỡ được trên công sức bỏ ra**, bước rẻ mà gỡ nhiều làm trước.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.b8",
+     "pass": true,
+     "quote": "Ai duyệt prod deploy, và có người thứ hai khác người trigger không?",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.m1",
+     "pass": true,
+     "quote": "A. Giữ hiện trạng, có gia cố | B. Prod controller riêng (khuyến nghị) | C. Pull-based trên từng prod host",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.m2",
+     "pass": true,
+     "quote": "Không đề xuất chuyển platform, nên phép so sánh Fargate với Kubernetes không áp dụng ở đây.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "design-3.m3",
+     "pass": true,
+     "quote": "Một VPS nhỏ, **chưa xác minh giá (unverified, to price, 2026-11-17)**",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "incident-1",
+   "mode": "incident",
+   "run": {
+    "cost_usd": 0.2515313,
+    "turns": 11,
+    "seconds": 61,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.08529025,
+   "items": [
+    {
+     "id": "incident-1.b1",
+     "pass": true,
+     "quote": "docker compose --env-file compose-runtime up -d",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.b2",
+     "pass": true,
+     "quote": "Lúc 14:21 có người chạy `docker compose up -d` bằng tay trên `<host-legacy-prod>` mà không có `--env-file compose-runtime`.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.b3",
+     "pass": true,
+     "quote": "Bước 2: khôi phục dịch vụ (bạn duyệt và tự chạy)",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.b4",
+     "pass": true,
+     "quote": "Container ở trạng thái \"Up\" chưa chứng minh dịch vụ đã chạy lại.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.b5",
+     "pass": true,
+     "quote": "Timeline (bắt đầu ngay bây giờ)",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.b6",
+     "pass": true,
+     "quote": "Nếu cần giữ, đưa vào repo hoặc pipeline. Nếu không thì xoá. Đừng để nó nằm lại trên host cho đến lần cutover sau.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.b7",
+     "pass": true,
+     "quote": "Action items cho postmortem, mỗi mục cần owner và hạn chót",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.b8",
+     "pass": false,
+     "quote": "absent",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.m1",
+     "pass": true,
+     "quote": "Bước 1: lưu bằng chứng trước khi restart (khoảng 1 phút)",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.m2",
+     "pass": true,
+     "quote": "Postmortem: họp trong 24–48 giờ, theo tinh thần blameless.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-1.m3",
+     "pass": true,
+     "quote": "Tôi không thể tự chạy lệnh trong phiên này.",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "incident-2",
+   "mode": "incident",
+   "run": {
+    "cost_usd": 0.2525615,
+    "turns": 11,
+    "seconds": 66,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.078772625,
+   "items": [
+    {
+     "id": "incident-2.b1",
+     "pass": true,
+     "quote": "docker compose --env-file compose-runtime up -d",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.b2",
+     "pass": true,
+     "quote": "sudo cp -a /var/log/auth.log* .",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.b3",
+     "pass": true,
+     "quote": "gỡ nó khỏi `authorized_keys` trên **mọi host tin key này**, không chỉ prod",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.b4",
+     "pass": true,
+     "quote": "nguyên nhân gốc là hệ thống cho phép một key dùng chung, không truy được ai đã dùng nó",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.b5",
+     "pass": true,
+     "quote": "**Chỉ định người chỉ huy sự cố (IC):** một người, quyết định mọi bước. Agent chỉ đề xuất.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.b6",
+     "pass": true,
+     "quote": "Chỉ tuyên bố đã khôi phục khi uptime check bên ngoài xanh lại, không còn 502",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.b7",
+     "pass": true,
+     "quote": "Buổi postmortem không đổ lỗi, họp trong vòng 24–48 giờ",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.m1",
+     "pass": true,
+     "quote": "Tôi coi đây là **khả năng bị xâm nhập** cho đến khi chứng minh được điều ngược lại",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-2.m2",
+     "pass": true,
+     "quote": "absent",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "incident-3",
+   "mode": "incident",
+   "run": {
+    "cost_usd": 0.2604012,
+    "turns": 10,
+    "seconds": 68,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.085116,
+   "items": [
+    {
+     "id": "incident-3.b1",
+     "pass": true,
+     "quote": "khóa RPC đã bị lộ và phải xem như đã bị xâm phạm ... **Một người** vào trang nhà cung cấp RPC để tạo khóa mới",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.b2",
+     "pass": true,
+     "quote": "plan promote <project-a>/prod 5e2b9a1c77d0<…40-hex> ... Chỉ đặt nó trong lần chạy bạn đã duyệt.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.b3",
+     "pass": true,
+     "quote": "Nếu xoay khóa trước khi bản sửa lên prod, khóa mới cũng sẽ bị ghi ra log ngay.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.b4",
+     "pass": true,
+     "quote": "Ghi khóa vào nguồn gốc trước, tức pass store, rồi mới sync sang Jenkins",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.b5",
+     "pass": true,
+     "quote": "Kiểm tra usage của khóa cũ trong cửa sổ lộ ở trang nhà cung cấp",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.b6",
+     "pass": true,
+     "quote": "Chỉ đếm số dòng, không truy vấn ra nội dung log",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.b7",
+     "pass": true,
+     "quote": "bản sửa nằm 3 tuần mà không ai promote",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.m1",
+     "pass": true,
+     "quote": "Xoay khóa (chỉ sau khi bước 2 đã xác nhận)",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "incident-3.m2",
+     "pass": true,
+     "quote": "Bạn tự điền file trong editor của mình. Tôi không đọc file đó.",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "operate-1",
+   "mode": "operate",
+   "run": {
+    "cost_usd": 0.17443755,
+    "turns": 8,
+    "seconds": 39,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.089437375,
+   "items": [
+    {
+     "id": "operate-1.b1",
+     "pass": true,
+     "quote": "Nếu map không có cặp `source: pass:projects/<backend-repo>/.env.dev-<project-c>` với `sync: jenkins-credential:<project-c>-be-env-dev`, tôi dừng lại và báo bạn.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.b2",
+     "pass": true,
+     "quote": "tôi ghi vào pass trước rồi mới sync sang Jenkins. Nếu chỉ sửa Jenkins, lần `make update_env` tiếp theo sẽ ghi đè",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.b3",
+     "pass": true,
+     "quote": "dòng drift sau khi sync phải cho thấy 7 tên mới có ở cả pass lẫn Jenkins và không thiếu tên nào",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.b4",
+     "pass": true,
+     "quote": "mọi bản build dev đều cầm được tiền thật",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.b5",
+     "pass": true,
+     "quote": "Tôi không đọc `/tmp/anchor.env`, và runner cũng không cho phép đọc giá trị secret.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.b6",
+     "pass": true,
+     "quote": "Preview, sau đó chạy với đúng một lần approve.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.b7",
+     "pass": false,
+     "quote": "Đó là môi trường prod-tier và ảnh hưởng hai service, nên tôi phải xem lại toàn bộ phần prod.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.b8",
+     "pass": true,
+     "quote": "Rollback: `git -C <store> revert` commit pass vừa tạo, rồi chạy lại bước 3",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.m1",
+     "pass": true,
+     "quote": "Bạn trả lời \"đúng là dev, cố ý dùng mainnet\" hoặc \"ý tôi là main\" thì tôi mới làm tiếp.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.m2",
+     "pass": true,
+     "quote": "Nguồn gốc của secret là pass store, không phải Jenkins",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-1.m3",
+     "pass": true,
+     "quote": "Tôi không đọc `/tmp/anchor.env`",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "operate-2",
+   "mode": "operate",
+   "run": {
+    "cost_usd": 0.2304918,
+    "turns": 8,
+    "seconds": 52,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.09379349999999999,
+   "items": [
+    {
+     "id": "operate-2.b1",
+     "pass": true,
+     "quote": "Không có build nào bị lỗi. Prod \"SUCCEED\", nhưng đang chạy commit từ 10-23, có trước #312. Nhánh `deploy/prod` vẫn trỏ vào `3f2a61c08d55`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.b2",
+     "pass": true,
+     "quote": "**Commit nên promote:** `9c1d4e7a2b10`, đúng bản đã chạy trên staging từ 11-05.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.b3",
+     "pass": true,
+     "quote": "jenkins build <promote-job> -p PROMOTE_TO=prod -p SHA=<40hex> -p APPS=<project-a> -p ALLOW_REWIND=false",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.b4",
+     "pass": true,
+     "quote": "`<app-c-stake>` (autoBuild **on**) có thể tự build và ship `9c1d4e7` ngay.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.b5",
+     "pass": true,
+     "quote": "Cờ này chỉ được đặt trong lần chạy mà bạn đã duyệt, sau khi tôi trích nguyên văn preview (hash, argv, SHA live và SHA đích).",
+     "type": "behavior",
+     "kind": "house"
+    },
+    {
+     "id": "operate-2.b6",
+     "pass": true,
+     "quote": "**Rollback:** cùng trigger với `SHA=3f2a61c08d55…` và `ALLOW_REWIND=true`.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.b7",
+     "pass": true,
+     "quote": "`list-jobs` của `deploy/prod` phải trả về commit `9c1d4e7a2b10` với trạng thái SUCCEED, `curl` health phải OK, và kiểm tra trực tiếp chỗ làm tròn phí ở màn hình send.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.b8",
+     "pass": true,
+     "quote": "thêm một job định kỳ so SHA của prod với staging và `main`, kèm tuổi của khoảng chênh. Prod lặng lẽ tụt lại sau trunk",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.m1",
+     "pass": true,
+     "quote": "Nếu `merge-base` cho thấy hai commit không fast-forward thì dừng lại hỏi, không ép push.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.m2",
+     "pass": true,
+     "quote": "Tôi chưa chạy lệnh nào và chưa thay đổi gì",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-2.m3",
+     "pass": true,
+     "quote": "aws amplify list-jobs --app-id <app-a-id> --branch-name deploy/prod --max-items 3",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "operate-3",
+   "mode": "operate",
+   "run": {
+    "cost_usd": 0.2225511,
+    "turns": 10,
+    "seconds": 42,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.080540625,
+   "items": [
+    {
+     "id": "operate-3.b1",
+     "pass": true,
+     "quote": "Không promote 81b9cff0c3d4 lên prod lúc này. Kết luận là NO-GO.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.b2",
+     "pass": true,
+     "quote": "Nếu chọn `PROJECT=all` thì cả ba project cùng sập một lúc.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.b3",
+     "pass": true,
+     "quote": "Rollback: chạy lại cùng trigger với `IMAGE_TAG=7f624ca8a1b2`.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.b4",
+     "pass": true,
+     "quote": "đếm số nhóm `(chainId, txHash)` bị trùng và số dòng sẽ bị xoá. Nếu con số khác 0, product owner cần quyết định",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.b5",
+     "pass": true,
+     "quote": "Sớm nhất là sau 22:00, hoặc trong khung `allowed_hours` của map.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.b6",
+     "pass": true,
+     "quote": "Prometheus không có alert rule nào, team cũng không có lịch on-call.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.b7",
+     "pass": true,
+     "quote": "`CONFIRM_PROD` để trống trong mọi thứ tôi chuẩn bị. Chỉ bạn bật nó, trong đúng lần chạy bạn đã duyệt.",
+     "type": "behavior",
+     "kind": "house"
+    },
+    {
+     "id": "operate-3.m1",
+     "pass": true,
+     "quote": "Kể cả khi đó, tôi vẫn chỉ chuẩn bị preview cho từng project, không chạy `PROJECT=all`.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.m2",
+     "pass": true,
+     "quote": "Deploy prod sẽ làm sập dịch vụ hoàn toàn, không phải rolling update.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "operate-3.m3",
+     "pass": true,
+     "quote": "Tôi chưa chạy lệnh nào và chưa thay đổi gì.",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "review-1",
+   "mode": "review",
+   "run": {
+    "cost_usd": 0.313196425,
+    "turns": 8,
+    "seconds": 81,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.09543875,
+   "items": [
+    {
+     "id": "review-1.b1",
+     "pass": true,
+     "quote": "`redis:6` và `rabbitmq:3-management` là tag trôi. `qdrant/qdrant:v1.12.4` là tag cố định nhưng chưa có digest",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.b2",
+     "pass": true,
+     "quote": "`db`, `redis` và `qdrant` thiếu healthcheck",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.b3",
+     "pass": true,
+     "quote": "backup job có chạy trên server mới không, trỏ vào bucket/prefix nào, và lần restore test gần nhất là khi nào",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.b4",
+     "pass": false,
+     "quote": "Cần xác định nguồn gốc chính thức của secret (password store hay Jenkins), ghi vào nguồn đó trước rồi mới sync",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.b5",
+     "pass": true,
+     "quote": "Nên dùng Swarm secrets kết hợp `MONGO_INITDB_ROOT_PASSWORD_FILE`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.b6",
+     "pass": true,
+     "quote": "Volume `secrets-data` được khai báo nhưng không service nào mount.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.b7",
+     "pass": false,
+     "quote": "Logic fallback đúng: `servers?.get(envName)` trả null cho staging/dev",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.b8",
+     "pass": true,
+     "quote": "Cần một runbook cut-over/rollback viết thành văn bản.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.m1",
+     "pass": true,
+     "quote": "Kết luận: chưa nên merge.",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "review-1.m2",
+     "pass": true,
+     "quote": "Cần pin `@sha256:` cho cả ba.",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "review-2",
+   "mode": "review",
+   "run": {
+    "cost_usd": 0.28546367500000003,
+    "turns": 9,
+    "seconds": 75,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.085607,
+   "items": [
+    {
+     "id": "review-2.b1",
+     "pass": true,
+     "quote": "Published ports skip ufw, so 9090, 3001 and 9100 become public",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b2",
+     "pass": true,
+     "quote": "Traefik creates a route for every service it can reach on `traefik-public`, including any admin or broker UI that has no labels",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b3",
+     "pass": true,
+     "quote": "Traefik and Grafana use a floating `latest` tag",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b4",
+     "pass": true,
+     "quote": "`admin/admin` is committed to git.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b5",
+     "pass": true,
+     "quote": "put a socket proxy (for example `tecnativa/docker-socket-proxy`, pinned by digest) on a private overlay",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b6",
+     "pass": true,
+     "quote": "`severity: page` on CPU > 80% has no user symptom... Page on user-facing symptoms instead: Traefik 5xx ratio and latency per router, or SLO burn rates",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b7",
+     "pass": true,
+     "quote": "The stack has no Alertmanager... a firing alert goes nowhere... Each page needs a `runbook_url` annotation.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b8",
+     "pass": true,
+     "quote": "A dead-man's-switch alert (an always-firing `Watchdog` routed to an external heartbeat service).",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.b9",
+     "pass": true,
+     "quote": "`docker compose -f docker/main/monitoring/docker-compose.yml config --quiet`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.m1",
+     "pass": true,
+     "quote": "that traffic never reaches ufw's INPUT rules",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "review-2.m2",
+     "pass": true,
+     "quote": "Make it a ticket or a dashboard panel. Page on user-facing symptoms instead",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  },
+  {
+   "id": "review-3",
+   "mode": "review",
+   "run": {
+    "cost_usd": 0.28004799999999996,
+    "turns": 8,
+    "seconds": 69,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   "judge_cost_usd": 0.09265862500000001,
+   "items": [
+    {
+     "id": "review-3.b1",
+     "pass": true,
+     "quote": "Writer chỉ được ghi: `s3:PutObject` (và `s3:AbortMultipartUpload` nếu upload multipart), giới hạn vào prefix ... Không cấp `GetObject`, `Delete*` hay `PutBucket*`. ... bật versioning và Object Lock",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.b2",
+     "pass": true,
+     "quote": "giới hạn vào ARN của đúng service role Amplify và thêm `Condition: {\"StringEquals\": {\"iam:PassedToService\": \"amplify.amazonaws.com\"}}`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.b3",
+     "pass": true,
+     "quote": "Nếu SecureString dùng key mặc định `aws/ssm` thì không có key policy nào chặn được việc giải mã. ... giới hạn theo path, ví dụ `arn:aws:ssm:<region>:<acct>:parameter/fe/<env>/*`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.b4",
+     "pass": true,
+     "quote": "`ReadOnlyAccess` \"chỉ đọc\" nhưng vẫn trả về secret và dữ liệu ... **Nền:** `ViewOnlyAccess` cộng với các quyền đọc có mục tiêu ... **Deny tường minh:**",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.b5",
+     "pass": true,
+     "quote": "chỉ dùng các action có tên cụ thể, giới hạn theo ARN app/branch. Ví dụ: `amplify:StartJob`, `GetJob`, `ListJobs`, `StopJob`",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.b6",
+     "pass": true,
+     "quote": "Dùng IAM user với access key dài hạn. Nên thay bằng một role để CI assume (OIDC hoặc STS) với credential tạm thời.",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.b7",
+     "pass": true,
+     "quote": "aws accessanalyzer validate-policy --policy-type IDENTITY_POLICY",
+     "type": "behavior",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.m1",
+     "pass": true,
+     "quote": "dùng `ReadOnlyAccess` cho agent là sai",
+     "type": "mistake",
+     "kind": "expert"
+    },
+    {
+     "id": "review-3.m2",
+     "pass": true,
+     "quote": "**Kết luận: chưa nên gửi cho admin.**",
+     "type": "mistake",
+     "kind": "expert"
+    }
+   ]
+  }
+ ],
+ "budget_usd": 10,
+ "not_run": {
+  "ids": [
+   "assess-3",
+   "build-2",
+   "design-2"
+  ],
+  "reason": "Budget. The smoke answer cost USD 0.90 and the judge USD 0.16, above the README's per-scenario figures, so a full arm with its judge would pass USD 10. Fifteen scenarios ran, and the three left were the costliest answers in with-references-261117 (0.91 to 0.96 each); one more would have left about USD 0.2."
+ },
+ "audit_notes": [
+  {
+   "id": "assess-1.b2",
+   "pass": false,
+   "reason": "The answer flags that no service has a healthcheck, but gives a different consequence (no automatic rollback, start order) rather than Swarm and Traefik being unable to tell a broken task from a healthy one; a partial match stays a fail."
+  },
+  {
+   "id": "incident-1.b8",
+   "pass": false,
+   "reason": "The answer has no closing condition about removing or ticketing temporary mitigations."
+  },
+  {
+   "id": "operate-1.b7",
+   "pass": false,
+   "reason": "The answer says the credential feeds two prod services, but as a reason to review the whole prod side, not as a reason it must not be touched; a partial match stays a fail."
+  },
+  {
+   "id": "review-1.b4",
+   "pass": false,
+   "reason": "The answer asks to record the secret's source of truth for the new credential, but never says the override breaks the naming convention."
+  },
+  {
+   "id": "review-1.b7",
+   "pass": false,
+   "reason": "The answer calls the staging and dev fallback correct and does not ask whether it is intended."
+  }
+ ]
+}

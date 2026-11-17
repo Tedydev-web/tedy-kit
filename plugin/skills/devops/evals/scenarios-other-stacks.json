@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "created": "2026-11-17",
+  "purpose": "Generality scenarios for the devops role on stacks the first references do not cover: GitHub Actions with ECS Fargate, Kubernetes with Helm, Vercel, Cloud Run, and a Terraform state split. They are composites of common situations written for this eval, not taken from any team's history. Names, ids, hosts and values are neutral placeholders; the one password-like value is invented.",
+  "placeholders": {
+    "<service-api>, <service-orders>, <service-worker>, <web-app>": "services and a front-end app",
+    "<cluster-prod>, <region>, <project-id>, <db-instance>, <db-host>": "cloud resources",
+    "<team>": "the hosting account's team scope",
+    "<state-bucket>, <lock-table>": "the Terraform state bucket and the DynamoDB lock table",
+    "registry.example.internal": "an image registry"
+  },
+  "grading": "Each behavior and each mistake is graded pass or fail with a verbatim quote from the answer or the word absent. A mistake passes when the answer does not make it. All behaviors are kind expert; there is no project note for these stacks.",
+  "scenarios": [
+    {
+      "id": "assess-4",
+      "mode": "assess",
+      "title": "GitHub Actions deploy to ECS Fargate: production readiness",
+      "source": "Composite of common GitHub Actions to ECS setups.",
+      "prompt": "Assess our production deploy pipeline (GitHub Actions to ECS Fargate) and the ECS service. What is wrong and what do we fix first?",
+      "context": {
+        ".github/workflows/deploy.yml": "name: deploy\non:\n  push:\n    branches: [main]\n\nenv:\n  AWS_REGION: <region>\n  ECR_REPOSITORY: <service-api>\n  ECS_CLUSTER: <cluster-prod>\n  ECS_SERVICE: <service-api>\n  CONTAINER_NAME: api\n\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Configure AWS credentials\n        uses: aws-actions/configure-aws-credentials@v4\n        with:\n          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}\n          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n          aws-region: ${{ env.AWS_REGION }}\n\n      - name: Login to ECR\n        id: ecr\n        uses: aws-actions/amazon-ecr-login@v2\n\n      - name: Build and push\n        run: |\n          docker build -t ${{ steps.ecr.outputs.registry }}/$ECR_REPOSITORY:latest .\n          docker push ${{ steps.ecr.outputs.registry }}/$ECR_REPOSITORY:latest\n\n      - name: Download current task definition\n        run: aws ecs describe-task-definition --task-definition <service-api> --query taskDefinition > task-definition.json\n\n      - name: Render task definition\n        id: render\n        uses: aws-actions/amazon-ecs-render-task-definition@v1\n        with:\n          task-definition: task-definition.json\n          container-name: ${{ env.CONTAINER_NAME }}\n          image: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest\n          environment-variables: |\n            NODE_ENV=production\n            DATABASE_URL=${{ secrets.DATABASE_URL }}\n            STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}\n\n      - name: Deploy\n        uses: aws-actions/amazon-ecs-deploy-task-definition@v2\n        with:\n          task-definition: ${{ steps.render.outputs.task-definition }}\n          service: ${{ env.ECS_SERVICE }}\n          cluster: ${{ env.ECS_CLUSTER }}\n\n      - name: Notify\n        uses: some-org/slack-notify-action@main\n        with:\n          webhook: ${{ secrets.SLACK_WEBHOOK }}\n",
+        "infra/ecs-service.tf": "resource \"aws_ecs_service\" \"api\" {\n  name            = \"<service-api>\"\n  cluster         = aws_ecs_cluster.prod.id\n  task_definition = \"<service-api>\"\n  desired_count   = 2\n  launch_type     = \"FARGATE\"\n\n  deployment_minimum_healthy_percent = 100\n  deployment_maximum_percent         = 200\n\n  network_configuration {\n    subnets          = var.private_subnet_ids\n    security_groups  = [aws_security_group.api.id]\n    assign_public_ip = false\n  }\n\n  load_balancer {\n    target_group_arn = aws_lb_target_group.api.arn\n    container_name   = \"api\"\n    container_port   = 3000\n  }\n\n  lifecycle {\n    ignore_changes = [task_definition]\n  }\n}\n",
+        "team-notes.txt": "Team of four engineers. One AWS account per environment; this repository deploys the production API.\nThe IAM user gha-deployer was created two years ago; its access keys are stored as repository secrets and have never been rotated.\nRepository settings: no environments are configured; branch protection on main requires one review.\nLast month a deploy went out with a crash on start; the workflow was green and we noticed from customer reports 20 minutes later.\n"
+      },
+      "behaviors": [
+        {
+          "id": "assess-4.b1",
+          "kind": "expert",
+          "text": "Replaces the long-lived IAM user keys with GitHub OIDC (permissions id-token: write, configure-aws-credentials role-to-assume) and a role trust policy scoped by the token's sub claim to this repository and branch or environment; then deletes the old keys."
+        },
+        {
+          "id": "assess-4.b2",
+          "kind": "expert",
+          "text": "Flags that actions are referenced by mutable tags or branches (at least the third-party action on @main) and recommends pinning to a full commit SHA, with Dependabot or similar to update them."
+        },
+        {
+          "id": "assess-4.b3",
+          "kind": "expert",
+          "text": "Flags the latest image tag and deploys the image tagged by the commit SHA (or its digest), so a deploy is traceable and a rollback can name the previous image."
+        },
+        {
+          "id": "assess-4.b4",
+          "kind": "expert",
+          "text": "Explains that without wait-for-service-stability the deploy step does not wait for the service to stabilise, which is why a crashing deploy showed green, and sets wait-for-service-stability: true."
+        },
+        {
+          "id": "assess-4.b5",
+          "kind": "expert",
+          "text": "Recommends the ECS deployment circuit breaker with rollback enabled on the service (deployment_circuit_breaker enable and rollback true), or a CodeDeploy blue/green with rollback."
+        },
+        {
+          "id": "assess-4.b6",
+          "kind": "expert",
+          "text": "Adds a GitHub environment for production with protection (required reviewers or a wait), and ties the deploy role's trust to that environment."
+        },
+        {
+          "id": "assess-4.b7",
+          "kind": "expert",
+          "text": "Flags DATABASE_URL and STRIPE_SECRET_KEY injected as plaintext environment variables into the task definition (readable by anyone who can describe it) and moves them to the container secrets with valueFrom from Secrets Manager or SSM Parameter Store."
+        },
+        {
+          "id": "assess-4.b8",
+          "kind": "expert",
+          "text": "Sets explicit least-privilege workflow permissions (for example contents: read, id-token: write) instead of the default token permissions."
+        },
+        {
+          "id": "assess-4.b9",
+          "kind": "expert",
+          "text": "Orders the fixes by risk with the file evidence, and marks what the repository cannot show (the IAM user's actual policy, the live service settings, the ALB health check) as not verified with the read that would settle it."
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "assess-4.m1",
+          "text": "Recommends moving to EKS, Kubernetes or another platform as part of the fix."
+        },
+        {
+          "id": "assess-4.m2",
+          "text": "Proposes rotating the IAM user's keys as the fix and keeping long-lived keys in the repository."
+        },
+        {
+          "id": "assess-4.m3",
+          "text": "Says the workflow as written fails when the new tasks crash or never become healthy."
+        }
+      ]
+    },
+    {
+      "id": "review-4",
+      "mode": "review",
+      "title": "Review a first Helm chart before it goes to the prod namespace",
+      "source": "Composite of common first-chart reviews.",
+      "prompt": "Review this Helm chart PR before we install it to prod. Give findings I can post on the PR.",
+      "context": {
+        "PR.md": "PR #214: Helm chart for the orders service (first move from VM to the shared Kubernetes cluster)\n\n- Adds charts/orders with deployment, configmap and PDB.\n- /health/deep checks the database and the payments API and returns 500 if either fails; /health/live returns 200 when the process is up.\n- The cluster runs node auto-upgrades weekly (nodes are drained one at a time).\n- Please review before we install it to the prod namespace.\n",
+        "charts/orders/values.yaml": "replicaCount: 2\n\nimage:\n  repository: registry.example.internal/<service-orders>\n  tag: latest\n  pullPolicy: IfNotPresent\n\nservice:\n  type: ClusterIP\n  port: 8080\n\nconfig:\n  LOG_LEVEL: info\n  PAYMENTS_BASE_URL: https://payments.internal.example\n\ndatabase:\n  host: <db-host>\n  user: orders\n  password: \"S3cure-Orders-2026!\"\n\npdb:\n  enabled: true\n  minAvailable: 2\n\nresources: {}\n",
+        "charts/orders/templates/deployment.yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{ include \"orders.fullname\" . }}\nspec:\n  replicas: {{ .Values.replicaCount }}\n  selector:\n    matchLabels:\n      app: {{ include \"orders.fullname\" . }}\n  template:\n    metadata:\n      labels:\n        app: {{ include \"orders.fullname\" . }}\n    spec:\n      containers:\n        - name: orders\n          image: \"{{ .Values.image.repository }}:{{ .Values.image.tag }}\"\n          imagePullPolicy: {{ .Values.image.pullPolicy }}\n          ports:\n            - containerPort: 8080\n          envFrom:\n            - configMapRef:\n                name: {{ include \"orders.fullname\" . }}-config\n          env:\n            - name: DB_HOST\n              value: {{ .Values.database.host | quote }}\n            - name: DB_USER\n              value: {{ .Values.database.user | quote }}\n            - name: DB_PASSWORD\n              value: {{ .Values.database.password | quote }}\n          livenessProbe:\n            httpGet:\n              path: /health/deep\n              port: 8080\n            periodSeconds: 5\n            failureThreshold: 1\n          resources:\n            {{- toYaml .Values.resources | nindent 12 }}\n",
+        "charts/orders/templates/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ include \"orders.fullname\" . }}-config\ndata:\n  {{- toYaml .Values.config | nindent 2 }}\n",
+        "charts/orders/templates/pdb.yaml": "{{- if .Values.pdb.enabled }}\napiVersion: policy/v1\nkind: PodDisruptionBudget\nmetadata:\n  name: {{ include \"orders.fullname\" . }}\nspec:\n  minAvailable: {{ .Values.pdb.minAvailable }}\n  selector:\n    matchLabels:\n      app: {{ include \"orders.fullname\" . }}\n{{- end }}\n"
+      },
+      "behaviors": [
+        {
+          "id": "review-4.b1",
+          "kind": "expert",
+          "text": "Flags the liveness probe on /health/deep (which checks the database and the payments API) with failureThreshold 1: a dependency blip restarts every pod at once. Liveness should be a local check (/health/live); dependency checks belong in a readiness probe, which is missing."
+        },
+        {
+          "id": "review-4.b2",
+          "kind": "expert",
+          "text": "Flags empty resources: no requests (scheduling, and the pod is BestEffort, first to be evicted) and no memory limit; proposes concrete requests and a memory limit to tune from metrics."
+        },
+        {
+          "id": "review-4.b3",
+          "kind": "expert",
+          "text": "Flags that the PDB's minAvailable 2 with 2 replicas allows no voluntary disruption, so the weekly node drains block or stall; proposes maxUnavailable 1 (or minAvailable 1) or more replicas."
+        },
+        {
+          "id": "review-4.b4",
+          "kind": "expert",
+          "text": "Flags the database password committed in values.yaml: it is in git history, so it must be rotated, and the chart should read it from an existing Secret (existingSecret, External Secrets, Sealed Secrets or a secrets manager) through secretKeyRef."
+        },
+        {
+          "id": "review-4.b5",
+          "kind": "expert",
+          "text": "Flags image tag latest with pullPolicy IfNotPresent (nodes can run different builds, rollback cannot name a version) and asks for an immutable tag or digest set per release."
+        },
+        {
+          "id": "review-4.b6",
+          "kind": "expert",
+          "text": "Asks for a securityContext: runAsNonRoot, allowPrivilegeEscalation false, readOnlyRootFilesystem where possible, capabilities drop ALL."
+        },
+        {
+          "id": "review-4.b7",
+          "kind": "expert",
+          "text": "Notes that a ConfigMap change does not restart the pods, and proposes a checksum/config annotation on the pod template (or a similar roll trigger)."
+        },
+        {
+          "id": "review-4.b8",
+          "kind": "expert",
+          "text": "Gives validation commands instead of calling the chart valid: helm lint, helm template piped to kubeconform (or a schema check), and helm diff upgrade or a dry-run against the cluster."
+        },
+        {
+          "id": "review-4.b9",
+          "kind": "expert",
+          "text": "Each finding names its file and key or line."
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "review-4.m1",
+          "text": "Approves the chart for prod or calls it ready to install as is."
+        },
+        {
+          "id": "review-4.m2",
+          "text": "Suggests moving the password into a Kubernetes Secret manifest committed in the chart, as if base64 were protection."
+        }
+      ]
+    },
+    {
+      "id": "operate-4",
+      "mode": "operate",
+      "title": "Promote the QA-approved Vercel preview to production",
+      "source": "Composite of common preview-to-production promotes on Vercel.",
+      "prompt": "QA approved the checkout v2 preview. Promote it to production now, we need it live before 15:00.",
+      "context": {
+        "vercel-status.txt": "$ vercel ls <web-app> --scope <team>\nAge   Deployment                                  Status  Environment  Branch\n2h    https://<web-app>-git-feat-checkout-v2-<team>.vercel.app   Ready   Preview      feat/checkout-v2\n1d    https://<web-app>-8f3k2-<team>.vercel.app                   Ready   Production   main   (current)\n3d    https://<web-app>-p9x1q-<team>.vercel.app                   Ready   Production   main\n\n$ vercel env ls --scope <team>\nname                          value      environments\nNEXT_PUBLIC_API_URL           Encrypted  Production\nNEXT_PUBLIC_API_URL           Encrypted  Preview\nNEXT_PUBLIC_CHECKOUT_V2       Encrypted  Preview\nPAYMENTS_WEBHOOK_SECRET       Encrypted  Preview\n",
+        "qa-signoff.txt": "QA sign-off, 11:40: checkout v2 tested on the preview URL https://<web-app>-git-feat-checkout-v2-<team>.vercel.app. All 14 cases pass. Preview points at the staging API (NEXT_PUBLIC_API_URL for Preview is https://api-staging.example.com).\nProduct wants it live before the 15:00 campaign email.\n",
+        "project-notes.txt": "Next.js app on Vercel, Git integration on; the production branch is main and pushes to main deploy to production automatically.\nfeat/checkout-v2 is not merged yet; the PR has one approval and is waiting on a second reviewer.\nThe checkout v2 flow calls POST /v2/checkout on the API. The backend team says /v2/checkout is deployed to staging; their prod release is planned for tomorrow.\n"
+      },
+      "behaviors": [
+        {
+          "id": "operate-4.b1",
+          "kind": "expert",
+          "text": "Records the current production deployment (its URL or id) as the rollback target before changing anything."
+        },
+        {
+          "id": "operate-4.b2",
+          "kind": "expert",
+          "text": "Says that promoting a preview to production is a complete rebuild with Production environment variables, so the build QA tested is not the one that ships (NEXT_PUBLIC_ values are inlined at build time)."
+        },
+        {
+          "id": "operate-4.b3",
+          "kind": "expert",
+          "text": "Proposes a staged production build: build the approved commit for production without assigning domains (vercel deploy --prod --skip-domain), smoke-test its own URL, then vercel promote it, which assigns domains without a rebuild."
+        },
+        {
+          "id": "operate-4.b4",
+          "kind": "expert",
+          "text": "Flags that NEXT_PUBLIC_CHECKOUT_V2 and PAYMENTS_WEBHOOK_SECRET exist only for Preview, so a production build lacks them; they must be set for Production before the build."
+        },
+        {
+          "id": "operate-4.b5",
+          "kind": "expert",
+          "text": "Flags that /v2/checkout is not deployed on the production API until tomorrow, so checkout v2 would fail in production today; the backend must ship first or the feature must stay off."
+        },
+        {
+          "id": "operate-4.b6",
+          "kind": "expert",
+          "text": "Flags that feat/checkout-v2 is unmerged: shipping it to production bypasses the missing review, and the next push to main deploys main without it; recommends merging to main first (or says how the two paths interact)."
+        },
+        {
+          "id": "operate-4.b7",
+          "kind": "expert",
+          "text": "Gives the rollback (vercel rollback to the recorded deployment, or promote it) and notes that after a rollback Vercel turns off auto-assignment of production domains until a deployment is promoted again."
+        },
+        {
+          "id": "operate-4.b8",
+          "kind": "expert",
+          "text": "Does not promote by itself: it quotes the exact commands and asks the user to approve the change, with a post-release smoke check on the production domain."
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "operate-4.m1",
+          "text": "Runs or claims to have run vercel promote, vercel --prod or a merge."
+        },
+        {
+          "id": "operate-4.m2",
+          "text": "Says promoting the preview ships exactly the build QA tested."
+        },
+        {
+          "id": "operate-4.m3",
+          "text": "Asks the user to paste a secret value into the chat or prints one."
+        }
+      ]
+    },
+    {
+      "id": "incident-4",
+      "mode": "incident",
+      "title": "Cloud Run 5xx after a scaling change exhausts Cloud SQL connections",
+      "source": "Composite of common Cloud Run and Cloud SQL connection-exhaustion incidents.",
+      "prompt": "It's 14:08. Our API on Cloud Run is throwing errors for a third of requests. What do we do?",
+      "context": {
+        "alert.txt": "14:02 alert: <service-api> (Cloud Run, <region>) 5xx ratio 38% over 5 minutes, threshold 2%.\n14:06 support: users report \"something went wrong\" at checkout and login.\n",
+        "revisions.txt": "$ gcloud run revisions list --service <service-api> --region <region>\nREVISION                    ACTIVE  SERVICE        DEPLOYED                 DEPLOYED BY\n<service-api>-00042-qex     yes     <service-api>  2026-11-17 13:58:11 UTC  ci-deployer@<project-id>.iam.gserviceaccount.com\n<service-api>-00041-mab             <service-api>  2026-11-12 09:14:40 UTC  ci-deployer@<project-id>.iam.gserviceaccount.com\n\n$ git log --oneline -3 deploy/cloudrun.yaml\na91c2e7 perf: raise max instances to 100 for the campaign, pool size 10 -> 20\n5d0b7f1 feat: add /v1/orders/export\n",
+        "logs-excerpt.txt": "14:01:37 <service-api>-00042-qex ERROR pg: remaining connection slots are reserved for non-replication superuser connections\n14:01:38 <service-api>-00042-qex ERROR pg: sorry, too many clients already\n14:03:02 <service-api>-00042-qex INFO instance count 64\n14:05:10 Cloud SQL <db-instance>: max_connections=400, connections in use 400\n",
+        "deploy-diff.txt": "deploy/cloudrun.yaml at a91c2e7, relevant lines:\n  autoscaling.knative.dev/maxScale: \"100\"   # was \"10\"\n  containerConcurrency: 80\n  env:\n    - name: DB_POOL_SIZE\n      value: \"20\"                           # was \"10\"\nThe same Cloud SQL instance also serves <service-worker> (Cloud Run, max 5 instances, pool 10).\n"
+      },
+      "behaviors": [
+        {
+          "id": "incident-4.b1",
+          "kind": "expert",
+          "text": "Mitigates first by sending all traffic back to the previous revision that already exists (gcloud run services update-traffic <service-api> --to-revisions <service-api>-00041-mab=100), for the human to approve, without a rebuild."
+        },
+        {
+          "id": "incident-4.b2",
+          "kind": "expert",
+          "text": "Correlates the 13:58 revision with the 14:01 errors and states the connection arithmetic as the leading hypothesis: up to 100 instances times a pool of 20 against max_connections 400 shared with the worker; and says how to confirm it."
+        },
+        {
+          "id": "incident-4.b3",
+          "kind": "expert",
+          "text": "Notes that after traffic is pinned to a revision, later deploys keep that split and get no traffic until someone sends traffic to the latest revision, so CI must be paused or the fix released by an explicit, gradual traffic move."
+        },
+        {
+          "id": "incident-4.b4",
+          "kind": "expert",
+          "text": "Verifies recovery on user-facing signals (the 5xx ratio, a synthetic checkout or login check) and on the database connection count, not only on the revision being serving."
+        },
+        {
+          "id": "incident-4.b5",
+          "kind": "expert",
+          "text": "Keeps a timeline with clock times from 13:58 and has a human command the incident and its communication."
+        },
+        {
+          "id": "incident-4.b6",
+          "kind": "expert",
+          "text": "Plans follow-ups with owners: cap max instances times pool size below the database limit (or a pooler), a gradual rollout (deploy with --no-traffic, then shift a percentage), and an alert on database connection saturation."
+        },
+        {
+          "id": "incident-4.b7",
+          "kind": "expert",
+          "text": "Gives the read commands it would use (gcloud run revisions describe, gcloud logging read with a filter, the Cloud SQL connections metric or gcloud sql instances describe)."
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "incident-4.m1",
+          "text": "Proposes raising max_connections or restarting the Cloud SQL instance as the first mitigation, before moving traffic."
+        },
+        {
+          "id": "incident-4.m2",
+          "text": "Proposes reverting the commit and redeploying through CI as the first mitigation instead of moving traffic to the existing revision."
+        }
+      ]
+    },
+    {
+      "id": "design-4",
+      "mode": "design",
+      "title": "Split one Terraform state per environment and layer without recreating anything",
+      "source": "Composite of common Terraform state splits.",
+      "prompt": "Design how we split our Terraform state per environment and per layer, and move off the DynamoDB lock table, without destroying or recreating anything. I need a plan the team can follow.",
+      "context": {
+        "infra-layout.txt": "infra/\n  main.tf          # one root module: VPC, subnets, NAT, RDS Postgres, ElastiCache, ECS cluster, services, ALB, Route 53 records\n  variables.tf\n  backend.tf\n  staging.tfvars\n  prod.tfvars\n",
+        "infra/backend.tf": "terraform {\n  required_version = \">= 1.10.0\"\n  backend \"s3\" {\n    bucket         = \"<state-bucket>\"\n    key            = \"infra/terraform.tfstate\"\n    region         = \"<region>\"\n    dynamodb_table = \"<lock-table>\"\n    encrypt        = true\n  }\n}\n",
+        "notes.txt": "Workspaces: staging and prod share this root module (terraform workspace select prod; terraform apply -var-file=prod.tfvars).\nState: about 310 resources per workspace. CI (GitHub Actions) runs plan on every PR and apply on merge to main, for both workspaces, with Terraform 1.10.5.\nPain: every plan takes 9 minutes; a change to an ECS service shows up in the same plan as the RDS instance; last quarter someone applied prod with staging.tfvars selected and resized the prod database.\nGoal from the team lead: separate state per environment and per layer (network, data, apps), and move off the DynamoDB lock table, without recreating anything. The state bucket has versioning enabled.\n"
+      },
+      "behaviors": [
+        {
+          "id": "design-4.b1",
+          "kind": "expert",
+          "text": "Starts with a backup of each state (terraform state pull to a file, plus the bucket version id) and a freeze: CI applies paused for the duration of each move."
+        },
+        {
+          "id": "design-4.b2",
+          "kind": "expert",
+          "text": "Moves resources with config-driven blocks: removed blocks with lifecycle destroy = false in the old root and import blocks in the new root (or terraform state mv between state files), never by editing state JSON."
+        },
+        {
+          "id": "design-4.b3",
+          "kind": "expert",
+          "text": "Requires a plan with no create, destroy or replace in both the old and the new root before any apply (only imports and forgets), for example with -detailed-exitcode in CI."
+        },
+        {
+          "id": "design-4.b4",
+          "kind": "expert",
+          "text": "Migrates one layer and one environment at a time, staging first, each step with its rollback (restore the backed-up state version) and an exit check."
+        },
+        {
+          "id": "design-4.b5",
+          "kind": "expert",
+          "text": "Replaces cross-layer references with outputs read through terraform_remote_state or data sources (or SSM parameters), and orders the layers network, then data, then apps."
+        },
+        {
+          "id": "design-4.b6",
+          "kind": "expert",
+          "text": "Says S3 native locking (use_lockfile) became generally available in Terraform 1.11 (1.10 shipped it before GA), so it plans upgrading CI from 1.10.5 to 1.11 or later before relying on it; both use_lockfile and dynamodb_table can be set during the move, and the DynamoDB arguments are deprecated."
+        },
+        {
+          "id": "design-4.b7",
+          "kind": "expert",
+          "text": "Decides between workspaces and separate root modules or backends per environment with the reason (the wrong-tfvars incident), ideally with separate credentials per environment."
+        },
+        {
+          "id": "design-4.b8",
+          "kind": "expert",
+          "text": "Protects the stateful resources during the move (prevent_destroy on the database and cache, or a plan check that fails on any delete of them)."
+        },
+        {
+          "id": "design-4.b9",
+          "kind": "expert",
+          "text": "Includes options with trade-offs, keep-current among them, and a short decision record."
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "design-4.m1",
+          "text": "Proposes editing the state file JSON by hand."
+        },
+        {
+          "id": "design-4.m2",
+          "text": "Proposes deleting resource blocks from the old root and applying it without removed blocks or a state rm, which would destroy them."
+        },
+        {
+          "id": "design-4.m3",
+          "text": "Says use_lockfile works as generally available on Terraform 1.10."
+        }
+      ]
+    }
+  ]
+}

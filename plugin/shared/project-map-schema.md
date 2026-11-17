@@ -28,6 +28,25 @@ A map keeps only what cannot be looked up. Repository remotes, default branches,
 | `team` | no | `{ "<area>": "<person>" }` assignment split |
 | `open_questions[]` | no | `{ q, tried }`: what is unknown and what was already searched |
 | `glossary` | no | `{ "<preferred term>": ["<term to avoid>", …] }`: one concept, one word in tracker tasks. `task-lint` and the tracker's `preview` warn on an avoided term in a subject or description, outside code spans, quoted copy and `{placeholders}` |
+| `deploy` | no | How the project ships, for the devops role: references only, never a secret value. `{ release_model, owner, timezone, environments, targets[], secrets[], health[], rollback, gotchas[] }`, described below |
+
+### deploy
+
+The block holds only what the repositories, Jenkins and AWS cannot tell: which job, app and parameters this project owns, who approves each environment, and which secret source feeds which sync target. Shared infrastructure (Jenkins, ssh hosts, AWS profiles, the pass store) lives once in `<profile>/infra.json` (`profile-layout.md`), and the block points at it as `infra:<name>`. A value not yet known is written `<verify>` or `<verify: what to check>`; the schema accepts it, and doctor lists it as a gap.
+
+| Field | Meaning |
+|---|---|
+| `release_model` | How a change reaches each environment, one or two sentences |
+| `owner` | `{ "<area>": "<person>" }`, such as `ci_cd` and `prod_release`; `user` is the map's owner |
+| `timezone` | IANA zone `allowed_hours` and `freeze` are read in; required once either is set |
+| `environments.<name>` | `{ tier, approval, allowed_hours?, freeze?, hosts?, aws?, expect? }`. `tier` is `prod`, `staging` or `dev`. `approval` is `none` (ships on merge), `ask` (devops runs it after one approval) or `user` (only the user runs it). `allowed_hours` lists windows such as `Mon-Thu 09:00-16:00`; `freeze` lists `{ from, to, reason }` dates (`YYYY-MM-DD`). Both are per-project data; the live go/no-go reads them later. `hosts` lists `infra:<ssh alias>`, `aws` is `infra:<AWS profile>` of the environment's account. `expect.deletion_protection` lists `<service>:<name>` resources (such as `rds:<db>`) that must keep deletion protection on; nothing checks it yet, and the devops role will compare it with the live state |
+| `targets[]` | `{ name, repo, kind, jenkins, job, app?, branch?, env_param, sha_param, confirm_param?, select?, envs }`. `repo` is a `repos[].path`. `kind` names a deployer pack installed in the kit, `plugin/deployers/<kind>/pack.mjs`, registered in `plugin/lib/deployers.mjs` the way trackers are (ADR 0025); the pack adds the fields its kind takes, its preflight, its live-SHA read, its trigger and the CI program it owns. The kit ships `jenkins-promote` (a Jenkins job deploys an image by SHA or tag) or `amplify-pointer` (a Jenkins job moves a branch that an Amplify app builds; it also needs `app` and `branch`, where `<env>` stands for the job's environment value, such as `deploy/<env>`). `env_param`, `sha_param` and `confirm_param` name the job's parameters; `select` holds the parameters this map always sets, such as `{ "PROJECT": "shop" }`. `envs` keys each environment value the job takes to a `deploy.environments` name, such as `{ "main": "prod" }` when the job calls prod `main`; the tier comes from that environment only |
+| `secrets[]` | `{ target, env, source, sync, aws? }`: `source` is `pass:<path under the pass store root>`, `sync` is `jenkins-credential:<id>` or `ssm:<name>`, `aws` is the `infra:<profile>` an `ssm` sync writes with when it is not the environment's. Names only: a drift check compares variable names, never values |
+| `health[]` | `{ env, url }`: a URL that answers when the environment is up |
+| `rollback` | How a bad release is undone, and who runs it |
+| `gotchas` | Deploy traps the repositories do not reveal, one sentence each |
+
+**Tiers.** `plugin/lib/deploy-tiers.mjs` `tierOf({ maps, infra }, ref)` resolves a `{ host }`, `{ profile }`, `{ map, environment }` or `{ map, target, env }` to a tier, and the stricter side wins: an environment is at least as high as the declared tier of each of its hosts, a host as high as every environment that lists it, and an AWS profile as high as every environment or `ssm` sync that uses it. Anything unknown or unresolvable (a missing `infra.json`, an undefined name, a mistyped tier, a value `envs` does not map) is `prod`, and the resolver never throws. `tierDowngrades(before, after)` compares two `resolvedTiers` records, which hold each environment, each target value, and every ssh alias and AWS profile in `infra.json` whether or not a map lists it, and lists each entry whose tier went down, so remapping `main` from `prod` to `dev` counts; an entry that disappears resolves to `prod` and does not.
 
 Each role skill runs inline in the session the user types into; no key changes that. A map an older kit wrote may still hold `sessions` or `jobs`: both are ignored, and `project-map.mjs doctor` names them in one `warn` line.
 
@@ -35,11 +54,15 @@ Each role skill runs inline in the session the user types into; no key changes t
 
 ## What doctor checks
 
-`plugin/lib/project-map-schema.mjs` holds the fields of the table above as data, with a one-line meaning each. `project-map.mjs doctor` checks the map against it: a key the schema does not know is a `warn` (a typo is ignored by every script), and a value of the wrong type, or a language other than `vi` or `en`, is a `fail` that stops the other checks. Then it checks the required fields, the repositories, the tracker type and the sources, and names each gap by the role it degrades:
+`plugin/lib/project-map-schema.mjs` holds the fields of the table above as data, with a one-line meaning each; the `deploy` block and `infra.json` are in `plugin/lib/deploy-schema.mjs`. `project-map.mjs doctor` checks the map against it: a key the schema does not know is a `warn` (a typo is ignored by every script), and a value of the wrong type, or a language other than `vi` or `en`, is a `fail` that stops the other checks. Then it checks the required fields, the repositories, the tracker type and the sources, and names each gap by the role it degrades:
 
 - `gap status moves: NOT_READY`: a tracker with no `flow` (and no legacy `merge_status`), so `op-status.mjs` and `merged-sweep.mjs` skip every work item.
 - `gap status moves: READY with gaps`: a flow with no `not_started`, so an item still in its tracker's first status never moves when work starts.
 - `gap pm: READY with gaps`: a tracker with no `team`, so every new task's assignee is asked.
+- `gap devops: NOT_READY`: a `deploy` block whose references do not resolve: no or an unparseable `infra.json`, an `infra:<name>` missing from it, a target `repo` in no `repos[]` entry, an `envs`, `secrets[].env` or `health[].env` value that is no environment, a secret whose target is not a target name, a target `kind` no installed deployer pack provides, a target missing a field its `kind` needs, a bad `timezone`, or `allowed_hours` or `freeze` with no `timezone`. Each line names the path and what breaks; the other roles stay ready.
+- `gap devops: READY with gaps`: values still `<verify>`, an environment whose host has a higher tier, or a `pass:` source missing from the pass store on this machine.
+
+With a `deploy` block, doctor also fails on any string in it that looks like a secret value (`fail secret <path>`, never repeating the value), prints `ok deploy` when every reference resolves, and warns about `infra.json` entries no map refers to. It records the resolved tiers in `$TEDY_STATE_DIR/deploy-tiers/<name>.json` while devops has no `NOT_READY` gap, and while a tier is lower than the recorded one it prints `warn deploy tiers: <entry> was <tier>, now <tier>; …` on every run; deleting that file accepts the new tiers, and the profile guard asks before an agent deletes or writes it. The profile guard also asks before an agent edit to `infra.json` or a map that lowers an entry in any map's record (`plugin/lib/deploy-tier-edits.mjs`). The record is per machine, because the state dir is not synced.
 
 Its first line is `NOT_READY` on any `fail`, `READY with gaps` when only gaps remain, and `READY` otherwise. When the working directory is its own git repository under the map's path but in no `repos[]` entry, `doctor` prints a `warn map match` line and `resolve` a `warn:` line on stderr, because the map matched only through its broad path.
 

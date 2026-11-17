@@ -9,6 +9,8 @@ import { registeredTypes } from "./tracker.mjs";
 import { degradedRoles, jsonSchema, schemaEntries, validateMap, versionCheck } from "./project-map-schema.mjs";
 import { formatChecks, initSchema, loadMaps, migrateMap, PROJECTS_DIR } from "./project-map-files.mjs";
 import { redact } from "./api-request.mjs";
+import { deployDoctor, infraJsonSchema, INFRA_SCHEMA_FILE } from "./deploy-inventory.mjs";
+import { STATE_DIR } from "./state-dir.mjs";
 
 export { loadMaps, parseMap, PROJECTS_DIR } from "./project-map-files.mjs";
 
@@ -195,6 +197,8 @@ async function doctor(cwd) {
   if (gaps.optional.length) results.push({ check: "optional fields", status: "warn", detail: `unset: ${gaps.optional.join(", ")}` });
   const obsolete = obsoleteCheck(map);
   if (obsolete) results.push(obsolete);
+  const deploy = map.deploy ? deployDoctor(resolved, { maps: loadMaps(), profile: dirname(PROJECTS_DIR), state: STATE_DIR }) : { results: [], gaps: [] };
+  results.push(...deploy.results);
   try {
     execFileSync("gh", ["auth", "status"], { stdio: "ignore" });
     results.push({ check: "gh auth", status: "ok", detail: "logged in" });
@@ -221,7 +225,7 @@ async function doctor(cwd) {
       results.push({ check: "tracker", status: "fail", detail: `${map.tracker.instance} unreachable: ${error.message}` });
     }
   }
-  return report(results, degradedRoles(map));
+  return report(results, [...degradedRoles(map), ...deploy.gaps]);
 }
 
 function report(results, roles) {
@@ -271,12 +275,18 @@ function explain(key) {
 async function main([command, argument]) {
   if (command === "explain") return explain(argument);
   if (command === "schema") {
-    console.log(JSON.stringify(jsonSchema(), null, 2));
+    if (argument !== undefined && argument !== "infra") {
+      console.error("usage: project-map.mjs schema [infra]");
+      return 2;
+    }
+    console.log(JSON.stringify(argument === "infra" ? infraJsonSchema() : jsonSchema(), null, 2));
     return 0;
   }
   if (command === "init-schema") {
     const { file, written } = initSchema();
     console.log(written ? `wrote ${file}; editors now check each map's "$schema"` : `${file} is already current`);
+    const infra = initSchema(dirname(PROJECTS_DIR), INFRA_SCHEMA_FILE);
+    console.log(infra.written ? `wrote ${infra.file}; editors now check infra.json` : `${infra.file} is already current`);
     return 0;
   }
   if (command === "migrate") {
@@ -310,7 +320,7 @@ async function main([command, argument]) {
     console.log(`required: ${gaps.required.join(", ") || "none"}\noptional: ${gaps.optional.join(", ") || "none"}`);
     return gaps.required.length ? 1 : 0;
   }
-  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key] | migrate <name> | init-schema | schema");
+  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key] | migrate <name> | init-schema | schema [infra]");
   return 2;
 }
 

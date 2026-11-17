@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { loadConfig } from "./profile.mjs";
+import { loadConfig } from "./profile-config.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 export const LABELS = {

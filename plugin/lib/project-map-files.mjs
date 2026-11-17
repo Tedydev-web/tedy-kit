@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { profileDir } from "./profile.mjs";
+import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
 export const PROJECTS_DIR = join(profileDir(), "projects");
@@ -66,11 +66,12 @@ export function migrateMap(name, dir = PROJECTS_DIR) {
   return { source, target };
 }
 
-export function initSchema(dir = PROJECTS_DIR) {
-  const file = join(dir, SCHEMA_FILE);
-  if (existsSync(file) && readFileSync(file, "utf8") === readFileSync(SHIPPED_SCHEMA, "utf8")) return { file, written: false };
+export function initSchema(dir = PROJECTS_DIR, name = SCHEMA_FILE) {
+  const file = join(dir, name);
+  const shipped = fileURLToPath(new URL(`../shared/${name}`, import.meta.url));
+  if (existsSync(file) && readFileSync(file, "utf8") === readFileSync(shipped, "utf8")) return { file, written: false };
   mkdirSync(dir, { recursive: true });
-  copyFileSync(SHIPPED_SCHEMA, file);
+  copyFileSync(shipped, file);
   return { file, written: true };
 }
 

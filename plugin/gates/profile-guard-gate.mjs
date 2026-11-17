@@ -1,20 +1,47 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { basename, dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ask, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { profileDir } from "../lib/profile.mjs";
-import { bashInputs } from "./git-gate.mjs";
-import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
+import { profileDir } from "../lib/profile-config.mjs";
+import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
+import { isTierFile, tierEditCheck } from "../lib/deploy-tier-edits.mjs";
+import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";
+import { INTERPRETER, SHELLS, scriptOperand } from "../lib/shell-program-arguments.mjs";
+import { bashInputs, commandTokens } from "./git-gate.mjs";
+import { expandHome, tokenize, walkParts } from "../lib/shell-segments.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const GUARDED_FILES = ["config.json", "rules.md"];
 const HEAD_MOVES = new Set(["checkout", "switch", "reset", "pull", "merge", "rebase"]);
+const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
+const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
+const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
+const HOME_VARIABLE = /^\$(?:\{HOME\}|HOME(?![A-Za-z0-9_]))/;
+const NAMES_TIER_FILES = /\binfra\.json\b|deploy-tiers/;
+const OUTPUT_REDIRECT = /^\d*(?:&>>?|>>?\|?)/;
+const KIT_ROOT = real(fileURLToPath(new URL("..", import.meta.url)));
+const READERS = new Set(["cat", "head", "tail", "less", "more", "wc", "jq", "rg", "grep", "diff", "cmp", "stat", "ls", "file", "sha256sum", "md5sum"]);
 
 export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
 
 export const REASON =
   "tedy gate: this changes the profile config or rules, or moves the release worktree the live plugin runs from. Allow it only if the user asked for this exact change in this turn.";
+
+export const SETTINGS_REASON =
+  "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the ask rules every kit publish prompts through. Allow it only if the user asked for this exact change in this turn; a kit ask rule removed here stops that prompt.";
+
+export const UNDIFFABLE_TIER_REASON =
+  "tedy gate: this changes infra.json or a project map in a form the gate cannot diff for a lowered deploy tier. Allow it only if the user asked for this exact change in this turn; an Edit, MultiEdit or Write is diffed instead of asked.";
+
+export const TIER_RECORD_REASON =
+  "tedy gate: this changes the deploy tier record that project-map doctor compares every tier against, and deleting it accepts any lowered tier. Allow it only if the user asked for this exact change in this turn.";
+
+export const KILL_SWITCH_REASON =
+  "tedy gate: this changes the infra kill switch, which stops every infra-run.mjs call while it exists. Turning it on or off belongs to the user: allow it only if the user asked for this exact change in this turn.";
+
+const tierReason = (lowered) =>
+  `tedy gate: this edit lowers a deploy tier (${lowered.map((change) => `${change.key} was ${change.from}, now ${change.to}`).join("; ")}), so devops would treat that target with less care. Allow it only if the user asked for this exact change in this turn.`;
 
 function real(path) {
   try {
@@ -37,24 +64,106 @@ function movesRelease(dir, tokens, release) {
   return HEAD_MOVES.has(tokens[index]) && inside(release, real(target));
 }
 
-export function evaluate(input, { profile = profileDir(), release = releaseDir() } = {}) {
+function spellings(token) {
+  const path = token.replace(REDIRECT_PREFIX, "");
+  const value = path.indexOf("=");
+  return (value > 0 ? [path, path.slice(value + 1)] : [path]).map((form) => form.replace(HOME_VARIABLE, "~"));
+}
+
+function namesInCode(dir, command, named, trusted = () => false) {
+  const [program, ...args] = command;
+  if (!program || !(INTERPRETER.test(program) || SHELLS.has(program))) return false;
+  if (args.some(named)) return true;
+  const { script } = scriptOperand(program, args);
+  if (script === undefined || script === "-") return false;
+  const path = resolve(dir, expandHome(script));
+  if (trusted(real(path))) return false;
+  try {
+    if (!statSync(path).isFile()) return false;
+  } catch {
+    return false;
+  }
+  try {
+    return named(readFileSync(path, "utf8"));
+  } catch {
+    return true;
+  }
+}
+
+function changesSettings(dir, tokens, command, files) {
+  const paths = tokens.flatMap((token) => spellings(token).map((form) => real(resolve(dir, expandHome(form)))));
+  if (paths.some((path) => files.has(path))) return true;
+  const folders = new Set([...files].map(dirname));
+  const names = new Set([...files].map((file) => basename(file)));
+  if (paths.some((path) => folders.has(path)) && tokens.some((token) => names.has(basename(token)))) return true;
+  return namesInCode(dir, command, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)));
+}
+
+const realFile = (path) => join(real(dirname(path)), basename(path));
+
+const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
+const stronger = (a, b) => (!a ? b : !b ? a : STRONGER.indexOf(a) <= STRONGER.indexOf(b) ? a : b);
+
+function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
+  const reader = READERS.has(basename(command[0] ?? ""));
+  let found = null;
+  tokens.forEach((token, at) => {
+    const paths = spellings(token).map((form) => realFile(resolve(dir, expandHome(form))));
+    const kill = paths.includes(killSwitch);
+    const record = paths.some((path) => inside(records, path));
+    if (!kill && !record && !paths.some((path) => isTierFile(profile, path))) return;
+    if (reader && !OUTPUT_REDIRECT.test(token) && !OUTPUT_REDIRECT.test(tokens[at - 1] ?? "x")) return;
+    found = stronger(found, kill ? KILL_SWITCH_REASON : record ? TIER_RECORD_REASON : UNDIFFABLE_TIER_REASON);
+  });
+  if (found) return found;
+  const named = (text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects"));
+  return namesInCode(dir, command, named, (path) => inside(KIT_ROOT, path)) ? UNDIFFABLE_TIER_REASON : null;
+}
+
+function tierEdit(input, target, places) {
+  if (target === places.killSwitch) return KILL_SWITCH_REASON;
+  if (inside(places.records, target)) return TIER_RECORD_REASON;
+  if (!isTierFile(places.profile, target)) return null;
+  const { undiffable, lowered } = tierEditCheck(input, target, places.profile);
+  if (undiffable) return UNDIFFABLE_TIER_REASON;
+  return lowered.length ? tierReason(lowered) : null;
+}
+
+export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir() } = {}) {
   const cwd = input.cwd ?? process.cwd();
   const guarded = new Set(GUARDED_FILES.map((name) => real(join(profile, name))));
+  const settingsFiles = [settings, join(dirname(settings), "settings.local.json")];
+  const files = new Set([...settingsFiles, ...settingsFiles.map(real)]);
   const releaseRoot = real(release);
-  const names = (path) => guarded.has(real(resolve(cwd, expandHome(path))));
+  const places = { profile: real(profile), records: real(join(state, "deploy-tiers")), killSwitch: realFile(join(state, KILL_FILE)) };
   if (EDIT_TOOLS.has(input.tool_name)) {
     const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
-    return typeof path === "string" && names(path) ? REASON : null;
+    if (typeof path !== "string") return null;
+    const target = real(resolve(cwd, expandHome(path)));
+    if (guarded.has(target)) return REASON;
+    if (files.has(target)) return SETTINGS_REASON;
+    return tierEdit(input, realFile(resolve(cwd, expandHome(path))), places);
   }
+  const code = input.tool_input?.code;
+  if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && input.tool_input?.language !== "shell" && typeof code === "string") {
+    if (NAMES_SETTINGS.test(code) || [...files].some((file) => code.includes(file))) return SETTINGS_REASON;
+    if (NAMES_TIER_FILES.test(code) || code.includes(join(profile, "projects"))) return UNDIFFABLE_TIER_REASON;
+  }
+  let settingsChange = false;
+  let tierChange = null;
   for (const item of bashInputs(input).inputs ?? []) {
     if (item.tool_name !== "Bash" || typeof item.tool_input?.command !== "string") continue;
-    for (const { dir, tokens } of walkSegments(item.tool_input.command, item.cwd ?? cwd)) {
+    for (const { text, dir, changesDir } of walkParts(item.tool_input.command, item.cwd ?? cwd)) {
+      if (changesDir) continue;
+      const tokens = tokenize(text);
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
+      settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);
+      tierChange = stronger(tierChange, changesTiers(dir, tokens, commandTokens(text), places));
     }
   }
-  return null;
+  return settingsChange ? SETTINGS_REASON : tierChange;
 }
 
 export function run() {

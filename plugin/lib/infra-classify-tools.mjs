@@ -1,0 +1,158 @@
+const verbs = (text) => new Set(text.split(" "));
+
+const TERRAFORM = new Map([
+  ...[..."fmt validate version providers graph get help".split(" ")].map((verb) => [verb, "R0"]),
+  ...[..."output show plan console".split(" ")].map((verb) => [verb, "R1"]),
+  ...[..."import refresh taint untaint test".split(" ")].map((verb) => [verb, "M"]),
+  ...[..."destroy force-unlock".split(" ")].map((verb) => [verb, "D"]),
+]);
+const PASS_READS = verbs("ls list find search version help");
+const PASS_WRITES = verbs("insert add edit generate mv rename cp copy init");
+const PASS_DELETES = verbs("rm remove delete");
+const PASS_GIT_READS = verbs("log status diff show");
+const CURL_DATA = /^(?:-d|--data|--data-raw|--data-binary|--data-urlencode|--data-ascii|--json|-F|--form|--form-string|-T|--upload-file)(?:=|$)/;
+const CURL_AUTH = /^(?:-u|--user|-b|--cookie|-n|--netrc|--netrc-file|--netrc-optional|-K|--config|-E|--cert|--oauth2-bearer)(?:=|$)/;
+const WGET_DATA = /^--(?:post-data|post-file|body-data|body-file)(?:=|$)/;
+const WGET_AUTH = /^--(?:user|password|http-user|http-password|load-cookies)(?:=|$)/;
+const REMOTE_R0 = verbs("uptime df free uname hostname whoami id date ps w who ls pwd du stat echo true printf nproc lsblk ip ss netstat which type test lsof sha256sum md5sum wc");
+const REMOTE_R1 = verbs("cat head tail less more grep rg tac env printenv journalctl strings base64 find");
+const REMOTE_D = verbs("rm rmdir shred dropdb dropuser mkfs wipefs truncate");
+const REMOTE_EDITS = verbs("tee cp mv install ln dd touch mkdir chmod chown chgrp chattr setfacl vi vim nano ed ex patch visudo");
+const SYSTEMCTL_READS = verbs("status is-active is-enabled is-failed list-units list-timers list-unit-files show cat");
+
+export const positionals = (args, valueFlags = new Set()) => {
+  const found = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (!args[index].startsWith("-")) found.push(args[index]);
+    else if (valueFlags.has(args[index])) index += 1;
+  }
+  return found;
+};
+
+export function classifyTerraform(args) {
+  const words = args.filter((word) => !/^-chdir=/.test(word));
+  const [verb, second] = positionals(words);
+  const verdict = (cls, why) => ({ tool: "terraform", target: null, cls, why });
+  if (verb === undefined) return verdict("R0", "terraform with no subcommand prints help");
+  if (verb === "login" || verb === "logout") return { ...verdict("P", `terraform ${verb} writes a credential`), refused: true };
+  if (verb === "init") return words.some((word) => /^-(?:migrate-state|force-copy)$/.test(word)) ? verdict("M", "terraform init -migrate-state moves state") : verdict("R0", "terraform init installs providers");
+  if (verb === "apply") {
+    if (words.some((word) => word === "-destroy")) return verdict("D", "terraform apply -destroy destroys");
+    return second === undefined ? verdict("P", "terraform apply without a saved plan applies whatever it plans now") : verdict("M", "terraform apply applies a saved plan");
+  }
+  if (verb === "state") {
+    if (second === "list") return verdict("R0", "terraform state list prints addresses");
+    if (second === "pull" || second === "show") return verdict("R1", `terraform state ${second} prints state, which can hold secrets`);
+    if (second === "rm") return verdict("D", "terraform state rm forgets resources");
+    return verdict("M", `terraform state ${second ?? ""} changes state`.trim());
+  }
+  if (verb === "workspace") {
+    if (second === "list" || second === "show") return verdict("R0", `terraform workspace ${second}`);
+    if (second === "delete") return verdict("D", "terraform workspace delete");
+    return verdict("M", `terraform workspace ${second ?? ""} changes the ambient workspace`.trim());
+  }
+  if (verb === "plan" && words.includes("-destroy")) return verdict("R1", "terraform plan -destroy reads state");
+  const cls = TERRAFORM.get(verb);
+  return cls ? verdict(cls, `terraform ${verb}`) : verdict("P", `terraform ${verb} is a subcommand the gate does not know`);
+}
+
+export function classifyAnsible(program, args) {
+  const verdict = (cls, why) => ({ tool: program, target: null, cls, why });
+  const has = (...flags) => args.some((word) => flags.includes(word));
+  if (program === "ansible-doc" || program === "ansible-config" || program === "ansible-galaxy" || program === "ansible-lint") return verdict("R0", `${program} reads local files`);
+  if (program === "ansible-pull") return verdict("M", "ansible-pull applies a playbook");
+  if (program === "ansible-inventory") return has("--graph") && !has("--vars") ? verdict("R0", "ansible-inventory --graph prints host names") : verdict("R1", "ansible-inventory prints host variables");
+  if (program === "ansible-vault") {
+    const [verb] = positionals(args);
+    return verb === "view" || verb === "decrypt" ? verdict("R1", `ansible-vault ${verb} prints secrets`) : verdict("M", `ansible-vault ${verb ?? ""} changes a vault`.trim());
+  }
+  if (program === "ansible-playbook") {
+    if (has("--syntax-check", "--list-hosts", "--list-tasks", "--list-tags")) return verdict("R0", "ansible-playbook lists or checks syntax only");
+    return has("--check", "-C") ? verdict("R1", "ansible-playbook --check reads hosts and prints diffs") : verdict("M", "ansible-playbook applies a playbook");
+  }
+  const module = args[args.findIndex((word) => word === "-m" || word === "--module-name") + 1];
+  if (has("--check", "-C")) return verdict("R1", "ansible --check reads hosts");
+  if (module === "ping") return verdict("R0", "ansible -m ping");
+  if (module === "setup" || module === "gather_facts") return verdict("R1", "ansible facts can hold secrets");
+  return verdict("M", `ansible runs ${module ?? "command"} on hosts`);
+}
+
+export function classifyPass(args) {
+  const verdict = (cls, why, extra = {}) => ({ tool: "pass", target: { kind: "local" }, cls, why, ...extra });
+  if (args.some((word) => /^(?:-c\d*|--clip(?:=.*)?|-q\d*|--qrcode(?:=.*)?)$/.test(word))) return verdict("P", "pass to the clipboard or a QR code", { refused: true });
+  const [verb, second] = positionals(args);
+  if (verb === undefined || PASS_READS.has(verb)) return verdict("R0", "pass lists entry names");
+  if (verb === "otp") return verdict("P", "pass otp yields an MFA code, which must stay off this machine's agent", { refused: true });
+  if (verb === "git") return PASS_GIT_READS.has(second) ? verdict("R0", `pass git ${second}`) : verdict("P", `pass git ${second ?? ""} changes or publishes the store`.trim());
+  if (PASS_DELETES.has(verb)) return verdict("D", `pass ${verb} deletes entries`);
+  if (PASS_WRITES.has(verb)) return verdict("P", `pass ${verb} changes the store`);
+  return verdict("R1", verb === "grep" ? "pass grep searches decrypted values" : "pass show prints a secret value");
+}
+
+export function httpRequest(program, args) {
+  const curl = program === "curl";
+  const urls = args.map((word) => word.replace(/^--url=/, "")).filter((word) => /^https?:\/\//.test(word));
+  let method = null;
+  args.forEach((word, index) => {
+    if (curl && (word === "-X" || word === "--request")) method = (args[index + 1] ?? "").toUpperCase();
+    else if (curl && /^-X./.test(word)) method = word.slice(2).toUpperCase();
+    else if (/^--(?:request|method)=/.test(word)) method = word.replace(/^--(?:request|method)=/, "").toUpperCase();
+  });
+  const sends = args.some((word) => (curl ? CURL_DATA : WGET_DATA).test(word));
+  const auth = args.some((word, index) => (curl ? CURL_AUTH : WGET_AUTH).test(word) || (/^(?:-H|--header)$/.test(word) && /^authorization:/i.test(args[index + 1] ?? "")) || /^--header=authorization:/i.test(word));
+  return { urls, method: method ?? (sends ? "POST" : "GET"), auth };
+}
+
+export function classifyHttp(program, args, bases) {
+  const { urls, method, auth } = httpRequest(program, args);
+  const base = bases.find((root) => urls.some((url) => url === root || url.startsWith(`${root}/`)));
+  if (!base) return null;
+  const path = urls.find((url) => url.startsWith(base)).slice(base.length).replace(/[?#].*$/, "");
+  const verdict = (cls, why) => ({ tool: `${program} ${base}`, target: null, cls, why });
+  if (method === "GET" || method === "HEAD") return auth ? verdict("R1", `a call to ${base} with credentials in the command line`) : verdict("R0", `a read from ${base} with no credentials`);
+  if (/\/dns_records(?:\/|$)/.test(path)) return { ...verdict(method === "DELETE" ? "D" : "P", `a ${method} to ${base}${path}`), dns: true };
+  if (method === "DELETE") return verdict("D", `a delete on ${base}`);
+  return verdict("P", `a ${method} to ${base}${path}`);
+}
+
+const REMOTE_SPEC = /^(?:[^@/:]+@)?([A-Za-z0-9][\w.-]*):(?!\/\/)/;
+const hostOf = (spec) => spec.match(/^rsync:\/\/(?:[^@/]+@)?([^/:]+)/)?.[1] ?? spec.match(REMOTE_SPEC)?.[1] ?? null;
+
+export function classifyCopy(program, args) {
+  const values = program === "scp" ? new Set(["-P", "-i", "-o", "-F", "-c", "-l", "-S", "-J", "-D", "-X"]) : new Set(["-e", "--rsh", "-f", "--filter", "--exclude", "--include", "--exclude-from", "--include-from", "--files-from", "--port", "--password-file", "-T", "--temp-dir"]);
+  const paths = positionals(args, values);
+  const destination = paths.at(-1) ?? "";
+  const sources = paths.slice(0, -1);
+  const remoteDestination = hostOf(destination);
+  const remoteSource = sources.map(hostOf).find(Boolean);
+  const host = remoteDestination ?? remoteSource;
+  const verdict = (cls, why) => ({ tool: program, target: host ? { kind: "host", name: host } : null, cls, why });
+  if (!host) return null;
+  if (program === "rsync" && args.some((word) => /^--(?:delete|remove-source-files)/.test(word))) return verdict("D", "rsync --delete removes files");
+  return remoteDestination ? { ...verdict("M", `${program} writes to ${host}`), hostEdit: true } : verdict("R1", `${program} copies files from ${host}`);
+}
+
+export function writeRedirect(tokens) {
+  for (let index = 0; index < tokens.length; index += 1) {
+    const match = tokens[index].match(/^\d*(?:>>?|>\||&>>?)(.*)$/);
+    if (!match) continue;
+    const target = match[1] || tokens[index + 1] || "";
+    if (!/^(?:\/dev\/null|&\d*-?|&-)$/.test(target)) return target || "a file";
+  }
+  return null;
+}
+
+export function classifyRemote(program, args) {
+  const verdict = (cls, why) => ({ tool: program, target: null, cls, why, onHost: true });
+  if (REMOTE_D.has(program)) return verdict("D", `${program} on a host deletes`);
+  if (REMOTE_EDITS.has(program) || (program === "sed" && args.some((word) => /^-[a-zA-Z]*i|^--in-place/.test(word))) || (program === "crontab" && !args.includes("-l"))) return { ...verdict("M", `${program} on a host edits files`), hostEdit: true };
+  if (program === "systemctl") {
+    const [verb] = positionals(args);
+    return SYSTEMCTL_READS.has(verb) ? verdict("R0", `systemctl ${verb}`) : verdict("M", `systemctl ${verb ?? ""} changes a service`.trim());
+  }
+  if (program === "sed" && !args.some((word) => /^-[a-zA-Z]*i|^--in-place/.test(word))) return verdict("R1", "sed prints file content");
+  if (program === "find" && args.some((word) => /^-(?:exec|execdir|ok|okdir|delete)$/.test(word))) return verdict("M", "find runs a command or deletes on a host");
+  if (REMOTE_R0.has(program)) return verdict("R0", `${program} reads host metadata`);
+  if (REMOTE_R1.has(program)) return verdict("R1", `${program} prints host files or logs`);
+  return verdict("M", `${program} on a host is a command the gate does not know`);
+}

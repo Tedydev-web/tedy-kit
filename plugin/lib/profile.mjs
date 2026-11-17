@@ -1,74 +1,22 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { isAbsolute, join, normalize, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CLAUDE_SETTINGS, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
+import { packInfraSections } from "./deployer-meta.mjs";
+import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
-import { STATE_DIR, stateDir, xdgDir } from "./state-dir.mjs";
+import { STATE_DIR, stateDir } from "./state-dir.mjs";
+import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES, profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
+import { infraPathChecks, INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF, readInfra, validateInfra } from "./deploy-inventory.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
-const PERSONAL_GATES = ["noComments", "draftPrOnly", "ghWrites", "publishQuote"];
 const INIT_GATES = ["ghWrites", "publishQuote"];
 const CONVENTION_GATES = ["noComments", "draftPrOnly"];
-const OBSERVABLE_GATES = ["noComments"];
-const OWNERSHIP_SWITCHES = ["draftPrOnly", "ghWrites", "publishQuote"];
-const GATE_MODES = Object.freeze({ off: false, enforce: true, observe: "observe" });
-const ALWAYS_ENFORCED = "git-gate's push, merge and PR-body checks, the tracker token gate, the profile guard, the review-run gate and the reviewer gate always enforce and take no key";
-const OBSOLETE_PUBLISH_APPROVAL = Object.freeze(["ask", "answer"]);
 
-export const DEFAULT_CONFIG = Object.freeze({
-  gates: Object.freeze({ noComments: false, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: Object.freeze([]) }),
-  language: Object.freeze({ chat: "en" }),
-});
-
-export const profileDir = (env = process.env) => env.TEDY_PROFILE_DIR || xdgDir(env.XDG_CONFIG_HOME, join(homedir(), ".config"));
-
-function checkKeys(file, value, allowed, prefix) {
-  for (const key of Object.keys(value)) if (!allowed.includes(key)) throw new Error(`${file}: unknown key "${prefix}${key}"`);
-}
-
-function isObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-export function loadConfig(dir = profileDir()) {
-  const file = join(dir, "config.json");
-  if (!existsSync(file)) return structuredClone(DEFAULT_CONFIG);
-  let raw;
-  try {
-    raw = JSON.parse(readFileSync(file, "utf8"));
-  } catch (error) {
-    throw new Error(`${file}: not valid JSON (${error.message})`);
-  }
-  if (!isObject(raw)) throw new Error(`${file}: must be a JSON object`);
-  checkKeys(file, raw, ["gates", "language"], "");
-  const gates = raw.gates ?? {};
-  const language = raw.language ?? {};
-  if (!isObject(gates)) throw new Error(`${file}: gates must be an object`);
-  if (!isObject(language)) throw new Error(`${file}: language must be an object`);
-  for (const [key, value] of Object.entries(gates)) {
-    if (value !== "observe" || OBSERVABLE_GATES.includes(key)) continue;
-    if (OWNERSHIP_SWITCHES.includes(key)) throw new Error(`${file}: gates.${key} is an ownership gate: true or false, never "observe", because in observe the agent could do what belongs to the user (ADR 0027)`);
-    throw new Error(`${file}: gates.${key} cannot observe: only gates.${OBSERVABLE_GATES.join(", gates.")} may. ${ALWAYS_ENFORCED} (ADR 0027)`);
-  }
-  checkKeys(file, gates, [...PERSONAL_GATES, "publishApproval", "roleGate", "pushExempt"], "gates.");
-  checkKeys(file, language, ["chat"], "language.");
-  for (const key of OBSERVABLE_GATES) if (key in gates && typeof gates[key] !== "boolean" && !(gates[key] in GATE_MODES)) throw new Error(`${file}: gates.${key} must be true, false, "off", "observe" or "enforce"`);
-  for (const key of PERSONAL_GATES.filter((name) => !OBSERVABLE_GATES.includes(name))) if (key in gates && typeof gates[key] !== "boolean") throw new Error(`${file}: gates.${key} must be a boolean`);
-  if ("publishApproval" in gates && !OBSOLETE_PUBLISH_APPROVAL.includes(gates.publishApproval)) throw new Error(`${file}: gates.publishApproval is obsolete and, while it stays, must be "ask" or "answer"`);
-  if ("pushExempt" in gates && !(Array.isArray(gates.pushExempt) && gates.pushExempt.every((path) => typeof path === "string" && path))) throw new Error(`${file}: gates.pushExempt must be an array of strings`);
-  if ("chat" in language && !(typeof language.chat === "string" && language.chat.trim())) throw new Error(`${file}: language.chat must be a non-empty string`);
-  return {
-    gates: {
-      ...Object.fromEntries(PERSONAL_GATES.map((key) => [key, typeof gates[key] === "string" ? GATE_MODES[gates[key]] : gates[key] ?? DEFAULT_CONFIG.gates[key]])),
-      pushExempt: (gates.pushExempt ?? []).map(expandHome),
-    },
-    language: { chat: language.chat ?? DEFAULT_CONFIG.language.chat },
-  };
-}
+export { DEFAULT_CONFIG, loadConfig, profileDir };
 
 export function resolveShared(rel, dir = profileDir()) {
   const clean = normalize(rel);
@@ -89,7 +37,7 @@ function files(dir, root = dir) {
   });
 }
 
-export const overrides = (dir = profileDir()) => files(dir).filter((rel) => existsSync(join(SHARED, rel))).sort();
+export const overrides = (dir = profileDir()) => files(dir).filter((rel) => rel !== INFRA_SCHEMA_FILE && existsSync(join(SHARED, rel))).sort();
 
 export function initProfile(dir = profileDir(), conventions = []) {
   const unknown = conventions.filter((key) => !CONVENTION_GATES.includes(key));
@@ -166,6 +114,49 @@ function publishAskRules(file) {
   return present === KIT_PUBLISH_ASK_RULES.length ? [true, count] : [false, `${count}, so a kit publish may not prompt; run profile.mjs publish-approval ask`];
 }
 
+function infraAskRules(file) {
+  let ask;
+  try {
+    ({ ask } = readSettings(file));
+  } catch (error) {
+    return [false, `${error.message}; run profile.mjs publish-approval ask`];
+  }
+  const missing = KIT_INFRA_ASK_RULES.filter((rule) => !ask.includes(rule));
+  const count = `${KIT_INFRA_ASK_RULES.length - missing.length}/${KIT_INFRA_ASK_RULES.length} in ${file}`;
+  return missing.length ? [false, `${count}, missing ${missing.join(", ")}, so an infra-run.mjs run or read may not prompt (the infra gate still asks); run profile.mjs publish-approval ask`] : [true, count];
+}
+
+function settingsGuard(file) {
+  const hooksFile = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
+  let entry;
+  try {
+    entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("profile-guard-gate.mjs")));
+  } catch (error) {
+    return [false, `${hooksFile}: ${error.message}`];
+  }
+  const matcher = entry ? new RegExp(entry.matcher) : null;
+  const unmatched = ["Edit", "Write", "Bash"].filter((tool) => !matcher?.test(tool));
+  if (unmatched.length) return [false, `profile-guard-gate is not registered for ${unmatched.join(", ")} in ${hooksFile}`];
+  const gate = fileURLToPath(new URL("../gates/profile-guard-gate.mjs", import.meta.url));
+  const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-guard-"));
+  const asks = (path) => {
+    const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: path }, cwd: "/" });
+    const out = execFileSync(process.execPath, [gate], { input, encoding: "utf8", env: { ...process.env, TEDY_CLAUDE_SETTINGS: file, TEDY_STATE_DIR: scratch } });
+    const output = out ? JSON.parse(out).hookSpecificOutput : null;
+    return output?.permissionDecision === "ask" && output.permissionDecisionReason.includes("Claude Code's user settings");
+  };
+  let missed;
+  try {
+    missed = [file, join(dirname(file), "settings.local.json")].filter((path) => !asks(path));
+  } catch (error) {
+    return [false, `profile-guard-gate could not be run: ${error.message}`];
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  if (missed.length) return [false, `profile-guard-gate does not ask before an edit to ${missed.join(" or ")}`];
+  return [true, `profile-guard-gate asks before an edit to ${file} and the settings.local.json beside it`];
+}
+
 function releaseWorktree(dir, env) {
   const file = env.TEDY_KNOWN_MARKETPLACES || join(homedir(), ".claude", "plugins", "known_marketplaces.json");
   let entry;
@@ -214,6 +205,8 @@ function doctor(dir, env = process.env) {
   check("claude-md-imports", claudeMdImports(env));
   check("claude-version", claudeVersion(env));
   check("publish-ask-rules", publishAskRules(CLAUDE_SETTINGS));
+  check("runner-ask-rules", infraAskRules(CLAUDE_SETTINGS));
+  check("settings-guard", settingsGuard(CLAUDE_SETTINGS));
   check("release-worktree", releaseWorktree(resolve(dir), env));
   if (existsSync(join(dir, "rules.md"))) {
     const size = statSync(join(dir, "rules.md")).size;
@@ -232,8 +225,29 @@ function doctor(dir, env = process.env) {
   const legacy = names.filter((rel) => rel.endsWith(".md") && !names.includes(`${rel.slice(0, -3)}.json`)).length;
   const maps = json + legacy;
   lines.push(`projects: ${maps} map${maps === 1 ? "" : "s"}${legacy ? ` (${legacy} legacy .md)` : ""}`);
+  infraLines(dir, lines, check);
   process.stdout.write(`${lines.join("\n")}\n`);
   return status;
+}
+
+function infraLines(dir, lines, check) {
+  const { file, infra, error } = readInfra(dir);
+  if (!infra && !error) return lines.push("infra: none");
+  if (error) return check("infra", [false, error]);
+  const findings = validateInfra(infra);
+  for (const finding of findings) {
+    if (finding.status === "fail") check(`infra ${finding.path}`, [false, finding.detail]);
+    else lines.push(`warn infra ${finding.path}: ${finding.detail}`);
+  }
+  if (findings.some((finding) => finding.status === "fail")) return;
+  const count = (section) => Object.keys(infra[section] ?? {}).length;
+  check("infra", [true, `${file}: ${[...Object.keys(packInfraSections()), "ssh", "aws"].map((section) => `${count(section)} ${section}`).join(", ")}, pass store ${infra.pass ? "set" : "unset"}`]);
+  for (const warning of infraPathChecks(infra)) lines.push(`warn infra ${warning.path}: ${warning.detail}`);
+  if (infra.$schema !== INFRA_SCHEMA_REF) lines.push(`warn infra format: no "$schema": "${INFRA_SCHEMA_REF}", so editors do not check infra.json`);
+  const copy = join(dir, INFRA_SCHEMA_FILE);
+  if (!existsSync(copy)) lines.push(`warn infra schema copy: ${copy} is missing; run \`project-map.mjs init-schema\` so editors check infra.json`);
+  else if (readFileSync(copy, "utf8") !== readFileSync(join(SHARED, INFRA_SCHEMA_FILE), "utf8")) lines.push(`warn infra schema copy: ${copy} differs from the kit's; run \`project-map.mjs init-schema\``);
+  else lines.push(`ok infra schema copy: ${copy} matches the kit's`);
 }
 
 const OBSOLETE_ANSWER = 'obsolete: gates.publishApproval "answer" is read as ask, because a publish is approved once, at the command prompt (ADR 0022); run profile.mjs publish-approval ask to drop it, restore the kit publish ask rules and remove the retired deny rules';
@@ -244,7 +258,8 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   const retired = retiredDenyRules().filter((rule) => current.deny.includes(rule)).length;
   if (!restore) {
     const present = KIT_PUBLISH_ASK_RULES.filter((rule) => current.ask.includes(rule)).length;
-    process.stdout.write(`publish approval: one prompt per publish, from the kit publish ask rules\nkit publish ask rules in ${settingsFile}: ${present}/${KIT_PUBLISH_ASK_RULES.length}\nretired deny rules in ${settingsFile}: ${retired}\n`);
+    const infra = KIT_INFRA_ASK_RULES.filter((rule) => current.ask.includes(rule)).length;
+    process.stdout.write(`publish approval: one prompt per publish, from the kit publish ask rules\nkit publish ask rules in ${settingsFile}: ${present}/${KIT_PUBLISH_ASK_RULES.length}\nretired deny rules in ${settingsFile}: ${retired}\nkit infra ask rules in ${settingsFile}: ${infra}/${KIT_INFRA_ASK_RULES.length}\n`);
     return 0;
   }
   if (!existsSync(file)) throw new Error(`${file} is missing; run profile.mjs init first`);
@@ -252,10 +267,12 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   const raw = JSON.parse(readFileSync(file, "utf8"));
   const next = plannedPermissions(current);
   const lines = [];
-  if (unchanged(current, next)) lines.push(`${settingsFile}: every kit publish ask rule is present and no retired deny rule is left, not written`);
+  const missing = (rules) => rules.filter((rule) => !current.ask.includes(rule)).length;
+  if (unchanged(current, next)) lines.push(`${settingsFile}: every kit publish and infra ask rule is present and no retired deny rule is left, not written`);
   else {
-    const { backup, removed, added } = writePermissions(settingsFile, current, next);
-    lines.push(`${settingsFile}: restored ${added} kit publish ask rules, removed ${removed} retired rules; backup ${backup}`);
+    const [publish, infra] = [missing(KIT_PUBLISH_ASK_RULES), missing(KIT_INFRA_ASK_RULES)];
+    const { backup, removed } = writePermissions(settingsFile, current, next);
+    lines.push(`${settingsFile}: restored ${publish} kit publish ask rules, removed ${removed} retired rules, restored ${infra} kit infra ask rules; backup ${backup}`);
   }
   if (raw.gates && "publishApproval" in raw.gates) {
     const { publishApproval: dropped, ...gates } = raw.gates;

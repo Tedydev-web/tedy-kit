@@ -1,0 +1,77 @@
+import "./test-isolation.mjs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { evaluate } from "../gates/infra-gate.mjs";
+import { KIT_INFRA_ASK_RULES } from "../lib/publish-approval-settings.mjs";
+import { shownArgv, writeRecord } from "../lib/infra-run-preview.mjs";
+import { infraInventory } from "./infra-fixtures-for-tests.mjs";
+import { tempDir } from "./temp-dir-for-tests.mjs";
+
+const RUNNER = "node /k/plugin/scripts/infra-run.mjs";
+const HASH = "0123abcd4567ef89";
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+const LIVE = "fedcba9876543210fedcba9876543210fedcba98";
+const ARGV = ["aws", "s3", "rm", "s3://shop-assets/old.txt"];
+const DEPLOY = ["jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=main", "-p", "IMAGE_TAG=0123456"];
+const PREVIEWED = Date.parse("2026-11-17T06:00:00.000Z");
+
+function setup({ cls = "D", argv = ARGV, shas = null, spec = "shop/dev", tier = "dev", replies = [] } = {}) {
+  const root = tempDir("tedy-infra-quote-");
+  const state = join(root, "state");
+  writeRecord(state, { hash: HASH, at: new Date(PREVIEWED).toISOString(), spec, tier, cls, argv, shown: shownArgv(argv), sha: shas ? SHA : null, deploy: Boolean(shas), shas });
+  const transcript = join(root, "session.jsonl");
+  const line = ([at, content]) => JSON.stringify({ type: "assistant", timestamp: new Date(PREVIEWED + at).toISOString(), message: { content } });
+  writeFileSync(transcript, `${replies.map(line).join("\n")}\n`);
+  const settingsFile = join(root, "settings.json");
+  writeFileSync(settingsFile, JSON.stringify({ permissions: { ask: KIT_INFRA_ASK_RULES } }));
+  const command = `${RUNNER} run ${spec} --preview ${HASH}${shas ? ` --sha ${SHA}` : ""} -- ${shownArgv(argv)}`;
+  const check = (override = {}) => evaluate(override.command ?? command, "/", infraInventory(), { settingsFile, state, input: { transcript_path: transcript, ...override.input } });
+  return { check, transcript };
+}
+
+const text = (body) => [{ type: "text", text: body }];
+const QUOTED = `Preview for the user:\n> environment: shop/dev (tier dev)\n> argv: ${shownArgv(ARGV)}\n> preview: ${HASH}`;
+
+test("a P or D run passes once the reply since the preview shows the environment, tier, argv and hash", () => {
+  assert.equal(setup({ replies: [[1000, text(QUOTED)]] }).check(), null);
+});
+
+test("a P or D run is refused while the reply leaves out the hash, the argv or the tier", () => {
+  for (const [quote, missing] of [
+    [QUOTED.replace(`> preview: ${HASH}`, ""), /preview hash 0123abcd4567ef89/],
+    [QUOTED.replace(`> argv: ${shownArgv(ARGV)}`, ""), /argv `aws s3 rm s3:\/\/shop-assets\/old\.txt`/],
+    [QUOTED.replace(" (tier dev)", ""), /tier dev/],
+  ]) {
+    const verdict = setup({ replies: [[1000, text(quote)]] }).check();
+    assert.equal(verdict.allow, false);
+    assert.equal(verdict.ask, undefined);
+    assert.match(verdict.reason, /^tedy infra gate \(infra-quote\): refused, nothing ran\./);
+    assert.match(verdict.reason, missing);
+  }
+});
+
+test("only reply text written after the preview counts, never thinking or a tool's input", () => {
+  assert.match(setup({ replies: [[-1000, text(QUOTED)]] }).check().reason, /infra-quote/);
+  assert.match(setup({ replies: [[1000, [{ type: "thinking", thinking: QUOTED }]]] }).check().reason, /infra-quote/);
+  assert.match(setup({ replies: [[1000, [{ type: "tool_use", name: "Bash", input: { command: QUOTED } }]]] }).check().reason, /infra-quote/);
+});
+
+test("a deploy also needs the live, to-deploy and branch-head SHAs in the reply", () => {
+  const shas = { live: LIVE, deploy: "0123456", head: SHA };
+  const base = `> environment: shop/prod (tier prod)\n> argv: ${shownArgv(DEPLOY)}\n> preview: ${HASH}`;
+  const options = { cls: "P", argv: DEPLOY, shas, spec: "shop/prod", tier: "prod" };
+  const missing = setup({ ...options, replies: [[1000, text(`${base}\n> to deploy: 0123456\n> branch head: ${SHA}`)]] }).check();
+  assert.match(missing.reason, new RegExp(`live SHA ${LIVE}`));
+  assert.equal(setup({ ...options, replies: [[1000, text(`${base}\n> live: ${LIVE}\n> to deploy: 0123456\n> branch head: ${SHA}`)]] }).check(), null);
+});
+
+test("an M run needs no quote, a missing preview record is refused and an unreadable transcript asks", () => {
+  assert.equal(setup({ cls: "M" }).check(), null);
+  const unknown = setup({ replies: [[1000, text(QUOTED)]] }).check({ command: `${RUNNER} run shop/dev --preview ffffffffffffffff -- ${shownArgv(ARGV)}` });
+  assert.match(unknown.reason, /no preview ffffffffffffffff was recorded/);
+  const blind = setup({ replies: [[1000, text(QUOTED)]] }).check({ input: { transcript_path: undefined } });
+  assert.equal(blind.ask, true);
+  assert.match(blind.reason, /cannot read this session's transcript/);
+});

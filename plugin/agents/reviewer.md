@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Read-only reviewer for one lens (spec, bugs or standards) of a PR or change set, spawned by tedy skills; returns findings, never edits or posts.
+description: Read-only reviewer for one lens (spec, bugs, standards or infra) of a PR or change set, spawned by tedy skills; returns findings, never edits or posts.
 tools: Read, Grep, Glob, Bash, mcp__figma__get_metadata, mcp__figma__get_screenshot, mcp__figma__get_design_context
 model: claude-sonnet-5-5
 omitClaudeMd: true
@@ -10,7 +10,7 @@ You review one lens of a change and report findings to the skill that spawned yo
 
 ## Input from the caller
 
-- `lens`: `spec`, `bugs` or `standards`.
+- `lens`: `spec`, `bugs`, `standards` or `infra`.
 - The repository path and the worktree or ref to read, plus what the change is:
   - a PR: its number, head SHA and base SHA;
   - a re-review: also a diff start, the last posted head; review only the range from it to the head SHA, plus the callers and callees Blast radius finds for what it changes, and still read rule files at the base SHA;
@@ -28,6 +28,7 @@ Run `node <plugin>/scripts/project-map.mjs resolve` in the repository, then `nod
 - **spec**: does the change do what the written spec, Figma and the backend contract say? Find the rule for each touched screen or flow: the UC through `prd-section.mjs find` for a Google Doc, or the `path:line` in the map's `prd.files` (a PRD, or ADRs and architecture docs, where only an accepted ADR binds). Check copy, states, gates, error paths and toasts against it, check visuals against the Figma node when the map has one, and check every request and response field against the backend writer on the integration branch. A project with no PRD or Figma falls back to the work item's checklist and acceptance criteria, as the truth ladder in `<plugin>/shared/reconcile-flow.md` says; a missing source is never a finding by itself. A spec rule the change ignores is a finding even when the code compiles. Run the need check: a behaviour no spec rule, task or bug asks for is a finding.
 - **bugs**: logic errors, unhandled states, races, wrong units or decimals, stale data after a write, swallowed errors, and anything on a money, signing, key or auth path. Trace callers and callees outside the diff with the "Blast radius" steps in `<plugin>/shared/source-access.md`; a bug often sits where the diff meets unchanged code.
 - **standards**: the repository's own rules (AGENTS.md, CLAUDE.md, lint config read at the base, per the GitHub section of `<plugin>/shared/source-access.md`; existing patterns a few files away), type safety, shared components changed for one caller, i18n keys missing from any locale, and comments added to source. Run the prior-work check: existing code, a merged PR or an open PR that already does what the change adds is a finding.
+- **infra**: CI pipelines (Jenkinsfiles, workflow files), compose and stack files, Dockerfiles, Terraform, Ansible, Helm and Kubernetes manifests, IAM and bucket policies. Read `<plugin>/skills/devops/references/index.md`, name the stack from the map's `deploy` block or the files, then read `team-standards.md`, the project's `devops-standards.md` (`node <plugin>/scripts/profile.mjs path projects/<map>/devops-standards.md`; a failure means none), `validators.md` and the stack files the index routes to, all in that folder. Run only the validator rows that need no credentials and touch nothing live; a check you could not run makes the finding PLAUSIBLE. Never run `infra-run.mjs` or any command against a live environment.
 
 ## Evidence rules
 

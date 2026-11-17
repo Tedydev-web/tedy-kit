@@ -452,6 +452,279 @@
         }
       }
     },
+    "deploy": {
+      "description": "how the project ships: references only, never secret values",
+      "type": "object",
+      "properties": {
+        "release_model": {
+          "description": "how a change reaches each environment, in one or two sentences",
+          "type": "string"
+        },
+        "owner": {
+          "description": "who owns each part of the release, keyed by area",
+          "type": "object",
+          "additionalProperties": {
+            "description": "person, or user for the map's owner",
+            "type": "string"
+          }
+        },
+        "timezone": {
+          "description": "IANA time zone that allowed_hours and freeze are read in",
+          "type": "string"
+        },
+        "environments": {
+          "description": "environments keyed by name",
+          "type": "object",
+          "additionalProperties": {
+            "description": "one environment",
+            "type": "object",
+            "properties": {
+              "tier": {
+                "description": "prod, staging or dev; an unknown or unresolvable one counts as prod",
+                "type": "string",
+                "enum": [
+                  "prod",
+                  "staging",
+                  "dev"
+                ]
+              },
+              "approval": {
+                "description": "none: it ships on merge; ask: devops runs it after one approval; user: only the user runs it",
+                "type": "string",
+                "enum": [
+                  "none",
+                  "ask",
+                  "user"
+                ]
+              },
+              "allowed_hours": {
+                "description": "windows a write may start in; unset means any time",
+                "type": "array",
+                "items": {
+                  "description": "a window such as Mon-Thu 09:00-16:00",
+                  "type": "string",
+                  "pattern": "^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:-(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))? (?:[01]\\d|2[0-3]):[0-5]\\d-(?:[01]\\d|2[0-4]):[0-5]\\d$"
+                }
+              },
+              "freeze": {
+                "description": "dates no write may start on",
+                "type": "array",
+                "items": {
+                  "description": "one freeze",
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "description": "first day, YYYY-MM-DD",
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})?$"
+                    },
+                    "to": {
+                      "description": "last day, YYYY-MM-DD",
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})?$"
+                    },
+                    "reason": {
+                      "description": "why",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "hosts": {
+                "description": "ssh hosts the environment runs on",
+                "type": "array",
+                "items": {
+                  "description": "ssh host: infra:<name> of an entry in <profile>/infra.json",
+                  "type": "string",
+                  "pattern": "^(?:infra:[\\w.-]+|<verify[^>]*>)$"
+                }
+              },
+              "aws": {
+                "description": "AWS profile of the environment's account: infra:<name> of an entry in <profile>/infra.json",
+                "type": "string",
+                "pattern": "^(?:infra:[\\w.-]+|<verify[^>]*>)$"
+              },
+              "expect": {
+                "description": "state the environment must keep, which devops compares with the live one",
+                "type": "object",
+                "properties": {
+                  "deletion_protection": {
+                    "description": "resources that must keep deletion protection on; devops reports one that has it off",
+                    "type": "array",
+                    "items": {
+                      "description": "<service>:<name> of a resource, such as rds:shop-db",
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+:\\S+$"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "tier",
+              "approval"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "targets": {
+          "description": "what devops can promote",
+          "type": "array",
+          "items": {
+            "description": "one deploy target",
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "target name the secrets and the skill use",
+                "type": "string"
+              },
+              "repo": {
+                "description": "repos[].path the target builds from",
+                "type": "string"
+              },
+              "kind": {
+                "description": "deployer pack installed in the kit: jenkins-promote: a Jenkins job deploys an image by SHA; amplify-pointer: a Jenkins job moves a branch an Amplify app builds; doctor reports any other kind as a devops gap",
+                "type": "string"
+              },
+              "jenkins": {
+                "description": "Jenkins the job runs on: infra:<name> of an entry in <profile>/infra.json",
+                "type": "string",
+                "pattern": "^(?:infra:[\\w.-]+|<verify[^>]*>)$"
+              },
+              "job": {
+                "description": "Jenkins job path that promotes the target",
+                "type": "string"
+              },
+              "env_param": {
+                "description": "job parameter that names the environment",
+                "type": "string"
+              },
+              "sha_param": {
+                "description": "job parameter that takes the SHA or image tag",
+                "type": "string"
+              },
+              "confirm_param": {
+                "description": "job parameter a prod run must set",
+                "type": "string"
+              },
+              "select": {
+                "description": "job parameters this map always sets, such as the project or app",
+                "type": "object",
+                "additionalProperties": {
+                  "description": "value",
+                  "type": "string"
+                }
+              },
+              "app": {
+                "description": "Amplify app id",
+                "type": "string"
+              },
+              "branch": {
+                "description": "Amplify branch; <env> stands for the job's environment value",
+                "type": "string"
+              },
+              "envs": {
+                "description": "the job's environment value keyed to the environment it deploys",
+                "type": "object",
+                "additionalProperties": {
+                  "description": "a deploy.environments key",
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "name",
+              "repo",
+              "kind",
+              "envs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "secrets": {
+          "description": "secret sources paired with their sync targets, names only",
+          "type": "array",
+          "items": {
+            "description": "one secret source and the place it is synced to",
+            "type": "object",
+            "properties": {
+              "target": {
+                "description": "deploy.targets name that reads it",
+                "type": "string"
+              },
+              "env": {
+                "description": "deploy.environments key",
+                "type": "string"
+              },
+              "source": {
+                "description": "pass:<path under the pass store root>; never the value",
+                "type": "string",
+                "pattern": "^(?:pass:\\S+|<verify[^>]*>)$"
+              },
+              "sync": {
+                "description": "jenkins-credential:<id> or ssm:<name> the source is synced to",
+                "type": "string",
+                "pattern": "^(?:(?:jenkins-credential|ssm):\\S+|<verify[^>]*>)$"
+              },
+              "aws": {
+                "description": "AWS profile an ssm sync writes with, when not the environment's: infra:<name> of an entry in <profile>/infra.json",
+                "type": "string",
+                "pattern": "^(?:infra:[\\w.-]+|<verify[^>]*>)$"
+              }
+            },
+            "required": [
+              "target",
+              "env",
+              "source",
+              "sync"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "health": {
+          "description": "health URLs per environment",
+          "type": "array",
+          "items": {
+            "description": "one health check",
+            "type": "object",
+            "properties": {
+              "env": {
+                "description": "deploy.environments key",
+                "type": "string"
+              },
+              "url": {
+                "description": "URL that answers when the environment is up",
+                "type": "string"
+              }
+            },
+            "required": [
+              "env",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "rollback": {
+          "description": "how a bad release is undone, and who runs it",
+          "type": "string"
+        },
+        "gotchas": {
+          "description": "deploy traps the repositories do not reveal",
+          "type": "array",
+          "items": {
+            "description": "one trap",
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "sessions": {
       "description": "ignored; an older kit wrote it",
       "deprecated": true

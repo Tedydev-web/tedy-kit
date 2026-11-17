@@ -6,3 +6,5 @@ export const xdgDir = (value, fallback) => join(value && isAbsolute(value) ? val
 export const stateDir = (env = process.env) => env.TEDY_STATE_DIR ?? xdgDir(env.XDG_STATE_HOME, join(homedir(), ".local", "state"));
 
 export const STATE_DIR = stateDir();
+
+export const KILL_FILE = "infra-off";

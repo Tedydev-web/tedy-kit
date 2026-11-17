@@ -10,7 +10,7 @@ import { loadMaps } from "./project-map.mjs";
 import { lensFindings } from "./review-findings.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
-const LENSES = ["bugs", "spec", "standards"];
+const LENSES = ["bugs", "spec", "standards", "infra"];
 const CLASSES = ["fixed", "not-fixed", "fixed-differently", "argued"];
 const NEAR = 5;
 const DRAFT = /^review-.*-pr\d+-line-comments\.md$/;
@@ -38,7 +38,7 @@ function readRun(jsonl, meta) {
   });
   const prompt = textOf(events.find((event) => event.type === "user")?.message?.content);
   const output = textOf(events.findLast((event) => event.type === "assistant")?.message?.content);
-  const lens = (prompt.match(/\blens[:\s]+`?(spec|bugs|standards)\b/i) ?? meta.description?.match(/\b(spec|bugs|standards)\b/))?.[1]?.toLowerCase();
+  const lens = (prompt.match(/\blens[:\s]+`?(spec|bugs|standards|infra)\b/i) ?? meta.description?.match(/\b(spec|bugs|standards|infra)\b/))?.[1]?.toLowerCase();
   const pr = prompt.match(/\bPR\s*#?(\d+)/i)?.[1];
   const head = prompt.match(/\bhead(?:\s+SHA)?[:\s]+`?([0-9a-f]{7,40})\b/i)?.[1];
   if (!lens || !pr || !head || /\bno PR yet\b/i.test(prompt)) return null;

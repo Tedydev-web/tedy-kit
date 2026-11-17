@@ -5,15 +5,16 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 const PLUGIN = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, PLUGIN), "utf8");
-const markdownIn = (dir, { recursive = true } = {}) => readdirSync(new URL(dir, PLUGIN), { recursive }).filter((name) => name.endsWith(".md")).map((name) => `${dir}${name}`);
+const markdownIn = (dir, { recursive = true, ext = ".md" } = {}) => readdirSync(new URL(dir, PLUGIN), { recursive }).filter((name) => name.endsWith(ext)).map((name) => `${dir}${name}`);
 const SHARED_TEXT = [
   ...markdownIn("skills/"),
+  ...markdownIn("skills/", { ext: ".json" }),
   ...markdownIn("shared/", { recursive: false }),
   ...markdownIn("shared/style/"),
   ...markdownIn("agents/"),
   ...readdirSync(new URL("trackers/", PLUGIN)).map((pack) => `trackers/${pack}/reference.md`).filter((path) => existsSync(new URL(path, PLUGIN))),
 ];
-const ONE_PROJECT_TERMS = [/family-<slug>/, /sibling apps/i, /senior frontend/i, /halved/i, /Ready for QA/i, /8 hours a day/i, /UI and wir(?:e|ing)/i, /split UI and wire/i, /\btonpass\b/i];
+const ONE_PROJECT_TERMS = [/family-<slug>/, /sibling apps/i, /senior frontend/i, /halved/i, /Ready for QA/i, /8 hours a day/i, /UI and wir(?:e|ing)/i, /split UI and wire/i, /\btonpass\b/i, /\btontv\b/i, /\btoncorp\b/i, /\bplaygroundvina\b/i, /\bclassroomhub\b/i, /\bonedollar\b/i, /\b1dollar\b/i, /\bonewallet\b/i, /\bfamily\b/i, /\bluong\b/i, /\bmotcaigido\b/i, /\bhost (?:86|88|89)\b/i];
 
 test("shared skills, references, agents and tracker references name no one project's process; a project's rules live in its map", () => {
   assert.ok(SHARED_TEXT.length > 20, String(SHARED_TEXT.length));

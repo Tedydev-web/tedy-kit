@@ -3,16 +3,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const GATES = ["no-comments-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "review-run-gate"];
+const GATES = ["no-comments-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "review-run-gate", "infra-gate", "infra-secrets-gate"];
 
-test("the six PreToolUse gates block the tool call when their hook fails", () => {
+test("the eight PreToolUse gates block the tool call when their hook fails", () => {
   const hooks = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks.PreToolUse.flatMap((entry) => entry.hooks);
   const gates = hooks.filter((hook) => GATES.some((gate) => hook.command.includes(`/${gate}.mjs`)));
   assert.deepEqual(gates.map((hook) => GATES.find((gate) => hook.command.includes(`/${gate}.mjs`))).sort(), [...GATES].sort());
   for (const hook of gates) assert.equal(hook.onFailure, "block", hook.command);
 });
 
-for (const [gate, tools] of [["git-gate", ["Bash"]], ["review-run-gate", ["Bash"]], ["push-report", ["Bash"]], ["profile-guard-gate", ["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"]]]) {
+test("the infra secrets gate runs on every tool that can read a file, under any context-mode install name", () => {
+  const { PreToolUse } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
+  const matcher = new RegExp(PreToolUse.find((item) => item.hooks.some((hook) => hook.command.includes("/infra-secrets-gate.mjs"))).matcher);
+  for (const tool of ["Bash", "Monitor", "Read", "Grep", "mcp__plugin_context-mode_context-mode__ctx_execute", "mcp__context-mode__ctx_execute_file", "mcp__plugin_context-mode_context-mode__ctx_batch_execute", "mcp__context-mode__ctx_index"]) assert.ok(matcher.test(tool), tool);
+  for (const tool of ["BashOutput", "ReadX", "Edit", "mcp__plugin_context-mode_context-mode__ctx_search"]) assert.ok(!matcher.test(tool), tool);
+});
+
+for (const [gate, tools] of [["git-gate", ["Bash"]], ["infra-gate", ["Bash"]], ["review-run-gate", ["Bash"]], ["push-report", ["Bash"]], ["profile-guard-gate", ["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"]]]) {
   test(`${gate} runs on its tools and on context-mode shell tools under any install name`, () => {
     const { PreToolUse, PostToolUse } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
     const entry = [...PreToolUse, ...PostToolUse].find((item) => item.hooks.some((hook) => hook.command.includes(`/${gate}.mjs`)));
@@ -28,7 +35,7 @@ for (const [gate, tools] of [["git-gate", ["Bash"]], ["review-run-gate", ["Bash"
 
 test("every PreToolUse gate that reads a Bash command also runs on Monitor, which runs a command as Bash does", () => {
   const { PreToolUse } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
-  for (const gate of ["git-gate", "profile-guard-gate", "tracker-token-gate", "reviewer-gate", "review-run-gate"]) {
+  for (const gate of ["git-gate", "infra-gate", "profile-guard-gate", "tracker-token-gate", "reviewer-gate", "review-run-gate", "infra-secrets-gate"]) {
     const entry = PreToolUse.find((item) => item.hooks.some((hook) => hook.command.includes(`/${gate}.mjs`)));
     const matcher = new RegExp(entry.matcher);
     assert.ok(matcher.test("Bash"), `${gate} Bash`);
