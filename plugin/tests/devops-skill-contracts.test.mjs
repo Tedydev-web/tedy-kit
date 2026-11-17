@@ -121,3 +121,15 @@ test("design states one cost rule in the skill and its method: live-priced with 
   for (const text of [cost, section(method, "## Checklist"), method.split("\n").find((line) => line.startsWith("| Prices |")) ?? ""]) assert.match(text, unpriced, text);
   assert.deepEqual(headings(method), REFERENCE_SHAPE);
 });
+
+test("leaving Swarm or Compose is provider-neutral: on-prem, a VPS or any cloud, an unknown provider is asked for, and AWS is one case", () => {
+  const method = architecture();
+  const row = method.split("\n").find((line) => line.startsWith("| Moving off Swarm or plain Compose")) ?? "";
+  assert.doesNotMatch(row, /^\| Moving off Swarm or plain Compose on AWS/);
+  for (const phrase of ["on-prem", "a VPS", "any cloud", "provider is unknown", "ask for it", "managed container runtime", "AWS: ECS Fargate before EKS", "`gcp-cloud-run.md`"]) assert.ok(row.includes(phrase), phrase);
+  assert.match(section(method, "## Checklist"), /provider is named or asked for/);
+  assert.match(section(method, "## Model mistakes"), /Assuming the hosts are on AWS/);
+  for (const text of [method.split("\n").find((line) => line.startsWith("| Prices |")) ?? "", section(method, "## Live sources")]) assert.match(text, /the provider's pricing/i, text);
+  assert.ok(existsSync(new URL("skills/devops/references/gcp-cloud-run.md", PLUGIN)));
+  assert.deepEqual(headings(method), REFERENCE_SHAPE);
+});
