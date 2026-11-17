@@ -160,6 +160,12 @@ test("stale lists triggered items whose last match, or else source date, is olde
   assert.deepEqual(staleItems("### Undated\n- Trigger: `a/**`\n- Check: x\n", "2026-11-17", 90).map((item) => item.since), [null]);
 });
 
+test("stale lists a decision or dismissal past its revisit date, and never one for age alone, because stamp dates diff matches only", () => {
+  const listed = staleItems(SETTLED, "2027-03-01", 90);
+  assert.deepEqual(listed.map((item) => [item.title, item.reason, item.revisit ?? null]), [["Wallet card copy", "revisit", "2027-02-01"]]);
+  assert.deepEqual(staleItems(SETTLED, "2027-01-31", 90), []);
+});
+
 function profileWithCalibration() {
   const profile = tempDir("tedy-calibration-profile-");
   const repo = tempDir("tedy-calibration-repo-");

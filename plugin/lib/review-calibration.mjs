@@ -122,44 +122,6 @@ export function matchCalibration(text, changes) {
   return { text: kept, matched, triggered: items.length };
 }
 
-const nested = (a, b) => a === b || (a.startsWith("prd:") && b.startsWith("prd:") && (a.startsWith(`${b} `) || b.startsWith(`${a} `)));
-
-export const sourceQueries = (value) => value.split(/;\s+/).map((part) => part.trim()).filter(Boolean).map((part) => {
-  const term = sourceTerm(part);
-  if (!term) throw new Error(`--source takes prd:<use case id> [locator] or figma:<node id> terms separated by "; ", not ${JSON.stringify(part)}`);
-  return term;
-});
-
-export function sourceHits(text, queries) {
-  const terms = queries.map((query) => sourceTerm(query) ?? query);
-  return parseCalibration(text).items.filter((item) => item.sources.some((source) => terms.some((term) => nested(source, term))));
-}
-
-export function pinVerdict(item, readings) {
-  const notes = [];
-  let status = "live";
-  for (const [term, pin] of Object.entries(item.pins)) {
-    const now = readings[term];
-    if (!now || now.error) {
-      notes.push(`\`${term}\` could not be read (${now?.error ?? "not read"})`);
-      if (status === "live") status = "unverified";
-    } else if (now.pin !== pin) {
-      notes.push(`\`${term}\` was ${pin}, now ${now.pin ?? `gone (${now.reason})`}`);
-      status = "reopen";
-    }
-  }
-  return { status, notes };
-}
-
-const ADVICE = { live: "apply it and cite it, do not ask again", reopen: "show the old decision beside the new source text and let the user choose", unverified: "ask the user" };
-
-export function verdictLine(item, { status, notes }) {
-  const head = `${status}: ### ${item.title} (${item.kind}${item.sourceDate ? `, settled ${item.sourceDate}` : ""})${item.decision ? `: ${item.decision}` : ""}`;
-  return [head, ...notes, ADVICE[status]].join("; ");
-}
-
-const block = (lines, item) => lines.slice(item.start, item.end).join("\n");
-
 export function stampCalibration(text, changes, today) {
   const { lines, items } = parseCalibration(text);
   let changed = 0;
@@ -175,6 +137,7 @@ export function stampCalibration(text, changes, today) {
 
 export function staleItems(text, today, days = STALE_DAYS) {
   return parseCalibration(text).items.flatMap((item) => {
+    if (item.kind !== "lesson") return item.revisit && item.revisit < today ? [{ title: item.title, reason: "revisit", revisit: item.revisit, kind: item.kind }] : [];
     const since = [item.lastMatched, item.sourceDate].filter(Boolean).sort().at(-1) ?? null;
     const age = since ? Math.round((Date.parse(today) - Date.parse(since)) / DAY) : null;
     return age === null || age > days ? [{ title: item.title, since, days: age }] : [];
@@ -213,22 +176,6 @@ const todayOf = (flags) => (typeof flags.today === "string" && /^\d{4}-\d{2}-\d{
 
 const USAGE = 'usage: review-calibration.mjs match|stamp (--diff <file> | --base <ref> --head <ref>) [--file <calibration.md>] | match --source "<prd:… | figma:…>[; …]" [--file <calibration.md>] | record --kind decision|dismissal --title <t> --trigger "<term>[; <term>]" --decision <answer> --source <where, date> [--pin "<term> <pin>[; …]"] [--revisit <YYYY-MM-DD>] [--file <calibration.md>] | stale [--days <n>] [--file <calibration.md>]';
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-
-async function matchSource(flags) {
-  const queries = sourceQueries(flags.source);
-  const { file, none } = calibrationFile(flags);
-  const text = none ? "" : readFileSync(file, "utf8");
-  const { lines } = parseCalibration(text);
-  const fired = sourceHits(text, queries);
-  const { readPins, describeReading } = await import("./review-calibration-sources.mjs");
-  const readings = await readPins([...queries, ...fired.flatMap((item) => Object.keys(item.pins))], resolveMap(process.cwd())?.map);
-  console.log(`calibration: ${none ? `none (${none})` : file}: ${plural(fired.length, "item fires", "items fire")} for ${queries.join("; ")}`);
-  for (const term of queries) console.log(describeReading(term, readings[term]));
-  for (const item of fired) console.log(`\n${verdictLine(item, pinVerdict(item, readings))}\n${block(lines, item)}`);
-  return 0;
-}
-
 async function main(input) {
   const [command, ...args] = input;
   const { flags } = parseFlags(args);
@@ -237,7 +184,13 @@ async function main(input) {
     return 2;
   }
   if (command === "record") return record(flags);
-  if (command === "match" && typeof flags.source === "string") return matchSource(flags);
+  if (command === "match" && typeof flags.source === "string") {
+    const { matchBySource, sourceQueries } = await import("./review-calibration-settled.mjs");
+    const queries = sourceQueries(flags.source);
+    const { file, none } = calibrationFile(flags);
+    for (const line of await matchBySource(none ? "" : readFileSync(file, "utf8"), none ? `none (${none})` : file, queries, resolveMap(process.cwd())?.map)) console.log(line);
+    return 0;
+  }
   const changes = command === "stale" ? null : changesFrom(flags);
   const { file, none } = calibrationFile(flags);
   if (none) {
@@ -249,7 +202,7 @@ async function main(input) {
     const result = matchCalibration(text, changes);
     console.log(`calibration: ${file}: ${result.matched.length} of ${result.triggered} triggered items match this diff; free-form parts always load\n`);
     const pinned = result.matched.filter((item) => item.sources.length);
-    if (pinned.length) console.log(`pinned: ${plural(pinned.length, "fired item carries", "fired items carry")} a PRD or Figma pin; run match --source "${[...new Set(pinned.flatMap((item) => item.sources))].join("; ")}" before applying ${pinned.length === 1 ? "it" : "them"}\n`);
+    if (pinned.length) console.log(`pinned: ${pinned.length === 1 ? "1 fired item carries" : `${pinned.length} fired items carry`} a PRD or Figma pin; run match --source "${[...new Set(pinned.flatMap((item) => item.sources))].join("; ")}" before applying ${pinned.length === 1 ? "it" : "them"}\n`);
     console.log(result.text);
     return 0;
   }
@@ -262,9 +215,12 @@ async function main(input) {
   }
   const days = flags.days === undefined ? STALE_DAYS : Number(flags.days);
   if (!Number.isInteger(days) || days < 1) throw new Error("--days takes a whole number of days");
-  const stale = staleItems(text, todayOf(flags), days);
+  const listed = staleItems(text, todayOf(flags), days);
+  const stale = listed.filter((item) => item.reason !== "revisit");
   for (const item of stale) console.log(`stale: ### ${item.title} (${item.since ? `last matched or sourced ${item.since}, ${item.days} days ago` : "no date"})`);
   console.log(stale.length ? `${stale.length} items have not matched for more than ${days} days; propose each removal to the user; nothing is deleted` : `no item older than ${days} days`);
+  const { settledStale } = await import("./review-calibration-settled.mjs");
+  for (const line of await settledStale(text, listed, resolveMap(process.cwd())?.map)) console.log(line);
   return 0;
 }
 

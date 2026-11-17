@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { sourceHits, pinVerdict } from "../lib/review-calibration.mjs";
+import { sourceHits, pinVerdict } from "../lib/review-calibration-settled.mjs";
 import { sectionPin } from "../lib/review-calibration-sources.mjs";
 import { findSections } from "../lib/prd-section.mjs";
 import { subtreeHash } from "../lib/figma-read.mjs";
@@ -121,4 +121,19 @@ test("on the diff path a fired item that carries a pin adds one line telling the
   assert.equal(result.code, 0, result.out);
   assert.match(result.out, /: 1 of 3 triggered items match this diff; free-form parts always load$/m);
   assert.match(result.out, /^pinned: 1 fired item carries a PRD or Figma pin; run match --source "prd:UC_AB_02" before applying it$/m);
+});
+
+test("stale reads the pinned sources and lists each decision or dismissal whose pin no longer matches, never one that still holds, and deletes nothing", async () => {
+  const w = settledWorld();
+  const before = readFileSync(w.ledgerFile, "utf8");
+  const quiet = await w.run("review-calibration", ["stale", "--today", "2026-11-17"]);
+  assert.equal(quiet.code, 0, quiet.out);
+  assert.ok(!quiet.out.includes("### Wallet card copy"), quiet.out);
+  assert.match(quiet.out, /^reopen: ### Send amounts \(dismissal, settled 2026-10-29\): "Not a finding"; `prd:UC_AB_02` was 0123456789ab, now gone \(0 hits; tried: .+\); show the old decision beside the new source text and let the user choose$/m);
+  assert.match(quiet.out, /^1 settled item to show the user \(revisit date passed or source changed\); the user decides each one, and nothing is deleted without their yes$/m);
+  w.web((web) => ({ ...web, tabs: { "t.1": CHANGED } }));
+  const changed = await w.run("review-calibration", ["stale", "--today", "2026-11-17"]);
+  assert.match(changed.out, /^reopen: ### Wallet card copy \(decision, settled 2026-11-05\): "Follow the PRD"; `prd:UC_AB_01 BR2` was [0-9a-f]{12}, now [0-9a-f]{12}; show the old decision/m);
+  assert.match(changed.out, /^2 settled items to show the user/m);
+  assert.equal(readFileSync(w.ledgerFile, "utf8"), before);
 });
