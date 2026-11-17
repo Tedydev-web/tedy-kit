@@ -66,7 +66,7 @@ export function shownSince(entries, sinceMs) {
   );
 }
 
-const excerpt = (text, from) => [...text.slice(from)].slice(0, 60).join("");
+const excerpt = (text, from) => [...text.slice(from, from + 120)].slice(0, 60).join("");
 
 function divergence(body, shown) {
   let low = 0;
