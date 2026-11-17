@@ -2,7 +2,8 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { countWords, lintDrafts, lintWorkPackage, readiness, trackerLanguage } from "../lib/task-lint.mjs";
+import { countWords, lintDrafts, lintWorkPackage, readiness, trackerLanguage, trackerRules } from "../lib/task-lint.mjs";
+import { fakeOpenProject, world } from "./fake-services-for-tests.mjs";
 
 const STYLE = readFileSync(new URL("../shared/style/tracker-task.md", import.meta.url), "utf8");
 const SAMPLES = [...STYLE.matchAll(/### \d+\. ([^:\n]+): #\d+ ([^\n]+)\n\n```markdown\n([\s\S]*?)\n```/g)].map((match) => ({
@@ -83,14 +84,50 @@ test("readiness follows pg thresholds: mixed is thin, clean is ready, bare or un
   assert.equal(readiness([storyDraft, blocking]).blockingQuestions, 1);
 });
 
-test("a new story with a UI task and no wire task, or the reverse, is flagged; a story referenced by id is not", () => {
+const SPLIT = { ui: "(?i:^\\[(?:FE|Admin-FE)\\])", wire: "(?i:^\\[[^\\]]+\\]\\s+Wire\\b)" };
+
+test("with the map's tracker.split, a new story with a UI task and no wire task, or the reverse, is flagged; a story referenced by id is not", () => {
   const ui = good("t-ui", { subject: "[FE] Name sheet" });
   const wire = good("t-wire", { subject: "[FE] Wire the name sheet to the API" });
-  const rules = (drafts) => lintDrafts(drafts).map((finding) => `${finding.slug}:${finding.rule}`);
+  const { split } = trackerRules({ tracker: { split: SPLIT } });
+  const rules = (drafts) => lintDrafts(drafts, { split }).map((finding) => `${finding.slug}:${finding.rule}`);
   assert.deepEqual(rules([storyDraft, ui]), ["story-a:story-layers-unjoined"]);
   assert.deepEqual(rules([storyDraft, wire]), ["story-a:story-layers-unjoined"]);
   assert.deepEqual(rules([storyDraft, ui, wire]), []);
   assert.deepEqual(rules([{ ...ui, parent: 21270 }]), []);
+  assert.deepEqual(rules([storyDraft, good("t-lower", { subject: "[fe] Name sheet" })]), ["story-a:story-layers-unjoined"]);
+});
+
+test("without tracker.split the UI and wire rule is off", () => {
+  const ui = good("t-ui", { subject: "[FE] Name sheet" });
+  assert.equal(trackerRules({ tracker: {} }).split, null);
+  assert.equal(trackerRules(undefined).split, null);
+  assert.deepEqual(lintDrafts([storyDraft, ui], { split: trackerRules({ tracker: { type: "openproject" } }).split }), []);
+  assert.deepEqual(lintDrafts([storyDraft, ui]), []);
+});
+
+test("the subject tag pattern and the task word ceiling come from the map, with today's values when unset", () => {
+  const defaults = trackerRules({ language: { tracker: "en" }, tracker: { type: "openproject" } });
+  assert.deepEqual([defaults.language, defaults.subjectTag.source, defaults.taskWordCeiling], ["en", "^\\[[^\\]]{1,12}\\]\\s", 220]);
+  const custom = trackerRules({ tracker: { subject_tag: "^[A-Z]+-\\d+ ", task_word_ceiling: 400 } });
+  const warns = (draft, rules) => lintWorkPackage(draft, rules).map((finding) => finding.rule);
+  assert.ok(warns(task, custom).includes("subject-tag"));
+  assert.ok(!warns({ ...task, subject: "WEB-12 Cart limit pop-up" }, custom).includes("subject-tag"));
+  assert.ok(!warns(task, defaults).includes("subject-tag"));
+  const long = { ...task, description: `${task.description}\n${"word ".repeat(200)}` };
+  assert.ok(warns(long, defaults).includes("desc-over"));
+  assert.ok(!warns(long, custom).includes("desc-over"));
+  assert.ok(warns({ ...story, description: `${story.description}\n${"word ".repeat(200)}` }, custom).includes("desc-over"));
+  const leaf = good("t-long", { description: long.description });
+  assert.equal(readiness([storyDraft, leaf]).descOk, 1);
+  assert.equal(readiness([storyDraft, leaf], custom).descOk, 2);
+});
+
+test("a tracker rule that is not a valid regular expression or ceiling names its key", () => {
+  assert.throws(() => trackerRules({ tracker: { subject_tag: "([" } }), /tracker\.subject_tag "\(\[" is not a valid regular expression/);
+  assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]", wire: "(" } } }), /tracker\.split\.wire "\(" is not a valid regular expression/);
+  assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]" } } }), /tracker\.split needs both ui and wire/);
+  assert.throws(() => trackerRules({ tracker: { task_word_ceiling: 0 } }), /tracker\.task_word_ceiling must be a whole number from 1/);
 });
 
 test("glossary drift is flagged in prose but not in code spans, quoted copy or placeholders", () => {
@@ -128,4 +165,25 @@ test("the description language follows language.tracker: English by default, Vie
   assert.equal(trackerLanguage({ language: { tracker: "vi" } }), "vi");
   assert.equal(trackerLanguage({ language: { pr_review: "vi" } }), "en");
   assert.equal(trackerLanguage(undefined), "en");
+});
+
+test("the OpenProject preview warns on a story's UI and wire split only when the map sets tracker.split, and reads the map's ceiling", async () => {
+  const op = await fakeOpenProject();
+  try {
+    const drafts = [storyDraft, good("t-ui", { subject: "[FE] Name sheet", description: `${task.description}\n${"word ".repeat(200)}` })];
+    const preview = async (tracker) => {
+      const w = world({ opUrl: op.url, map: { name: "w", tracker: { type: "openproject", ...tracker } } });
+      w.file("drafts.json", JSON.stringify(drafts));
+      return (await w.run("openproject", ["preview", "drafts.json", "--project", "183"])).out;
+    };
+    const unset = await preview({});
+    assert.doesNotMatch(unset, /story-layers-unjoined/);
+    assert.match(unset, /lint desc-over/);
+    const set = await preview({ split: SPLIT, task_word_ceiling: 400 });
+    assert.match(set, /^warn story-a: story-layers-unjoined: /m);
+    assert.doesNotMatch(set, /lint desc-over/);
+    assert.deepEqual(op.calls, []);
+  } finally {
+    op.server.close();
+  }
 });

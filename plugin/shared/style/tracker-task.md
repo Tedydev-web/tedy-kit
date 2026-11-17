@@ -13,7 +13,7 @@ Default samples for tracker work items. A profile copy at `<profile>/style/track
 ## Rules the samples carry
 
 - A task speaks at the PM's altitude: behaviour, copy, states and PRD codes. Function names, files, endpoints and libraries stay out; scouting results go into a task comment for whoever implements it.
-- Work splits into tasks as the map's `tracker.rules` say. Where they split a screen into a UI task on sample data and its wire task, as in the samples below, the UI task ends its Goal with "Wiring is the next task".
+- Work splits into tasks as the map's `tracker.rules` say. Where they split a screen into a UI task on sample data and its wire task, as in the samples below, the UI task ends its Goal with "Wiring is the next task". With `tracker.split` set in the map, `task-lint` warns on a new story that has one without the other; `tracker.subject_tag` and `tracker.task_word_ceiling` replace the leading `[component]` tag check and the 220-word task ceiling.
 - `## Open questions` lists each gap as a fact: what is missing and who was asked. A gap that stops the build opens with `Blocking:` and carries `Tried:` with where it was looked up.
 - Backend tasks are drafted only when the user asks for them.
 - How the tracker renders text (auto-links, markup) is in its reference, `<plugin>/trackers/<tracker.type>/reference.md`.

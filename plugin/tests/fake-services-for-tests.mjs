@@ -143,7 +143,7 @@ export function fakeOpenProject({ closedStatus = true } = {}) {
       if (path === "/api/v3/statuses") return send({ _embedded: { elements: closedStatus ? STATUSES : STATUSES.filter((status) => !status.isClosed) } });
       if (path === "/api/v3/priorities") return send({ _embedded: { elements: [{ name: "High", _links: { self: { href: "/api/v3/priorities/9" } } }] } });
       if (path === "/api/v3/users/me") return send({ name: "me", _links: { self: { href: "/api/v3/users/1" } } });
-      if (path.endsWith("/types")) return send({ _embedded: { elements: [{ name: "Task", _links: { self: { href: "/api/v3/types/1" } } }] } });
+      if (path.endsWith("/types")) return send({ _embedded: { elements: [{ name: "Task", _links: { self: { href: "/api/v3/types/1" } } }, { name: "User story", _links: { self: { href: "/api/v3/types/6" } } }] } });
       if (path.endsWith("/available_assignees")) return send({ _embedded: { elements: [{ name: "Hoàng Lâm", _links: { self: { href: "/api/v3/users/7" } } }] } });
       if (path.endsWith("/form")) return send({ _embedded: { validationErrors: {} } });
       if (path === "/api/v3/projects/183") return send({ id: 183, _links: { self: { href: "/api/v3/projects/183" } } });

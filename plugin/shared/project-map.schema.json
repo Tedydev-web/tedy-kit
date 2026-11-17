@@ -262,6 +262,35 @@
                 "type": "string"
               }
             },
+            "split": {
+              "description": "every new story's UI task needs a wire task and the reverse; task-lint warns only when this is set",
+              "type": "object",
+              "properties": {
+                "ui": {
+                  "description": "regex a UI task's subject matches",
+                  "type": "string"
+                },
+                "wire": {
+                  "description": "regex a wire task's subject matches, among the UI tasks",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ui",
+                "wire"
+              ],
+              "additionalProperties": false
+            },
+            "subject_tag": {
+              "description": "regex a task or bug subject must match; task-lint warns otherwise",
+              "type": "string",
+              "default": "^\\[[^\\]]{1,12}\\]\\s"
+            },
+            "task_word_ceiling": {
+              "description": "most words in a task description; task-lint blocks above it",
+              "type": "number",
+              "default": 220
+            },
             "flow": {
               "description": "status flow keyed by work item type",
               "type": "object",

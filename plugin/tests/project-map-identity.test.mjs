@@ -84,6 +84,22 @@ test("explain prints each key with its one-line meaning and its value, and one k
   assert.match(unknown.stderr, /tracker\.flwo is not a map key; `project-map\.mjs explain` lists them/);
 });
 
+test("explain lists the tracker's split, subject tag and task word ceiling keys, and the schema checks their types", () => {
+  const root = tempDir("tedy-explain-lint-");
+  const map = { name: "shop", paths: [root], repos: [{ path: "fe", role: "FE" }], language: { pr_review: "en" }, tracker: { type: "openproject", split: { ui: "^\\[FE\\]", wire: "^\\[FE\\] Wire\\b" }, task_word_ceiling: 220 } };
+  const all = cli(["explain"], map, root);
+  assert.equal(all.status, 0, all.stderr);
+  const line = (key) => all.stdout.split("\n").find((text) => text.startsWith(`${key}: `)) ?? `${key} is not listed`;
+  assert.ok(line("tracker.split").endsWith(` = ${JSON.stringify(map.tracker.split)}`), line("tracker.split"));
+  assert.ok(line("tracker.split.ui").endsWith(` = ${JSON.stringify(map.tracker.split.ui)}`), line("tracker.split.ui"));
+  assert.ok(line("tracker.split.wire").endsWith(` = ${JSON.stringify(map.tracker.split.wire)}`), line("tracker.split.wire"));
+  assert.ok(line("tracker.subject_tag").endsWith(" = (unset, ^\\[[^\\]]{1,12}\\]\\s)"), line("tracker.subject_tag"));
+  assert.ok(line("tracker.task_word_ceiling").endsWith(" = 220"), line("tracker.task_word_ceiling"));
+  const bare = { name: "a", paths: ["/w"], repos: [], language: { pr_review: "en" } };
+  assert.deepEqual(validateMap({ ...bare, tracker: map.tracker }), []);
+  assert.deepEqual(validateMap({ ...bare, tracker: { split: { ui: 1, wire: "x" }, subject_tag: [], task_word_ceiling: "220" } }).map((finding) => `${finding.status} ${finding.path}`), ["fail tracker.split.ui", "fail tracker.subject_tag", "fail tracker.task_word_ceiling"]);
+});
+
 test("explain prints no secret, even one pasted into the map by mistake", () => {
   const root = tempDir("tedy-explain-secret-");
   const token = ["ghp", "_", "a".repeat(36)].join("");

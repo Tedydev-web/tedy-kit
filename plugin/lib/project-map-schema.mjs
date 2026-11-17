@@ -77,6 +77,15 @@ export const MAP_SCHEMA = object({
       instance: string("tracker URL"),
       project: { type: ["number", "string"], meaning: "tracker project id" },
       rules: list(string("one rule"), "the project's own process rules that dev and pm follow"),
+      split: object(
+        {
+          ui: string("regex a UI task's subject matches", { required: true }),
+          wire: string("regex a wire task's subject matches, among the UI tasks", { required: true }),
+        },
+        "every new story's UI task needs a wire task and the reverse; task-lint warns only when this is set",
+      ),
+      subject_tag: string("regex a task or bug subject must match; task-lint warns otherwise", { fallback: "^\\[[^\\]]{1,12}\\]\\s" }),
+      task_word_ceiling: { type: "number", meaning: "most words in a task description; task-lint blocks above it", fallback: 220 },
       flow: mapOf(FLOW_STEP, "status flow keyed by work item type"),
       not_started: list(string("status"), "statuses a person sets before work starts"),
       merge_status: mapOf(string("status"), "legacy: status per type once its PR merged"),
