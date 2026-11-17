@@ -108,11 +108,13 @@ test("doctor names the sessions and jobs keys an older kit used as ignored in on
   const bin = join(root, "bin");
   mkdirSync(bin);
   writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const offline = join(root, "offline-doc-export.mjs");
+  writeFileSync(offline, 'globalThis.fetch = async (input) => (new URL(input).host === "docs.google.com" ? new Response("", { status: 200 }) : Promise.reject(new Error(`no network in this test: ${input}`)));\n');
   const doctor = (extra) => {
     const profile = tempDir("tedy-maps-doctor-profile-");
     mkdirSync(join(profile, "projects"));
     writeFileSync(join(profile, "projects", "shop.md"), mapFile({ name: "shop", paths: [root], repos: [{ path: "fe", role: "FE", branch: "main" }], language: { pr_review: "en" }, prd: { doc: "d" }, figma: { file: "f" }, ...extra }));
-    return spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, "doctor", root], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile } });
+    return spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, "doctor", root], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile, NODE_OPTIONS: `--import=${offline}` } });
   };
   const legacy = doctor({ sessions: [{ name: "PM - Shop", role: "pm" }], jobs: true });
   assert.equal(legacy.status, 0, legacy.stdout);

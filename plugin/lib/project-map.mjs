@@ -202,10 +202,10 @@ async function doctor(cwd) {
     results.push({ check: "gh auth", status: "fail", detail: "gh auth status failed; ask the user to run gh auth login" });
   }
   const firstTab = Object.values(map.prd?.tabs ?? {})[0]?.tab;
-  if (map.prd?.doc && firstTab) {
+  if (map.prd?.doc) {
     try {
       await fetchTab(map.prd.doc, firstTab);
-      results.push({ check: "PRD export", status: "ok", detail: `${map.prd.doc} ${firstTab}` });
+      results.push({ check: "PRD export", status: "ok", detail: firstTab ? `${map.prd.doc} ${firstTab}` : map.prd.doc });
     } catch (error) {
       results.push({ check: "PRD export", status: "fail", detail: error.message });
     }

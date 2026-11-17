@@ -50,6 +50,17 @@ test("Doc comments on a map without prd.tabs are checked against the whole Doc a
   assert.match(refused.out, /#1 EPIC 03 · FR-13 Rules: the map has no prd\.tabs, so an item names no epic; leave "epic" out/);
 });
 
+const READY = { name: "w", repos: [{ path: ".", role: "FE" }], language: { pr_review: "en" } };
+
+test("doctor checks the PRD export of a prd.doc without prd.tabs by reading the whole Doc", async () => {
+  const shared = world({ map: { ...READY, prd: { doc: "D" } }, web: { tabs: { "": SPEC } } });
+  assert.match((await shared.run("project-map", ["doctor"])).out, /^ok PRD export: D$/m);
+  const login = world({ map: { ...READY, prd: { doc: "D" } }, web: { tabs: { "": "<!doctype html><html></html>" } } });
+  assert.match((await login.run("project-map", ["doctor"])).out, /^fail PRD export: PRD D is not readable without login \(HTTP 200\); ask the user to share the doc by link or export the doc$/m);
+  const tabbed = world({ map: { ...READY, prd: { doc: "D", tabs: { "03": { tab: "t.3" } } } }, web: { tabs: { "t.3": SPEC } } });
+  assert.match((await tabbed.run("project-map", ["doctor"])).out, /^ok PRD export: D t\.3$/m);
+});
+
 test("prd-section still takes a tab id after the doc when the map splits the PRD into tabs", async () => {
   const w = world({ map: { name: "w", prd: { doc: "D", tabs: { "03": { tab: "t.3" } }, ...FORMAT } }, web: { tabs: { "t.3": SPEC, "": "" } } });
   const find = await w.run("prd-section", ["find", "D", "t.3", "FR-13"]);
