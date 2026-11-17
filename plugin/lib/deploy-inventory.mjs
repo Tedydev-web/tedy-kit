@@ -5,10 +5,11 @@ import { expandHome } from "./shell-segments.mjs";
 import { check, toJsonSchema } from "./project-map-schema.mjs";
 import { INFRA_SCHEMA, INFRA_SCHEMA_REF } from "./deploy-schema.mjs";
 import { infraEntry, isObject, listOr, objectOr, RANK, refName, resolvedTiers, tierDowngrades, tierValue } from "./deploy-tiers.mjs";
+import { deployerKinds, deployerOf, packInfraPaths, packInfraSections } from "./deployers.mjs";
 
 export const INFRA_FILE = "infra.json";
 export { INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF } from "./deploy-schema.mjs";
-const SECTIONS = ["jenkins", "ssh", "aws"];
+const SECTIONS = () => [...Object.keys(packInfraSections()), "ssh", "aws"];
 
 export const infraJsonSchema = () => ({ $schema: "https://json-schema.org/draft/2020-12/schema", title: "tedy-kit infra inventory", ...toJsonSchema(INFRA_SCHEMA) });
 
@@ -43,7 +44,7 @@ export function readInfra(profile) {
 }
 
 export function infraPathChecks(infra) {
-  const paths = [...Object.entries(objectOr(infra?.jenkins)).map(([name, server]) => [`jenkins.${name}.credentials_file`, server?.credentials_file]), ["pass.root", infra?.pass?.root]];
+  const paths = [...packInfraPaths(infra), ["pass.root", infra?.pass?.root]];
   return paths.filter(([, path]) => typeof path === "string" && !existsSync(expandHome(path))).map(([at, path]) => ({ status: "warn", path: at, detail: `${expandHome(path)} does not exist on this machine` }));
 }
 
@@ -55,8 +56,6 @@ const validZone = (zone) => {
     return false;
   }
 };
-
-const KIND_NEEDS = { "jenkins-promote": ["jenkins", "job", "env_param", "sha_param"], "amplify-pointer": ["jenkins", "job", "app", "branch", "env_param", "sha_param"] };
 
 export function deployGaps(map, infra, missing = "no infra.json in the profile") {
   const deploy = map?.deploy;
@@ -70,9 +69,9 @@ export function deployGaps(map, infra, missing = "no infra.json in the profile")
   const secrets = listOr(deploy.secrets);
   const unresolved = (ref, section, at, consequence) => {
     const name = refName(ref);
-    if (name !== null && isObject(infra) && !infraEntry(infra, section, name)) stop(`${at} ${ref} is not ${section === "jenkins" ? "a" : "an"} ${section} entry in infra.json, so ${consequence}`);
+    if (name !== null && isObject(infra) && !infraEntry(infra, section, name)) stop(`${at} ${ref} is not an ${section} entry in infra.json, so ${consequence}`);
   };
-  if (!isObject(infra) && strings(deploy, "").some(([, text]) => refName(text) !== null)) stop(`${missing}, so every infra:<name> resolves to tier prod and devops reaches no Jenkins, host or AWS profile`);
+  if (!isObject(infra) && strings(deploy, "").some(([, text]) => refName(text) !== null)) stop(`${missing}, so every infra:<name> resolves to tier prod and devops reaches no CI server, host or AWS profile`);
   if (deploy.timezone !== undefined && !validZone(deploy.timezone)) stop(`deploy.timezone ${deploy.timezone} is not an IANA time zone, so allowed_hours and freeze cannot be read`);
   for (const [name, environment] of Object.entries(environments)) {
     const at = `deploy.environments.${name}`;
@@ -88,9 +87,11 @@ export function deployGaps(map, infra, missing = "no infra.json in the profile")
   targets.forEach((target, index) => {
     const at = `deploy.targets[${index}]`;
     if (!repos.has(target.repo)) stop(`${at}.repo ${target.repo} is in no repos[] entry`);
-    unresolved(target.jenkins, "jenkins", `${at}.jenkins`, "devops cannot reach the job");
-    const absent = (KIND_NEEDS[target.kind] ?? []).filter((key) => target[key] === undefined);
-    if (absent.length) stop(`${at} is a${target.kind.startsWith("a") ? "n" : ""} ${target.kind} with no ${absent.join(", ")}; promote and status cannot run for ${target.name}`);
+    const pack = deployerOf(target.kind);
+    if (!pack) stop(`${at}.kind ${target.kind} is not an installed deployer pack (${deployerKinds().join(", ")}), so promote and status cannot run for ${target.name}`);
+    for (const gap of pack?.gaps(target, at, infra) ?? []) stop(gap);
+    const absent = (pack?.needs ?? []).filter((key) => target[key] === undefined);
+    if (absent.length) stop(`${at} is a${/^[aeiou]/.test(target.kind) ? "n" : ""} ${target.kind} with no ${absent.join(", ")}; promote and status cannot run for ${target.name}`);
     for (const [value, environment] of Object.entries(objectOr(target.envs))) if (!known(environment)) stop(`${at}.envs.${value} ${environment} is not a deploy.environments key, so that value resolves to tier prod`);
   });
   const names = new Set(targets.map((target) => target.name));
@@ -114,14 +115,14 @@ export function deployGaps(map, infra, missing = "no infra.json in the profile")
 const refsOf = (deploy) =>
   [
     ...Object.values(objectOr(deploy.environments)).flatMap((environment) => [...listOr(environment?.hosts).map((ref) => ["ssh", ref]), ["aws", environment?.aws]]),
-    ...listOr(deploy.targets).map((target) => ["jenkins", target?.jenkins]),
+    ...listOr(deploy.targets).flatMap((target) => deployerOf(target?.kind)?.refs(target) ?? []),
     ...listOr(deploy.secrets).map((secret) => ["aws", secret?.aws]),
   ].map(([section, ref]) => `${section} ${refName(ref)}`);
 
 export function unusedInfra(maps, infra) {
   if (!isObject(infra)) return [];
   const used = new Set(maps.filter((map) => isObject(map) && isObject(map.deploy)).flatMap((map) => refsOf(map.deploy)));
-  return SECTIONS.flatMap((section) => Object.keys(objectOr(infra[section])).map((name) => `${section} ${name}`)).filter((entry) => !used.has(entry));
+  return SECTIONS().flatMap((section) => Object.keys(objectOr(infra[section])).map((name) => `${section} ${name}`)).filter((entry) => !used.has(entry));
 }
 
 function tierRecord(file, map, inventory, ready, state) {

@@ -42,13 +42,19 @@ test("a deploy block of references passes the schema, and wrong tiers, kinds, ap
     "fail deploy.environments.prod.tier",
     "fail deploy.environments.prod.allowed_hours[0]",
     "fail deploy.environments.prod.freeze[0].from",
-    "fail deploy.targets[0].kind",
     "warn deploy.targets[0].jobb",
     "fail deploy.secrets[0].source",
     "fail deploy.secrets[1].sync",
   ]);
   const { tier, ...untiered } = DEPLOY.environments.dev;
   assert.deepEqual(at(validateMap({ ...BASE, deploy: { environments: { dev: untiered } } })), ["fail deploy.environments.dev.tier"]);
+});
+
+test("a target kind no installed deployer pack provides is a devops gap, not a schema failure", () => {
+  const deploy = clone(DEPLOY);
+  deploy.targets[0].kind = "helm";
+  assert.deepEqual(validateMap({ ...BASE, deploy }), []);
+  assert.ok(gapsOf(deployGaps({ ...BASE, deploy }, withPass(fullPass()))).includes("devops false: deploy.targets[0].kind helm is not an installed deployer pack (jenkins-promote, amplify-pointer), so promote and status cannot run for shop-api"));
 });
 
 test("a value still to verify passes the schema, so a drafted block with <verify> loads", () => {
@@ -66,7 +72,9 @@ test("the generated JSON Schemas carry the deploy block and infra.json, and the 
   const environment = deploy.properties.environments.additionalProperties;
   assert.deepEqual(environment.required, ["tier", "approval"]);
   assert.deepEqual(environment.properties.tier.enum, ["prod", "staging", "dev"]);
-  assert.deepEqual(deploy.properties.targets.items.properties.kind.enum, ["jenkins-promote", "amplify-pointer"]);
+  const kind = deploy.properties.targets.items.properties.kind;
+  assert.equal(kind.enum, undefined);
+  assert.match(kind.description, /^deployer pack installed in the kit: jenkins-promote: .*; amplify-pointer: /);
   assert.match("ssm:/a/b", new RegExp(deploy.properties.secrets.items.properties.sync.pattern));
   assert.equal(readFileSync(SHIPPED_INFRA, "utf8"), `${JSON.stringify(infraJsonSchema(), null, 2)}\n`, "regenerate it: node plugin/scripts/project-map.mjs schema infra, written to plugin/shared/infra.schema.json");
   const infra = infraJsonSchema();
@@ -132,7 +140,7 @@ test("references that do not resolve are devops gaps that say what breaks, never
 
 test("a missing infra.json is one devops gap, and values still to verify, a stricter host, a missing pass file and a bad time zone are named", () => {
   const [missing] = gapsOf(deployGaps({ ...BASE, deploy: DEPLOY }, null));
-  assert.equal(missing, "devops false: no infra.json in the profile, so every infra:<name> resolves to tier prod and devops reaches no Jenkins, host or AWS profile");
+  assert.equal(missing, "devops false: no infra.json in the profile, so every infra:<name> resolves to tier prod and devops reaches no CI server, host or AWS profile");
   const deploy = clone(DEPLOY);
   deploy.targets[0].job = "<verify>";
   deploy.secrets[1].sync = "ssm:<verify>";

@@ -2,8 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listOr } from "./deploy-tiers.mjs";
-import { awsWords } from "./infra-classify-aws.mjs";
-import { expandHome } from "./shell-segments.mjs";
+import { deployerOf } from "./deployers.mjs";
 
 export const shownArgv = (argv) => argv.map((word) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`)).join(" ");
 
@@ -84,37 +83,12 @@ async function composePreview({ execute, argv, env }) {
   return rendered.status === 0 ? { ...plain(argv), text: rendered.stdout, images: imagesIn(rendered.stdout) } : failed(`${program} ${configArgs.slice(-1)[0]}`, rendered);
 }
 
-async function jenkinsPreview({ execute, argv, env, context, finding }) {
-  const deploy = finding.deployTarget;
-  const found = context.targets.find(({ target, value }) => target.name === deploy?.target && value === deploy?.env);
-  if (!found) return { failure: `the build deploys ${deploy?.target ?? "a job"} with ${deploy?.env ?? "no environment value"}, which is not a target of ${context.spec}` };
-  const { target, value } = found;
-  const live = await execute(argv[0], ["last-build", target.job, "-p", `${target.env_param}=${value}`, "--sha-param", target.sha_param], { env });
-  const sha = live.stdout.trim().split("\n")[0];
-  if (live.status !== 0 || !sha) return live.status === 0 ? { failure: `jenkins last-build printed no SHA for ${target.job}` } : failed("jenkins last-build", live);
-  return { ...plain(argv), text: `live ${sha}`, shas: { live: sha, deploy: deploy.sha ?? null, head: null } };
-}
-
-async function amplifyPreview({ execute, argv, env, context }) {
-  const args = argv.slice(1);
-  const app = valueOf(args, "--app-id");
-  const branch = valueOf(args, "--branch-name");
-  const commit = valueOf(args, "--commit-id");
-  const found = context.targets.find(({ target, value }) => target.app === app && String(target.branch ?? "").replace("<env>", value) === branch);
-  if (!found) return { failure: `app ${app} branch ${branch} is not a deploy target of ${context.spec}` };
-  const jobs = await execute("aws", ["amplify", "list-jobs", "--app-id", app, "--branch-name", branch, "--max-items", "10", "--output", "json"], { env });
-  if (jobs.status !== 0) return failed("aws amplify list-jobs", jobs);
-  let live;
-  try {
-    live = listOr(JSON.parse(jobs.stdout).jobSummaries).find((job) => job?.status === "SUCCEED")?.commitId ?? null;
-  } catch (error) {
-    return { failure: `aws amplify list-jobs printed no JSON (${error.message})` };
-  }
-  const repo = join(expandHome(String(listOr(context.map.paths)[0] ?? "")), found.target.repo);
-  const remote = await execute("git", ["-C", repo, "ls-remote", "origin", `refs/heads/${branch}`], { env });
-  const head = remote.stdout.trim().split(/\s+/)[0];
-  if (remote.status !== 0 || !head) return remote.status === 0 ? { failure: `origin of ${repo} has no branch ${branch}` } : failed("git ls-remote", remote);
-  return { ...plain(argv), text: `live ${live}\nhead ${head}`, shas: { live, deploy: commit ?? head, head } };
+async function packPreview(options) {
+  const { kind } = options.finding.deployTarget;
+  const pack = deployerOf(kind);
+  if (!pack) return { failure: `target kind ${kind} has no installed deployer pack` };
+  const read = await pack.preflight(options);
+  return read.failure ? read : { ...plain(options.argv), ...read };
 }
 
 export function preflight(options) {
@@ -123,8 +97,7 @@ export function preflight(options) {
   if (program === "terraform") return terraformPreview(options);
   if (program === "ansible-playbook" && finding.cls !== "R0" && finding.cls !== "R1") return ansiblePreview(options);
   if (!finding.deploy) return Promise.resolve(plain(argv));
-  if (program === "jenkins" || program === "jenkins-cli") return jenkinsPreview(options);
-  if (program === "aws" && awsWords(args).service === "amplify") return amplifyPreview(options);
+  if (finding.deployTarget) return packPreview(options);
   if ((program === "docker" || program === "docker-compose") && (args.includes("up") || args.includes("stack"))) return composePreview(options);
   const image = valueOf(args, "--image");
   return Promise.resolve({ ...plain(argv), images: image ? [image] : [] });
@@ -137,6 +110,7 @@ export function pinCheck(preview, sha) {
     const deploy = preview.shas.deploy ?? "";
     return deploy === sha || (deploy.length >= 7 && sha.startsWith(deploy)) ? null : `the command deploys ${deploy || "no SHA"}, not --sha ${sha}`;
   }
+  if (!preview.images.length) return "this deploy matches no target in the map's deploy block, so the runner cannot pin its SHA; deploy through the target's own job";
   const tags = preview.images.map((image) => image.slice(image.lastIndexOf(":") + 1));
   return tags.some((tag) => pins(tag, sha)) ? null : `no image the deploy names is tagged with --sha ${sha} (${preview.images.join(", ") || "no image"})`;
 }

@@ -66,6 +66,10 @@ A form no path may run is refused everywhere, the runner included: credential mi
 - The ssh remote string is classified again as a shell program with the host as its target. A program the remote table does not know is M on that host.
 - A Jenkins build of a job a map's deploy target lists is a deploy; any other build is P, because an unknown job counts as prod.
 
+### Deployer packs
+
+The gate, the runner and the schema are stack-neutral. A deploy target's `kind` names a pack in `plugin/deployers/<kind>/pack.mjs`, registered in `plugin/lib/deployers.mjs`, the way a tracker type names a pack (ADR 0025). A pack exports `kind`, `meaning`, the target `fields` it adds to the schema and the ones it `needs`, `preflight` (the live SHA and the SHA to deploy), `status` (the live-SHA read), `trigger` (the argv that deploys a SHA), the CI `programs` and server URLs it classifies, its `infra.json` section, its secret `syncs`, its env and conflict rules, and its doctor gaps. A kind no pack provides passes the schema and is a `gap devops`. The kit ships `jenkins-promote` and `amplify-pointer`, which share `plugin/deployers/jenkins-job.mjs`. A structure test keeps every Jenkins and pointer-flow word out of the core, and a second one keeps project names, hosts other than placeholders and public APIs, account ids and inventory entries out of the devops code.
+
 ### `infra-gate`
 
 An independent PreToolUse handler on `^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)# 0029: The DevOps role's boundary is the credentials, and the kit catches mistakes
@@ -136,12 +140,11 @@ Both probes ran on 2026-11-17 with Claude Code 2.1.325 and model `claude-haiku-5
   | terraform apply or destroy | `plan -out`, then `show -json` |
   | ansible-playbook | the same argv with `--check --diff` |
   | compose up, stack deploy | `config` |
-  | Jenkins build of a deploy target | `jenkins last-build <job> -p <env_param>=<value> --sha-param <sha_param>`, a call the kit defines for the `jenkins` command |
-  | Amplify start-job | the last succeeded job's `commitId`, and `git ls-remote origin` of the branch |
+  | a deploy target's trigger | the pack's `preflight`: for `jenkins-promote`, `jenkins last-build <job> -p <env_param>=<value> --sha-param <sha_param>`, a call the kit defines for the `jenkins` command; for `amplify-pointer`, the last succeeded Amplify job's `commitId` and `git ls-remote origin` of the branch |
   | any command | the environment, tier, account, class and argv |
 
   The hash covers the environment, tier, class, argv, `--sha`, the preflight output and the SHAs it found.
-- `run` of a P or D command needs a recorded hash and re-runs the preflight: any change refuses (the TOCTOU guard). A deploy needs `--sha` on preview and run, and the job's SHA parameter, the Amplify commit or branch head, or an image tag must carry it.
+- `run` of a P or D command needs a recorded hash and re-runs the preflight: any change refuses (the TOCTOU guard). A deploy needs `--sha` on preview and run, and the SHA the pack reads from the trigger, or an image tag, must carry it. A deploy that matches no target, such as a raw `aws amplify start-job`, cannot be pinned and is refused at run.
 - A pass entry that the map pairs with an `ssm:` or `jenkins-credential:` sync is read by the runner and handed to the child on stdin only; aws must name `--value file:///dev/stdin`. The exact value, each dotenv value, their base64 and URL-encoded forms, then the kit's shape redaction are removed from output, errors and the audit. Secret-value reads print names only.
 - M, P and D runs take a per-environment record lock. Every call appends to `<state>/infra-audit.jsonl`, and a run refuses when its start line cannot be written. A `<state>/infra-off` file or `TEDY_INFRA_OFF` refuses every verb, and the profile guard asks before an agent writes, moves or deletes that file.
 

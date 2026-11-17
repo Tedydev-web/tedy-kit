@@ -573,12 +573,8 @@
                 "type": "string"
               },
               "kind": {
-                "description": "jenkins-promote: a Jenkins job deploys an image by SHA; amplify-pointer: a Jenkins job moves a branch an Amplify app builds",
-                "type": "string",
-                "enum": [
-                  "jenkins-promote",
-                  "amplify-pointer"
-                ]
+                "description": "deployer pack installed in the kit: jenkins-promote: a Jenkins job deploys an image by SHA; amplify-pointer: a Jenkins job moves a branch an Amplify app builds; doctor reports any other kind as a devops gap",
+                "type": "string"
               },
               "jenkins": {
                 "description": "Jenkins the job runs on: infra:<name> of an entry in <profile>/infra.json",
@@ -587,14 +583,6 @@
               },
               "job": {
                 "description": "Jenkins job path that promotes the target",
-                "type": "string"
-              },
-              "app": {
-                "description": "Amplify app id",
-                "type": "string"
-              },
-              "branch": {
-                "description": "Amplify branch; <env> stands for the job's environment value",
                 "type": "string"
               },
               "env_param": {
@@ -616,6 +604,14 @@
                   "description": "value",
                   "type": "string"
                 }
+              },
+              "app": {
+                "description": "Amplify app id",
+                "type": "string"
+              },
+              "branch": {
+                "description": "Amplify branch; <env> stands for the job's environment value",
+                "type": "string"
               },
               "envs": {
                 "description": "the job's environment value keyed to the environment it deploys",

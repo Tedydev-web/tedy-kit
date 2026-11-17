@@ -1,10 +1,11 @@
 import { basename, join } from "node:path";
 import { MAX_COMMAND, strippedWords, unreadable } from "../gates/git-gate.mjs";
 import { readInfra } from "./deploy-inventory.mjs";
-import { isObject, listOr, objectOr, tierOf } from "./deploy-tiers.mjs";
+import { tierOf } from "./deploy-tiers.mjs";
 import { classifyAws } from "./infra-classify-aws.mjs";
 import { classifyCompose, classifyDocker, classifyKubectl } from "./infra-classify-containers.mjs";
-import { classifyAnsible, classifyCopy, classifyHttp, classifyJenkinsCli, classifyPass, classifyRemote, classifyTerraform } from "./infra-classify-tools.mjs";
+import { classifyAnsible, classifyCopy, classifyHttp, classifyPass, classifyRemote, classifyTerraform } from "./infra-classify-tools.mjs";
+import { packClassifiers, packPrograms } from "./deployers.mjs";
 import { profileDir } from "./profile.mjs";
 import { loadMaps } from "./project-map-files.mjs";
 import { tokenize, walkCommands } from "./shell-segments.mjs";
@@ -22,7 +23,7 @@ const rank = (cls) => CLASSES.indexOf(cls);
 export const worse = (a, b) => (!a || rank(b.cls) > rank(a.cls) ? b : a);
 
 const ANSIBLE = ["ansible", "ansible-playbook", "ansible-vault", "ansible-inventory", "ansible-galaxy", "ansible-doc", "ansible-config", "ansible-pull", "ansible-lint"];
-export const INFRA_PROGRAMS = new Set(["aws", "ssh", "scp", "rsync", "docker", "docker-compose", "kubectl", "terraform", "pass", "jenkins", "jenkins-cli", "curl", "wget", ...ANSIBLE]);
+export const INFRA_PROGRAMS = new Set(["aws", "ssh", "scp", "rsync", "docker", "docker-compose", "kubectl", "terraform", "pass", "curl", "wget", ...ANSIBLE, ...packPrograms()]);
 const RUNNERS = new Set(["find", "parallel", "watch", "script", "busybox", "su", "runuser", "sg", "tmux", "screen", "expect", "unbuffer", "at", "batch", "chroot", "systemd-run", "nsenter", "unshare", "firejail", "bwrap"]);
 const ENV_ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/;
 const SSH_VALUE = new Set([..."bcDEeFIiJLlmOopQRSWwB"]);
@@ -39,20 +40,6 @@ export function loadInventory(profile = profileDir()) {
   } catch (error) {
     return { maps: [], infra: null, error: error.message };
   }
-}
-
-export const jenkinsUrls = (inventory) =>
-  Object.values(objectOr(inventory?.infra?.jenkins))
-    .map((server) => server?.url)
-    .filter((url) => typeof url === "string")
-    .map((url) => url.replace(/\/+$/, ""));
-
-export function findTarget(inventory, { job, app }) {
-  for (const map of listOr(inventory?.maps).filter(isObject)) {
-    const target = listOr(map.deploy?.targets).find((candidate) => isObject(candidate) && ((job !== undefined && candidate.job === job) || (app !== undefined && candidate.app === app)));
-    if (target) return { map, target };
-  }
-  return null;
 }
 
 export function tierOfTarget(inventory, target) {
@@ -105,7 +92,10 @@ function classifySsh(args, context) {
 
 function classifyWords(program, args, context, env) {
   const hostTarget = context.host ? { kind: "host", name: context.host } : null;
-  const findJob = (query) => findTarget(context.inventory, query);
+  for (const classify of packClassifiers()) {
+    const found = classify(program, args, { inventory: context.inventory, host: context.host });
+    if (found) return found;
+  }
   if (program === "aws") {
     const found = classifyAws(args);
     if (Object.keys(env).some((name) => /^AWS_(?:ENDPOINT_URL|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)/.test(name))) return { ...found, cls: "P", why: "aws with an endpoint or credentials set in the command line", refused: true };
@@ -117,12 +107,7 @@ function classifyWords(program, args, context, env) {
   if (program === "terraform") return classifyTerraform(args);
   if (ANSIBLE.includes(program)) return classifyAnsible(program, args);
   if (program === "pass") return classifyPass(args);
-  if (program === "jenkins" || program === "jenkins-cli") return classifyJenkinsCli(args, findJob);
-  if (program === "java") {
-    const jar = args.findIndex((word, index) => args[index - 1] === "-jar" && /jenkins-cli[^/]*\.jar$/.test(word));
-    return jar === -1 ? null : classifyJenkinsCli(args.slice(jar + 1), findJob);
-  }
-  if (program === "curl" || program === "wget") return classifyHttp(program, args, [...jenkinsUrls(context.inventory), CLOUDFLARE_API], findJob);
+  if (program === "curl" || program === "wget") return classifyHttp(program, args, [CLOUDFLARE_API]);
   if (program === "scp" || program === "rsync") return classifyCopy(program, args);
   if (program === "ssh") return classifySsh(args, context);
   if (context.host) return { ...classifyRemote(program, args), target: hostTarget };

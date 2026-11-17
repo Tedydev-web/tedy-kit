@@ -1,6 +1,6 @@
 import { redact } from "./api-request.mjs";
 import { awsWords } from "./infra-classify-aws.mjs";
-import { jenkinsWords } from "./infra-classify-tools.mjs";
+import { packSyncs } from "./deployers.mjs";
 import { valueOf } from "./infra-run-preview.mjs";
 
 const SECRET_FIELDS = new Set(["SecretString", "SecretBinary", "Value", "value", "PasswordData", "Plaintext", "basicAuthCredentials"]);
@@ -81,8 +81,9 @@ export function secretFor(context, argv) {
   const [program, ...args] = argv;
   const aws = program === "aws" ? awsWords(args) : null;
   const parameter = aws?.service === "ssm" && aws.op === "put-parameter" ? valueOf(args, "--name") : undefined;
-  const credentials = program === "jenkins" || program === "jenkins-cli" ? /credentials-by-xml$/.test(jenkinsWords(args).verb ?? "") : false;
-  const match = context.secrets.find((secret) => (parameter !== undefined && secret.sync === `ssm:${parameter}`) || (credentials && secret.sync.startsWith("jenkins-credential:") && args.includes(secret.sync.slice("jenkins-credential:".length))));
+  const syncs = Object.entries(packSyncs());
+  const packMatch = (sync) => syncs.some(([prefix, matches]) => sync.startsWith(`${prefix}:`) && matches(argv, sync.slice(prefix.length + 1)));
+  const match = context.secrets.find((secret) => typeof secret.sync === "string" && ((parameter !== undefined && secret.sync === `ssm:${parameter}`) || packMatch(secret.sync)));
   if (!match) return null;
   if (!String(match.source).startsWith("pass:")) return { refusal: `secret source ${match.source} is not a pass: entry` };
   if (!context.passRoot) return { refusal: "infra.json names no pass.root, so the runner cannot read the secret" };

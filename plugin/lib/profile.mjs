@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { packInfraSections } from "./deployers.mjs";
 import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
@@ -294,7 +295,7 @@ function infraLines(dir, lines, check) {
   }
   if (findings.some((finding) => finding.status === "fail")) return;
   const count = (section) => Object.keys(infra[section] ?? {}).length;
-  check("infra", [true, `${file}: ${count("jenkins")} jenkins, ${count("ssh")} ssh, ${count("aws")} aws, pass store ${infra.pass ? "set" : "unset"}`]);
+  check("infra", [true, `${file}: ${[...Object.keys(packInfraSections()), "ssh", "aws"].map((section) => `${count(section)} ${section}`).join(", ")}, pass store ${infra.pass ? "set" : "unset"}`]);
   for (const warning of infraPathChecks(infra)) lines.push(`warn infra ${warning.path}: ${warning.detail}`);
   if (infra.$schema !== INFRA_SCHEMA_REF) lines.push(`warn infra format: no "$schema": "${INFRA_SCHEMA_REF}", so editors do not check infra.json`);
   const copy = join(dir, INFRA_SCHEMA_FILE);

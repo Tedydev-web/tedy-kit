@@ -1,13 +1,13 @@
-import { list, mapOf, object, string } from "./schema-builders.mjs";
+import { DEPLOYERS, deployerKinds, packInfraSections, packSyncs, targetFields } from "./deployers.mjs";
+import { infraRef, list, mapOf, object, string, VERIFY } from "./schema-builders.mjs";
 
 export const INFRA_SCHEMA_FILE = "infra.schema.json";
 export const INFRA_SCHEMA_REF = `./${INFRA_SCHEMA_FILE}`;
 
 const TIERS = ["prod", "staging", "dev"];
-const VERIFY = "<verify[^>]*>";
 const DAY = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)";
 const DATE = "^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})?$";
-const infraRef = (meaning) => string(`${meaning}: infra:<name> of an entry in <profile>/infra.json`, { pattern: `^(?:infra:[\\w.-]+|${VERIFY})$` });
+const SYNCS = [...Object.keys(packSyncs()), "ssm"];
 
 export const DEPLOY_SCHEMA = object(
   {
@@ -33,15 +33,8 @@ export const DEPLOY_SCHEMA = object(
         {
           name: string("target name the secrets and the skill use", { required: true }),
           repo: string("repos[].path the target builds from", { required: true }),
-          kind: string("jenkins-promote: a Jenkins job deploys an image by SHA; amplify-pointer: a Jenkins job moves a branch an Amplify app builds", { required: true, values: ["jenkins-promote", "amplify-pointer"] }),
-          jenkins: infraRef("Jenkins the job runs on"),
-          job: string("Jenkins job path that promotes the target"),
-          app: string("Amplify app id"),
-          branch: string("Amplify branch; <env> stands for the job's environment value"),
-          env_param: string("job parameter that names the environment"),
-          sha_param: string("job parameter that takes the SHA or image tag"),
-          confirm_param: string("job parameter a prod run must set"),
-          select: mapOf(string("value"), "job parameters this map always sets, such as the project or app"),
+          kind: string(`deployer pack installed in the kit: ${deployerKinds().map((kind) => `${kind}: ${DEPLOYERS[kind].meaning}`).join("; ")}; doctor reports any other kind as a devops gap`, { required: true }),
+          ...targetFields(),
           envs: { ...mapOf(string("a deploy.environments key"), "the job's environment value keyed to the environment it deploys"), required: true },
         },
         "one deploy target",
@@ -54,7 +47,7 @@ export const DEPLOY_SCHEMA = object(
           target: string("deploy.targets name that reads it", { required: true }),
           env: string("deploy.environments key", { required: true }),
           source: string("pass:<path under the pass store root>; never the value", { required: true, pattern: `^(?:pass:\\S+|${VERIFY})$` }),
-          sync: string("jenkins-credential:<id> or ssm:<name> the source is synced to", { required: true, pattern: `^(?:(?:jenkins-credential|ssm):\\S+|${VERIFY})$` }),
+          sync: string(`${SYNCS.map((prefix) => `${prefix}:<${prefix === "ssm" ? "name" : "id"}>`).join(" or ")} the source is synced to`, { required: true, pattern: `^(?:(?:${SYNCS.join("|")}):\\S+|${VERIFY})$` }),
           aws: infraRef("AWS profile an ssm sync writes with, when not the environment's"),
         },
         "one secret source and the place it is synced to",
@@ -71,16 +64,7 @@ export const DEPLOY_SCHEMA = object(
 export const INFRA_SCHEMA = object(
   {
     $schema: string(`the JSON Schema editors check infra.json against: ${INFRA_SCHEMA_REF}`),
-    jenkins: mapOf(
-      object(
-        {
-          url: string("base URL, with no user or token in it", { required: true, pattern: "^https?://[^\\s/@]+(?:/\\S*)?$" }),
-          credentials_file: string("path of the file that holds the API user and token, ~/ allowed; never the token itself", { required: true }),
-        },
-        "one Jenkins server",
-      ),
-      "Jenkins servers keyed by name",
-    ),
+    ...packInfraSections(),
     ssh: mapOf(object({ tier: string("prod, staging or dev: the highest environment the host serves", { required: true, values: TIERS }) }, "one ssh alias from ~/.ssh/config"), "ssh host aliases keyed by alias"),
     aws: mapOf(object({ account_id: string("12-digit account id", { required: true, pattern: "^\\d{12}$" }), region: string("default region", { required: true }) }, "one AWS CLI profile"), "AWS CLI profiles keyed by profile name"),
     pass: object({ root: string("pass store directory, ~/ allowed", { required: true }) }, "the pass store"),

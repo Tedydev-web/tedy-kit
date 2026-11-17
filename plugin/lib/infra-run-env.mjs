@@ -1,11 +1,12 @@
 import { infraEntry, isObject, listOr, objectOr, refName, tierOf } from "./deploy-tiers.mjs";
+import { packEnvHooks, packOwning } from "./deployers.mjs";
 import { awsWords } from "./infra-classify-aws.mjs";
 import { dockerTarget } from "./infra-classify-containers.mjs";
 import { sshWords } from "./infra-classify.mjs";
-import { jenkinsWords } from "./infra-classify-tools.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
-const DROPPED = /^(?:AWS_|DOCKER_HOST$|DOCKER_CONTEXT$|KUBECONFIG$|JENKINS_)/;
+const DROPPED = /^(?:AWS_|DOCKER_HOST$|DOCKER_CONTEXT$|KUBECONFIG$)/;
+const DOCKER_VALUE_FLAGS = new Set(["-H", "--host", "-c", "--context", "--config", "-l", "--log-level"]);
 
 export function resolveEnvironment(inventory, spec) {
   if (inventory.error) return { refusal: `the inventory could not be read (${inventory.error})` };
@@ -17,24 +18,20 @@ export function resolveEnvironment(inventory, spec) {
   const { infra } = inventory;
   const profile = refName(environment.aws);
   const awsEntry = infraEntry(infra, "aws", profile);
-  const targets = listOr(map.deploy.targets).filter(isObject).flatMap((target) => Object.entries(objectOr(target.envs)).filter(([, env]) => env === name).map(([value]) => ({ target, value })));
-  const servers = [...new Set(targets.map(({ target }) => refName(target.jenkins)).filter(Boolean))].map((server) => infraEntry(infra, "jenkins", server)).filter(Boolean);
   return {
     spec,
     map,
     name,
+    infra,
     environment,
     tier: tierOf(inventory, { map: mapName, environment: name }),
     aws: awsEntry ? { profile, account_id: awsEntry.account_id, region: awsEntry.region } : null,
     hosts: listOr(environment.hosts).map(refName).filter(Boolean),
-    jenkins: servers.length === 1 ? { url: servers[0].url.replace(/\/+$/, ""), credentials_file: expandHome(servers[0].credentials_file) } : null,
-    targets,
+    targets: listOr(map.deploy.targets).filter(isObject).flatMap((target) => Object.entries(objectOr(target.envs)).filter(([, env]) => env === name).map(([value]) => ({ target, value }))),
     secrets: listOr(map.deploy.secrets).filter((secret) => isObject(secret) && secret.env === name),
     passRoot: typeof infra?.pass?.root === "string" ? expandHome(infra.pass.root) : null,
   };
 }
-
-const DOCKER_VALUE_FLAGS = new Set(["-H", "--host", "-c", "--context", "--config", "-l", "--log-level"]);
 
 function dockerGlobals(args) {
   const found = {};
@@ -50,6 +47,8 @@ function dockerGlobals(args) {
 export function conflict(context, argv) {
   const [program, ...args] = argv;
   const hosts = new Set(context.hosts);
+  const pack = packOwning(argv);
+  if (pack) return pack.conflict(context, argv);
   if (program === "aws" || program === "terraform") {
     if (!context.aws) return `${context.spec} names no AWS profile, so ${program} has no account to run in`;
     const { profile } = program === "aws" ? awsWords(args) : { profile: null };
@@ -70,15 +69,9 @@ export function conflict(context, argv) {
     const outside = named.filter((host) => !hosts.has(host));
     return outside.length || !named.length ? `${outside.join(", ") || "no host"} is not a host of ${context.spec} (${context.hosts.join(", ") || "none"})` : null;
   }
-  if (program === "jenkins" || program === "jenkins-cli") {
-    if (!context.jenkins) return `${context.spec} has no single Jenkins server in its deploy targets`;
-    const server = jenkinsWords(args).flags.get("-s");
-    return server !== undefined && server.replace(/\/+$/, "") !== context.jenkins.url ? `-s ${server} conflicts with ${context.spec}, whose Jenkins is ${context.jenkins.url}` : null;
-  }
   if (program === "kubectl") return "the inventory names no kube context, so the runner cannot pin kubectl to an environment";
   if (program === "pass") return "the runner reads pass entries itself and never prints them";
-  if (program === "curl" || program === "wget") return `the runner cannot authenticate ${program}; run Jenkins calls as \`jenkins <subcommand>\``;
-  if (program === "java") return "run the Jenkins CLI through a `jenkins` command on PATH";
+  if (program === "curl" || program === "wget") return `the runner cannot authenticate ${program}; run a CI server's calls through the command its deployer pack names`;
   return null;
 }
 
@@ -88,6 +81,6 @@ export function childEnv(parent, context, argv) {
   if (context.aws && (program === "aws" || program === "terraform")) Object.assign(env, { AWS_PROFILE: context.aws.profile, AWS_REGION: context.aws.region, AWS_DEFAULT_REGION: context.aws.region });
   const docker = program === "docker" || program === "docker-compose";
   if (docker && dockerGlobals(args)["--host"] === undefined && context.hosts.length === 1) env.DOCKER_HOST = `ssh://${context.hosts[0]}`;
-  if ((program === "jenkins" || program === "jenkins-cli") && context.jenkins) Object.assign(env, { JENKINS_URL: context.jenkins.url, JENKINS_CREDENTIALS_FILE: context.jenkins.credentials_file });
+  for (const hook of packEnvHooks()) hook(env, context, argv);
   return env;
 }

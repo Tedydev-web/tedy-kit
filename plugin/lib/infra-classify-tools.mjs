@@ -6,14 +6,6 @@ const TERRAFORM = new Map([
   ...[..."import refresh taint untaint test".split(" ")].map((verb) => [verb, "M"]),
   ...[..."destroy force-unlock".split(" ")].map((verb) => [verb, "D"]),
 ]);
-const JENKINS_VALUE_FLAGS = new Set(["-s", "-auth", "-i", "-user", "-logger", "-bearer"]);
-const JENKINS = new Map([
-  ...[..."who-am-i list-jobs get-job version help list-plugins list-views get-view get-node session-id last-build".split(" ")].map((verb) => [verb, "R0"]),
-  ...[..."console list-credentials list-credentials-as-xml get-credentials-as-xml list-changes".split(" ")].map((verb) => [verb, "R1"]),
-  ...[..."create-job update-job copy-job enable-job disable-job reload-job set-build-description set-build-display-name create-view update-view create-node update-node connect-node disconnect-node offline-node online-node quiet-down cancel-quiet-down clear-queue stop-builds".split(" ")].map((verb) => [verb, "M"]),
-  ...[..."reload-configuration restart safe-restart shutdown safe-shutdown install-plugin import-credentials-as-xml create-credentials-by-xml update-credentials-by-xml create-credentials-domain-by-xml update-credentials-domain-by-xml".split(" ")].map((verb) => [verb, "P"]),
-  ...[..."delete-job delete-builds delete-node delete-view delete-credentials delete-credentials-domain".split(" ")].map((verb) => [verb, "D"]),
-]);
 const PASS_READS = verbs("ls list find search version help");
 const PASS_WRITES = verbs("insert add edit generate mv rename cp copy init");
 const PASS_DELETES = verbs("rm remove delete");
@@ -27,7 +19,7 @@ const REMOTE_R1 = verbs("cat head tail less more grep rg tac env printenv journa
 const REMOTE_D = verbs("rm rmdir shred dropdb dropuser mkfs wipefs truncate");
 const SYSTEMCTL_READS = verbs("status is-active is-enabled is-failed list-units list-timers list-unit-files show cat");
 
-const positionals = (args, valueFlags = new Set()) => {
+export const positionals = (args, valueFlags = new Set()) => {
   const found = [];
   for (let index = 0; index < args.length; index += 1) {
     if (!args[index].startsWith("-")) found.push(args[index]);
@@ -96,61 +88,9 @@ export function classifyPass(args) {
   return verdict("R1", verb === "grep" ? "pass grep searches decrypted values" : "pass show prints a secret value");
 }
 
-export function jenkinsWords(args) {
-  const flags = new Map();
-  let at = 0;
-  while (at < args.length && args[at].startsWith("-")) {
-    if (JENKINS_VALUE_FLAGS.has(args[at])) {
-      flags.set(args[at], args[at + 1] ?? "");
-      at += 2;
-    } else at += 1;
-  }
-  const [verb, ...rest] = args.slice(at);
-  const params = {};
-  for (let index = 0; index < rest.length; index += 1) {
-    if (rest[index] !== "-p") continue;
-    const pair = rest[index + 1] ?? "";
-    if (pair.includes("=")) params[pair.slice(0, pair.indexOf("="))] = pair.slice(pair.indexOf("=") + 1);
-    index += 1;
-  }
-  return { flags, verb, job: positionals(rest, new Set(["-p", "-c", "-f", "-v", "-w", "-s"]))[0], params };
-}
-
-export function classifyJenkinsCli(args, findTarget) {
-  const { flags, verb, job, params } = jenkinsWords(args);
-  const verdict = (cls, why, extra = {}) => ({ tool: "jenkins", target: null, cls, why, ...extra });
-  if (flags.has("-bearer") || (flags.has("-auth") && !flags.get("-auth").startsWith("@"))) return verdict("P", "jenkins CLI with a token in the command line", { refused: true });
-  if (verb === "groovy" || verb === "groovysh") return verdict("P", `jenkins ${verb} runs arbitrary code on the controller`, { refused: true });
-  if (verb === undefined) return verdict("P", "jenkins CLI with no subcommand");
-  if (verb === "build") return buildVerdict(job, params, findTarget, verdict);
-  const cls = JENKINS.get(verb);
-  return cls ? verdict(cls, `jenkins ${verb}`) : verdict("P", `jenkins ${verb} is a subcommand the gate does not know`);
-}
-
-function buildVerdict(job, params, findTarget, verdict) {
-  const found = findTarget?.({ job });
-  if (!found) return verdict("P", `jenkins build of ${job ?? "a job"} no map lists, so it counts as prod`, { job, params });
-  const { map, target } = found;
-  return verdict("P", `jenkins build of ${job} deploys ${target.name}`, { deploy: true, job, params, deployTarget: { map: map.name, target: target.name, env: params[target.env_param], sha: params[target.sha_param] } });
-}
-
-const urlParams = (url) => {
-  try {
-    return Object.fromEntries(new URL(url).searchParams);
-  } catch {
-    return {};
-  }
-};
-
-const jobPath = (path) => [...path.matchAll(/\/job\/([^/?#]+)/g)].map((match) => decodeURIComponent(match[1])).join("/");
-
-export function classifyHttp(program, args, jenkinsUrls, findTarget) {
-  const urls = args.map((word) => word.replace(/^--url=/, "")).filter((word) => /^https?:\/\//.test(word));
-  const base = jenkinsUrls.find((root) => urls.some((url) => url === root || url.startsWith(`${root}/`) || url.startsWith(`${root}?`)));
-  if (!base) return null;
-  const url = urls.find((candidate) => candidate.startsWith(base));
-  const path = url.slice(base.length).replace(/[?#].*$/, "");
+export function httpRequest(program, args) {
   const curl = program === "curl";
+  const urls = args.map((word) => word.replace(/^--url=/, "")).filter((word) => /^https?:\/\//.test(word));
   let method = null;
   args.forEach((word, index) => {
     if (curl && (word === "-X" || word === "--request")) method = (args[index + 1] ?? "").toUpperCase();
@@ -158,18 +98,19 @@ export function classifyHttp(program, args, jenkinsUrls, findTarget) {
     else if (/^--(?:request|method)=/.test(word)) method = word.replace(/^--(?:request|method)=/, "").toUpperCase();
   });
   const sends = args.some((word) => (curl ? CURL_DATA : WGET_DATA).test(word));
-  const effective = method ?? (sends ? "POST" : "GET");
   const auth = args.some((word, index) => (curl ? CURL_AUTH : WGET_AUTH).test(word) || (/^(?:-H|--header)$/.test(word) && /^authorization:/i.test(args[index + 1] ?? "")) || /^--header=authorization:/i.test(word));
-  const verdict = (cls, why, extra = {}) => ({ tool: `${program} ${base}`, target: null, cls, why, ...extra });
-  if (/(?:^|\/)script(?:Text)?\/?$/.test(path)) return verdict("P", "Jenkins scriptText runs arbitrary code on the controller", { refused: true });
-  if (effective === "GET" || effective === "HEAD") {
-    if (/(?:consoleText|\/console|logText\/progressive\w*)\/?$/.test(path)) return verdict("R1", "a Jenkins console log is untrusted text");
-    if (/\/credentials\b/.test(path)) return verdict("R1", "a credentials page");
-    return auth ? verdict("R1", `a call to ${base} with credentials in the command line`) : verdict("R0", `a read from ${base} with no credentials`);
-  }
-  if (/\/doDelete\/?$/.test(path) || effective === "DELETE") return verdict("D", `a delete on ${base}`);
-  if (/\/build(?:WithParameters)?\/?$/.test(path)) return buildVerdict(jobPath(path), urlParams(url), findTarget, verdict);
-  return verdict("P", `a ${effective} to ${base}${path}`);
+  return { urls, method: method ?? (sends ? "POST" : "GET"), auth };
+}
+
+export function classifyHttp(program, args, bases) {
+  const { urls, method, auth } = httpRequest(program, args);
+  const base = bases.find((root) => urls.some((url) => url === root || url.startsWith(`${root}/`)));
+  if (!base) return null;
+  const path = urls.find((url) => url.startsWith(base)).slice(base.length).replace(/[?#].*$/, "");
+  const verdict = (cls, why) => ({ tool: `${program} ${base}`, target: null, cls, why });
+  if (method === "GET" || method === "HEAD") return auth ? verdict("R1", `a call to ${base} with credentials in the command line`) : verdict("R0", `a read from ${base} with no credentials`);
+  if (method === "DELETE") return verdict("D", `a delete on ${base}`);
+  return verdict("P", `a ${method} to ${base}${path}`);
 }
 
 const REMOTE_SPEC = /^(?:[^@/:]+@)?([A-Za-z0-9][\w.-]*):(?!\/\/)/;

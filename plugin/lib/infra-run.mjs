@@ -113,7 +113,7 @@ export async function main(args, { env = process.env, write = (text) => process.
   const work = async () => {
     const mismatch = await identity(context, argv, vars);
     if (mismatch) return refuse(mismatch);
-    const preview = verb === "preview" || (verb === "run" && pinned) ? await preflight({ execute, argv, env: vars, state, context, finding: found }) : null;
+    const preview = verb === "preview" || (verb === "run" && pinned) ? await preflight({ execute, argv, env: vars, envFor: (program) => childEnv(env, context, [program]), state, context, finding: found }) : null;
     if (preview?.failure) return refuse(`preview failed: ${preview.failure}`);
     for (const value of Object.values(preview?.shas ?? {})) if (value) kept.add(value);
     if (verb === "preview") {

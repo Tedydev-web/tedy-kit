@@ -193,7 +193,7 @@ test("a Jenkins deploy of another SHA, of another environment's value, or with a
   assert.equal(ws.calls().filter((call) => call.args[0] === "build").length, 0);
 });
 
-test("an Amplify start-job shows the live, to-deploy and branch-head SHAs and deploys only the pinned head", () => {
+test("an amplify-pointer deploy triggers its Jenkins job and shows the Amplify live SHA, the SHA to deploy and the branch head", () => {
   const inventory = infraInventory();
   const ws = workspace({ inventory });
   const remote = join(ws.root, "remote.git");
@@ -206,17 +206,24 @@ test("an Amplify start-job shows the live, to-deploy and branch-head SHAs and de
   const head = git("-C", "fe", "rev-parse", "HEAD");
   inventory.maps[0].paths = [ws.root];
   writeInfraProfile(ws.profile, inventory);
-  const start = ["--", "aws", "amplify", "start-job", "--app-id", "d000example", "--branch-name", "deploy/prod", "--job-type", "RELEASE"];
-  const preview = ws.run(["preview", "shop/prod", "--sha", head, ...start]);
+  const build = (sha) => ["--", "jenkins", "build", "Shop/web-promote", "-p", "PROMOTE_TO=prod", "-p", `SHA=${sha}`];
+  const preview = ws.run(["preview", "shop/prod", "--sha", head, ...build(head)]);
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(preview.stdout, /^environment: shop\/prod \(tier prod\)$/m);
   assert.match(preview.stdout, new RegExp(`^live: ${LIVE}\\nto deploy: ${head}\\nbranch head: ${head}$`, "m"));
-  const hash = ws.previewOf(preview);
-  assert.equal(ws.run(["run", "shop/prod", "--sha", head, "--preview", hash, ...start]).status, 0);
-  const stale = ws.previewOf(ws.run(["preview", "shop/prod", "--sha", SHA, ...start]));
-  assert.match(ws.run(["run", "shop/prod", "--sha", SHA, "--preview", stale, ...start]).stderr, new RegExp(`the command deploys ${head}, not --sha ${SHA}`));
-  for (const call of ws.calls()) assert.equal(call.env.AWS_PROFILE, "shop_aws");
-  assert.equal(ws.calls().filter((call) => call.args[1] === "start-job").length, 1);
+  const ran = ws.run(["run", "shop/prod", "--sha", head, "--preview", ws.previewOf(preview), ...build(head)]);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.equal(ran.stdout, "Started Shop/web-promote #42\n");
+  const other = "b".repeat(40);
+  const stale = ws.previewOf(ws.run(["preview", "shop/prod", "--sha", head, ...build(other)]));
+  assert.match(ws.run(["run", "shop/prod", "--sha", head, "--preview", stale, ...build(other)]).stderr, new RegExp(`the command deploys ${other}, not --sha ${head}`));
+  const calls = ws.calls();
+  for (const call of calls.filter((entry) => entry.bin === "aws")) assert.deepEqual([call.args.slice(0, 2), call.env.AWS_PROFILE], [["amplify", "list-jobs"], "shop_aws"]);
+  for (const call of calls.filter((entry) => entry.bin === "jenkins")) assert.equal(call.env.AWS_PROFILE, undefined);
+  assert.equal(calls.filter((call) => call.args[0] === "build").length, 1);
+  const raw = ["--", "aws", "amplify", "start-job", "--app-id", "d000example", "--branch-name", "deploy/prod", "--job-type", "RELEASE"];
+  const rawHash = ws.previewOf(ws.run(["preview", "shop/prod", "--sha", head, ...raw]));
+  assert.match(ws.run(["run", "shop/prod", "--sha", head, "--preview", rawHash, ...raw]).stderr, /matches no target in the map's deploy block, so the runner cannot pin its SHA/);
 });
 
 test("a compose deploy runs on the environment's host only when an image carries the pinned SHA", () => {
