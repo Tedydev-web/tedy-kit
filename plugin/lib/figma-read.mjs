@@ -29,6 +29,11 @@ export function subtreeHash(node) {
   return createHash("sha1").update(json).digest("hex");
 }
 
+export async function snapshotHashes(figma, ids) {
+  const data = await figma.request(`/files/${figma.file}/nodes?ids=${encodeURIComponent(ids.join(","))}`);
+  return Object.fromEntries(ids.map((id) => [id, data.nodes?.[id]?.document ? subtreeHash(data.nodes[id].document) : null]));
+}
+
 export function compactFrames(pages, maxDepth) {
   const frames = {};
   const walk = (node, page, level) => {
