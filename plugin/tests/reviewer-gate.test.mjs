@@ -64,6 +64,7 @@ test("writes, publishes, code execution and hidden commands are refused", () => 
     "node /tmp/evil.mjs",
     `node ${SCRIPTS}project-map.mjs discover`,
     `node ${SCRIPTS}review-calibration.mjs stamp --base 1234567 --head 89abcde`,
+    `node ${SCRIPTS}review-calibration.mjs record --kind dismissal --title t --trigger a/** --decision d --source s`,
     `node ${SCRIPTS}lens-yield.mjs replies 7 --repo o/r`,
     `node ${SCRIPTS}github-write.mjs post r.md`,
     "bash -c 'ls'",

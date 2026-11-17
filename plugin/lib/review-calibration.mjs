@@ -181,12 +181,26 @@ export function staleItems(text, today, days = STALE_DAYS) {
   });
 }
 
-function calibrationFile(flags) {
-  if (typeof flags.file === "string") return { file: flags.file };
+function calibrationPath(flags) {
+  if (typeof flags.file === "string") return flags.file;
   const resolved = resolveMap(process.cwd());
-  if (!resolved) return { none: `no project map covers ${process.cwd()}` };
-  const file = join(dirname(resolved.file), basename(resolved.file).replace(/\.(?:json|md)$/, ""), "review-calibration.md");
+  return resolved ? join(dirname(resolved.file), basename(resolved.file).replace(/\.(?:json|md)$/, ""), "review-calibration.md") : null;
+}
+
+function calibrationFile(flags) {
+  const file = calibrationPath(flags);
+  if (!file) return { none: `no project map covers ${process.cwd()}` };
   return existsSync(file) ? { file } : { none: `no ${file}` };
+}
+
+async function record(flags) {
+  const file = calibrationPath(flags);
+  if (!file) throw new Error(`record needs a project map or --file; no project map covers ${process.cwd()}`);
+  const { recordItem, writeAtomically } = await import("./review-calibration-record.mjs");
+  const { text, title } = recordItem(existsSync(file) ? readFileSync(file, "utf8") : "", { ...flags, today: todayOf(flags) });
+  writeAtomically(file, text);
+  console.log(`recorded: ### ${title} (${flags.kind}) in ${file}; to undo, delete that item`);
+  return 0;
 }
 
 function changesFrom(flags) {
@@ -197,7 +211,7 @@ function changesFrom(flags) {
 
 const todayOf = (flags) => (typeof flags.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(flags.today) ? flags.today : new Date().toISOString().slice(0, 10));
 
-const USAGE = 'usage: review-calibration.mjs match|stamp (--diff <file> | --base <ref> --head <ref>) [--file <calibration.md>] | match --source "<prd:… | figma:…>[; …]" [--file <calibration.md>] | stale [--days <n>] [--file <calibration.md>]';
+const USAGE = 'usage: review-calibration.mjs match|stamp (--diff <file> | --base <ref> --head <ref>) [--file <calibration.md>] | match --source "<prd:… | figma:…>[; …]" [--file <calibration.md>] | record --kind decision|dismissal --title <t> --trigger "<term>[; <term>]" --decision <answer> --source <where, date> [--pin "<term> <pin>[; …]"] [--revisit <YYYY-MM-DD>] [--file <calibration.md>] | stale [--days <n>] [--file <calibration.md>]';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
@@ -218,10 +232,11 @@ async function matchSource(flags) {
 async function main(input) {
   const [command, ...args] = input;
   const { flags } = parseFlags(args);
-  if (!["match", "stamp", "stale"].includes(command)) {
+  if (!["match", "stamp", "stale", "record"].includes(command)) {
     console.error(USAGE);
     return 2;
   }
+  if (command === "record") return record(flags);
   if (command === "match" && typeof flags.source === "string") return matchSource(flags);
   const changes = command === "stale" ? null : changesFrom(flags);
   const { file, none } = calibrationFile(flags);

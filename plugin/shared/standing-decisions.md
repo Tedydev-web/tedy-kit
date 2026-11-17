@@ -10,3 +10,19 @@ What the user settled once is not asked again in any role while its source still
 - `unverified:` the source could not be read. Ask as for a reopen, and name the read error.
 - `pinned:` on the diff path: a fired item carries a PRD or Figma pin. Run the `match --source` it names before applying that item.
 - Keep the `pin:` lines the run printed; recording the user's answer needs them.
+
+## After the user settles it
+
+- Record the answer right after the user gives it: a source conflict resolved is a `decision`; a review comment the user cut, a rebut claim the user declined and a reconcile or pm gap the user dismissed are `dismissal`s. One answer is enough, because it is the user's own.
+- Run it in the repository:
+
+  ```bash
+  node <plugin>/scripts/review-calibration.mjs record --kind decision --title "<the point, in a few words>" --trigger "prd:<use case id> <locator>; figma:<node id>" --decision "<the user's answer, quoted>" --source "<where it was settled>, <YYYY-MM-DD>" --pin "prd:<use case id> <locator> <pin>; figma:<node id> <pin>" [--revisit <YYYY-MM-DD>]
+  ```
+
+- `--trigger` takes bare terms separated by `; `: `prd:…`, `figma:…`, a path glob, or an added-line pattern between slashes; the record adds the backticks. A point about code takes the path glob of the file the finding sat on.
+- `--pin` takes the `pin:` lines of the `match --source` run made before asking, one per `prd:` or `figma:` term, without the backticks. A term whose pin was `gone` or `unreadable` cannot be recorded: re-read the source first.
+- `--revisit` is the date the user names for checking the decision again, when they name one.
+- The reply names the item from the `recorded:` line, so the user can undo it.
+- Never for a lesson: a lesson needs two real occurrences, a trigger and the user's yes, and is then written into the file by hand.
+- A refusal because an item already has the trigger: show that item and ask whether to change it. Changing or deleting an item needs the user's yes.
