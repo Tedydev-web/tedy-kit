@@ -1,0 +1,39 @@
+# Reference index
+
+Which reference to read, by mode and by the stack the project map declares. Route by the map's `deploy` block (runtime, CI, cloud, hosting); when the map declares no stack, detect it from the repository files and say which files decided it, or ask. Never assume a stack.
+
+The first provider and stack files cover AWS, Docker Swarm and Compose behind Traefik, Jenkins and AWS Amplify. Other providers and stacks (GCP, Azure, Cloudflare, Vercel, Kubernetes, GitHub Actions, GitLab CI) get their own files, in the same five sections, when a project needs them; until then, say the stack has no reference and apply only the stack-neutral files.
+
+## Decision table
+
+| File | Kind | Modes | Read when |
+|---|---|---|---|
+| `team-standards.md` | stack-neutral | all | always first; it says how to read `<profile>/projects/<map>/devops-standards.md` or draft it |
+| `live-sources.md` | stack-neutral | all | before stating a version, default, id or price |
+| `validators.md` | stack-neutral, rows per tool | build, review | before calling an artifact valid |
+| `assess-method.md` | stack-neutral | assess | every assess |
+| `architecture-method.md` | stack-neutral, AWS examples | design | every design |
+| `incident.md` | stack-neutral | incident | every incident |
+| `observability-and-alerts.md` | stack-neutral, Prometheus examples | assess, review, build | monitoring or alert changes |
+| `swarm-and-docker-host.md` | stack: Docker Swarm, Compose, Traefik | assess, build, review, operate | the map declares Swarm or Compose |
+| `cicd-and-supply-chain.md` | stack: Jenkins, AWS Amplify | build, review, operate | the map declares Jenkins or Amplify, or any pipeline change |
+| `aws-iam-backup-and-dr.md` | provider: AWS | assess, design, review, operate | the map declares AWS, or any backup question |
+
+## Checklist
+
+1. Name the stack the map declares, or the files that showed it.
+2. Read `team-standards.md`, then the project's `devops-standards.md` if it exists.
+3. Read the mode's method file, then the stack and provider files that match.
+
+## Model mistakes
+
+- Applying a Swarm or AWS rule to a project that runs another stack.
+- Skipping the project's standards note.
+
+## Validators
+
+The file names above exist in this folder; a missing file is reported, never guessed.
+
+## Live sources
+
+- The project map's `deploy` block.
