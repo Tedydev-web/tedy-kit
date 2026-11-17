@@ -161,8 +161,8 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
   return { worst: findings.reduce(worse, null), findings };
 }
 
-export function classifyArgv(argv, inventory, { host = null } = {}) {
+export function classifyArgv(argv, inventory, { host = null, env = {} } = {}) {
   const [program = "", ...args] = argv;
-  const found = classifyWords(basename(program), args, { inventory, host, depth: 0 }, {});
+  const found = classifyWords(basename(program), args, { inventory, host, depth: 0 }, env);
   return found ? settle({ ...found, segment: argv.join(" "), argv }, inventory) : null;
 }

@@ -1,0 +1,91 @@
+import { redact } from "./api-request.mjs";
+import { awsWords } from "./infra-classify-aws.mjs";
+import { jenkinsWords } from "./infra-classify-tools.mjs";
+import { valueOf } from "./infra-run-preview.mjs";
+
+const SECRET_FIELDS = new Set(["SecretString", "SecretBinary", "Value", "value", "PasswordData", "Plaintext", "basicAuthCredentials"]);
+const SECRET_MAPS = new Set(["Variables", "environmentVariables"]);
+export const SECRET_VALUE_READS = new Set([
+  "secretsmanager get-secret-value",
+  "secretsmanager batch-get-secret-value",
+  "ssm get-parameter",
+  "ssm get-parameters",
+  "ssm get-parameters-by-path",
+  "ssm get-parameter-history",
+  "ec2 get-password-data",
+  "kms decrypt",
+  "lambda get-function",
+  "lambda get-function-configuration",
+  "ecs describe-task-definition",
+  "amplify get-app",
+  "amplify list-apps",
+  "amplify get-branch",
+  "amplify list-branches",
+]);
+const NAME_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
+const HIDDEN_TEXT = "*** (this output holds secret values and is not JSON, so none of it is shown; run it with --output json to see the names)\n";
+
+export function secretForms(value) {
+  const parts = [value, ...value.split(/\r?\n/).map((line) => (NAME_LINE.test(line) ? line.slice(line.indexOf("=") + 1).trim().replace(/^(['"])(.*)\1$/, "$2") : line.trim()))];
+  const forms = parts.filter((part) => part.length >= 4).flatMap((part) => {
+    const base64 = Buffer.from(part).toString("base64");
+    return [part, base64, base64.replace(/=+$/, ""), encodeURIComponent(part)];
+  });
+  return [...new Set(forms)];
+}
+
+const shapeRedact = (text, kept) => {
+  const [first, ...rest] = kept;
+  return first === undefined ? redact(text) : text.split(first).map((piece) => shapeRedact(piece, rest)).join(first);
+};
+
+export function redactor(values, kept = new Set()) {
+  const forms = values.flatMap(secretForms).sort((a, b) => b.length - a.length);
+  return (text) => shapeRedact(forms.reduce((out, form) => out.split(form).join("***"), String(text ?? "")), [...kept].filter((sha) => /^[0-9a-f]{7,40}$/.test(sha ?? "") && !forms.includes(sha)));
+}
+
+function names(value) {
+  if (typeof value !== "string") return "***";
+  const lines = value.split(/\r?\n/).flatMap((line) => [line.match(NAME_LINE)?.[1]].filter(Boolean));
+  if (lines.length) return lines.map((name) => `${name}=***`).join("\n");
+  try {
+    const parsed = JSON.parse(value);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return Object.keys(parsed).map((name) => `${name}=***`).join("\n");
+  } catch {
+    return `*** (${value.length} characters)`;
+  }
+  return `*** (${value.length} characters)`;
+}
+
+function project(node) {
+  if (Array.isArray(node)) return node.map(project);
+  if (!node || typeof node !== "object") return node;
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => {
+      if (SECRET_FIELDS.has(key)) return [key, names(value)];
+      if (SECRET_MAPS.has(key) && value && typeof value === "object") return [key, Object.fromEntries(Object.keys(value).map((name) => [name, "***"]))];
+      return [key, project(value)];
+    }),
+  );
+}
+
+export function projectSecrets(text) {
+  try {
+    return `${JSON.stringify(project(JSON.parse(text)), null, 2)}\n`;
+  } catch {
+    return HIDDEN_TEXT;
+  }
+}
+
+export function secretFor(context, argv) {
+  const [program, ...args] = argv;
+  const aws = program === "aws" ? awsWords(args) : null;
+  const parameter = aws?.service === "ssm" && aws.op === "put-parameter" ? valueOf(args, "--name") : undefined;
+  const credentials = program === "jenkins" || program === "jenkins-cli" ? /credentials-by-xml$/.test(jenkinsWords(args).verb ?? "") : false;
+  const match = context.secrets.find((secret) => (parameter !== undefined && secret.sync === `ssm:${parameter}`) || (credentials && secret.sync.startsWith("jenkins-credential:") && args.includes(secret.sync.slice("jenkins-credential:".length))));
+  if (!match) return null;
+  if (!String(match.source).startsWith("pass:")) return { refusal: `secret source ${match.source} is not a pass: entry` };
+  if (!context.passRoot) return { refusal: "infra.json names no pass.root, so the runner cannot read the secret" };
+  if (parameter !== undefined && valueOf(args, "--value") !== "file:///dev/stdin") return { refusal: "pass the value as --value file:///dev/stdin; the runner writes the pass entry to the command's stdin, never to its arguments" };
+  return { entry: match.source.slice("pass:".length).replace(/\.gpg$/, ""), sync: match.sync };
+}

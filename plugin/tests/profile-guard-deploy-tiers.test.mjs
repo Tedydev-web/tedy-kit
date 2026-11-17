@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
+import { KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
 import { BASE, DEPLOY, INFRA, clone } from "./deploy-inventory-fixtures-for-tests.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -101,6 +101,15 @@ test("writing or deleting the recorded deploy tiers asks, reading them passes", 
   assert.equal(check("Edit", { file_path: join(state, "deploy-tiers", "new.json"), old_string: "a", new_string: "b" }), TIER_RECORD_REASON);
   for (const command of [`rm ${record}`, `rm -rf ${join(state, "deploy-tiers")}`, `echo {} > ${record}`]) assert.equal(check("Bash", { command }), TIER_RECORD_REASON, command);
   for (const command of [`cat ${record}`, `ls ${join(state, "deploy-tiers")}`]) assert.equal(check("Bash", { command }), null, command);
+});
+
+test("removing, writing or editing the infra kill switch asks, and reading it passes", () => {
+  const { state, check } = places();
+  const kill = join(state, "infra-off");
+  writeFileSync(kill, "");
+  for (const command of [`rm ${kill}`, `rm -f ${kill} ${join(state, "deploy-tiers", "shop.json")}`, `touch ${kill}`, `mv ${kill} /tmp/x`]) assert.equal(check("Bash", { command }), KILL_SWITCH_REASON, command);
+  assert.equal(check("Write", { file_path: kill, content: "" }), KILL_SWITCH_REASON);
+  assert.equal(check("Bash", { command: `cat ${kill}` }), null);
 });
 
 test("context-mode code that names infra.json, a map folder or the tier record asks", () => {

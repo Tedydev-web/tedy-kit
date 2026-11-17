@@ -6,6 +6,7 @@ import { ask, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { profileDir } from "../lib/profile.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { isTierFile, tierEditCheck } from "../lib/deploy-tier-edits.mjs";
+import { KILL_FILE } from "../lib/infra-run.mjs";
 import { stateDir } from "../lib/state-dir.mjs";
 import { INTERPRETER, SHELLS, scriptOperand } from "../lib/shell-program-arguments.mjs";
 import { bashInputs, commandTokens } from "./git-gate.mjs";
@@ -36,6 +37,9 @@ export const UNDIFFABLE_TIER_REASON =
 
 export const TIER_RECORD_REASON =
   "tedy gate: this changes the deploy tier record that project-map doctor compares every tier against, and deleting it accepts any lowered tier. Allow it only if the user asked for this exact change in this turn.";
+
+export const KILL_SWITCH_REASON =
+  "tedy gate: this changes the infra kill switch, which stops every infra-run.mjs call while it exists. Turning it on or off belongs to the user: allow it only if the user asked for this exact change in this turn.";
 
 const tierReason = (lowered) =>
   `tedy gate: this edit lowers a deploy tier (${lowered.map((change) => `${change.key} was ${change.from}, now ${change.to}`).join("; ")}), so devops would treat that target with less care. Allow it only if the user asked for this exact change in this turn.`;
@@ -98,15 +102,19 @@ function changesSettings(dir, tokens, command, files) {
 
 const realFile = (path) => join(real(dirname(path)), basename(path));
 
-function changesTiers(dir, tokens, command, { profile, records }) {
+const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
+const stronger = (a, b) => (!a ? b : !b ? a : STRONGER.indexOf(a) <= STRONGER.indexOf(b) ? a : b);
+
+function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
   const reader = READERS.has(basename(command[0] ?? ""));
   let found = null;
   tokens.forEach((token, at) => {
     const paths = spellings(token).map((form) => realFile(resolve(dir, expandHome(form))));
+    const kill = paths.includes(killSwitch);
     const record = paths.some((path) => inside(records, path));
-    if (!record && !paths.some((path) => isTierFile(profile, path))) return;
+    if (!kill && !record && !paths.some((path) => isTierFile(profile, path))) return;
     if (reader && !OUTPUT_REDIRECT.test(token) && !OUTPUT_REDIRECT.test(tokens[at - 1] ?? "x")) return;
-    found = record ? TIER_RECORD_REASON : (found ?? UNDIFFABLE_TIER_REASON);
+    found = stronger(found, kill ? KILL_SWITCH_REASON : record ? TIER_RECORD_REASON : UNDIFFABLE_TIER_REASON);
   });
   if (found) return found;
   const named = (text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects"));
@@ -114,6 +122,7 @@ function changesTiers(dir, tokens, command, { profile, records }) {
 }
 
 function tierEdit(input, target, places) {
+  if (target === places.killSwitch) return KILL_SWITCH_REASON;
   if (inside(places.records, target)) return TIER_RECORD_REASON;
   if (!isTierFile(places.profile, target)) return null;
   const { undiffable, lowered } = tierEditCheck(input, target, places.profile);
@@ -127,7 +136,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   const settingsFiles = [settings, join(dirname(settings), "settings.local.json")];
   const files = new Set([...settingsFiles, ...settingsFiles.map(real)]);
   const releaseRoot = real(release);
-  const places = { profile: real(profile), records: real(join(state, "deploy-tiers")) };
+  const places = { profile: real(profile), records: real(join(state, "deploy-tiers")), killSwitch: realFile(join(state, KILL_FILE)) };
   if (EDIT_TOOLS.has(input.tool_name)) {
     const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
     if (typeof path !== "string") return null;
@@ -152,7 +161,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);
-      tierChange = tierChange === TIER_RECORD_REASON ? tierChange : (changesTiers(dir, tokens, commandTokens(text), places) ?? tierChange);
+      tierChange = stronger(tierChange, changesTiers(dir, tokens, commandTokens(text), places));
     }
   }
   return settingsChange ? SETTINGS_REASON : tierChange;

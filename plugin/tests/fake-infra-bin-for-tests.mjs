@@ -1,0 +1,57 @@
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
+
+const bin = basename(process.argv[1]);
+const args = process.argv.slice(2);
+const env = process.env;
+const stdin = (() => {
+  try {
+    return readFileSync(0, "utf8");
+  } catch {
+    return "";
+  }
+})();
+const kept = ["AWS_PROFILE", "AWS_REGION", "DOCKER_HOST", "JENKINS_URL", "JENKINS_CREDENTIALS_FILE", "PASSWORD_STORE_DIR", "AWS_ACCESS_KEY_ID", "KUBECONFIG"];
+appendFileSync(env.FAKE_LOG, `${JSON.stringify({ bin, args, env: Object.fromEntries(kept.filter((key) => key in env).map((key) => [key, env[key]])), stdin })}\n`);
+const out = (text) => process.stdout.write(text);
+const has = (...words) => words.every((word) => args.includes(word));
+const value = (flag) => args.find((word) => word.startsWith(`${flag}=`))?.slice(flag.length + 1) ?? args[args.indexOf(flag) + 1];
+const ACCOUNTS = { dev_aws: "210987654321", shop_aws: "123456789012" };
+
+if (bin === "aws") {
+  if (has("sts", "get-caller-identity")) out(JSON.stringify({ Account: env.FAKE_ACCOUNT ?? ACCOUNTS[env.AWS_PROFILE] ?? "000000000000" }));
+  else if (has("secretsmanager", "get-secret-value")) out(JSON.stringify({ Name: "shop/db", SecretString: "DB_URL=postgres://u:FAKEPASS-123@h/db\nAPI_KEY=fake-api-key-456" }));
+  else if (has("amplify", "list-jobs")) out(JSON.stringify({ jobSummaries: [{ status: "FAILED", commitId: "1".repeat(40) }, { status: "SUCCEED", commitId: env.FAKE_LIVE }] }));
+  else if (has("ssm", "put-parameter")) out(`${stdin}\n${Buffer.from(stdin).toString("base64")}\n${encodeURIComponent(stdin)}\n{"Version":3}\n`);
+  else if (has("ec2", "start-instances")) out("started\n");
+  else out("ok\n");
+} else if (bin === "jenkins") {
+  if (args[0] === "last-build") {
+    if (env.FAKE_JENKINS_FAIL) {
+      process.stderr.write("no access to the job\n");
+      process.exit(1);
+    }
+    out(`${env.FAKE_LIVE}\n`);
+  } else if (args[0] === "build") out(`Started ${args[1]} #42\n`);
+  else out(`read ${stdin.length} characters\n`);
+} else if (bin === "terraform") {
+  const plan = args.find((word) => word.startsWith("-out="))?.slice(5);
+  if (args.includes("plan")) {
+    writeFileSync(plan, env.FAKE_PLAN ?? "create aws_s3_bucket.assets");
+    out("Plan: 1 to add\n");
+  } else if (has("show", "-json")) {
+    const [action, address] = readFileSync(args.at(-1), "utf8").split(" ");
+    out(JSON.stringify({ resource_changes: [{ address, change: { actions: [action] } }, { address: "aws_iam_role.same", change: { actions: ["no-op"] } }] }));
+  } else if (args.includes("apply")) out(`Apply complete: ${readFileSync(args.at(-1), "utf8")}\n`);
+  else out("ok\n");
+} else if (bin === "ansible-playbook") {
+  out(args.includes("--check") ? `TASK [deploy] changed: [web] ${env.FAKE_CHECK ?? "v1"}\n` : "PLAY RECAP applied\n");
+} else if (bin === "docker") {
+  if (args.includes("config")) out(`services:\n  api:\n    image: shop/api:${env.FAKE_TAG ?? "latest"}\n`);
+  else out(`docker ${args.join(" ")}\n`);
+} else if (bin === "pass") {
+  out(`${env.FAKE_SECRET ?? "DB_PASSWORD=fake-s3cr3t-value\nTOKEN=fake-token-789"}\n`);
+} else if (bin === "ssh") {
+  out(`ssh ${value("-p") ?? ""} ${args.join(" ")}\n`);
+}
+process.exit(Number(env.FAKE_EXIT ?? 0));
