@@ -16,18 +16,33 @@ const GROUPS = ["A", "B"];
 
 const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function checkItems(items, tabsText, tabOf, lang, locator) {
+const placeOf = (item) => `${item.epic === undefined ? "" : `EPIC ${item.epic} · `}${item.where}`;
+
+const splitByEpic = (map) => Object.keys(map.prd?.tabs ?? {}).length > 0;
+
+async function prdTexts(doc, items, tabOf, byEpic) {
+  if (!byEpic) return { "": await fetchTab(doc) };
+  const texts = {};
+  for (const tab of new Set(items.map((item) => tabOf(item.epic)).filter(Boolean))) texts[tab] = await fetchTab(doc, tab);
+  return texts;
+}
+
+export function checkItems(items, tabsText, tabOf, lang, locator, byEpic = true) {
   const problems = [];
   items.forEach((item, index) => {
-    const label = `#${index + 1} EPIC ${item.epic} · ${item.where}`;
+    const label = `#${index + 1} ${placeOf(item)}`;
     if (!GROUPS.includes(item.group)) problems.push(`${label}: group must be A or B`);
-    const tab = tabOf(item.epic);
-    if (!tab) {
-      problems.push(`${label}: the map has no PRD tab for EPIC ${item.epic}`);
+    if (!byEpic && item.epic !== undefined) {
+      problems.push(`${label}: the map has no prd.tabs, so an item names no epic; leave "epic" out`);
+      return;
+    }
+    const tab = byEpic ? tabOf(item.epic) : "";
+    if (byEpic && !tab) {
+      problems.push(item.epic === undefined ? `${label}: the map splits the PRD into epic tabs; give the item the "epic" of its tab` : `${label}: the map has no PRD tab for EPIC ${item.epic}`);
       return;
     }
     const count = quoteCount(item.quote ?? "", tabsText[tab] ?? "");
-    if (count !== 1) problems.push(`${label}: the passage to highlight appears ${count} times in the latest PRD tab ${tab}; it must appear exactly once`);
+    if (count !== 1) problems.push(`${label}: the passage to highlight appears ${count} times in the latest PRD ${byEpic ? `tab ${tab}` : "Doc"}; it must appear exactly once`);
     for (const problem of lintChatComment(item.comment ?? "", "doc", lang, locator)) problems.push(`${label}: ${problem}`);
   });
   return problems;
@@ -41,7 +56,7 @@ const done = (item, doc, text) =>
     : `<label class=d><input type=checkbox> ${escape(text["doc.done"])}</label>`;
 
 function card(item, number, doc, text) {
-  return `<article><div class=h><span class=k>${number}</span><b>EPIC ${escape(item.epic)} · ${escape(item.where)}</b><span class=s>${escape(item.note ?? "")}</span></div>
+  return `<article><div class=h><span class=k>${number}</span><b>${escape(placeOf(item))}</b><span class=s>${escape(item.note ?? "")}</span></div>
 <label>${escape(text["doc.cardFind"])} <button onclick="cp(this)" data-t="${escape(item.quote)}">${escape(text["doc.copy"])}</button></label><pre class=a>${escape(item.quote)}</pre>
 <label>${escape(text["doc.cardComment"])} <button onclick="cp(this)" data-t="${escape(item.comment.trim())}">${escape(text["doc.copy"])}</button></label><pre class=c>${escape(item.comment.trim())}</pre>
 ${done(item, doc, text)}</article>`;
@@ -93,10 +108,10 @@ async function post(itemsFile, flags) {
   const doc = docOf(map);
   const data = JSON.parse(readFileSync(itemsFile, "utf8"));
   const tabOf = (epic) => map.prd?.tabs?.[epic]?.tab;
+  const byEpic = splitByEpic(map);
   const todo = pendingItems(data.items);
-  const tabsText = {};
-  for (const tab of new Set(todo.map((item) => tabOf(item.epic)).filter(Boolean))) tabsText[tab] = await fetchTab(doc, tab);
-  const problems = checkItems(todo, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage(), prdLocator(map));
+  const tabsText = await prdTexts(doc, todo, tabOf, byEpic);
+  const problems = checkItems(todo, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage(), prdLocator(map), byEpic);
   if (problems.length) {
     console.error(`doc-comment-file: nothing posted; fix these first:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
     return 1;
@@ -124,7 +139,7 @@ async function post(itemsFile, flags) {
       const id = await insertAnchored(google, ranges[index], body, recorded);
       item.posted = { id, at: new Date().toISOString() };
       save();
-      console.log(`posted ${id} · EPIC ${item.epic} · ${item.where}`);
+      console.log(`posted ${id} · ${placeOf(item)}`);
     }
     console.log(`posted and read back ${todo.length}/${todo.length}; ${flags.html} updated`);
     return 0;
@@ -152,11 +167,11 @@ async function main(input) {
   for (const problem of taken.problems) console.log(`sources: ${problem}`);
   if (taken.problems.length) return 1;
   const tabOf = (epic) => map.prd?.tabs?.[epic]?.tab;
-  const tabsText = {};
-  for (const tab of new Set(items.map((item) => tabOf(item.epic)).filter(Boolean))) tabsText[tab] = await fetchTab(doc, tab);
+  const byEpic = splitByEpic(map);
+  const tabsText = await prdTexts(doc, items, tabOf, byEpic);
   const lang = chatLanguage();
   const checkedAt = new Date().toLocaleString(labels(lang)["doc.locale"], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const problems = checkItems(items, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage(), prdLocator(map));
+  const problems = checkItems(items, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage(), prdLocator(map), byEpic);
   if (problems.length) {
     console.error(`doc-comment-file: no file written; fix these first:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
     return 1;

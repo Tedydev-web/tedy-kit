@@ -25,6 +25,31 @@ test("prd-section reads the whole Doc export when the map has prd.doc without pr
   assert.match(unmapped.out, /^UC_SW_01: Pay · \d+ words$/m);
 });
 
+test("Doc comments on a map without prd.tabs are checked against the whole Doc and anchored by their quote, in whichever tab holds it", async () => {
+  const paragraph = (content) => ({ startIndex: 1, paragraph: { elements: [{ startIndex: 1, textRun: { content } }] } });
+  const document = { tabs: [{ tabProperties: { tabId: "t.0" }, documentTab: { body: { content: [paragraph("FR-12: Refunds\nRules\nRefunds lower the total.\n")] } } }, { tabProperties: { tabId: "t.1" }, documentTab: { body: { content: [paragraph("FR-13: Fees\nRules\nThe fee is shown once.\n")] } } }] };
+  const map = { name: "p", repos: [{ path: ".", role: "FE" }], language: { pr_review: "en", doc_figma: "en" }, prd: { doc: "D", ...FORMAT } };
+  const w = world({ mode: "ask", web: { tabs: { "": SPEC }, document }, map });
+  const item = { group: "A", where: "FR-13 Rules", quote: "The fee is shown once.", comment: "Which wallet pays the fee?" };
+  w.file("items.json", JSON.stringify({ title: "Fees", items: [item] }));
+  const lint = await w.run("doc-comment-file", ["items.json"]);
+  assert.equal(lint.code, 0, lint.out);
+  const html = lint.out.trim().split("\n").at(-1);
+  const dry = await w.run("doc-comment-file", ["post", "items.json", "--html", html]);
+  assert.equal(dry.code, 0, dry.out);
+  assert.match(dry.out, /^approval lines:\nDoc · FR-13 Rules\nquote: The fee is shown once\.\nWhich wallet pays the fee\?$/m);
+  const apply = await w.run("doc-comment-file", ["post", "items.json", "--html", html, "--apply", "--doc", "D"]);
+  assert.equal(apply.code, 0, apply.out);
+  assert.match(apply.out, /^WRITE → Google Doc D tab t\.1 : 1 comment anchored at 19–41$/m);
+  assert.match(apply.out, /^posted \d+ · FR-13 Rules$/m);
+  assert.doesNotMatch(`${lint.out}${dry.out}${apply.out}`, /undefined/);
+  const epic = world({ mode: "ask", web: { tabs: { "": SPEC }, document }, map });
+  epic.file("items.json", JSON.stringify({ title: "Fees", items: [{ ...item, epic: "03" }] }));
+  const refused = await epic.run("doc-comment-file", ["items.json"]);
+  assert.equal(refused.code, 1);
+  assert.match(refused.out, /#1 EPIC 03 · FR-13 Rules: the map has no prd\.tabs, so an item names no epic; leave "epic" out/);
+});
+
 test("prd-section still takes a tab id after the doc when the map splits the PRD into tabs", async () => {
   const w = world({ map: { name: "w", prd: { doc: "D", tabs: { "03": { tab: "t.3" } }, ...FORMAT } }, web: { tabs: { "t.3": SPEC, "": "" } } });
   const find = await w.run("prd-section", ["find", "D", "t.3", "FR-13"]);

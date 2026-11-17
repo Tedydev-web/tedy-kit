@@ -56,6 +56,15 @@ test("findQuoteRange maps a quote across text runs to UTF-16 document indexes in
   assert.throws(() => findQuoteRange(document, "t.p59op2unmr", "t"), /appears \d+ times/);
 });
 
+test("findQuoteRange without a tab id searches every tab of the Doc and anchors in the one tab that holds the quote once", () => {
+  const tab = (tabId, content) => ({ tabProperties: { tabId }, documentTab: { body: { content: [{ startIndex: 1, paragraph: { elements: [{ startIndex: 1, textRun: { content } }] } }] } } });
+  const document = { tabs: [tab("t.0", "Refunds lower the total.\n"), { ...tab("t.1", "Fees\n"), childTabs: [tab("t.2", "The fee is shown once.\nRefunds lower the total.\n")] }] };
+  assert.deepEqual(findQuoteRange(document, undefined, "the fee is shown once."), { startIndex: 1, endIndex: 23, tabId: "t.2" });
+  assert.deepEqual(findQuoteRange({ tabs: [tab("t.0", "Only one tab here.\n")] }, undefined, "one tab"), { startIndex: 6, endIndex: 13, tabId: "t.0" });
+  assert.throws(() => findQuoteRange(document, undefined, "Refunds lower the total."), /^Error: quote appears 2 times in the document; quote a longer passage$/);
+  assert.throws(() => findQuoteRange(document, undefined, "Ask the team"), /^Error: quote not found in the document: "Ask the team"$/);
+});
+
 test("findQuoteRange finds a quote inside a table cell of a child tab the way Ctrl+F does", () => {
   const cell = (startIndex, content) => ({ content: [{ startIndex, paragraph: { elements: [{ startIndex, textRun: { content } }] } }] });
   const document = {
