@@ -33,7 +33,7 @@ test("publish-approval ask installs the infra ask rules after the publish rules 
   assert.match(toggle().stdout, /^kit infra ask rules in .*settings\.json: 0\/2$/m);
   const run = toggle("ask");
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /restored 23 kit publish ask rules, removed 0 retired rules, restored 2 kit infra ask rules; backup /);
+  assert.match(run.stdout, new RegExp(`restored ${KIT_PUBLISH_ASK_RULES.length} kit publish ask rules, removed 0 retired rules, restored ${KIT_INFRA_ASK_RULES.length} kit infra ask rules; backup `));
   assert.deepEqual(JSON.parse(readFileSync(settings, "utf8")).permissions.ask, ["Bash(gh pr merge*)", ...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES]);
   assert.match(toggle().stdout, /^kit infra ask rules in .*settings\.json: 2\/2$/m);
   assert.match(toggle("ask").stdout, /every kit publish and infra ask rule is present and no retired deny rule is left, not written/);
