@@ -91,7 +91,7 @@ function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input 
       verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: this runs infra-run.mjs in a form the permission rules do not match (\`${text.slice(0, 120)}\`). Allow it only if the user approved this exact command; otherwise run it as a plain \`node <plugin>/scripts/infra-run.mjs …\` command.` });
       continue;
     }
-    if (call.verb === "preview") continue;
+    if (call.verb === "preview" || call.verb === "input") continue;
     rules ??= loadAskRules(settingsFile);
     if (rules === null) verdicts.push({ allow: false, ask: true, reason: "tedy infra gate: could not read the ask rules, so this infra-run.mjs call would run with no prompt; allow it only if the user asked for this exact command." });
     const quoted = quoteVerdict(call, { state, input });

@@ -126,7 +126,11 @@ export async function main(args, { env = process.env, write = (text) => process.
 
   const targetValue = async (sync) => {
     if (!sync.startsWith("ssm:")) return { unreadable: packSyncReadbacks()[sync.slice(0, sync.indexOf(":"))] ?? "the runner has no reader for it" };
-    const read = await execute("aws", ["ssm", "get-parameter", "--name", sync.slice("ssm:".length), "--with-decryption", "--output", "json"], { env: childEnv(env, context, ["aws"]) });
+    if (!context.aws) return { unreadable: `${context.spec} names no AWS profile` };
+    const awsEnv = childEnv(env, context, ["aws"]);
+    const mismatch = await identity(context, ["aws"], awsEnv);
+    if (mismatch) return { unreadable: mismatch };
+    const read = await execute("aws", ["ssm", "get-parameter", "--name", sync.slice("ssm:".length), "--with-decryption", "--output", "json"], { env: awsEnv });
     if (read.status !== 0) return { unreadable: `aws ssm get-parameter failed (exit ${read.status})` };
     try {
       return String(JSON.parse(read.stdout).Parameter?.Value ?? "");

@@ -45,6 +45,8 @@ const SECRET_VALUE_FLAGS = new Map([
 ]);
 const INPUT_FLAGS = ["--cli-input-json", "--cli-input-yaml"];
 export const RUNNER_SECRET_DIR = "infra-secrets";
+const PASS_FORM = "ssm put-parameter";
+const PASS_FLAG = "--value";
 
 const flagValues = (words, flag) => words.flatMap((word, index) => (word === flag ? [words[index + 1] ?? ""] : word.startsWith(`${flag}=`) ? [word.slice(flag.length + 1)] : []));
 
@@ -54,12 +56,13 @@ export function literalSecret(form, words, state = stateDir()) {
   const runnerDir = join(resolve(state), RUNNER_SECRET_DIR);
   for (const flag of [...flags, ...INPUT_FLAGS]) {
     for (const value of flagValues(words, flag)) {
-      if (value.startsWith("pass:") && !INPUT_FLAGS.includes(flag)) continue;
+      const substituted = form === PASS_FORM && flag === PASS_FLAG;
+      if (value.startsWith("pass:") && substituted) continue;
       const file = value.match(/^fileb?:\/\/(.*)$/)?.[1];
-      if (file === "/dev/stdin" || file === "-") return `aws ${form} ${flag} ${value} cannot reach the CLI from the runner, whose child stdin is a socket the CLI cannot open as a paramfile; name the mapped pass entry as ${flag} pass:<entry>, and the runner writes it to a temp file of its own`;
+      if ((file === "/dev/stdin" || file === "-") && substituted) return `aws ${form} ${flag} ${value} cannot reach the CLI from the runner, whose child stdin is a socket the CLI cannot open as a paramfile; name the mapped pass entry as ${flag} pass:<entry>, and the runner writes it to a temp file of its own`;
       if (file !== undefined && resolve(file).startsWith(`${runnerDir}/`)) continue;
       const shown = file === undefined ? "a literal value" : `${value.slice(0, value.indexOf("://") + 3)}<a file the runner did not make>`;
-      return `aws ${form} ${flag} with ${shown} puts a secret in the command line or in a file the agent can write; name the mapped pass entry as ${flag} pass:<entry> instead`;
+      return `aws ${form} ${flag} with ${shown} puts a secret in the command line or in a file the agent can write; ${substituted ? `name the mapped pass entry as ${flag} pass:<entry> instead` : `the runner hands a pass entry only to ${PASS_FORM} ${PASS_FLAG}, so tell the user what this write needs and let them run it`}`;
     }
   }
   return null;

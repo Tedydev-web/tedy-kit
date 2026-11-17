@@ -399,6 +399,30 @@ test("secret set writes pass through the runner: the value comes from an input f
   assert.match(ws.run(["preview", "shop/prod", "--", "pass", "git", "push"]).stderr, /refused: run `git -C .* push` as a plain command of its own/);
 });
 
+test("the drift read-back checks the AWS identity first, and an environment with no AWS profile is not read back", () => {
+  const entry = "projects/amplify-app/shop/prod/dotenv.pass";
+  const insert = ["--", "pass", "insert", "-m", entry];
+  const setUp = (ws, extra = {}) => {
+    const file = ws.run(["input", "shop/prod", ...insert]).stdout.match(/^input: (\S+)$/m)[1];
+    writeFileSync(file, "DB_PASSWORD=fake-new-pw-111\n");
+    const hash = ws.previewOf(ws.run(["preview", "shop/prod", "--input", file, ...insert], extra));
+    return ws.run(["run", "shop/prod", "--preview", hash, "--input", file, ...insert], extra);
+  };
+  const wrong = workspace();
+  const ran = setUp(wrong, { FAKE_ACCOUNT: "999999999999" });
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /^drift ssm:\/amplify-app\/shop\/prod\/dotenv: the target was not read back \(the credentials are for account 999999999999, but shop\/prod expects account 123456789012 \(profile shop_aws\)\), so its names are unchecked$/m);
+  assert.deepEqual(wrong.calls().filter((call) => call.args?.includes("get-parameter")), []);
+  const inventory = infraInventory();
+  delete inventory.maps[0].deploy.environments.prod.aws;
+  const bare = workspace({ inventory });
+  const unread = setUp(bare);
+  assert.equal(unread.status, 0, unread.stderr);
+  assert.match(unread.stdout, /^drift ssm:\/amplify-app\/shop\/prod\/dotenv: the target was not read back \(shop\/prod names no AWS profile\), so its names are unchecked$/m);
+  assert.deepEqual(bare.calls().filter((call) => call.bin === "aws"), []);
+});
+
+
 test("the kill switch refuses every verb, from a state file or the environment", () => {
   const ws = workspace();
   mkdirSync(ws.state, { recursive: true });

@@ -58,6 +58,9 @@ const ROWS = {
     ["aws secretsmanager create-secret --name shop/db --secret-binary fileb://blob.bin", REFUSED],
     ["aws secretsmanager update-secret --secret-id shop/db --cli-input-json '{\"SecretString\":\"x\"}'", REFUSED],
     ["aws kms encrypt --key-id k --plaintext hunter2", REFUSED],
+    ["aws secretsmanager put-secret-value --secret-id shop/db --secret-string pass:projects/shop/db", REFUSED],
+    ["aws kms encrypt --key-id k --plaintext pass:projects/shop/db", REFUSED],
+    ["aws rds modify-db-instance --db-instance-identifier db --master-user-password pass:projects/shop/db", REFUSED],
     ["aws rds modify-db-instance --db-instance-identifier db --master-user-password hunter2", REFUSED],
     ["aws lambda update-function-configuration --function-name api --environment Variables={DB_PW=hunter2}", REFUSED],
     ["aws ecs register-task-definition --family api --container-definitions file://defs.json", REFUSED],
@@ -288,4 +291,14 @@ test("a raw pass insert names the runner input form, and a raw pass git push nam
   assert.match(insert.reason, /fills? (?:it|the file) in (?:their|your) own editor/);
   const push = evaluate("pass git push", "/", inventory);
   assert.match(push.reason, /run `git -C <pass store> push` as a plain command of its own; git-gate asks the user for it/);
+});
+
+test("pass:<entry> is accepted only on ssm put-parameter --value, the one flag the runner substitutes", () => {
+  const reason = evaluate("aws secretsmanager put-secret-value --secret-id shop/db --secret-string pass:projects/shop/db", "/", inventory).reason;
+  assert.match(reason, /the runner hands a pass entry only to ssm put-parameter --value/);
+  assert.doesNotMatch(reason, /--secret-string pass:<entry>/);
+});
+
+test("infra-run.mjs input only makes an empty file in the state dir, so it runs with no prompt, like preview", () => {
+  for (const verb of ["input", "preview"]) assert.equal(evaluate(`node /x/plugin/scripts/infra-run.mjs ${verb} shop/prod -- pass insert -m projects/amplify-app/shop/prod/dotenv.pass`, "/", inventory, { settingsFile: "/nonexistent/settings.json" }), null, verb);
 });
