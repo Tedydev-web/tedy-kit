@@ -133,3 +133,12 @@ test("leaving Swarm or Compose is provider-neutral: on-prem, a VPS or any cloud,
   assert.ok(existsSync(new URL("skills/devops/references/gcp-cloud-run.md", PLUGIN)));
   assert.deepEqual(headings(method), REFERENCE_SHAPE);
 });
+
+test("assess of one CI/CD setup serving several products writes one finding per shared cause, lists the products in it, and splits status only where they differ", () => {
+  const method = read("skills/devops/references/assess-method.md");
+  const row = method.split("\n").find((line) => line.startsWith("| Shared CI or deploy code |")) ?? "";
+  for (const phrase of ["several products", "one finding per shared cause", "lists the affected products", "per product only where the products differ"]) assert.ok(row.includes(phrase), phrase);
+  assert.match(method.split("\n").find((line) => line.startsWith("| Status per item |")) ?? "", /per product where a shared finding's products differ/);
+  assert.match(section(method, "## Model mistakes"), /once per product/);
+  assert.deepEqual(headings(method), REFERENCE_SHAPE);
+});
