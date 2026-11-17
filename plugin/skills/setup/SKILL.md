@@ -1,8 +1,7 @@
 ---
 name: setup
-description: Build or update the project map that /tedy skills read (repositories, PRD tabs, Figma nodes, tracker, languages) through guided questions. Use when a /tedy skill reports no map or a missing field, or when the user wants to change one.
+description: Build or update the project map that /tedy skills read (repositories, PRD tabs, Figma nodes, tracker, languages) through guided questions. Use when a /tedy skill reports no map or a missing field, or when the user wants to change one. Not for installing, building or configuring the project's own code.
 argument-hint: "[update]"
-disable-model-invocation: true
 ---
 
 Plugin root: `${CLAUDE_PLUGIN_ROOT}`. Use this absolute path wherever the shared files say `<plugin>`; the variable is not set in Bash.

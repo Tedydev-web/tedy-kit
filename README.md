@@ -204,7 +204,7 @@ Every ADR from 0009 on has a `## Prior art` section with pinned evidence, and ev
 
 Authoring rules for skills:
 - Each SKILL.md opens with a persona, the iron laws and a "not for this skill" section naming the sibling that owns that work.
-- A skill is model-invocable only when the agent must reach it on its own; otherwise it sets `disable-model-invocation: true`.
+- Every role skill is model-invocable: none sets `disable-model-invocation`, so after the user's yes the agent runs another role's skill itself through the Skill tool. Switching to another role's work still needs that yes first (the user's rule 18 and the "On the user's yes to running another role's skill" bullet of `plugin/shared/decision-points.md`), and each description says when to use the skill and when not to, so it does not trigger on unrelated requests.
 - Every step ends on a checkable completion criterion. Rules are stated positively with a one-clause reason.
 - Menu labels are keys of `plugin/lib/labels.mjs`, never literal text.
 - A description stays under 1,024 characters and must parse as plain YAML: no ` #` and no `: ` inside it.

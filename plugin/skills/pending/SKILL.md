@@ -1,8 +1,7 @@
 ---
 name: pending
-description: List what waits on the user (drafts in plans/drafts/, stubs, unpushed branches, draft PRs) and archive a finished draft
+description: List what waits on the user (drafts in plans/drafts/, stubs, unpushed branches, draft PRs) and archive a finished draft. Use when the user asks what is pending or waiting on them, or after a publishing tool confirms a draft went out. Not for writing or publishing a draft.
 argument-hint: "[done <file> | stub <action>]"
-disable-model-invocation: true
 ---
 
 Plugin root: `${CLAUDE_PLUGIN_ROOT}`. Use this absolute path wherever shared files say `<plugin>`; the variable is not set in Bash.

@@ -43,14 +43,26 @@ test("pm, dev and review-pr run inline: work for another role is named and the u
   const points = read("shared/decision-points.md");
   assert.doesNotMatch(points, /jobs\.md|In a job|A job asks no menu|cockpit|pending\.mjs card/);
   assert.match(points, /^- Under Remote Control a question never times out and the session waits for the user\./m);
-  const run = points.match(/^- On a yes to running another role's skill, .*$/m)?.[0] ?? "";
-  for (const phrase of ["the Skill tool", "`disable-model-invocation: true`", "`/tedy:dev`", "read `<plugin>/skills/<name>/SKILL.md`"]) assert.ok(run.includes(phrase), phrase);
-  for (const name of ["dev", "reconcile", "setup"]) assert.match(read(`skills/${name}/SKILL.md`), /^disable-model-invocation: true$/m, name);
+  const run = points.match(/^- On the user's yes to running another role's skill, .*$/m)?.[0] ?? "";
+  for (const phrase of ["the user's yes", "through the Skill tool", "follow it from its first step", "never ask the user to type the slash command"]) assert.ok(run.includes(phrase), phrase);
+  assert.doesNotMatch(run, /disable-model-invocation|SKILL\.md/);
+});
+
+test("every tedy skill is model-invocable, and its description says when to use it and when not to", () => {
+  const skills = readdirSync(new URL("../skills/", import.meta.url)).filter((name) => existsSync(new URL(`../skills/${name}/SKILL.md`, import.meta.url)));
+  assert.ok(skills.length >= 6, String(skills.length));
+  for (const name of skills) {
+    const skill = read(`skills/${name}/SKILL.md`);
+    assert.doesNotMatch(skill, /^disable-model-invocation:/m, name);
+    const description = skill.match(/^description: (.*)$/m)?.[1] ?? "";
+    assert.match(description, /\bUse (?:for|when)\b/, name);
+    assert.match(description, /\bNot for\b/, name);
+  }
 });
 
 test("/tedy:pending lists what waits on the user and archives a finished draft, with no cards or jobs", () => {
   const pending = read("skills/pending/SKILL.md");
-  assert.match(pending, /^description: List what waits on the user \(drafts in plans\/drafts\/, stubs, unpushed branches, draft PRs\) and archive a finished draft$/m);
+  assert.match(pending, /^description: List what waits on the user \(drafts in plans\/drafts\/, stubs, unpushed branches, draft PRs\) and archive a finished draft\. Use when the user asks what is pending or waiting on them, or after a publishing tool confirms a draft went out\. Not for writing or publishing a draft\.$/m);
   assert.match(pending, /^argument-hint: "\[done <file> \| stub <action>\]"$/m);
   for (const phrase of ["pending.mjs list", "pending.mjs done <file>", "pending.mjs stub"]) assert.ok(pending.includes(phrase), phrase);
   assert.doesNotMatch(pending, /card|job|cockpit|approve/i);

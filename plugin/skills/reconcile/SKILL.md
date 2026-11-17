@@ -1,8 +1,7 @@
 ---
 name: reconcile
-description: Cross-check one scope (an epic, a use case, a rule in words, or a PR) across the PRD, Figma, backend, contract, frontend and PM demo into a mismatch table with a raise list. Use when the user asks to reconcile or cross-check the PRD against code.
+description: Cross-check one scope (an epic, a use case, a rule in words, or a PR) across the PRD, Figma, backend, contract, frontend and PM demo into a mismatch table with a raise list. Use when the user asks to reconcile or cross-check the PRD against code. Not for drafting line comments on a PR (that is /tedy:review-pr) or for changing code.
 argument-hint: "<epic | UC_XX_nn | rule in words | PR number>"
-disable-model-invocation: true
 ---
 
 Plugin root: `${CLAUDE_PLUGIN_ROOT}`. Use this absolute path wherever shared files say `<plugin>`; the variable is not set in Bash.
