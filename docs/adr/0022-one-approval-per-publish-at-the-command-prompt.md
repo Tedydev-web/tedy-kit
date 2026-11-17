@@ -1,6 +1,6 @@
 # 0022: One approval per publish, at the command prompt
 
-Status: accepted 2026-11-12 (user decisions); supersedes [ADR 0016](0016-publish-approval-answer-mode.md) and [ADR 0020](0020-answer-tickets-without-annotations-need-the-preview-shown-in-chat.md), and the approval parts of [ADR 0021](0021-the-cockpit-asks-each-jobs-open-cards-on-arrival.md) (the ask-time gate and the `approve.*` menu for publish cards); live check pending (Consequences); amended 2026-11-13: every kit write goes out through `publish-batch.mjs`, one batch per turn, and its command carries a summary line the script and git-gate check (`--shows`), so every client's prompt shows what is published; amended 2026-11-16 for merges
+Status: accepted 2026-11-12 (user decisions); supersedes [ADR 0016](0016-publish-approval-answer-mode.md) and [ADR 0020](0020-answer-tickets-without-annotations-need-the-preview-shown-in-chat.md), and the approval parts of [ADR 0021](0021-the-cockpit-asks-each-jobs-open-cards-on-arrival.md) (the ask-time gate and the `approve.*` menu for publish cards); live check pending (Consequences); amended 2026-11-13: every kit write goes out through `publish-batch.mjs`, one batch per turn, and its command carries a summary line the script and git-gate check (`--shows`), so every client's prompt shows what is published; amended 2026-11-16 for merges; amended 2026-11-17: a refusal no longer costs an approval (section "Amended 2026-11-17")
 
 ## Context
 - Until v0.3.3 a publish was approved in an AskUserQuestion menu (`post.asIs`, `approve.all` and their trim, reword, hold and drop options). In `gates.publishApproval: "ask"` the kit's `permissions.ask` rule then prompted a second time; in `"answer"` (ADR 0016) a PostToolUse hook minted a one-use ticket from the approving answer, each kit writer spent it, and ADR 0020 and ADR 0021 added the rules that the chat must show the preview and a PreToolUse gate that checks it when the question is asked.
@@ -47,3 +47,32 @@ position: approval-to-absent-user deviates: the page still ranks answer mode as 
 - Whether a hook ask (git-gate's merge ask, its ask before an uncovered publish form) still prompts under the user's permission mode, `bypassPermissions` included, in the current Claude Code was not checked on this branch; the kit's probe of 2026-10-17 saw it prompt. It is the first live check.
 - A merge from a card is approved by a hook ask, not an ask rule; the position page ranks that stop as trial.
 - Live check pending, in the terminal and in T3: a quote and its command in one turn pass the quote gate; exactly one prompt per publish, under `bypassPermissions` too; a "No" with a note reaches the cockpit and, for a card, the job; the review run question still records its approval after the hook split.
+
+## Amended 2026-11-17: a refusal no longer costs an approval
+
+Status: accepted 2026-11-17 (user decision: the plan `plans/261117-1330-kit-publish-one-approval/plan.md`, in the user's workspace, not in this repository).
+
+### Context
+- Review session `20544d2b` on tonpass PR #985, 2026-11-17 06:10 to 06:22 UTC (its transcript `20544d2b-f463-429a-9e02-0c6660eacc27.jsonl` under the tonpass project of `~/.claude/projects/`, on the user's machine):
+  - the show held 16 PRD quote lines one blockquote level deeper than the draft (`> >`); the publish-quote gate's `normalise` stripped one `>` per line and refused "comment 5", whose words the chat did show;
+  - the refusal named only the label, and two more shows were refused the same way;
+  - when the post reached `github-write.mjs`, it refused comment 9 because its PRD quote was not word for word, a check `github-write.mjs post --dry-run` already runs before it writes;
+  - each refusal ended the turn and waited for a new "đăng đi": three approvals more than the one this ADR promises.
+
+### Decision
+1. **The gate strips every blockquote level.** `normalise` in `plugin/gates/publish-quote-gate.mjs` removes all leading `>` markers of a line (`/^\s*(?:>\s?)+/`), on the draft body and on the chat alike. A changed word is still missing.
+2. **A refusal names the first difference.** The publishQuote reason keeps its sentence and adds, for each missing body, up to 60 characters of the body after the longest prefix the chat contains and up to 60 characters of the chat after that prefix (or "where the chat ends"); a body with no prefix in the chat prints its start only. Both excerpts come from the normalised draft body and the chat text the gate already reads, nothing else.
+3. **Dry run before the show.** A review post runs `github-write.mjs post <draft> --dry-run --repo <owner/repo>` and every refusal it prints is fixed before the text is shown (`plugin/shared/decision-points.md`, review-pr step 10, `draft-format.md`). `reply` and `edit` take no `--dry-run` (`GITHUB_WRITE_DRY_RUN_VERBS` is `post` and `pr-body`), so their lint is the check. The show pastes each body exactly as in the draft after its `` **N.** `path:line` `` line, with no added blockquote level or other wrapping; a `text` fence is allowed.
+4. **A refusal is fixed and rerun in the same turn.** On a publishQuote or github-write refusal the skill fixes what it names, reruns the dry run where one exists, shows the corrected text and reruns the same command, without waiting for the user; it ends the turn only when the fix changes what a comment means, and says what changed. The show goes in a message that ends with the `publish-batch.mjs --summary` call, and the publish command in a later message, on the first attempt as on a rerun.
+
+### Evidence for decision 4
+- The gate reads the transcript file: `check` calls `transcriptSince`, which reads it with `readTranscriptTail` (`plugin/lib/hook-io.mjs`), and `shownSince` keeps every assistant text block timestamped at or after the draft's last change. Nothing filters by turn, so text of this turn counts once it is on disk.
+- Probe on 2026-11-17, Claude Code 2.1.326, against the probing session's own transcript: text in a message before the one that runs the command was on disk when the command ran 3 times of 3; text in the command's own message 1 time of 3 (two `rg` runs found neither the text nor its `tool_use` line, one `readTranscriptTail` and `shownSince` run found both). ADR 0021 already notes that the hooks reference calls the transcript asynchronous and possibly late.
+- No earlier transcript under `~/.claude/projects` holds a publishQuote refusal followed by an allowed publish in the same turn, so no past run confirms or contradicts the probe.
+
+### Consequences
+- Each shown body that differs only in quote depth now passes, and a refusal says where the text differs, so a fix needs no new show of the whole review.
+- The gate log keeps the reason, so it now holds up to 120 characters of each missing body and of the chat, on the user's machine.
+- The dry run matches the kit ask rule `Bash(*github-write.mjs*post*)`, and the permission-modes page quoted under Prior art says no mode auto-approves an ask rule, so the dry run may raise a prompt of its own, which approves no write. It was not observed live: the 5 dry runs in past transcripts took 12 to 148 seconds, which a prompt and the network checks both explain. If it prompts, a review costs two prompts. The ways out (narrowing the ask rule, letting `publish-batch.mjs --summary` run the dry runs, or relying on the lint alone) are for the user to choose.
+- A show in the same message as its command can still be refused once while the transcript lags; that costs a rerun, never a write.
+- Weakest link: the visibility evidence is six observations in one harness on one machine; a Claude Code change to how the transcript is written moves it. Live check: the next review post shows its text with `--summary`, runs `--shows` in the next message, and passes the gate on the first try.
