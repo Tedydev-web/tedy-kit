@@ -5,6 +5,7 @@ import { checkEdit } from "../gates/no-comments-gate.mjs";
 import { publishes } from "../gates/publish-quote-gate.mjs";
 import { reviewRunVerdict } from "../gates/review-run-gate.mjs";
 import { lintChatComment, lintComment, parseDraft } from "../lib/draft-lint.mjs";
+import * as github from "../trackers/github/adapter.mjs";
 
 const CEILING_MS = 1_000;
 const GROWTH_LIMIT = 8;
@@ -37,6 +38,8 @@ const SHAPES = {
   "nested substitutions": (n) => "$(".repeat(n / 2),
   "closed nested substitutions": (n) => `${"$(".repeat(n / 4)}${")".repeat(n / 4)}`,
   "many substitutions": (n) => "$(a) ".repeat(n / 5),
+  "dotted names without a hash": (n) => "a.".repeat(n / 2),
+  "repo paths without a hash": (n) => "a/b ".repeat(n / 4),
 };
 
 const TARGETS = {
@@ -50,6 +53,7 @@ const TARGETS = {
   "draft-lint lintComment (COMMENT_RULES, DEV_WORDS, LOCATOR, PRD_HEADER, FOREIGN_SCRIPT)": (text) => lintComment(text, "en"),
   "draft-lint lintChatComment (DEV_WORDS, LOCATOR)": (text) => lintChatComment(text, "doc", "vi"),
   "draft-lint parseDraft (HEADER, SECTION)": (text) => parseDraft(text),
+  "github pack refs (REF, URL_REF, KIT_BODY_HEADER, ISSUE_ENDPOINT)": (text) => [github.ref.hasRef(text), github.linkedIds(`https://github.com/${text}`), github.ownsGhWrite(["api", text])],
 };
 
 function fastest(run, text) {

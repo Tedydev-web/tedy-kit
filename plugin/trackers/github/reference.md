@@ -42,7 +42,7 @@ This pack implements the tracker port in `<plugin>/shared/tracker-contract.md`: 
 ## Writing for GitHub
 
 - GitHub turns every bare `#N` into a link to issue or PR N of the repository the text lives in. A number that is not one of the tracker repo's issues goes in backticks, `` `#61` ``.
-- `node <plugin>/scripts/github-issues.mjs` calls `gh` and nothing else; gh keeps its own login, so no token ever reaches the kit or a command line. Every issue write goes through `github-issues.mjs`; git-gate denies a raw `gh issue …` write, or a `gh api` write to an `/issues` endpoint, in a project whose tracker is `github`, whatever `gates.ghWrites` says. When the script lacks what the work needs, stop and tell the user instead of writing another way.
+- `node <plugin>/scripts/github-issues.mjs` calls `gh` and nothing else, and needs a gh whose `gh api --help` lists `--slurp`; gh keeps its own login, so no token ever reaches the kit or a command line. Every issue write goes through `github-issues.mjs`; git-gate denies a raw `gh issue …` write, a `gh api` write to an `/issues` endpoint, or a GraphQL issue mutation (`createIssue`, `updateIssue`, `addSubIssue`, `addBlockedBy`, …), in a project whose tracker is `github`, whatever `gates.ghWrites` says. When the script lacks what the work needs, stop and tell the user instead of writing another way.
 - A PR body never carries a closing keyword (`Closes #<n>`, `Fixes #<n>`): GitHub would close the issue on a merge into the default branch, which moves its status without the approval `set` asks for, and skips the map's `merged` status when it is a label.
 
 ## Drafts file
@@ -71,7 +71,7 @@ A JSON array, one object per issue:
 - `subject` is the title and `description` the body. `estimate`, `startDate` and `dueDate` have no GitHub field, so they are appended to the body as one line, `Estimate: 1.5 h · Start: 2026-11-18 · Due: 2026-11-19`; to change them later, update the draft and apply it again.
 - `type` is a GitHub issue type of the repository's organisation; leave it out, or write `Issue`, on a personal repository. `task-lint` reads it as for any tracker. GitHub drops a type silently for a user without push access, so the read-back checks it.
 - `labels` must exist in the repository; `apply` adds them and never removes a label someone else set. `assignee` is a login that can be assigned; `milestone` is an open milestone's title or number.
-- `parent` makes the issue a sub-issue of that issue. `relates` and `blocks` use GitHub's issue relations (`relates_to` and `blocked_by`). Each takes issue numbers, or slugs of drafts earlier in the same file.
+- `parent` makes the issue a sub-issue of that issue; a link already there is left alone, so applying the same file again adds none twice. `relates` and `blocks` use GitHub's issue relations (`relates_to` and `blocked_by`). Each takes issue numbers, or slugs of drafts earlier in the same file.
 - `status` is applied after the main write, as `set` would.
 - `id` targets an existing issue the sidecar does not know yet; `apply` records its slug after the update succeeds.
 - The sidecar is `<state>/trackers/github/<owner>__<name>.json`, with the contract's format (`slug → number`, `_last_apply`); only `apply` and `rollback` write it.
@@ -90,10 +90,10 @@ A JSON array, one object per issue:
 | `comment <n> --body-file <file> [--pinned-at <ledger>]` | no | Preview of one comment; refuses a comment the issue already has; pins the body's links |
 | `comment <n> --body-file <file> --apply` | yes | Rechecks the pins, posts the comment and reads it back |
 | `relation <from> <to> --type parent\|relates\|blocks` | no | Preview: `parent` makes `<to>` a sub-issue of `<from>` (showing its current parent), `blocks` marks `<to>` blocked by `<from>`; refuses a link already there |
-| `relation … --apply` | yes | Writes the link through the sub-issues or dependencies API and reads it back; `parent` replaces an existing parent |
+| `relation … --apply` | yes | Writes the link through the sub-issues, `relates_to` or dependencies API and reads it back; `parent` replaces an existing parent |
 | `rollback` | no | Lists the issues the last `apply` created, with status and last update, and the `approval lines:` block |
 | `rollback --apply` | yes | Closes them as not planned, children first; never touches an issue `apply` updated |
-| `pr-body <n>` | no | The PR body: `owner/name#<n>`, `Issue read at <updated_at>`, the title and the issue body; records its hash for `github-write.mjs pr-body` |
+| `pr-body <n>` | no | The PR body: `owner/name#<n>`, `Task read at <updated_at>`, the title and the issue body; records its hash for `github-write.mjs pr-body` |
 
 Every command takes `--repo <owner/name>` to override `tracker.repo`. Every command that writes stops for the user's approval through a `permissions.ask` rule or git-gate, exactly as the OpenProject pack does (ADR 0022): show the text it writes or the `approval lines:` block, then run it, alone or in one `publish-batch.mjs` run.
 

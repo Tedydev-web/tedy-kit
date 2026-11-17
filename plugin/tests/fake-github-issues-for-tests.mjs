@@ -13,6 +13,12 @@ const save = () => writeFileSync(process.env.GH_STATE, JSON.stringify(db));
 const notFound = () => { process.stderr.write("gh: Not Found (HTTP 404)\\n"); process.exit(1); };
 const stamp = () => { db.clock = (db.clock ?? 0) + 1; return new Date(Date.parse("2026-11-17T00:00:00Z") + db.clock * 1000).toISOString().replace(".000", ""); };
 if (args[0] === "auth" && args[1] === "status") process.exit(0);
+if (args[0] === "pr" && args[1] === "list") {
+  const wanted = args[args.indexOf("--state") + 1];
+  process.stdout.write(JSON.stringify((db.prs ?? []).filter((pr) => wanted === "all" || pr.state.toLowerCase() === wanted)));
+  process.exit(0);
+}
+const refuse = () => { process.stderr.write("gh: Validation Failed (HTTP 422)\\n"); process.exit(1); };
 if (args[0] !== "api" || args[1] !== "-X") { process.stderr.write("fake gh: unsupported " + args.join(" ") + "\\n"); process.exit(3); }
 const method = args[2];
 const [path, query = ""] = args[3].split("?");
@@ -61,11 +67,11 @@ if (rest[2] === "comments" && method === "GET") out(db.comments.filter((one) => 
 if (rest[2] === "comments" && method === "POST") { const made = { id: 500 + db.comments.length, issue: target.number, body: input.body }; db.comments.push(made); touch(target); out(made); }
 if (rest[2] === "parent") out(target.parent ? issue(target.parent) : notFound());
 if (rest[2] === "sub_issues" && method === "GET") out(db.issues.filter((one) => one.parent === target.number));
-if (rest[2] === "sub_issues" && method === "POST") { const child = byId(input.sub_issue_id); if (child.parent && !input.replace_parent) { process.stderr.write("gh: Validation Failed (HTTP 422)\\n"); process.exit(1); } child.parent = target.number; out(target); }
+if (rest[2] === "sub_issues" && method === "POST") { const child = byId(input.sub_issue_id); if (child.parent === target.number) refuse(); if (child.parent && !input.replace_parent) { process.stderr.write("gh: Validation Failed (HTTP 422)\\n"); process.exit(1); } child.parent = target.number; out(target); }
 if (rest[2] === "relates_to" && method === "GET") out((target.relates ?? []).map(issue));
-if (rest[2] === "relates_to" && method === "POST") { target.relates = [...(target.relates ?? []), byId(input.issue_id).number]; out(target); }
+if (rest[2] === "relates_to" && method === "POST") { if ((target.relates ?? []).includes(byId(input.issue_id).number)) refuse(); target.relates = [...(target.relates ?? []), byId(input.issue_id).number]; out(target); }
 if (rest[2] === "dependencies" && method === "GET") out((target.blocked_by ?? []).map(issue));
-if (rest[2] === "dependencies" && method === "POST") { target.blocked_by = [...(target.blocked_by ?? []), byId(input.issue_id).number]; out(target); }
+if (rest[2] === "dependencies" && method === "POST") { if ((target.blocked_by ?? []).includes(byId(input.issue_id).number)) refuse(); target.blocked_by = [...(target.blocked_by ?? []), byId(input.issue_id).number]; out(target); }
 notFound();
 `;
 
@@ -79,12 +85,11 @@ export const TRACKER = { type: "github", repo: "acme/app", flow: { Task: FLOW, I
 
 export const issueOf = (number, fields = {}) => ({ number, id: 9000 + number, title: `[FE] Issue ${number}`, body: "", state: "open", labels: [], assignees: [], milestone: null, type: null, user: { login: "me" }, author_association: "OWNER", updated_at: "2026-11-16T00:00:00Z", ...fields });
 
-export function githubWorld({ issues = [], labels = ["status:in-progress", "status:in-review", "area:fe"], tracker = TRACKER, types = null, milestones = [] } = {}) {
+export function githubWorld({ issues = [], labels = ["status:in-progress", "status:in-review", "area:fe"], tracker = TRACKER, types = null, milestones = [], prs = [], repos = [], state = tempDir("tedy-gh-issues-state-") } = {}) {
   const project = tempDir("tedy-gh-issues-project-");
-  const profile = mappedProfile(project, { language: { chat: "en" } }, { repos: [], language: { pr_review: "en" }, tracker });
-  const state = tempDir("tedy-gh-issues-state-");
+  const profile = mappedProfile(project, { language: { chat: "en" } }, { repos, language: { pr_review: "en" }, tracker });
   const db = join(tempDir("tedy-gh-issues-db-"), "db.json");
-  writeFileSync(db, JSON.stringify({ me: { login: "me", id: 1 }, ids: { me: 1, ana: 2 }, assignable: ["me", "ana"], repo: { full_name: "acme/app", has_issues: true }, labels, types, milestones, issues, comments: [] }));
+  writeFileSync(db, JSON.stringify({ me: { login: "me", id: 1 }, ids: { me: 1, ana: 2 }, assignable: ["me", "ana"], repo: { full_name: "acme/app", has_issues: true }, labels, types, milestones, issues, prs, comments: [] }));
   const log = join(tempDir("tedy-gh-issues-log-"), "log");
   writeFileSync(log, "");
   const env = { ...process.env, PATH: `${BIN}:${process.env.PATH}`, GH_STATE: db, GH_LOG: log, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state };
@@ -106,6 +111,6 @@ export function githubWorld({ issues = [], labels = ["status:in-progress", "stat
     db: () => JSON.parse(readFileSync(db, "utf8")),
     edit: (change) => writeFileSync(db, JSON.stringify(change(JSON.parse(readFileSync(db, "utf8"))))),
     calls: () => readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)),
-    writes: () => readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((args) => args[2] !== "GET"),
+    writes: () => readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((args) => args[0] !== "pr" && args[2] !== "GET"),
   };
 }

@@ -1,7 +1,8 @@
-const REF = /(?:^|[^\w&/#])((?:[\w.-]+\/[\w.-]+)?)#(\d+)\b/g;
-const URL_REF = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)\b/g;
-const KIT_BODY_HEADER = /^([\w.-]+\/[\w.-]+)#(\d+)\r?\n\r?\nIssue read at /;
+const REF = /(?:^|[^\w&/#`.-])((?:[\w.-]{1,100}\/[\w.-]{1,100})?)#(\d+)\b/g;
+const URL_REF = /https:\/\/github\.com\/([\w.-]{1,100}\/[\w.-]{1,100})\/issues\/(\d+)\b/g;
+const KIT_BODY_HEADER = /^([\w.-]{1,100}\/[\w.-]{1,100})#(\d+)\r?\n\r?\nTask read at /;
 const ISSUE_ENDPOINT = /(?:^|\/)repos\/[^/\s]+\/[^/\s]+\/issues(?:\/|$|\?)/;
+const ISSUE_MUTATION = /\b(?:createIssue|updateIssue|closeIssue|reopenIssue|deleteIssue|transferIssue|pinIssue|unpinIssue|updateIssueComment|deleteIssueComment|addSubIssue|removeSubIssue|reprioritizeSubIssue|addBlockedBy|removeBlockedBy|updateIssueIssueType)\b/;
 
 export const type = "github";
 export const label = "GitHub Issues";
@@ -35,7 +36,7 @@ export const linkedIds = (text) => [...new Set(refsIn(text).map((found) => found
 export const ownsGhWrite = (args) => {
   const words = args.filter((word) => !word.startsWith("-"));
   if (words[0] === "issue") return true;
-  return words[0] === "api" && args.some((word) => ISSUE_ENDPOINT.test(word));
+  return words[0] === "api" && args.some((word) => ISSUE_ENDPOINT.test(word) || ISSUE_MUTATION.test(word));
 };
 
 export const rawWriteReason = "tedy gate: this project tracks work in GitHub Issues, so every issue write (create, edit, comment, close, labels, sub-issues) goes through `github-issues.mjs` (preview, then --apply), which checks the drafts, the status labels and the version it previewed, and reads the result back (plugin/trackers/github/reference.md). Reading with gh (issue view, issue list, GET) stays open. If the script lacks what you need, stop and tell the user; never write around it.";

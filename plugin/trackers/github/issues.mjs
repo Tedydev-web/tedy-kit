@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { STATE_DIR } from "../../lib/state-dir.mjs";
 import { flowOf } from "../../lib/status-flow.mjs";
-import { api, unlessMissing } from "./gh.mjs";
+import { api, apiPages, unlessMissing } from "./gh.mjs";
 
 export const OPEN = "open";
 export const CLOSED = "closed";
@@ -61,7 +61,25 @@ export const assignable = (repo, login) =>
     return true;
   }) === true;
 
-export const prBodyFrom = (repo, issue) => [`${repo}#${issue.number}`, "", `Issue read at ${issue.updated_at}`, "", `## ${issue.title}`, "", (issue.body ?? "").trim()].join("\n").trim() + "\n";
+export const RELATIONS = {
+  parent: {
+    current: (repo, from, to) => unlessMissing(() => api(`repos/${repo}/issues/${to}/parent`))?.number === from,
+    shown: (repo, from, to) => `#${to} parent ${unlessMissing(() => api(`repos/${repo}/issues/${to}/parent`))?.number ?? "none"} → #${from}`,
+    write: (repo, from, to) => api(`repos/${repo}/issues/${from}/sub_issues`, { method: "POST", body: { sub_issue_id: readIssue(repo, to).id, replace_parent: true } }),
+  },
+  relates: {
+    current: (repo, from, to) => apiPages(`repos/${repo}/issues/${from}/relates_to?per_page=100`).some((one) => one.number === to),
+    shown: (repo, from, to) => `#${from} relates to #${to}`,
+    write: (repo, from, to) => api(`repos/${repo}/issues/${from}/relates_to`, { method: "POST", body: { issue_id: readIssue(repo, to).id } }),
+  },
+  blocks: {
+    current: (repo, from, to) => apiPages(`repos/${repo}/issues/${to}/dependencies/blocked_by?per_page=100`).some((one) => one.number === from),
+    shown: (repo, from, to) => `#${from} blocks #${to}`,
+    write: (repo, from, to) => api(`repos/${repo}/issues/${to}/dependencies/blocked_by`, { method: "POST", body: { issue_id: readIssue(repo, from).id } }),
+  },
+};
+
+export const prBodyFrom = (repo, issue) => [`${repo}#${issue.number}`, "", `Task read at ${issue.updated_at}`, "", `## ${issue.title}`, "", (issue.body ?? "").trim()].join("\n").trim() + "\n";
 
 const prBodyRecord = (body) => join(STATE_DIR, "pr-bodies", createHash("sha256").update(body.trim()).digest("hex"));
 

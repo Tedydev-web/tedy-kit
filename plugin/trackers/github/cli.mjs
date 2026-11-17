@@ -6,7 +6,7 @@ import { withRecords } from "../../lib/record-lock.mjs";
 import { describePin } from "../../lib/source-pins.mjs";
 import { exitAfterOutput } from "../../lib/cli-exit.mjs";
 import { api, apiPages, unlessMissing } from "./gh.mjs";
-import { CLOSED, OPEN, assignable, describe, missingLabels, prBodyFrom, readIssue, recordPrBody, repoOf, statusLabels, statusOf, typeOf, writeStatus } from "./issues.mjs";
+import { CLOSED, OPEN, RELATIONS, assignable, describe, missingLabels, prBodyFrom, readIssue, recordPrBody, repoOf, statusLabels, statusOf, typeOf, writeStatus } from "./issues.mjs";
 import { apply, pinText, planWrites, preview, readSidecar, recheckLinks, sidecarPath, writeSidecar } from "./drafts.mjs";
 
 const NUMBER = /^\d+$/;
@@ -101,24 +101,6 @@ async function comment(repo, number, flags, recorded) {
   console.log(ok ? `commented #${number} comment ${posted.id}` : `posted but not found on read-back; open #${number} and check`);
   return ok ? 0 : 1;
 }
-
-const RELATIONS = {
-  parent: {
-    current: (repo, from, to) => unlessMissing(() => api(`repos/${repo}/issues/${to}/parent`))?.number === from,
-    shown: (repo, from, to) => `#${to} parent ${unlessMissing(() => api(`repos/${repo}/issues/${to}/parent`))?.number ?? "none"} → #${from}`,
-    write: (repo, from, to) => api(`repos/${repo}/issues/${from}/sub_issues`, { method: "POST", body: { sub_issue_id: readIssue(repo, to).id, replace_parent: true } }),
-  },
-  relates: {
-    current: (repo, from, to) => apiPages(`repos/${repo}/issues/${from}/relates_to?per_page=100`).some((one) => one.number === to),
-    shown: (repo, from, to) => `#${from} relates to #${to}`,
-    write: (repo, from, to) => api(`repos/${repo}/issues/${from}/relates_to`, { method: "POST", body: { issue_id: readIssue(repo, to).id } }),
-  },
-  blocks: {
-    current: (repo, from, to) => apiPages(`repos/${repo}/issues/${to}/dependencies/blocked_by?per_page=100`).some((one) => one.number === from),
-    shown: (repo, from, to) => `#${from} blocks #${to}`,
-    write: (repo, from, to) => api(`repos/${repo}/issues/${to}/dependencies/blocked_by`, { method: "POST", body: { issue_id: readIssue(repo, from).id } }),
-  },
-};
 
 function relation(repo, from, to, flags, recorded) {
   const kind = RELATIONS[flags.type];

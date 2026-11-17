@@ -1,6 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { TRACKERS } from "../lib/tracker.mjs";
 import { batchItems, planLines, sweepPlan } from "../lib/status-plan.mjs";
 import { TRACKER, githubWorld, issueOf } from "./fake-github-issues-for-tests.mjs";
@@ -11,8 +12,8 @@ const runtime = await github.runtime();
 const TASK = "## Goal\nShow the empty state.\n\n## Checklist\n- [ ] Render the empty card\n\n## AC\n- [ ] The card shows when the list is empty";
 
 test("the GitHub pack reads #n, owner/name#n and issue links, and its own PR body header first", () => {
-  assert.deepEqual(github.linkedIds("acme/app#12\n\nIssue read at 2026-11-17T00:00:00Z\n\nmentions #13"), [12]);
-  assert.deepEqual(github.linkedIds("Fixes #12, see acme/app#7 and https://github.com/acme/app/issues/9; C#1, &#38; and page#4 are not refs"), [12, 7, 9]);
+  assert.deepEqual(github.linkedIds("acme/app#12\n\nTask read at 2026-11-17T00:00:00Z\n\nmentions #13"), [12]);
+  assert.deepEqual(github.linkedIds("Fixes #12, see acme/app#7 and https://github.com/acme/app/issues/9; C#1, &#38;, page#4 and `#61` are not refs"), [12, 7, 9]);
   assert.equal(github.ref.first("body acme/app#44 and #45"), "44");
   assert.equal(github.ref.hasRef("no reference, #none here"), false);
   assert.equal(github.ref.hasNone("#none: spike only"), true);
@@ -26,6 +27,9 @@ test("the GitHub pack owns raw issue writes: gh issue and gh api on an issues en
   assert.equal(github.ownsGhWrite(["api", "-X", "PATCH", "/repos/acme/app/issues/5"]), true);
   assert.equal(github.ownsGhWrite(["api", "-X", "POST", "repos/acme/app/pulls/5/reviews"]), false);
   assert.equal(github.ownsGhWrite(["pr", "comment", "5"]), false);
+  assert.equal(github.ownsGhWrite(["api", "graphql", "-f", "query=mutation { addSubIssue(input: {issueId: \"I_1\", subIssueId: \"I_2\"}) { clientMutationId } }"]), true);
+  assert.equal(github.ownsGhWrite(["api", "graphql", "-f", "query=mutation { updateIssue(input: {id: \"I_1\", title: \"x\"}) { clientMutationId } }"]), true);
+  assert.equal(github.ownsGhWrite(["api", "graphql", "-f", "query=mutation { addPullRequestReview(input: {}) { clientMutationId } }"]), false);
   assert.match(github.rawWriteReason, /^tedy gate: .*github-issues\.mjs/);
 });
 
@@ -134,6 +138,23 @@ test("apply refuses without a preview; preview writes nothing; apply creates, li
   assert.match(world.run(["rollback"]).stdout, /nothing to roll back/);
 });
 
+test("applying the same drafts again updates the issues and adds no link twice", () => {
+  const world = githubWorld({ issues: [issueOf(1)], types: [{ name: "Task" }] });
+  const file = world.file("drafts.json", drafts());
+  for (const round of [1, 2]) {
+    assert.equal(world.run(["preview", file]).status, 0, `preview ${round}`);
+    const applied = world.run(["apply", file]);
+    assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+    assert.match(applied.stdout, /verified 2\/2$/m);
+    assert.doesNotMatch(applied.stdout, /relation failed/);
+  }
+  const [blocked, parent, child] = world.db().issues;
+  assert.equal(world.db().issues.length, 3);
+  assert.deepEqual(parent.relates, [1]);
+  assert.deepEqual(blocked.blocked_by, [child.number]);
+  assert.equal(child.parent, parent.number);
+});
+
 test("preview refuses what GitHub issues cannot hold or what the repo lacks, and writes nothing", () => {
   const world = githubWorld({ issues: [issueOf(1)] });
   const file = world.file("bad.json", [
@@ -194,15 +215,17 @@ test("relation sets a parent through sub-issues, refuses a link already there an
 });
 
 test("get, list and pr-body read only; pr-body writes the qualified reference the runtime recognises", () => {
-  const world = githubWorld({ issues: [issueOf(5, { body: TASK, labels: [{ name: "status:in-progress" }] }), issueOf(6), issueOf(7, { pull_request: {} })] });
+  const world = githubWorld({ issues: [issueOf(5, { body: TASK, labels: [{ name: "status:in-progress" }] }), issueOf(6), issueOf(7, { pull_request: {} })], state: process.env.TEDY_STATE_DIR });
   assert.equal(JSON.parse(world.run(["get", "5"]).stdout).number, 5);
   const listed = world.run(["list", "--status", "status:in-progress"]);
   assert.match(listed.stdout, /^#5 Issue \[status:in-progress\] unassigned - \[FE\] Issue 5\n1 issue\(s\) in acme\/app/m);
   assert.match(world.run(["list"]).stdout, /2 issue\(s\) in acme\/app/);
   const body = world.run(["pr-body", "5"]);
   assert.equal(body.status, 0, body.stderr);
-  assert.equal(body.stdout, `acme/app#5\n\nIssue read at 2026-11-16T00:00:00Z\n\n## [FE] Issue 5\n\n${TASK}\n`);
+  assert.equal(body.stdout, `acme/app#5\n\nTask read at 2026-11-16T00:00:00Z\n\n## [FE] Issue 5\n\n${TASK}\n`);
   assert.deepEqual(github.linkedIds(body.stdout), [5]);
+  assert.equal(runtime.generatedFor(body.stdout), "5");
+  assert.equal(runtime.generatedFor(`${body.stdout}edited`), null);
   assert.match(world.run(["pr-body", "7"]).stderr, /#7 in acme\/app is a pull request, not an issue/);
   assert.deepEqual(world.writes(), []);
 });
@@ -213,6 +236,26 @@ test("op-status hands the map's tracker to the GitHub runtime, which reads the i
   assert.equal(plan.status, 0, plan.stdout + plan.stderr);
   assert.match(plan.stdout, /^#5 Issue \[status:in-progress\] skip: already status:in-progress · \[FE\] Issue 5$/m);
   assert.ok(world.calls().some((args) => args.includes("repos/acme/app/issues/5")));
+});
+
+test("the merged sweep plans the user's own issue from a merged PR, and publish-batch runs the set item it wrote", () => {
+  const mergedAt = new Date(Date.now() - 3_600_000).toISOString();
+  const merged = { number: 30, title: "feat: empty state", body: "acme/app#5 and acme/app#6", state: "MERGED", baseRefName: "dev", mergedAt, createdAt: mergedAt, url: "https://github.com/acme/app/pull/30" };
+  const world = githubWorld({ repos: [{ path: ".", role: "FE", branch: "dev" }], prs: [merged], issues: [issueOf(5, { labels: [{ name: "status:in-review" }], assignees: [{ login: "me", id: 1 }] }), issueOf(6, { labels: [{ name: "status:in-review" }], assignees: [{ login: "ana", id: 2 }] })] });
+  const sweep = world.run([], { script: "merged-sweep.mjs" });
+  assert.equal(sweep.status, 0, sweep.stdout + sweep.stderr);
+  assert.match(sweep.stdout, /^update #5 Issue status:in-review → closed · merged \.#30$/m);
+  assert.match(sweep.stdout, /^skip #6: assigned to someone else$/m);
+  const batch = sweep.stdout.match(/^batch: (.+)$/m)[1];
+  assert.deepEqual(JSON.parse(readFileSync(batch, "utf8")).items, [["github-issues.mjs", "set", "5", "--status", "closed", "--apply", "--lock", "status:in-review"]]);
+  const summary = world.run([batch, "--summary"], { script: "publish-batch.mjs" });
+  assert.match(summary.stdout, /1\) GitHub #5 set status=closed/);
+  const shows = summary.stdout.split("\n")[0];
+  assert.deepEqual(world.writes(), []);
+  const ran = world.run([batch, "--shows", shows], { script: "publish-batch.mjs" });
+  assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+  assert.equal(world.db().issues[0].state, "closed");
+  assert.equal(world.db().issues[1].state, "open");
 });
 
 test("doctor checks the tracker repo and names the flow's labels the repo lacks", () => {

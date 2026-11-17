@@ -7,7 +7,7 @@ import { approvalLines, renderWorkPackageDraft } from "../../lib/publish-approva
 import { describePin, pinSourcesOf, recheckPinned, recordPins, sayNotices } from "../../lib/source-pins.mjs";
 import { countWords, lintDrafts, lintWorkPackage, readiness, readinessLine, trackerRules } from "../../lib/task-lint.mjs";
 import { api, apiPages, unlessMissing } from "./gh.mjs";
-import { CLOSED, OPEN, assignable, labelNames, missingLabels, readIssue, statusLabels, typeOf, writeStatus } from "./issues.mjs";
+import { CLOSED, OPEN, RELATIONS, assignable, labelNames, missingLabels, readIssue, statusLabels, typeOf, writeStatus } from "./issues.mjs";
 
 const RESERVED = /^_/;
 const UNSUPPORTED = { merge: "merge is not supported by the GitHub pack; update the issue with id instead", fields: "GitHub issues have no custom fields, and this pack writes no Projects field", precedes: "GitHub has no precedes link; use blocks", follows: "GitHub has no follows link; use blocks on the other issue" };
@@ -138,19 +138,20 @@ function payloadOf(draft, milestones, create) {
   return payload;
 }
 
-function relate(repo, saved, draft, mapping, created) {
+function relate(repo, saved, draft, mapping, created, recorded) {
   const failures = [];
-  const idOf = (number) => readIssue(repo, number).id;
-  const links = [
-    ...(draft.parent === undefined ? [] : [["parent", draft.parent, (number) => api(`repos/${repo}/issues/${number}/sub_issues`, { method: "POST", body: { sub_issue_id: saved.id, replace_parent: true } })]]),
-    ...(draft.relates ?? []).map((value) => ["relates", value, (number) => api(`repos/${repo}/issues/${saved.number}/relates_to`, { method: "POST", body: { issue_id: idOf(number) } })]),
-    ...(draft.blocks ?? []).map((value) => ["blocks", value, (number) => api(`repos/${repo}/issues/${number}/dependencies/blocked_by`, { method: "POST", body: { issue_id: saved.id } })]),
-  ];
-  for (const [kind, value, write] of links) {
-    try {
-      write(target(value, mapping, created));
-    } catch (error) {
-      failures.push(`${draft.slug} ${kind} ${value}: ${error.message}`);
+  const links = [["parent", draft.parent === undefined ? [] : [draft.parent]], ["relates", draft.relates ?? []], ["blocks", draft.blocks ?? []]];
+  for (const [kind, values] of links) {
+    for (const value of values) {
+      const other = target(value, mapping, created);
+      const [from, to] = kind === "parent" ? [other, saved.number] : [saved.number, other];
+      try {
+        if (RELATIONS[kind].current(repo, from, to)) continue;
+        RELATIONS[kind].write(repo, from, to);
+        recorded();
+      } catch (error) {
+        failures.push(`${draft.slug} ${kind} ${value}: ${error.message}`);
+      }
     }
   }
   return failures;
@@ -204,7 +205,7 @@ export async function apply(repo, drafts, file, map, recorded) {
       if (lacking.length) api(`repos/${repo}/issues/${step.id}/labels`, { method: "POST", body: { labels: lacking } });
       if (step.adopt) writeSidecar(path, addSlugs(readSidecar(path), { [draft.slug]: step.id }));
     }
-    failures.push(...relate(repo, saved, draft, mapping, created));
+    failures.push(...relate(repo, saved, draft, mapping, created, recorded));
     if (draft.status) {
       writeStatus(repo, readIssue(repo, saved.number), draft.status, statuses);
       recorded();

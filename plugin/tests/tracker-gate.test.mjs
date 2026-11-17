@@ -63,7 +63,7 @@ test("a fake tracker added to the registry drives the same check with its own re
 
 test("a pack that owns raw gh issue writes denies them in its projects even with ghWrites off, and only there", () => {
   const owned = project({ type: "github", repo: "acme/app" });
-  for (const command of ["gh issue create --title x --body y", "gh issue comment 5 --body hi", "gh issue edit 5 --add-label status:in-review", "gh api -X POST repos/acme/app/issues/5/labels -f labels[]=x"]) {
+  for (const command of ["gh issue create --title x --body y", "gh issue comment 5 --body hi", "gh issue edit 5 --add-label status:in-review", "gh api -X POST repos/acme/app/issues/5/labels -f labels[]=x", "gh api graphql -f query='mutation { closeIssue(input: {issueId: \"I_1\"}) { clientMutationId } }'"]) {
     const result = evaluate(command, owned.work, { gates, projectsDir: owned.projects });
     assert.equal(result.allow, false, command);
     assert.match(result.reason, /tracks work in GitHub Issues, so every issue write .* goes through `github-issues\.mjs`/, command);
