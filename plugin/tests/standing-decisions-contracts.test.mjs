@@ -16,7 +16,7 @@ test("the standing-decisions protocol says how each match status is handled and 
 
 test("the protocol records a decision or dismissal on one answer, never a lesson, and every role records right after the user settles a point", () => {
   const after = section(read(PROTOCOL), "## After the user settles it");
-  for (const phrase of ["node <plugin>/scripts/review-calibration.mjs record --kind decision", "One answer is enough", "Never for a lesson: a lesson needs two real occurrences, a trigger and the user's yes", "`pin:` lines of the `match --source` run made before asking", "names the item from the `recorded:` line", "Changing or deleting an item needs the user's yes"]) assert.ok(after.includes(phrase), phrase);
+  for (const phrase of ["node <plugin>/scripts/review-calibration.mjs record --kind decision --title '", "Put every value in single quotes, so a `$` or a backtick in the user's answer or a pasted claim stays text", "One answer is enough", "Never for a lesson: a lesson needs two real occurrences, a trigger and the user's yes", "`pin:` lines of the `match --source` run made before asking", "names the item from the `recorded:` line", "Changing or deleting an item needs the user's yes"]) assert.ok(after.includes(phrase), phrase);
   const asking = section(read("shared/decision-points.md"), "## Asking", "## Labels");
   assert.ok(asking.includes("review-calibration.mjs record") && asking.includes(PROTOCOL), "decision-points");
   assert.match(asking, /A recommended option taken on a timeout is not the user's answer and is not recorded\./);
@@ -27,6 +27,8 @@ test("the protocol records a decision or dismissal on one answer, never a lesson
   assert.ok(section(read("skills/pm/SKILL.md"), "3. **Gaps ledger.**", "4. **Pick a channel").includes("review-calibration.mjs record"), "pm step 3");
   const calibration = section(read("skills/review-pr/references/stack-checks.md"), "## Calibration", "## Lens threshold");
   assert.ok(calibration.includes("node <plugin>/scripts/review-calibration.mjs record --kind dismissal"), "stack-checks Calibration");
+  const trim = read("skills/review-pr/references/draft-format.md").split("\n").find((line) => line.startsWith('- "No" at the prompt with a note')) ?? "";
+  assert.ok(trim.includes("Each comment the user cut is a dismissal") && trim.includes("node <plugin>/scripts/review-calibration.mjs record --kind dismissal"), "draft-format trim path");
 });
 
 test("the Calibration section, the profile layout, the map schema and the README describe the three kinds and the one-answer rule", () => {

@@ -17,9 +17,10 @@ What the user settled once is not asked again in any role while its source still
 - Run it in the repository:
 
   ```bash
-  node <plugin>/scripts/review-calibration.mjs record --kind decision --title "<the point, in a few words>" --trigger "prd:<use case id> <locator>; figma:<node id>" --decision "<the user's answer, quoted>" --source "<where it was settled>, <YYYY-MM-DD>" --pin "prd:<use case id> <locator> <pin>; figma:<node id> <pin>" [--revisit <YYYY-MM-DD>]
+  node <plugin>/scripts/review-calibration.mjs record --kind decision --title '<the point, in a few words>' --trigger 'prd:<use case id> <locator>; figma:<node id>' --decision '<the user's answer>' --source '<where it was settled>, <YYYY-MM-DD>' --pin 'prd:<use case id> <locator> <pin>; figma:<node id> <pin>' [--revisit <YYYY-MM-DD>]
   ```
 
+- Put every value in single quotes, so a `$` or a backtick in the user's answer or a pasted claim stays text instead of running in the shell; write a single quote inside a value as `'\''`.
 - `--trigger` takes bare terms separated by `; `: `prd:…`, `figma:…`, a path glob, or an added-line pattern between slashes; the record adds the backticks. A point about code takes the path glob of the file the finding sat on.
 - `--pin` takes the `pin:` lines of the `match --source` run made before asking, one per `prd:` or `figma:` term, without the backticks. A term whose pin was `gone` or `unreadable` cannot be recorded: re-read the source first.
 - `--revisit` is the date the user names for checking the decision again, when they name one.

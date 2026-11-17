@@ -39,7 +39,7 @@ Rejected: a separate `decisions.json` store with its own script (a second ledger
   - ~/Documents/workspace/plans/reports/killtest-261117-1500-settled-decision-recurrence.md:11 "In bucket B the role cites the earlier PM decision in its own question and still asks the user."
   - Lesson: the re-asks cross roles (dev, pm, review-pr) and most concern PRD or Figma points, not code.
   - Taken: readers in every role and PRD and Figma terms in the first cut.
-- MemoraX AI on X (public post, studied 2026-11-17, via x)
+- MemoraX AI on X, post of 2026-08-07 (public post, studied 2026-11-17, via x)
   - https://x.com/MemoraX_AI/status/2085639869884150148 "Every new session often starts from zero. They forget: • why a decision was made"
   - Lesson: practitioners name the lost reason for a decision as the gap between agent sessions.
   - Taken: the user's answer is stored quoted with its date. Not taken: a separate memory service.

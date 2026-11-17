@@ -14,8 +14,9 @@ function tabFor(map, id) {
   const tabs = Object.values(map?.prd?.tabs ?? {});
   if (!map?.prd?.doc || !tabs.length) throw new Error("pins read a Google Doc PRD with prd.doc and prd.tabs, and this map has none");
   const tab = tabs.filter((entry) => typeof entry.uc === "string" && id.startsWith(`${entry.uc}_`)).sort((a, b) => b.uc.length - a.uc.length)[0];
-  if (!tab) throw new Error(`no tab of prd.tabs has a uc prefix for ${id}`);
-  return tab.tab;
+  if (tab) return tab.tab;
+  if (tabs.length === 1) return tabs[0].tab;
+  throw new Error(`no tab of prd.tabs has a uc prefix for ${id}; set uc on that epic's tab in the map`);
 }
 
 async function prdPins(terms, map) {

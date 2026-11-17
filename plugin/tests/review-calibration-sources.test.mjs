@@ -9,9 +9,9 @@ import { findSections } from "../lib/prd-section.mjs";
 import { subtreeHash } from "../lib/figma-read.mjs";
 import { world } from "./fake-services-for-tests.mjs";
 
-const TAB = "UC_AB_01: Wallet card\nBusiness Rules\n• BR2 (Copy): The card reads \"You spend from {vault}\".\n• BR3 (Limit): At most 3 vaults.\n";
-const CHANGED = TAB.replace("You spend from {vault}", "You can spend from one vault only");
-const NODE = { document: { id: "12:34", type: "FRAME", name: "Card", absoluteBoundingBox: { x: 5, y: 5, width: 100, height: 40 }, children: [{ id: "12:35", type: "TEXT", characters: "You can spend" }] } };
+const TAB = "UC_AB_01: Wallet card\nBusiness Rules\n• BR2 (Copy): The card shows the balance in {currency}.\n• BR3 (Limit): At most 3 vaults.\n";
+const CHANGED = TAB.replace("the balance in {currency}", "the balance in the main currency only");
+const NODE = { document: { id: "12:34", type: "FRAME", name: "Card", absoluteBoundingBox: { x: 5, y: 5, width: 100, height: 40 }, children: [{ id: "12:35", type: "TEXT", characters: "Balance" }] } };
 const prdPin = (text) => sectionPin(findSections(text, "UC_AB_01 BR2").hits);
 const figmaPin = subtreeHash(NODE.document).slice(0, 12);
 
@@ -111,7 +111,7 @@ test("match --source with no item that fires still prints the pins a record need
   assert.equal(result.code, 0, result.out);
   assert.match(result.out, /: 0 items fire for prd:UC_AB_01 BR3; prd:UC_ZZ_01$/m);
   assert.match(result.out, /^pin: `prd:UC_AB_01 BR3` [0-9a-f]{12}$/m);
-  assert.match(result.out, /^pin: `prd:UC_ZZ_01` \(unreadable: no tab of prd\.tabs has a uc prefix for UC_ZZ_01\)$/m);
+  assert.match(result.out, /^pin: `prd:UC_ZZ_01` \(unreadable: no tab of prd\.tabs has a uc prefix for UC_ZZ_01; set uc on that epic's tab in the map\)$/m);
 });
 
 test("on the diff path a fired item that carries a pin adds one line telling the role to check it by source first", async () => {
@@ -136,4 +136,23 @@ test("stale reads the pinned sources and lists each decision or dismissal whose 
   assert.match(changed.out, /^reopen: ### Wallet card copy \(decision, settled 2026-11-05\): "Follow the PRD"; `prd:UC_AB_01 BR2` was [0-9a-f]{12}, now [0-9a-f]{12}; show the old decision/m);
   assert.match(changed.out, /^2 settled items to show the user/m);
   assert.equal(readFileSync(w.ledgerFile, "utf8"), before);
+});
+
+test("a Figma frame whose content changed reopens the decision, while a rename of the frame alone keeps it live", async () => {
+  const w = settledWorld();
+  const renamed = { document: { ...NODE.document, name: "Card v2" } };
+  w.web((web) => ({ ...web, figmaNodes: { "12:34": renamed } }));
+  const live = await w.run("review-calibration", ["match", "--source", "figma:12:34"]);
+  assert.match(live.out, /^live: ### Wallet card copy /m);
+  const edited = { document: { ...NODE.document, children: [{ id: "12:35", type: "TEXT", characters: "Main balance" }] } };
+  w.web((web) => ({ ...web, figmaNodes: { "12:34": edited } }));
+  const reopen = await w.run("review-calibration", ["match", "--source", "figma:12:34"]);
+  assert.match(reopen.out, new RegExp(`^reopen: ### Wallet card copy \\(decision, settled 2026-11-05\\): "Follow the PRD"; \`figma:12:34\` was ${figmaPin}, now ${subtreeHash(edited.document).slice(0, 12)}; show the old decision`, "m"));
+});
+
+test("a map with one PRD tab and no uc prefix still pins a PRD term from that tab", async () => {
+  const w = world({ web: { tabs: { "t.1": TAB } }, map: { ...MAP, prd: { doc: "D", tabs: { "01": { tab: "t.1", title: "Wallet" } } } } });
+  const result = await w.run("review-calibration", ["match", "--source", "prd:UC_AB_01 BR2"]);
+  assert.equal(result.code, 0, result.out);
+  assert.ok(result.out.includes(`pin: \`prd:UC_AB_01 BR2\` ${prdPin(TAB)}`), result.out);
 });

@@ -37,6 +37,7 @@ test("reads of the repository, its history, the PR and the kit's read scripts pa
     `node ${SCRIPTS}project-map.mjs resolve`,
     `node ${SCRIPTS}review-calibration.mjs match --base 1234567 --head 89abcde`,
     `node ${SCRIPTS}review-calibration.mjs stale`,
+    `node ${SCRIPTS}review-calibration.mjs match --source "prd:UC_AB_01 BR2; figma:12:34"`,
     `node ${SCRIPTS}figma-read.mjs text 3846:8503`,
   ]) assert.equal(decision(command), "allow", command);
 });
