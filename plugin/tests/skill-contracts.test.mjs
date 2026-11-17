@@ -298,6 +298,11 @@ test("setup asks the tracker's status flow and not_started, and the update menu 
   assert.match(flow, /`READY with gaps`/);
 });
 
+test("the setup update menu fills the devops gap: it adds or changes the deploy block and the infra.json entries it names", () => {
+  const flow = read("shared/setup-flow.md");
+  assert.match(flow, /^- Repositories: change an integration branch or a readonly flag; add or change the map's `deploy` block and the profile's `infra\.json` entries it names \(`project-map\.mjs explain` lists the keys\)\.$/m);
+});
+
 test("setup is done at READY or at READY with gaps the user chose to leave, because a map with no deploy block always keeps a devops gap", () => {
   const done = read("skills/setup/SKILL.md").split("\n").find((line) => line.startsWith("3. Done when")) ?? "";
   assert.match(done, /`doctor` prints `READY`, or `READY with gaps` for gaps the user chose to leave,/);

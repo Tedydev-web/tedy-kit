@@ -57,7 +57,7 @@ Prefer an additive override: a short "Personal rules" section after the kit's te
 Two `AskUserQuestion` steps, because one question holds at most four options. First: sources, repositories, tracker, or people and language. Then the matching question:
 
 - Sources: add an epic, a PRD tab, a spec folder or a Figma node; repoint a source that moved (new tracker host, new doc, new Figma file); mark a source the project does not have (`prd: false`, `figma: false`, `tracker: false`).
-- Repositories: change an integration branch or a readonly flag.
+- Repositories: change an integration branch or a readonly flag; add or change the map's `deploy` block and the profile's `infra.json` entries it names (`project-map.mjs explain` lists the keys).
 - Tracker: change tracker rules, the status flow per work item type, or `not_started`.
 - People and language: change the team split; change review or tracker language.
 
