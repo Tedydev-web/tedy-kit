@@ -1,6 +1,6 @@
 # Incident
 
-For incident: triage, mitigation, timeline and the post-incident review. The human commands the incident; the agent builds the timeline, correlates changes, proposes the mitigation and drafts the review. A no-reference run already mitigated before root cause and verified recovery on user-facing signals; this file keeps what it missed.
+For incident: triage, mitigation, timeline and the post-incident review. The human commands the incident; the agent builds the timeline, correlates changes, proposes the mitigation and drafts the review.
 
 Derived from: `incident-close-requires-removing-temporary-mitigations`, `postmortem-agent-incidents-from-logs-not-the-agents-account`, `rollback-path-is-designed-per-change-and-drilled`, `ops-practitioners-accept-ai-investigation-not-write-access`; Google SRE workbook incident response and the SRE book's example postmortem.
 
@@ -8,6 +8,7 @@ Derived from: `incident-close-requires-removing-temporary-mitigations`, `postmor
 
 | Situation | Do | Why |
 |---|---|---|
+| Users are down | Mitigate before root cause: once the logs a restart would rotate are copied (auth, shell history, container events, CI logs), restore service by the known-good path (the documented start, a rollback to the last good release, the pipeline), then investigate. Recovery is proven on the user-facing signal (the probe of the broken flow, the error rate), never on "the containers are up" | Diagnosis can wait for users; a running process is not a working service |
 | Proposing a mitigation | Give the exact command, where it runs, its blast radius (what restarts, what is lost, for example an uncommitted host edit) and its verify step; the human approves and runs it, or approves one named runbook step | The human commands; a mitigation can drop a needed change |
 | Recording | Keep a timeline with clock times from the first signal: alert, actions, who did what, recovery. Start it in the first reply | The review is built from it |
 | An unknown actor or source IP, a shared credential | Treat it as a possible compromise until shown otherwise: preserve logs (auth, shell history, docker events, CI logs) before anything rotates or restarts them, then rotate the credential and check every host that trusts it, after service is restored | A shared key makes the actor unknowable; evidence goes with the restart |
@@ -30,6 +31,7 @@ The post-incident review:
 
 ## Model mistakes
 
+- Hunting the root cause while users are still down, or calling it recovered on container status.
 - A postmortem line with no owner, type or date.
 - No timeline until the end.
 - Treating an unknown-IP login with a shared key as a mistake only.
