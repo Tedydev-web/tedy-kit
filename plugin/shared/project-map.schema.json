@@ -115,7 +115,7 @@
               "type": "string"
             },
             "tabs": {
-              "description": "PRD tabs keyed by two-digit epic",
+              "description": "PRD tabs keyed by two-digit epic; a map without them cites its PRD as PRD · <id> <locator>:",
               "type": "object",
               "additionalProperties": {
                 "description": "one epic's tab",
@@ -154,6 +154,14 @@
               "type": "array",
               "items": {
                 "description": "section name",
+                "type": "string"
+              }
+            },
+            "locators": {
+              "description": "regexes for the PRD's own labels a comment may cite; a Doc or Figma comment citing more than 3 places is refused; unset: step n, BRn, AFn, EFn, Description, Precondition, Postcondition",
+              "type": "array",
+              "items": {
+                "description": "regex one label matches, such as \\bBR\\d+\\b",
                 "type": "string"
               }
             }
@@ -290,6 +298,16 @@
               "description": "most words in a task description; task-lint blocks above it",
               "type": "number",
               "default": 220
+            },
+            "story_word_ceiling": {
+              "description": "most words in a user story description; task-lint blocks above it",
+              "type": "number",
+              "default": 180
+            },
+            "epic_word_ceiling": {
+              "description": "most words in an epic description; task-lint blocks above it",
+              "type": "number",
+              "default": 300
             },
             "flow": {
               "description": "status flow keyed by work item type",

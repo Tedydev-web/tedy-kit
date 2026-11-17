@@ -73,6 +73,14 @@ test("non-Latin text inside backticks and PRD symbols are allowed", () => {
   assert.deepEqual(lintComment("PRD ghi khác ạ.\n\nPRD EPIC 08 · UC_MB_S01 BR5:\n> One Owner — always → never two · ok.", "vi"), []);
 });
 
+test("a PRD header without an epic, PRD · <id> <locator>:, cites a PRD that is one document, and the lint names both forms", () => {
+  assert.deepEqual(lintComment("The total ignores refunds.\n\nPRD · FR-12 rule 2:\n> Refunds lower the total.", "en"), []);
+  for (const header of ["PRD · FR-12:", "PRD FR-12 rule 2:", "PRD ·FR-12 rule 2:", "PRD EPIC · FR-12 rule 2:"]) {
+    const problems = lintComment(`The total ignores refunds.\n\n${header}\n> Refunds lower the total.`, "en");
+    assert.ok(problems.includes(`PRD header must read "PRD EPIC <nn> · <id> <locator>:" or, for a PRD not split by epic, "PRD · <id> <locator>:", got "${header}"`), `${header}: ${problems.join(" | ")}`);
+  }
+});
+
 test("a PRD header takes any id token after the epic, so a PRD without UC ids can be cited", () => {
   assert.deepEqual(lintComment("The total ignores refunds.\n\nPRD EPIC 03 · FR-12 rule 2:\n> Refunds lower the total.", "en"), []);
   assert.ok(lintComment("The total ignores refunds.\n\nPRD EPIC 03 · FR-12:\n> Refunds lower the total.", "en").some((problem) => /PRD header must read "PRD EPIC <nn> · <id> <locator>:"/.test(problem)));
@@ -108,7 +116,7 @@ test("the first clean lint freezes the original once, so a later edit by the use
 
 test("chat comments: Figma opens with a handle, Doc tags nobody, both stay short and plain", async () => {
   const { lintChatComment } = await import("../lib/draft-lint.mjs");
-  assert.deepEqual(lintChatComment('@designer.lan Hint đổi "The family votes on it." thành "The group votes on it." nha', "figma", "vi"), []);
+  assert.deepEqual(lintChatComment('@designer.lan Hint đổi "The team votes on it." thành "The group votes on it." nha', "figma", "vi"), []);
   assert.deepEqual(lintChatComment("Thêm 1 ý ở UC_LG_01 BR8: e đang hiểu là gồm cả 2, a xác nhận giúp e nha", "doc", "vi"), []);
   assert.ok(lintChatComment("Hint đổi thành group nha", "figma", "vi").some((problem) => /@handle/.test(problem)));
   assert.ok(lintChatComment("@pm_minh chốt giúp e nha", "doc", "vi").some((problem) => /tags nobody/.test(problem)));

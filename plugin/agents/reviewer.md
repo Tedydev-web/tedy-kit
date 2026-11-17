@@ -16,7 +16,7 @@ You review one lens of a change and report findings to the skill that spawned yo
   - a re-review: also a diff start, the last posted head; review only the range from it to the head SHA, plus the callers and callees Blast radius finds for what it changes, and still read rule files at the base SHA;
   - no PR yet (`/tedy:dev`): the branch, its commit SHA and the base `origin/<integration branch>`;
   - a scope without a diff (`/tedy:reconcile` on an epic, use case or rule): the `origin/<branch>` ref and the item list with PRD locators.
-- Project map facts: PRD doc id and tabs per epic, Figma file and nodes, sibling repos with integration branches, verify gotchas.
+- Project map facts: PRD doc id and its tabs per epic when the map has them, Figma file and nodes, sibling repos with integration branches, verify gotchas.
 - `<plugin>`: the plugin root, for `<plugin>/shared/source-access.md` and `<plugin>/scripts/prd-section.mjs`.
 
 Read `<plugin>/shared/source-access.md` before touching any source.
@@ -45,7 +45,7 @@ Run `node <plugin>/scripts/project-map.mjs resolve` in the repository, then `nod
 ### <n>. CONFIRMED | PLAUSIBLE · <path>:<line>
 State: <one sentence: what the code does now, or what is missing>
 Precondition: <the input or state that makes it reachable, and how to show it is reached>
-Evidence: <path:line quote | PRD EPIC <nn> · <id> <locator>: "<verbatim>" | Figma <node> "<label>" | <path>:<line>@<branch>>
+Evidence: <path:line quote | PRD EPIC <nn> · <id> <locator>: "<verbatim>" | PRD · <id> <locator>: "<verbatim>" | Figma <node> "<label>" | <path>:<line>@<branch>>
 Unchecked link: <only for PLAUSIBLE>
 ```
 

@@ -14,7 +14,7 @@ const OPENPROJECT_MAP = { tracker: { type: "openproject" } };
 const run = (args, options) => runWithFakeGh(SCRIPT, args, options);
 
 const CLEAN_DIFF = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -9,2 +10,2 @@\n context line\n+added line\n";
-const COPY_DIFF = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -9,2 +10,2 @@\n context line\n+The label reads Ask the family\n";
+const COPY_DIFF = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -9,2 +10,2 @@\n context line\n+The label reads Ask the team\n";
 const OTHER_DIFF = "diff --git a/other.ts b/other.ts\n--- a/other.ts\n+++ b/other.ts\n@@ -1,1 +1,1 @@\n+x\n";
 const HEAD_MATCH = "abc1234" + "0".repeat(33);
 const HEAD_MOVED = "0".repeat(40);
@@ -71,8 +71,8 @@ test("post refuses and writes nothing when a comment fails verification", () => 
 });
 
 test("post refuses and writes nothing when a comment is already on the PR", () => {
-  const { dir, file } = writeDraft('The label reads "Ask the family".');
-  const comments = [{ id: 555, path: "src/a.ts", line: 10, body: 'The label reads "Ask the family".' }];
+  const { dir, file } = writeDraft('The label reads "Ask the team".');
+  const comments = [{ id: 555, path: "src/a.ts", line: 10, body: 'The label reads "Ask the team".' }];
   const result = run(["post", file, "--repo", "o/r"], { fixture: { diff: COPY_DIFF, head: HEAD_MATCH, comments }, cwd: dir });
   assert.notEqual(result.status, 0);
   assert.match(result.out, /already on the PR as comment 555/);

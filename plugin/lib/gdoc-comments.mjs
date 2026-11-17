@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { redact, REQUEST_TIMEOUT_MS, requestJson, send } from "./api-request.mjs";
-import { lintChatComment, mapLanguage } from "./draft-lint.mjs";
+import { lintChatComment, mapLanguage, mapLocator } from "./draft-lint.mjs";
 import { canonicalJson } from "./figma-comments.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
@@ -23,10 +23,7 @@ export function tokenFromDump(dumpText, remote) {
   return { access: token.access_token, refresh: token.refresh_token, expiry: Date.parse(token.expiry), clientId: config.client_id ?? "", clientSecret: config.client_secret ?? "" };
 }
 
-export function findQuoteRange(document, tabId, quote) {
-  const allTabs = (tabs) => tabs.flatMap((candidate) => [candidate, ...allTabs(candidate.childTabs ?? [])]);
-  const tab = allTabs(document.tabs ?? []).find((candidate) => candidate.tabProperties?.tabId === tabId);
-  if (!tab) throw new Error(`tab ${tabId} not found in the document`);
+function quoteHits(tab, quote) {
   const paragraphs = (content) =>
     content.flatMap((block) =>
       block.paragraph
@@ -43,15 +40,24 @@ export function findQuoteRange(document, tabId, quote) {
     text += run.textRun.content;
   }
   const words = quote.trim().split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const hits = words.length ? [...text.matchAll(new RegExp(words.join("[^\\S\\n]+"), "gi"))] : [];
-  if (!hits.length) throw new Error(`quote not found in tab ${tabId}: "${quote.slice(0, 60)}"`);
-  if (hits.length > 1) throw new Error(`quote appears ${hits.length} times in tab ${tabId}; quote a longer passage`);
   const indexAt = (offset) => {
     const run = starts.filter((start) => start.offset <= offset).at(-1);
     return run.index + (offset - run.offset);
   };
-  const [hit] = hits;
-  return { startIndex: indexAt(hit.index), endIndex: indexAt(hit.index + hit[0].length - 1) + 1, tabId };
+  const tabId = tab.tabProperties?.tabId;
+  return (words.length ? [...text.matchAll(new RegExp(words.join("[^\\S\\n]+"), "gi"))] : []).map((hit) => ({ startIndex: indexAt(hit.index), endIndex: indexAt(hit.index + hit[0].length - 1) + 1, tabId }));
+}
+
+export function findQuoteRange(document, tabId, quote) {
+  const allTabs = (tabs) => tabs.flatMap((candidate) => [candidate, ...allTabs(candidate.childTabs ?? [])]);
+  const tabs = allTabs(document.tabs ?? []);
+  const where = tabId === undefined ? "the document" : `tab ${tabId}`;
+  const tab = tabs.find((candidate) => candidate.tabProperties?.tabId === tabId);
+  if (tabId !== undefined && !tab) throw new Error(`tab ${tabId} not found in the document`);
+  const hits = (tab ? [tab] : tabs).flatMap((candidate) => quoteHits(candidate, quote));
+  if (!hits.length) throw new Error(`quote not found in ${where}: "${quote.slice(0, 60)}"`);
+  if (hits.length > 1) throw new Error(`quote appears ${hits.length} times in ${where}; quote a longer passage`);
+  return hits[0];
 }
 
 export function rclone(args, { timeout = REQUEST_TIMEOUT_MS } = {}) {
@@ -206,7 +212,7 @@ const relintDoc = (file, doc) => `draft-lint.mjs doc-comment ${file} --doc ${doc
 
 const readBody = (flags) => {
   const body = readFileSync(flags["body-file"], "utf8").trim();
-  const problems = lintChatComment(body, "doc", mapLanguage("doc_figma"));
+  const problems = lintChatComment(body, "doc", mapLanguage("doc_figma"), mapLocator());
   if (problems.length) throw new Error(`comment not posted: ${problems.join("; ")}`);
   return body;
 };
@@ -380,7 +386,7 @@ async function main(input) {
       return 0;
     });
   }
-  console.error("usage: gdoc-comments.mjs list [--since <ISO>] [--doc <id>] | reply <comment-id> --body-file <f> --doc <id> | anchor --tab <t.id> --quote <exact text> --body-file <f> --doc <id> | edit <comment-id> [--reply <reply-id>] --body-file <f> --doc <id> | delete <comment-id> [--reply <reply-id>] --doc <id> | changed [--since <ISO>] | export [--out <f>]");
+  console.error("usage: gdoc-comments.mjs list [--since <ISO>] [--doc <id>] | reply <comment-id> --body-file <f> --doc <id> | anchor [--tab <t.id>] --quote <exact text> --body-file <f> --doc <id> | edit <comment-id> [--reply <reply-id>] --body-file <f> --doc <id> | delete <comment-id> [--reply <reply-id>] --doc <id> | changed [--since <ISO>] | export [--out <f>]");
   return 2;
 }
 

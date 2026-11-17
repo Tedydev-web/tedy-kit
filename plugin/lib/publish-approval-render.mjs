@@ -35,6 +35,6 @@ export function renderWorkPackageDraft(draft, step) {
 
 export const renderRollbackItem = (item) => `#${item.id} ${item.subject}`;
 
-export const renderDocComment = (item, tab) => [`EPIC ${item.epic} · tab ${tab} · ${item.where}`, `quote: ${item.quote}`, item.comment.trim()].join("\n");
+export const renderDocComment = (item, tab) => [tab === undefined ? `Doc · ${item.where}` : `EPIC ${item.epic} · tab ${tab} · ${item.where}`, `quote: ${item.quote}`, item.comment.trim()].join("\n");
 
 export const approvalLines = (blocks) => `approval lines:\n${blocks.join("\n\n")}`;

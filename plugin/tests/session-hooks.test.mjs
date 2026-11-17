@@ -46,7 +46,7 @@ test("a prompt carrying an image opens a new turn, so an earlier AskUserQuestion
 });
 
 test("ignores question marks inside code fences and quoted drafts", () => {
-  const entries = [prompt("x"), say("Bản nháp:\n> Nút đang là \"Ask the family\" ạ?\n```ts\nconst ok = a ? b : c;\n```\nĐã lưu file nháp.")];
+  const entries = [prompt("x"), say("Bản nháp:\n> Nút đang là \"Ask the team\" ạ?\n```ts\nconst ok = a ? b : c;\n```\nĐã lưu file nháp.")];
   assert.equal(decideNudge(entries, false).nudge, false);
 });
 

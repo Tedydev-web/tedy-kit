@@ -123,10 +123,31 @@ test("the subject tag pattern and the task word ceiling come from the map, with 
   assert.equal(readiness([storyDraft, leaf], custom).descOk, 2);
 });
 
+test("the user story and epic word ceilings come from the map, with 180 and 300 when unset", () => {
+  const defaults = trackerRules({ tracker: { type: "openproject" } });
+  assert.deepEqual([defaults.storyWordCeiling, defaults.epicWordCeiling], [180, 300]);
+  const custom = trackerRules({ tracker: { story_word_ceiling: 400, epic_word_ceiling: 120 } });
+  const over = (draft, rules) => lintWorkPackage(draft, rules).find((finding) => finding.rule === "desc-over")?.message;
+  const longStory = { ...story, description: `${story.description}\n${"word ".repeat(200)}` };
+  assert.match(over(longStory, defaults), /> 180;/);
+  assert.equal(over(longStory, custom), undefined);
+  const epic = {
+    type: "Epic",
+    subject: "Cart limits",
+    description: "## Outcome\nA shopper sees the cart limit.\n\n## Context\nThe cart has a limit.\n\n## Acceptance criteria\n- [ ] The limit shows.\n\n## Definition of done\n- [ ] Shipped.\n",
+  };
+  const longEpic = { ...epic, description: `${epic.description}\n${"word ".repeat(150)}` };
+  assert.equal(over(longEpic, defaults), undefined);
+  assert.match(over(longEpic, custom), /> 120;/);
+  assert.match(over({ ...epic, description: `${epic.description}\n${"word ".repeat(300)}` }, defaults), /> 300;/);
+});
+
 test("a tracker rule that is not a valid regular expression or ceiling names its key", () => {
+  assert.throws(() => trackerRules({ tracker: { story_word_ceiling: 1.5 } }), /tracker\.story_word_ceiling must be a whole number from 1, got 1\.5/);
+  assert.throws(() => trackerRules({ tracker: { epic_word_ceiling: "300" } }), /tracker\.epic_word_ceiling must be a whole number from 1, got "300"/);
   assert.throws(() => trackerRules({ tracker: { subject_tag: "([" } }), /tracker\.subject_tag "\(\[" is not a valid regular expression/);
   assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]", wire: "(" } } }), /tracker\.split\.wire "\(" is not a valid regular expression/);
-  assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]" } } }), /tracker\.split needs both ui and wire/);
+  assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]" } } }), /tracker\.split needs both split\.ui and split\.wire, as regular expressions/);
   assert.throws(() => trackerRules({ tracker: { task_word_ceiling: 0 } }), /tracker\.task_word_ceiling must be a whole number from 1/);
 });
 

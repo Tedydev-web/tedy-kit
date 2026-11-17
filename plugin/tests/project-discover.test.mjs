@@ -11,8 +11,8 @@ test("extractLinks finds Google Doc tabs and Figma nodes, deduplicated", () => {
   const text = [
     "PRD https://docs.google.com/document/d/1FakeDocIdForTestsxxxxxxxxxxxxxxxxxxxxxxxxxx/edit?pli=1&tab=t.p59op2unmr",
     "same doc https://docs.google.com/document/d/1FakeDocIdForTestsxxxxxxxxxxxxxxxxxxxxxxxxxx/edit?usp=sharing",
-    "design https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Family-Wallet-UI?node-id=3445-6702&m=dev",
-    "again https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Family-Wallet-UI?node-id=3445-6702",
+    "design https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Sample-App-UI?node-id=3445-6702&m=dev",
+    "again https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Sample-App-UI?node-id=3445-6702",
   ].join("\n");
   assert.deepEqual(extractLinks(text), {
     docs: [{ doc: "1FakeDocIdForTestsxxxxxxxxxxxxxxxxxxxxxxxxxx", tab: "t.p59op2unmr" }, { doc: "1FakeDocIdForTestsxxxxxxxxxxxxxxxxxxxxxxxxxx", tab: null }],

@@ -48,7 +48,7 @@ function workspace(url, drafts) {
   const file = join(home, "drafts.json");
   writeFileSync(file, JSON.stringify(drafts));
   const env = { ...process.env, HOME: home, TEDY_PROFILE_DIR: mappedProfile(home, {}), TEDY_STATE_DIR: join(home, "state"), OP_SYNC_DIR: join(home, ".config", "op", "sync") };
-  const op = (command) => run("node", [SCRIPT, command, file, "--project", "family"], { env, cwd: home }).then((result) => result.stdout, (error) => error.stdout);
+  const op = (command) => run("node", [SCRIPT, command, file, "--project", "sample"], { env, cwd: home }).then((result) => result.stdout, (error) => error.stdout);
   return { home, op };
 }
 
@@ -68,7 +68,7 @@ test("a merge appends new checklist lines to an open work package, keeps its est
     assert.deepEqual(Object.keys(patches[0]).sort(), ["description", "lockVersion"]);
     assert.match(existing.description.raw, /^## Goal\nOld goal\.[\s\S]*## Added \d{4}-\d{2}-\d{2}\n- \[ \] On Free, a 4th vault cannot be started\.$/);
     assert.equal(existing.subject, "[FE] Free vault limit pop-up");
-    const sidecar = JSON.parse(readFileSync(join(home, ".config", "op", "sync", `127.0.0.1_${new URL(url).port}__family.map.json`), "utf8"));
+    const sidecar = JSON.parse(readFileSync(join(home, ".config", "op", "sync", `127.0.0.1_${new URL(url).port}__sample.map.json`), "utf8"));
     assert.equal(sidecar["task-fe-vault-limit"], 21298);
   } finally {
     server.close();

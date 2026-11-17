@@ -12,18 +12,44 @@ test("the review payload posts inline comments only, as COMMENT, pinned to the c
 });
 
 const PRD = "\tUC_SW_08: Hand Over Ownership\r\n\tOrdinary Sequence\r\n3. System — Confirm sheet; button Ask the group.\r\n";
-const sources = { prd: { "09": PRD }, diff: '+  <Button>Ask the family</Button>\n+  title="Hint"', inRepo: (text) => text === "propose" };
+const sources = { prd: { "09": PRD }, diff: '+  <Button>Ask the team</Button>\n+  title="Hint"', inRepo: (text) => text === "propose" };
 
 test("a verbatim PRD quote, a known use case and copy found in the diff pass", () => {
-  const result = verifyComment(c("a.ts", 1, 'Nút đang là "Ask the family" ạ.\n\nPRD EPIC 09 · UC_SW_08 step 3:\n> button Ask the group.'), sources);
+  const result = verifyComment(c("a.ts", 1, 'Nút đang là "Ask the team" ạ.\n\nPRD EPIC 09 · UC_SW_08 step 3:\n> button Ask the group.'), sources);
   assert.deepEqual(result, { refusals: [], unverified: [] });
 });
 
 test("a paraphrased quote, an unknown use case or a missing PRD tab is refused", () => {
   const body = (header, quote) => `Nút sai ạ.\n\n${header}\n> ${quote}`;
-  assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 09 · UC_SW_08 step 3:", "button Ask the family.")), sources).refusals[0], /not verbatim/);
+  assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 09 · UC_SW_08 step 3:", "button Ask the team.")), sources).refusals[0], /not verbatim/);
   assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 09 · UC_SW_99 step 3:", "button Ask the group.")), sources).refusals[0], /UC_SW_99/);
   assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 07 · UC_LG_01 step 1:", "x")), sources).refusals[0], /EPIC 07/);
+});
+
+test("a PRD header without an epic is checked against the map's one PRD source with prd.heading, and refused where the map splits the PRD by epic", () => {
+  const format = { heading: /^(FR-\d+): (\S.*)$/, fields: ["Rules"] };
+  const doc = "FR-12: Refunds\nRules\nRefunds lower the total, see FR-99.\n";
+  const body = (id, quote = "Refunds lower the total, see FR-99.") => `The total ignores refunds.\n\nPRD · ${id} rule 1:\n> ${quote}`;
+  const fromDoc = { prd: { doc }, diff: "", inRepo: () => false, format };
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), fromDoc), { refusals: [], unverified: [] });
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-99")), fromDoc).refusals, ["FR-99 is not a use case in the PRD"]);
+  assert.match(verifyComment(c("a.ts", 1, body("FR-12", "Refunds lower it.")), fromDoc).refusals[0], /the quote under "PRD · FR-12 rule 1:" is not verbatim in the PRD/);
+  const fromFiles = { prd: { "*": doc }, diff: "", inRepo: () => false, format };
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), fromFiles), { refusals: [], unverified: [] });
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-99")), fromFiles).refusals, ["FR-99 is not a use case in the PRD"]);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, prd: { doc, "*": "FR-12: Other\n" } }), { refusals: [], unverified: [] });
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, byEpic: true }).refusals, ['"PRD · FR-12 rule 1:" names no epic, but the project map splits the PRD into epic tabs; write "PRD EPIC <nn> · FR-12 <locator>:"']);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, prd: {} }).refusals, ['"PRD · FR-12 rule 1:" has no source: the project map has no prd.doc or prd.files; add it with /tedy:setup update']);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, format: undefined }).refusals, ["FR-12 is not a use case in the PRD: no heading in it matches ^(UC_[A-Z]{2,}_[A-Z0-9]+): (\\S.*)$; set prd.heading in the project map when the PRD names its use cases another way"]);
+});
+
+test("a PRD EPIC header is refused where the map's PRD is one document, a prd.doc without tabs or prd.files, and the refusal names the PRD · form", () => {
+  const format = { heading: /^(FR-\d+): (\S.*)$/, fields: ["Rules"] };
+  const doc = "FR-12: Refunds\nRules\nRefunds lower the total.\n";
+  const body = `The total ignores refunds.\n\nPRD EPIC 03 · FR-12 rule 1:\n> Refunds lower the total.`;
+  const refusal = ['"PRD EPIC 03 · FR-12 rule 1:" names an epic, but the project map does not split the PRD into epic tabs; write "PRD · FR-12 <locator>:"'];
+  for (const prd of [{ doc }, { "*": doc }]) assert.deepEqual(verifyComment(c("a.ts", 1, body), { prd, diff: "", inRepo: () => false, format, wholePrd: true }).refusals, refusal);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body), { prd: { "03": doc }, diff: "", inRepo: () => false, format, byEpic: true }), { refusals: [], unverified: [] });
 });
 
 test("the PRD header's id is checked against the use cases the map's prd.heading finds, not only UC ids", () => {
@@ -35,7 +61,7 @@ test("the PRD header's id is checked against the use cases the map's prd.heading
 });
 
 test("quoted copy must come from the diff, the repository or the PRD unless the sentence links its Figma frame", () => {
-  const frame = "https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Family-Wallet-UI?node-id=3846-8503&m=dev";
+  const frame = "https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Sample-App-UI?node-id=3846-8503&m=dev";
   assert.deepEqual(verifyComment(c("a.ts", 1, 'Câu lỗi lại ghi "propose" ạ.'), sources).refusals, []);
   assert.match(verifyComment(c("a.ts", 1, 'Nút đang là "Ask the crew" ạ.'), sources).refusals[0], /Ask the crew/);
   assert.deepEqual(verifyComment(c("a.ts", 1, `Ô tên chưa có counter, [Figma](${frame}) có "10/30" ạ.`), sources), { refusals: [], unverified: ['"10/30" (Figma 3846:8503)'] });

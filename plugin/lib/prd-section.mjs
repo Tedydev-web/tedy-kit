@@ -23,6 +23,21 @@ export function prdFormat(map) {
   return { heading, fields: prd.fields ?? DEFAULT_FORMAT.fields };
 }
 
+const DEFAULT_LOCATORS = ["\\bstep \\d+\\b", "\\bBR\\d+[a-z]?\\b", "\\bAF\\d+\\b", "\\bEF\\d+\\b", "\\bDescription\\b", "\\bPrecondition\\b", "\\bPostcondition\\b"];
+
+export function prdLocator(map) {
+  const locators = (map?.prd || {}).locators ?? DEFAULT_LOCATORS;
+  if (!Array.isArray(locators) || !locators.every((source) => typeof source === "string" && source)) throw new Error("prd.locators must be a list of regular expressions, one per PRD label");
+  locators.forEach((source, index) => {
+    try {
+      new RegExp(source, "u");
+    } catch (error) {
+      throw new Error(`prd.locators[${index}] ${JSON.stringify(source)} is not a valid regular expression: ${error.message}`);
+    }
+  });
+  return new RegExp(locators.length ? locators.map((source) => `(?:${source})`).join("|") : "(?!)", "gu");
+}
+
 const noUseCase = (format) => `no use case heading in this tab matches ${format.heading.source}; set prd.heading in the project map when the PRD names its use cases another way`;
 
 function cleanLines(text) {
@@ -147,30 +162,34 @@ export function quoteCount(quote, text) {
 }
 
 export async function fetchTab(doc, tab, { timeout } = {}) {
-  const url = `https://docs.google.com/document/d/${encodeURIComponent(doc)}/export?format=txt&tab=${encodeURIComponent(tab)}`;
+  const url = `https://docs.google.com/document/d/${encodeURIComponent(doc)}/export?format=txt${tab === undefined ? "" : `&tab=${encodeURIComponent(tab)}`}`;
   const { response, text: body } = await send(url, { method: "GET", redirect: "follow" }, timeout);
   if (!response.ok || /^\s*<(!doctype|html)/i.test(body)) {
-    throw new Error(`PRD ${doc} tab ${tab} is not readable without login (HTTP ${response.status}); ask the user to share the doc by link or export the tab`);
+    throw new Error(`PRD ${doc}${tab === undefined ? "" : ` tab ${tab}`} is not readable without login (HTTP ${response.status}); ask the user to share the doc by link or export the ${tab === undefined ? "doc" : "tab"}`);
   }
   return body;
 }
 
-async function mapFormat() {
+async function workingMap() {
   const { resolveMap } = await import("./project-map.mjs");
-  return prdFormat(resolveMap(process.cwd())?.map);
+  return resolveMap(process.cwd())?.map;
 }
 
-async function main([command, doc, tab, ...queryWords]) {
-  if (!["index", "find"].includes(command) || !doc || !tab || (command === "find" && !queryWords.length)) {
-    console.error("usage: prd-section.mjs index <doc-id> <tab-id> | find <doc-id> <tab-id> <UC_XX_nn [BRn|AFn|step n|#n|field]|text>   (the project map's prd.heading and prd.fields set the use case format)");
+async function main([command, doc, ...args]) {
+  const map = await workingMap();
+  const wholeDoc = Boolean(map?.prd?.doc) && !Object.keys(map.prd.tabs ?? {}).length;
+  const [tab, ...queryWords] = command === "find" && wholeDoc ? [undefined, ...args] : args;
+  if (!["index", "find"].includes(command) || !doc || (command === "index" && args.length > 1) || (command === "find" && !queryWords.length)) {
+    console.error("usage: prd-section.mjs index <doc-id> [<tab-id>] | find <doc-id> [<tab-id>] <UC_XX_nn [BRn|AFn|step n|#n|field]|text>   (find takes no tab id when the project map has prd.doc without prd.tabs; the map's prd.heading and prd.fields set the use case format)");
     process.exit(2);
   }
-  const format = await mapFormat();
+  const format = prdFormat(map);
   const text = await fetchTab(doc, tab);
+  const where = tab === undefined ? doc : `${doc} ${tab}`;
   if (command === "index") {
     const entries = indexTab(text, format);
     if (!entries.length) {
-      console.log(`0 use cases in ${doc} ${tab}: ${noUseCase(format)}`);
+      console.log(`0 use cases in ${where}: ${noUseCase(format)}`);
       process.exit(1);
     }
     for (const entry of entries) console.log(`${entry.id}: ${entry.title} · ${entry.words} words`);
@@ -179,7 +198,7 @@ async function main([command, doc, tab, ...queryWords]) {
   const query = queryWords.join(" ");
   const { hits, tried } = findSections(text, query, format);
   if (!hits.length) {
-    console.log(`0 hits for "${query}" in ${doc} ${tab}. tried: ${tried}`);
+    console.log(`0 hits for "${query}" in ${where}. tried: ${tried}`);
     process.exit(1);
   }
   for (const hit of hits) console.log(`## ${hit.label}\n${hit.text}\n`);

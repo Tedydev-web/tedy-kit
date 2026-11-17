@@ -24,7 +24,7 @@ A statement taken from prose (README, AGENTS.md, a PR description, a memory note
 
 ## Steps
 
-1. **Map.** `node <plugin>/scripts/project-map.mjs resolve` and read the map. A field the scope needs and the map lacks (a tab for the epic, a Figma node) goes through "Filling a gap mid-task" in `setup-flow.md`. Do not ask again for a link or id the map holds. Ask only when reading it fails or the user wants it changed, through "Filling a gap mid-task" in `setup-flow.md` or `/tedy:setup update`.
+1. **Map.** `node <plugin>/scripts/project-map.mjs resolve` and read the map. A field the scope needs and the map lacks (a tab for the epic on a map with `prd.tabs`, a Figma node; a `prd.doc` without tabs needs none) goes through "Filling a gap mid-task" in `setup-flow.md`. Do not ask again for a link or id the map holds. Ask only when reading it fails or the user wants it changed, through "Filling a gap mid-task" in `setup-flow.md` or `/tedy:setup update`.
 2. **Items.** Turn the scope (an epic, a use case, a rule in words, or a PR) into items: one behaviour each, with its PRD locator. Find the locators with `prd-section.mjs index` and `find`; with `prd.files`, the `path:line` of the rule. Without a PRD, items come from the work item's checklist and acceptance criteria, else from the user's words, each with that source. Write the item list into the report before reading code.
 3. **Read, per item and per source.**
    - PRD: the `find` output for the locator, quoted as printed; with `prd.files`, the line quoted with its `path:line`.

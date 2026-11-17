@@ -34,6 +34,19 @@ test("checkItems refuses passages found zero or several times, tagged comments, 
   assert.match(problems[4], /#5 .*group must be A or B/);
 });
 
+test("checkItems on a map without prd.tabs counts the passage in the whole Doc and refuses an item that names an epic", () => {
+  const whole = { "": TAB };
+  const none = () => undefined;
+  const plain = { group: "A", where: "UC_SW_13 BR1", quote: "Crypto takes the price in USDT", comment: "Ví nào trả a?" };
+  assert.deepEqual(checkItems([plain], whole, none, "vi", undefined, false), []);
+  const problems = checkItems([{ ...plain, quote: "The fee is shown once." }, item({})], whole, none, "vi", undefined, false);
+  assert.deepEqual(problems, [
+    "#1 UC_SW_13 BR1: the passage to highlight appears 2 times in the latest PRD Doc; it must appear exactly once",
+    '#2 EPIC 09 · UC_SW_13 BR1: the map has no prd.tabs, so an item names no epic; leave "epic" out',
+  ]);
+  assert.deepEqual(checkItems([plain], { "t.9": TAB }, tabOf, "vi"), ['#1 UC_SW_13 BR1: the map splits the PRD into epic tabs; give the item the "epic" of its tab']);
+});
+
 test("renderFile numbers group A before group B and escapes text in attributes", () => {
   const html = renderFile({
     title: "UC_SW_13",

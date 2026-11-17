@@ -9,11 +9,13 @@ File: `plans/drafts/review-<yymmdd-hhmm>-pr<n>-line-comments.md` in the reviewed
 
 <one sentence about the current state, in the pr_review language>
 
-PRD EPIC <nn> · <UC_XX_nn> <locator>:
+PRD EPIC <nn> · <id> <locator>:
 > <PRD text copied from prd-section output>
 
 ---
 ```
+
+`<id>` is the use case id as the map's `prd.heading` reads it. The header names the epic when the map splits the PRD into `prd.tabs`; a PRD that is one document, a `prd.doc` without tabs or the map's `prd.files`, takes `PRD · <id> <locator>:` instead. `github-write.mjs post` refuses a `PRD ·` header on a map with `prd.tabs`, and a `PRD EPIC <nn>` header on a map whose PRD is one document; each refusal names the other form.
 
 A project without a PRD cites a rule from the map's `prd.files` (an ADR or an architecture doc) in a `SPEC <path>:<line>:` block instead, `<path>` relative to `paths[0]` and the `> ` lines copied from that file; `github-write.mjs post` refuses a path the map does not list or a quote not in the file. Only an accepted ADR backs a comment.
 

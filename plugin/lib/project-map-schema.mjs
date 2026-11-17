@@ -51,10 +51,11 @@ export const MAP_SCHEMA = object({
   prd: object(
     {
       doc: string("Google Doc id of the PRD"),
-      tabs: mapOf(object({ tab: string("Doc tab id"), title: string("tab title"), uc: string("use case prefix, such as UC_SW") }, "one epic's tab"), "PRD tabs keyed by two-digit epic"),
+      tabs: mapOf(object({ tab: string("Doc tab id"), title: string("tab title"), uc: string("use case prefix, such as UC_SW") }, "one epic's tab"), "PRD tabs keyed by two-digit epic; a map without them cites its PRD as PRD · <id> <locator>:"),
       files: list(string("spec file or folder relative to paths[0]"), "written spec in the repositories"),
       heading: string("regex a use case heading matches: one capture for the id, one for the title"),
       fields: list(string("section name"), "section names inside a use case"),
+      locators: list(string("regex one label matches, such as \\bBR\\d+\\b"), "regexes for the PRD's own labels a comment may cite; a Doc or Figma comment citing more than 3 places is refused; unset: step n, BRn, AFn, EFn, Description, Precondition, Postcondition"),
     },
     "the written spec, or false when there is none",
     { falseAllowed: true },
@@ -84,6 +85,8 @@ export const MAP_SCHEMA = object({
       ),
       subject_tag: string("regex a task or bug subject must match; task-lint warns otherwise", { fallback: "^\\[[^\\]]{1,12}\\]\\s" }),
       task_word_ceiling: { type: "number", meaning: "most words in a task description; task-lint blocks above it", fallback: 220 },
+      story_word_ceiling: { type: "number", meaning: "most words in a user story description; task-lint blocks above it", fallback: 180 },
+      epic_word_ceiling: { type: "number", meaning: "most words in an epic description; task-lint blocks above it", fallback: 300 },
       flow: mapOf(FLOW_STEP, "status flow keyed by work item type"),
       not_started: list(string("status"), "statuses a person sets before work starts"),
       on_hold: list(string("status"), "statuses that pause work; a work item moved into one loses its start and due dates"),
