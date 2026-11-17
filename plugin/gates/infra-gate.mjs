@@ -1,7 +1,8 @@
 import { basename } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deny, ask, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { classifyCommand, loadInventory, MEANING } from "../lib/infra-classify.mjs";
+import { classifyArgv, classifyCommand, loadInventory, MEANING } from "../lib/infra-classify.mjs";
+import { resolveEnvironment } from "../lib/infra-run-env.mjs";
 import { readRecord } from "../lib/infra-run-preview.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { stateDir } from "../lib/state-dir.mjs";
@@ -28,6 +29,7 @@ const targetText = (finding) => (finding.target?.name ? `${finding.target.kind} 
 export function reasonFor(finding) {
   if (finding.cls === "X") return UNREADABLE_REASON;
   const shown = finding.secretInArgv ? `\`${finding.argv[0]} …\` (its secret value is not repeated here)` : `\`${finding.segment.slice(0, 160)}\``;
+  if (finding.prodRefused) return `tedy infra gate: ${shown} is ${finding.prodRefused} on ${targetText(finding)}. The gate and the runner both refuse it on a prod-tier or unknown target, in every form. Draft the exact command and its preview for the user to run by hand, quote both in the reply, and do not route around this gate.`;
   if (finding.refused) return `tedy infra gate: ${shown} is refused in every form, the runner included: ${finding.why}. Tell the user what you need and let them run it.`;
   const [program, verb] = finding.argv;
   if (program === "pass" && verb === "git" && finding.argv.includes("push")) return `tedy infra gate: ${shown} publishes the pass store. Never run it through pass: run \`git -C <pass store> push\` as a plain command of its own; git-gate asks the user for it.`;
@@ -76,7 +78,16 @@ function quoteVerdict(call, { state, input }) {
   return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran. The user has not seen this ${record.cls} run's preview since it was taken; missing from the reply: ${missing.join(", ")}. Only a text block of the reply counts; thinking, AskUserQuestion and every tool's input do not. Quote the preview's environment, argv, preview and SHA lines verbatim, then run the command; its permission prompt is the approval.` };
 }
 
-function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input }) {
+function runnerRefusal(call, inventory) {
+  const at = call.args.indexOf("--");
+  const argv = at < 0 ? [] : call.args.slice(at + 1);
+  if (!argv.length) return null;
+  const context = resolveEnvironment(inventory, call.spec);
+  const found = classifyArgv(argv, inventory, { contextTier: context.tier ?? "prod", env: context.aws ? { AWS_PROFILE: context.aws.profile } : {} });
+  return found?.prodRefused ? reasonFor(found) : null;
+}
+
+function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input, inventory }) {
   const verdicts = [];
   let rules;
   for (const { text, changesDir } of walkCommands(command, cwd).parts) {
@@ -85,6 +96,11 @@ function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input 
     if (!call) continue;
     if (fromContext) {
       verdicts.push({ allow: false, reason: CTX_RUNNER_REASON });
+      continue;
+    }
+    const refusal = runnerRefusal(call, inventory);
+    if (refusal) {
+      verdicts.push({ allow: false, reason: refusal });
       continue;
     }
     if (!call.plain) {
@@ -107,7 +123,7 @@ const strictest = (verdicts) => verdicts.find((verdict) => !verdict.allow && !ve
 export function evaluate(command, cwd, inventory, { settingsFile = CLAUDE_SETTINGS, fromContext = false, state = stateDir(), input = {} } = {}) {
   const { worst, findings } = classifyCommand(command, cwd, inventory);
   const classified = !worst ? null : worst.cls === "R0" ? { allow: true, cls: "R0", findings } : { allow: false, cls: worst.cls, reason: reasonFor(worst), findings };
-  const runner = runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input });
+  const runner = runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input, inventory });
   if (!runner.length) return classified;
   const verdict = strictest([...(classified ? [classified] : []), ...runner]);
   return { ...verdict, cls: classified?.cls ?? "runner", findings };

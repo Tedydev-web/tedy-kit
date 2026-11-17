@@ -17,6 +17,7 @@ const WGET_AUTH = /^--(?:user|password|http-user|http-password|load-cookies)(?:=
 const REMOTE_R0 = verbs("uptime df free uname hostname whoami id date ps w who ls pwd du stat echo true printf nproc lsblk ip ss netstat which type test lsof sha256sum md5sum wc");
 const REMOTE_R1 = verbs("cat head tail less more grep rg tac env printenv journalctl strings base64 find");
 const REMOTE_D = verbs("rm rmdir shred dropdb dropuser mkfs wipefs truncate");
+const REMOTE_EDITS = verbs("tee cp mv install ln dd touch mkdir chmod chown chgrp chattr setfacl vi vim nano ed ex patch visudo");
 const SYSTEMCTL_READS = verbs("status is-active is-enabled is-failed list-units list-timers list-unit-files show cat");
 
 export const positionals = (args, valueFlags = new Set()) => {
@@ -109,6 +110,7 @@ export function classifyHttp(program, args, bases) {
   const path = urls.find((url) => url.startsWith(base)).slice(base.length).replace(/[?#].*$/, "");
   const verdict = (cls, why) => ({ tool: `${program} ${base}`, target: null, cls, why });
   if (method === "GET" || method === "HEAD") return auth ? verdict("R1", `a call to ${base} with credentials in the command line`) : verdict("R0", `a read from ${base} with no credentials`);
+  if (/\/dns_records(?:\/|$)/.test(path)) return { ...verdict(method === "DELETE" ? "D" : "P", `a ${method} to ${base}${path}`), dns: true };
   if (method === "DELETE") return verdict("D", `a delete on ${base}`);
   return verdict("P", `a ${method} to ${base}${path}`);
 }
@@ -127,12 +129,23 @@ export function classifyCopy(program, args) {
   const verdict = (cls, why) => ({ tool: program, target: host ? { kind: "host", name: host } : null, cls, why });
   if (!host) return null;
   if (program === "rsync" && args.some((word) => /^--(?:delete|remove-source-files)/.test(word))) return verdict("D", "rsync --delete removes files");
-  return remoteDestination ? verdict("M", `${program} writes to ${host}`) : verdict("R1", `${program} copies files from ${host}`);
+  return remoteDestination ? { ...verdict("M", `${program} writes to ${host}`), hostEdit: true } : verdict("R1", `${program} copies files from ${host}`);
+}
+
+export function writeRedirect(tokens) {
+  for (let index = 0; index < tokens.length; index += 1) {
+    const match = tokens[index].match(/^\d*(?:>>?|>\||&>>?)(.*)$/);
+    if (!match) continue;
+    const target = match[1] || tokens[index + 1] || "";
+    if (!/^(?:\/dev\/null|&\d*-?|&-)$/.test(target)) return target || "a file";
+  }
+  return null;
 }
 
 export function classifyRemote(program, args) {
   const verdict = (cls, why) => ({ tool: program, target: null, cls, why, onHost: true });
   if (REMOTE_D.has(program)) return verdict("D", `${program} on a host deletes`);
+  if (REMOTE_EDITS.has(program) || (program === "sed" && args.some((word) => /^-[a-zA-Z]*i|^--in-place/.test(word))) || (program === "crontab" && !args.includes("-l"))) return { ...verdict("M", `${program} on a host edits files`), hostEdit: true };
   if (program === "systemctl") {
     const [verb] = positionals(args);
     return SYSTEMCTL_READS.has(verb) ? verdict("R0", `systemctl ${verb}`) : verdict("M", `systemctl ${verb ?? ""} changes a service`.trim());

@@ -66,6 +66,19 @@ A form no path may run is refused everywhere, the runner included: credential mi
 - The ssh remote string is classified again as a shell program with the host as its target. A program the remote table does not know is M on that host.
 - A Jenkins build of a job a map's deploy target lists is a deploy; any other build is P, because an unknown job counts as prod.
 
+### Prod refusals
+
+User decision, 2026-11-17 15:45; it replaces "never" in the plan. Four kinds of command are refused on a prod-tier environment, and on any implicit or unknown target, which counts as prod. Both the gate and the runner refuse them, and the refusal tells the agent to draft the exact command and its preview for the user to run by hand. On a dev or staging tier they keep the path above: the runner, a pinned preview and one approval.
+
+- **IAM:** any command above R1 on the `iam`, `organizations`, `route53domains`, `kms`, `sso-admin` or `identitystore` service, including the `--cli-input-*`, unknown-operation and no-operation forms. Reads keep their class: `iam list-*` is R0, and `iam get-*` and `kms decrypt` are R1. This reads "every IAM command" as every IAM change, because assess needs the reads and the plan asks the admins for a read role.
+- **Destroy:** every class D command.
+- **DNS record changes:** any command above R1 on `route53` or `route53domains`, and a non-GET to the Cloudflare API's `dns_records`.
+- **Host file edits:** on an ssh host, `tee`, `cp`, `mv`, `install`, `ln`, `dd`, `touch`, `mkdir`, `chmod`, `chown`, `chgrp`, `chattr`, `setfacl`, the editors, `patch`, `visudo`, `sed -i`, `crontab` without `-l`, and any output redirect except to `/dev/null` or another descriptor. scp and rsync to a host count too. Before this change a redirect on a host was stripped, so `ssh <prod host> 'echo x > <file>'` classified as `echo` and ran raw.
+- An inner ssh finding that is refused now carries its refusal to the outer finding, even when another inner command has a higher class.
+- The refusal tier is kept apart from the class tier. The class still promotes M to P on a missing target, so `terraform apply <plan>` under a dev environment stays pinned. The refusal holds unless every tier present, the target's and the runner environment's, is `dev` or `staging`; a raw command with no target has no tier and is refused.
+- The gate classifies the argv after `--` of every runner call against the environment's tier before the ask rule, so `preview` is refused too. An environment that does not resolve counts as prod.
+- Not covered: a program the remote table does not know (`python3 -c`, `perl -pi`) stays M on its host, which is P on prod: a pinned preview and one approval, so nothing runs unprompted. Ansible's file modules run through the playbook path, `--check --diff` first.
+
 ### Deployer packs
 
 The gate, the runner and the schema are stack-neutral. A deploy target's `kind` names a pack in `plugin/deployers/<kind>/pack.mjs`, registered in `plugin/lib/deployers.mjs`, the way a tracker type names a pack (ADR 0025). A pack exports `kind`, `meaning`, the target `fields` it adds to the schema and the ones it `needs`, `preflight` (the live SHA and the SHA to deploy), `status` (the live-SHA read), `trigger` (the argv that deploys a SHA), the CI `programs` and server URLs it classifies, its `infra.json` section, its secret `syncs`, its env and conflict rules, and its doctor gaps. A kind no pack provides passes the schema and is a `gap devops`. The kit ships `jenkins-promote` and `amplify-pointer`, which share `plugin/deployers/jenkins-job.mjs`.

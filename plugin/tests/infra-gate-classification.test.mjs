@@ -9,6 +9,7 @@ import { infraInventory } from "./infra-fixtures-for-tests.mjs";
 const inventory = infraInventory();
 const JENKINS = "https://ci.example.com";
 const REFUSED = "refused";
+const PROD = "refused on prod";
 const NO_RUNNER = /^(?:echo \$\()?(?:pass(?! insert| git push)|kubectl|curl|wget|java)\b/;
 
 const ROWS = {
@@ -71,9 +72,9 @@ const ROWS = {
     ["aws ec2 run-instances --cli-input-json file://p.json --profile dev_aws", "P"],
     ["aws ec2 terminate-instances --instance-ids i-1 --profile dev_aws", "D"],
     ["aws s3 rm s3://b/k --profile dev_aws", "D"],
-    ["aws s3 rb s3://b", "D"],
+    ["aws s3 rb s3://b", PROD],
     ["aws s3 sync ./dist s3://b --delete --profile dev_aws", "D"],
-    ["aws cloudformation delete-stack --stack-name shop", "D"],
+    ["aws cloudformation delete-stack --stack-name shop", PROD],
     ["aws sts assume-role --role-arn arn:aws:iam::1:role/x --role-session-name s", REFUSED],
     ["aws ecr get-login-password", REFUSED],
     ["aws s3 presign s3://b/k", REFUSED],
@@ -90,7 +91,7 @@ const ROWS = {
     ["aws amplify get-job --app-id d000example --branch-name deploy/prod --job-id 7", "R1"],
     ["aws amplify start-job --app-id d000example --branch-name deploy/dev --job-type RELEASE --profile dev_aws", "P"],
     ["aws amplify update-branch --app-id d000example --branch-name deploy/dev --enable-auto-build --profile dev_aws", "M"],
-    ["aws amplify delete-branch --app-id d000example --branch-name deploy/dev", "D"],
+    ["aws amplify delete-branch --app-id d000example --branch-name deploy/dev", PROD],
     ["aws amplify get-artifact-url --artifact-id a", REFUSED],
   ],
   ssh: [
@@ -106,7 +107,7 @@ const ROWS = {
     ["ssh unknown-box 'docker restart api'", "P"],
     ["ssh dev-box 'cd /srv && docker compose up -d'", "P"],
     ["ssh dev-box 'rm -rf /srv/data'", "D"],
-    ["ssh prod-box 'docker system prune -a --volumes'", "D"],
+    ["ssh prod-box 'docker system prune -a --volumes'", PROD],
     ["ssh dev-box", "P"],
     ["ssh dev-box 'ssh prod-box \"docker restart api\"'", "P"],
     ["ssh dev-box \"ssh dev-box 'ssh dev-box uptime'\"", "R0"],
@@ -116,7 +117,7 @@ const ROWS = {
     ["ssh -L 5432:db:5432 prod-box", REFUSED],
     ["scp prod-box:/srv/app/.env .", "R1"],
     ["scp ./build.tgz dev-box:/tmp/", "M"],
-    ["rsync -av ./dist/ prod-box:/srv/www/", "P"],
+    ["rsync -av ./dist/ prod-box:/srv/www/", PROD],
     ["rsync -av --delete ./dist/ dev-box:/srv/www/", "D"],
   ],
   jenkins: [
@@ -126,7 +127,7 @@ const ROWS = {
     [`curl -X POST '${JENKINS}/job/Shop/job/api-promote/buildWithParameters?PROMOTE_TO=dev&IMAGE_TAG=abc'`, "P"],
     [`curl -X POST ${JENKINS}/job/Other/build`, "P"],
     [`wget --post-data=x ${JENKINS}/job/Other/build`, "P"],
-    [`curl -X POST ${JENKINS}/job/Old/doDelete`, "D"],
+    [`curl -X POST ${JENKINS}/job/Old/doDelete`, PROD],
     [`curl -d 'script=println 1' ${JENKINS}/scriptText`, REFUSED],
     [`curl -X POST ${JENKINS}/manage/script`, REFUSED],
     ["jenkins-cli who-am-i", "R0"],
@@ -137,7 +138,7 @@ const ROWS = {
     ["jenkins-cli update-credentials-by-xml system::system::jenkins _ shop-api-env-dev", "P"],
     ["jenkins last-build Shop/api-promote -p PROMOTE_TO=dev", "R1"],
     ["jenkins update-secret-file shop-api-env-dev", "P"],
-    ["jenkins-cli delete-job Shop/old", "D"],
+    ["jenkins-cli delete-job Shop/old", PROD],
     ["jenkins-cli groovy =", REFUSED],
     ["java -jar jenkins-cli.jar -s https://ci.example.com groovysh", REFUSED],
     ["jenkins-cli -auth me:tok list-jobs", REFUSED],
@@ -161,8 +162,8 @@ const ROWS = {
     ["docker stack deploy -c stack.yml shop", "P"],
     ["docker -H ssh://dev-box secret create db -", "P"],
     ["docker login -u me --password-stdin", "P"],
-    ["docker-compose down -v", "D"],
-    ["docker system prune -a --volumes", "D"],
+    ["docker-compose down -v", PROD],
+    ["docker system prune -a --volumes", PROD],
     ["docker -H ssh://dev-box volume rm data", "D"],
     ["docker login -u me -p hunter2", REFUSED],
   ],
@@ -183,8 +184,8 @@ const ROWS = {
     ["kubectl --context dev apply -f api.yml", "P"],
     ["kubectl apply -f api.yml", "P"],
     ["kubectl rollout restart deploy/api", "P"],
-    ["kubectl delete pod api", "D"],
-    ["kubectl drain node-1", "D"],
+    ["kubectl delete pod api", PROD],
+    ["kubectl drain node-1", PROD],
   ],
   terraform: [
     ["terraform fmt", "R0"],
@@ -196,10 +197,10 @@ const ROWS = {
     ["terraform state pull", "R1"],
     ["terraform apply tf.plan", "P"],
     ["terraform apply", "P"],
-    ["terraform destroy", "D"],
-    ["terraform apply -destroy", "D"],
-    ["terraform state rm aws_instance.api", "D"],
-    ["terraform force-unlock 1234", "D"],
+    ["terraform destroy", PROD],
+    ["terraform apply -destroy", PROD],
+    ["terraform state rm aws_instance.api", PROD],
+    ["terraform force-unlock 1234", PROD],
   ],
   ansible: [
     ["ansible-playbook site.yml --syntax-check", "R0"],
@@ -213,8 +214,8 @@ const ROWS = {
   ],
   dns: [
     ["dig shop.example.com", null],
-    ["curl -X POST https://api.cloudflare.com/client/v4/zones/z/dns_records -d '{}'", "P"],
-    ["curl -X DELETE https://api.cloudflare.com/client/v4/zones/z/dns_records/r", "D"],
+    ["curl -X POST https://api.cloudflare.com/client/v4/zones/z/dns_records -d '{}'", PROD],
+    ["curl -X DELETE https://api.cloudflare.com/client/v4/zones/z/dns_records/r", PROD],
   ],
   pass: [
     ["pass", "R0"],
@@ -239,17 +240,17 @@ const ROWS = {
   "wrappers and forms": [
     ["/usr/local/bin/aws s3 rm s3://b/k --profile dev_aws", "D"],
     ["sudo -u deploy docker restart api", "P"],
-    ["timeout 30 aws s3 rm s3://b/k", "D"],
-    ["echo k | xargs aws s3 rm", "D"],
+    ["timeout 30 aws s3 rm s3://b/k", PROD],
+    ["echo k | xargs aws s3 rm", PROD],
     ["find . -name '*.txt' -exec aws s3 rm {} ;", "P"],
-    ["bash -c 'aws s3 rm s3://b/k'", "D"],
+    ["bash -c 'aws s3 rm s3://b/k'", PROD],
     ["eval \"aws s3 ls\"", "X"],
     ["ls -la && git status", null],
     ["npm test", null],
   ],
 };
 
-const classOf = (verdict) => (verdict === null ? null : verdict.allow ? "R0" : /refused in every form/.test(verdict.reason) ? REFUSED : verdict.cls);
+const classOf = (verdict) => (verdict === null ? null : verdict.allow ? "R0" : /both refuse it on a prod-tier or unknown target/.test(verdict.reason) ? PROD : /refused in every form/.test(verdict.reason) ? REFUSED : verdict.cls);
 
 for (const [tool, rows] of Object.entries(ROWS)) {
   for (const [command, expected] of rows) {
@@ -264,7 +265,8 @@ test("every refusal outside R0 names the runner form or says it is refused every
     for (const [command, expected] of rows) {
       const verdict = evaluate(command, "/", inventory);
       if (!verdict || verdict.allow) continue;
-      if (expected === REFUSED) assert.match(verdict.reason, /refused in every form, the runner included/, command);
+      if (expected === PROD) assert.match(verdict.reason, /Draft the exact command and its preview for the user to run by hand/, command);
+      else if (expected === REFUSED) assert.match(verdict.reason, /refused in every form, the runner included/, command);
       else if (expected === "X") assert.match(verdict.reason, /code the gate cannot read/, command);
       else if (/^pass (?:insert|git push)\b/.test(command)) assert.match(verdict.reason, /infra-run\.mjs input <map>\/<environment> -- pass insert|`git -C <pass store> push` as a plain command/, command);
       else if (NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs has no path for/, command);

@@ -21,6 +21,7 @@ const MINTS = new Set(
 );
 
 const ALWAYS_PROD = new Set(["iam", "organizations", "route53domains", "kms", "sso-admin", "identitystore"]);
+const DNS_SERVICES = new Set(["route53", "route53domains"]);
 const READ_PREFIX = /^(?:describe-|list-)/;
 const SECRET_READ_PREFIX = /^(?:get-|batch-get-)/;
 const DESTROY_PREFIX = /^(?:delete-|terminate-|remove-|purge-|deregister-)/;
@@ -117,7 +118,8 @@ export function classifyAws(args, operations = {}) {
   const { service, op, words, profile, endpoint } = awsWords(args);
   const target = profile === null ? null : { kind: "profile", name: profile };
   const files = words.filter((word) => /^fileb?:\/\//.test(word) || /=fileb?:\/\//.test(word)).map((word) => word.replace(/^[^=]*=/, ""));
-  const verdict = (cls, why, extra = {}) => ({ tool: "aws", cls, why, target, files, ...extra });
+  const guarded = (cls) => ({ ...(ALWAYS_PROD.has(service) && cls !== "R0" && cls !== "R1" && { iam: true }), ...(DNS_SERVICES.has(service) && cls !== "R0" && cls !== "R1" && { dns: true }) });
+  const verdict = (cls, why, extra = {}) => ({ tool: "aws", cls, why, target, files, ...guarded(cls), ...extra });
   if (endpoint) return verdict("P", "aws --endpoint-url sends signed requests to another host", { refused: true });
   if (service === undefined) return verdict("P", "aws with no service is a form the gate does not know");
   const form = `${service} ${op ?? ""}`.trim();

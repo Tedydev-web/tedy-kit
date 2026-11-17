@@ -97,7 +97,7 @@ export async function main(args, { env = process.env, write = (text) => process.
   const clash = conflict(context, argv);
   if (clash) return refuse(clash);
   const vars = childEnv(env, context, argv);
-  const found = classifyArgv(argv, inventory, { env: Object.fromEntries(["AWS_PROFILE", "DOCKER_HOST"].filter((key) => vars[key]).map((key) => [key, vars[key]])) });
+  const found = classifyArgv(argv, inventory, { env: Object.fromEntries(["AWS_PROFILE", "DOCKER_HOST"].filter((key) => vars[key]).map((key) => [key, vars[key]])), contextTier: context.tier });
   if (!found) return refuse(`${argv[0]} is not an infra program the runner knows`);
   if (found.refused) return refuse(found.why);
   if (found.cls === "X") return refuse(`the runner cannot read this command (${found.why})`);

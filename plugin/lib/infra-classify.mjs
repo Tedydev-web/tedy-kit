@@ -4,7 +4,7 @@ import { readInfra } from "./deploy-inventory.mjs";
 import { tierOf } from "./deploy-tiers.mjs";
 import { classifyAws } from "./infra-classify-aws.mjs";
 import { classifyCompose, classifyDocker, classifyKubectl } from "./infra-classify-containers.mjs";
-import { classifyAnsible, classifyCopy, classifyHttp, classifyPass, classifyRemote, classifyTerraform } from "./infra-classify-tools.mjs";
+import { classifyAnsible, classifyCopy, classifyHttp, classifyPass, classifyRemote, classifyTerraform, writeRedirect } from "./infra-classify-tools.mjs";
 import { packAwsOperations, packClassifiers, packPrograms } from "./deployers.mjs";
 import { profileDir } from "./profile.mjs";
 import { loadMaps } from "./project-map-files.mjs";
@@ -30,6 +30,7 @@ const SSH_VALUE = new Set([..."bcDEeFIiJLlmOopQRSWwB"]);
 const SSH_FORWARDS = ["L", "R", "D", "W", "w"];
 const SSH_COMMAND_OPTION = /^(?:RemoteCommand|ProxyCommand|LocalCommand|PermitLocalCommand|KnownHostsCommand)\b/i;
 export const MAX_SSH_DEPTH = 3;
+const LOWER_TIERS = new Set(["dev", "staging"]);
 const CLOUDFLARE_API = "https://api.cloudflare.com";
 
 export function loadInventory(profile = profileDir()) {
@@ -87,7 +88,8 @@ function classifySsh(args, context) {
   if (context.depth + 1 > MAX_SSH_DEPTH) return verdict("X", `ssh nested more than ${MAX_SSH_DEPTH} deep`);
   const inner = classifyCommand(remote, "/", context.inventory, { depth: context.depth + 1, host });
   if (!inner.worst) return verdict("P", `ssh ${host} runs a command the gate found no program in`);
-  return verdict(inner.worst.cls, `on ${host}: ${inner.worst.why}`, { refused: inner.worst.refused, deploy: inner.worst.deploy, inner: inner.findings });
+  const top = inner.findings.find((finding) => finding.refused) ?? inner.worst;
+  return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, deploy: inner.worst.deploy, inner: inner.findings });
 }
 
 function classifyWords(program, args, context, env) {
@@ -115,13 +117,25 @@ function classifyWords(program, args, context, env) {
   return null;
 }
 
-function settle(finding, inventory) {
+export function guardedKind(finding) {
+  if (finding.iam) return "an IAM change";
+  if (finding.dns) return "a DNS record change";
+  if (finding.cls === "D") return "a destroy";
+  if (finding.hostEdit) return "a host file edit";
+  return null;
+}
+
+function settle(finding, inventory, contextTier = null) {
   const deployTier = finding.deployTarget ? tierOf(inventory, { map: finding.deployTarget.map, target: finding.deployTarget.target, env: finding.deployTarget.env }) : null;
   const tier = deployTier ?? tierOfTarget(inventory, finding.target);
   let cls = finding.cls;
   if (cls === "M" && (tier === null || tier === "prod")) cls = "P";
   if (finding.deploy && rank(cls) < rank("P")) cls = "P";
-  return { ...finding, cls, tier: tier ?? "implicit" };
+  const settled = { ...finding, cls, tier: tier ?? "implicit" };
+  const kind = guardedKind(settled);
+  const tiers = [tier, contextTier].filter(Boolean);
+  if (finding.refused || !kind || (tiers.length && tiers.every((value) => LOWER_TIERS.has(value)))) return settled;
+  return { ...settled, refused: true, prodRefused: kind, why: `${kind} on a prod-tier or unknown target (${finding.why}): the gate and the runner both refuse it on a prod-tier or unknown target. Draft the exact command and its preview for the user to run by hand` };
 }
 
 export function classifyCommand(command, cwd, inventory, { depth = 0, host = null } = {}) {
@@ -140,14 +154,16 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
     const all = tokenize(text);
     const { tokens } = strippedWords(text);
     const env = Object.fromEntries(all.slice(0, all.length - tokens.length).flatMap((token) => [token.match(ENV_ASSIGNMENT)].filter(Boolean).map((match) => [match[1], match[2]])));
-    const found = tokens.length ? classifyWords(basename(tokens[0]), tokens.slice(1), { inventory, host, depth }, env) : null;
-    if (found) findings.push(settle({ ...found, segment: text, argv: [basename(tokens[0]), ...tokens.slice(1)] }, inventory));
+    const classified = tokens.length ? classifyWords(basename(tokens[0]), tokens.slice(1), { inventory, host, depth }, env) : null;
+    const written = host ? writeRedirect(all) : null;
+    const found = written ? { ...(classified ?? { tool: basename(tokens[0] ?? "shell") }), target: { kind: "host", name: host }, cls: classified && rank(classified.cls) > rank("M") ? classified.cls : "M", why: classified?.refused ? classified.why : `a redirect on ${host} writes ${written}`, hostEdit: true } : classified;
+    if (found) findings.push(settle({ ...found, segment: text, argv: [basename(tokens[0] ?? ""), ...tokens.slice(1)] }, inventory));
   }
   return { worst: findings.reduce(worse, null), findings };
 }
 
-export function classifyArgv(argv, inventory, { host = null, env = {} } = {}) {
+export function classifyArgv(argv, inventory, { host = null, env = {}, contextTier = null } = {}) {
   const [program = "", ...args] = argv;
   const found = classifyWords(basename(program), args, { inventory, host, depth: 0 }, env);
-  return found ? settle({ ...found, segment: argv.join(" "), argv }, inventory) : null;
+  return found ? settle({ ...found, segment: argv.join(" "), argv }, inventory, contextTier) : null;
 }
