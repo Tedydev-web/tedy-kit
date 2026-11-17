@@ -1,11 +1,8 @@
-import { buildMatch, jobFields, lastBuild, paramFields } from "../jenkins-job.mjs";
+import { buildMatch, lastBuild } from "../jenkins-job.mjs";
+import { kind } from "./meta.mjs";
 
-export { childEnv, classify, conflict, gaps, infraPaths, infraSections, ownsArgv, programs, refs, syncs, trigger } from "../jenkins-job.mjs";
-
-export const kind = "jenkins-promote";
-export const meaning = "a Jenkins job deploys an image by SHA";
-export const fields = { ...jobFields, ...paramFields };
-export const needs = ["jenkins", "job", "env_param", "sha_param"];
+export * from "./meta.mjs";
+export { childEnv, classify, conflict, ownsArgv, programs, syncs, trigger } from "../jenkins-job.mjs";
 
 export const status = ({ execute, envFor, target, value }) => lastBuild({ execute, env: envFor("jenkins"), target, value });
 

@@ -5,7 +5,7 @@ import { expandHome } from "./shell-segments.mjs";
 import { check, toJsonSchema } from "./project-map-schema.mjs";
 import { INFRA_SCHEMA, INFRA_SCHEMA_REF } from "./deploy-schema.mjs";
 import { infraEntry, isObject, listOr, objectOr, RANK, refName, resolvedTiers, tierDowngrades, tierValue } from "./deploy-tiers.mjs";
-import { deployerKinds, deployerOf, packInfraPaths, packInfraSections } from "./deployers.mjs";
+import { deployerKinds, deployerOf, packInfraPaths, packInfraSections } from "./deployer-meta.mjs";
 
 export const INFRA_FILE = "infra.json";
 export { INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF } from "./deploy-schema.mjs";

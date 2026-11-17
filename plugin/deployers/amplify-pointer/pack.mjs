@@ -1,15 +1,11 @@
 import { join } from "node:path";
 import { listOr } from "../../lib/deploy-tiers.mjs";
-import { string } from "../../lib/schema-builders.mjs";
 import { expandHome } from "../../lib/shell-segments.mjs";
-import { buildMatch, failed, jobFields, paramFields } from "../jenkins-job.mjs";
+import { buildMatch, failed } from "../jenkins-job.mjs";
+import { kind } from "./meta.mjs";
 
-export { childEnv, classify, conflict, gaps, infraPaths, infraSections, ownsArgv, programs, refs, syncs, trigger } from "../jenkins-job.mjs";
-
-export const kind = "amplify-pointer";
-export const meaning = "a Jenkins job moves a branch an Amplify app builds";
-export const fields = { ...jobFields, app: string("Amplify app id"), branch: string("Amplify branch; <env> stands for the job's environment value"), ...paramFields };
-export const needs = ["jenkins", "job", "app", "branch", "env_param", "sha_param"];
+export * from "./meta.mjs";
+export { childEnv, classify, conflict, ownsArgv, programs, syncs, trigger } from "../jenkins-job.mjs";
 
 export const awsOperations = {
   "amplify list-jobs": { cls: "R0" },

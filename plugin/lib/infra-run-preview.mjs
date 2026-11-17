@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listOr } from "./deploy-tiers.mjs";
-import { deployerOf } from "./deployers.mjs";
+import { packOf } from "./deployers.mjs";
 
 export const shownArgv = (argv) => argv.map((word) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`)).join(" ");
 
@@ -101,7 +101,7 @@ async function composePreview({ execute, argv, env }) {
 
 async function packPreview(options) {
   const { kind } = options.finding.deployTarget;
-  const pack = deployerOf(kind);
+  const pack = packOf(kind);
   if (!pack) return { failure: `target kind ${kind} has no installed deployer pack` };
   const read = await pack.preflight(options);
   return read.failure ? read : { ...plain(options.argv), ...read };

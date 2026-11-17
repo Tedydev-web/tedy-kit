@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ask, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { profileDir } from "../lib/profile.mjs";
+import { profileDir } from "../lib/profile-config.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { isTierFile, tierEditCheck } from "../lib/deploy-tier-edits.mjs";
 import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";

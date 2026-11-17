@@ -1,4 +1,4 @@
-import { DEPLOYERS, deployerKinds, packInfraSections, packSyncs, targetFields } from "./deployers.mjs";
+import { DEPLOYER_META, deployerKinds, packInfraSections, packSyncKinds, targetFields } from "./deployer-meta.mjs";
 import { infraRef, list, mapOf, object, string, VERIFY } from "./schema-builders.mjs";
 
 export const INFRA_SCHEMA_FILE = "infra.schema.json";
@@ -7,7 +7,7 @@ export const INFRA_SCHEMA_REF = `./${INFRA_SCHEMA_FILE}`;
 const TIERS = ["prod", "staging", "dev"];
 const DAY = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)";
 const DATE = "^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2})?$";
-const SYNCS = [...Object.keys(packSyncs()), "ssm"];
+const SYNCS = [...packSyncKinds(), "ssm"];
 
 export const DEPLOY_SCHEMA = object(
   {
@@ -33,7 +33,7 @@ export const DEPLOY_SCHEMA = object(
         {
           name: string("target name the secrets and the skill use", { required: true }),
           repo: string("repos[].path the target builds from", { required: true }),
-          kind: string(`deployer pack installed in the kit: ${deployerKinds().map((kind) => `${kind}: ${DEPLOYERS[kind].meaning}`).join("; ")}; doctor reports any other kind as a devops gap`, { required: true }),
+          kind: string(`deployer pack installed in the kit: ${deployerKinds().map((kind) => `${kind}: ${DEPLOYER_META[kind].meaning}`).join("; ")}; doctor reports any other kind as a devops gap`, { required: true }),
           ...targetFields(),
           envs: { ...mapOf(string("a deploy.environments key"), "the job's environment value keyed to the environment it deploys"), required: true },
         },

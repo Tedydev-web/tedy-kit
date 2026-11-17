@@ -1,7 +1,7 @@
 import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from "node:fs";
 import { basename, join } from "node:path";
 import { redact } from "./api-request.mjs";
-import { loadConfig, profileDir } from "./profile.mjs";
+import { loadConfig, profileDir } from "./profile-config.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 export { STATE_DIR };

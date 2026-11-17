@@ -1,9 +1,8 @@
 import { infraEntry, isObject, listOr, objectOr, refName } from "../lib/deploy-tiers.mjs";
 import { httpRequest, positionals } from "../lib/infra-classify-tools.mjs";
-import { infraRef, mapOf, object, string } from "../lib/schema-builders.mjs";
 import { expandHome } from "../lib/shell-segments.mjs";
+import { SECTION } from "./jenkins-job-meta.mjs";
 
-const SECTION = "jenkins";
 const CLI_VALUE_FLAGS = new Set(["-s", "-auth", "-i", "-user", "-logger", "-bearer"]);
 const CLI = new Map([
   ...[..."who-am-i list-jobs get-job version help list-plugins list-views get-view get-node session-id last-build".split(" ")].map((verb) => [verb, "R0"]),
@@ -16,31 +15,6 @@ const CLI_PROGRAMS = new Set(["jenkins", "jenkins-cli"]);
 const CLI_JAR = /jenkins-cli[^/]*\.jar$/;
 
 export const programs = ["jenkins", "jenkins-cli"];
-
-export const infraSections = {
-  [SECTION]: mapOf(
-    object(
-      {
-        url: string("base URL, with no user or token in it", { required: true, pattern: "^https?://[^\\s/@]+(?:/\\S*)?$" }),
-        credentials_file: string("path of the file that holds the API user and token, ~/ allowed; never the token itself", { required: true }),
-      },
-      "one Jenkins server",
-    ),
-    "Jenkins servers keyed by name",
-  ),
-};
-
-export const jobFields = {
-  jenkins: infraRef("Jenkins the job runs on"),
-  job: string("Jenkins job path that promotes the target"),
-};
-
-export const paramFields = {
-  env_param: string("job parameter that names the environment"),
-  sha_param: string("job parameter that takes the SHA or image tag"),
-  confirm_param: string("job parameter a prod run must set"),
-  select: mapOf(string("value"), "job parameters this map always sets, such as the project or app"),
-};
 
 export function cliWords(args) {
   const flags = new Map();
@@ -158,15 +132,6 @@ export function childEnv(env, context, argv) {
 export const syncs = {
   "jenkins-credential": (argv, id) => ownsArgv(argv) && /credentials-by-xml$/.test(cliWords(argv.slice(1)).verb ?? "") && argv.includes(id),
 };
-
-export const refs = (target) => [[SECTION, target?.jenkins]];
-
-export function gaps(target, at, infra) {
-  const name = refName(target.jenkins);
-  return name !== null && isObject(infra) && !infraEntry(infra, SECTION, name) ? [`${at}.jenkins ${target.jenkins} is not a jenkins entry in infra.json, so devops cannot reach the job`] : [];
-}
-
-export const infraPaths = (infra) => Object.entries(objectOr(infra?.[SECTION])).map(([name, server]) => [`${SECTION}.${name}.credentials_file`, server?.credentials_file]);
 
 export function buildMatch(context, finding, kind) {
   const deploy = finding.deployTarget;

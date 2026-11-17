@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { profileDir } from "./profile.mjs";
+import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
 export const PROJECTS_DIR = join(profileDir(), "projects");

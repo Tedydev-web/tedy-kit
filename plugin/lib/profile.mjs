@@ -3,74 +3,20 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { packInfraSections } from "./deployers.mjs";
+import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
-import { STATE_DIR, stateDir, xdgDir } from "./state-dir.mjs";
+import { STATE_DIR, stateDir } from "./state-dir.mjs";
+import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES, profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { infraPathChecks, INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF, readInfra, validateInfra } from "./deploy-inventory.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
-const PERSONAL_GATES = ["noComments", "draftPrOnly", "ghWrites", "publishQuote"];
 const INIT_GATES = ["ghWrites", "publishQuote"];
 const CONVENTION_GATES = ["noComments", "draftPrOnly"];
-const OBSERVABLE_GATES = ["noComments"];
-const OWNERSHIP_SWITCHES = ["draftPrOnly", "ghWrites", "publishQuote"];
-const GATE_MODES = Object.freeze({ off: false, enforce: true, observe: "observe" });
-const ALWAYS_ENFORCED = "git-gate's push, merge and PR-body checks, the tracker token gate, the profile guard, the review-run gate and the reviewer gate always enforce and take no key";
-const OBSOLETE_PUBLISH_APPROVAL = Object.freeze(["ask", "answer"]);
 
-export const DEFAULT_CONFIG = Object.freeze({
-  gates: Object.freeze({ noComments: false, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: Object.freeze([]) }),
-  language: Object.freeze({ chat: "en" }),
-});
-
-export const profileDir = (env = process.env) => env.TEDY_PROFILE_DIR || xdgDir(env.XDG_CONFIG_HOME, join(homedir(), ".config"));
-
-function checkKeys(file, value, allowed, prefix) {
-  for (const key of Object.keys(value)) if (!allowed.includes(key)) throw new Error(`${file}: unknown key "${prefix}${key}"`);
-}
-
-function isObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-export function loadConfig(dir = profileDir()) {
-  const file = join(dir, "config.json");
-  if (!existsSync(file)) return structuredClone(DEFAULT_CONFIG);
-  let raw;
-  try {
-    raw = JSON.parse(readFileSync(file, "utf8"));
-  } catch (error) {
-    throw new Error(`${file}: not valid JSON (${error.message})`);
-  }
-  if (!isObject(raw)) throw new Error(`${file}: must be a JSON object`);
-  checkKeys(file, raw, ["gates", "language"], "");
-  const gates = raw.gates ?? {};
-  const language = raw.language ?? {};
-  if (!isObject(gates)) throw new Error(`${file}: gates must be an object`);
-  if (!isObject(language)) throw new Error(`${file}: language must be an object`);
-  for (const [key, value] of Object.entries(gates)) {
-    if (value !== "observe" || OBSERVABLE_GATES.includes(key)) continue;
-    if (OWNERSHIP_SWITCHES.includes(key)) throw new Error(`${file}: gates.${key} is an ownership gate: true or false, never "observe", because in observe the agent could do what belongs to the user (ADR 0027)`);
-    throw new Error(`${file}: gates.${key} cannot observe: only gates.${OBSERVABLE_GATES.join(", gates.")} may. ${ALWAYS_ENFORCED} (ADR 0027)`);
-  }
-  checkKeys(file, gates, [...PERSONAL_GATES, "publishApproval", "roleGate", "pushExempt"], "gates.");
-  checkKeys(file, language, ["chat"], "language.");
-  for (const key of OBSERVABLE_GATES) if (key in gates && typeof gates[key] !== "boolean" && !(gates[key] in GATE_MODES)) throw new Error(`${file}: gates.${key} must be true, false, "off", "observe" or "enforce"`);
-  for (const key of PERSONAL_GATES.filter((name) => !OBSERVABLE_GATES.includes(name))) if (key in gates && typeof gates[key] !== "boolean") throw new Error(`${file}: gates.${key} must be a boolean`);
-  if ("publishApproval" in gates && !OBSOLETE_PUBLISH_APPROVAL.includes(gates.publishApproval)) throw new Error(`${file}: gates.publishApproval is obsolete and, while it stays, must be "ask" or "answer"`);
-  if ("pushExempt" in gates && !(Array.isArray(gates.pushExempt) && gates.pushExempt.every((path) => typeof path === "string" && path))) throw new Error(`${file}: gates.pushExempt must be an array of strings`);
-  if ("chat" in language && !(typeof language.chat === "string" && language.chat.trim())) throw new Error(`${file}: language.chat must be a non-empty string`);
-  return {
-    gates: {
-      ...Object.fromEntries(PERSONAL_GATES.map((key) => [key, typeof gates[key] === "string" ? GATE_MODES[gates[key]] : gates[key] ?? DEFAULT_CONFIG.gates[key]])),
-      pushExempt: (gates.pushExempt ?? []).map(expandHome),
-    },
-    language: { chat: language.chat ?? DEFAULT_CONFIG.language.chat },
-  };
-}
+export { DEFAULT_CONFIG, loadConfig, profileDir };
 
 export function resolveShared(rel, dir = profileDir()) {
   const clean = normalize(rel);
