@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -6,8 +6,8 @@ import { ask, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { profileDir } from "../lib/profile.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { INTERPRETER, SHELLS, scriptOperand } from "../lib/shell-program-arguments.mjs";
-import { bashInputs } from "./git-gate.mjs";
-import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
+import { bashInputs, commandTokens } from "./git-gate.mjs";
+import { expandHome, tokenize, walkParts } from "../lib/shell-segments.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const GUARDED_FILES = ["config.json", "rules.md"];
@@ -47,33 +47,38 @@ function movesRelease(dir, tokens, release) {
 }
 
 function spellings(token) {
-  const path = token.replace(REDIRECT_PREFIX, "").replace(HOME_VARIABLE, "~");
+  const path = token.replace(REDIRECT_PREFIX, "");
   const value = path.indexOf("=");
-  return value > 0 ? [path, path.slice(value + 1)] : [path];
+  return (value > 0 ? [path, path.slice(value + 1)] : [path]).map((form) => form.replace(HOME_VARIABLE, "~"));
 }
 
-function namesSettingsInCode(dir, tokens, files) {
+function namesSettingsInCode(dir, command, files) {
   const named = (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file));
-  const at = tokens.findIndex((token) => INTERPRETER.test(basename(token)) || SHELLS.has(basename(token)));
-  if (at === -1) return false;
-  const args = tokens.slice(at + 1);
+  const [program, ...args] = command;
+  if (!program || !(INTERPRETER.test(program) || SHELLS.has(program))) return false;
   if (args.some(named)) return true;
-  const { script } = scriptOperand(basename(tokens[at]), args);
+  const { script } = scriptOperand(program, args);
   if (script === undefined || script === "-") return false;
+  const path = resolve(dir, expandHome(script));
   try {
-    return named(readFileSync(resolve(dir, expandHome(script)), "utf8"));
-  } catch (error) {
-    return error.code !== "ENOENT";
+    if (!statSync(path).isFile()) return false;
+  } catch {
+    return false;
+  }
+  try {
+    return named(readFileSync(path, "utf8"));
+  } catch {
+    return true;
   }
 }
 
-function changesSettings(dir, tokens, files) {
+function changesSettings(dir, tokens, command, files) {
   const paths = tokens.flatMap((token) => spellings(token).map((form) => real(resolve(dir, expandHome(form)))));
   if (paths.some((path) => files.has(path))) return true;
   const folders = new Set([...files].map(dirname));
   const names = new Set([...files].map((file) => basename(file)));
   if (paths.some((path) => folders.has(path)) && tokens.some((token) => names.has(basename(token)))) return true;
-  return namesSettingsInCode(dir, tokens, files);
+  return namesSettingsInCode(dir, command, files);
 }
 
 export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS } = {}) {
@@ -96,11 +101,13 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   let settingsChange = false;
   for (const item of bashInputs(input).inputs ?? []) {
     if (item.tool_name !== "Bash" || typeof item.tool_input?.command !== "string") continue;
-    for (const { dir, tokens } of walkSegments(item.tool_input.command, item.cwd ?? cwd)) {
+    for (const { text, dir, changesDir } of walkParts(item.tool_input.command, item.cwd ?? cwd)) {
+      if (changesDir) continue;
+      const tokens = tokenize(text);
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
-      settingsChange ||= changesSettings(dir, tokens, files);
+      settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);
     }
   }
   return settingsChange ? SETTINGS_REASON : null;

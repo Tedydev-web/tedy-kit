@@ -126,6 +126,7 @@ test("the home-relative spellings of ~/.claude/settings.json ask, in shell and i
     "echo {} > $HOME/.claude/settings.json",
     'echo {} > "${HOME}/.claude/settings.local.json"',
     "cd ~/.claude && cp /tmp/x settings.json",
+    "dd if=/tmp/x of=$HOME/.claude/settings.json",
     `node -e 'const { join } = require("path"); require("fs").writeFileSync(join(require("os").homedir(), ".claude", "settings.json"), "{}")'`,
     `python3 -c "import pathlib; pathlib.Path.home().joinpath('.claude/settings.local.json').write_text('{}')"`,
   ]) {
@@ -155,6 +156,22 @@ test("the kit's own publish-approval write keeps its existing ask, and unrelated
     `node ${join(dirname(fileURLToPath(import.meta.url)), "../lib/profile.mjs")} doctor`,
   ]) {
     assert.equal(check("Bash", { command }), null, command);
+  }
+});
+
+test("only the command word starts interpreter code, and an operand that is not a regular file passes", () => {
+  const { settings, check } = withSettings();
+  const work = tempDir("tedy-guard-work-");
+  mkdirSync(join(work, "plugin"));
+  mkdirSync(join(work, "test"));
+  writeFileSync(join(work, "notes.md"), "Edit ~/.claude/settings.json by hand.\n");
+  const script = join(work, "write-settings.mjs");
+  writeFileSync(script, `require("fs").writeFileSync(${JSON.stringify(settings)}, "{}");\n`);
+  for (const command of ["rg node plugin", "rg -n sh notes.md", "node .", "bun test", "deno test", "grep -r python plugin"]) {
+    assert.equal(check("Bash", { command }, work), null, command);
+  }
+  for (const command of [`timeout 30 node ${script}`, `FOO=1 nohup node ${script}`, `env node ${script}`, `/usr/bin/node ${script}`]) {
+    assert.equal(check("Bash", { command }, work), SETTINGS_REASON, command);
   }
 });
 
