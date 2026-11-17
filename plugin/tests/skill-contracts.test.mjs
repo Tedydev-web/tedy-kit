@@ -179,7 +179,22 @@ test("every github-write command line in the skills that writes to a repository 
 
 test("a refused write is fixed by what its refusal names, and the kit's approval settings are never the remedy", () => {
   const rules = read("shared/decision-points.md");
-  assert.match(rules, /^- When a kit write is refused, fix what its refusal names \(its last line names the check that refused: `refused by github-write`, `refused by pins`, `refused by publish-batch`\), quote the text again and run the command again\. Never change the kit's approval settings \(`profile\.mjs publish-approval`\) to get past a refusal\.$/m);
+  assert.match(rules, /^- When a kit write is refused, fix what its refusal names \(its last line names the check that refused: `refused by github-write`, `refused by pins`, `refused by publish-batch`\), quote the text again and run the command again\. .*Never change the kit's approval settings \(`profile\.mjs publish-approval`\) to get past a refusal\.$/m);
+});
+
+test("a publishQuote or github-write refusal is fixed, shown and rerun in the same turn, with the show in a message before the command's", () => {
+  const rules = read("shared/decision-points.md");
+  const refused = rules.match(/^- When a kit write is refused, .*$/m)?.[0] ?? "";
+  for (const phrase of ["On a `publishQuote` or `github-write` refusal", "in the same turn", "Text shown earlier in the same turn counts", "only when the fix changes what a comment means"]) assert.ok(refused.includes(phrase), phrase);
+  const publishing = rules.match(/^- Publishing is never asked with `AskUserQuestion`\..*$/m)?.[0] ?? "";
+  for (const phrase of ["in a message that ends with the `publish-batch.mjs <batch.json> --summary` call", "in a later message of the same turn", "may not be on disk yet"]) assert.ok(publishing.includes(phrase), phrase);
+  assert.doesNotMatch(publishing, /Run that command in the same turn\./);
+  const batch = rules.match(/^- Every kit write goes out through `publish-batch\.mjs`.*$/m)?.[0] ?? "";
+  assert.ok(batch.includes("in the message that runs `--summary`, then, in a later message,"), "the batch bullet keeps the show and the --shows run apart");
+  const review = read("skills/review-pr/SKILL.md");
+  const steps = review.slice(review.indexOf("10. **Approval.**"), review.indexOf("12. **Next step.**"));
+  for (const phrase of ["a later message of this turn", "dry-run, show and rerun it in the same turn"]) assert.ok(steps.includes(phrase), `review-pr steps 10 and 11: ${phrase}`);
+  assert.match(read("skills/review-pr/references/draft-format.md"), /reruns the dry run, shows it again and runs the command again in the same turn/);
 });
 
 test("no file in the plugin uses the retired publish menus or answer-mode tickets", () => {
