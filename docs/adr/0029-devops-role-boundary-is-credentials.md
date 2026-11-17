@@ -1,6 +1,6 @@
 # 0029: The DevOps role's boundary is the credentials, and the kit catches mistakes
 
-Status: draft 2026-11-17, updated the same day after the step 2 hardening (the real Jenkins client, the secret file sync, `secret set`, literal secrets, lazy packs, `deletion_protection` and checks against real tools), and again for the prod refusals the user decided at 15:45 and the infra secrets gate. It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as built on `feat/devops-role`, and the threat model. The decision is taken when the role ships.
+Status: accepted 2026-11-17 (user decisions: the scope with credential and SSM writes and the expert reframe that morning, the prod refusals at 15:45, and the first real assess and design run on a project judged passed at 17:25). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as shipped, and the threat model.
 
 ## Context
 
