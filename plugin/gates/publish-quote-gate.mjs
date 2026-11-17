@@ -12,7 +12,7 @@ const PUBLISH_COMMANDS = new Set(["post", "reply", "edit"]);
 const normalise = (text) =>
   text
     .split("\n")
-    .map((line) => line.replace(/^\s*>\s?/, ""))
+    .map((line) => line.replace(/^\s*(?:>\s?)+/, ""))
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();

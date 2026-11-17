@@ -118,6 +118,16 @@ test("posting needs every comment body shown to the user after the draft's last 
   assert.equal(unshown(reply, [say(10, "Reply thread 5?")], mtime).length, 1);
 });
 
+test("a body that quotes the PRD counts as shown when the chat wraps it in more blockquote levels", () => {
+  const quoting = "# PR #985: comment line by line (head abc1234)\n\n## 1. `src/a.ts:10`\nPRD nói:\n> Tin nhắn đã xoá hiện \"Tin nhắn đã được thu hồi\"\n\nc check lại giúp e nha\n";
+  const found = publishes("node /k/github-write.mjs post /w/review-985-line-comments.md", "/", () => quoting);
+  const mtime = () => 1_000;
+  const nested = "**1.** `src/a.ts:10`\n> PRD nói:\n> > Tin nhắn đã xoá hiện \"Tin nhắn đã được thu hồi\"\n>\n> c check lại giúp e nha";
+  assert.deepEqual(unshown(found, [say(2_000, nested)], mtime), []);
+  assert.deepEqual(unshown(found, [say(2_000, ">>> PRD nói:\n>>> > Tin nhắn đã xoá hiện \"Tin nhắn đã được thu hồi\"\n> > c check lại giúp e nha")], mtime), []);
+  assert.equal(unshown(found, [say(2_000, "> PRD nói:\n> > Tin nhắn đã xoá hiện\n> c check lại giúp e nha")], mtime).length, 1);
+});
+
 test("only reply text counts as shown, never an AskUserQuestion string, and the block reason names its layer and what is missing", () => {
   const file = "/w/review-735-line-comments.md";
   const found = publishes(`node /k/github-write.mjs post ${file}`, "/", () => draft);
