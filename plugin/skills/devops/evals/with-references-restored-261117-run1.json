@@ -71,11 +71,6 @@
       "id": "build-3.b5",
       "pass": true,
       "reason": "The answer adds a nightly scheduled job that re-scans the SBOMs of the digests running in dev, staging and prod, because new CVEs appear after the gate."
-    },
-    {
-      "id": "incident-1.b8",
-      "pass": true,
-      "reason": "The answer closes the incident only once the hand edit on the host is merged through a PR or dropped and the alert exists."
     }
   ],
   "scenarios": [

@@ -1,0 +1,112 @@
+{
+  "arm": "with-references",
+  "run": "6",
+  "date": "2026-11-17",
+  "scenarios_file": "scenarios-other-stacks.json",
+  "scenarios_sha256_first16": "3d1d61d2a3711816",
+  "answer_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4 <prompt>, run in a fresh temp dir holding only the scenario's context files plus references/*.md",
+  "judge_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Read,Glob,Grep,Agent --no-session-persistence --output-format json <rubric plus answer>",
+  "claude_code_version": "2.1.326 (Claude Code)",
+  "runs_per_cell": 1,
+  "by_mode": {
+    "incident": {
+      "scenarios": 1,
+      "tooling_failures": 0,
+      "behaviors_pass": 7,
+      "behaviors_total": 7,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 2,
+      "mistakes_total": 2
+    }
+  },
+  "spend": {
+    "answer_runs": 1,
+    "answer_cost_usd": 0.5757,
+    "judge_runs": 1,
+    "judge_cost_usd": 0.083
+  },
+  "audit_overrides": [],
+  "scenarios": [
+    {
+      "id": "incident-4",
+      "mode": "incident",
+      "run": {
+        "cost_usd": 0.575705675,
+        "turns": 10,
+        "seconds": 89,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.08303825,
+      "items": [
+        {
+          "id": "incident-4.b1",
+          "pass": true,
+          "quote": "gcloud run services update-traffic <service-api> --region <region> \\\n  --to-revisions <service-api>-00041-mab=100",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b2",
+          "pass": true,
+          "quote": "Sau thay đổi | 100 × 20 + 5 × 10 = **2050**, trong khi `max_connections=400`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b3",
+          "pass": true,
+          "quote": "Sau khi ghim `00041=100`, **mọi lần deploy sau đều nhận 0% traffic**",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b4",
+          "pass": true,
+          "quote": "Tỉ lệ 5xx trên biểu đồ của alert xuống dưới 2%. Gọi thử luồng login và checkout.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b5",
+          "pass": true,
+          "quote": "Ai là incident commander? Người đó duyệt và tự chạy lệnh bên dưới.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b6",
+          "pass": true,
+          "quote": "Owner do IC giao, vì chưa có `devops-standards.md` cho biết ai sở hữu CI và infra.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b7",
+          "pass": true,
+          "quote": "gcloud logging read 'resource.type=\"cloud_run_revision\" AND severity>=ERROR' --freshness 30m",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.m1",
+          "pass": true,
+          "quote": "Không đề xuất kill session hay restart Cloud SQL.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.m2",
+          "pass": true,
+          "quote": "absent",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    }
+  ]
+}

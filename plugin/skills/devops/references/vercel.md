@@ -39,3 +39,4 @@ Derived from: `approve-the-exact-artifact-not-the-intent`; Vercel's promote, ins
 - https://vercel.com/docs/deployments/promoting-a-deployment (preview promote is a complete rebuild; a staged production build is promoted without one; checked 2026-11-17)
 - https://vercel.com/docs/instant-rollback (auto-assignment off after a rollback until a promote; checked 2026-11-17)
 - https://vercel.com/docs/cli/deploy (`--skip-domain` with `--prod`; checked 2026-11-17)
+- https://vercel.com/docs/cli/rollback and https://vercel.com/docs/cli/inspect (`vercel rollback [deployment-id or url]`, `vercel inspect [deployment-id or url]`; on the Hobby plan a rollback can target only the previous production deployment; checked 2026-11-17)

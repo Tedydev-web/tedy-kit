@@ -26,7 +26,7 @@ Derived from: `rollback-path-is-designed-per-change-and-drilled`; Google Cloud's
 
 | Artifact | Command | Proves | Fallback |
 |---|---|---|---|
-| Revisions and traffic | `gcloud run revisions list --service <service> --region <region>`; `gcloud run services describe <service> --region <region> --format 'yaml(status.traffic)'` | which revision serves what share | the console read by the user |
+| Revisions and traffic | `gcloud run revisions list --service <service> --region <region>`; `gcloud run services describe <service> --region <region> --format yaml` (its `status.traffic`) | which revision serves what share | the console read by the user |
 | A revision's limits | `gcloud run revisions describe <revision> --region <region>` (max instances, concurrency, env) | the config that changed | the deploy file at that commit |
 | Errors | `gcloud logging read 'resource.type="cloud_run_revision" AND severity>=ERROR' --freshness 30m` | the error and its revision | the alert's own chart |
 | Database limit | `gcloud sql instances describe <instance>` (flags), the Cloud SQL connections metric | the budget and its use | ask the owner |
@@ -34,3 +34,4 @@ Derived from: `rollback-path-is-designed-per-change-and-drilled`; Google Cloud's
 ## Live sources
 
 - https://cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration (`--to-revisions`, `--to-latest`, `--no-traffic --tag`, and "all subsequent deployments use that traffic split pattern"; checked 2026-11-17)
+- https://cloud.google.com/sdk/gcloud/reference/logging/read (`--freshness`, default 1d) and https://cloud.google.com/sdk/gcloud/reference/run/services/describe (`--format yaml`), checked 2026-11-17

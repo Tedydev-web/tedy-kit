@@ -2,7 +2,7 @@
 
 For review, build and assess on Kubernetes manifests and Helm charts. It holds what a no-reference run got wrong; probes, PDBs, secrets, image tags, security contexts and config checksums were already handled and are assumed.
 
-Derived from: `review-against-the-live-framework-with-canonical-ids-only`; the Kubernetes Pod QoS doc and Helm's chart tips (checked 2026-11-17).
+Derived from: `review-against-the-live-framework-with-canonical-ids-only`; the Kubernetes Pod QoS doc (checked 2026-11-17).
 
 ## Decision table
 
@@ -31,4 +31,4 @@ Derived from: `review-against-the-live-framework-with-canonical-ids-only`; the K
 ## Live sources
 
 - https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/ (BestEffort pods are evicted first; checked 2026-11-17)
-- https://helm.sh/docs/howto/charts_tips_and_tricks/ (`checksum/config` roll trigger; checked 2026-11-17)
+- https://github.com/yannh/kubeconform (`-strict`, `-summary`) and https://github.com/databus23/helm-diff (`helm diff upgrade`), checked 2026-11-17
