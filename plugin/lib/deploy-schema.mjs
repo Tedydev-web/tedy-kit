@@ -23,6 +23,10 @@ export const DEPLOY_SCHEMA = object(
           freeze: list(object({ from: string("first day, YYYY-MM-DD", { required: true, pattern: DATE }), to: string("last day, YYYY-MM-DD", { required: true, pattern: DATE }), reason: string("why") }, "one freeze"), "dates no write may start on"),
           hosts: list(infraRef("ssh host"), "ssh hosts the environment runs on"),
           aws: infraRef("AWS profile of the environment's account"),
+          expect: object(
+            { deletion_protection: list(string("<service>:<name> of a resource, such as rds:shop-db", { pattern: "^[a-z0-9-]+:\\S+$" }), "resources that must keep deletion protection on; devops reports one that has it off") },
+            "state the environment must keep, which devops compares with the live one",
+          ),
         },
         "one environment",
       ),

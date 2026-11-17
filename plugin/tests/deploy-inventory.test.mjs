@@ -50,6 +50,14 @@ test("a deploy block of references passes the schema, and wrong tiers, kinds, ap
   assert.deepEqual(at(validateMap({ ...BASE, deploy: { environments: { dev: untiered } } })), ["fail deploy.environments.dev.tier"]);
 });
 
+test("an environment may state the resources that must keep deletion protection on, as <service>:<name>", () => {
+  const deploy = clone(DEPLOY);
+  deploy.environments.prod.expect = { deletion_protection: ["rds:shop-db", "elbv2:shop-alb", "dynamodb:shop-sessions"] };
+  assert.deepEqual(validateMap({ ...BASE, deploy }), []);
+  deploy.environments.prod.expect = { deletion_protection: ["shop-db", "rds:"], backups: true };
+  assert.deepEqual(at(validateMap({ ...BASE, deploy })), ["fail deploy.environments.prod.expect.deletion_protection[0]", "fail deploy.environments.prod.expect.deletion_protection[1]", "warn deploy.environments.prod.expect.backups"]);
+});
+
 test("a target kind no installed deployer pack provides is a devops gap, not a schema failure", () => {
   const deploy = clone(DEPLOY);
   deploy.targets[0].kind = "helm";

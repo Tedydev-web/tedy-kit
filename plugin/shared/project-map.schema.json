@@ -548,6 +548,22 @@
                 "description": "AWS profile of the environment's account: infra:<name> of an entry in <profile>/infra.json",
                 "type": "string",
                 "pattern": "^(?:infra:[\\w.-]+|<verify[^>]*>)$"
+              },
+              "expect": {
+                "description": "state the environment must keep, which devops compares with the live one",
+                "type": "object",
+                "properties": {
+                  "deletion_protection": {
+                    "description": "resources that must keep deletion protection on; devops reports one that has it off",
+                    "type": "array",
+                    "items": {
+                      "description": "<service>:<name> of a resource, such as rds:shop-db",
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+:\\S+$"
+                    }
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
