@@ -71,6 +71,7 @@ test("a tier downgrade is found by comparing resolved tiers, so a target remappe
     { key: "environment prod", from: "prod", to: "dev" },
     { key: "target shop-api main", from: "prod", to: "dev" },
     { key: "target shop-web prod", from: "prod", to: "dev" },
+    { key: "profile shop_aws", from: "prod", to: "staging" },
   ]);
   const hostLowered = clone(INFRA);
   hostLowered.ssh["prod-box"].tier = "dev";
@@ -87,4 +88,29 @@ test("a tier downgrade is found by comparing resolved tiers, so a target remappe
   assert.deepEqual(tierDowngrades(before, resolvedTiers(inventory(raised), "shop")), []);
   assert.deepEqual(tierDowngrades(null, before), []);
   assert.deepEqual(tierDowngrades({ "environment prod": "bogus" }, before), []);
+});
+
+test("the record holds every ssh alias and AWS profile in infra.json, so lowering one no map lists, or dropping a profile's prod user, is a downgrade", () => {
+  const infra = clone(INFRA);
+  infra.ssh["old-box"] = { tier: "prod" };
+  const before = resolvedTiers(inventory(DEPLOY, infra), "shop");
+  assert.equal(before["host old-box"], "prod");
+  assert.equal(before["profile shop_aws"], "prod");
+  const lowered = clone(infra);
+  lowered.ssh["old-box"].tier = "dev";
+  assert.deepEqual(tierDowngrades(before, resolvedTiers(inventory(DEPLOY, lowered), "shop")), [{ key: "host old-box", from: "prod", to: "dev" }]);
+  const unused = clone(DEPLOY);
+  delete unused.environments.prod.aws;
+  unused.secrets[1].aws = "infra:other";
+  assert.deepEqual(tierDowngrades(before, resolvedTiers(inventory(unused, infra), "shop")), [{ key: "profile shop_aws", from: "prod", to: "staging" }]);
+});
+
+test("a profile used only by an ssm sync takes the tier of that secret's environment", () => {
+  const infra = clone(INFRA);
+  infra.aws.sync_only = { account_id: "210987654321", region: "us-east-1" };
+  const deploy = clone(DEPLOY);
+  deploy.secrets[1].aws = "infra:sync_only";
+  assert.equal(tierOf(inventory(deploy, infra), { profile: "sync_only" }), "prod");
+  deploy.secrets[1].env = "dev";
+  assert.equal(tierOf(inventory(deploy, infra), { profile: "sync_only" }), "dev");
 });

@@ -84,7 +84,7 @@ test("map doctor warns while a resolved tier is lower than the last one it accep
   writeProfile(ws, { deploy: lowered });
   for (let run = 0; run < 2; run += 1) {
     const out = cli(MAP_CLI, ["doctor", ws.root], ws);
-    assert.match(out.stdout, new RegExp(`^warn deploy tiers: environment prod was prod, now dev; target shop-api main was prod, now dev; target shop-web prod was prod, now dev; if this was intended, delete ${record.replaceAll("/", "\\/")} to accept the new tiers$`, "m"), out.stdout);
+    assert.match(out.stdout, new RegExp(`^warn deploy tiers: environment prod was prod, now dev; target shop-api main was prod, now dev; target shop-web prod was prod, now dev; profile shop_aws was prod, now staging; if this was intended, delete ${record.replaceAll("/", "\\/")} to accept the new tiers$`, "m"), out.stdout);
     assert.equal(JSON.parse(readFileSync(record, "utf8"))["environment prod"], "prod");
   }
   rmSync(record);

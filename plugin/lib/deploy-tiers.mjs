@@ -71,8 +71,10 @@ export function resolvedTiers(inventory, mapName) {
     if (typeof target.name !== "string") continue;
     for (const env of Object.keys(objectOr(target.envs))) record[`target ${target.name} ${env}`] = tierOf(inventory, { map: mapName, target: target.name, env });
   }
-  const hosts = new Set(Object.values(environmentsOf(map)).flatMap((environment) => listOr(environment?.hosts).map(refName).filter(Boolean)));
+  const infra = isObject(inventory) ? inventory.infra : null;
+  const hosts = new Set([...Object.values(environmentsOf(map)).flatMap((environment) => listOr(environment?.hosts).map(refName).filter(Boolean)), ...Object.keys(objectOr(objectOr(infra).ssh))]);
   for (const host of hosts) record[`host ${host}`] = tierOf(inventory, { host });
+  for (const profile of Object.keys(objectOr(objectOr(infra).aws))) record[`profile ${profile}`] = tierOf(inventory, { profile });
   return record;
 }
 
