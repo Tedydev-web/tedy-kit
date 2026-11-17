@@ -7,6 +7,7 @@ import { infraInventory } from "./infra-fixtures-for-tests.mjs";
 const inventory = infraInventory();
 const JENKINS = "https://ci.example.com";
 const REFUSED = "refused";
+const NO_RUNNER = /^(?:echo \$\()?(?:pass|kubectl|curl|wget|java)\b/;
 
 const ROWS = {
   aws: [
@@ -28,6 +29,12 @@ const ROWS = {
     ["aws logs tail /aws/lambda/api", "R1"],
     ["aws configure get region", "R1"],
     ["aws ec2 describe-instance-attribute --instance-id i-1 --attribute userData", "R1"],
+    ["aws lambda list-functions", "R1"],
+    ["aws cognito-idp describe-user-pool-client --user-pool-id p --client-id c", "R1"],
+    ["aws elasticbeanstalk describe-configuration-settings --application-name a", "R1"],
+    ["aws batch describe-job-definitions", "R1"],
+    ["aws autoscaling describe-launch-configurations", "R1"],
+    ["aws appsync list-api-keys --api-id a", "R1"],
     ["aws s3 cp ./a.txt s3://b/a.txt --profile dev_aws", "M"],
     ["aws s3 sync ./dist s3://b --profile dev_aws", "M"],
     ["aws ec2 start-instances --instance-ids i-1 --profile dev_aws", "M"],
@@ -144,6 +151,12 @@ const ROWS = {
     ["kubectl describe deploy api", "R0"],
     ["kubectl apply -f api.yml --dry-run=server", "R0"],
     ["kubectl get secret db -o yaml", "R1"],
+    ["kubectl get secret db -oyaml", "R1"],
+    ["kubectl get secret db --template={{.data.password}}", "R1"],
+    ["kubectl get secret/db -o yaml", "R1"],
+    ["kubectl get pods,secrets -o yaml", "R1"],
+    ["kubectl get secrets -ojsonpath={.items}", "R1"],
+    ["kubectl get all -o yaml", "R1"],
     ["kubectl logs api", "R1"],
     ["kubectl exec -it api -- sh", "R1"],
     ["kubectl --context dev apply -f api.yml", "P"],
@@ -172,6 +185,8 @@ const ROWS = {
     ["ansible all -m ping", "R0"],
     ["ansible-playbook -i hosts site.yml --check --diff", "R1"],
     ["ansible-vault view group_vars/all/vault.yml", "R1"],
+    ["ansible-inventory --graph", "R0"],
+    ["ansible-inventory --graph --vars", "R1"],
     ["ansible-playbook -i hosts site.yml", "P"],
     ["ansible web -m shell -a 'systemctl restart api'", "P"],
   ],
@@ -230,8 +245,9 @@ test("every refusal outside R0 names the runner form or says it is refused every
       if (!verdict || verdict.allow) continue;
       if (expected === REFUSED) assert.match(verdict.reason, /refused in every form, the runner included/, command);
       else if (expected === "X") assert.match(verdict.reason, /code the gate cannot read/, command);
+      else if (NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs has no path for/, command);
       else assert.match(verdict.reason, new RegExp(`infra-run\\.mjs ${expected === "R1" ? "read" : "run"} <map>/<environment> -- `), command);
-      if (expected === "P" || expected === "D") assert.match(verdict.reason, /infra-run\.mjs preview <map>\/<environment> -- .*--preview <hash>/, command);
+      if ((expected === "P" || expected === "D") && !NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs preview <map>\/<environment> -- .*--preview <hash>/, command);
     }
   }
 });

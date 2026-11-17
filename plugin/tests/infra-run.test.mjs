@@ -148,6 +148,19 @@ test("terraform previews a saved plan, refuses a changed plan and applies only t
   assert.deepEqual(readdirSync(join(ws.state, "infra-plans")), []);
 });
 
+test("terraform pins the whole planned change, so an attribute change on the same resource and action is a new preview, and sensitive values never print", () => {
+  const ws = workspace();
+  const plan = (acl) => `update aws_s3_bucket.assets {"acl":"${acl}","password":"FAKE-NEW-PW"}`;
+  const preview = ws.run(["preview", "shop/dev", "--", "terraform", "apply"], { FAKE_PLAN: plan("private") });
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /^update aws_s3_bucket\.assets: password \(sensitive\)$/m);
+  assert.doesNotMatch(preview.stdout, /FAKE-(?:OLD|NEW)-PW/);
+  const changed = ws.run(["run", "shop/dev", "--preview", ws.previewOf(preview), "--", "terraform", "apply"], { FAKE_PLAN: plan("public-read") });
+  assert.match(changed.stderr, /the preview changed since/);
+  const shown = ws.run(["preview", "shop/dev", "--", "terraform", "apply"], { FAKE_PLAN: plan("public-read") });
+  assert.match(shown.stdout, /^update aws_s3_bucket\.assets: acl "private" -> "public-read", password \(sensitive\)$/m);
+});
+
 test("ansible previews with --check --diff and runs the playbook only while the check output is unchanged", () => {
   const ws = workspace();
   const argv = ["--", "ansible-playbook", "-i", "hosts", "site.yml"];

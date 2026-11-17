@@ -40,8 +40,9 @@ if (bin === "aws") {
     writeFileSync(plan, env.FAKE_PLAN ?? "create aws_s3_bucket.assets");
     out("Plan: 1 to add\n");
   } else if (has("show", "-json")) {
-    const [action, address] = readFileSync(args.at(-1), "utf8").split(" ");
-    out(JSON.stringify({ resource_changes: [{ address, change: { actions: [action] } }, { address: "aws_iam_role.same", change: { actions: ["no-op"] } }] }));
+    const [action, address, after = "{}"] = readFileSync(args.at(-1), "utf8").split(" ");
+    const change = { actions: [action], before: action === "update" ? { acl: "private", password: "FAKE-OLD-PW" } : null, after: JSON.parse(after), after_sensitive: { password: true } };
+    out(JSON.stringify({ resource_changes: [{ address, change }, { address: "aws_iam_role.same", change: { actions: ["no-op"] } }], output_changes: {} }));
   } else if (args.includes("apply")) out(`Apply complete: ${readFileSync(args.at(-1), "utf8")}\n`);
   else out("ok\n");
 } else if (bin === "ansible-playbook") {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { DEPLOYERS } from "../lib/deployers.mjs";
 
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
-const PACK_WORDS = /jenkins|jobSummaries|amplify-pointer|buildWithParameters|scriptText|lastSuccessfulBuild|consoleText|credentials-by-xml/i;
+const PACK_WORDS = /jenkins|amplify|jobSummaries|buildWithParameters|scriptText|lastSuccessfulBuild|consoleText|credentials-by-xml/i;
 const REGISTRY = "lib/deployers.mjs";
 const PACK_EXPORTS = ["kind", "meaning", "fields", "needs", "preflight", "status", "trigger"];
 

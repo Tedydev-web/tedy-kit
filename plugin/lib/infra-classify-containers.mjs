@@ -133,7 +133,9 @@ export function classifyKubectl(args) {
     if (second === "view") return flags.has("--raw") ? verdict("R1", "kubectl config view --raw prints credentials") : verdict("R0", "kubectl config view redacts credentials");
     return verdict("M", `kubectl config ${second ?? ""} changes the ambient context`.trim());
   }
-  if (verb === "get" && /^secrets?$/.test(second ?? "") && (flags.has("-o") || flags.has("--output"))) return verdict("R1", "kubectl get secret -o prints secret values");
+  const printsBodies = [...flags.keys()].some((flag) => /^(?:-o|--output|--template)$|^-o./.test(flag));
+  const kinds = String(second ?? "").split(",").map((item) => item.split("/")[0]);
+  if (verb === "get" && printsBodies && kinds.some((item) => /^(?:secrets?|all)$/.test(item))) return verdict("R1", "kubectl get secret with an output format prints secret values");
   if (verb === "replace" && flags.has("--force")) return verdict("D", "kubectl replace --force deletes and recreates");
   if (verb === "set" && second === "image") return verdict("P", "kubectl set image deploys", { deploy: true });
   const cls = KUBECTL.get(verb);

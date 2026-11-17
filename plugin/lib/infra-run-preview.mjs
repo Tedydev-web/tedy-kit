@@ -32,6 +32,21 @@ export const valueOf = (args, flag) => {
 const failed = (what, result) => ({ failure: `${what} failed (exit ${result.status}): ${result.stderr.trim().split("\n").at(-1) ?? ""}`.trim() });
 const plain = (argv) => ({ text: "", shas: null, images: [], execArgv: argv });
 
+const canonical = (value) => (Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value);
+const scalar = (value) => value === null || ["string", "number", "boolean"].includes(typeof value);
+const shownValue = (value) => (value === undefined ? "absent" : JSON.stringify(value));
+
+function attributeDiff(change) {
+  const before = change.before && typeof change.before === "object" ? change.before : {};
+  const after = change.after && typeof change.after === "object" ? change.after : {};
+  const sensitive = (key) => Boolean(change.before_sensitive?.[key] || change.after_sensitive?.[key]);
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .sort()
+    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]) || change.after_unknown?.[key])
+    .map((key) => (sensitive(key) ? `${key} (sensitive)` : change.after_unknown?.[key] ? `${key} (known after apply)` : scalar(before[key] ?? null) && scalar(after[key] ?? null) ? `${key} ${shownValue(before[key])} -> ${shownValue(after[key])}` : `${key} (changed)`))
+    .join(", ");
+}
+
 async function terraformPreview({ execute, argv, env, state }) {
   const [, ...args] = argv;
   const chdir = args.filter((word) => /^-chdir=/.test(word));
@@ -50,15 +65,16 @@ async function terraformPreview({ execute, argv, env, state }) {
   }
   const shown = await execute("terraform", [...chdir, "show", "-json", plan], { env });
   if (shown.status !== 0) return failed("terraform show -json", shown);
-  let changes;
+  let planned;
   try {
-    changes = listOr(JSON.parse(shown.stdout).resource_changes)
-      .filter((change) => !listOr(change?.change?.actions).every((action) => action === "no-op"))
-      .map((change) => `${listOr(change.change.actions).join("+")} ${change.address}`);
+    planned = JSON.parse(shown.stdout);
   } catch (error) {
     return { failure: `terraform show -json printed no plan JSON (${error.message})` };
   }
-  return { text: changes.join("\n") || "no changes", shas: null, images: [], execArgv: ["terraform", ...chdir, "apply", "-input=false", plan], plan: saved ? null : plan };
+  const changes = listOr(planned.resource_changes).filter((change) => !listOr(change?.change?.actions).every((action) => action === "no-op"));
+  const text = changes.map((change) => [`${listOr(change.change.actions).join("+")} ${change.address}`, attributeDiff(change.change)].filter(Boolean).join(": ")).join("\n") || "no changes";
+  const pinned = JSON.stringify(canonical({ changes: changes.map(({ address, change }) => ({ address, change })), outputs: planned.output_changes ?? null }));
+  return { text, pinned, shas: null, images: [], execArgv: ["terraform", ...chdir, "apply", "-input=false", plan], plan: saved ? null : plan };
 }
 
 async function ansiblePreview({ execute, argv, env }) {

@@ -1,23 +1,22 @@
 const VALUE_GLOBALS = new Set(["--profile", "--region", "--endpoint-url", "--output", "--query", "--color", "--ca-bundle", "--cli-read-timeout", "--cli-connect-timeout", "--cli-binary-format"]);
 
 const SERVICES = new Set(
-  "acm apigateway apigatewayv2 amplify application-autoscaling appsync athena autoscaling backup batch budgets ce cloudformation cloudfront cloudtrail cloudwatch codeartifact codebuild codecommit codedeploy codepipeline cognito-identity cognito-idp configservice configure dax dlm docdb ds dynamodb ebs ec2 ec2-instance-connect ecr ecr-public ecs efs eks elasticache elasticbeanstalk elb elbv2 emr es events firehose glacier glue guardduty health iam identitystore inspector2 kafka kinesis kms lambda lightsail logs mq neptune opensearch organizations pricing rds redshift resourcegroupstaggingapi route53 route53domains s3 s3api scheduler secretsmanager securityhub servicequotas ses sesv2 sns sqs ssm sso sso-admin stepfunctions storagegateway sts support transfer waf wafv2 xray"
+  "acm apigateway apigatewayv2 application-autoscaling appsync athena autoscaling backup batch budgets ce cloudformation cloudfront cloudtrail cloudwatch codeartifact codebuild codecommit codedeploy codepipeline cognito-identity cognito-idp configservice configure dax dlm docdb ds dynamodb ebs ec2 ec2-instance-connect ecr ecr-public ecs efs eks elasticache elasticbeanstalk elb elbv2 emr es events firehose glacier glue guardduty health iam identitystore inspector2 kafka kinesis kms lambda lightsail logs mq neptune opensearch organizations pricing rds redshift resourcegroupstaggingapi route53 route53domains s3 s3api scheduler secretsmanager securityhub servicequotas ses sesv2 sns sqs ssm sso sso-admin stepfunctions storagegateway sts support transfer waf wafv2 xray"
     .split(" "),
 );
 
 const SPECIFIC = new Map(
   Object.entries({
-    R0: "sts get-caller-identity|sts decode-authorization-message|configure list|configure list-profiles|cloudformation get-template|cloudformation get-template-summary|cloudformation validate-template|amplify list-jobs|ssm describe-parameters|iam simulate-principal-policy|iam simulate-custom-policy|iam generate-credential-report|iam get-credential-report",
-    R1: "secretsmanager get-secret-value|secretsmanager batch-get-secret-value|ssm get-parameter|ssm get-parameters|ssm get-parameters-by-path|ssm get-parameter-history|ssm get-command-invocation|kms decrypt|kms generate-data-key|kms generate-data-key-pair|ec2 get-password-data|ec2 get-console-output|ec2 get-console-screenshot|ec2 describe-launch-template-versions|lambda get-function|lambda get-function-configuration|codebuild batch-get-projects|ecs describe-task-definition|amplify list-apps|amplify get-app|amplify list-branches|amplify get-branch|amplify get-job|amplify list-backend-environments|amplify get-backend-environment|logs filter-log-events|logs get-log-events|logs tail|logs get-query-results|dynamodb scan|dynamodb query|dynamodb get-item|dynamodb batch-get-item|configure get|s3api get-object|s3api select-object-content",
+    R0: "sts get-caller-identity|sts decode-authorization-message|configure list|configure list-profiles|cloudformation get-template|cloudformation get-template-summary|cloudformation validate-template|ssm describe-parameters|iam simulate-principal-policy|iam simulate-custom-policy|iam generate-credential-report|iam get-credential-report",
+    R1: "secretsmanager get-secret-value|secretsmanager batch-get-secret-value|ssm get-parameter|ssm get-parameters|ssm get-parameters-by-path|ssm get-parameter-history|ssm get-command-invocation|kms decrypt|kms generate-data-key|kms generate-data-key-pair|ec2 get-password-data|ec2 get-console-output|ec2 get-console-screenshot|ec2 describe-launch-template-versions|lambda get-function|lambda get-function-configuration|codebuild batch-get-projects|ecs describe-task-definition|lambda list-functions|cognito-idp describe-user-pool-client|elasticbeanstalk describe-configuration-settings|batch describe-job-definitions|autoscaling describe-launch-configurations|appsync list-api-keys|logs filter-log-events|logs get-log-events|logs tail|logs get-query-results|dynamodb scan|dynamodb query|dynamodb get-item|dynamodb batch-get-item|configure get|s3api get-object|s3api select-object-content",
     P: "ssm put-parameter|ssm send-command|ssm start-session|ssm start-automation-execution|secretsmanager put-secret-value|secretsmanager create-secret|secretsmanager update-secret|secretsmanager restore-secret|secretsmanager rotate-secret|route53 change-resource-record-sets|logs start-query|logs start-live-tail",
   }).flatMap(([cls, forms]) => forms.split("|").map((form) => [form, cls])),
 );
 
 const MINTS = new Set(
-  "sts assume-role|sts assume-role-with-saml|sts assume-role-with-web-identity|sts get-session-token|sts get-federation-token|sso get-role-credentials|sso login|sso logout|iam create-access-key|ecr get-login-password|ecr get-authorization-token|ecr-public get-login-password|ecr-public get-authorization-token|eks get-token|rds generate-db-auth-token|codeartifact login|codeartifact get-authorization-token|configure export-credentials|configure set|configure sso|configure import|s3 presign|cloudfront sign|amplify get-artifact-url|amplify generate-access-logs|lambda invoke|sqs receive-message".split("|"),
+  "sts assume-role|sts assume-role-with-saml|sts assume-role-with-web-identity|sts get-session-token|sts get-federation-token|sso get-role-credentials|sso login|sso logout|iam create-access-key|ecr get-login-password|ecr get-authorization-token|ecr-public get-login-password|ecr-public get-authorization-token|eks get-token|rds generate-db-auth-token|codeartifact login|codeartifact get-authorization-token|configure export-credentials|configure set|configure sso|configure import|s3 presign|cloudfront sign|lambda invoke|sqs receive-message".split("|"),
 );
 
-const DEPLOYS = new Set(["amplify start-job", "amplify create-deployment", "amplify start-deployment"]);
 const ALWAYS_PROD = new Set(["iam", "organizations", "route53domains", "kms", "sso-admin", "identitystore"]);
 const READ_PREFIX = /^(?:describe-|list-)/;
 const SECRET_READ_PREFIX = /^(?:get-|batch-get-)/;
@@ -70,7 +69,7 @@ function s3Class(op, words) {
   return ["P", `s3 ${op} with no s3:// side is a form the gate does not know`];
 }
 
-export function classifyAws(args) {
+export function classifyAws(args, operations = {}) {
   const { service, op, words, profile, endpoint } = awsWords(args);
   const target = profile === null ? null : { kind: "profile", name: profile };
   const files = words.filter((word) => /^fileb?:\/\//.test(word) || /=fileb?:\/\//.test(word)).map((word) => word.replace(/^[^=]*=/, ""));
@@ -78,15 +77,16 @@ export function classifyAws(args) {
   if (endpoint) return verdict("P", "aws --endpoint-url sends signed requests to another host", { refused: true });
   if (service === undefined) return verdict("P", "aws with no service is a form the gate does not know");
   const form = `${service} ${op ?? ""}`.trim();
-  if (MINTS.has(form) || service === "login" || service === "logout") return verdict("P", `aws ${form} mints or prints credentials, runs code or changes local AWS config`, { refused: true });
+  const extra = Object.hasOwn(operations, form) ? operations[form] : null;
+  if (extra?.refused || MINTS.has(form) || service === "login" || service === "logout") return verdict("P", `aws ${form} mints or prints credentials, runs code or changes local AWS config`, { refused: true });
   if (form === "configure get" && words.some((word) => /secret|session_token/i.test(word))) return verdict("P", "aws configure get prints a credential", { refused: true });
-  if (!SERVICES.has(service)) return verdict("P", `aws ${service} is not a service the gate knows, so it may be a CLI alias`);
+  if (!SERVICES.has(service) && !Object.keys(operations).some((known) => known.startsWith(`${service} `))) return verdict("P", `aws ${service} is not a service the gate knows, so it may be a CLI alias`);
   if (words.includes("--cli-input-json") || words.includes("--cli-input-yaml") || words.some((word) => /^--cli-input-(json|yaml)=/.test(word))) return verdict("P", `aws ${form} takes its parameters from --cli-input-*, which hides them`);
   if (op === undefined) return verdict(service === "configure" ? "R0" : "P", service === "configure" ? "aws configure prompts" : `aws ${service} with no operation`);
   if (op === "help" || op === "wait" || words.includes("--generate-cli-skeleton")) return verdict("R0", `aws ${form} reads metadata`);
   if (service === "ec2" && words.includes("--dry-run")) return verdict("R0", "an ec2 --dry-run changes nothing");
   if (form === "ec2 describe-instance-attribute" && words.some((word) => /userData/i.test(word))) return verdict("R1", "ec2 user data often holds secrets");
-  if (DEPLOYS.has(form)) return verdict("P", `aws ${form} deploys`, { deploy: true });
+  if (extra) return verdict(extra.cls, `aws ${form}${extra.why ? `: ${extra.why}` : ""}`, extra.deploy ? { deploy: true } : {});
   if (SPECIFIC.has(form)) return verdict(SPECIFIC.get(form), `aws ${form}`);
   if (service === "s3") {
     const s3 = s3Class(op, words);

@@ -1,9 +1,9 @@
 import { redact } from "./api-request.mjs";
 import { awsWords } from "./infra-classify-aws.mjs";
-import { packSyncs } from "./deployers.mjs";
+import { packSecretReads, packSyncs } from "./deployers.mjs";
 import { valueOf } from "./infra-run-preview.mjs";
 
-const SECRET_FIELDS = new Set(["SecretString", "SecretBinary", "Value", "value", "PasswordData", "Plaintext", "basicAuthCredentials"]);
+const SECRET_FIELDS = new Set(["SecretString", "SecretBinary", "Value", "value", "PasswordData", "Plaintext", "basicAuthCredentials", "ClientSecret", "UserData", "id"]);
 const SECRET_MAPS = new Set(["Variables", "environmentVariables"]);
 export const SECRET_VALUE_READS = new Set([
   "secretsmanager get-secret-value",
@@ -17,10 +17,13 @@ export const SECRET_VALUE_READS = new Set([
   "lambda get-function",
   "lambda get-function-configuration",
   "ecs describe-task-definition",
-  "amplify get-app",
-  "amplify list-apps",
-  "amplify get-branch",
-  "amplify list-branches",
+  "lambda list-functions",
+  "cognito-idp describe-user-pool-client",
+  "elasticbeanstalk describe-configuration-settings",
+  "batch describe-job-definitions",
+  "autoscaling describe-launch-configurations",
+  "appsync list-api-keys",
+  ...packSecretReads(),
 ]);
 const NAME_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
 const HIDDEN_TEXT = "*** (this output holds secret values and is not JSON, so none of it is shown; run it with --output json to see the names)\n";

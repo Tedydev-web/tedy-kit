@@ -10,10 +10,9 @@ import { pinCheck, preflight, previewHash, readRecord, shownArgv, writeRecord } 
 import { projectSecrets, redactor, SECRET_VALUE_READS, secretFor } from "./infra-run-secrets.mjs";
 import { profileDir } from "./profile.mjs";
 import { withRecords } from "./record-lock.mjs";
-import { stateDir } from "./state-dir.mjs";
+import { KILL_FILE, stateDir } from "./state-dir.mjs";
 
 export const USAGE = "usage: infra-run.mjs <read|preview|run> <map>/<environment> [--sha <40-hex>] [--preview <hash>] -- <program> <args…>";
-export const KILL_FILE = "infra-off";
 const RUNNER = fileURLToPath(new URL("../scripts/infra-run.mjs", import.meta.url));
 const OUTPUT_CAP = 20_000;
 const TIMEOUT_MS = 30 * 60 * 1000;
@@ -108,7 +107,7 @@ export async function main(args, { env = process.env, write = (text) => process.
   if (verb === "run" && pinned && !parsed.preview) return refuse(`a ${cls} run needs --preview <hash> from \`node ${RUNNER} preview ${context.spec}${sha ? ` --sha ${sha}` : ""} -- ${shownArgv(argv)}\`, quoted to the user first`);
   const secret = secretFor(context, argv);
   if (secret?.refusal) return refuse(secret.refusal);
-  const hashOf = (preview) => previewHash({ spec: context.spec, tier: context.tier, cls, argv, sha: sha ?? null, preflight: preview.text, shas: preview.shas });
+  const hashOf = (preview) => previewHash({ spec: context.spec, tier: context.tier, cls, argv, sha: sha ?? null, preflight: preview.pinned ?? preview.text, shas: preview.shas });
 
   const work = async () => {
     const mismatch = await identity(context, argv, vars);

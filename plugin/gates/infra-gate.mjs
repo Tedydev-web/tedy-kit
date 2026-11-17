@@ -15,12 +15,22 @@ const RUNNER_SCRIPT = /(?:^|\/)infra-run\.mjs$/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 export const CTX_RUNNER_REASON = "tedy infra gate: this calls infra-run.mjs from a context-mode tool, where the user's permission rules never ask. Run it as a plain Bash command of its own, `node <plugin>/scripts/infra-run.mjs <verb> <map>/<environment> -- …`, so the permission rule asks the user first.";
 
+const NO_RUNNER = {
+  pass: "the runner reads a pass entry itself only for a secret sync the map pairs with it",
+  kubectl: "the inventory names no kube context to pin it to",
+  curl: "the runner cannot authenticate it; a CI server is reached through the command its deployer pack names",
+  wget: "the runner cannot authenticate it; a CI server is reached through the command its deployer pack names",
+  java: "a CI client runs through the command its deployer pack names on PATH",
+};
+
 const targetText = (finding) => (finding.target?.name ? `${finding.target.kind} ${finding.target.name}, tier ${finding.tier}` : finding.tier === "implicit" ? "no explicit target, so it counts as prod" : `tier ${finding.tier}`);
 
 export function reasonFor(finding) {
   if (finding.cls === "X") return UNREADABLE_REASON;
   const shown = `\`${finding.segment.slice(0, 160)}\``;
   if (finding.refused) return `tedy infra gate: ${shown} is refused in every form, the runner included: ${finding.why}. Tell the user what you need and let them run it.`;
+  const blocked = NO_RUNNER[finding.argv[0]];
+  if (blocked) return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}; ${targetText(finding)}), and infra-run.mjs has no path for ${finding.argv[0]}: ${blocked}. Tell the user what you need and let them run it; do not route around this gate.`;
   const mode = finding.cls === "R1" ? "read" : "run";
   const argv = finding.argv.join(" ").slice(0, 160);
   const pinned = finding.cls === "P" || finding.cls === "D" ? `. A ${finding.cls} run first needs \`node ${RUNNER} preview <map>/<environment> -- ${argv}\`, its output quoted to the user, then \`run <map>/<environment> --preview <hash>${finding.deploy ? " --sha <40-hex>" : ""} -- …\`` : "";

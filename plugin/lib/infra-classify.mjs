@@ -5,7 +5,7 @@ import { tierOf } from "./deploy-tiers.mjs";
 import { classifyAws } from "./infra-classify-aws.mjs";
 import { classifyCompose, classifyDocker, classifyKubectl } from "./infra-classify-containers.mjs";
 import { classifyAnsible, classifyCopy, classifyHttp, classifyPass, classifyRemote, classifyTerraform } from "./infra-classify-tools.mjs";
-import { packClassifiers, packPrograms } from "./deployers.mjs";
+import { packAwsOperations, packClassifiers, packPrograms } from "./deployers.mjs";
 import { profileDir } from "./profile.mjs";
 import { loadMaps } from "./project-map-files.mjs";
 import { tokenize, walkCommands } from "./shell-segments.mjs";
@@ -97,7 +97,7 @@ function classifyWords(program, args, context, env) {
     if (found) return found;
   }
   if (program === "aws") {
-    const found = classifyAws(args);
+    const found = classifyAws(args, packAwsOperations());
     if (Object.keys(env).some((name) => /^AWS_(?:ENDPOINT_URL|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)/.test(name))) return { ...found, cls: "P", why: "aws with an endpoint or credentials set in the command line", refused: true };
     return found.target || !env.AWS_PROFILE ? found : { ...found, target: { kind: "profile", name: env.AWS_PROFILE } };
   }

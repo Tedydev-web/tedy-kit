@@ -14,5 +14,7 @@ export const packOwning = (argv, registry = DEPLOYERS) => packs(registry).find((
 export const packEnvHooks = (registry = DEPLOYERS) => unique(packs(registry).map((pack) => pack.childEnv));
 export const targetFields = (registry = DEPLOYERS) => Object.assign({}, ...packs(registry).map((pack) => pack.fields));
 export const packInfraSections = (registry = DEPLOYERS) => Object.assign({}, ...packs(registry).map((pack) => pack.infraSections ?? {}));
+export const packAwsOperations = (registry = DEPLOYERS) => Object.assign({}, ...packs(registry).map((pack) => pack.awsOperations ?? {}));
+export const packSecretReads = (registry = DEPLOYERS) => new Set(packs(registry).flatMap((pack) => pack.secretReads ?? []));
 export const packSyncs = (registry = DEPLOYERS) => Object.assign({}, ...packs(registry).map((pack) => pack.syncs ?? {}));
 export const packInfraPaths = (infra, registry = DEPLOYERS) => unique(packs(registry).map((pack) => pack.infraPaths)).flatMap((paths) => paths(infra));

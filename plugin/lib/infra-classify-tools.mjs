@@ -60,7 +60,7 @@ export function classifyAnsible(program, args) {
   const has = (...flags) => args.some((word) => flags.includes(word));
   if (program === "ansible-doc" || program === "ansible-config" || program === "ansible-galaxy" || program === "ansible-lint") return verdict("R0", `${program} reads local files`);
   if (program === "ansible-pull") return verdict("M", "ansible-pull applies a playbook");
-  if (program === "ansible-inventory") return has("--graph") ? verdict("R0", "ansible-inventory --graph prints host names") : verdict("R1", "ansible-inventory prints host variables");
+  if (program === "ansible-inventory") return has("--graph") && !has("--vars") ? verdict("R0", "ansible-inventory --graph prints host names") : verdict("R1", "ansible-inventory prints host variables");
   if (program === "ansible-vault") {
     const [verb] = positionals(args);
     return verb === "view" || verb === "decrypt" ? verdict("R1", `ansible-vault ${verb} prints secrets`) : verdict("M", `ansible-vault ${verb ?? ""} changes a vault`.trim());
