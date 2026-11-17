@@ -399,6 +399,36 @@ function editsOnlyBody(tokens) {
   return body;
 }
 
+function retargetOnly(tokens) {
+  const flags = tokens.slice(tokens.indexOf("edit") + 1);
+  const found = { pr: null, base: null, repo: null };
+  for (let index = 0; index < flags.length; index += 1) {
+    const token = flags[index];
+    if (!token.startsWith("-")) {
+      if (found.pr !== null) return null;
+      found.pr = token;
+      continue;
+    }
+    const body = bodyFlag(token);
+    if (body) {
+      if (body.value === undefined) index += 1;
+      continue;
+    }
+    const named = token.match(/^(--base|-B|--repo|-R)(?:=(.*))?$/);
+    if (!named) return null;
+    const value = named[2] ?? flags[(index += 1)];
+    if (!value) return null;
+    found[named[1] === "--base" || named[1] === "-B" ? "base" : "repo"] = value;
+  }
+  return found.base ? found : null;
+}
+
+const retargetReason = ({ pr, base, repo }) => {
+  const number = pr?.match(/(?:^|\/pull\/)(\d+)\/?$/)?.[1] ?? pr;
+  const target = number === null ? "the current branch's PR" : `PR ${repo ?? ""}#${number}`;
+  return `tedy gate: retargeting ${target} to ${base} belongs to the user. This prompt is the approval: allow it only if you want this PR's base changed now.`;
+};
+
 export function prBody(args, dir) {
   let body = null;
   for (let index = 0; index < args.length; index += 1) {
@@ -531,8 +561,13 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       continue;
     }
     if (action.pr && action.verbs.length === 1 && action.verbs[0] === "edit" && editsOnlyBody(tokenize(segment))) continue;
+    const retarget = action.pr && action.verbs.length === 1 && action.verbs[0] === "edit" ? retargetOnly(tokenize(segment)) : null;
+    if (retarget) {
+      askFor(retargetReason(retarget));
+      continue;
+    }
     if (/\bgh\s+(pr|issue)\s+(merge|close|reopen|ready|edit|lock|unlock)\b/.test(shellWords(segment))) {
-      return { allow: false, reason: "tedy gate: merging, closing or editing a PR or issue belongs to the user. Tell the user what is ready and let them do it." };
+      return { allow: false, reason: "tedy gate: each of these belongs to the user: editing a PR's title, labels, reviewers or any field other than its body and base; reopening, locking or unlocking a PR; closing, reopening, editing, locking or unlocking an issue. Tell the user what is ready and let them do it." };
     }
     return { allow: false, reason: "tedy gate: publish to GitHub through github-write.mjs after the user approves the draft. Reading with gh (view, diff, list, GET, GraphQL queries) stays open." };
   }

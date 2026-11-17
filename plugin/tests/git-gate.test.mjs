@@ -103,12 +103,30 @@ test("merging or marking a PR ready asks the user, closing a PR passes, editing 
     assert.match(result.reason, why, command);
   }
   for (const command of ["gh pr edit 12 --body x", "gh pr edit 12 --body-file b.md", "gh pr edit 12 -F b.md", "gh pr edit 12 -b x", "gh -R o/r pr edit 12 --body=x", "gh pr edit https://github.com/o/r/pull/12 --body-file=b.md"]) assert.equal(evaluate(command, "/w").allow, true, command);
-  for (const command of ["gh pr edit 12 --base dev", "gh pr edit 12 --body x --base dev", "gh pr edit 12 --title x", "gh pr edit 12", "gh issue edit 3 --body x", "gh issue close 3"]) {
+  for (const command of ["gh pr edit 12 --base dev --title x", "gh pr edit 12 --title x --base dev", "gh pr edit 12 -B dev --add-label bug", "gh pr edit 12 --base", "gh pr edit 12 --base=", "gh pr edit 12 13 --base dev", "gh pr edit 12 --title x", "gh pr edit 12", "gh issue edit 3 --body x", "gh issue close 3"]) {
     const result = evaluate(command, "/w");
     assert.equal(result.allow, false, command);
     assert.notEqual(result.ask, true, command);
     assert.match(result.reason, /belongs to the user/, command);
+    assert.doesNotMatch(result.reason, /merging/, command);
   }
+});
+
+test("retargeting a PR's base asks, naming the PR and the base, and a body flag beside it keeps its work-package check", () => {
+  for (const [command, pr, base] of [
+    ["gh pr edit 12 --base dev", "PR #12", "dev"],
+    ["gh pr edit 12 -B dev", "PR #12", "dev"],
+    ["gh pr edit 12 --base=release/1.2 --body x", "PR #12", "release/1.2"],
+    ["gh pr edit 12 --body-file b.md -B staging", "PR #12", "staging"],
+    ["gh pr edit 19 --repo playgroundvina/tonpass-gift-shop --base dev", "PR playgroundvina/tonpass-gift-shop#19", "dev"],
+    ["gh pr edit --base dev", "the current branch's PR", "dev"],
+  ]) {
+    const result = evaluate(command, "/w");
+    assert.equal(result.allow, false, command);
+    assert.equal(result.ask, true, command);
+    assert.equal(result.reason, `tedy gate: retargeting ${pr} to ${base} belongs to the user. This prompt is the approval: allow it only if you want this PR's base changed now.`, command);
+  }
+  assert.equal(evaluate("gh pr edit 12 --base dev", "/w", { gates: { ...ALL_GATES_ON, ghWrites: false } }).allow, true);
 });
 
 test("gh pr create must open a draft", () => {

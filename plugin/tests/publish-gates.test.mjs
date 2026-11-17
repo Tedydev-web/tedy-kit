@@ -69,6 +69,17 @@ test("a PR body edit in a tracked project must keep OP#<id>, with ghWrites on or
   assert.equal(evaluate('gh pr edit 12 --body "no package"', "/somewhere/else", { projectsDir: dir }).allow, true);
 });
 
+test("a base retarget with a body flag still needs OP#<id> in a tracked project, and asks once the body carries it", () => {
+  const { dir, repo } = projects();
+  const refused = evaluate('gh pr edit 12 --base dev --body "no package"', repo, { projectsDir: dir });
+  assert.equal(refused.allow, false);
+  assert.notEqual(refused.ask, true);
+  assert.match(refused.reason, /OP#<id>/);
+  const asked = evaluate('gh pr edit 12 -B dev --body "OP#21453 updated"', repo, { projectsDir: dir });
+  assert.equal(asked.ask, true);
+  assert.match(asked.reason, /retargeting PR #12 to dev/);
+});
+
 test("attached short body flags and the last of several body flags decide the work-package check", () => {
   const { dir, repo } = projects();
   writeFileSync(join(repo, "ok.md"), "OP#21376\n");
