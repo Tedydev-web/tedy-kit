@@ -9,7 +9,7 @@ import { infraInventory } from "./infra-fixtures-for-tests.mjs";
 const inventory = infraInventory();
 const JENKINS = "https://ci.example.com";
 const REFUSED = "refused";
-const NO_RUNNER = /^(?:echo \$\()?(?:pass|kubectl|curl|wget|java)\b/;
+const NO_RUNNER = /^(?:echo \$\()?(?:pass(?! insert| git push)|kubectl|curl|wget|java)\b/;
 
 const ROWS = {
   aws: [
@@ -263,9 +263,10 @@ test("every refusal outside R0 names the runner form or says it is refused every
       if (!verdict || verdict.allow) continue;
       if (expected === REFUSED) assert.match(verdict.reason, /refused in every form, the runner included/, command);
       else if (expected === "X") assert.match(verdict.reason, /code the gate cannot read/, command);
+      else if (/^pass (?:insert|git push)\b/.test(command)) assert.match(verdict.reason, /infra-run\.mjs input <map>\/<environment> -- pass insert|`git -C <pass store> push` as a plain command/, command);
       else if (NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs has no path for/, command);
       else assert.match(verdict.reason, new RegExp(`infra-run\\.mjs ${expected === "R1" ? "read" : "run"} <map>/<environment> -- `), command);
-      if ((expected === "P" || expected === "D") && !NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs preview <map>\/<environment> -- .*--preview <hash>/, command);
+      if ((expected === "P" || expected === "D") && !NO_RUNNER.test(command) && !/^pass (?:insert|git push)\b/.test(command)) assert.match(verdict.reason, /infra-run\.mjs preview <map>\/<environment> -- .*--preview <hash>/, command);
     }
   }
 });
@@ -279,4 +280,12 @@ test("a secret value flag accepts only a pass: entry or a file the runner made, 
   assert.doesNotMatch(literal.reason, /hunter2-literal-xyz/);
   assert.match(literal.reason, /name the mapped pass entry as --value pass:<entry>/);
   assert.match(evaluate("aws ssm put-parameter --name /shop/db --value file:///dev/stdin", "/", inventory).reason, /child stdin is a socket/);
+});
+
+test("a raw pass insert names the runner input form, and a raw pass git push names the plain git push git-gate asks for", () => {
+  const insert = evaluate("pass insert -m projects/shop-api/.env.dev.pass", "/", inventory);
+  assert.match(insert.reason, /infra-run\.mjs input <map>\/<environment> -- pass insert -m projects\/shop-api\/\.env\.dev\.pass/);
+  assert.match(insert.reason, /fills? (?:it|the file) in (?:their|your) own editor/);
+  const push = evaluate("pass git push", "/", inventory);
+  assert.match(push.reason, /run `git -C <pass store> push` as a plain command of its own; git-gate asks the user for it/);
 });

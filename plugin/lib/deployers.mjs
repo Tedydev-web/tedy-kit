@@ -14,3 +14,4 @@ export const packEnvHooks = (registry = DEPLOYERS) => unique(packs(registry).map
 export const packAwsOperations = (registry = DEPLOYERS) => Object.assign({}, ...packs(registry).map((pack) => pack.awsOperations ?? {}));
 export const packSecretReads = (registry = DEPLOYERS) => new Set(packs(registry).flatMap((pack) => pack.secretReads ?? []));
 export const packSyncs = (registry = DEPLOYERS) => Object.assign({}, ...packs(registry).map((pack) => pack.syncs ?? {}));
+export const packSyncReadbacks = (registry = DEPLOYERS) => Object.assign({}, ...packs(registry).map((pack) => pack.syncReadbacks ?? {}));

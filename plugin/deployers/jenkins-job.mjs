@@ -141,6 +141,10 @@ export const syncs = {
   [SYNC]: (argv, id) => ownsArgv(argv) && cliWords(argv.slice(1)).verb === "update-secret-file" && cliWords(argv.slice(1)).job === id,
 };
 
+export const syncReadbacks = {
+  [SYNC]: "Jenkins never returns a secret file's content",
+};
+
 export function buildMatch(context, finding, kind) {
   const deploy = finding.deployTarget;
   const found = context.targets.find(({ target, value }) => target.kind === kind && target.name === deploy?.target && value === deploy?.env);

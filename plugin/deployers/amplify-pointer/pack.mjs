@@ -5,7 +5,7 @@ import { buildMatch, failed } from "../jenkins-job.mjs";
 import { kind } from "./meta.mjs";
 
 export * from "./meta.mjs";
-export { childEnv, classify, conflict, execute, ownsArgv, programs, syncs, trigger } from "../jenkins-job.mjs";
+export { childEnv, classify, conflict, execute, ownsArgv, programs, syncReadbacks, syncs, trigger } from "../jenkins-job.mjs";
 
 export const awsOperations = {
   "amplify list-jobs": { cls: "R0" },

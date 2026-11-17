@@ -1,14 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
 import { batchSummary, itemCommand, parseArgs, readBatch, shownSummary, SHOWS_REFUSAL } from "../lib/publish-batch.mjs";
+import { readInfra } from "../lib/deploy-inventory.mjs";
+import { profileDir } from "../lib/profile-config.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
 import { pushedSettingsLeak } from "../lib/pushed-claude-settings.mjs";
-import { shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
+import { expandHome, shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import { check as checkQuoted } from "./publish-quote-gate.mjs";
 import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
@@ -355,6 +357,22 @@ function tryGit(dir, args) {
   }
 }
 
+const realDir = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
+export function passStorePush(dir) {
+  const { infra, error } = readInfra(profileDir());
+  if (error) return `tedy gate: infra.json could not be read, so the gate cannot tell whether this push publishes the pass store (${error}). Allow it only if the user asked for this push.`;
+  const root = typeof infra?.pass?.root === "string" ? realDir(expandHome(infra.pass.root)) : null;
+  const top = root && tryGit(dir, ["rev-parse", "--show-toplevel"]);
+  return top && realDir(top) === root ? `tedy gate: this pushes the pass store at ${root}, which publishes its encrypted secrets to the store's remote. Allow it only if the user approved this secret change.` : null;
+}
+
 export function pushRisk(args, dir, exempt = []) {
   const rewriting = args.find((arg) => REWRITING_PUSH.test(arg));
   if (rewriting) return `\`${rewriting}\` can rewrite or delete remote branches`;
@@ -500,6 +518,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (leak) return { allow: false, reason: leak };
       const risk = pushRisk(action.args, action.dir, gates.pushExempt);
       if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
+      const store = passStorePush(action.dir);
+      if (store) askFor(store);
       continue;
     }
     const workPackageCheck = (args, dir, verb) => {

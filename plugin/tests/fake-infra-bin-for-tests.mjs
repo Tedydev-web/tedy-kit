@@ -21,6 +21,7 @@ const ACCOUNTS = { dev_aws: "210987654321", shop_aws: "123456789012" };
 if (bin === "aws") {
   if (has("sts", "get-caller-identity")) out(JSON.stringify({ Account: env.FAKE_ACCOUNT ?? ACCOUNTS[env.AWS_PROFILE] ?? "000000000000" }));
   else if (has("secretsmanager", "get-secret-value")) out(JSON.stringify({ Name: "shop/db", SecretString: "DB_URL=postgres://u:FAKEPASS-123@h/db\nAPI_KEY=fake-api-key-456" }));
+  else if (has("ssm", "get-parameter")) out(JSON.stringify({ Parameter: { Name: value("--name"), Type: "SecureString", Value: env.FAKE_TARGET ?? env.FAKE_SECRET } }));
   else if (has("amplify", "list-jobs")) out(JSON.stringify({ jobSummaries: [{ status: "FAILED", commitId: "1".repeat(40) }, { status: "SUCCEED", commitId: env.FAKE_LIVE }] }));
   else if (has("ssm", "put-parameter")) {
     const source = value("--value");
@@ -56,7 +57,7 @@ if (bin === "aws") {
   if (args.includes("config")) out(`services:\n  api:\n    image: shop/api:${env.FAKE_TAG ?? "latest"}\n`);
   else out(`docker ${args.join(" ")}\n`);
 } else if (bin === "pass") {
-  out(`${env.FAKE_SECRET ?? "DB_PASSWORD=fake-s3cr3t-value\nTOKEN=fake-token-789"}\n`);
+  if (args[0] !== "insert") out(`${env.FAKE_SECRET ?? "DB_PASSWORD=fake-s3cr3t-value\nTOKEN=fake-token-789"}\n`);
 } else if (bin === "ssh") {
   out(`ssh ${value("-p") ?? ""} ${args.join(" ")}\n`);
 }

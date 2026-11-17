@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -256,6 +256,7 @@ test("a Jenkins secret file sync reads the mapped pass entry itself and posts it
     const ran = await ws.runLater(["run", "shop/dev", "--preview", ws.previewOf(preview), ...sync]);
     assert.equal(ran.status, 0, ran.stderr);
     assert.match(ran.stdout, /^updated secret file credential shop-api-env-dev \(\.env\)$/m);
+    assert.match(ran.stdout, /^drift jenkins-credential:shop-api-env-dev: the target was not read back \(Jenkins never returns a secret file.s content\), so its names are unchecked$/m);
     assert.equal(jenkins.store.get("shop-api-env-dev").bytes, SECRET);
     assert.deepEqual(ws.calls().map((call) => [call.bin, call.args]), [["pass", ["show", "projects/shop-api/.env.dev.pass"]]]);
     const seen = [preview.stdout, preview.stderr, ran.stdout, ran.stderr, ws.leftovers().replace(/"stdin":"[^"]*"/g, "")].join("\n");
@@ -348,12 +349,55 @@ test("an SSM sync reads the mapped pass entry itself, hands it to aws only as a 
   const seen = [ran.stdout, ran.stderr, preview.stdout, ws.leftovers()].join("\n");
   for (const form of forms) assert.ok(!seen.includes(form), form);
   assert.match(ran.stdout, /\{"Version":3\}/);
+  assert.match(ran.stdout, /^drift ssm:\/amplify-app\/shop\/prod\/dotenv: none; pass and the target hold the same 2 names \(DB_PASSWORD, TOKEN\)$/m);
+  assert.deepEqual(calls.filter((call) => call.args?.includes("get-parameter")).map((call) => call.args.slice(0, 5)), [["ssm", "get-parameter", "--name", "/amplify-app/shop/prod/dotenv", "--with-decryption"]]);
   assert.match(readFileSync(join(ws.state, "infra-audit.jsonl"), "utf8"), /--value pass:projects\/amplify-app\/shop\/prod\/dotenv\.pass/);
   const failed = ws.run(["run", "shop/prod", "--preview", ws.previewOf(preview), ...put(entry)], { FAKE_PUT_EXIT: "1" });
   assert.equal(failed.status, 1);
   assert.deepEqual(readdirSync(join(ws.state, "infra-secrets")), []);
 });
 
+
+test("secret set writes pass through the runner: the value comes from an input file the runner made and the user filled, reaches pass insert -m on stdin only, and leaves the push to a plain git push", () => {
+  const ws = workspace();
+  const entry = "projects/amplify-app/shop/prod/dotenv.pass";
+  const insert = ["--", "pass", "insert", "-m", entry];
+  const NEW = "DB_PASSWORD=fake-new-pw-111\nTOKEN=fake-token-789\nNEW_KEY=fake-new-222\n";
+  const made = ws.run(["input", "shop/prod", ...insert]);
+  assert.equal(made.status, 0, made.stderr);
+  const file = made.stdout.match(/^input: (\S+)$/m)?.[1];
+  assert.match(file, new RegExp(`^${join(ws.state, "infra-secrets")}/input-[^/]+/value$`));
+  assert.equal((statSync(file).mode & 0o777).toString(8), "600");
+  assert.match(made.stdout, /fill it in your own editor/);
+  assert.match(ws.run(["preview", "shop/prod", ...insert]).stderr, /refused: pass insert needs --input <file>/);
+  assert.match(ws.run(["preview", "shop/prod", "--input", file, ...insert]).stderr, /refused: .* is empty; fill it in your own editor first/);
+  assert.match(ws.run(["preview", "shop/prod", "--input", join(ws.root, "elsewhere"), ...insert]).stderr, /refused: --input takes the file `infra-run\.mjs input` made under/);
+  assert.match(ws.run(["input", "shop/prod", "--", "pass", "insert", "-m", "projects/unmapped/.env"]).stderr, /refused: shop\/prod maps no secret to pass:projects\/unmapped\/\.env/);
+  assert.match(ws.run(["input", "shop/prod", "--", "pass", "insert", entry]).stderr, /refused: use pass insert -m/);
+  writeFileSync(file, NEW);
+  const preview = ws.run(["preview", "shop/prod", "--input", file, ...insert]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /names in the new value: DB_PASSWORD, NEW_KEY, TOKEN\nadded: NEW_KEY\nremoved: none/);
+  const hash = ws.previewOf(preview);
+  assert.match(ws.run(["run", "shop/dev", "--preview", hash, "--input", file, ...insert]).stderr, /refused: shop\/dev maps no secret to pass:/);
+  writeFileSync(file, `${NEW}LATE=fake-late-333\n`);
+  assert.match(ws.run(["run", "shop/prod", "--preview", hash, "--input", file, ...insert]).stderr, /refused: the preview changed since/);
+  writeFileSync(file, NEW);
+  const ran = ws.run(["run", "shop/prod", "--preview", hash, "--input", file, ...insert]);
+  assert.equal(ran.status, 0, ran.stderr);
+  const write = ws.calls().find((call) => call.bin === "pass" && call.args[0] === "insert");
+  assert.deepEqual(write.args, ["insert", "-m", entry]);
+  assert.equal(write.stdin, NEW);
+  assert.equal(write.env.PASSWORD_STORE_DIR, join(ws.root, "store"));
+  assert.ok(!existsSync(dirname(file)));
+  const read = ws.calls().find((call) => call.bin === "aws" && call.args.includes("get-parameter"));
+  assert.deepEqual(read.args.slice(0, 5), ["ssm", "get-parameter", "--name", "/amplify-app/shop/prod/dotenv", "--with-decryption"]);
+  assert.match(ran.stdout, /^drift ssm:\/amplify-app\/shop\/prod\/dotenv: the names differ; only in pass: NEW_KEY; only in the target: none$/m);
+  assert.match(ran.stdout, new RegExp(`^next: git -C ${join(ws.root, "store")} push$`, "m"));
+  const seen = [made.stdout, preview.stdout, preview.stderr, ran.stdout, ran.stderr, ws.leftovers().replace(/"stdin":"[^"]*"/g, "")].join("\n");
+  for (const form of ["fake-new-pw-111", "fake-new-222", "fake-s3cr3t-value", "fake-token-789", Buffer.from(NEW).toString("base64")]) assert.ok(!seen.includes(form), form);
+  assert.match(ws.run(["preview", "shop/prod", "--", "pass", "git", "push"]).stderr, /refused: run `git -C .* push` as a plain command of its own/);
+});
 
 test("the kill switch refuses every verb, from a state file or the environment", () => {
   const ws = workspace();

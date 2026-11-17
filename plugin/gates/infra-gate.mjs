@@ -16,7 +16,7 @@ const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 export const CTX_RUNNER_REASON = "tedy infra gate: this calls infra-run.mjs from a context-mode tool, where the user's permission rules never ask. Run it as a plain Bash command of its own, `node <plugin>/scripts/infra-run.mjs <verb> <map>/<environment> -- …`, so the permission rule asks the user first.";
 
 const NO_RUNNER = {
-  pass: "the runner reads a pass entry itself only for a secret sync the map pairs with it",
+  pass: "the runner reads a pass entry itself only for a secret sync the map pairs with it, and writes one only through pass insert -m",
   kubectl: "the inventory names no kube context to pin it to",
   curl: "the runner cannot authenticate it; a CI server is reached through the command its deployer pack names",
   wget: "the runner cannot authenticate it; a CI server is reached through the command its deployer pack names",
@@ -29,7 +29,10 @@ export function reasonFor(finding) {
   if (finding.cls === "X") return UNREADABLE_REASON;
   const shown = finding.secretInArgv ? `\`${finding.argv[0]} …\` (its secret value is not repeated here)` : `\`${finding.segment.slice(0, 160)}\``;
   if (finding.refused) return `tedy infra gate: ${shown} is refused in every form, the runner included: ${finding.why}. Tell the user what you need and let them run it.`;
-  const blocked = NO_RUNNER[finding.argv[0]];
+  const [program, verb] = finding.argv;
+  if (program === "pass" && verb === "git" && finding.argv.includes("push")) return `tedy infra gate: ${shown} publishes the pass store. Never run it through pass: run \`git -C <pass store> push\` as a plain command of its own; git-gate asks the user for it.`;
+  if (program === "pass" && verb === "insert") return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}). Write a mapped pass entry through the runner: \`node ${RUNNER} input <map>/<environment> -- ${finding.argv.join(" ").slice(0, 160)}\` makes a 0600 file and the user fills it in their own editor, then \`preview <map>/<environment> --input <file> -- …\`, its output quoted to the user, then \`run <map>/<environment> --preview <hash> --input <file> -- …\`. Do not route around this gate.`;
+  const blocked = NO_RUNNER[program];
   if (blocked) return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}; ${targetText(finding)}), and infra-run.mjs has no path for ${finding.argv[0]}: ${blocked}. Tell the user what you need and let them run it; do not route around this gate.`;
   const mode = finding.cls === "R1" ? "read" : "run";
   const argv = finding.argv.join(" ").slice(0, 160);

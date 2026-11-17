@@ -3,17 +3,18 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSy
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { packOwning } from "./deployers.mjs";
+import { packOwning, packSyncReadbacks } from "./deployers.mjs";
 import { awsWords, RUNNER_SECRET_DIR } from "./infra-classify-aws.mjs";
 import { classifyArgv, loadInventory, MEANING } from "./infra-classify.mjs";
 import { childEnv, conflict, resolveEnvironment } from "./infra-run-env.mjs";
 import { pinCheck, preflight, previewHash, readRecord, shownArgv, writeRecord } from "./infra-run-preview.mjs";
+import { dropInput, namesChange, namesDrift, newInputFile, passInsert, readInput } from "./infra-run-secret-set.mjs";
 import { projectSecrets, redactor, SECRET_VALUE_READS, secretFor, withFlag } from "./infra-run-secrets.mjs";
 import { profileDir } from "./profile.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { KILL_FILE, stateDir } from "./state-dir.mjs";
 
-export const USAGE = "usage: infra-run.mjs <read|preview|run> <map>/<environment> [--sha <40-hex>] [--preview <hash>] -- <program> <args…>";
+export const USAGE = "usage: infra-run.mjs <read|preview|run|input> <map>/<environment> [--sha <40-hex>] [--preview <hash>] [--input <file>] -- <program> <args…>";
 const RUNNER = fileURLToPath(new URL("../scripts/infra-run.mjs", import.meta.url));
 const OUTPUT_CAP = 20_000;
 const TIMEOUT_MS = 30 * 60 * 1000;
@@ -21,15 +22,15 @@ const TIMEOUT_MS = 30 * 60 * 1000;
 export function parseArgs(args) {
   const [verb, spec, ...rest] = args;
   const split = rest.indexOf("--");
-  if (!["read", "preview", "run"].includes(verb) || split === -1 || split === rest.length - 1) return { error: USAGE };
+  if (!["read", "preview", "run", "input"].includes(verb) || split === -1 || split === rest.length - 1) return { error: USAGE };
   const flags = {};
   const head = rest.slice(0, split);
   for (let index = 0; index < head.length; index += 2) {
-    if (head[index] !== "--sha" && head[index] !== "--preview") return { error: `unknown option ${head[index]}; ${USAGE}` };
+    if (!["--sha", "--preview", "--input"].includes(head[index])) return { error: `unknown option ${head[index]}; ${USAGE}` };
     flags[head[index].slice(2)] = head[index + 1];
   }
   if (flags.sha !== undefined && !/^[0-9a-f]{40}$/.test(flags.sha)) return { error: "--sha takes a full 40-hex commit SHA" };
-  return { verb, spec, argv: rest.slice(split + 1), sha: flags.sha, preview: flags.preview };
+  return { verb, spec, argv: rest.slice(split + 1), sha: flags.sha, preview: flags.preview, input: flags.input };
 }
 
 function execute(program, args, { env, input }) {
@@ -108,13 +109,44 @@ export async function main(args, { env = process.env, write = (text) => process.
   if (verb === "run" && pinned && !parsed.preview) return refuse(`a ${cls} run needs --preview <hash> from \`node ${RUNNER} preview ${context.spec}${sha ? ` --sha ${sha}` : ""} -- ${shownArgv(argv)}\`, quoted to the user first`);
   const secret = secretFor(context, argv);
   if (secret?.refusal) return refuse(secret.refusal);
+  const insert = passInsert(context, argv);
+  if (insert?.refusal) return refuse(insert.refusal);
+  if (verb === "input") {
+    if (!insert) return refuse("input makes a file only for pass insert -m <entry>");
+    const file = newInputFile(state);
+    write(`input: ${file}\nfill it in your own editor with the new value of pass:${insert.entry}; the agent never reads it. Then quote the preview of: node ${RUNNER} preview ${context.spec} --input ${file} -- ${shownArgv(argv)}\n`);
+    audit({ decision: "input", tier: context.tier, class: cls, entry: insert.entry });
+    return 0;
+  }
+  const given = insert ? (parsed.input ? readInput(state, parsed.input) : { refusal: `pass insert needs --input <file> from \`node ${RUNNER} input ${context.spec} -- ${shownArgv(argv)}\`` }) : null;
+  if (given?.refusal) return refuse(given.refusal);
+  const passEnv = { ...env, PASSWORD_STORE_DIR: context.passRoot };
+  if (insert) vars.PASSWORD_STORE_DIR = context.passRoot;
   const hashOf = (preview) => previewHash({ spec: context.spec, tier: context.tier, cls, argv, sha: sha ?? null, preflight: preview.pinned ?? preview.text, shas: preview.shas });
+
+  const targetValue = async (sync) => {
+    if (!sync.startsWith("ssm:")) return { unreadable: packSyncReadbacks()[sync.slice(0, sync.indexOf(":"))] ?? "the runner has no reader for it" };
+    const read = await execute("aws", ["ssm", "get-parameter", "--name", sync.slice("ssm:".length), "--with-decryption", "--output", "json"], { env: childEnv(env, context, ["aws"]) });
+    if (read.status !== 0) return { unreadable: `aws ssm get-parameter failed (exit ${read.status})` };
+    try {
+      return String(JSON.parse(read.stdout).Parameter?.Value ?? "");
+    } catch {
+      return { unreadable: "aws ssm get-parameter printed no JSON" };
+    }
+  };
 
   const work = async () => {
     const mismatch = await identity(context, argv, vars);
     if (mismatch) return refuse(mismatch);
-    const preview = verb === "preview" || (verb === "run" && pinned) ? await preflight({ execute, argv, env: vars, envFor: (program) => childEnv(env, context, [program]), state, context, finding: found }) : null;
+    let preview = verb === "preview" || (verb === "run" && pinned) ? await preflight({ execute, argv, env: vars, envFor: (program) => childEnv(env, context, [program]), state, context, finding: found }) : null;
     if (preview?.failure) return refuse(`preview failed: ${preview.failure}`);
+    if (insert && preview) {
+      const current = await execute("pass", ["show", insert.entry], { env: passEnv });
+      const before = current.status === 0 ? current.stdout : "";
+      scrub = redactor([given.text, before].filter(Boolean), kept);
+      const text = namesChange(before, given.text);
+      preview = { ...preview, text, pinned: `${text}\n${given.digest}` };
+    }
     for (const value of Object.values(preview?.shas ?? {})) if (value) kept.add(value);
     if (verb === "preview") {
       if (preview.plan) rmSync(preview.plan, { force: true });
@@ -141,10 +173,13 @@ export async function main(args, { env = process.env, write = (text) => process.
       }
     }
     let input;
+    let passValue;
+    if (insert) input = given.text;
     if (secret) {
-      const read = await execute("pass", ["show", secret.entry], { env: { ...env, PASSWORD_STORE_DIR: context.passRoot } });
+      const read = await execute("pass", ["show", secret.entry], { env: passEnv });
       if (read.status !== 0) return refuse(`could not read pass entry ${secret.entry} (exit ${read.status})`);
       input = read.stdout.replace(/\r?\n$/, "");
+      passValue = input;
       scrub = redactor([input], kept);
     }
     if (!audit({ decision: "start", tier: context.tier, class: cls, preview: parsed.preview, sha, ...(secret && { secret: secret.entry }) })) return refuse("the audit line could not be written");
@@ -171,6 +206,9 @@ export async function main(args, { env = process.env, write = (text) => process.
     const text = scrub(cls === "R1" ? capped(body) : body);
     write(cls === "R1" ? framed(context.spec, context.tier, text) : text);
     if (result.stderr) warn(scrub(result.stderr));
+    const synced = insert?.secret.sync ?? secret?.sync;
+    if (result.status === 0 && insert) dropInput(given.file);
+    if (result.status === 0 && synced) write(`${namesDrift(synced, insert ? given.text : passValue, await targetValue(synced))}\n${insert ? `next: git -C ${context.passRoot} push\n` : ""}`);
     audit({ decision: "ran", tier: context.tier, class: cls, preview: parsed.preview, sha, exit: result.status });
     return result.status;
   };
