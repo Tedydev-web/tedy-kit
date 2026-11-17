@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_CONFIG, initProfile, loadConfig, overrides, profileDir, resolveShared } from "../lib/profile.mjs";
-import { KIT_PUBLISH_ASK_RULES } from "../lib/publish-approval-settings.mjs";
+import { KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES } from "../lib/publish-approval-settings.mjs";
 import { stateDir } from "../lib/state-dir.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -17,7 +17,7 @@ const settingsWith = (ask) => {
   writeFileSync(file, JSON.stringify({ permissions: { ask } }));
   return file;
 };
-const FULL_SETTINGS = settingsWith(KIT_PUBLISH_ASK_RULES);
+const FULL_SETTINGS = settingsWith([...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES]);
 const doctorEnv = (extra) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.302", TEDY_CLAUDE_SETTINGS: FULL_SETTINGS, ...extra });
 const runDoctor = (extra) => spawnSync("node", [SCRIPT, "doctor"], { encoding: "utf8", env: doctorEnv(extra) });
 

@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CLAUDE_SETTINGS, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
+import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir, xdgDir } from "./state-dir.mjs";
@@ -167,6 +167,18 @@ function publishAskRules(file) {
   return present === KIT_PUBLISH_ASK_RULES.length ? [true, count] : [false, `${count}, so a kit publish may not prompt; run profile.mjs publish-approval ask`];
 }
 
+function infraAskRules(file) {
+  let ask;
+  try {
+    ({ ask } = readSettings(file));
+  } catch (error) {
+    return [false, `${error.message}; run profile.mjs publish-approval ask`];
+  }
+  const missing = KIT_INFRA_ASK_RULES.filter((rule) => !ask.includes(rule));
+  const count = `${KIT_INFRA_ASK_RULES.length - missing.length}/${KIT_INFRA_ASK_RULES.length} in ${file}`;
+  return missing.length ? [false, `${count}, missing ${missing.join(", ")}, so an infra-run.mjs run or read may not prompt (the infra gate still asks); run profile.mjs publish-approval ask`] : [true, count];
+}
+
 function settingsGuard(file) {
   const hooksFile = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
   let entry;
@@ -246,6 +258,7 @@ function doctor(dir, env = process.env) {
   check("claude-md-imports", claudeMdImports(env));
   check("claude-version", claudeVersion(env));
   check("publish-ask-rules", publishAskRules(CLAUDE_SETTINGS));
+  check("runner-ask-rules", infraAskRules(CLAUDE_SETTINGS));
   check("settings-guard", settingsGuard(CLAUDE_SETTINGS));
   check("release-worktree", releaseWorktree(resolve(dir), env));
   if (existsSync(join(dir, "rules.md"))) {
@@ -298,7 +311,8 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   const retired = retiredDenyRules().filter((rule) => current.deny.includes(rule)).length;
   if (!restore) {
     const present = KIT_PUBLISH_ASK_RULES.filter((rule) => current.ask.includes(rule)).length;
-    process.stdout.write(`publish approval: one prompt per publish, from the kit publish ask rules\nkit publish ask rules in ${settingsFile}: ${present}/${KIT_PUBLISH_ASK_RULES.length}\nretired deny rules in ${settingsFile}: ${retired}\n`);
+    const infra = KIT_INFRA_ASK_RULES.filter((rule) => current.ask.includes(rule)).length;
+    process.stdout.write(`publish approval: one prompt per publish, from the kit publish ask rules\nkit publish ask rules in ${settingsFile}: ${present}/${KIT_PUBLISH_ASK_RULES.length}\nretired deny rules in ${settingsFile}: ${retired}\nkit infra ask rules in ${settingsFile}: ${infra}/${KIT_INFRA_ASK_RULES.length}\n`);
     return 0;
   }
   if (!existsSync(file)) throw new Error(`${file} is missing; run profile.mjs init first`);
@@ -306,10 +320,12 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   const raw = JSON.parse(readFileSync(file, "utf8"));
   const next = plannedPermissions(current);
   const lines = [];
-  if (unchanged(current, next)) lines.push(`${settingsFile}: every kit publish ask rule is present and no retired deny rule is left, not written`);
+  const missing = (rules) => rules.filter((rule) => !current.ask.includes(rule)).length;
+  if (unchanged(current, next)) lines.push(`${settingsFile}: every kit publish and infra ask rule is present and no retired deny rule is left, not written`);
   else {
-    const { backup, removed, added } = writePermissions(settingsFile, current, next);
-    lines.push(`${settingsFile}: restored ${added} kit publish ask rules, removed ${removed} retired rules; backup ${backup}`);
+    const [publish, infra] = [missing(KIT_PUBLISH_ASK_RULES), missing(KIT_INFRA_ASK_RULES)];
+    const { backup, removed } = writePermissions(settingsFile, current, next);
+    lines.push(`${settingsFile}: restored ${publish} kit publish ask rules, removed ${removed} retired rules, restored ${infra} kit infra ask rules; backup ${backup}`);
   }
   if (raw.gates && "publishApproval" in raw.gates) {
     const { publishApproval: dropped, ...gates } = raw.gates;

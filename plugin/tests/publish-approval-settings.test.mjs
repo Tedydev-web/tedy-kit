@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { KIT_PUBLISH_ASK_RULES, retiredDenyRules } from "../lib/publish-approval-settings.mjs";
+import { KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, retiredDenyRules } from "../lib/publish-approval-settings.mjs";
 import { loadConfig } from "../lib/profile.mjs";
 import { evaluate as guard } from "../gates/profile-guard-gate.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -36,7 +36,7 @@ test("ask restores the kit's 23 publish ask rules after a 600 backup, keeps ever
   const run = toggle(place, "ask");
   assert.equal(run.status, 0, run.stderr);
   const after = read(place.settings);
-  assert.deepEqual(after.permissions.ask, [...OTHER, ...KIT_PUBLISH_ASK_RULES]);
+  assert.deepEqual(after.permissions.ask, [...OTHER, ...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES]);
   assert.deepEqual(after.permissions.deny, [SSH_DENY]);
   assert.deepEqual({ ...after, permissions: { ...after.permissions, ask: null } }, { ...place.data, permissions: { ...place.data.permissions, ask: null } });
   assert.equal(statSync(place.settings).mode & 0o777, 0o600);
@@ -71,7 +71,7 @@ test("ask removes only the retired deny rule on the approval tickets, keeps the 
   assert.deepEqual(read(place.settings).permissions.deny, [SSH_DENY, ...kept]);
   assert.equal(backups(place).length, 1);
   const again = toggle(place, "ask");
-  assert.match(again.stdout, /every kit publish ask rule is present and no retired deny rule is left, not written/);
+  assert.match(again.stdout, /every kit publish and infra ask rule is present and no retired deny rule is left, not written/);
   assert.equal(backups(place).length, 1);
   assert.match(toggle(place).stdout, /kit publish ask rules in .*: 23\/23\nretired deny rules in .*: 0/);
   const only = places({ deny: [RETIRED[0]] });

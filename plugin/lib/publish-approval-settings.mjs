@@ -36,6 +36,8 @@ const TABLES = publishTables();
 export const KIT_PUBLISH_WRITE_VERBS = TABLES.write;
 export const KIT_PUBLISH_APPLY_VERBS = TABLES.apply;
 export const KIT_PUBLISH_ASK_RULES = TABLES.ask;
+export const KIT_INFRA_ASK_RULES = Object.freeze(["Bash(*infra-run.mjs* run *)", "Bash(*infra-run.mjs* read *)"]);
+const KIT_ASK_RULES = [...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES];
 
 export const retiredDenyRules = (state = STATE_DIR) => [`Edit(/${resolve(state, "approvals")}/**)`];
 
@@ -59,7 +61,7 @@ export function readSettings(file) {
 export function plannedPermissions({ ask, deny }) {
   const retired = retiredDenyRules();
   const kept = ask.filter((rule) => !RETIRED_ASK_RULES.includes(rule));
-  return { ask: [...kept, ...KIT_PUBLISH_ASK_RULES.filter((rule) => !kept.includes(rule))], deny: deny.filter((rule) => !retired.includes(rule)) };
+  return { ask: [...kept, ...KIT_ASK_RULES.filter((rule) => !kept.includes(rule))], deny: deny.filter((rule) => !retired.includes(rule)) };
 }
 
 const sameRules = (a, b) => a.length === b.length && a.every((rule, index) => rule === b[index]);
