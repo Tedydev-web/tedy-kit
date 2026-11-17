@@ -13,11 +13,14 @@ const SHARED_TEXT = [
   ...markdownIn("agents/"),
   ...readdirSync(new URL("trackers/", PLUGIN)).map((pack) => `trackers/${pack}/reference.md`).filter((path) => existsSync(new URL(path, PLUGIN))),
 ];
-const SHARED_CODE = ["lib/", "scripts/", "gates/", "trackers/", "agents/", "hooks/"].flatMap((dir) =>
+const filesIn = (dir) =>
   readdirSync(new URL(dir, PLUGIN), { recursive: true })
     .map((name) => `${dir}${name}`)
-    .filter((path) => statSync(new URL(path, PLUGIN)).isFile()),
-);
+    .filter((path) => statSync(new URL(path, PLUGIN)).isFile());
+const SHARED_CODE = [
+  ...["lib/", "scripts/", "gates/", "trackers/", "agents/", "hooks/"].flatMap(filesIn),
+  ...["skills/", "shared/"].flatMap(filesIn).filter((path) => !path.endsWith(".md")),
+];
 const PUBLIC_IPV4 = /(?<![\d.])(?!127\.|0\.0\.0\.0(?![\d.])|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/;
 const ONE_PROJECT_TERMS = [
   /family-<slug>/,
@@ -47,9 +50,9 @@ test("shared skills, references, agents and tracker references name no one proje
   }
 });
 
-test("shared code, gates, tracker packs, agents and hooks name no client project, person, host or project-only rule; a pack names only its own tracker product", () => {
+test("shared code, gates, tracker packs, agents, hooks and the files of skills and shared that are not markdown name no client project, person, host or project-only rule; a pack names only its own tracker product", () => {
   assert.ok(SHARED_CODE.length > 80, String(SHARED_CODE.length));
-  assert.ok(SHARED_CODE.includes("lib/draft-lint.mjs") && SHARED_CODE.includes("trackers/openproject/adapter.mjs"), SHARED_CODE.slice(0, 5).join(", "));
+  assert.ok(SHARED_CODE.includes("lib/draft-lint.mjs") && SHARED_CODE.includes("trackers/openproject/adapter.mjs") && SHARED_CODE.includes("shared/project-map.schema.json"), SHARED_CODE.slice(0, 5).join(", "));
   for (const path of SHARED_CODE) {
     const text = read(path);
     for (const term of ONE_PROJECT_TERMS) assert.doesNotMatch(text, term, `${path} names a client project, person, host or project-only rule (${term}); read it from the project map instead`);
