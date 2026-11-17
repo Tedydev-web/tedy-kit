@@ -85,7 +85,7 @@ function mapRegExp(key, source) {
 export function trackerRules(map) {
   const tracker = map?.tracker || {};
   const { split, subject_tag: subjectTag, task_word_ceiling: ceiling = WORD_CEILING.task } = tracker;
-  if (split && !(split.ui && split.wire)) throw new Error("tracker.split needs both ui and wire, as regular expressions");
+  if (split && !(split.ui && split.wire)) throw new Error("tracker.split needs both split.ui and split.wire, as regular expressions");
   if (!Number.isInteger(ceiling) || ceiling < 1) throw new Error(`tracker.task_word_ceiling must be a whole number from 1, got ${JSON.stringify(ceiling)}`);
   return {
     language: trackerLanguage(map),

@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 
 const PLUGIN = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, PLUGIN), "utf8");
@@ -13,7 +13,31 @@ const SHARED_TEXT = [
   ...markdownIn("agents/"),
   ...readdirSync(new URL("trackers/", PLUGIN)).map((pack) => `trackers/${pack}/reference.md`).filter((path) => existsSync(new URL(path, PLUGIN))),
 ];
-const ONE_PROJECT_TERMS = [/family-<slug>/, /sibling apps/i, /senior frontend/i, /halved/i, /Ready for QA/i, /8 hours a day/i, /UI and wir(?:e|ing)/i, /split UI and wire/i, /\btonpass\b/i];
+const SHARED_CODE = ["lib/", "scripts/", "gates/", "trackers/", "agents/", "hooks/"].flatMap((dir) =>
+  readdirSync(new URL(dir, PLUGIN), { recursive: true })
+    .map((name) => `${dir}${name}`)
+    .filter((path) => statSync(new URL(path, PLUGIN)).isFile()),
+);
+const PUBLIC_IPV4 = /(?<![\d.])(?!127\.|0\.0\.0\.0(?![\d.])|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/;
+const ONE_PROJECT_TERMS = [
+  /family-<slug>/,
+  /sibling apps/i,
+  /senior frontend/i,
+  /halved/i,
+  /Ready for QA/i,
+  /8 hours a day/i,
+  /UI and wir(?:e|ing)/i,
+  /split UI and wire/i,
+  /\btonpass\b/i,
+  /family-wallet/i,
+  /playgroundvina/i,
+  /\bluong\b/i,
+  /\btontv\b/i,
+  /\btoncorp\b/i,
+  /\bmarbl\b/i,
+  /\b(?:1|one)dollar\b/i,
+  PUBLIC_IPV4,
+];
 
 test("shared skills, references, agents and tracker references name no one project's process; a project's rules live in its map", () => {
   assert.ok(SHARED_TEXT.length > 20, String(SHARED_TEXT.length));
@@ -21,6 +45,20 @@ test("shared skills, references, agents and tracker references name no one proje
     const text = read(path);
     for (const term of ONE_PROJECT_TERMS) assert.doesNotMatch(text, term, `${path} names a project-only rule (${term}); move it into that project map's tracker.rules or truth_overrides and point the skill at the map`);
   }
+});
+
+test("shared code, gates, tracker packs, agents and hooks name no client project, person, host or project-only rule; a pack names only its own tracker product", () => {
+  assert.ok(SHARED_CODE.length > 80, String(SHARED_CODE.length));
+  assert.ok(SHARED_CODE.includes("lib/draft-lint.mjs") && SHARED_CODE.includes("trackers/openproject/adapter.mjs"), SHARED_CODE.slice(0, 5).join(", "));
+  for (const path of SHARED_CODE) {
+    const text = read(path);
+    for (const term of ONE_PROJECT_TERMS) assert.doesNotMatch(text, term, `${path} names a client project, person, host or project-only rule (${term}); read it from the project map instead`);
+  }
+});
+
+test("the public-host pattern flags a routable IPv4 address and lets loopback, the unspecified address and the documentation ranges through", () => {
+  for (const host of ["42.112.0.9", "10.0.0.4", "100.64.1.2", "8.8.8.8"]) assert.match(`ssh ${host}`, PUBLIC_IPV4, host);
+  for (const host of ["127.0.0.1", "0.0.0.0", "192.0.2.10", "198.51.100.7", "203.0.113.5", "v2.1.325"]) assert.doesNotMatch(`ssh ${host}`, PUBLIC_IPV4, host);
 });
 
 test("dev and pm follow the map's tracker.rules and truth_overrides, and the tracker reference defers estimates and status limits to them", () => {

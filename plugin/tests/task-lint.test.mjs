@@ -126,7 +126,7 @@ test("the subject tag pattern and the task word ceiling come from the map, with 
 test("a tracker rule that is not a valid regular expression or ceiling names its key", () => {
   assert.throws(() => trackerRules({ tracker: { subject_tag: "([" } }), /tracker\.subject_tag "\(\[" is not a valid regular expression/);
   assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]", wire: "(" } } }), /tracker\.split\.wire "\(" is not a valid regular expression/);
-  assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]" } } }), /tracker\.split needs both ui and wire/);
+  assert.throws(() => trackerRules({ tracker: { split: { ui: "^\\[FE\\]" } } }), /tracker\.split needs both split\.ui and split\.wire, as regular expressions/);
   assert.throws(() => trackerRules({ tracker: { task_word_ceiling: 0 } }), /tracker\.task_word_ceiling must be a whole number from 1/);
 });
 

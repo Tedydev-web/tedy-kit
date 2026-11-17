@@ -12,16 +12,16 @@ test("the review payload posts inline comments only, as COMMENT, pinned to the c
 });
 
 const PRD = "\tUC_SW_08: Hand Over Ownership\r\n\tOrdinary Sequence\r\n3. System — Confirm sheet; button Ask the group.\r\n";
-const sources = { prd: { "09": PRD }, diff: '+  <Button>Ask the family</Button>\n+  title="Hint"', inRepo: (text) => text === "propose" };
+const sources = { prd: { "09": PRD }, diff: '+  <Button>Ask the team</Button>\n+  title="Hint"', inRepo: (text) => text === "propose" };
 
 test("a verbatim PRD quote, a known use case and copy found in the diff pass", () => {
-  const result = verifyComment(c("a.ts", 1, 'Nút đang là "Ask the family" ạ.\n\nPRD EPIC 09 · UC_SW_08 step 3:\n> button Ask the group.'), sources);
+  const result = verifyComment(c("a.ts", 1, 'Nút đang là "Ask the team" ạ.\n\nPRD EPIC 09 · UC_SW_08 step 3:\n> button Ask the group.'), sources);
   assert.deepEqual(result, { refusals: [], unverified: [] });
 });
 
 test("a paraphrased quote, an unknown use case or a missing PRD tab is refused", () => {
   const body = (header, quote) => `Nút sai ạ.\n\n${header}\n> ${quote}`;
-  assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 09 · UC_SW_08 step 3:", "button Ask the family.")), sources).refusals[0], /not verbatim/);
+  assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 09 · UC_SW_08 step 3:", "button Ask the team.")), sources).refusals[0], /not verbatim/);
   assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 09 · UC_SW_99 step 3:", "button Ask the group.")), sources).refusals[0], /UC_SW_99/);
   assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 07 · UC_LG_01 step 1:", "x")), sources).refusals[0], /EPIC 07/);
 });
@@ -35,7 +35,7 @@ test("the PRD header's id is checked against the use cases the map's prd.heading
 });
 
 test("quoted copy must come from the diff, the repository or the PRD unless the sentence links its Figma frame", () => {
-  const frame = "https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Family-Wallet-UI?node-id=3846-8503&m=dev";
+  const frame = "https://www.figma.com/design/FakeFigmaKeyyyyyyyyyyy/Sample-App-UI?node-id=3846-8503&m=dev";
   assert.deepEqual(verifyComment(c("a.ts", 1, 'Câu lỗi lại ghi "propose" ạ.'), sources).refusals, []);
   assert.match(verifyComment(c("a.ts", 1, 'Nút đang là "Ask the crew" ạ.'), sources).refusals[0], /Ask the crew/);
   assert.deepEqual(verifyComment(c("a.ts", 1, `Ô tên chưa có counter, [Figma](${frame}) có "10/30" ạ.`), sources), { refusals: [], unverified: ['"10/30" (Figma 3846:8503)'] });

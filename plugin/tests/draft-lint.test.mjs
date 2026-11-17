@@ -108,7 +108,7 @@ test("the first clean lint freezes the original once, so a later edit by the use
 
 test("chat comments: Figma opens with a handle, Doc tags nobody, both stay short and plain", async () => {
   const { lintChatComment } = await import("../lib/draft-lint.mjs");
-  assert.deepEqual(lintChatComment('@designer.lan Hint đổi "The family votes on it." thành "The group votes on it." nha', "figma", "vi"), []);
+  assert.deepEqual(lintChatComment('@designer.lan Hint đổi "The team votes on it." thành "The group votes on it." nha', "figma", "vi"), []);
   assert.deepEqual(lintChatComment("Thêm 1 ý ở UC_LG_01 BR8: e đang hiểu là gồm cả 2, a xác nhận giúp e nha", "doc", "vi"), []);
   assert.ok(lintChatComment("Hint đổi thành group nha", "figma", "vi").some((problem) => /@handle/.test(problem)));
   assert.ok(lintChatComment("@pm_minh chốt giúp e nha", "doc", "vi").some((problem) => /tags nobody/.test(problem)));

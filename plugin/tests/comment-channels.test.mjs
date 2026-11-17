@@ -52,7 +52,7 @@ test("findQuoteRange maps a quote across text runs to UTF-16 document indexes in
   };
   assert.deepEqual(findQuoteRange(document, "t.p59op2unmr", "button Ask the group."), { startIndex: 9, endIndex: 30, tabId: "t.p59op2unmr" });
   assert.deepEqual(findQuoteRange(document, "t.p59op2unmr", "Tiếp"), { startIndex: 31, endIndex: 35, tabId: "t.p59op2unmr" });
-  assert.throws(() => findQuoteRange(document, "t.p59op2unmr", "Ask the family"), /not found/);
+  assert.throws(() => findQuoteRange(document, "t.p59op2unmr", "Ask the team"), /not found/);
   assert.throws(() => findQuoteRange(document, "t.p59op2unmr", "t"), /appears \d+ times/);
 });
 

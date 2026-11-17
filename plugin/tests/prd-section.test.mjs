@@ -134,7 +134,7 @@ test("a quote extracted by find is found again in the full tab after whitespace 
     assert.ok(quoteInText(hit.text, TAB), query);
   }
   assert.ok(quoteInText("button  Ask the\ngroup.", TAB));
-  assert.equal(quoteInText("button Ask the family.", TAB), false);
+  assert.equal(quoteInText("button Ask the team.", TAB), false);
   assert.equal(quoteInText("the recipient's seal counts", TAB), false);
 });
 
