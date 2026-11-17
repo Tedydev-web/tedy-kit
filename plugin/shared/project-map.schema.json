@@ -299,6 +299,16 @@
               "type": "number",
               "default": 220
             },
+            "story_word_ceiling": {
+              "description": "most words in a user story description; task-lint blocks above it",
+              "type": "number",
+              "default": 180
+            },
+            "epic_word_ceiling": {
+              "description": "most words in an epic description; task-lint blocks above it",
+              "type": "number",
+              "default": 300
+            },
             "flow": {
               "description": "status flow keyed by work item type",
               "type": "object",

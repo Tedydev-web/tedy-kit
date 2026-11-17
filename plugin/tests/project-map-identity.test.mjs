@@ -95,6 +95,9 @@ test("explain lists the tracker's split, subject tag and task word ceiling keys,
   assert.ok(line("tracker.split.wire").endsWith(` = ${JSON.stringify(map.tracker.split.wire)}`), line("tracker.split.wire"));
   assert.ok(line("tracker.subject_tag").endsWith(" = (unset, ^\\[[^\\]]{1,12}\\]\\s)"), line("tracker.subject_tag"));
   assert.ok(line("tracker.task_word_ceiling").endsWith(" = 220"), line("tracker.task_word_ceiling"));
+  assert.ok(line("tracker.story_word_ceiling").endsWith(" = (unset, 180)"), line("tracker.story_word_ceiling"));
+  assert.ok(line("tracker.epic_word_ceiling").endsWith(" = (unset, 300)"), line("tracker.epic_word_ceiling"));
+  assert.deepEqual(validateMap({ name: "a", paths: ["/w"], repos: [], language: { pr_review: "en" }, tracker: { story_word_ceiling: "180", epic_word_ceiling: 300 } }).map((finding) => `${finding.status} ${finding.path}`), ["fail tracker.story_word_ceiling"]);
   const bare = { name: "a", paths: ["/w"], repos: [], language: { pr_review: "en" } };
   assert.deepEqual(validateMap({ ...bare, tracker: map.tracker }), []);
   assert.deepEqual(validateMap({ ...bare, tracker: { split: { ui: 1, wire: "x" }, subject_tag: [], task_word_ceiling: "220" } }).map((finding) => `${finding.status} ${finding.path}`), ["fail tracker.split.ui", "fail tracker.subject_tag", "fail tracker.task_word_ceiling"]);

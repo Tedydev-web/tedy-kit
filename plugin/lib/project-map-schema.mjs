@@ -87,6 +87,8 @@ export const MAP_SCHEMA = object({
       ),
       subject_tag: string("regex a task or bug subject must match; task-lint warns otherwise", { fallback: "^\\[[^\\]]{1,12}\\]\\s" }),
       task_word_ceiling: { type: "number", meaning: "most words in a task description; task-lint blocks above it", fallback: 220 },
+      story_word_ceiling: { type: "number", meaning: "most words in a user story description; task-lint blocks above it", fallback: 180 },
+      epic_word_ceiling: { type: "number", meaning: "most words in an epic description; task-lint blocks above it", fallback: 300 },
       flow: mapOf(FLOW_STEP, "status flow keyed by work item type"),
       not_started: list(string("status"), "statuses a person sets before work starts"),
       on_hold: list(string("status"), "statuses that pause work; a work item moved into one loses its start and due dates"),

@@ -84,18 +84,24 @@ function mapRegExp(key, source) {
 
 export function trackerRules(map) {
   const tracker = map?.tracker || {};
-  const { split, subject_tag: subjectTag, task_word_ceiling: ceiling = WORD_CEILING.task } = tracker;
+  const { split, subject_tag: subjectTag } = tracker;
   if (split && !(split.ui && split.wire)) throw new Error("tracker.split needs both split.ui and split.wire, as regular expressions");
-  if (!Number.isInteger(ceiling) || ceiling < 1) throw new Error(`tracker.task_word_ceiling must be a whole number from 1, got ${JSON.stringify(ceiling)}`);
+  const ceiling = (key, fallback) => {
+    const value = tracker[key] === undefined ? fallback : tracker[key];
+    if (!Number.isInteger(value) || value < 1) throw new Error(`tracker.${key} must be a whole number from 1, got ${JSON.stringify(value)}`);
+    return value;
+  };
   return {
     language: trackerLanguage(map),
     subjectTag: subjectTag === undefined ? COMPONENT_TAG : mapRegExp("subject_tag", subjectTag),
-    taskWordCeiling: ceiling,
+    taskWordCeiling: ceiling("task_word_ceiling", WORD_CEILING.task),
+    storyWordCeiling: ceiling("story_word_ceiling", WORD_CEILING["user story"]),
+    epicWordCeiling: ceiling("epic_word_ceiling", WORD_CEILING.epic),
     split: split ? { ui: mapRegExp("split.ui", split.ui), wire: mapRegExp("split.wire", split.wire) } : null,
   };
 }
 
-export function lintWorkPackage({ type, subject = "", description = "", estimate }, { language = "en", subjectTag = COMPONENT_TAG, taskWordCeiling = WORD_CEILING.task } = {}) {
+export function lintWorkPackage({ type, subject = "", description = "", estimate }, { language = "en", subjectTag = COMPONENT_TAG, taskWordCeiling = WORD_CEILING.task, storyWordCeiling = WORD_CEILING["user story"], epicWordCeiling = WORD_CEILING.epic } = {}) {
   const kind = String(type ?? "").trim().toLowerCase();
   if (!REQUIRED[kind]) return [];
   const findings = [];
@@ -115,7 +121,7 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
       const vietnamese = language === "en" ? vietnameseProse(description) : [];
       if (vietnamese.length) block("desc-language", `Vietnamese prose in the description (${vietnamese.slice(0, 3).join(" ")}); the map's language.tracker is en, so tracker content is English, names and quoted Figma titles excepted`);
       const words = countWords(description);
-      const ceiling = kind === "task" ? taskWordCeiling : WORD_CEILING[kind];
+      const ceiling = { task: taskWordCeiling, "user story": storyWordCeiling, epic: epicWordCeiling }[kind];
       if (words > ceiling) block("desc-over", `${words} words > ${ceiling}; condense to PM altitude`);
       if (description.includes("```")) block("desc-codedump", "code fence in the description");
       if ((readable(description).match(PATHY) ?? []).length >= 3) block("desc-codedump", "3 or more file paths in the description");
