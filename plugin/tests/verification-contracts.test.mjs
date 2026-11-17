@@ -47,3 +47,19 @@ test("a re-review from round two covers only the diff since the last posted head
   assert.doesNotMatch(followUp, /New findings on the new head are a new review: run the main procedure again with the new head SHA\./);
   assert.match(read("agents/reviewer.md"), /a re-review: the last posted head as the base SHA; review only that range/);
 });
+
+test("calibration items fire on a diff trigger: the format, the read-only match every lens runs, the stamp the skill runs and the stale proposal the user decides", () => {
+  const checks = read("skills/review-pr/references/stack-checks.md");
+  const section = checks.slice(checks.indexOf("## Calibration"), checks.indexOf("## Lens threshold"));
+  for (const phrase of ["### <title>", "- Trigger:", "- Check:", "- Source:", "- Last matched:", "path glob in backticks", "added-line pattern between slashes", "free-form", "review-calibration.mjs match --base <base sha> --head <head sha>", "review-calibration.mjs stamp --base <base sha> --head <head sha>", "review-calibration.mjs stale", "90 days", "the user decides", "never deleted"]) assert.ok(section.includes(phrase), phrase);
+  const reviewer = read("agents/reviewer.md");
+  assert.match(reviewer, /review-calibration\.mjs match --base <base> --head <head>/);
+  assert.doesNotMatch(reviewer, /When `review-calibration\.md` sits in the folder named after the printed map file/);
+  assert.match(read("skills/review-pr/SKILL.md"), /^1\. \*\*Context\.\*\* .*Calibration: `references\/stack-checks\.md`\./m);
+});
+
+test("follow-up records each teammate reply with its class through lens-yield, which reads GitHub only", () => {
+  const followUp = read("skills/review-pr/references/follow-up.md");
+  assert.match(followUp, /node <plugin>\/scripts\/lens-yield\.mjs replies <n> --repo <owner\/repo> --classes <comment databaseId>=<fixed\|not-fixed\|fixed-differently\|argued>/);
+  assert.match(read("../README.md"), /lens-yield\.mjs report/);
+});

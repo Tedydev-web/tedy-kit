@@ -35,6 +35,8 @@ test("reads of the repository, its history, the PR and the kit's read scripts pa
     "gh api -X GET repos/o/r/pulls/712/comments",
     `node ${SCRIPTS}prd-section.mjs find 'UC-3'`,
     `node ${SCRIPTS}project-map.mjs resolve`,
+    `node ${SCRIPTS}review-calibration.mjs match --base 1234567 --head 89abcde`,
+    `node ${SCRIPTS}review-calibration.mjs stale`,
     `node ${SCRIPTS}figma-read.mjs text 3846:8503`,
   ]) assert.equal(decision(command), "allow", command);
 });
@@ -61,6 +63,8 @@ test("writes, publishes, code execution and hidden commands are refused", () => 
     "node -e 1",
     "node /tmp/evil.mjs",
     `node ${SCRIPTS}project-map.mjs discover`,
+    `node ${SCRIPTS}review-calibration.mjs stamp --base 1234567 --head 89abcde`,
+    `node ${SCRIPTS}lens-yield.mjs replies 7 --repo o/r`,
     `node ${SCRIPTS}github-write.mjs post r.md`,
     "bash -c 'ls'",
     "python3 x.py",

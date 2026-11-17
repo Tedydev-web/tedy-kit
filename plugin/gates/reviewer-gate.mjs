@@ -5,7 +5,7 @@ import { splitParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
-const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "diff", "versions"] };
+const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "diff", "versions"], "review-calibration.mjs": ["match", "stale"] };
 const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed"]);
 const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };
@@ -81,7 +81,7 @@ function nodeVerdict(segment, args, cwd) {
   if (!script || script.startsWith("-")) return refuse(segment, "node runs code");
   const path = resolve(cwd, script);
   const name = path.startsWith(SCRIPTS) ? path.slice(SCRIPTS.length) : null;
-  if (!name || !READ_SCRIPTS[name]?.includes(sub)) return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text) may run");
+  if (!name || !READ_SCRIPTS[name]?.includes(sub)) return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text, review-calibration match) may run");
   return { decision: "allow" };
 }
 

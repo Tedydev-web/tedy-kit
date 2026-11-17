@@ -21,7 +21,7 @@ You review one lens of a change and report findings to the skill that spawned yo
 
 Read `<plugin>/shared/source-access.md` before touching any source.
 
-Run `node <plugin>/scripts/project-map.mjs resolve` in the repository. When `review-calibration.md` sits in the folder named after the printed map file (`projects/<map>/review-calibration.md`), read it. For lenses `bugs` and `standards`, then read `<plugin>/skills/review-pr/references/stack-checks.md`; for lens `spec`, read its "Prior work and need" section. The calibration outranks the stack checks, and a library the repository does not install is never a finding.
+Run `node <plugin>/scripts/project-map.mjs resolve` in the repository, then `node <plugin>/scripts/review-calibration.mjs match --base <base> --head <head>` with the change's base and head (the Calibration section of `<plugin>/skills/review-pr/references/stack-checks.md`): it prints the project's calibration with only the items whose trigger this diff fires. A scope without a diff reads `review-calibration.md` whole, from the folder named after the printed map file. For lenses `bugs` and `standards`, then read `<plugin>/skills/review-pr/references/stack-checks.md`; for lens `spec`, read its "Prior work and need" section. The calibration outranks the stack checks, and a library the repository does not install is never a finding.
 
 ## Lenses
 

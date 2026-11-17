@@ -18,3 +18,7 @@ export function reviewerOutputs(events) {
     .filter((block) => block.type === "tool_result" && ids.has(block.tool_use_id))
     .map((block) => (typeof block.content === "string" ? block.content : block.content.filter((part) => part.type === "text").map((part) => part.text).join("\n")));
 }
+
+const LABELLED = /^[ \t]*###\s*\d+\.\s*(CONFIRMED|PLAUSIBLE)\s*\S\s*(\S+?):(\d+)/gm;
+
+export const lensFindings = (text) => [...text.split(/^[ \t]*Pre-existing:/m)[0].matchAll(LABELLED)].map((head) => ({ label: head[1], path: head[2], line: Number(head[3]) }));

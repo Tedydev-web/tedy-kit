@@ -18,6 +18,7 @@ For every thread you opened:
 2. Before reading any code, `node <plugin>/scripts/draft-lint.mjs pin-sources <paths[0]>/plans/drafts/review-<yymmdd-hhmm>-pr<n>-follow-up.md --pr <n> --repo <owner/repo>` from the checkout of that repo, the key every reply below is linted against; it fetches the head and sets `refs/pr/<n>` to it. Check it equals the PR's `headRefOid`, then read the code at the new head with `git show refs/pr/<n>:<path>`. "Resolved" or "fixed" counts only when the code shows it.
 3. Classify: fixed in code, not fixed, fixed differently (raise it if it breaks the PRD), or the reply argues the point. When the reply argues, weigh it against the sources; if it holds, say so to the user plainly.
 4. Report a table to the user: thread, status, evidence at `<sha8>`. Leave resolving to the user unless they ask for it in that turn (`resolve` below).
+5. Once every thread is classified, record the replies and the step 3 classes: `node <plugin>/scripts/lens-yield.mjs replies <n> --repo <owner/repo> --classes <comment databaseId>=<fixed|not-fixed|fixed-differently|argued>,...`, one pair per classified thread. It reads the PR's comments and appends to `<state>/review-replies.jsonl`; it never writes to GitHub. `lens-yield.mjs report` later counts, per lens, how many findings reached a posted draft and how their threads ended.
 
 ## Re-review
 

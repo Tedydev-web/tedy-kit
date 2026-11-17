@@ -4,6 +4,25 @@ What to look for first in a diff on the stacks the user's projects run: React an
 
 The repository's own patterns decide. A library the repository does not install is never a finding, and a pattern its sibling files already use is the baseline, not a defect. A project's `review-calibration.md` (next to its map) outranks this file.
 
+## Calibration
+
+`<profile>/projects/<map>/review-calibration.md` holds what the user learned about a project's stack. An item that applies only to some changes has this form:
+
+```text
+### <title>
+- Trigger: `<path glob>`; /<added-line pattern>/
+- Check: <what to verify when it fires>
+- Source: <PR #n or incident>, <YYYY-MM-DD>
+- Last matched: <YYYY-MM-DD>
+```
+
+A trigger term is a path glob in backticks, matched against every changed path, or an added-line pattern between slashes (a JavaScript regular expression), matched against the added lines only; any term that hits fires the item. Everything else in the file, including free-form bullets and items with no `Trigger:` line (such as deliberate patterns), always loads, so a file written before this format still works whole.
+
+- Every lens reads the calibration through `node <plugin>/scripts/review-calibration.mjs match --base <base sha> --head <head sha>`, run in the repository: it prints the free-form parts and only the items whose trigger fires. It never writes. A run that prints `calibration: none (…)` means there is none.
+- review-pr runs `node <plugin>/scripts/review-calibration.mjs stamp --base <base sha> --head <head sha>` once per review, at the pre-pass; it writes today's date into the fired items' `Last matched:` line, and only when the date changes, because the profile syncs across machines.
+- Then `node <plugin>/scripts/review-calibration.mjs stale` lists triggered items whose last matched date, or else source date, is more than 90 days old. List them in the findings report and offer their removal as an option of step 12's next-step question; the user decides, and an item is never deleted without that yes. On a yes, edit the file; nothing else removes an item.
+- A new item needs two real occurrences, a trigger the diff can show, and the user's yes.
+
 ## Lens threshold
 
 A change crosses the threshold for independent lenses (review-pr step 6, dev step 7) when it has more than 400 hand-written lines or touches money, signing, keys, auth, permissions, schemas or migrations, public API contracts, or concurrency. Only hand-written lines count: lockfiles, generated code, snapshots, locale JSON and assets do not count.
