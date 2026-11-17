@@ -151,6 +151,19 @@ test("every publish shows where each item goes and its full text, with the lint'
   for (const file of dirs.flatMap((dir) => readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".md")).map((name) => new URL(name, dir)))) assert.doesNotMatch(readFileSync(file, "utf8"), old, file.pathname);
 });
 
+test("a review post runs its dry run and fixes every refusal before the show, and the show pastes each body exactly as in the draft", () => {
+  const publishing = read("shared/decision-points.md").match(/^- Publishing is never asked with `AskUserQuestion`\..*$/m)?.[0] ?? "";
+  for (const phrase of ["`github-write.mjs post <draft> --dry-run --repo <owner/repo>`", "fix every refusal it prints before the show", "`reply` and `edit` take no `--dry-run`", "approves no publish", "exactly as in the draft", "with no added blockquote level or other wrapping", "```` ```text ```` fence"]) assert.ok(publishing.includes(phrase), phrase);
+  assert.ok(publishing.indexOf("--dry-run --repo") < publishing.indexOf("Then show in the reply's own text"), "the dry run comes before the show");
+  const review = read("skills/review-pr/SKILL.md");
+  const approval = review.slice(review.indexOf("10. **Approval.**"), review.indexOf("11. **Post.**"));
+  for (const phrase of ["`github-write.mjs post <draft> --dry-run --repo <owner/repo>`", "fix every refusal it prints, then show", "`references/draft-format.md`"]) assert.ok(approval.includes(phrase), `review-pr step 10: ${phrase}`);
+  const format = read("skills/review-pr/references/draft-format.md");
+  const show = format.slice(format.indexOf("## Approval"), format.indexOf("## Pinned sources"));
+  for (const phrase of ["`github-write.mjs post <draft> --dry-run --repo <owner/repo>`", "exactly as in the draft", "with no added blockquote level or other wrapping"]) assert.ok(show.includes(phrase), `draft-format Approval: ${phrase}`);
+  assert.ok(read("skills/review-pr/references/follow-up.md").includes("`reply` and `edit` take no `--dry-run`"), "follow-up names the lint as the check for replies and edits");
+});
+
 test("every github-write command line in the skills that writes to a repository names --repo", async () => {
   const skills = new URL("../skills/", import.meta.url);
   let checked = 0;
