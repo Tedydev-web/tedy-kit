@@ -185,7 +185,7 @@ test("a refused write is fixed by what its refusal names, and the kit's approval
 test("a publishQuote or github-write refusal is fixed, shown and rerun in the same turn, with the show in a message before the command's", () => {
   const rules = read("shared/decision-points.md");
   const refused = rules.match(/^- When a kit write is refused, .*$/m)?.[0] ?? "";
-  for (const phrase of ["On a `publishQuote` or `github-write` refusal", "in the same turn", "Text shown earlier in the same turn counts", "only when the fix changes what a comment means"]) assert.ok(refused.includes(phrase), phrase);
+  for (const phrase of ["On a `publishQuote` or `github-write` refusal", "in the same turn", "Text shown earlier in the same turn counts", "while its draft or body file is unchanged", "show every body of the file again, not only the fixed one", "run the `--shows` command that `--summary` printed", "only when the fix changes what a comment means"]) assert.ok(refused.includes(phrase), phrase);
   const publishing = rules.match(/^- Publishing is never asked with `AskUserQuestion`\..*$/m)?.[0] ?? "";
   for (const phrase of ["in a message that ends with the `publish-batch.mjs <batch.json> --summary` call", "in a later message of the same turn", "may not be on disk yet"]) assert.ok(publishing.includes(phrase), phrase);
   assert.doesNotMatch(publishing, /Run that command in the same turn\./);
