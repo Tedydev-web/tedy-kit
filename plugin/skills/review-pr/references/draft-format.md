@@ -15,7 +15,7 @@ PRD EPIC <nn> · <id> <locator>:
 ---
 ```
 
-`<id>` is the use case id as the map's `prd.heading` reads it. The header names the epic when the map splits the PRD into `prd.tabs`; a PRD that is one document, a `prd.doc` without tabs or the map's `prd.files`, takes `PRD · <id> <locator>:` instead, and `github-write.mjs post` refuses the form that does not fit the map.
+`<id>` is the use case id as the map's `prd.heading` reads it. The header names the epic when the map splits the PRD into `prd.tabs`; a PRD that is one document, a `prd.doc` without tabs or the map's `prd.files`, takes `PRD · <id> <locator>:` instead. `github-write.mjs post` refuses a `PRD ·` header on a map with `prd.tabs`.
 
 A project without a PRD cites a rule from the map's `prd.files` (an ADR or an architecture doc) in a `SPEC <path>:<line>:` block instead, `<path>` relative to `paths[0]` and the `> ` lines copied from that file; `github-write.mjs post` refuses a path the map does not list or a quote not in the file. Only an accepted ADR backs a comment.
 
