@@ -156,6 +156,14 @@
                 "description": "section name",
                 "type": "string"
               }
+            },
+            "locators": {
+              "description": "regexes for the PRD's own labels a comment may cite; a Doc or Figma comment citing more than 3 places is refused; unset: step n, BRn, AFn, EFn, Description, Precondition, Postcondition",
+              "type": "array",
+              "items": {
+                "description": "regex one label matches, such as \\bBR\\d+\\b",
+                "type": "string"
+              }
             }
           },
           "additionalProperties": false

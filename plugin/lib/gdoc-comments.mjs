@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { redact, REQUEST_TIMEOUT_MS, requestJson, send } from "./api-request.mjs";
-import { lintChatComment, mapLanguage } from "./draft-lint.mjs";
+import { lintChatComment, mapLanguage, mapLocator } from "./draft-lint.mjs";
 import { canonicalJson } from "./figma-comments.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
@@ -206,7 +206,7 @@ const relintDoc = (file, doc) => `draft-lint.mjs doc-comment ${file} --doc ${doc
 
 const readBody = (flags) => {
   const body = readFileSync(flags["body-file"], "utf8").trim();
-  const problems = lintChatComment(body, "doc", mapLanguage("doc_figma"));
+  const problems = lintChatComment(body, "doc", mapLanguage("doc_figma"), mapLocator());
   if (problems.length) throw new Error(`comment not posted: ${problems.join("; ")}`);
   return body;
 };

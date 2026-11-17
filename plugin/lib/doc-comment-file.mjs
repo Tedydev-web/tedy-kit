@@ -5,7 +5,7 @@ import { lintChatComment } from "./draft-lint.mjs";
 import { docKey, findQuoteRange, insertAnchored, readDocument, recheckDocTarget, session } from "./gdoc-comments.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 import { slugOf, stamp } from "./pending.mjs";
-import { fetchTab, quoteCount } from "./prd-section.mjs";
+import { fetchTab, prdLocator, quoteCount } from "./prd-section.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { approvalLines, renderDocComment } from "./publish-approval-render.mjs";
 import { withRecords } from "./record-lock.mjs";
@@ -16,7 +16,7 @@ const GROUPS = ["A", "B"];
 
 const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function checkItems(items, tabsText, tabOf, lang) {
+export function checkItems(items, tabsText, tabOf, lang, locator) {
   const problems = [];
   items.forEach((item, index) => {
     const label = `#${index + 1} EPIC ${item.epic} · ${item.where}`;
@@ -28,7 +28,7 @@ export function checkItems(items, tabsText, tabOf, lang) {
     }
     const count = quoteCount(item.quote ?? "", tabsText[tab] ?? "");
     if (count !== 1) problems.push(`${label}: the passage to highlight appears ${count} times in the latest PRD tab ${tab}; it must appear exactly once`);
-    for (const problem of lintChatComment(item.comment ?? "", "doc", lang)) problems.push(`${label}: ${problem}`);
+    for (const problem of lintChatComment(item.comment ?? "", "doc", lang, locator)) problems.push(`${label}: ${problem}`);
   });
   return problems;
 }
@@ -96,7 +96,7 @@ async function post(itemsFile, flags) {
   const todo = pendingItems(data.items);
   const tabsText = {};
   for (const tab of new Set(todo.map((item) => tabOf(item.epic)).filter(Boolean))) tabsText[tab] = await fetchTab(doc, tab);
-  const problems = checkItems(todo, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage());
+  const problems = checkItems(todo, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage(), prdLocator(map));
   if (problems.length) {
     console.error(`doc-comment-file: nothing posted; fix these first:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
     return 1;
@@ -156,7 +156,7 @@ async function main(input) {
   for (const tab of new Set(items.map((item) => tabOf(item.epic)).filter(Boolean))) tabsText[tab] = await fetchTab(doc, tab);
   const lang = chatLanguage();
   const checkedAt = new Date().toLocaleString(labels(lang)["doc.locale"], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const problems = checkItems(items, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage());
+  const problems = checkItems(items, tabsText, tabOf, map.language?.doc_figma ?? chatLanguage(), prdLocator(map));
   if (problems.length) {
     console.error(`doc-comment-file: no file written; fix these first:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
     return 1;

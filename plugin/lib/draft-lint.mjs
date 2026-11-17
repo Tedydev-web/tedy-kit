@@ -9,6 +9,7 @@ import { nodeId } from "./source-pin-links.mjs";
 import { secretShaped } from "./public-scan.mjs";
 import { describePin, pinSourcesOf, recordPins, writeReadPins } from "./source-pins.mjs";
 import { carryDraft } from "./draft-carry.mjs";
+import { prdLocator } from "./prd-section.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 export const MAX_BODY = 360;
@@ -31,7 +32,6 @@ export function commentRules(lang) {
 }
 
 const DEV_WORDS = /(?<![\p{L}\d_])(BE|FE|backend|frontend|API|endpoint|schema|DB|database|Mongo|payload|relay|worker|cron|webhook|commit|merge|deploy|PR|on-chain|smart contract|contract(?! address)|v\d+)(?![\p{L}\d_])/giu;
-const LOCATOR = /\b(?:step \d+|BR\d+[a-z]?|AF\d+|EF\d+|Description|Precondition|Postcondition)\b/g;
 const MAX_LOCATORS = 3;
 
 export function parseDraft(text) {
@@ -135,7 +135,7 @@ export function lintComment(body, lang) {
   return problems;
 }
 
-export function lintChatComment(text, channel, lang) {
+export function lintChatComment(text, channel, lang, locator = prdLocator(undefined)) {
   const rules = commentRules(lang);
   const problems = [];
   const body = text.normalize("NFC").trim();
@@ -149,7 +149,7 @@ export function lintChatComment(text, channel, lang) {
   const prose = body.replace(/"[^"]*"|“[^”]*”/g, "");
   const devWords = [...new Set([...prose.matchAll(DEV_WORDS)].map((match) => match[0]))];
   if (devWords.length) problems.push(`the PM and designer read business rules, not how it is built: say what the app user sees instead of ${devWords.map((word) => `"${word}"`).join(", ")} (${rules.userSees}), and keep the technical reason in the item's note`);
-  const locators = prose.match(LOCATOR) ?? [];
+  const locators = prose.match(locator) ?? [];
   if (locators.length > MAX_LOCATORS) problems.push(`${locators.length} PRD places in one comment; one comment asks for one change, so split it (at most ${MAX_LOCATORS} places)`);
   if (/[→↔⇒]/.test(prose)) problems.push("write arrows out in words; a PM reads → and ↔ as code");
   return problems;
@@ -200,6 +200,8 @@ export function readDiff(pr, repo, run = (args) => execFileSync("gh", args, { en
 }
 
 export const mapLanguage = (field) => resolveMap(process.cwd())?.map.language?.[field] ?? chatLanguage();
+
+export const mapLocator = () => prdLocator(resolveMap(process.cwd())?.map);
 
 async function sourcePins(text, extra, options) {
   const { pins, problems, warnings } = await pinSourcesOf(text, extra, options);
@@ -276,7 +278,7 @@ async function main([kind, file, ...flags]) {
   }
   if ((kind === "doc-comment" || kind === "figma-comment") && file) {
     const text = readFileSync(file, "utf8");
-    const problems = lintChatComment(text, kind.replace("-comment", ""), mapLanguage("doc_figma"));
+    const problems = lintChatComment(text, kind.replace("-comment", ""), mapLanguage("doc_figma"), mapLocator());
     for (const problem of problems) console.log(problem);
     if (problems.length) return 1;
     const { extra, warnings } = chatTargets(kind, flag);

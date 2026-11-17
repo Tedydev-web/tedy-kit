@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { requestJson } from "./api-request.mjs";
-import { lintChatComment, mapLanguage } from "./draft-lint.mjs";
+import { lintChatComment, mapLanguage, mapLocator } from "./draft-lint.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
 import { RECHECK } from "./source-pin-git.mjs";
@@ -131,7 +131,7 @@ function recheckTarget(figma, flags, node, body) {
 
 const readBody = (flags) => {
   const body = readFileSync(flags["body-file"], "utf8").trim();
-  const problems = lintChatComment(body, "figma", mapLanguage("doc_figma"));
+  const problems = lintChatComment(body, "figma", mapLanguage("doc_figma"), mapLocator());
   if (problems.length) throw new Error(`comment not posted: ${problems.join("; ")}`);
   return body;
 };

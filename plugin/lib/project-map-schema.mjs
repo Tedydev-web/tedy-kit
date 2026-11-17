@@ -57,6 +57,7 @@ export const MAP_SCHEMA = object({
       files: list(string("spec file or folder relative to paths[0]"), "written spec in the repositories"),
       heading: string("regex a use case heading matches: one capture for the id, one for the title"),
       fields: list(string("section name"), "section names inside a use case"),
+      locators: list(string("regex one label matches, such as \\bBR\\d+\\b"), "regexes for the PRD's own labels a comment may cite; a Doc or Figma comment citing more than 3 places is refused; unset: step n, BRn, AFn, EFn, Description, Precondition, Postcondition"),
     },
     "the written spec, or false when there is none",
     { falseAllowed: true },

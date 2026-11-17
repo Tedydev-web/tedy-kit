@@ -23,6 +23,21 @@ export function prdFormat(map) {
   return { heading, fields: prd.fields ?? DEFAULT_FORMAT.fields };
 }
 
+const DEFAULT_LOCATORS = ["\\bstep \\d+\\b", "\\bBR\\d+[a-z]?\\b", "\\bAF\\d+\\b", "\\bEF\\d+\\b", "\\bDescription\\b", "\\bPrecondition\\b", "\\bPostcondition\\b"];
+
+export function prdLocator(map) {
+  const locators = (map?.prd || {}).locators ?? DEFAULT_LOCATORS;
+  if (!Array.isArray(locators) || !locators.every((source) => typeof source === "string" && source)) throw new Error("prd.locators must be a list of regular expressions, one per PRD label");
+  locators.forEach((source, index) => {
+    try {
+      new RegExp(source, "u");
+    } catch (error) {
+      throw new Error(`prd.locators[${index}] ${JSON.stringify(source)} is not a valid regular expression: ${error.message}`);
+    }
+  });
+  return new RegExp(locators.length ? locators.map((source) => `(?:${source})`).join("|") : "(?!)", "gu");
+}
+
 const noUseCase = (format) => `no use case heading in this tab matches ${format.heading.source}; set prd.heading in the project map when the PRD names its use cases another way`;
 
 function cleanLines(text) {
