@@ -53,7 +53,7 @@ export const MAP_SCHEMA = object({
   prd: object(
     {
       doc: string("Google Doc id of the PRD"),
-      tabs: mapOf(object({ tab: string("Doc tab id"), title: string("tab title"), uc: string("use case prefix, such as UC_SW") }, "one epic's tab"), "PRD tabs keyed by two-digit epic"),
+      tabs: mapOf(object({ tab: string("Doc tab id"), title: string("tab title"), uc: string("use case prefix, such as UC_SW") }, "one epic's tab"), "PRD tabs keyed by two-digit epic; a map without them cites its PRD as PRD · <id> <locator>:"),
       files: list(string("spec file or folder relative to paths[0]"), "written spec in the repositories"),
       heading: string("regex a use case heading matches: one capture for the id, one for the title"),
       fields: list(string("section name"), "section names inside a use case"),

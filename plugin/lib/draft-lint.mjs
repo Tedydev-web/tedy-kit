@@ -16,7 +16,7 @@ export const MAX_BODY = 360;
 export const MAX_CHAT = 600;
 const HEADER = /^# PR #(\d+)(:| —) comment line by line \(head ([0-9a-f]{7,40})\)\s*$/m;
 const SECTION = /^## (\d+)\. `([^`]+):(\d+)`\s*$/gm;
-export const PRD_HEADER = /^PRD EPIC (\d{2}) · (\S+) .+:$/;
+export const PRD_HEADER = /^PRD (?:EPIC (\d{2}) )?· (\S+) .+:$/;
 export const SPEC_HEADER = /^SPEC (\S+\.md):(\d+):$/;
 const FOREIGN_SCRIPT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 const MENTION = /(?<![\w.@/+-])@[A-Za-z0-9][\w-]*/;
@@ -121,7 +121,7 @@ export function lintComment(body, lang) {
     const previous = offset === 0 ? first : rest[offset - 1];
     if (!line.trim()) return;
     if (line.startsWith("PRD ") || line.startsWith("SPEC ")) {
-      if (line.startsWith("PRD ") && !PRD_HEADER.test(line)) problems.push(`PRD header must read "PRD EPIC <nn> · <id> <locator>:", got "${line}"`);
+      if (line.startsWith("PRD ") && !PRD_HEADER.test(line)) problems.push(`PRD header must read "PRD EPIC <nn> · <id> <locator>:" or, for a PRD not split by epic, "PRD · <id> <locator>:", got "${line}"`);
       if (line.startsWith("SPEC ") && !SPEC_HEADER.test(line)) problems.push(`SPEC header must read "SPEC <path>:<line>:" with the path of a prd.files markdown file, got "${line}"`);
       if (!rest[offset + 1]?.startsWith("> ")) problems.push(`"${line}" must be followed by a "> " quote line`);
       return;

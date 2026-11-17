@@ -162,10 +162,10 @@ export function quoteCount(quote, text) {
 }
 
 export async function fetchTab(doc, tab, { timeout } = {}) {
-  const url = `https://docs.google.com/document/d/${encodeURIComponent(doc)}/export?format=txt&tab=${encodeURIComponent(tab)}`;
+  const url = `https://docs.google.com/document/d/${encodeURIComponent(doc)}/export?format=txt${tab === undefined ? "" : `&tab=${encodeURIComponent(tab)}`}`;
   const { response, text: body } = await send(url, { method: "GET", redirect: "follow" }, timeout);
   if (!response.ok || /^\s*<(!doctype|html)/i.test(body)) {
-    throw new Error(`PRD ${doc} tab ${tab} is not readable without login (HTTP ${response.status}); ask the user to share the doc by link or export the tab`);
+    throw new Error(`PRD ${doc}${tab === undefined ? "" : ` tab ${tab}`} is not readable without login (HTTP ${response.status}); ask the user to share the doc by link or export the ${tab === undefined ? "doc" : "tab"}`);
   }
   return body;
 }

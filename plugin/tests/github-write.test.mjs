@@ -26,6 +26,23 @@ test("a paraphrased quote, an unknown use case or a missing PRD tab is refused",
   assert.match(verifyComment(c("a.ts", 1, body("PRD EPIC 07 · UC_LG_01 step 1:", "x")), sources).refusals[0], /EPIC 07/);
 });
 
+test("a PRD header without an epic is checked against the map's one PRD source with prd.heading, and refused where the map splits the PRD by epic", () => {
+  const format = { heading: /^(FR-\d+): (\S.*)$/, fields: ["Rules"] };
+  const doc = "FR-12: Refunds\nRules\nRefunds lower the total, see FR-99.\n";
+  const body = (id, quote = "Refunds lower the total, see FR-99.") => `The total ignores refunds.\n\nPRD · ${id} rule 1:\n> ${quote}`;
+  const fromDoc = { prd: { doc }, diff: "", inRepo: () => false, format };
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), fromDoc), { refusals: [], unverified: [] });
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-99")), fromDoc).refusals, ["FR-99 is not a use case in the PRD"]);
+  assert.match(verifyComment(c("a.ts", 1, body("FR-12", "Refunds lower it.")), fromDoc).refusals[0], /the quote under "PRD · FR-12 rule 1:" is not verbatim in the PRD/);
+  const fromFiles = { prd: { "*": doc }, diff: "", inRepo: () => false, format };
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), fromFiles), { refusals: [], unverified: [] });
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-99")), fromFiles).refusals, ["FR-99 is not a use case in the PRD"]);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, prd: { doc, "*": "FR-12: Other\n" } }), { refusals: [], unverified: [] });
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, byEpic: true }).refusals, ['"PRD · FR-12 rule 1:" names no epic, but the project map splits the PRD into epic tabs; write "PRD EPIC <nn> · FR-12 <locator>:"']);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, prd: {} }).refusals, ['"PRD · FR-12 rule 1:" has no source: the project map has no prd.doc or prd.files; add it with /tedy:setup update']);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, format: undefined }).refusals, ["FR-12 is not a use case in the PRD: no heading in it matches ^(UC_[A-Z]{2,}_[A-Z0-9]+): (\\S.*)$; set prd.heading in the project map when the PRD names its use cases another way"]);
+});
+
 test("the PRD header's id is checked against the use cases the map's prd.heading finds, not only UC ids", () => {
   const format = { heading: /^(FR-\d+): (\S.*)$/, fields: ["Rules"] };
   const fr = { prd: { "03": "FR-12: Refunds\nRules\nRefunds lower the total.\n" }, diff: "", inRepo: () => false, format };

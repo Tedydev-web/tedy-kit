@@ -73,6 +73,14 @@ test("non-Latin text inside backticks and PRD symbols are allowed", () => {
   assert.deepEqual(lintComment("PRD ghi khác ạ.\n\nPRD EPIC 08 · UC_MB_S01 BR5:\n> One Owner — always → never two · ok.", "vi"), []);
 });
 
+test("a PRD header without an epic, PRD · <id> <locator>:, cites a PRD that is one document, and the lint names both forms", () => {
+  assert.deepEqual(lintComment("The total ignores refunds.\n\nPRD · FR-12 rule 2:\n> Refunds lower the total.", "en"), []);
+  for (const header of ["PRD · FR-12:", "PRD FR-12 rule 2:", "PRD ·FR-12 rule 2:", "PRD EPIC · FR-12 rule 2:"]) {
+    const problems = lintComment(`The total ignores refunds.\n\n${header}\n> Refunds lower the total.`, "en");
+    assert.ok(problems.includes(`PRD header must read "PRD EPIC <nn> · <id> <locator>:" or, for a PRD not split by epic, "PRD · <id> <locator>:", got "${header}"`), `${header}: ${problems.join(" | ")}`);
+  }
+});
+
 test("a PRD header takes any id token after the epic, so a PRD without UC ids can be cited", () => {
   assert.deepEqual(lintComment("The total ignores refunds.\n\nPRD EPIC 03 · FR-12 rule 2:\n> Refunds lower the total.", "en"), []);
   assert.ok(lintComment("The total ignores refunds.\n\nPRD EPIC 03 · FR-12:\n> Refunds lower the total.", "en").some((problem) => /PRD header must read "PRD EPIC <nn> · <id> <locator>:"/.test(problem)));

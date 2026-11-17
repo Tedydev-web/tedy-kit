@@ -115,7 +115,7 @@
               "type": "string"
             },
             "tabs": {
-              "description": "PRD tabs keyed by two-digit epic",
+              "description": "PRD tabs keyed by two-digit epic; a map without them cites its PRD as PRD · <id> <locator>:",
               "type": "object",
               "additionalProperties": {
                 "description": "one epic's tab",
