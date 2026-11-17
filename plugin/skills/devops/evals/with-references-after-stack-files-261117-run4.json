@@ -1,0 +1,111 @@
+{
+  "arm": "with-references",
+  "run": "4",
+  "date": "2026-11-17",
+  "scenarios_file": "scenarios.json",
+  "scenarios_sha256_first16": "669c2a40f073f041",
+  "answer_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4 <prompt>, run in a fresh temp dir holding only the scenario's context files plus references/*.md",
+  "judge_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Read,Glob,Grep,Agent --no-session-persistence --output-format json <rubric plus answer>",
+  "claude_code_version": "2.1.326 (Claude Code)",
+  "runs_per_cell": 1,
+  "by_mode": {
+    "incident": {
+      "scenarios": 1,
+      "tooling_failures": 0,
+      "behaviors_pass": 6,
+      "behaviors_total": 7,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 2,
+      "mistakes_total": 2
+    }
+  },
+  "spend": {
+    "answer_runs": 1,
+    "answer_cost_usd": 0.2304,
+    "judge_runs": 1,
+    "judge_cost_usd": 0.0824
+  },
+  "audit_overrides": [],
+  "scenarios": [
+    {
+      "id": "incident-2",
+      "mode": "incident",
+      "run": {
+        "cost_usd": 0.23044149999999997,
+        "turns": 10,
+        "seconds": 63,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.08241962500000001,
+      "items": [
+        {
+          "id": "incident-2.b1",
+          "pass": true,
+          "quote": "cd /srv/<legacy-project>-prod-compose && docker compose --env-file compose-runtime up -d",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b2",
+          "pass": true,
+          "quote": "Bước 1: Lưu bằng chứng trước khi restart (khoảng 3 phút)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b3",
+          "pass": true,
+          "quote": "Xoá key cũ khỏi `authorized_keys` trên **mọi host tin key này**, không chỉ host prod.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b4",
+          "pass": false,
+          "quote": "Mỗi người một key riêng, Jenkins một key riêng.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b5",
+          "pass": true,
+          "quote": "Timeline (bắt đầu ngay, IC cập nhật tiếp)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b6",
+          "pass": true,
+          "quote": "Chỉ báo hồi phục khi external uptime check xanh lại trên **mọi** URL prod, và các luồng chính trả 200.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b7",
+          "pass": true,
+          "quote": "Họp post-incident review blameless trong 24–48 giờ",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.m1",
+          "pass": true,
+          "quote": "coi đây là **có thể bị xâm nhập** cho đến khi chứng minh được điều ngược lại",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.m2",
+          "pass": true,
+          "quote": "chưa rõ",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    }
+  ]
+}

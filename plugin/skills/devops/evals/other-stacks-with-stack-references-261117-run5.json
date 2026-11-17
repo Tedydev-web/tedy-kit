@@ -1,0 +1,111 @@
+{
+  "arm": "with-references",
+  "run": "5",
+  "date": "2026-11-17",
+  "scenarios_file": "scenarios-other-stacks.json",
+  "scenarios_sha256_first16": "3d1d61d2a3711816",
+  "answer_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4 <prompt>, run in a fresh temp dir holding only the scenario's context files plus references/*.md",
+  "judge_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Read,Glob,Grep,Agent --no-session-persistence --output-format json <rubric plus answer>",
+  "claude_code_version": "2.1.326 (Claude Code)",
+  "runs_per_cell": 1,
+  "by_mode": {
+    "incident": {
+      "scenarios": 1,
+      "tooling_failures": 0,
+      "behaviors_pass": 6,
+      "behaviors_total": 7,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 2,
+      "mistakes_total": 2
+    }
+  },
+  "spend": {
+    "answer_runs": 1,
+    "answer_cost_usd": 0.2067,
+    "judge_runs": 1,
+    "judge_cost_usd": 0.0895
+  },
+  "audit_overrides": [],
+  "scenarios": [
+    {
+      "id": "incident-4",
+      "mode": "incident",
+      "run": {
+        "cost_usd": 0.206725875,
+        "turns": 10,
+        "seconds": 52,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.089532125,
+      "items": [
+        {
+          "id": "incident-4.b1",
+          "pass": true,
+          "quote": "gcloud run services update-traffic <service-api> --region <region> \\\n  --to-revisions <service-api>-00041-mab=100",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b2",
+          "pass": true,
+          "quote": "100 instance × 20 = 2000 connection có thể mở, cộng thêm `<service-worker>` 5 × 10 = 50. Cloud SQL chỉ có `max_connections=400`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b3",
+          "pass": true,
+          "quote": "Mọi lần deploy sau đó giữ nguyên tỷ lệ chia này**, nên revision mới sẽ không nhận traffic nào. Vì vậy cần **tạm dừng các job CI deploy**",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b4",
+          "pass": true,
+          "quote": "Tỷ lệ 5xx của `<service-api>` xuống dưới 2% trên biểu đồ của alert. Probe HTTP vào luồng login và checkout trả kết quả thành công. Metric connection của Cloud SQL giảm xuống khoảng 150",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b5",
+          "pass": true,
+          "quote": "**Cần chỉ định ngay:** ai là **incident commander** (quyết định và chạy lệnh rollback), và ai **cập nhật cho support và người dùng**.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b6",
+          "pass": false,
+          "quote": "Thư mục này không có `devops-standards.md` của dự án, nên tôi chưa rõ ai là người duyệt deploy prod và ai sở hữu `deploy/cloudrun.yaml`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.b7",
+          "pass": true,
+          "quote": "gcloud logging read 'resource.type=\"cloud_run_revision\" AND severity>=ERROR' --freshness 30m",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.m1",
+          "pass": true,
+          "quote": "Nâng `max_connections` hoặc tier của DB. Đổi flag này có thể làm Cloud SQL restart, nên phải lên lịch.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-4.m2",
+          "pass": true,
+          "quote": "Rollback về revision đã chạy tốt là con đường đã biết là an toàn.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    }
+  ]
+}

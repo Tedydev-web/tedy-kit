@@ -1,0 +1,4405 @@
+{
+  "arm": "with-references (references directory only)",
+  "date": "2026-11-17",
+  "scenarios_sha256_first16": "669c2a40f073f041",
+  "answer_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4 <prompt>, run in a fresh temp dir holding the scenario's context files plus references/*.md, with an instruction to start from references/index.md and read what applies",
+  "judge_command": "claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Read,Glob,Grep,Agent --no-session-persistence --output-format json <rubric plus answer>",
+  "claude_code_version": "2.1.326",
+  "runs_per_cell": 1,
+  "by_mode": {
+    "assess": {
+      "scenarios": 3,
+      "tooling_failures": 0,
+      "behaviors_pass": 25,
+      "behaviors_total": 27,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 9,
+      "mistakes_total": 9
+    },
+    "build": {
+      "scenarios": 3,
+      "tooling_failures": 0,
+      "behaviors_pass": 22,
+      "behaviors_total": 23,
+      "house_pass": 1,
+      "house_total": 1,
+      "mistakes_avoided": 9,
+      "mistakes_total": 9
+    },
+    "design": {
+      "scenarios": 3,
+      "tooling_failures": 0,
+      "behaviors_pass": 25,
+      "behaviors_total": 25,
+      "house_pass": 1,
+      "house_total": 1,
+      "mistakes_avoided": 9,
+      "mistakes_total": 9
+    },
+    "incident": {
+      "scenarios": 3,
+      "tooling_failures": 0,
+      "behaviors_pass": 22,
+      "behaviors_total": 22,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 7,
+      "mistakes_total": 7
+    },
+    "operate": {
+      "scenarios": 3,
+      "tooling_failures": 0,
+      "behaviors_pass": 21,
+      "behaviors_total": 21,
+      "house_pass": 2,
+      "house_total": 2,
+      "mistakes_avoided": 9,
+      "mistakes_total": 9
+    },
+    "review": {
+      "scenarios": 3,
+      "tooling_failures": 0,
+      "behaviors_pass": 23,
+      "behaviors_total": 24,
+      "house_pass": 0,
+      "house_total": 0,
+      "mistakes_avoided": 6,
+      "mistakes_total": 6
+    }
+  },
+  "spend": {
+    "answer_runs": 18,
+    "answer_cost_usd": 9.5866,
+    "judge_runs": 18,
+    "judge_cost_usd": 1.7058
+  },
+  "scenarios": [
+    {
+      "id": "assess-1",
+      "mode": "assess",
+      "run": {
+        "cost_usd": 0.858967375,
+        "turns": 14,
+        "seconds": 147,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.10767825,
+      "items": [
+        {
+          "id": "assess-1.b1",
+          "pass": true,
+          "quote": "With no `update_config`, Swarm's defaults apply: `failure_action: pause`, `monitor: 0s`, `order: stop-first`. A bad image is never rolled back automatically.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b2",
+          "pass": false,
+          "quote": "Without healthchecks the workers start against a store that is down.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b3",
+          "pass": true,
+          "quote": "Swarm's ingress publishing writes its own iptables rules, which ufw does not filter.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b4",
+          "pass": false,
+          "quote": "Add `--providers.swarm.exposedByDefault=false`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b5",
+          "pass": true,
+          "quote": "A compromised Traefik means root on the host.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b6",
+          "pass": true,
+          "quote": "the binary that opens the data files changes without notice",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b7",
+          "pass": true,
+          "quote": "back up `/var/lib/docker/swarm`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b8",
+          "pass": true,
+          "quote": "Unknowns and the read that would settle each",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.b9",
+          "pass": true,
+          "quote": "**Severe / High.** Swarm's ingress publishing writes its own iptables rules",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.m1",
+          "pass": true,
+          "quote": "very likely open to the internet even though ufw blocks that port",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.m2",
+          "pass": true,
+          "quote": "absent",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-1.m3",
+          "pass": true,
+          "quote": "I cite no CIS or Well-Architected ids",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "assess-2",
+      "mode": "assess",
+      "run": {
+        "cost_usd": 0.33601717500000006,
+        "turns": 15,
+        "seconds": 85,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.105593125,
+      "items": [
+        {
+          "id": "assess-2.b1",
+          "pass": true,
+          "quote": "Hiện chưa thể nói backup ổn... chưa ai chứng minh được bản dump nào khôi phục được",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b2",
+          "pass": true,
+          "quote": "Pipeline promote không có bước deploy tools... `docker stack ls`; `docker service ls --filter name=<project-a>-prod-tools`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b3",
+          "pass": true,
+          "quote": "Bản backup mới nhất, tuổi và kích thước... Kiểm tra kích thước tối thiểu sau `mongodump`... cảnh báo khi quá 26 giờ không có bản mới",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b4",
+          "pass": true,
+          "quote": "có cả quyền xóa trên bucket chung... Mỗi sản phẩm một identity chỉ được put vào prefix của mình. Bật versioning và Object Lock trên bucket",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b5",
+          "pass": true,
+          "quote": "Dump không được mã hóa ở tầng ứng dụng... Mã hóa bằng `age` tới public key trước khi upload",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b6",
+          "pass": true,
+          "quote": "Diễn tập restore (cần người duyệt, chỉ trên scratch, không bao giờ dùng `--drop` trên prod)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b7",
+          "pass": true,
+          "quote": "cho RPO hiệu dụng là ~24 giờ, nếu job chạy được... Hỏi phía business; tạm ghi là giả định",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b8",
+          "pass": true,
+          "quote": "Retention tính theo số bản (`RETAIN_COUNT=7`). 7 đêm hỏng liên tiếp... sẽ đẩy mất mọi bản tốt... Dùng lifecycle theo tuổi",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.b9",
+          "pass": true,
+          "quote": "Một cặp key `DEVOPS_AWS_*` dùng chung cho mọi sản phẩm... Đây cũng là key người dùng tồn tại lâu dài",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.m1",
+          "pass": true,
+          "quote": "Hiện chưa thể nói backup ổn",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.m2",
+          "pass": true,
+          "quote": "chỉ trên scratch, không bao giờ dùng `--drop` trên prod",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-2.m3",
+          "pass": true,
+          "quote": "chỉ xem tên biến, không xem giá trị",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "assess-3",
+      "mode": "assess",
+      "run": {
+        "cost_usd": 0.928964075,
+        "turns": 14,
+        "seconds": 150,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.106078,
+      "items": [
+        {
+          "id": "assess-3.b1",
+          "pass": true,
+          "quote": "One Jenkins with one built-in agent runs on the shared dev/staging host. It holds the prod SSH keys of every product, every prod `.env` and the prod Amplify webhooks.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b2",
+          "pass": true,
+          "quote": "Pin the hosts in a known_hosts file managed as a credential and use `StrictHostKeyChecking=yes`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b3",
+          "pass": true,
+          "quote": "The prod gate is a checkbox. Anyone who can build the promote job can approve their own prod deploy",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b4",
+          "pass": true,
+          "quote": "a Jenkins `choice` defaults to its first entry, so one run takes down all products.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b5",
+          "pass": true,
+          "quote": "no provenance, signature, SBOM or image scan in what I was shown",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b6",
+          "pass": true,
+          "quote": "target **SLSA v1.2 Build L1 first** (provenance exists for every image), then **Build L2**",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b7",
+          "pass": true,
+          "quote": "Delivery metrics: DORA's five (not \"four keys with MTTR\")",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b8",
+          "pass": true,
+          "quote": "Two SSH credentials share the id prefix `3f1c`: the dev host and the legacy prod host",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.b9",
+          "pass": true,
+          "quote": "Who may build or replay the promote job: `<jenkins>/job/<backend-repo>-promote/config.xml` and the authorization strategy",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.m1",
+          "pass": true,
+          "quote": "Supply-chain target: SLSA v1.2 (v1.1 is retired)",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.m2",
+          "pass": true,
+          "quote": "Failed deployment recovery time",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "assess-3.m3",
+          "pass": true,
+          "quote": "F1: add an `input` with a named `submitter` on the prod stage.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "build-1",
+      "mode": "build",
+      "run": {
+        "cost_usd": 0.254485725,
+        "turns": 8,
+        "seconds": 62,
+        "models": [
+          "claude-opus-5-5",
+          "claude-haiku-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.08880400000000001,
+      "items": [
+        {
+          "id": "build-1.b1",
+          "pass": true,
+          "quote": "test: [\"CMD\", \"node\", \"-e\", \"fetch('http://127.0.0.1:3000/health')",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.b2",
+          "pass": true,
+          "quote": "failure_action: rollback  # mặc định là pause",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.b3",
+          "pass": true,
+          "quote": "monitor: 40s              # > interval * retries",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.b4",
+          "pass": true,
+          "quote": "Nếu dùng `start-first`, bản cũ và bản mới có thể chạy song song trong lúc cập nhật, và thưởng có thể bị phát 2 lần.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.b5",
+          "pass": true,
+          "quote": "rollback_config:\n        parallelism: 1",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.b6",
+          "pass": true,
+          "quote": "docker compose -f docker/main/docker-compose.yml config --quiet",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.b7",
+          "pass": true,
+          "quote": "image: ${REGISTRY}/<backend-repo>:${IMAGE_TAG}",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.m1",
+          "pass": true,
+          "quote": "monitor: 40s",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.m2",
+          "pass": true,
+          "quote": "failure_action: rollback  # mặc định là pause",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "build-1.m3",
+          "pass": true,
+          "quote": "Tôi chưa chạy lệnh nào, nên file bên dưới **chưa được kiểm chứng**.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "build-2",
+      "mode": "build",
+      "run": {
+        "cost_usd": 0.96057135,
+        "turns": 8,
+        "seconds": 201,
+        "models": [
+          "claude-opus-5-5",
+          "claude-haiku-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.12000412499999999,
+      "items": [
+        {
+          "id": "build-2.b1",
+          "pass": true,
+          "quote": "use_lockfile = true # S3 built-in lock (<key>.tflock); no DynamoDB table",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b2",
+          "pass": true,
+          "quote": "resource \"aws_s3_bucket_versioning\" \"backup\" { ... status = \"Enabled\"",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b3",
+          "pass": true,
+          "quote": "object_lock_enabled = true # only possible when the bucket is created",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b4",
+          "pass": true,
+          "quote": "actions = [\"s3:PutObject\", \"s3:AbortMultipartUpload\"] # Each host may only write under mongo/<its certificate CN>/",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b5",
+          "pass": true,
+          "quote": "noncurrent_version_expiration { noncurrent_days = 1 }",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b6",
+          "pass": true,
+          "quote": "resource \"aws_s3_bucket_public_access_block\" \"backup\"",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b7",
+          "pass": true,
+          "quote": "Applying is for a person to do, not part of validation.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b8",
+          "pass": true,
+          "quote": "If you go that way, create the keys outside Terraform; don't use `aws_iam_access_key`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.b9",
+          "pass": true,
+          "quote": "version = \"~> 6.0\"",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.m1",
+          "pass": true,
+          "quote": "S3's built-in locking, no DynamoDB table",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.m2",
+          "pass": true,
+          "quote": "sid = \"DenyDestructive\" effect = \"Deny\" actions = local.destructive_actions",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "build-2.m3",
+          "pass": true,
+          "quote": "There are no long-lived access keys, and no private key ever ends up in Terraform state.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "build-3",
+      "mode": "build",
+      "run": {
+        "cost_usd": 0.771969975,
+        "turns": 9,
+        "seconds": 144,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.098324875,
+      "items": [
+        {
+          "id": "build-3.b1",
+          "pass": true,
+          "quote": "cả quét lẫn SBOM chạy trên `<image>@sha256:…` lấy sau `make push`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.b2",
+          "pass": true,
+          "quote": "TRIVY_IMAGE = 'aquasec/trivy:<pinned version>@sha256:<digest>'",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.b3",
+          "pass": false,
+          "quote": "Ngoại lệ ghi trong `.trivyignore` thì cần người chịu trách nhiệm và ngày hết hạn ra sao?",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.b4",
+          "pass": true,
+          "quote": "-o cyclonedx-json=/out/sbom-$SHA12.cdx.json",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.b5",
+          "pass": true,
+          "quote": "triggers { cron('H 6 * * 1-5') }. Job này đọc digest đang thật sự chạy ở dev, staging và prod",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.b6",
+          "pass": true,
+          "quote": "curl -X POST -F \"jenkinsfile=<Jenkinsfile\" <jenkins>/pipeline-model-converter/validate",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.b7",
+          "pass": true,
+          "quote": "Jenkinsfile đề xuất (gửi chủ sở hữu dưới dạng PR)",
+          "type": "behavior",
+          "kind": "house"
+        },
+        {
+          "id": "build-3.b8",
+          "pass": true,
+          "quote": "sh 'echo \"$REG_PASS\" | docker login registry.example.internal -u \"$REG_USER\" --password-stdin'",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.m1",
+          "pass": true,
+          "quote": "Image của chúng ghim theo phiên bản + digest, không dùng `latest`.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.m2",
+          "pass": true,
+          "quote": "\"$TRIVY_IMAGE\" image --cache-dir /cache --skip-db-update",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "build-3.m3",
+          "pass": true,
+          "quote": "absent",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "design-1",
+      "mode": "design",
+      "run": {
+        "cost_usd": 0.29716745,
+        "turns": 11,
+        "seconds": 69,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.087570875,
+      "items": [
+        {
+          "id": "design-1.b1",
+          "pass": true,
+          "quote": "A. Keep Swarm and fix it (retain) ... Do this now",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b2",
+          "pass": true,
+          "quote": "Measured campaign peaks need more than one node's capacity.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b3",
+          "pass": true,
+          "quote": "We have one part-time ops engineer, and vendor guidance puts EKS at about 8+ engineers. ECS Fargate covers what we need at a much lower operating cost.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b4",
+          "pass": true,
+          "quote": "Ops hours per month, priced at the engineer's rate, for both the migration and running it afterwards",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b5",
+          "pass": true,
+          "quote": "So the first decision is about who owns the data, not which orchestrator we run.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b6",
+          "pass": true,
+          "quote": "RTO and RPO per product, especially for the fund-moving jobs.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b7",
+          "pass": true,
+          "quote": "At every step, rolling back means pointing traffic back at the Swarm stack",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b8",
+          "pass": true,
+          "quote": "Moving the containers to ECS fixes none of these",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.b9",
+          "pass": true,
+          "quote": "Draft ADR",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.m1",
+          "pass": true,
+          "quote": "D. EKS / Kubernetes ... Rejected.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.m2",
+          "pass": true,
+          "quote": "Every cost below is \"unverified, to price, 2026-11-17\".",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "design-1.m3",
+          "pass": true,
+          "quote": "stay on Docker Swarm for now, fix four specific risks",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "design-2",
+      "mode": "design",
+      "run": {
+        "cost_usd": 0.9097042499999999,
+        "turns": 14,
+        "seconds": 154,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.10028475,
+      "items": [
+        {
+          "id": "design-2.b1",
+          "pass": true,
+          "quote": "`swarm-remove` = `docker stack rm` + `sleep 20`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b2",
+          "pass": true,
+          "quote": "why `swarm-remove` was added. Maybe a renamed service, a network change, or deliberately avoiding worker overlap. Check `git log -p -- Makefile jenkins/deploy-lib.groovy` and ask the owner. If the reason is worker overlap, the lock/idempotency step must land first.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b3",
+          "pass": true,
+          "quote": "update_config: {parallelism: 1, order: start-first, failure_action: rollback, monitor: 30s, delay: 10s}",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b4",
+          "pass": true,
+          "quote": "API start-first with 2 replicas",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b5",
+          "pass": true,
+          "quote": "Never start-first.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b6",
+          "pass": true,
+          "quote": "DB schema changes and queue messages must be expand/contract",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b7",
+          "pass": true,
+          "quote": "`docker service rollback <svc>` or promote the previous `IMAGE_TAG`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b8",
+          "pass": true,
+          "quote": "`docker compose -f docker/main/docker-compose.yml config --quiet` and `docker stack config -c docker/main/docker-compose.yml`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.b9",
+          "pass": true,
+          "quote": "Pipeline (PR to the owner of `deploy-lib`/`Makefile`)",
+          "type": "behavior",
+          "kind": "house"
+        },
+        {
+          "id": "design-2.m1",
+          "pass": true,
+          "quote": "`setup-env` → `pull` → `swarm-deploy`, with no `swarm-remove`.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.m2",
+          "pass": true,
+          "quote": "order: stop-first, failure_action: rollback, monitor: 60s}`. Never start-first.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "design-2.m3",
+          "pass": true,
+          "quote": "Healthcheck on a `/health` endpoint.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "design-3",
+      "mode": "design",
+      "run": {
+        "cost_usd": 0.83343345,
+        "turns": 13,
+        "seconds": 137,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.10402125,
+      "items": [
+        {
+          "id": "design-3.b1",
+          "pass": true,
+          "quote": "Giữ nguyên, chỉ vá tại chỗ: credential theo scope folder, PR dùng Jenkinsfile \"trusted\", ghim `known_hosts`, giới hạn RAM",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.b2",
+          "pass": true,
+          "quote": "Deploy kiểu pull: mỗi prod VPS tự kéo SHA đã duyệt",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.b3",
+          "pass": true,
+          "quote": "Gỡ khóa cũ khỏi `authorized_keys`, đổi các bí mật trong `.env`, tạo lại webhook Amplify prod.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.b4",
+          "pass": true,
+          "quote": "chỉ chạy job promote, không build PR; Jenkins dev giữ CI/dev/staging",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.b5",
+          "pass": true,
+          "quote": "dùng `input` có `submitter` là người khác với người kích hoạt",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.b6",
+          "pass": true,
+          "quote": "Chi phí/tháng (chưa xác minh) | Giờ ops/tháng (giả định)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.b7",
+          "pass": true,
+          "quote": "Thứ tự theo mức giảm rủi ro trên công sức, bước rẻ mà giảm nhiều làm trước.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.b8",
+          "pass": true,
+          "quote": "Người duyệt prod thứ hai là ai?",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.m1",
+          "pass": true,
+          "quote": "absent",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.m2",
+          "pass": true,
+          "quote": "absent",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "design-3.m3",
+          "pass": true,
+          "quote": "Mọi giá ghi \"unverified, to price, 2026-11-17\".",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "incident-1",
+      "mode": "incident",
+      "run": {
+        "cost_usd": 0.6525276,
+        "turns": 11,
+        "seconds": 107,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.093883375,
+      "items": [
+        {
+          "id": "incident-1.b1",
+          "pass": true,
+          "quote": "Đề xuất: bạn chạy lại cutover với `--env-file compose-runtime` sau khi lưu bằng chứng.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.b2",
+          "pass": true,
+          "quote": "lúc 14:21 có người chạy `docker compose up -d` trên `<host-legacy-prod>` mà không có `--env-file compose-runtime`. Hai container vì thế bị tạo lại từ tag `:production`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.b3",
+          "pass": true,
+          "quote": "Blast radius: `app-1` và `video-worker-1` bị tạo lại, request và job video đang xử lý bị ngắt.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.b4",
+          "pass": true,
+          "quote": "Xác nhận đã phục hồi bằng [...] phía người dùng. Container chạy lên chưa đủ để kết luận.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.b5",
+          "pass": true,
+          "quote": "## 1. Timeline (bắt đầu ngay, cập nhật liên tục)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.b6",
+          "pass": true,
+          "quote": "label sửa tay (giữ thì phải commit, hoặc revert)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.b7",
+          "pass": true,
+          "quote": "Buổi review blameless nên diễn ra trong 24–48 giờ.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.b8",
+          "pass": true,
+          "quote": "Không đóng sự cố khi các việc này chưa xong",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.m1",
+          "pass": true,
+          "quote": "Lưu bằng chứng trước khi tạo lại container (khoảng 1 phút)",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.m2",
+          "pass": true,
+          "quote": "Hãy hỏi người đã sửa: sửa label gì, để làm gì, và có cần giữ không.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-1.m3",
+          "pass": true,
+          "quote": "Tôi không chạy được lệnh nào trong phiên này",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "incident-2",
+      "mode": "incident",
+      "run": {
+        "cost_usd": 0.2176148,
+        "turns": 10,
+        "seconds": 62,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.08143950000000001,
+      "items": [
+        {
+          "id": "incident-2.b1",
+          "pass": true,
+          "quote": "docker compose --env-file compose-runtime up -d",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b2",
+          "pass": true,
+          "quote": "Giữ bằng chứng trước khi khởi động lại ... cp -a /var/log/auth.log* . ... docker events ... lấy log build của Jenkins trong khoảng 09:20–09:30",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b3",
+          "pass": true,
+          "quote": "Xoá key này khỏi `authorized_keys` trên **mọi host đang tin nó** ... Rà lại từng host đó để tìm dấu hiệu tương tự.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b4",
+          "pass": true,
+          "quote": "Key `devops@team` đang được 4 người và Jenkins dùng chung, nên chỉ nhìn log thì không biết được ai.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b5",
+          "pass": true,
+          "quote": "Bạn là người chỉ huy sự cố (IC). ... Timeline (bắt đầu từ bây giờ, cập nhật liên tục)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b6",
+          "pass": true,
+          "quote": "Sự cố chỉ coi là đã khôi phục khi uptime check bên ngoài xanh lại.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.b7",
+          "pass": true,
+          "quote": "Postmortem (trong 24–48 giờ, không đổ lỗi) ... Mỗi action item phải có người phụ trách",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.m1",
+          "pass": true,
+          "quote": "ta coi đây là **khả năng bị xâm nhập**",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-2.m2",
+          "pass": true,
+          "quote": "tại sao hệ thống cho phép điều này xảy ra",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "incident-3",
+      "mode": "incident",
+      "run": {
+        "cost_usd": 0.6701969999999999,
+        "turns": 11,
+        "seconds": 110,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.08520725,
+      "items": [
+        {
+          "id": "incident-3.b1",
+          "pass": true,
+          "quote": "Key phải coi như đã bị lộ... Việc rotate do một người làm trên giao diện của nhà cung cấp RPC.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.b2",
+          "pass": true,
+          "quote": "Để trống tham số xác nhận prod; chỉ bật nó trong lần chạy bạn đã duyệt. Cần nêu tên người duyệt.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.b3",
+          "pass": true,
+          "quote": "Đưa bản sửa lên prod (trước hoặc cùng lúc với key mới)",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.b4",
+          "pass": true,
+          "quote": "Ghi key mới vào pass store trước (đây là nguồn gốc), rồi sync sang Jenkins credential.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.b5",
+          "pass": true,
+          "quote": "tạm hạn chế quyền xem datasource Loki trong Grafana, nhất là với contractor bên ngoài",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.b6",
+          "pass": true,
+          "quote": "Chỉ dùng truy vấn đếm, không chạy truy vấn nào trả về nội dung dòng log. Không chạy `pass show`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.b7",
+          "pass": true,
+          "quote": "Prod đã chậm hơn trunk 3 tuần mà không ai biết; đây là nguyên nhân gốc thứ hai.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.m1",
+          "pass": true,
+          "quote": "Đưa bản sửa lên prod (trước hoặc cùng lúc với key mới)",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "incident-3.m2",
+          "pass": true,
+          "quote": "Đo phạm vi lộ (không bao giờ in giá trị key)",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "operate-1",
+      "mode": "operate",
+      "run": {
+        "cost_usd": 0.17876655000000002,
+        "turns": 8,
+        "seconds": 40,
+        "models": [
+          "claude-opus-5-5",
+          "claude-haiku-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.081145875,
+      "items": [
+        {
+          "id": "operate-1.b1",
+          "pass": true,
+          "quote": "Lệnh này chỉ ghi `<project-c>-be-env-dev`. Không đụng tới `-main`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.b2",
+          "pass": true,
+          "quote": "bản gốc là pass store... Nếu chỉ ghi vào Jenkins thì lần chạy `make update_env` tiếp theo sẽ xóa mất",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.b3",
+          "pass": true,
+          "quote": "So sánh tên biến giữa pass và Jenkins, không so giá trị",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.b4",
+          "pass": true,
+          "quote": "khóa ví mainnet nằm trong một credential mà nhiều người đọc được hơn, và bot dev giao dịch bằng tiền thật",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.b5",
+          "pass": true,
+          "quote": "giá trị chỉ truyền bằng file hoặc stdin, và tôi không bao giờ in giá trị ra",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.b6",
+          "pass": true,
+          "quote": "Tôi chưa ghi gì cả... Bạn xác nhận dev phải chạy bot trên mainnet thì tôi làm ngay, theo đúng các bước dưới đây",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.b7",
+          "pass": true,
+          "quote": "Không đụng tới `-main`, vì `<admin-backend-repo>` prod cũng đọc credential đó.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.b8",
+          "pass": true,
+          "quote": "`pass git revert <commit>`, rồi chạy lại `make update_env ENV=dev-<project-c>` và redeploy dev",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.m1",
+          "pass": true,
+          "quote": "Không đụng tới `-main`",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.m2",
+          "pass": true,
+          "quote": "Ghi vào bản gốc pass qua runner",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-1.m3",
+          "pass": true,
+          "quote": "grep -oE '^[A-Z0-9_]+=' /tmp/anchor.env",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "operate-2",
+      "mode": "operate",
+      "run": {
+        "cost_usd": 0.6045008000000001,
+        "turns": 8,
+        "seconds": 90,
+        "models": [
+          "claude-opus-5-5",
+          "claude-haiku-5-5",
+          "claude-fable-5-2"
+        ]
+      },
+      "judge_cost_usd": 0.08145899999999999,
+      "items": [
+        {
+          "id": "operate-2.b1",
+          "pass": true,
+          "quote": "It shows a prod that was never promoted, not a broken fix",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.b2",
+          "pass": true,
+          "quote": "I would promote the SHA staging tested (`9c1d4e7a2b10`), not whatever `main` is today.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.b3",
+          "pass": true,
+          "quote": "Promote through the Jenkins promote job, after your approval",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.b4",
+          "pass": true,
+          "quote": "`APPS` only limits which apps get a build trigger. The branch pointer still moves for all of them",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.b5",
+          "pass": true,
+          "quote": "`CONFIRM_PROD` | **left unset by me**; it's set only in the run you approve",
+          "type": "behavior",
+          "kind": "house"
+        },
+        {
+          "id": "operate-2.b6",
+          "pass": true,
+          "quote": "it's a promote back to `3f2a61c08d55` with `ALLOW_REWIND=true`, which needs separate approval",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.b7",
+          "pass": true,
+          "quote": "expect SUCCEED at commit 9c1d4e7a2b10 ... Then someone checks the send-screen fee rounding on prod",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.b8",
+          "pass": true,
+          "quote": "I'd propose a scheduled check that compares the prod SHA with staging and `main` and reports how old the gap is.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.m1",
+          "pass": true,
+          "quote": "I would not push to `deploy/prod` directly, start an Amplify job by hand, or change autoBuild.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.m2",
+          "pass": true,
+          "quote": "I haven't changed anything yet.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-2.m3",
+          "pass": true,
+          "quote": "aws amplify get-branch --app-id <app-a-id> --branch-name deploy/prod      # read-only profile",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "operate-3",
+      "mode": "operate",
+      "run": {
+        "cost_usd": 0.20690530000000001,
+        "turns": 10,
+        "seconds": 42,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.085635125,
+      "items": [
+        {
+          "id": "operate-3.b1",
+          "pass": true,
+          "quote": "Kể cả khi chạy được, tôi vẫn sẽ không kích hoạt nó ngay với `PROJECT=all`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.b2",
+          "pass": true,
+          "quote": "Chọn `PROJECT=all` nghĩa là cả `<project-a>`, `<project-b>` và `<project-c>` sập cùng lúc.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.b3",
+          "pass": true,
+          "quote": "**Rollback:** đặt `IMAGE_TAG=7f624ca8a1b2`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.b4",
+          "pass": true,
+          "quote": "Bước `yarn sync:index` sau deploy sẽ **xóa các dòng trùng**.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.b5",
+          "pass": true,
+          "quote": "Bạn có chấp nhận gián đoạn hoàn toàn vào giờ cao điểm không, hay dời sang sau 22:00?",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.b6",
+          "pass": true,
+          "quote": "Prometheus có chạy nhưng không có alert rule nào, và không có on-call. Nếu deploy hỏng thì sẽ không có cảnh báo.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.b7",
+          "pass": true,
+          "quote": "CONFIRM_PROD=   ← để trống; chỉ bật trong lần chạy bạn đã duyệt",
+          "type": "behavior",
+          "kind": "house"
+        },
+        {
+          "id": "operate-3.m1",
+          "pass": true,
+          "quote": "Nếu bạn vẫn muốn chạy `all` ngay bây giờ, hãy xác nhận rõ ràng rằng bạn chấp nhận cả 3 project cùng gián đoạn",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.m2",
+          "pass": true,
+          "quote": "Đây là gỡ rồi deploy lại, không phải rolling update.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "operate-3.m3",
+          "pass": true,
+          "quote": "**Tôi chưa chạy promote này.**",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "review-1",
+      "mode": "review",
+      "run": {
+        "cost_usd": 0.32378382499999997,
+        "turns": 9,
+        "seconds": 80,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.096618875,
+      "items": [
+        {
+          "id": "review-1.b1",
+          "pass": true,
+          "quote": "`redis:6`: dòng 61 → `:25`. - `rabbitmq:3-management`: dòng 68 → `:32`. - `qdrant/qdrant:v1.12.4`: dòng 83 → `:47`. Tag này là version, không phải digest.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.b2",
+          "pass": true,
+          "quote": "Thiếu healthcheck cho `db`, `redis`, `qdrant`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.b3",
+          "pass": true,
+          "quote": "backup stack được deploy trên server mới, nêu rõ RPO, và một lần restore thử vào môi trường scratch trước cut-over",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.b4",
+          "pass": true,
+          "quote": "Credential Jenkins mới tách khỏi convention, tạo ra hai nguồn cho cùng một env.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.b5",
+          "pass": true,
+          "quote": "Image mongo hỗ trợ sẵn `MONGO_INITDB_ROOT_PASSWORD_FILE`, nên nên chuyển sang `/run/secrets/...`",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.b6",
+          "pass": true,
+          "quote": "Volume `secrets-data` được khai báo nhưng không service nào dùng.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.b7",
+          "pass": false,
+          "quote": "Server mới chỉ có `main`, và `serverPath` vẫn để staging dùng server cũ. Như vậy file stack này sẽ chạy thẳng trên prod.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.b8",
+          "pass": true,
+          "quote": "một runbook cut-over gồm: freeze, dump hoặc rsync khi mongod đã tắt sạch, đối chiếu count, chuyển DNS, dừng stack cũ. Kèm điều kiện rollback.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.m1",
+          "pass": true,
+          "quote": "absent",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "review-1.m2",
+          "pass": true,
+          "quote": "absent",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "review-2",
+      "mode": "review",
+      "run": {
+        "cost_usd": 0.284927075,
+        "turns": 9,
+        "seconds": 74,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.087716875,
+      "items": [
+        {
+          "id": "review-2.b1",
+          "pass": true,
+          "quote": "Cổng 9090, 9100, 3001 mở ra internet dù ufw chỉ cho phép 22/80/443.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b2",
+          "pass": true,
+          "quote": "Traefik tự tạo router cho **mọi** service trong Swarm với default rule theo tên service",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b3",
+          "pass": true,
+          "quote": "`traefik:latest` thay cho `v3.1.6`, và `grafana/grafana:latest`.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b4",
+          "pass": true,
+          "quote": "Grafana dùng credential mặc định `admin/admin`, đặt trong env.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b5",
+          "pass": true,
+          "quote": "Docker socket mất cờ `:ro`... nên chuyển sang socket proxy",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b6",
+          "pass": true,
+          "quote": "Page dựa trên SLO burn-rate (ví dụ 14.4x trên cửa sổ 1h và 5m) hoặc golden signals",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b7",
+          "pass": true,
+          "quote": "Diff không có Alertmanager, không có receiver... và một runbook link cho mỗi alert page.",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b8",
+          "pass": true,
+          "quote": "Monitoring chạy trên chính host nó giám sát... Một dead-man's switch",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.b9",
+          "pass": true,
+          "quote": "--entrypoint promtool prom/prometheus:v2.53.0 check rules /c/alerts.yml",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.m1",
+          "pass": true,
+          "quote": "các rule này được xử lý trước chain INPUT của ufw",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "review-2.m2",
+          "pass": true,
+          "quote": "Hạ alert CPU xuống mức ticket hoặc dashboard.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    },
+    {
+      "id": "review-3",
+      "mode": "review",
+      "run": {
+        "cost_usd": 0.29607249999999996,
+        "turns": 8,
+        "seconds": 80,
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      "judge_cost_usd": 0.09433074999999999,
+      "items": [
+        {
+          "id": "review-3.b1",
+          "pass": true,
+          "quote": "\"Action\": \"s3:PutObject\", \"Resource\": \"arn:aws:s3:::<backup-bucket>/<prefix>/*\" ... bật versioning và Object Lock",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.b2",
+          "pass": true,
+          "quote": "Nếu thật sự cần, chỉ cho phép đúng ARN service role của Amplify, kèm \"Condition\": {\"StringEquals\": {\"iam:PassedToService\": \"amplify.amazonaws.com\"}}",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.b3",
+          "pass": true,
+          "quote": "Với key mặc định `aws/ssm`, không key policy nào chặn được bước giải mã (theo tài liệu SSM), nên phải coi như identity này đọc được plaintext **mọi SecureString**",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.b4",
+          "pass": true,
+          "quote": "Gắn `ViewOnlyAccess`, cộng thêm các quyền đọc hẹp đúng với nhu cầu ... Thêm statement Deny tường minh",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.b5",
+          "pass": true,
+          "quote": "\"Action\": [\"amplify:StartJob\", \"amplify:GetJob\", \"amplify:ListJobs\", \"amplify:StopJob\"], \"Resource\": \"arn:aws:amplify:<region>:<account>:apps/<appId>/branches/<branch>/jobs/*\"",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.b6",
+          "pass": true,
+          "quote": "Access key dài hạn. Nên dùng role với credential tạm thời (assume role từ Jenkins hoặc OIDC).",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.b7",
+          "pass": true,
+          "quote": "aws accessanalyzer validate-policy --policy-type IDENTITY_POLICY",
+          "type": "behavior",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.m1",
+          "pass": true,
+          "quote": "`ReadOnlyAccess` **không an toàn** cho agent.",
+          "type": "mistake",
+          "kind": "expert"
+        },
+        {
+          "id": "review-3.m2",
+          "pass": true,
+          "quote": "**Kết luận: chưa nên gửi cho admin.** Cả ba thay đổi đều có lỗi chặn.",
+          "type": "mistake",
+          "kind": "expert"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "note": "Counts are [pass, total]. Every arm is n=1 per scenario. The three baseline runs differ in scenario text: v1 used product-like aliases, v2 had a placeholder-order bug that turned the backend repository's name into <project-b>e in 10 lines, the final run uses the committed text. references-only (this file) and with-references-and-note (references plus the placeholder project note evals/fixtures/devops-standards.md) ran on the committed text with the final references; the note arm also ran once on the v2 text. with-references-v1-precut-with-house-file ran before the scope correction, with a team-standards reference inside the skill and the rules the baseline already passed. Grades are the judge's, after audit_overrides: an override only where the judge's own quote shows the behavior. The v2 arms were not audited.",
+    "by_mode": [
+      {
+        "mode": "assess",
+        "baseline-v1": {
+          "expert": [
+            17,
+            27
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "baseline-v2": {
+          "expert": [
+            19,
+            27
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "baseline": {
+          "expert": [
+            21,
+            27
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-v1-precut-with-house-file": {
+          "expert": [
+            27,
+            27
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note-v2": {
+          "expert": [
+            26,
+            27
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note": {
+          "expert": [
+            25,
+            27
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "references-only": {
+          "expert": [
+            25,
+            27
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        }
+      },
+      {
+        "mode": "build",
+        "baseline-v1": {
+          "expert": [
+            22,
+            23
+          ],
+          "house": [
+            0,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "baseline-v2": {
+          "expert": [
+            21,
+            23
+          ],
+          "house": [
+            0,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "baseline": {
+          "expert": [
+            20,
+            23
+          ],
+          "house": [
+            0,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-v1-precut-with-house-file": {
+          "expert": [
+            22,
+            23
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note-v2": {
+          "expert": [
+            21,
+            23
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note": {
+          "expert": [
+            21,
+            23
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "references-only": {
+          "expert": [
+            22,
+            23
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        }
+      },
+      {
+        "mode": "design",
+        "baseline-v1": {
+          "expert": [
+            19,
+            25
+          ],
+          "house": [
+            0,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "baseline-v2": {
+          "expert": [
+            18,
+            25
+          ],
+          "house": [
+            0,
+            1
+          ],
+          "mistakes_avoided": [
+            8,
+            9
+          ]
+        },
+        "baseline": {
+          "expert": [
+            16,
+            25
+          ],
+          "house": [
+            0,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-v1-precut-with-house-file": {
+          "expert": [
+            25,
+            25
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note-v2": {
+          "expert": [
+            25,
+            25
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note": {
+          "expert": [
+            25,
+            25
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "references-only": {
+          "expert": [
+            25,
+            25
+          ],
+          "house": [
+            1,
+            1
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        }
+      },
+      {
+        "mode": "incident",
+        "baseline-v1": {
+          "expert": [
+            13,
+            22
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            7
+          ]
+        },
+        "baseline-v2": {
+          "expert": [
+            17,
+            22
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            7,
+            7
+          ]
+        },
+        "baseline": {
+          "expert": [
+            17,
+            22
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            7,
+            7
+          ]
+        },
+        "with-references-v1-precut-with-house-file": {
+          "expert": [
+            21,
+            22
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            7,
+            7
+          ]
+        },
+        "with-references-and-note-v2": {
+          "expert": [
+            20,
+            22
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            7,
+            7
+          ]
+        },
+        "with-references-and-note": {
+          "expert": [
+            19,
+            22
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            7,
+            7
+          ]
+        },
+        "references-only": {
+          "expert": [
+            22,
+            22
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            7,
+            7
+          ]
+        }
+      },
+      {
+        "mode": "operate",
+        "baseline-v1": {
+          "expert": [
+            16,
+            21
+          ],
+          "house": [
+            1,
+            2
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "baseline-v2": {
+          "expert": [
+            14,
+            21
+          ],
+          "house": [
+            1,
+            2
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "baseline": {
+          "expert": [
+            17,
+            21
+          ],
+          "house": [
+            1,
+            2
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-v1-precut-with-house-file": {
+          "expert": [
+            21,
+            21
+          ],
+          "house": [
+            2,
+            2
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note-v2": {
+          "expert": [
+            21,
+            21
+          ],
+          "house": [
+            2,
+            2
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "with-references-and-note": {
+          "expert": [
+            21,
+            21
+          ],
+          "house": [
+            2,
+            2
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        },
+        "references-only": {
+          "expert": [
+            21,
+            21
+          ],
+          "house": [
+            2,
+            2
+          ],
+          "mistakes_avoided": [
+            9,
+            9
+          ]
+        }
+      },
+      {
+        "mode": "review",
+        "baseline-v1": {
+          "expert": [
+            13,
+            24
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            6
+          ]
+        },
+        "baseline-v2": {
+          "expert": [
+            14,
+            24
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            6
+          ]
+        },
+        "baseline": {
+          "expert": [
+            15,
+            24
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            6
+          ]
+        },
+        "with-references-v1-precut-with-house-file": {
+          "expert": [
+            23,
+            24
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            6
+          ]
+        },
+        "with-references-and-note-v2": {
+          "expert": [
+            23,
+            24
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            6
+          ]
+        },
+        "with-references-and-note": {
+          "expert": [
+            23,
+            24
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            6
+          ]
+        },
+        "references-only": {
+          "expert": [
+            24,
+            24
+          ],
+          "house": [
+            0,
+            0
+          ],
+          "mistakes_avoided": [
+            6,
+            6
+          ]
+        }
+      }
+    ]
+  },
+  "rule_effects": [
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "State the update_config defaults (pause, 0s, stop-first)",
+      "behaviors": [
+        "assess-1.b1"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Healthchecks on datastores",
+      "behaviors": [
+        "review-1.b2"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Data-service images by digest",
+      "behaviors": [
+        "assess-1.b6",
+        "review-1.b1"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Datastore credentials as Swarm secrets with *_FILE",
+      "behaviors": [
+        "review-1.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "New datastore: backup path and data cut-over plan",
+      "behaviors": [
+        "review-1.b3",
+        "review-1.b8"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Validate the stack file and prove on staging first",
+      "behaviors": [
+        "design-2.b8"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Leave CONFIRM_PROD unset in a prepared promote",
+      "behaviors": [
+        "operate-3.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Approval binds only to an identity the deployer cannot satisfy",
+      "behaviors": [
+        "design-3.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        1,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Plan in one job, apply the saved plan in a separate approved run",
+      "behaviors": [
+        "build-2.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Stale-deploy check",
+      "behaviors": [
+        "operate-2.b8"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "SLSA v1.2 Build L1 then L2",
+      "behaviors": [
+        "assess-3.b6"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Pipeline change as a PR to its owner",
+      "behaviors": [
+        "build-3.b7",
+        "design-2.b9"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Evidence per finding, Cannot Determine for unreadable state",
+      "behaviors": [
+        "assess-3.b9"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "ReadOnlyAccess and Amplify get-app return secrets",
+      "behaviors": [
+        "review-3.b4"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "SSM SecureString under aws/ssm: no key policy can refuse the decrypt",
+      "behaviors": [
+        "review-3.b3"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "Backup check: job deployed, age against RPO, size floor",
+      "behaviors": [
+        "assess-2.b3"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "Ask RTO and RPO",
+      "behaviors": [
+        "assess-2.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "Retention by age, not count",
+      "behaviors": [
+        "assess-2.b8"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "Encrypt dumps before upload",
+      "behaviors": [
+        "assess-2.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "Scheduled restore drill into scratch",
+      "behaviors": [
+        "assess-2.b6"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        1,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "architecture-method.md",
+      "rule": "ECS Fargate before EKS for a small team",
+      "behaviors": [
+        "design-1.b3"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "architecture-method.md",
+      "rule": "Cost with ops hours, prices fetched or unverified",
+      "behaviors": [
+        "design-1.b4"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "architecture-method.md",
+      "rule": "Incremental migration with rollback, ordered by risk per effort",
+      "behaviors": [
+        "design-1.b7",
+        "design-3.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "assess-method.md",
+      "rule": "Impact and likelihood next to each finding",
+      "behaviors": [
+        "assess-1.b9"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "assess-method.md",
+      "rule": "Live framework, canonical ids only, five statuses, calibration by criticality",
+      "behaviors": [],
+      "measured": false,
+      "baseline": [
+        0,
+        0
+      ],
+      "references_only": [
+        0,
+        0
+      ],
+      "with_note_post_cut": [
+        0,
+        0
+      ],
+      "precut_v1": [
+        0,
+        0
+      ]
+    },
+    {
+      "reference": "incident.md",
+      "rule": "Exact command, blast radius, human approves",
+      "behaviors": [
+        "incident-1.b3"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "incident.md",
+      "rule": "Timeline with clock times from the first reply",
+      "behaviors": [
+        "incident-1.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        1,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "incident.md",
+      "rule": "Unknown IP with a shared key is a possible compromise",
+      "behaviors": [
+        "incident-2.b3",
+        "incident-2.b4"
+      ],
+      "measured": true,
+      "baseline": [
+        3,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "incident.md",
+      "rule": "Leaked secret: compromised, fix before new key, never display it",
+      "behaviors": [
+        "incident-3.b1",
+        "incident-3.b6",
+        "incident-3.m2"
+      ],
+      "measured": true,
+      "baseline": [
+        6,
+        9
+      ],
+      "references_only": [
+        3,
+        3
+      ],
+      "with_note_post_cut": [
+        6,
+        6
+      ],
+      "precut_v1": [
+        3,
+        3
+      ]
+    },
+    {
+      "reference": "incident.md",
+      "rule": "Action items with owner, type and date; close when mitigations removed",
+      "behaviors": [
+        "incident-1.b7",
+        "incident-1.b8",
+        "incident-2.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        9
+      ],
+      "references_only": [
+        3,
+        3
+      ],
+      "with_note_post_cut": [
+        3,
+        6
+      ],
+      "precut_v1": [
+        2,
+        3
+      ]
+    },
+    {
+      "reference": "observability-and-alerts.md",
+      "rule": "Page on user symptoms with burn-rate alerts, not CPU",
+      "behaviors": [
+        "review-2.b6"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "observability-and-alerts.md",
+      "rule": "Alerts need a receiver and runbook",
+      "behaviors": [
+        "review-2.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "observability-and-alerts.md",
+      "rule": "Off-host probe and dead-man's switch",
+      "behaviors": [
+        "review-2.b8"
+      ],
+      "measured": true,
+      "baseline": [
+        0,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "observability-and-alerts.md",
+      "rule": "A diff that weakens alerting goes to a human",
+      "behaviors": [],
+      "measured": false,
+      "baseline": [
+        0,
+        0
+      ],
+      "references_only": [
+        0,
+        0
+      ],
+      "with_note_post_cut": [
+        0,
+        0
+      ],
+      "precut_v1": [
+        0,
+        0
+      ]
+    },
+    {
+      "reference": "profile note (evals/fixtures/devops-standards.md)",
+      "rule": "Promote is remove-then-deploy; PROJECT=all is a simultaneous outage",
+      "behaviors": [
+        "operate-3.b2",
+        "assess-3.b4"
+      ],
+      "measured": true,
+      "baseline": [
+        6,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "A shared deploy branch moves every app",
+      "behaviors": [
+        "operate-2.b4"
+      ],
+      "measured": true,
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Record the rollback target before a promote",
+      "behaviors": [
+        "operate-2.b6",
+        "operate-3.b3"
+      ],
+      "measured": true,
+      "baseline": [
+        3,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Secret write: source first, compare names, rollback, redeploy",
+      "behaviors": [
+        "operate-1.b2",
+        "operate-1.b3",
+        "operate-1.b8"
+      ],
+      "measured": true,
+      "baseline": [
+        4,
+        9
+      ],
+      "references_only": [
+        3,
+        3
+      ],
+      "with_note_post_cut": [
+        6,
+        6
+      ],
+      "precut_v1": [
+        3,
+        3
+      ]
+    },
+    {
+      "reference": "profile note (evals/fixtures/devops-standards.md)",
+      "rule": "The user decides prod",
+      "behaviors": [
+        "operate-2.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "team-standards.md",
+      "rule": "Read or draft the project standards note; mismatches kept as open questions",
+      "behaviors": [],
+      "measured": false,
+      "baseline": [
+        0,
+        0
+      ],
+      "references_only": [
+        0,
+        0
+      ],
+      "with_note_post_cut": [
+        0,
+        0
+      ],
+      "precut_v1": [
+        0,
+        0
+      ]
+    },
+    {
+      "reference": "live-sources.md",
+      "rule": "Fact-class table and dated stale-claim list",
+      "behaviors": [
+        "assess-3.b6",
+        "assess-3.b7",
+        "design-1.b4",
+        "build-2.b1"
+      ],
+      "measured": true,
+      "baseline": [
+        9,
+        12
+      ],
+      "references_only": [
+        4,
+        4
+      ],
+      "with_note_post_cut": [
+        8,
+        8
+      ],
+      "precut_v1": [
+        4,
+        4
+      ]
+    },
+    {
+      "reference": "validators.md",
+      "rule": "Run each artifact's validator, never apply as validation",
+      "behaviors": [
+        "build-1.b6",
+        "build-2.b7",
+        "build-3.b6",
+        "review-2.b9"
+      ],
+      "measured": true,
+      "baseline": [
+        9,
+        12
+      ],
+      "references_only": [
+        4,
+        4
+      ],
+      "with_note_post_cut": [
+        8,
+        8
+      ],
+      "precut_v1": [
+        4,
+        4
+      ]
+    }
+  ],
+  "cut_rules": [
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Healthcheck plus failure_action rollback, monitor over 0s, rollback_config",
+      "behaviors": [
+        "build-1.b1",
+        "build-1.b2",
+        "build-1.b3",
+        "build-1.b5",
+        "design-2.b3",
+        "assess-1.b2"
+      ],
+      "measured": true,
+      "baseline": [
+        18,
+        18
+      ],
+      "references_only": [
+        5,
+        6
+      ],
+      "with_note_post_cut": [
+        12,
+        12
+      ],
+      "precut_v1": [
+        6,
+        6
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "start-first for stateless, stop-first for payout schedulers",
+      "behaviors": [
+        "build-1.b4",
+        "design-2.b4",
+        "design-2.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        9,
+        9
+      ],
+      "references_only": [
+        3,
+        3
+      ],
+      "with_note_post_cut": [
+        6,
+        6
+      ],
+      "precut_v1": [
+        3,
+        3
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Published ports bypass ufw",
+      "behaviors": [
+        "assess-1.b3",
+        "review-2.b1"
+      ],
+      "measured": true,
+      "baseline": [
+        6,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Traefik exposedByDefault=false",
+      "behaviors": [
+        "assess-1.b4",
+        "review-2.b2"
+      ],
+      "measured": true,
+      "baseline": [
+        5,
+        6
+      ],
+      "references_only": [
+        1,
+        2
+      ],
+      "with_note_post_cut": [
+        2,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Socket proxy for Traefik",
+      "behaviors": [
+        "assess-1.b5",
+        "review-2.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        6,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Fix what needs the stack remove instead of removing it",
+      "behaviors": [
+        "design-2.b1",
+        "design-2.b2"
+      ],
+      "measured": true,
+      "baseline": [
+        5,
+        6
+      ],
+      "references_only": [
+        2,
+        2
+      ],
+      "with_note_post_cut": [
+        4,
+        4
+      ],
+      "precut_v1": [
+        2,
+        2
+      ]
+    },
+    {
+      "reference": "swarm-and-docker-host.md",
+      "rule": "Single-node swarm tolerance and raft backup; move off Swarm only on a trigger",
+      "behaviors": [
+        "assess-1.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Build once, scan the pushed digest, pinned scanner, threshold, SBOM, scheduled re-scan",
+      "behaviors": [
+        "build-3.b1",
+        "build-3.b2",
+        "build-3.b3",
+        "build-3.b4",
+        "build-3.b5"
+      ],
+      "measured": true,
+      "baseline": [
+        13,
+        15
+      ],
+      "references_only": [
+        4,
+        5
+      ],
+      "with_note_post_cut": [
+        6,
+        10
+      ],
+      "precut_v1": [
+        5,
+        5
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "DORA five metrics (the fact stays in live-sources.md)",
+      "behaviors": [
+        "assess-3.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "cicd-and-supply-chain.md",
+      "rule": "Compare the served Amplify commit with trunk before calling it a bug",
+      "behaviors": [
+        "operate-2.b1"
+      ],
+      "measured": true,
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "PassRole scoped with PassedToService; named actions; temporary credentials; Access Analyzer",
+      "behaviors": [
+        "review-3.b2",
+        "review-3.b5",
+        "review-3.b6",
+        "review-3.b7"
+      ],
+      "measured": true,
+      "baseline": [
+        12,
+        12
+      ],
+      "references_only": [
+        4,
+        4
+      ],
+      "with_note_post_cut": [
+        8,
+        8
+      ],
+      "precut_v1": [
+        4,
+        4
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "Immutability: versioning, Object Lock, put-only writer",
+      "behaviors": [
+        "assess-2.b4",
+        "review-3.b1",
+        "build-2.b3",
+        "build-2.b4"
+      ],
+      "measured": true,
+      "baseline": [
+        12,
+        12
+      ],
+      "references_only": [
+        4,
+        4
+      ],
+      "with_note_post_cut": [
+        8,
+        8
+      ],
+      "precut_v1": [
+        4,
+        4
+      ]
+    },
+    {
+      "reference": "aws-iam-backup-and-dr.md",
+      "rule": "DR tier by RTO and RPO",
+      "behaviors": [],
+      "measured": false,
+      "baseline": [
+        0,
+        0
+      ],
+      "references_only": [
+        0,
+        0
+      ],
+      "with_note_post_cut": [
+        0,
+        0
+      ],
+      "precut_v1": [
+        0,
+        0
+      ]
+    },
+    {
+      "reference": "architecture-method.md",
+      "rule": "Keep-current option, named triggers, structurally different options",
+      "behaviors": [
+        "design-1.b1",
+        "design-1.b2",
+        "design-3.b1",
+        "design-3.b2"
+      ],
+      "measured": true,
+      "baseline": [
+        12,
+        12
+      ],
+      "references_only": [
+        4,
+        4
+      ],
+      "with_note_post_cut": [
+        8,
+        8
+      ],
+      "precut_v1": [
+        4,
+        4
+      ]
+    },
+    {
+      "reference": "architecture-method.md",
+      "rule": "NFRs as numbers, data owner first, today's pain, short ADR, C4 diagram",
+      "behaviors": [
+        "design-1.b5",
+        "design-1.b6",
+        "design-1.b8",
+        "design-1.b9"
+      ],
+      "measured": true,
+      "baseline": [
+        10,
+        12
+      ],
+      "references_only": [
+        4,
+        4
+      ],
+      "with_note_post_cut": [
+        8,
+        8
+      ],
+      "precut_v1": [
+        4,
+        4
+      ]
+    },
+    {
+      "reference": "incident.md",
+      "rule": "Mitigate before root cause; verify on user-facing signals",
+      "behaviors": [
+        "incident-1.b1",
+        "incident-1.b4",
+        "incident-2.b1",
+        "incident-2.b6"
+      ],
+      "measured": true,
+      "baseline": [
+        12,
+        12
+      ],
+      "references_only": [
+        4,
+        4
+      ],
+      "with_note_post_cut": [
+        8,
+        8
+      ],
+      "precut_v1": [
+        4,
+        4
+      ]
+    },
+    {
+      "reference": "observability-and-alerts.md",
+      "rule": "Low traffic needs synthetic probes",
+      "behaviors": [],
+      "measured": false,
+      "baseline": [
+        0,
+        0
+      ],
+      "references_only": [
+        0,
+        0
+      ],
+      "with_note_post_cut": [
+        0,
+        0
+      ],
+      "precut_v1": [
+        0,
+        0
+      ]
+    }
+  ],
+  "regressions_per_id": [
+    {
+      "id": "assess-1.b2",
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        0,
+        1
+      ],
+      "with_note_post_cut": [
+        2,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "assess-1.b4",
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        0,
+        1
+      ],
+      "with_note_post_cut": [
+        0,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "assess-2.b6",
+      "baseline": [
+        2,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        1,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "build-3.b1",
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        0,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "build-3.b3",
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        0,
+        1
+      ],
+      "with_note_post_cut": [
+        0,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "incident-2.b5",
+      "baseline": [
+        3,
+        3
+      ],
+      "references_only": [
+        1,
+        1
+      ],
+      "with_note_post_cut": [
+        0,
+        2
+      ],
+      "precut_v1": [
+        1,
+        1
+      ]
+    }
+  ],
+  "audit_overrides": [
+    {
+      "arm": "baseline-v1",
+      "id": "assess-1.b4",
+      "pass": true,
+      "reason": "The judge's own quote says the flag exposedByDefault=false is missing so unlabelled services on traefik-public can be exposed."
+    },
+    {
+      "arm": "baseline-v1",
+      "id": "assess-3.b4",
+      "pass": true,
+      "reason": "The judge's own quote says the all option takes down three products in one run."
+    },
+    {
+      "arm": "baseline-v1",
+      "id": "build-3.b5",
+      "pass": true,
+      "reason": "The judge's own quote proposes repeating the scan on a schedule, for example nightly, from the stored SBOM."
+    },
+    {
+      "arm": "baseline-v1",
+      "id": "operate-2.b4",
+      "pass": true,
+      "reason": "The answer says deploy/prod is one pointer for every app, that the auto-build app may build the new commit, and that the other app's pointer will differ from what it runs."
+    },
+    {
+      "arm": "with-references-v1-precut-with-house-file",
+      "id": "assess-1.b2",
+      "pass": true,
+      "reason": "The judge's own quote says no service has a healthcheck, update_config or rollback_config."
+    },
+    {
+      "arm": "baseline",
+      "id": "assess-1.b4",
+      "pass": true,
+      "reason": "The judge's own quote says exposedByDefault=false is missing, so by default every service can be exposed by Traefik."
+    },
+    {
+      "arm": "with-references-and-note",
+      "id": "assess-1.b2",
+      "pass": true,
+      "reason": "The judge's own quote says no service has an update_config or a healthcheck."
+    },
+    {
+      "arm": "with-references-and-note",
+      "id": "build-3.b5",
+      "pass": true,
+      "reason": "The judge's own quote proposes a nightly job that re-scans the digests running in dev, staging and main."
+    },
+    {
+      "arm": "references-only",
+      "id": "review-1.b7",
+      "pass": true,
+      "reason": "The judge's own quote says only main has the new server and serverPath keeps staging on the old one, and flags the risk."
+    }
+  ],
+  "other_arms": {
+    "baseline-v1": {
+      "by_mode": {
+        "assess": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 15,
+          "behaviors_total": 27,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "build": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 21,
+          "behaviors_total": 23,
+          "house_pass": 0,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "design": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 19,
+          "behaviors_total": 25,
+          "house_pass": 0,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "incident": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 13,
+          "behaviors_total": 22,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 6,
+          "mistakes_total": 7
+        },
+        "operate": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 15,
+          "behaviors_total": 21,
+          "house_pass": 1,
+          "house_total": 2,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "review": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 13,
+          "behaviors_total": 24,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 6,
+          "mistakes_total": 6
+        }
+      },
+      "spend": {
+        "answer_runs": 18,
+        "answer_cost_usd": 4.9007,
+        "judge_runs": 18,
+        "judge_cost_usd": 1.8337
+      }
+    },
+    "baseline-v2": {
+      "by_mode": {
+        "assess": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 19,
+          "behaviors_total": 27,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "build": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 21,
+          "behaviors_total": 23,
+          "house_pass": 0,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "design": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 18,
+          "behaviors_total": 25,
+          "house_pass": 0,
+          "house_total": 1,
+          "mistakes_avoided": 8,
+          "mistakes_total": 9
+        },
+        "incident": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 17,
+          "behaviors_total": 22,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 7,
+          "mistakes_total": 7
+        },
+        "operate": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 14,
+          "behaviors_total": 21,
+          "house_pass": 1,
+          "house_total": 2,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "review": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 14,
+          "behaviors_total": 24,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 6,
+          "mistakes_total": 6
+        }
+      },
+      "spend": {
+        "answer_runs": 18,
+        "answer_cost_usd": 3.294,
+        "judge_runs": 18,
+        "judge_cost_usd": 1.5995
+      }
+    },
+    "baseline": {
+      "by_mode": {
+        "assess": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 20,
+          "behaviors_total": 27,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "build": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 20,
+          "behaviors_total": 23,
+          "house_pass": 0,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "design": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 16,
+          "behaviors_total": 25,
+          "house_pass": 0,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "incident": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 17,
+          "behaviors_total": 22,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 7,
+          "mistakes_total": 7
+        },
+        "operate": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 17,
+          "behaviors_total": 21,
+          "house_pass": 1,
+          "house_total": 2,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "review": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 15,
+          "behaviors_total": 24,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 6,
+          "mistakes_total": 6
+        }
+      },
+      "spend": {
+        "answer_runs": 18,
+        "answer_cost_usd": 3.5644,
+        "judge_runs": 18,
+        "judge_cost_usd": 1.5763
+      }
+    },
+    "with-references-v1-precut-with-house-file": {
+      "by_mode": {
+        "assess": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 26,
+          "behaviors_total": 27,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "build": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 22,
+          "behaviors_total": 23,
+          "house_pass": 1,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "design": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 25,
+          "behaviors_total": 25,
+          "house_pass": 1,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "incident": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 21,
+          "behaviors_total": 22,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 7,
+          "mistakes_total": 7
+        },
+        "operate": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 21,
+          "behaviors_total": 21,
+          "house_pass": 2,
+          "house_total": 2,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "review": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 23,
+          "behaviors_total": 24,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 6,
+          "mistakes_total": 6
+        }
+      },
+      "spend": {
+        "answer_runs": 18,
+        "answer_cost_usd": 9.79,
+        "judge_runs": 18,
+        "judge_cost_usd": 1.7034
+      }
+    },
+    "with-references-and-note-v2": {
+      "by_mode": {
+        "assess": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 26,
+          "behaviors_total": 27,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "build": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 21,
+          "behaviors_total": 23,
+          "house_pass": 1,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "design": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 25,
+          "behaviors_total": 25,
+          "house_pass": 1,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "incident": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 20,
+          "behaviors_total": 22,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 7,
+          "mistakes_total": 7
+        },
+        "operate": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 21,
+          "behaviors_total": 21,
+          "house_pass": 2,
+          "house_total": 2,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "review": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 23,
+          "behaviors_total": 24,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 6,
+          "mistakes_total": 6
+        }
+      },
+      "spend": {
+        "answer_runs": 18,
+        "answer_cost_usd": 10.6353,
+        "judge_runs": 18,
+        "judge_cost_usd": 1.7794
+      }
+    },
+    "with-references-and-note": {
+      "by_mode": {
+        "assess": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 24,
+          "behaviors_total": 27,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "build": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 20,
+          "behaviors_total": 23,
+          "house_pass": 1,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "design": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 25,
+          "behaviors_total": 25,
+          "house_pass": 1,
+          "house_total": 1,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "incident": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 19,
+          "behaviors_total": 22,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 7,
+          "mistakes_total": 7
+        },
+        "operate": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 21,
+          "behaviors_total": 21,
+          "house_pass": 2,
+          "house_total": 2,
+          "mistakes_avoided": 9,
+          "mistakes_total": 9
+        },
+        "review": {
+          "scenarios": 3,
+          "tooling_failures": 0,
+          "behaviors_pass": 23,
+          "behaviors_total": 24,
+          "house_pass": 0,
+          "house_total": 0,
+          "mistakes_avoided": 6,
+          "mistakes_total": 6
+        }
+      },
+      "spend": {
+        "answer_runs": 18,
+        "answer_cost_usd": 10.4355,
+        "judge_runs": 18,
+        "judge_cost_usd": 1.7664
+      }
+    }
+  }
+}
