@@ -10,7 +10,7 @@ The engine (this plugin) holds no personal or project data. Everything that belo
   overrides.json         the kit file each override was last checked against; profile.mjs pin and rebase write it
   projects/<name>.json   project maps (fields in plugin/shared/project-map-schema.md); a legacy <name>.md is read until migrated
   projects/project-map.schema.json  the kit's map schema, copied by project-map.mjs init-schema for editors
-  projects/<name>/       notes too long for a map, such as review-calibration.md
+  projects/<name>/       notes too long for a map, such as review-calibration.md: stack lessons and the decisions and dismissals the user settled
   infra.json             Jenkins, ssh hosts, AWS profiles and the pass store several maps share; names and paths only
   infra.schema.json      the kit's infra.json schema, copied by project-map.mjs init-schema for editors
   public-denylist.txt    terms public-scan.mjs must never find in a public repository

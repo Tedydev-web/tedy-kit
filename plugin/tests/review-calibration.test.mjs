@@ -87,6 +87,62 @@ test("a trigger with no term, or a pattern that is not a valid regex, fails loud
   assert.throws(() => parseCalibration("### Broken\n- Trigger: /(/\n"), /### Broken: \/\(\/ is not a valid pattern/);
 });
 
+const SETTLED = `### Wallet card copy
+- Kind: decision
+- Trigger: \`prd:UC_AB_01   BR2\`; \`figma:12-34\`
+- Decision: "Follow the PRD"
+- Source: AskUserQuestion, 2026-11-05
+- Pin: \`prd:UC_AB_01 BR2\` 0123456789ab; \`figma:12:34\` abcdef012345
+- Revisit: 2027-02-01
+
+### Empty name is not a finding
+- Kind: dismissal
+- Trigger: \`src/wallet/create/**\`
+- Decision: "Drop the empty-name comment"
+- Source: review cut, 2026-10-29
+`;
+
+test("an old file parses unchanged: every item is a lesson with no sources, pins or revisit date, and match prints the same text", () => {
+  const { items } = parseCalibration(CALIBRATION);
+  for (const item of items) {
+    assert.equal(item.kind, "lesson");
+    assert.deepEqual(item.sources, []);
+    assert.deepEqual(item.pins, {});
+    assert.equal(item.decision, null);
+    assert.equal(item.revisit, null);
+  }
+  assert.deepEqual(items[0].trigger, { paths: ["src/**/send/**"], patterns: [/\bparseFloat\(/] });
+  const everything = { paths: ["src/wallet/send/a.ts", "migrations/1.ts"], added: ["useEffect("] };
+  assert.equal(matchCalibration(CALIBRATION, everything).text, CALIBRATION);
+});
+
+test("a decision carries its kind, quoted answer, PRD and Figma terms, a pin per source term and a revisit date", () => {
+  const [decision, dismissal] = parseCalibration(SETTLED).items;
+  assert.equal(decision.kind, "decision");
+  assert.equal(decision.decision, '"Follow the PRD"');
+  assert.deepEqual(decision.trigger, { paths: [], patterns: [] });
+  assert.deepEqual(decision.sources, ["prd:UC_AB_01 BR2", "figma:12:34"]);
+  assert.deepEqual(decision.pins, { "prd:UC_AB_01 BR2": "0123456789ab", "figma:12:34": "abcdef012345" });
+  assert.equal(decision.revisit, "2027-02-01");
+  assert.equal(decision.sourceDate, "2026-11-05");
+  assert.equal(dismissal.kind, "dismissal");
+  assert.deepEqual(dismissal.trigger.paths, ["src/wallet/create/**"]);
+  assert.deepEqual(dismissal.pins, {});
+});
+
+test("a source term without a pin, a pin for no term, a bad kind, a settled item without its answer or trigger, and a bad revisit date fail loudly and name the item", () => {
+  const item = (lines) => `### Copy\n${lines.join("\n")}\n`;
+  const base = ["- Kind: decision", "- Trigger: `prd:UC_AB_01 BR2`", '- Decision: "x"'];
+  assert.throws(() => parseCalibration(item(base)), /### Copy: `prd:UC_AB_01 BR2` has no pin/);
+  assert.throws(() => parseCalibration(item(["- Trigger: `figma:1:2`", "- Check: x"])), /### Copy: `figma:1:2` has no pin/);
+  assert.throws(() => parseCalibration(item([...base, "- Pin: `prd:UC_AB_01 BR2` 0123456789ab; `figma:9:9` 0123456789ab"])), /### Copy: Pin names `figma:9:9`, which is not a Trigger term/);
+  assert.throws(() => parseCalibration(item([...base, "- Pin: `prd:UC_AB_01 BR2` 0123"])), /### Copy: Pin needs `<term>` and a 12-character hash/);
+  assert.throws(() => parseCalibration(item(["- Kind: rule", "- Trigger: `a/**`"])), /### Copy: Kind must be decision, dismissal or lesson/);
+  assert.throws(() => parseCalibration(item(["- Kind: dismissal", "- Trigger: `a/**`"])), /### Copy: a dismissal needs a Decision: line/);
+  assert.throws(() => parseCalibration(item(["- Kind: decision", '- Decision: "x"'])), /### Copy: a decision needs a Trigger: line/);
+  assert.throws(() => parseCalibration(item(["- Kind: dismissal", "- Trigger: `a/**`", '- Decision: "x"', "- Revisit: soon"])), /### Copy: Revisit must be a YYYY-MM-DD date/);
+});
+
 test("stamp writes today's date into the matched items only, and changes nothing when the date is already there", () => {
   const changes = diffChanges(DIFF);
   const stamped = stampCalibration(CALIBRATION, changes, "2026-11-17");
@@ -102,6 +158,12 @@ test("stale lists triggered items whose last match, or else source date, is olde
   assert.deepEqual(stale.map((item) => [item.title, item.since, item.days]), [["Effects abort stale fetches", "2026-06-01", 169]]);
   assert.deepEqual(staleItems(CALIBRATION, "2026-11-17", 20).map((item) => item.title), ["Amounts use BigInt", "Effects abort stale fetches"]);
   assert.deepEqual(staleItems("### Undated\n- Trigger: `a/**`\n- Check: x\n", "2026-11-17", 90).map((item) => item.since), [null]);
+});
+
+test("stale lists a decision or dismissal past its revisit date, and never one for age alone, because stamp dates diff matches only", () => {
+  const listed = staleItems(SETTLED, "2027-03-01", 90);
+  assert.deepEqual(listed.map((item) => [item.title, item.reason, item.revisit ?? null]), [["Wallet card copy", "revisit", "2027-02-01"]]);
+  assert.deepEqual(staleItems(SETTLED, "2027-01-31", 90), []);
 });
 
 function profileWithCalibration() {

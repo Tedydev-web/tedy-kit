@@ -7,15 +7,38 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { resolveMap } from "./project-map.mjs";
 
 export const STALE_DAYS = 90;
-const FIELD = /^- (Trigger|Check|Source|Last matched): ?(.*)$/;
+const FIELD = /^- (Kind|Trigger|Check|Decision|Source|Pin|Revisit|Last matched): ?(.*)$/;
 const TERM = /`([^`]+)`|\/((?:\\.|[^\\/\n])+)\/([a-z]*)/g;
 const DATE = /\d{4}-\d{2}-\d{2}/;
 const DAY = 86_400_000;
+export const KINDS = ["decision", "dismissal", "lesson"];
+const SOURCE_TERM = /^(prd|figma):\s*(\S.*)$/;
+const PIN = /^`([^`]+)`\s+([0-9a-f]{12})$/;
+
+export function sourceTerm(raw) {
+  const [, kind, locator] = raw.trim().match(SOURCE_TERM) ?? [];
+  if (!kind) return null;
+  return kind === "figma" ? `figma:${locator.trim().replace(/-/g, ":")}` : `prd:${locator.replace(/\s+/g, " ").trim()}`;
+}
+
+function parsePins(title, value, sources) {
+  const pins = {};
+  for (const part of value.split(/;\s+/).filter((entry) => entry.trim())) {
+    const [, raw, hash] = part.trim().match(PIN) ?? [];
+    if (!raw) throw new Error(`### ${title}: Pin needs \`<term>\` and a 12-character hash, as in \`prd:UC_AB_01 BR2\` 0123456789ab`);
+    const term = sourceTerm(raw);
+    if (!term || !sources.includes(term)) throw new Error(`### ${title}: Pin names \`${raw}\`, which is not a Trigger term`);
+    pins[term] = hash;
+  }
+  return pins;
+}
 
 function parseTrigger(title, value) {
   const trigger = { paths: [], patterns: [] };
+  const sources = [];
   for (const [, glob, pattern, flags] of value.matchAll(TERM)) {
-    if (glob) trigger.paths.push(glob);
+    if (glob && sourceTerm(glob)) sources.push(sourceTerm(glob));
+    else if (glob) trigger.paths.push(glob);
     else {
       try {
         trigger.patterns.push(new RegExp(pattern, flags));
@@ -24,8 +47,27 @@ function parseTrigger(title, value) {
       }
     }
   }
-  if (!trigger.paths.length && !trigger.patterns.length) throw new Error(`### ${title}: Trigger needs a \`path glob\` or an /added-line pattern/`);
-  return trigger;
+  if (!trigger.paths.length && !trigger.patterns.length && !sources.length) throw new Error(`### ${title}: Trigger needs a \`path glob\` or an /added-line pattern/`);
+  return { trigger, sources };
+}
+
+function settled(entry) {
+  const kind = entry.fields.Kind?.value || "lesson";
+  if (!KINDS.includes(kind)) throw new Error(`### ${entry.title}: Kind must be decision, dismissal or lesson, not ${JSON.stringify(kind)}`);
+  const decision = entry.fields.Decision?.value || null;
+  if (kind !== "lesson" && !decision) throw new Error(`### ${entry.title}: a ${kind} needs a Decision: line with the user's answer, quoted`);
+  if (kind !== "lesson" && !entry.fields.Trigger) throw new Error(`### ${entry.title}: a ${kind} needs a Trigger: line`);
+  const revisit = entry.fields.Revisit?.value || null;
+  if (revisit && !/^\d{4}-\d{2}-\d{2}$/.test(revisit)) throw new Error(`### ${entry.title}: Revisit must be a YYYY-MM-DD date, not ${JSON.stringify(revisit)}`);
+  return { kind, decision, revisit };
+}
+
+function parseItem(entry) {
+  const { trigger, sources } = parseTrigger(entry.title, entry.fields.Trigger.value);
+  const pins = parsePins(entry.title, entry.fields.Pin?.value ?? "", sources);
+  const unpinned = sources.find((term) => !pins[term]);
+  if (unpinned) throw new Error(`### ${entry.title}: \`${unpinned}\` has no pin; run review-calibration.mjs match --source "${unpinned}" and copy its pin: line into - Pin:`);
+  return { trigger, sources, pins };
 }
 
 export function parseCalibration(text) {
@@ -46,9 +88,10 @@ export function parseCalibration(text) {
       item.end = index + 1;
     } else if (line.trim()) item.end = index + 1;
   });
-  const triggered = items.filter((entry) => entry.fields.Trigger).map((entry) => ({
+  const triggered = items.map((entry) => ({ entry, ...settled(entry) })).filter(({ entry }) => entry.fields.Trigger).map(({ entry, ...rest }) => ({
     ...entry,
-    trigger: parseTrigger(entry.title, entry.fields.Trigger.value),
+    ...rest,
+    ...parseItem(entry),
     lastMatched: entry.fields["Last matched"]?.value.match(DATE)?.[0] ?? null,
     sourceDate: entry.fields.Source?.value.match(DATE)?.[0] ?? null,
   }));
@@ -94,18 +137,33 @@ export function stampCalibration(text, changes, today) {
 
 export function staleItems(text, today, days = STALE_DAYS) {
   return parseCalibration(text).items.flatMap((item) => {
+    if (item.kind !== "lesson") return item.revisit && item.revisit < today ? [{ title: item.title, reason: "revisit", revisit: item.revisit, kind: item.kind }] : [];
     const since = [item.lastMatched, item.sourceDate].filter(Boolean).sort().at(-1) ?? null;
     const age = since ? Math.round((Date.parse(today) - Date.parse(since)) / DAY) : null;
     return age === null || age > days ? [{ title: item.title, since, days: age }] : [];
   });
 }
 
-function calibrationFile(flags) {
-  if (typeof flags.file === "string") return { file: flags.file };
+function calibrationPath(flags) {
+  if (typeof flags.file === "string") return flags.file;
   const resolved = resolveMap(process.cwd());
-  if (!resolved) return { none: `no project map covers ${process.cwd()}` };
-  const file = join(dirname(resolved.file), basename(resolved.file).replace(/\.(?:json|md)$/, ""), "review-calibration.md");
+  return resolved ? join(dirname(resolved.file), basename(resolved.file).replace(/\.(?:json|md)$/, ""), "review-calibration.md") : null;
+}
+
+function calibrationFile(flags) {
+  const file = calibrationPath(flags);
+  if (!file) return { none: `no project map covers ${process.cwd()}` };
   return existsSync(file) ? { file } : { none: `no ${file}` };
+}
+
+async function record(flags) {
+  const file = calibrationPath(flags);
+  if (!file) throw new Error(`record needs a project map or --file; no project map covers ${process.cwd()}`);
+  const { recordItem, writeAtomically } = await import("./review-calibration-record.mjs");
+  const { text, title } = recordItem(existsSync(file) ? readFileSync(file, "utf8") : "", { ...flags, today: todayOf(flags) });
+  writeAtomically(file, text);
+  console.log(`recorded: ### ${title} (${flags.kind}) in ${file}; to undo, delete that item`);
+  return 0;
 }
 
 function changesFrom(flags) {
@@ -116,14 +174,22 @@ function changesFrom(flags) {
 
 const todayOf = (flags) => (typeof flags.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(flags.today) ? flags.today : new Date().toISOString().slice(0, 10));
 
-const USAGE = "usage: review-calibration.mjs match|stamp (--diff <file> | --base <ref> --head <ref>) [--file <calibration.md>] | stale [--days <n>] [--file <calibration.md>]";
+const USAGE = 'usage: review-calibration.mjs match|stamp (--diff <file> | --base <ref> --head <ref>) [--file <calibration.md>] | match --source "<prd:… | figma:…>[; …]" [--file <calibration.md>] | record --kind decision|dismissal --title <t> --trigger "<term>[; <term>]" --decision <answer> --source <where, date> [--pin "<term> <pin>[; …]"] [--revisit <YYYY-MM-DD>] [--file <calibration.md>] | stale [--days <n>] [--file <calibration.md>]';
 
-function main(input) {
+async function main(input) {
   const [command, ...args] = input;
   const { flags } = parseFlags(args);
-  if (!["match", "stamp", "stale"].includes(command)) {
+  if (!["match", "stamp", "stale", "record"].includes(command)) {
     console.error(USAGE);
     return 2;
+  }
+  if (command === "record") return record(flags);
+  if (command === "match" && typeof flags.source === "string") {
+    const { matchBySource, sourceQueries } = await import("./review-calibration-settled.mjs");
+    const queries = sourceQueries(flags.source);
+    const { file, none } = calibrationFile(flags);
+    for (const line of await matchBySource(none ? "" : readFileSync(file, "utf8"), none ? `none (${none})` : file, queries, resolveMap(process.cwd())?.map)) console.log(line);
+    return 0;
   }
   const changes = command === "stale" ? null : changesFrom(flags);
   const { file, none } = calibrationFile(flags);
@@ -135,6 +201,8 @@ function main(input) {
   if (command === "match") {
     const result = matchCalibration(text, changes);
     console.log(`calibration: ${file}: ${result.matched.length} of ${result.triggered} triggered items match this diff; free-form parts always load\n`);
+    const pinned = result.matched.filter((item) => item.sources.length);
+    if (pinned.length) console.log(`pinned: ${pinned.length === 1 ? "1 fired item carries" : `${pinned.length} fired items carry`} a PRD or Figma pin; run match --source "${[...new Set(pinned.flatMap((item) => item.sources))].join("; ")}" before applying ${pinned.length === 1 ? "it" : "them"}\n`);
     console.log(result.text);
     return 0;
   }
@@ -147,19 +215,20 @@ function main(input) {
   }
   const days = flags.days === undefined ? STALE_DAYS : Number(flags.days);
   if (!Number.isInteger(days) || days < 1) throw new Error("--days takes a whole number of days");
-  const stale = staleItems(text, todayOf(flags), days);
+  const listed = staleItems(text, todayOf(flags), days);
+  const stale = listed.filter((item) => item.reason !== "revisit");
   for (const item of stale) console.log(`stale: ### ${item.title} (${item.since ? `last matched or sourced ${item.since}, ${item.days} days ago` : "no date"})`);
   console.log(stale.length ? `${stale.length} items have not matched for more than ${days} days; propose each removal to the user; nothing is deleted` : `no item older than ${days} days`);
+  const { settledStale } = await import("./review-calibration-settled.mjs");
+  for (const line of await settledStale(text, listed, resolveMap(process.cwd())?.map)) console.log(line);
   return 0;
 }
 
 export function run() {
-  try {
-    exitAfterOutput(main(process.argv.slice(2)));
-  } catch (error) {
+  main(process.argv.slice(2)).then(exitAfterOutput, (error) => {
     console.error(`review-calibration: ${error.message}`);
     process.exit(1);
-  }
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

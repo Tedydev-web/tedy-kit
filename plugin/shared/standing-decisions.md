@@ -1,0 +1,29 @@
+# Standing decisions
+
+What the user settled once is not asked again in any role while its source still reads the same. The ledger is the project's `review-calibration.md`, next to its map; the item format is the Calibration section of `<plugin>/skills/review-pr/references/stack-checks.md`. A `decision` is the user's answer to a source conflict; a `dismissal` is a point the user said is not to be raised; a `lesson` is how the stack really works.
+
+## Before raising a point or asking the user
+
+- For a point that rests on the PRD or Figma, run `node <plugin>/scripts/review-calibration.mjs match --source "<term>[; <term>]"` in the repository first, one term per source the point rests on: `prd:<use case id> [locator]` as `prd-section.mjs find` takes it, and `figma:<node id>`. A point that rests on code reads the diff match the review already runs (`match --base <base> --head <head>`).
+- `live:` the item still holds. Apply it and cite it with its date and the quoted decision in the chat language (in Vietnamese: `đã chốt <date>: …`); do not ask it again unless a later run reopens it. A live dismissal is not raised; the report lists it as cited.
+- `reopen:` the source changed since the decision. Show the old decision beside the new source text, both quoted, and let the user choose (`decision-points.md`); never apply it silently.
+- `unverified:` the source could not be read. Ask as for a reopen, and name the read error.
+- `pinned:` on the diff path: a fired item carries a PRD or Figma pin. Run the `match --source` it names before applying that item.
+- Keep the `pin:` lines the run printed; recording the user's answer needs them.
+
+## After the user settles it
+
+- Record the answer right after the user gives it: a source conflict resolved is a `decision`; a review comment the user cut, a rebut claim the user declined and a reconcile or pm gap the user dismissed are `dismissal`s. One answer is enough, because it is the user's own.
+- Run it in the repository:
+
+  ```bash
+  node <plugin>/scripts/review-calibration.mjs record --kind decision --title '<the point, in a few words>' --trigger 'prd:<use case id> <locator>; figma:<node id>' --decision '<the user's answer>' --source '<where it was settled>, <YYYY-MM-DD>' --pin 'prd:<use case id> <locator> <pin>; figma:<node id> <pin>' [--revisit <YYYY-MM-DD>]
+  ```
+
+- Put every value in single quotes, so a `$` or a backtick in the user's answer or a pasted claim stays text instead of running in the shell; write a single quote inside a value as `'\''`.
+- `--trigger` takes bare terms separated by `; `: `prd:…`, `figma:…`, a path glob, or an added-line pattern between slashes; the record adds the backticks. A point about code takes the path glob of the file the finding sat on.
+- `--pin` takes the `pin:` lines of the `match --source` run made before asking, one per `prd:` or `figma:` term, without the backticks. A term whose pin was `gone` or `unreadable` cannot be recorded: re-read the source first.
+- `--revisit` is the date the user names for checking the decision again, when they name one.
+- The reply names the item from the `recorded:` line, so the user can undo it.
+- Never for a lesson: a lesson needs two real occurrences, a trigger and the user's yes, and is then written into the file by hand.
+- A refusal because an item already has the trigger: show that item and ask whether to change it. Changing or deleting an item needs the user's yes.

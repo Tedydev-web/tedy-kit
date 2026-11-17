@@ -6,23 +6,32 @@ The repository's own patterns decide. A library the repository does not install 
 
 ## Calibration
 
-`<profile>/projects/<map>/review-calibration.md` holds what the user learned about a project's stack. An item that applies only to some changes has this form:
+`<profile>/projects/<map>/review-calibration.md` is the project's one ledger: what the user learned about its stack (lessons) and what the user settled (decisions and dismissals, `<plugin>/shared/standing-decisions.md`). An item that applies only to some changes has this form:
 
 ```text
 ### <title>
-- Trigger: `<path glob>`; /<added-line pattern>/
+- Kind: decision | dismissal | lesson
+- Trigger: `<path glob>`; /<added-line pattern>/; `prd:<use case id> [locator]`; `figma:<node id>`
 - Check: <what to verify when it fires>
-- Source: <PR #n or incident>, <YYYY-MM-DD>
+- Decision: "<the user's answer, quoted>"
+- Source: <PR #n, incident or question>, <YYYY-MM-DD>
+- Pin: `prd:<use case id> [locator]` <12 hex>; `figma:<node id>` <12 hex>
+- Revisit: <YYYY-MM-DD>
 - Last matched: <YYYY-MM-DD>
 ```
 
-A trigger term is a path glob in backticks, matched against every changed path, or an added-line pattern between slashes (a JavaScript regular expression), matched against the added lines only; any term that hits fires the item. Everything else in the file, including free-form bullets and items with no `Trigger:` line (such as deliberate patterns), always loads, so a file written before this format still works whole.
+A trigger term is a path glob in backticks, matched against every changed path, or an added-line pattern between slashes (a JavaScript regular expression), matched against the added lines only; any term that hits fires the item. A `prd:` or `figma:` term in backticks fires on `match --source` instead, for the same PRD section, one nested in it, or the same Figma node. Everything else in the file, including free-form bullets and items with no `Trigger:` line (such as deliberate patterns), always loads, so a file written before this format still works whole.
+
+- `Kind:` is optional and means `lesson` when absent, so older files read unchanged. A decision or a dismissal carries `Decision:`; a lesson carries `Check:`. `Revisit:` is optional.
+- Each `prd:` or `figma:` term needs its `Pin:` entry: the first 12 hex characters of the sha256 of the section text `prd-section.mjs find` prints, whitespace collapsed (a section cut at 400 words is not pinned; narrow the locator), or of the frame's `figma-read.mjs snapshot` content hash. A PRD term is read from the tab whose `uc` prefix its use case id starts with, or from the map's only tab; with neither, its pin reads `unreadable` until the map sets `uc`. `match --source` prints the current pin of every term it is given. A term without a pin, a pin for no term, a bad kind or date, and a decision or dismissal without its answer fail loudly and name the item.
 
 - Every lens reads the calibration through `node <plugin>/scripts/review-calibration.mjs match --base <base sha> --head <head sha>`, run in the repository: it prints the free-form parts and only the items whose trigger fires. It never writes. A run that prints `calibration: none (…)` means there is none.
 - The main review runs the same `match` at the pre-pass and applies what it prints, with or without lenses; on a re-review, `--base` is the diff start.
+- Before a finding that rests on the PRD or Figma enters the findings report, the review runs `node <plugin>/scripts/review-calibration.mjs match --source "<prd:… | figma:…>"` and follows `<plugin>/shared/standing-decisions.md`: a `live:` decision or dismissal is cited in the report, not raised; a `reopen:` or `unverified:` one goes to the user with the old decision beside the new source text. A `pinned:` line on the diff path asks for the same run before those items apply.
+- A comment the user cuts from a draft, and a finding they say is not one, is recorded right after with `node <plugin>/scripts/review-calibration.mjs record --kind dismissal`, triggered on the file's path glob (and the PRD or Figma term it rested on), as `<plugin>/shared/standing-decisions.md` says. The reply names the item.
 - review-pr runs `node <plugin>/scripts/review-calibration.mjs stamp --base <base sha> --head <head sha>` once per review, at the pre-pass; it writes today's date into the fired items' `Last matched:` line, and only when the date changes, because the profile syncs across machines.
-- Then `node <plugin>/scripts/review-calibration.mjs stale` lists triggered items whose last matched date, or else source date, is more than 90 days old. List them in the findings report and offer their removal as an option of step 12's next-step question; the user decides, and an item is never deleted without that yes. On a yes, edit the file; nothing else removes an item.
-- A new item needs two real occurrences, a trigger the diff can show, and the user's yes.
+- Then `node <plugin>/scripts/review-calibration.mjs stale` lists triggered lessons whose last matched date, or else source date, is more than 90 days old; the age rule is only for lessons, because `stamp` dates diff matches and a decision on a PRD section is never stamped. It also lists each decision or dismissal whose revisit date has passed (`revisit:`) or whose pin no longer matches its source (`reopen:`, or `unverified:` when the source could not be read), and reads the PRD and Figma only when a pinned item exists. List them in the findings report and offer their removal, or for a settled item the old decision beside the source as it reads now, as an option of step 12's next-step question; the user decides, and an item is never deleted without that yes. On a yes, edit the file; nothing else removes an item.
+- A decision or a dismissal is recorded on the user's one answer, through `record`, because it is the user's own. A new lesson needs two real occurrences, a trigger the diff can show, and the user's yes; `record` refuses the lesson kind, so a lesson is written by hand after that yes.
 
 ## Lens threshold
 
