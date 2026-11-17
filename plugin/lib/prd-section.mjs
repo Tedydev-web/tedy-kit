@@ -170,22 +170,26 @@ export async function fetchTab(doc, tab, { timeout } = {}) {
   return body;
 }
 
-async function mapFormat() {
+async function workingMap() {
   const { resolveMap } = await import("./project-map.mjs");
-  return prdFormat(resolveMap(process.cwd())?.map);
+  return resolveMap(process.cwd())?.map;
 }
 
-async function main([command, doc, tab, ...queryWords]) {
-  if (!["index", "find"].includes(command) || !doc || !tab || (command === "find" && !queryWords.length)) {
-    console.error("usage: prd-section.mjs index <doc-id> <tab-id> | find <doc-id> <tab-id> <UC_XX_nn [BRn|AFn|step n|#n|field]|text>   (the project map's prd.heading and prd.fields set the use case format)");
+async function main([command, doc, ...args]) {
+  const map = await workingMap();
+  const wholeDoc = Boolean(map?.prd?.doc) && !Object.keys(map.prd.tabs ?? {}).length;
+  const [tab, ...queryWords] = command === "find" && wholeDoc ? [undefined, ...args] : args;
+  if (!["index", "find"].includes(command) || !doc || (command === "index" && args.length > 1) || (command === "find" && !queryWords.length)) {
+    console.error("usage: prd-section.mjs index <doc-id> [<tab-id>] | find <doc-id> [<tab-id>] <UC_XX_nn [BRn|AFn|step n|#n|field]|text>   (find takes no tab id when the project map has prd.doc without prd.tabs; the map's prd.heading and prd.fields set the use case format)");
     process.exit(2);
   }
-  const format = await mapFormat();
+  const format = prdFormat(map);
   const text = await fetchTab(doc, tab);
+  const where = tab === undefined ? doc : `${doc} ${tab}`;
   if (command === "index") {
     const entries = indexTab(text, format);
     if (!entries.length) {
-      console.log(`0 use cases in ${doc} ${tab}: ${noUseCase(format)}`);
+      console.log(`0 use cases in ${where}: ${noUseCase(format)}`);
       process.exit(1);
     }
     for (const entry of entries) console.log(`${entry.id}: ${entry.title} · ${entry.words} words`);
@@ -194,7 +198,7 @@ async function main([command, doc, tab, ...queryWords]) {
   const query = queryWords.join(" ");
   const { hits, tried } = findSections(text, query, format);
   if (!hits.length) {
-    console.log(`0 hits for "${query}" in ${doc} ${tab}. tried: ${tried}`);
+    console.log(`0 hits for "${query}" in ${where}. tried: ${tried}`);
     process.exit(1);
   }
   for (const hit of hits) console.log(`## ${hit.label}\n${hit.text}\n`);

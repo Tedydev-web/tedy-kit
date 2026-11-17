@@ -4,17 +4,19 @@ How to read each source a review or reconcile compares. Every recipe is read-onl
 
 A fact taken from prose (README, AGENTS.md, PRD wording about the code, a PR description) is a `[docs-claim]` until code confirms it. When code contradicts the prose, code wins on behaviour and the contradiction becomes a mismatch to raise.
 
-## PRD (Google Doc tabs)
+## PRD (Google Doc)
 
 ```bash
 node <plugin>/scripts/prd-section.mjs index <doc> <tab>
 node <plugin>/scripts/prd-section.mjs find <doc> <tab> "UC_SW_08 BR3"
 ```
 
+- `<tab>` is the epic's tab id from the map's `prd.tabs`. When the map has `prd.doc` without `prd.tabs`, leave it out: `index <doc>` and `find <doc> "UC_SW_08 BR3"` read the whole Doc export. `index <doc>` also works before a map exists.
+
 - `find` takes a use case id with an optional locator: `step 3`, `BR3`, `AF1`, `EF2`, `#7` (registry row), a field name (`Business Rules`, `UI Components & Rules`, `Error States`), or free text. Without an id it searches the tab's text.
 - Each section is capped at 400 words and the whole tab is never printed. Narrow with a locator when a section is cut.
 - Exit 1 prints `0 hits … tried: …`. Quote that line when stating the PRD is silent on something; silence without it is a guess.
-- Quote the PRD from `find` output character for character. `github-write.mjs` re-fetches the full tab at post time and refuses a quote that is not in it after whitespace normalisation, so a paraphrase or a straightened apostrophe fails.
+- Quote the PRD from `find` output character for character. `github-write.mjs` re-fetches the full tab, or the whole Doc for a map without tabs, at post time and refuses a quote that is not in it after whitespace normalisation, so a paraphrase or a straightened apostrophe fails.
 - The Doc's comment threads appear at the end of the export; `prd-section.mjs` drops them because they are discussion, not PRD. Read them only when the task is about those threads.
 - A private doc makes the script stop with "not readable without login". Tell the user; do not guess the content.
 - A map with `prd.files` keeps the written spec as markdown in a repository (a PRD, or ADRs and architecture docs): `rg -n --no-ignore-global` the feature or rule there and quote the line with `path:line`. A directory entry covers every `.md` file under it. Read an ADR's status line before relying on it: an accepted decision binds, a proposed one is a claim to raise, and a superseded one points to the ADR that replaced it.
