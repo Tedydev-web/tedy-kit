@@ -297,3 +297,9 @@ test("setup asks the tracker's status flow and not_started, and the update menu 
   assert.match(flow, /^- Tracker: change tracker rules, the status flow per work item type, or `not_started`\.$/m);
   assert.match(flow, /`READY with gaps`/);
 });
+
+test("setup is done at READY or at READY with gaps the user chose to leave, because a map with no deploy block always keeps a devops gap", () => {
+  const done = read("skills/setup/SKILL.md").split("\n").find((line) => line.startsWith("3. Done when")) ?? "";
+  assert.match(done, /`doctor` prints `READY`, or `READY with gaps` for gaps the user chose to leave,/);
+  assert.match(read("shared/setup-flow.md"), /until `READY`, or `READY with gaps` for gaps the user chose to leave/);
+});
