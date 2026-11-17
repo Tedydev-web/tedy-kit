@@ -41,7 +41,7 @@ Release steps:
 
 ## Set up your profile
 
-Run `/tedy:setup` in a project. On the first run it creates your profile: it asks where (default `~/.config/tedy`, or another folder it then sets as `TEDY_PROFILE_DIR` in `~/.claude/settings.json`), asks whether your team keeps code free of comments or opens pull requests only as drafts, writes a `config.json` with `ghWrites` and `publishQuote` on plus the gate for each rule you keep, a starter `rules.md` and an empty `projects/` folder without overwriting anything, and asks before adding `@<profile>/rules.md` to `~/.claude/CLAUDE.md`, and backs that file up first. It then builds the project map. To create the profile by hand instead, run `node <plugin>/scripts/profile.mjs init`.
+Run `/tedy:setup` in a project; until you do, each session starts by saying there is no tedy profile. On the first run it creates your profile: it asks where (default `~/.config/tedy`, or `$XDG_CONFIG_HOME/tedy` when that is set, or another folder it then sets as `TEDY_PROFILE_DIR` in `~/.claude/settings.json`), asks whether your team keeps code free of comments or opens pull requests only as drafts, writes a `config.json` with `ghWrites` and `publishQuote` on plus the gate for each rule you keep, a starter `rules.md` and an empty `projects/` folder without overwriting anything, and asks before adding `@<profile>/rules.md` to `~/.claude/CLAUDE.md`, and backs that file up first. It then builds the project map. To create the profile by hand instead, run `node <plugin>/scripts/profile.mjs init`.
 
 To change a kit file such as `plugin/shared/style/pr-comment.md`, put a file at the same path in your profile, preferably one that only adds a "Personal rules" section rather than a full copy. Run `profile.mjs pin <path>` once you have compared it with the kit's, so `profile.mjs doctor` can tell you when the kit file changes and `profile.mjs rebase <path>` can merge those changes in; without a pin, nothing is merged, because a guessed base once dropped a user's whole style (ADR 0026).
 
@@ -178,8 +178,8 @@ A tracker is a pack under `plugin/trackers/<type>/`, registered in `plugin/lib/t
 
 | What | Where |
 |---|---|
-| Rules, style samples, project maps, gate switches | Your profile: `TEDY_PROFILE_DIR` or `~/.config/tedy` |
-| Gate log, draft snapshots, last reply check, review run approvals (`review-runs/`), record locks (`locks/`), write ledger (`records/`), the release tag doctor checks (`release-tag`) | `TEDY_STATE_DIR` or `~/.local/state/tedy` |
+| Rules, style samples, project maps, gate switches | Your profile: `TEDY_PROFILE_DIR`, else `$XDG_CONFIG_HOME/tedy`, else `~/.config/tedy` |
+| Gate log, draft snapshots, last reply check, review run approvals (`review-runs/`), record locks (`locks/`), write ledger (`records/`), the release tag doctor checks (`release-tag`) | `TEDY_STATE_DIR`, else `$XDG_STATE_HOME/tedy`, else `~/.local/state/tedy` |
 | Release worktree the profile guard watches | `TEDY_RELEASE_DIR` or `~/Documents/workspace/tedy-kit-release` |
 | `permissions.ask` rules git-gate checks a publish against | `TEDY_CLAUDE_SETTINGS` or `~/.claude/settings.json` |
 | Tracker slug map | `~/.config/op/sync/` |

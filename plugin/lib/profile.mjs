@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
-import { STATE_DIR, stateDir } from "./state-dir.mjs";
+import { STATE_DIR, stateDir, xdgDir } from "./state-dir.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
 const PERSONAL_GATES = ["noComments", "draftPrOnly", "ghWrites", "publishQuote"];
@@ -23,7 +23,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   language: Object.freeze({ chat: "en" }),
 });
 
-export const profileDir = (env = process.env) => env.TEDY_PROFILE_DIR || join(homedir(), ".config", "tedy");
+export const profileDir = (env = process.env) => env.TEDY_PROFILE_DIR || xdgDir(env.XDG_CONFIG_HOME, join(homedir(), ".config"));
 
 const expandHome = (path) => (path === "~" || path.startsWith("~/") ? join(homedir(), path.slice(1)) : path);
 

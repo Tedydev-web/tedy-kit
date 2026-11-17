@@ -1,6 +1,8 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
-export const stateDir = (env = process.env) => env.TEDY_STATE_DIR ?? join(homedir(), ".local", "state", "tedy");
+export const xdgDir = (value, fallback) => join(value && isAbsolute(value) ? value : fallback, "tedy");
+
+export const stateDir = (env = process.env) => env.TEDY_STATE_DIR ?? xdgDir(env.XDG_STATE_HOME, join(homedir(), ".local", "state"));
 
 export const STATE_DIR = stateDir();

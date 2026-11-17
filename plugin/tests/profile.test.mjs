@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_CONFIG, initProfile, loadConfig, overrides, profileDir, resolveShared } from "../lib/profile.mjs";
 import { KIT_PUBLISH_ASK_RULES } from "../lib/publish-approval-settings.mjs";
+import { stateDir } from "../lib/state-dir.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SCRIPT = new URL("../lib/profile.mjs", import.meta.url).pathname;
@@ -32,6 +33,17 @@ function profileWith(files) {
 test("the profile directory comes from TEDY_PROFILE_DIR, else ~/.config/tedy", () => {
   assert.equal(profileDir({ TEDY_PROFILE_DIR: "/p/me" }), "/p/me");
   assert.equal(profileDir({}), join(homedir(), ".config", "tedy"));
+});
+
+test("an absolute XDG_CONFIG_HOME and XDG_STATE_HOME are honored after the TEDY_ variables; a relative or empty one is ignored", () => {
+  assert.equal(profileDir({ XDG_CONFIG_HOME: "/x/config" }), "/x/config/tedy");
+  assert.equal(profileDir({ TEDY_PROFILE_DIR: "/p/me", XDG_CONFIG_HOME: "/x/config" }), "/p/me");
+  assert.equal(profileDir({ XDG_CONFIG_HOME: "x/config" }), join(homedir(), ".config", "tedy"));
+  assert.equal(profileDir({ XDG_CONFIG_HOME: "" }), join(homedir(), ".config", "tedy"));
+  assert.equal(stateDir({ XDG_STATE_HOME: "/x/state" }), "/x/state/tedy");
+  assert.equal(stateDir({ TEDY_STATE_DIR: "/s/me", XDG_STATE_HOME: "/x/state" }), "/s/me");
+  assert.equal(stateDir({ XDG_STATE_HOME: "x/state" }), join(homedir(), ".local", "state", "tedy"));
+  assert.equal(stateDir({}), join(homedir(), ".local", "state", "tedy"));
 });
 
 test("a missing config gives the defaults, with every personal gate off", () => {

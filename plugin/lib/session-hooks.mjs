@@ -122,7 +122,7 @@ function runRoleReminder() {
 }
 
 export function configWarning(dir = profileDir()) {
-  if (!existsSync(dir)) return "";
+  if (!existsSync(dir)) return `tedy: no tedy profile at ${dir}, so every personal gate is off: run /tedy:setup. Tell the user in this reply.`;
   if (!existsSync(join(dir, "config.json"))) {
     const state = existsSync(join(dir, "rules.md")) ? "on" : "off";
     return `tedy: the profile at ${dir} has no config.json, so every personal gate is ${state}. Run node <plugin>/scripts/profile.mjs doctor, and tell the user in this reply.`;

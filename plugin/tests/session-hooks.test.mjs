@@ -108,10 +108,11 @@ test("no hint when the transcript is missing or the hooks did not change after t
   assert.equal(reloadHint(transcript([startup("2026-10-08T05:00:00Z"), compact("2026-10-08T07:31:00Z")]), changedAt), "");
 });
 
-test("a broken profile config is announced at session start, a valid or missing one is not", async () => {
+test("a broken profile config or a missing profile is announced at session start, a valid one is not", async () => {
   const { configWarning } = await import("../lib/session-hooks.mjs");
   assert.equal(configWarning(profileWith({ gates: { noComments: true } })), "");
-  assert.equal(configWarning(join(tempDir("tedy-profile-none-"), "missing")), "");
+  const missing = join(tempDir("tedy-profile-none-"), "missing");
+  assert.equal(configWarning(missing), `tedy: no tedy profile at ${missing}, so every personal gate is off: run /tedy:setup. Tell the user in this reply.`);
   const empty = tempDir("tedy-profile-empty-");
   assert.match(configWarning(empty), /config\.json.*every personal gate is off/s);
   writeFileSync(join(empty, "rules.md"), "# rules\n");
@@ -146,6 +147,19 @@ test("the session start lists the drafts waiting on the user and prints no role 
     assert.ok(notice.includes(`Drafts waiting on the user:\n- ${draft}`), notice);
     assert.doesNotMatch(notice, /cockpit|Role:|Jobs:|card|learn/i);
   }
+});
+
+test("the session start hook prints one line telling the user to run /tedy:setup when the profile dir is missing", () => {
+  const scratch = tempDir("tedy-session-no-profile-");
+  const profile = join(scratch, "no-profile");
+  const out = spawnSync("node", [new URL("../scripts/session-hooks.mjs", import.meta.url).pathname, "pending-handoffs"], {
+    input: JSON.stringify({ cwd: scratch, source: "startup", session_id: "s-1" }),
+    encoding: "utf8",
+    env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: join(scratch, "state"), CLAUDE_CODE_ENTRYPOINT: "cli" },
+  });
+  assert.equal(out.status, 0, out.stderr);
+  const notice = JSON.parse(out.stdout).hookSpecificOutput.additionalContext;
+  assert.equal(notice, `tedy: no tedy profile at ${profile}, so every personal gate is off: run /tedy:setup. Tell the user in this reply.`);
 });
 
 test("the Stop nudge pushes a session that asks in prose toward AskUserQuestion", () => {
