@@ -23,7 +23,7 @@
       "description": "workspace paths; a cwd under one of them uses this map, longest prefix first",
       "type": "array",
       "items": {
-        "description": "absolute workspace path",
+        "description": "absolute workspace path, or ~ or ~/... for the home dir of the machine reading the map",
         "type": "string"
       }
     },

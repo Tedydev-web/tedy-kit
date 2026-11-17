@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { profileDir } from "./profile.mjs";
+import { expandHome } from "./shell-segments.mjs";
 
 export const PROJECTS_DIR = join(profileDir(), "projects");
 export const SCHEMA_FILE = "project-map.schema.json";
@@ -28,6 +29,9 @@ function readMap(file, format) {
   }
 }
 
+const expandPaths = (map) =>
+  map && typeof map === "object" && Array.isArray(map.paths) ? { ...map, paths: map.paths.map((path) => (typeof path === "string" ? expandHome(path) : path)) } : map;
+
 export function loadMaps(dir = PROJECTS_DIR) {
   if (!existsSync(dir)) return [];
   const names = readdirSync(dir).filter((name) => !name.startsWith("_") && name !== SCHEMA_FILE);
@@ -35,9 +39,9 @@ export function loadMaps(dir = PROJECTS_DIR) {
     const file = join(dir, name);
     if (name.endsWith(".json")) {
       const legacy = `${name.slice(0, -5)}.md`;
-      return [{ file, map: readMap(file, "json"), format: "json", ...(names.includes(legacy) && { shadows: join(dir, legacy) }) }];
+      return [{ file, map: expandPaths(readMap(file, "json")), format: "json", ...(names.includes(legacy) && { shadows: join(dir, legacy) }) }];
     }
-    if (name.endsWith(".md") && !names.includes(`${name.slice(0, -3)}.json`)) return [{ file, map: readMap(file, "md"), format: "md" }];
+    if (name.endsWith(".md") && !names.includes(`${name.slice(0, -3)}.json`)) return [{ file, map: expandPaths(readMap(file, "md")), format: "md" }];
     return [];
   });
 }

@@ -7,6 +7,7 @@ import { CLAUDE_SETTINGS, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSetting
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir, xdgDir } from "./state-dir.mjs";
+import { expandHome } from "./shell-segments.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
 const PERSONAL_GATES = ["noComments", "draftPrOnly", "ghWrites", "publishQuote"];
@@ -24,8 +25,6 @@ export const DEFAULT_CONFIG = Object.freeze({
 });
 
 export const profileDir = (env = process.env) => env.TEDY_PROFILE_DIR || xdgDir(env.XDG_CONFIG_HOME, join(homedir(), ".config"));
-
-const expandHome = (path) => (path === "~" || path.startsWith("~/") ? join(homedir(), path.slice(1)) : path);
 
 function checkKeys(file, value, allowed, prefix) {
   for (const key of Object.keys(value)) if (!allowed.includes(key)) throw new Error(`${file}: unknown key "${prefix}${key}"`);

@@ -26,7 +26,7 @@ export const MAP_SCHEMA = object({
   version: { type: "number", meaning: "map format version; unset means 1" },
   name: string("same as the map's file name without .json", { required: true }),
   description: string("a note for people: what the map covers and what is out of scope"),
-  paths: list(string("absolute workspace path"), "workspace paths; a cwd under one of them uses this map, longest prefix first", { required: true }),
+  paths: list(string("absolute workspace path, or ~ or ~/... for the home dir of the machine reading the map"), "workspace paths; a cwd under one of them uses this map, longest prefix first", { required: true }),
   repos: list(
     object(
       {
