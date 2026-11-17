@@ -43,6 +43,15 @@ test("a PRD header without an epic is checked against the map's one PRD source w
   assert.deepEqual(verifyComment(c("a.ts", 1, body("FR-12")), { ...fromDoc, format: undefined }).refusals, ["FR-12 is not a use case in the PRD: no heading in it matches ^(UC_[A-Z]{2,}_[A-Z0-9]+): (\\S.*)$; set prd.heading in the project map when the PRD names its use cases another way"]);
 });
 
+test("a PRD EPIC header is refused where the map's PRD is one document, a prd.doc without tabs or prd.files, and the refusal names the PRD · form", () => {
+  const format = { heading: /^(FR-\d+): (\S.*)$/, fields: ["Rules"] };
+  const doc = "FR-12: Refunds\nRules\nRefunds lower the total.\n";
+  const body = `The total ignores refunds.\n\nPRD EPIC 03 · FR-12 rule 1:\n> Refunds lower the total.`;
+  const refusal = ['"PRD EPIC 03 · FR-12 rule 1:" names an epic, but the project map does not split the PRD into epic tabs; write "PRD · FR-12 <locator>:"'];
+  for (const prd of [{ doc }, { "*": doc }]) assert.deepEqual(verifyComment(c("a.ts", 1, body), { prd, diff: "", inRepo: () => false, format, wholePrd: true }).refusals, refusal);
+  assert.deepEqual(verifyComment(c("a.ts", 1, body), { prd: { "03": doc }, diff: "", inRepo: () => false, format, byEpic: true }), { refusals: [], unverified: [] });
+});
+
 test("the PRD header's id is checked against the use cases the map's prd.heading finds, not only UC ids", () => {
   const format = { heading: /^(FR-\d+): (\S.*)$/, fields: ["Rules"] };
   const fr = { prd: { "03": "FR-12: Refunds\nRules\nRefunds lower the total.\n" }, diff: "", inRepo: () => false, format };

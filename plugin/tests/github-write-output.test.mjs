@@ -70,6 +70,15 @@ test("a PRD without epic tabs is cited as PRD · <id>: post reads the whole Doc,
         assert.deepEqual(w.writes(), [], label);
       }
     }
+    const epic = world({ pr: 701, gh: { diff: DIFF, reviewComments: [{ id: 41, path: "src/a.ts", body: "x", commit_id: "c".repeat(40) }], write: { id: 9, html_url: "https://x/9" } }, web, map });
+    const head = epic.checkout.pr(701);
+    epic.file("req.md", spec);
+    epic.file("d.md", `# PR #701: comment line by line (head ${head.slice(0, 7)})\n\n## 1. \`src/a.ts:10\`\nThe total ignores refunds.\n\nPRD EPIC 03 · FR-12 rule 1:\n> Refunds lower the total.\n`);
+    assert.equal((await epic.run("draft-lint", ["pr-comment", "d.md", "--repo", "o/r"])).code, 0, label);
+    const refused = await epic.run("github-write", ["post", "d.md", "--repo", "o/r"]);
+    assert.notEqual(refused.code, 0, `${label}: ${refused.out}`);
+    assert.match(refused.out, /"PRD EPIC 03 · FR-12 rule 1:" names an epic, but the project map does not split the PRD into epic tabs; write "PRD · FR-12 <locator>:"/, label);
+    assert.deepEqual(epic.writes(), [], label);
   }
 });
 

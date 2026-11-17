@@ -50,7 +50,7 @@ function verifyWholePrd(header, id, quote, { prd, format = prdFormat(undefined),
   return refusals;
 }
 
-export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo, byEpic = false }) {
+export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo, byEpic = false, wholePrd = false }) {
   const refusals = [];
   const unverified = [];
   const [first, ...rest] = comment.body.split("\n");
@@ -65,6 +65,10 @@ export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo, b
     const [, epic, id] = header.match(PRD_HEADER) ?? [];
     if (header.startsWith("PRD · ")) {
       refusals.push(...verifyWholePrd(header, id, quote, { prd, format, byEpic }));
+      continue;
+    }
+    if (wholePrd) {
+      refusals.push(`"${header}" names an epic, but the project map does not split the PRD into epic tabs; write "PRD · ${id} <locator>:"`);
       continue;
     }
     const text = prd[epic] ?? prd["*"];
@@ -129,7 +133,7 @@ async function loadPrd(comments) {
     if (map.prd.doc && tab) prd[epic] = await fetchTab(map.prd.doc, tab);
   }
   if (map.prd.doc && !byEpic && comments.some((comment) => /^PRD · /m.test(comment.body))) prd.doc = await fetchTab(map.prd.doc);
-  return { prd, spec, format, byEpic };
+  return { prd, spec, format, byEpic, wholePrd: !byEpic && Boolean(map.prd.doc || map.prd.files?.length) };
 }
 
 function refuse(layer, lines) {
