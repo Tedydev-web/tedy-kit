@@ -2,13 +2,14 @@ import { infraEntry, isObject, listOr, objectOr, refName } from "../lib/deploy-t
 import { httpRequest, positionals } from "../lib/infra-classify-tools.mjs";
 import { expandHome } from "../lib/shell-segments.mjs";
 import { SECTION } from "./jenkins-job-meta.mjs";
+import { jenkinsClient } from "./jenkins-rest-client.mjs";
 
 const CLI_VALUE_FLAGS = new Set(["-s", "-auth", "-i", "-user", "-logger", "-bearer"]);
 const CLI = new Map([
-  ...[..."who-am-i list-jobs get-job version help list-plugins list-views get-view get-node session-id last-build".split(" ")].map((verb) => [verb, "R0"]),
-  ...[..."console list-credentials list-credentials-as-xml get-credentials-as-xml list-changes".split(" ")].map((verb) => [verb, "R1"]),
+  ...[..."who-am-i list-jobs get-job version help list-plugins list-views get-view get-node session-id".split(" ")].map((verb) => [verb, "R0"]),
+  ...[..."console last-build list-credentials list-credentials-as-xml get-credentials-as-xml list-changes".split(" ")].map((verb) => [verb, "R1"]),
   ...[..."create-job update-job copy-job enable-job disable-job reload-job set-build-description set-build-display-name create-view update-view create-node update-node connect-node disconnect-node offline-node online-node quiet-down cancel-quiet-down clear-queue stop-builds".split(" ")].map((verb) => [verb, "M"]),
-  ...[..."reload-configuration restart safe-restart shutdown safe-shutdown install-plugin import-credentials-as-xml create-credentials-by-xml update-credentials-by-xml create-credentials-domain-by-xml update-credentials-domain-by-xml".split(" ")].map((verb) => [verb, "P"]),
+  ...[..."reload-configuration restart safe-restart shutdown safe-shutdown install-plugin update-secret-file import-credentials-as-xml create-credentials-by-xml update-credentials-by-xml create-credentials-domain-by-xml update-credentials-domain-by-xml".split(" ")].map((verb) => [verb, "P"]),
   ...[..."delete-job delete-builds delete-node delete-view delete-credentials delete-credentials-domain".split(" ")].map((verb) => [verb, "D"]),
 ]);
 const CLI_PROGRAMS = new Set(["jenkins", "jenkins-cli"]);
@@ -114,23 +115,30 @@ function serverOf(context) {
   return servers.length === 1 ? { url: servers[0].url.replace(/\/+$/, ""), credentials_file: expandHome(servers[0].credentials_file) } : null;
 }
 
+const CLIENT_VERBS = ["build", "last-build", "update-secret-file"];
+const SYNC = "jenkins-credential";
+
 export function conflict(context, argv) {
   if (argv[0] === "java") return "run the Jenkins CLI through a `jenkins` command on PATH";
   const server = serverOf(context);
   if (!server) return `${context.spec} has no single Jenkins server in its deploy targets`;
-  const named = cliWords(argv.slice(1)).flags.get("-s");
-  return named !== undefined && named.replace(/\/+$/, "") !== server.url ? `-s ${named} conflicts with ${context.spec}, whose Jenkins is ${server.url}` : null;
+  const { flags, verb, job } = cliWords(argv.slice(1));
+  const named = flags.get("-s");
+  if (named !== undefined && named.replace(/\/+$/, "") !== server.url) return `-s ${named} conflicts with ${context.spec}, whose Jenkins is ${server.url}`;
+  const refused = classifyCli(argv.slice(1), null);
+  if (refused.refused) return refused.why;
+  if (!CLIENT_VERBS.includes(verb)) return `the jenkins pack's client runs only ${CLIENT_VERBS.slice(0, -1).join(", ")} and ${CLIENT_VERBS.at(-1)}; jenkins ${verb ?? "with no verb"} has no runner path`;
+  if (verb === "update-secret-file" && !context.secrets.some((secret) => secret.sync === `${SYNC}:${job}`)) return `${context.spec} maps no pass entry to ${SYNC}:${job ?? ""}`;
+  return null;
 }
 
-export function childEnv(env, context, argv) {
+export function childEnv(env) {
   for (const key of Object.keys(env)) if (key.startsWith("JENKINS_")) delete env[key];
-  const server = ownsArgv(argv) ? serverOf(context) : null;
-  if (server) Object.assign(env, { JENKINS_URL: server.url, JENKINS_CREDENTIALS_FILE: server.credentials_file });
   return env;
 }
 
 export const syncs = {
-  "jenkins-credential": (argv, id) => ownsArgv(argv) && /credentials-by-xml$/.test(cliWords(argv.slice(1)).verb ?? "") && argv.includes(id),
+  [SYNC]: (argv, id) => ownsArgv(argv) && cliWords(argv.slice(1)).verb === "update-secret-file" && cliWords(argv.slice(1)).job === id,
 };
 
 export function buildMatch(context, finding, kind) {
@@ -146,11 +154,42 @@ export function trigger({ target, value, sha }) {
 
 const failed = (what, result) => ({ failure: `${what} failed (exit ${result.status}): ${result.stderr.trim().split("\n").at(-1) ?? ""}`.trim() });
 
-export async function lastBuild({ execute, env, target, value }) {
-  const live = await execute("jenkins", ["last-build", target.job, "-p", `${target.env_param}=${value}`, "--sha-param", target.sha_param], { env });
-  const sha = live.stdout.trim().split("\n")[0];
-  if (live.status !== 0) return failed("jenkins last-build", live);
-  return sha ? { live: sha } : { failure: `jenkins last-build printed no SHA for ${target.job}` };
+const clientFor = (context) => {
+  const server = serverOf(context);
+  return jenkinsClient({ url: server.url, credentialsFile: server.credentials_file });
+};
+
+export async function lastBuild({ context, target, value }) {
+  try {
+    const build = await clientFor(context).lastBuild(target.job, { ...objectOr(target.select), [target.env_param]: value });
+    const sha = build?.parameters[target.sha_param];
+    return typeof sha === "string" && sha ? { live: sha } : { failure: `no successful build of ${target.job} with ${target.env_param}=${value} in its last builds names a ${target.sha_param}` };
+  } catch (error) {
+    return { failure: error.message };
+  }
+}
+
+const shownBuild = (build) => `#${build.number} ${build.result}\n${Object.entries(build.parameters).map(([name, item]) => `${name}=${typeof item === "string" || typeof item === "number" || typeof item === "boolean" ? item : "(not shown)"}`).join("\n")}\n`;
+
+export async function execute({ argv, context, input }) {
+  const { verb, job, params } = cliWords(argv.slice(1));
+  try {
+    const client = clientFor(context);
+    if (verb === "build") {
+      const started = await client.build(job, params);
+      if (started.cancelled) return { status: 1, stdout: "", stderr: `the queue item ${started.queue} of ${job} was cancelled before it started\n` };
+      return { status: 0, stdout: started.number ? `Started ${job} #${started.number}\n` : `Queued ${job} as ${started.queue}; not started yet: ${started.waiting}\n`, stderr: "" };
+    }
+    if (verb === "last-build") {
+      const build = await client.lastBuild(job, params);
+      return { status: build ? 0 : 1, stdout: build ? shownBuild(build) : "", stderr: build ? "" : `no successful build of ${job} matches ${Object.keys(params).join(", ") || "any parameters"} in its last builds\n` };
+    }
+    if (!input) return { status: 2, stdout: "", stderr: `no pass value reached the sync of ${job}\n` };
+    const updated = await client.updateSecretFile(job, input);
+    return { status: 0, stdout: `updated secret file credential ${updated.id} (${updated.fileName})\n`, stderr: "" };
+  } catch (error) {
+    return { status: 1, stdout: "", stderr: `${error.message}\n` };
+  }
 }
 
 export { failed };

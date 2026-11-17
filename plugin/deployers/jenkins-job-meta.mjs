@@ -8,7 +8,7 @@ export const infraSections = {
     object(
       {
         url: string("base URL, with no user or token in it", { required: true, pattern: "^https?://[^\\s/@]+(?:/\\S*)?$" }),
-        credentials_file: string("path of the file that holds the API user and token, ~/ allowed; never the token itself", { required: true }),
+        credentials_file: string("path of the CSV file whose header row names a user column and a token column (one data row), ~/ allowed; never the token itself", { required: true }),
       },
       "one Jenkins server",
     ),

@@ -52,7 +52,7 @@ Infrastructure that several project maps share, written once: plain JSON whose f
 
 | Key | Meaning |
 |---|---|
-| `jenkins.<name>` | `{ url, credentials_file }`: the base URL, with no user or token in it, and the path of the file that holds the API user and token. The kit never reads that file's content |
+| `jenkins.<name>` | `{ url, credentials_file }`: the base URL, with no user or token in it, and the path of a CSV file whose header row names a user column (`user`, `username`, `user id` or `login`) and a token column (`token`, `api token` or `password`), compared without case, spaces or punctuation, over exactly one data row. Only the jenkins pack's REST client reads it, inside the runner, and sends the pair as a Basic auth header; no cell reaches an argv, an env, the output or the audit |
 | `ssh.<alias>` | `{ tier }`: an alias from `~/.ssh/config` and the highest environment the host serves, `prod`, `staging` or `dev` |
 | `aws.<profile>` | `{ account_id, region }`: an AWS CLI profile name, its 12-digit account id and its default region |
 | `pass` | `{ root }`: the pass store directory |

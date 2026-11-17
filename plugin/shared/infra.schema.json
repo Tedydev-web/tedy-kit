@@ -21,7 +21,7 @@
             "pattern": "^https?://[^\\s/@]+(?:/\\S*)?$"
           },
           "credentials_file": {
-            "description": "path of the file that holds the API user and token, ~/ allowed; never the token itself",
+            "description": "path of the CSV file whose header row names a user column and a token column (one data row), ~/ allowed; never the token itself",
             "type": "string"
           }
         },

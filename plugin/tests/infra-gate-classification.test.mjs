@@ -116,6 +116,8 @@ const ROWS = {
     ["jenkins-cli get-credentials-as-xml system::system::jenkins _ shop-api-env-dev", "R1"],
     ["jenkins-cli build Shop/api-promote -p PROMOTE_TO=dev -p IMAGE_TAG=abc", "P"],
     ["jenkins-cli update-credentials-by-xml system::system::jenkins _ shop-api-env-dev", "P"],
+    ["jenkins last-build Shop/api-promote -p PROMOTE_TO=dev", "R1"],
+    ["jenkins update-secret-file shop-api-env-dev", "P"],
     ["jenkins-cli delete-job Shop/old", "D"],
     ["jenkins-cli groovy =", REFUSED],
     ["java -jar jenkins-cli.jar -s https://ci.example.com groovysh", REFUSED],

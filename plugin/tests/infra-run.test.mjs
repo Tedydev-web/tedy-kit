@@ -2,10 +2,12 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { lockPath } from "../lib/record-lock.mjs";
+import { FAKE_TOKEN, FAKE_USER, fakeCredentials, startFakeJenkins } from "./fake-jenkins-server-for-tests.mjs";
 import { infraInventory, writeInfraProfile } from "./infra-fixtures-for-tests.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -14,10 +16,13 @@ const RUNNER = join(HERE, "../scripts/infra-run.mjs");
 const FAKE = join(HERE, "fake-infra-bin-for-tests.mjs");
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const LIVE = "fedcba9876543210fedcba9876543210fedcba98";
-const SENTINEL = "SENTINEL-JENKINS-CREDENTIAL-a1b2c3";
+const PROMOTE_BUILDS = { "Shop/api-promote": [{ number: 9, result: "SUCCESS", parameters: { PROMOTE_TO: "staging", IMAGE_TAG: "2".repeat(40), PROJECT: "shop" } }, { number: 8, result: "SUCCESS", parameters: { PROMOTE_TO: "dev", IMAGE_TAG: LIVE, PROJECT: "shop" } }], "Shop/web-promote": [] };
+const AUTH = `Basic ${Buffer.from(`${FAKE_USER}:${FAKE_TOKEN}`).toString("base64")}`;
 const SECRET = "DB_PASSWORD=fake-s3cr3t-value\nTOKEN=fake-token-789";
 
-function workspace({ inventory = infraInventory() } = {}) {
+const runAsync = promisify(execFile);
+
+function workspace({ inventory = infraInventory(), jenkins = null, token = FAKE_TOKEN } = {}) {
   const root = tempDir("tedy-infra-run-");
   const bin = join(root, "bin");
   mkdirSync(bin);
@@ -26,9 +31,9 @@ function workspace({ inventory = infraInventory() } = {}) {
     chmodSync(join(bin, name), 0o755);
   }
   const credentials = join(root, "ci-credentials.csv");
-  writeFileSync(credentials, SENTINEL);
-  chmodSync(credentials, 0o000);
+  writeFileSync(credentials, `User Name,API Token\n${FAKE_USER},${token}\n`, { mode: 0o600 });
   inventory.infra.jenkins.ci.credentials_file = credentials;
+  if (jenkins) inventory.infra.jenkins.ci.url = jenkins.url;
   inventory.infra.pass.root = join(root, "store");
   const profile = writeInfraProfile(join(root, "profile"), inventory);
   const state = join(root, "state");
@@ -38,10 +43,19 @@ function workspace({ inventory = infraInventory() } = {}) {
     const result = spawnSync(process.execPath, [RUNNER, ...args], { env: { ...base, ...extra }, encoding: "utf8", timeout: 30_000 });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   };
+  const runLater = async (args, extra = {}) => {
+    try {
+      const { stdout, stderr } = await runAsync(process.execPath, [RUNNER, ...args], { env: { ...base, ...extra }, encoding: "utf8", timeout: 30_000 });
+      return { status: 0, stdout, stderr };
+    } catch (error) {
+      return { status: error.code, stdout: error.stdout ?? "", stderr: error.stderr ?? "" };
+    }
+  };
   const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
   const audit = () => (existsSync(join(state, "infra-audit.jsonl")) ? readFileSync(join(state, "infra-audit.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
   const previewOf = (result) => result.stdout.match(/^preview: ([0-9a-f]{16})$/m)?.[1];
-  return { root, state, run, calls, audit, previewOf, profile };
+  const leftovers = () => [readFileSync(join(state, "infra-audit.jsonl"), "utf8"), ...(existsSync(join(state, "infra-previews")) ? readdirSync(join(state, "infra-previews")).map((file) => readFileSync(join(state, "infra-previews", file), "utf8")) : []), ...calls().map((call) => JSON.stringify(call))].join("\n");
+  return { root, state, run, runLater, calls, audit, previewOf, profile, leftovers };
 }
 
 test("read projects secret values to names, frames the output as untrusted data and runs in a clean env", () => {
@@ -173,70 +187,124 @@ test("ansible previews with --check --diff and runs the playbook only while the 
   assert.deepEqual(ws.calls().map((call) => call.args.includes("--check")), [true, true, true, false]);
 });
 
-test("a Jenkins deploy pins the SHA, shows the live one and never reads the credentials file", () => {
-  const ws = workspace();
-  const build = ["--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=dev", "-p", "IMAGE_TAG=0123456"];
-  assert.match(ws.run(["preview", "shop/dev", ...build]).stderr, /a deploy needs --sha/);
-  const preview = ws.run(["preview", "shop/dev", "--sha", SHA, ...build]);
-  assert.equal(preview.status, 0, preview.stderr);
-  assert.match(preview.stdout, new RegExp(`^live: ${LIVE}$`, "m"));
-  assert.match(preview.stdout, /^to deploy: 0123456$/m);
-  const hash = ws.previewOf(preview);
-  const ran = ws.run(["run", "shop/dev", "--sha", SHA, "--preview", hash, ...build]);
-  assert.equal(ran.status, 0, ran.stderr);
-  assert.equal(ran.stdout, "Started Shop/api-promote #42\n");
-  const calls = ws.calls();
-  assert.deepEqual(calls.map((call) => call.args[0]), ["last-build", "last-build", "build"]);
-  assert.deepEqual(calls[0].args, ["last-build", "Shop/api-promote", "-p", "PROMOTE_TO=dev", "--sha-param", "IMAGE_TAG"]);
-  for (const call of calls) assert.deepEqual(call.env, { JENKINS_URL: "https://ci.example.com", JENKINS_CREDENTIALS_FILE: join(ws.root, "ci-credentials.csv") });
-  const everything = [preview.stdout, preview.stderr, ran.stdout, ran.stderr, readFileSync(join(ws.state, "infra-audit.jsonl"), "utf8")].join("\n");
-  assert.ok(!everything.includes(SENTINEL));
+test("a Jenkins deploy pins the SHA, reads the live one from the job's builds over REST and keeps the API token out of every output, record and child", async () => {
+  const jenkins = await startFakeJenkins({ builds: PROMOTE_BUILDS, queueWaits: 0 });
+  try {
+    const ws = workspace({ jenkins });
+    const build = ["--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=dev", "-p", "IMAGE_TAG=0123456"];
+    assert.match((await ws.runLater(["preview", "shop/dev", ...build])).stderr, /a deploy needs --sha/);
+    const preview = await ws.runLater(["preview", "shop/dev", "--sha", SHA, ...build]);
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stdout, new RegExp(`^live: ${LIVE}$`, "m"));
+    assert.match(preview.stdout, /^to deploy: 0123456$/m);
+    const ran = await ws.runLater(["run", "shop/dev", "--sha", SHA, "--preview", ws.previewOf(preview), ...build]);
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.equal(ran.stdout, "Started Shop/api-promote #42\n");
+    assert.deepEqual(jenkins.requests.map((request) => `${request.method} ${request.path}`), ["GET /job/Shop/job/api-promote/api/json", "GET /job/Shop/job/api-promote/api/json", "GET /crumbIssuer/api/json", "POST /job/Shop/job/api-promote/buildWithParameters", "GET /queue/item/7/api/json"]);
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(jenkins.requests[3].body)), { PROMOTE_TO: "dev", IMAGE_TAG: "0123456" });
+    for (const request of jenkins.requests) assert.equal(request.headers.authorization, AUTH);
+    assert.deepEqual(ws.calls().filter((call) => call.bin === "jenkins"), []);
+    for (const call of ws.calls()) assert.deepEqual(Object.keys(call.env).filter((key) => key.startsWith("JENKINS_")), []);
+    const everything = [preview.stdout, preview.stderr, ran.stdout, ran.stderr, ws.leftovers()].join("\n");
+    for (const form of [FAKE_TOKEN, AUTH.slice(6)]) assert.ok(!everything.includes(form), form);
+  } finally {
+    await jenkins.close();
+  }
 });
 
-test("a Jenkins deploy of another SHA, of another environment's value, or with a failing last-build read is refused", () => {
-  const ws = workspace();
-  const other = ["--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=dev", "-p", "IMAGE_TAG=bbbbbbb"];
-  const hash = ws.previewOf(ws.run(["preview", "shop/dev", "--sha", SHA, ...other]));
-  assert.match(ws.run(["run", "shop/dev", "--sha", SHA, "--preview", hash, ...other]).stderr, new RegExp(`the command deploys bbbbbbb, not --sha ${SHA}`));
-  const prodValue = ws.run(["preview", "shop/dev", "--sha", SHA, "--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=main", "-p", "IMAGE_TAG=0123456"]);
-  assert.match(prodValue.stderr, /preview failed: the build deploys shop-api with main, which is not a target of shop\/dev/);
-  const failing = ws.run(["preview", "shop/dev", "--sha", SHA, "--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=dev", "-p", "IMAGE_TAG=0123456"], { FAKE_JENKINS_FAIL: "1" });
-  assert.equal(failing.status, 3);
-  assert.match(failing.stderr, /preview failed: jenkins last-build failed \(exit 1\): no access to the job/);
-  assert.equal(ws.calls().filter((call) => call.args[0] === "build").length, 0);
+test("a Jenkins deploy of another SHA, of another environment's value, with a refused build read, or of a verb the client lacks is refused", async () => {
+  const jenkins = await startFakeJenkins({ builds: PROMOTE_BUILDS });
+  try {
+    const ws = workspace({ jenkins });
+    const other = ["--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=dev", "-p", "IMAGE_TAG=bbbbbbb"];
+    const hash = ws.previewOf(await ws.runLater(["preview", "shop/dev", "--sha", SHA, ...other]));
+    assert.match((await ws.runLater(["run", "shop/dev", "--sha", SHA, "--preview", hash, ...other])).stderr, new RegExp(`the command deploys bbbbbbb, not --sha ${SHA}`));
+    const prodValue = await ws.runLater(["preview", "shop/dev", "--sha", SHA, "--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=main", "-p", "IMAGE_TAG=0123456"]);
+    assert.match(prodValue.stderr, /preview failed: the build deploys shop-api with main, which is not a target of shop\/dev/);
+    const none = await ws.runLater(["preview", "shop/staging", "--sha", SHA, "--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=staging", "-p", "IMAGE_TAG=0123456"]);
+    assert.equal(none.status, 0, none.stderr);
+    assert.match(none.stdout, new RegExp(`^live: ${"2".repeat(40)}$`, "m"));
+    for (const verb of [["console", "Shop/api-promote"], ["groovy", "="], ["update-credentials-by-xml", "system::system::jenkins", "_", "x"]]) {
+      const refused = await ws.runLater(["preview", "shop/dev", "--", "jenkins", ...verb]);
+      assert.equal(refused.status, 3, verb.join(" "));
+      assert.match(refused.stderr, /refused: .*(?:runs only build, last-build and update-secret-file|arbitrary code)/, verb.join(" "));
+    }
+    assert.equal(jenkins.requests.filter((request) => request.method === "POST").length, 0);
+  } finally {
+    await jenkins.close();
+  }
+  const denied = await startFakeJenkins({ builds: PROMOTE_BUILDS });
+  try {
+    const ws = workspace({ jenkins: denied, token: "wrong-token-value" });
+    const failing = await ws.runLater(["preview", "shop/dev", "--sha", SHA, "--", "jenkins", "build", "Shop/api-promote", "-p", "PROMOTE_TO=dev", "-p", "IMAGE_TAG=0123456"]);
+    assert.equal(failing.status, 3);
+    assert.match(failing.stderr, /preview failed: GET \/job\/Shop\/job\/api-promote\/api\/json on http:\/\/127\.0\.0\.1:\d+ answered 401/);
+    assert.ok(!`${failing.stdout}${failing.stderr}${ws.leftovers()}`.includes("wrong-token-value"));
+  } finally {
+    await denied.close();
+  }
 });
 
-test("an amplify-pointer deploy triggers its Jenkins job and shows the Amplify live SHA, the SHA to deploy and the branch head", () => {
-  const inventory = infraInventory();
-  const ws = workspace({ inventory });
-  const remote = join(ws.root, "remote.git");
-  const git = (...args) => execFileSync("git", args, { cwd: ws.root, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" } }).trim();
-  git("init", "-q", "--bare", remote);
-  git("init", "-q", "fe");
-  git("-C", "fe", "commit", "-q", "--allow-empty", "-m", "release");
-  git("-C", "fe", "remote", "add", "origin", remote);
-  git("-C", "fe", "push", "-q", "origin", "HEAD:refs/heads/deploy/prod");
-  const head = git("-C", "fe", "rev-parse", "HEAD");
-  inventory.maps[0].paths = [ws.root];
-  writeInfraProfile(ws.profile, inventory);
-  const build = (sha) => ["--", "jenkins", "build", "Shop/web-promote", "-p", "PROMOTE_TO=prod", "-p", `SHA=${sha}`];
-  const preview = ws.run(["preview", "shop/prod", "--sha", head, ...build(head)]);
-  assert.equal(preview.status, 0, preview.stderr);
-  assert.match(preview.stdout, /^environment: shop\/prod \(tier prod\)$/m);
-  assert.match(preview.stdout, new RegExp(`^live: ${LIVE}\\nto deploy: ${head}\\nbranch head: ${head}$`, "m"));
-  const ran = ws.run(["run", "shop/prod", "--sha", head, "--preview", ws.previewOf(preview), ...build(head)]);
-  assert.equal(ran.status, 0, ran.stderr);
-  assert.equal(ran.stdout, "Started Shop/web-promote #42\n");
-  const other = "b".repeat(40);
-  const stale = ws.previewOf(ws.run(["preview", "shop/prod", "--sha", head, ...build(other)]));
-  assert.match(ws.run(["run", "shop/prod", "--sha", head, "--preview", stale, ...build(other)]).stderr, new RegExp(`the command deploys ${other}, not --sha ${head}`));
-  const calls = ws.calls();
-  for (const call of calls.filter((entry) => entry.bin === "aws")) assert.deepEqual([call.args.slice(0, 2), call.env.AWS_PROFILE], [["amplify", "list-jobs"], "shop_aws"]);
-  for (const call of calls.filter((entry) => entry.bin === "jenkins")) assert.equal(call.env.AWS_PROFILE, undefined);
-  assert.equal(calls.filter((call) => call.args[0] === "build").length, 1);
-  const raw = ["--", "aws", "amplify", "start-job", "--app-id", "d000example", "--branch-name", "deploy/prod", "--job-type", "RELEASE"];
-  const rawHash = ws.previewOf(ws.run(["preview", "shop/prod", "--sha", head, ...raw]));
-  assert.match(ws.run(["run", "shop/prod", "--sha", head, "--preview", rawHash, ...raw]).stderr, /matches no target in the map's deploy block, so the runner cannot pin its SHA/);
+test("a Jenkins secret file sync reads the mapped pass entry itself and posts it as the credential's config.xml, never in argv, env or output", async () => {
+  const jenkins = await startFakeJenkins({ credentials: [fakeCredentials()] });
+  try {
+    const ws = workspace({ jenkins });
+    const sync = ["--", "jenkins", "update-secret-file", "shop-api-env-dev"];
+    const preview = await ws.runLater(["preview", "shop/dev", ...sync]);
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stdout, /^class: P,/m);
+    const ran = await ws.runLater(["run", "shop/dev", "--preview", ws.previewOf(preview), ...sync]);
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.match(ran.stdout, /^updated secret file credential shop-api-env-dev \(\.env\)$/m);
+    assert.equal(jenkins.store.get("shop-api-env-dev").bytes, SECRET);
+    assert.deepEqual(ws.calls().map((call) => [call.bin, call.args]), [["pass", ["show", "projects/shop-api/.env.dev.pass"]]]);
+    const seen = [preview.stdout, preview.stderr, ran.stdout, ran.stderr, ws.leftovers().replace(/"stdin":"[^"]*"/g, "")].join("\n");
+    for (const form of [SECRET, "fake-s3cr3t-value", "fake-token-789", Buffer.from(SECRET).toString("base64"), FAKE_TOKEN]) assert.ok(!seen.includes(form), form);
+    const unmapped = await ws.runLater(["preview", "shop/dev", "--", "jenkins", "update-secret-file", "shop-web-env-prod"]);
+    assert.equal(unmapped.status, 3);
+    assert.match(unmapped.stderr, /refused: shop\/dev maps no pass entry to jenkins-credential:shop-web-env-prod/);
+  } finally {
+    await jenkins.close();
+  }
+});
+
+test("an amplify-pointer deploy triggers its Jenkins job and shows the Amplify live SHA, the SHA to deploy and the branch head", async () => {
+  const jenkins = await startFakeJenkins({ builds: PROMOTE_BUILDS, queueWaits: 0 });
+  try {
+    const inventory = infraInventory();
+    const ws = workspace({ inventory, jenkins });
+    const remote = join(ws.root, "remote.git");
+    const git = (...args) => execFileSync("git", args, { cwd: ws.root, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" } }).trim();
+    git("init", "-q", "--bare", remote);
+    git("init", "-q", "fe");
+    git("-C", "fe", "commit", "-q", "--allow-empty", "-m", "release");
+    git("-C", "fe", "remote", "add", "origin", remote);
+    git("-C", "fe", "push", "-q", "origin", "HEAD:refs/heads/deploy/prod");
+    const head = git("-C", "fe", "rev-parse", "HEAD");
+    inventory.maps[0].paths = [ws.root];
+    writeInfraProfile(ws.profile, inventory);
+    const build = (sha) => ["--", "jenkins", "build", "Shop/web-promote", "-p", "PROMOTE_TO=prod", "-p", `SHA=${sha}`];
+    const preview = await ws.runLater(["preview", "shop/prod", "--sha", head, ...build(head)]);
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stdout, /^environment: shop\/prod \(tier prod\)$/m);
+    assert.match(preview.stdout, new RegExp(`^live: ${LIVE}\\nto deploy: ${head}\\nbranch head: ${head}$`, "m"));
+    const ran = await ws.runLater(["run", "shop/prod", "--sha", head, "--preview", ws.previewOf(preview), ...build(head)]);
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.equal(ran.stdout, "Started Shop/web-promote #42\n");
+    const other = "b".repeat(40);
+    const stale = ws.previewOf(await ws.runLater(["preview", "shop/prod", "--sha", head, ...build(other)]));
+    assert.match((await ws.runLater(["run", "shop/prod", "--sha", head, "--preview", stale, ...build(other)])).stderr, new RegExp(`the command deploys ${other}, not --sha ${head}`));
+    const calls = ws.calls();
+    for (const call of calls.filter((entry) => entry.bin === "aws")) assert.deepEqual([call.args.slice(0, 2), call.env.AWS_PROFILE], [["amplify", "list-jobs"], "shop_aws"]);
+    assert.deepEqual(calls.filter((entry) => entry.bin === "jenkins"), []);
+    const posts = jenkins.requests.filter((request) => request.method === "POST");
+    assert.deepEqual(posts.map((request) => [request.path, Object.fromEntries(new URLSearchParams(request.body))]), [["/job/Shop/job/web-promote/buildWithParameters", { PROMOTE_TO: "prod", SHA: head }]]);
+    const raw = ["--", "aws", "amplify", "start-job", "--app-id", "d000example", "--branch-name", "deploy/prod", "--job-type", "RELEASE"];
+    const rawHash = ws.previewOf(await ws.runLater(["preview", "shop/prod", "--sha", head, ...raw]));
+    assert.match((await ws.runLater(["run", "shop/prod", "--sha", head, "--preview", rawHash, ...raw])).stderr, /matches no target in the map's deploy block, so the runner cannot pin its SHA/);
+  } finally {
+    await jenkins.close();
+  }
 });
 
 test("a compose deploy runs on the environment's host only when an image carries the pinned SHA", () => {

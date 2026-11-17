@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { packOwning } from "./deployers.mjs";
 import { awsWords } from "./infra-classify-aws.mjs";
 import { classifyArgv, loadInventory, MEANING } from "./infra-classify.mjs";
 import { childEnv, conflict, resolveEnvironment } from "./infra-run-env.mjs";
@@ -148,7 +149,8 @@ export async function main(args, { env = process.env, write = (text) => process.
     }
     if (!audit({ decision: "start", tier: context.tier, class: cls, preview: parsed.preview, sha, ...(secret && { secret: secret.entry }) })) return refuse("the audit line could not be written");
     const [program, ...rest] = preview?.execArgv ?? argv;
-    const result = await execute(program, rest, { env: vars, input });
+    const owner = packOwning(argv);
+    const result = owner?.execute ? await owner.execute({ argv, context, input }) : await execute(program, rest, { env: vars, input });
     if (preview?.plan) rmSync(preview.plan, { force: true });
     const aws = argv[0] === "aws" ? awsWords(argv.slice(1)) : null;
     const body = aws && SECRET_VALUE_READS.has(`${aws.service} ${aws.op}`) ? projectSecrets(result.stdout) : result.stdout;

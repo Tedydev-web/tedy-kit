@@ -25,15 +25,6 @@ if (bin === "aws") {
   else if (has("ssm", "put-parameter")) out(`${stdin}\n${Buffer.from(stdin).toString("base64")}\n${encodeURIComponent(stdin)}\n{"Version":3}\n`);
   else if (has("ec2", "start-instances")) out("started\n");
   else out("ok\n");
-} else if (bin === "jenkins") {
-  if (args[0] === "last-build") {
-    if (env.FAKE_JENKINS_FAIL) {
-      process.stderr.write("no access to the job\n");
-      process.exit(1);
-    }
-    out(`${env.FAKE_LIVE}\n`);
-  } else if (args[0] === "build") out(`Started ${args[1]} #42\n`);
-  else out(`read ${stdin.length} characters\n`);
 } else if (bin === "terraform") {
   const plan = args.find((word) => word.startsWith("-out="))?.slice(5);
   if (args.includes("plan")) {
