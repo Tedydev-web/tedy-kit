@@ -143,11 +143,18 @@ const byName = (items, wanted, kind) => {
 };
 
 const isoDate = (value, flag) => {
+  if (value === "none") return null;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value) throw new Error(`--${flag} takes a date as YYYY-MM-DD, not "${value}"`);
   return value;
 };
 
-export function setPayload(lockVersion, { status, assignee, priority, estimate, start, due }, refs) {
+export const isOnHold = (status, onHold = []) => Boolean(status) && onHold.some((name) => name.toLowerCase() === String(status).toLowerCase());
+
+export function setPayload(lockVersion, { status, assignee, priority, estimate, start, due }, refs, onHold = []) {
+  if (isOnHold(status, onHold)) {
+    start ??= "none";
+    due ??= "none";
+  }
   const links = {};
   if (status) links.status = { href: byName(refs.statuses, status, "status") };
   if (assignee) links.assignee = { href: matchName(refs.assignees, assignee).href };
@@ -157,7 +164,7 @@ export function setPayload(lockVersion, { status, assignee, priority, estimate, 
   if (estimate !== undefined) payload.estimatedTime = isoDuration(estimate);
   if (start !== undefined) payload.startDate = isoDate(start, "start");
   if (due !== undefined) payload.dueDate = isoDate(due, "due");
-  if (start !== undefined && due !== undefined && start > due) throw new Error(`--start ${start} is after --due ${due}`);
+  if (payload.startDate && payload.dueDate && start > due) throw new Error(`--start ${start} is after --due ${due}`);
   if (start !== undefined || due !== undefined) payload.scheduleManually = true;
   if (Object.keys(links).length) payload._links = links;
   return payload;

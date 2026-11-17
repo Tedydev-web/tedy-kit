@@ -88,6 +88,7 @@ export const MAP_SCHEMA = object({
       task_word_ceiling: { type: "number", meaning: "most words in a task description; task-lint blocks above it", fallback: 220 },
       flow: mapOf(FLOW_STEP, "status flow keyed by work item type"),
       not_started: list(string("status"), "statuses a person sets before work starts"),
+      on_hold: list(string("status"), "statuses that pause work; a work item moved into one loses its start and due dates"),
       merge_status: mapOf(string("status"), "legacy: status per type once its PR merged"),
       open_status: mapOf(string("status"), "legacy: status per type when its PR opens"),
       revert_status: mapOf(string("status"), "legacy: status per type after a revert"),

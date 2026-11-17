@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STATE_DIR } from "../../lib/hook-io.mjs";
-import { addSlugs, buildPayload, foreignActivity, forgetSlugs, loadConfig, loadRefs, mergePayload, planWrites, readSidecar, recordLastApply, setPayload, sidecarPath, workPackageFilters, workPackageLine, writeSidecar } from "./client.mjs";
+import { addSlugs, buildPayload, foreignActivity, forgetSlugs, isOnHold, loadConfig, loadRefs, mergePayload, planWrites, readSidecar, recordLastApply, setPayload, sidecarPath, workPackageFilters, workPackageLine, writeSidecar } from "./client.mjs";
 import { closedStatuses, closestWorkPackage, listWorkPackages } from "./dedup.mjs";
 import { deleteRelation, setRelation } from "./relation.mjs";
 import { resolveMap } from "../../lib/project-map.mjs";
@@ -164,7 +164,8 @@ async function apply(client, project, drafts, file, recorded) {
       const status = statuses.find((candidate) => candidate.name.toLowerCase() === draft.status.toLowerCase());
       if (!status) throw new Error(`status "${draft.status}" does not exist`);
       const current = await client.request(`/api/v3/work_packages/${saved.id}`);
-      await client.request(`/api/v3/work_packages/${saved.id}`, { method: "PATCH", body: { lockVersion: current.lockVersion, _links: { status: { href: status._links.self.href } } } });
+      const cleared = isOnHold(status.name, resolveMap(process.cwd())?.map.tracker?.on_hold) ? { startDate: null, dueDate: null, scheduleManually: true } : {};
+      await client.request(`/api/v3/work_packages/${saved.id}`, { method: "PATCH", body: { lockVersion: current.lockVersion, ...cleared, _links: { status: { href: status._links.self.href } } } });
       recorded();
     }
   }
@@ -192,9 +193,10 @@ async function quickSet(client, id, flags, recorded) {
     priorities: flags.priority ? (await client.request("/api/v3/priorities"))._embedded.elements : [],
     assignees: flags.assignee ? (await loadRefs(client, project)).assignees : [],
   };
-  const payload = setPayload(current.lockVersion, { status: flags.status, assignee: flags.assignee, priority: flags.priority, estimate: flags.estimate === undefined ? undefined : Number(flags.estimate), start: flags.start, due: flags.due }, refs);
+  const payload = setPayload(current.lockVersion, { status: flags.status, assignee: flags.assignee, priority: flags.priority, estimate: flags.estimate === undefined ? undefined : Number(flags.estimate), start: flags.start, due: flags.due }, refs, resolveMap(process.cwd())?.map.tracker?.on_hold);
   const before = { status: current._links.status?.title, assignee: current._links.assignee?.title ?? "none", priority: current._links.priority?.title, estimate: current.estimatedTime ?? "none", start: current.startDate ?? "none", due: current.dueDate ?? "none" };
-  const changes = ["status", "assignee", "priority", "estimate", "start", "due"].filter((field) => flags[field] !== undefined).map((field) => `${field} ${before[field]} → ${flags[field]}`);
+  const after = { ...flags, start: payload.startDate === undefined ? undefined : payload.startDate ?? "none", due: payload.dueDate === undefined ? undefined : payload.dueDate ?? "none" };
+  const changes = ["status", "assignee", "priority", "estimate", "start", "due"].filter((field) => after[field] !== undefined).map((field) => `${field} ${before[field]} → ${after[field]}`);
   const form = await client.request(`/api/v3/work_packages/${id}/form`, { method: "POST", body: payload });
   const errors = Object.values(form?._embedded?.validationErrors ?? {}).map((error) => error.message);
   console.log(`${describe(current)} | ${changes.join(", ")} | ${errors.length ? `form errors: ${errors.join("; ")}` : "form ok"} | lock ${current.lockVersion}`);
@@ -433,7 +435,7 @@ async function main(input) {
     const updated = planWrites(drafts, JSON.parse(readSidecar(sidecarPath(client.host, project)))).flatMap((step) => (step.id ? [record("wp", step.id)] : []));
     return withRecords([record("project", project), ...updated], (recorded) => apply(client, project, drafts, target, recorded));
   }
-  console.error("usage: openproject.mjs get <id> [--relations] [--activities] | get <api path> | list [--parent <id>] [--assignee <name>] [--status open|<name>] [--type <name>] [--project <id>] | preview <drafts.json> [--project <id>] | apply <drafts.json> [--project <id>] | set <id> [--status <name>] [--assignee <name>] [--priority <name>] [--estimate <hours>] [--start <YYYY-MM-DD>] [--due <YYYY-MM-DD>] [--apply --lock <n>] | comment <id> --body-file <file> [--apply] | comment-edit <activity-id> --body-file <file> [--apply] | relation <from-id> <to-id> --type <relates|blocks|precedes|follows|…> [--apply] | relation-delete <relation-id> [--apply] | pr-body <id> | rollback [--project <id>] [--delete] [--apply]");
+  console.error("usage: openproject.mjs get <id> [--relations] [--activities] | get <api path> | list [--parent <id>] [--assignee <name>] [--status open|<name>] [--type <name>] [--project <id>] | preview <drafts.json> [--project <id>] | apply <drafts.json> [--project <id>] | set <id> [--status <name>] [--assignee <name>] [--priority <name>] [--estimate <hours>] [--start <YYYY-MM-DD|none>] [--due <YYYY-MM-DD|none>] [--apply --lock <n>] | comment <id> --body-file <file> [--apply] | comment-edit <activity-id> --body-file <file> [--apply] | relation <from-id> <to-id> --type <relates|blocks|precedes|follows|…> [--apply] | relation-delete <relation-id> [--apply] | pr-body <id> | rollback [--project <id>] [--delete] [--apply]");
   return 2;
 }
 

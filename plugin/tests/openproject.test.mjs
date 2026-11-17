@@ -130,3 +130,13 @@ test("a quick set builds a PATCH with only the named fields and the lock it was 
   assert.throws(() => setPayload(5, { status: "Done" }, refs), /status "Done" does not exist/);
   assert.throws(() => setPayload(5, {}, refs), /nothing to set/);
 });
+
+test("a quick set clears dates with none, and a move into an on_hold status clears both unless dates are named", () => {
+  const refs = { statuses: [{ name: "On hold", _links: { self: { href: "/api/v3/statuses/13" } } }, { name: "In progress", _links: { self: { href: "/api/v3/statuses/7" } } }] };
+  assert.deepEqual(setPayload(5, { start: "none", due: "none" }, refs), { lockVersion: 5, startDate: null, dueDate: null, scheduleManually: true });
+  assert.deepEqual(setPayload(5, { status: "on hold" }, refs, ["On hold", "Blocked"]), { lockVersion: 5, startDate: null, dueDate: null, scheduleManually: true, _links: { status: { href: "/api/v3/statuses/13" } } });
+  assert.deepEqual(setPayload(5, { status: "On hold", due: "2026-12-01" }, refs, ["On hold"]), { lockVersion: 5, startDate: null, dueDate: "2026-12-01", scheduleManually: true, _links: { status: { href: "/api/v3/statuses/13" } } });
+  assert.deepEqual(setPayload(5, { status: "In progress" }, refs, ["On hold"]), { lockVersion: 5, _links: { status: { href: "/api/v3/statuses/7" } } });
+  assert.throws(() => setPayload(5, { start: "2026-12-02", due: "2026-12-01" }, refs), /is after/);
+  assert.throws(() => setPayload(5, { start: "soon" }, refs), /YYYY-MM-DD/);
+});

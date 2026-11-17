@@ -365,6 +365,14 @@
                 "type": "string"
               }
             },
+            "on_hold": {
+              "description": "statuses that pause work; a work item moved into one loses its start and due dates",
+              "type": "array",
+              "items": {
+                "description": "status",
+                "type": "string"
+              }
+            },
             "merge_status": {
               "description": "legacy: status per type once its PR merged",
               "type": "object",
