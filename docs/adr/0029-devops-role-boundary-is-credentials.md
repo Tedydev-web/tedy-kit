@@ -18,9 +18,9 @@ Both probes ran on 2026-11-17 with Claude Code 2.1.325 and model `claude-haiku-5
   - The session showed a prompt: `Hook PreToolUse:Bash requires confirmation for this command: PROBE-A-ASK reason from the probe hook [settings]`, then `Do you want to proceed?` with `1. Yes` and `2. No`.
   - The status line read `bypass permissions on` at the same time.
   - Esc declined the prompt, the screen showed `Interrupted · What should Claude do instead?`, and the command did not run.
-- **Control**: the same run, with a hook that only logs and returns nothing. It showed no prompt, and `probe` was printed about 5 seconds after the trust dialog.
+- **Control**: the same run, with a hook that only logs and returns nothing. Its log shows the hook fired on `echo probe` with `permission_mode: bypassPermissions`. Its screen was not read before the probe folder was removed, so a missing prompt in the control is not observed. The ask run's conclusion does not rest on it: that prompt named the hook, its reason and the `[settings]` source.
 - **`-p`**: `claude -p --model claude-haiku-5-5 --permission-mode bypassPermissions --output-format stream-json --verbose "<same prompt>"`.
-  - The result was `is_error: true`, with the hook reason as the tool result. `permission_denials` listed the `echo probe` call, and the command did not run.
+  - The tool result was the hook reason, with `is_error: true`. The run's result event was `success`, and its `permission_denials` listed the `echo probe` call. The command did not run.
 - Result: a hook `ask` prompts in bypass mode on 2.1.325, interactively. In `-p` it becomes a denial.
 
 ### B: the transcript after `updatedToolOutput`
