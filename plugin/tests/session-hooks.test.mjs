@@ -166,3 +166,34 @@ test("the Stop nudge pushes a session that asks in prose toward AskUserQuestion"
   const entries = [prompt("x"), say("Anh muốn em đăng các góp ý này không?")];
   assert.equal(decideNudge(entries, false, undefined).nudge, true);
 });
+
+test("the agenda line shows outside client projects, finds the agenda through the tedy-kit map, and stays out of client sessions", async () => {
+  const { agendaNotice } = await import("../lib/session-hooks.mjs");
+  const root = tempDir("tedy-agenda-maps-");
+  const kit = join(root, "kit");
+  const client = join(root, "client");
+  const plain = join(root, "workspace");
+  const projects = join(root, "projects");
+  for (const dir of [join(kit, "docs/prior-art/private"), client, plain, projects]) mkdirSync(dir, { recursive: true });
+  const agenda = join(kit, "docs/prior-art/private/agenda.md");
+  const row = (id, status, next) => `| ${id} | q | 261116 | s | ${status} | ${status === "open" ? "-" : "technically-verified"} | ${status === "open" ? "-" : "notes/x.md"} | ${next} | a, b |\n`;
+  writeFileSync(agenda, "| id | question | asked | surface | status | tier | answer | next | keywords |\n|---|---|---|---|---|---|---|---|---|\n" + row("Q01", "open", "261101") + row("Q02", "open", "release") + row("Q03", "open", "model") + row("Q04", "answered", "release"));
+  const map = (name, path) => JSON.stringify({ name, paths: [path], repos: [{ path: ".", role: "app" }], language: { pr_review: "en" }, tracker: false });
+  writeFileSync(join(projects, "client.json"), map("client", client));
+  assert.equal(agendaNotice(plain, { dir: projects, today: "2026-11-18" }), "", "no tedy-kit map, no line");
+  writeFileSync(join(projects, "tedy-kit.json"), map("tedy-kit", kit));
+  const line = `Agenda: 3 open, 1 due → ${agenda}`;
+  assert.equal(agendaNotice(plain, { dir: projects, today: "2026-11-18" }), line);
+  assert.equal(agendaNotice(kit, { dir: projects, today: "2026-11-18" }), line);
+  assert.equal(agendaNotice(join(client, "src"), { dir: projects, today: "2026-11-18" }), "");
+});
+
+test("the waiting list leaves room for the agenda line inside the block cap", async () => {
+  const { BLOCK_CAP, waitingNotice } = await import("../lib/session-hooks.mjs");
+  const dir = tempDir("tedy-waiting-cap-");
+  mkdirSync(join(dir, "plans/drafts"), { recursive: true });
+  for (let i = 0; i < 40; i += 1) writeFileSync(join(dir, "plans/drafts", `${String(i).padStart(2, "0")}-${"x".repeat(150)}.md`), "draft\n");
+  const map = { name: "c", paths: [dir], repos: [{ path: ".", role: "app" }] };
+  assert.ok(waitingNotice(map, 400).length <= 400);
+  assert.ok(waitingNotice(map).length <= BLOCK_CAP);
+});

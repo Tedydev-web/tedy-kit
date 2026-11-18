@@ -46,14 +46,13 @@ export function parseNote({ slug, text, place }) {
   const { body, field, list } = split(text);
   const sourcesBlock = body.split(/^## Sources\n/m)[1]?.split(/^## /m)[0] ?? "";
   const sources = sourcesBlock.split("\n").filter((line) => /^- (https?:\/\/|plans\/)/.test(line)).map((line) => line.slice(2).trim());
-  return { kind: "note", slug, place, name: field("title"), domains: list("domains"), useWhen: field("use-when") ?? "", channels: list("channels"), verified: field("verified"), read: field("read"), strength: field("strength"), positions: list("positions"), sources, lessons: [] };
+  return { kind: "note", slug, place, name: field("title"), domains: list("domains"), useWhen: field("use-when") ?? "", channels: list("channels"), verified: field("verified"), read: field("read"), tier: field("tier"), positions: list("positions"), sources, lessons: [] };
 }
 
-export const STRENGTHS = ["measured", "code", "multi-source", "single-source", "opinion"];
+export const TIERS = ["officially-documented", "community-validated", "owner-implemented", "technically-verified", "theoretical-recommendation", "unverified-experimental"];
 const rank = (entry) => {
-  const strength = entry.kind === "card" ? "code" : entry.strength;
-  const at = STRENGTHS.indexOf(strength);
-  return (at < 0 ? STRENGTHS.length : at) * 2 + (entry.kind === "card" || entry.verified === "yes" ? 0 : 1);
+  const at = TIERS.indexOf(entry.kind === "card" ? "owner-implemented" : entry.tier);
+  return (at < 0 ? TIERS.length : at) * 2 + (entry.kind === "card" || entry.verified === "yes" ? 0 : 1);
 };
 
 export function staleEntries(entries, today, days = 180) {
@@ -73,7 +72,8 @@ export function entryErrors(entries) {
     if (!entry.channels.length) errors.push(`${id}: no channels: line`);
     errors.push(...entry.channels.filter((channel) => !CHANNELS.includes(channel)).map((channel) => `${id}: channel ${channel} is not one of ${CHANNELS.join(", ")}`));
     if (!["yes", "no"].includes(entry.verified)) errors.push(`${id}: verified must be yes or no`);
-    if (entry.strength && !STRENGTHS.includes(entry.strength)) errors.push(`${id}: strength must be one of ${STRENGTHS.join(", ")}`);
+    if (!entry.tier) errors.push(`${id}: no tier: line; pick from ${TIERS.join(", ")}`);
+    else if (!TIERS.includes(entry.tier)) errors.push(`${id}: tier must be one of ${TIERS.join(", ")}`);
     if (!DATE.test(entry.read ?? "")) errors.push(`${id}: read must be the YYYY-MM-DD the sources were read`);
     if (!entry.sources.length) errors.push(`${id}: no source URL under ## Sources`);
     if (entry.place === "public" && !entry.sources.some((source) => source.startsWith("http"))) errors.push(`${id}: a public note needs a public source URL`);
@@ -89,7 +89,7 @@ export function renderIndex(entries, { link = (entry) => (entry.kind === "note" 
   for (const [domain, about, members] of groups) {
     lines.push("", `## ${domain}: ${about}`, "");
     for (const entry of members) {
-      const tag = entry.kind === "note" ? ` (note, ${entry.strength ?? "unrated"}, ${entry.channels.join(", ")}, ${entry.verified === "yes" ? "verified" : "unverified"} ${entry.read})` : "";
+      const tag = entry.kind === "note" ? ` (note, ${entry.tier ?? "unrated"}, ${entry.channels.join(", ")}, ${entry.verified === "yes" ? "verified" : "unverified"} ${entry.read})` : "";
       lines.push(`- [${entry.name}](${link(entry)})${tag}: ${entry.useWhen}`);
       for (const lesson of entry.lessons) lines.push(`  - ${lesson}`);
     }
@@ -97,7 +97,7 @@ export function renderIndex(entries, { link = (entry) => (entry.kind === "note" 
   return `${lines.join("\n")}\n`;
 }
 
-export function kitEntries(repo, { withPrivate = false } = {}) {
+export function kitEntries(repo, { withPrivate = false, privateDir = join(repo, "docs/prior-art/private") } = {}) {
   const tracked = execFileSync("git", ["-C", repo, "ls-files", "docs/prior-art"], { encoding: "utf8" }).split("\n");
   const cards = tracked.filter((file) => /^docs\/prior-art\/[^/]+\.md$/.test(file))
     .map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") }))
@@ -105,11 +105,60 @@ export function kitEntries(repo, { withPrivate = false } = {}) {
     .map(({ file, text }) => parseCard({ slug: file.slice("docs/prior-art/".length, -3), text }));
   const notes = tracked.filter((file) => /^docs\/prior-art\/notes\/[^/]+\.md$/.test(file))
     .map((file) => parseNote({ slug: file.slice("docs/prior-art/notes/".length, -3), text: readFileSync(join(repo, file), "utf8"), place: "public" }));
-  const privateDir = join(repo, "docs/prior-art/private/notes");
-  const privateNotes = withPrivate && existsSync(privateDir)
-    ? readdirSync(privateDir).filter((file) => file.endsWith(".md")).map((file) => parseNote({ slug: file.slice(0, -3), text: readFileSync(join(privateDir, file), "utf8"), place: "private" }))
+  const notesDir = join(privateDir, "notes");
+  const privateNotes = withPrivate && existsSync(notesDir)
+    ? readdirSync(notesDir).filter((file) => file.endsWith(".md")).map((file) => parseNote({ slug: file.slice(0, -3), text: readFileSync(join(notesDir, file), "utf8"), place: "private" }))
     : [];
   return [...cards, ...notes, ...privateNotes];
+}
+
+const AGENDA_COLUMNS = ["id", "question", "asked", "surface", "status", "tier", "answer", "next", "keywords"];
+const STATUSES = ["open", "answered", "rejected", "parked", "unmeasured"];
+const TRIGGERS = ["release", "model", "failure"];
+const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+
+export function agendaErrors(text, today) {
+  const lines = text.split("\n").filter((line) => line.trim().startsWith("|"));
+  if (!lines.length || cells(lines[0]).join() !== AGENDA_COLUMNS.join()) return { errors: [`agenda: the header must be | ${AGENDA_COLUMNS.join(" | ")} |`], open: 0, due: 0 };
+  const rows = lines.slice(2).map(cells);
+  const errors = rows.length > 40 ? [`agenda: ${rows.length} rows, the cap is 40; merge or displace a row`] : [];
+  const stamp = today.slice(2).replaceAll("-", "");
+  let open = 0;
+  let due = 0;
+  for (const [id, , , , status, tier, answer, next, keywords = ""] of rows) {
+    if (!STATUSES.includes(status)) errors.push(`agenda ${id}: status must be one of ${STATUSES.join(", ")}`);
+    else if (!TIERS.includes(tier) && !(tier === "-" && status === "open")) errors.push(`agenda ${id}: tier must be one of ${TIERS.join(", ")}, or - while open`);
+    if (["answered", "rejected"].includes(status) && (!answer || answer === "-")) errors.push(`agenda ${id}: an ${status} row needs an answer link`);
+    if (!/^\d{6}$/.test(next) && !TRIGGERS.includes(next)) errors.push(`agenda ${id}: next must be yymmdd or one of ${TRIGGERS.join(", ")}`);
+    const terms = keywords.split(",").map((term) => term.trim()).filter(Boolean);
+    if (terms.length < 2 || terms.length > 6) errors.push(`agenda ${id}: keywords needs 2 to 6 terms`);
+    if (status === "open") open += 1;
+    if (/^\d{6}$/.test(next) && next <= stamp) due += 1;
+  }
+  return { errors, open, due };
+}
+
+export function agendaLine(file, today) {
+  if (!existsSync(file)) return null;
+  const { open, due } = agendaErrors(readFileSync(file, "utf8"), today);
+  return `Agenda: ${open} open, ${due} due → ${file}`;
+}
+
+export function positionErrors(positions, repo) {
+  const adrs = existsSync(join(repo, "docs/adr")) ? readdirSync(join(repo, "docs/adr")) : [];
+  return positions.flatMap(({ slug, text }) => {
+    const { field, list } = split(text);
+    const id = `positions/${slug}`;
+    if (!field("kit-status")) return [];
+    if (!field("kit-surfaces")) return [`${id}: a kit-status line needs a kit-surfaces line`];
+    return list("kit-surfaces").flatMap((surface) => {
+      const skill = surface.match(/^tedy:([a-z-]+)$/);
+      if (skill) return existsSync(join(repo, "plugin/skills", skill[1])) ? [] : [`${id}: kit-surfaces names ${surface}, which has no plugin/skills/${skill[1]}`];
+      const adr = surface.match(/^ADR (\d{4})$/);
+      if (adr) return adrs.some((file) => file.startsWith(`${adr[1]}-`)) ? [] : [`${id}: kit-surfaces names ${surface}, which has no docs/adr/${adr[1]}-*.md`];
+      return existsSync(join(repo, surface)) ? [] : [`${id}: kit-surfaces names ${surface}, which does not exist`];
+    });
+  });
 }
 
 export function privateLink(entry) {
@@ -118,24 +167,37 @@ export function privateLink(entry) {
 }
 
 export function run(argv = process.argv.slice(2), repo = fileURLToPath(new URL("../../", import.meta.url))) {
-  const [command] = argv;
-  if (!["check", "write"].includes(command)) {
-    console.error("usage: prior-art-index.mjs check | write");
+  const [command, ...rest] = argv;
+  const flag = rest.indexOf("--private");
+  if (!["check", "write"].includes(command) || (flag !== -1 && !rest[flag + 1])) {
+    console.error("usage: prior-art-index.mjs check | write   [--private <private folder>]");
     process.exit(2);
   }
+  const privateDir = flag === -1 ? join(repo, "docs/prior-art/private") : rest[flag + 1];
+  if (flag !== -1 && !existsSync(privateDir)) {
+    console.error(`prior-art-index: the private folder ${privateDir} does not exist`);
+    process.exit(1);
+  }
   const publicEntries = kitEntries(repo);
-  const allEntries = kitEntries(repo, { withPrivate: true });
-  const errors = entryErrors(allEntries);
+  const allEntries = kitEntries(repo, { withPrivate: true, privateDir });
+  const agenda = join(privateDir, "agenda.md");
+  const positionsDir = join(privateDir, "positions");
+  const positions = existsSync(positionsDir) ? readdirSync(positionsDir).filter((file) => file.endsWith(".md")).map((file) => ({ slug: file.slice(0, -3), text: readFileSync(join(positionsDir, file), "utf8") })) : [];
+  const errors = [
+    ...entryErrors(allEntries),
+    ...(existsSync(agenda) ? agendaErrors(readFileSync(agenda, "utf8"), new Date().toISOString().slice(0, 10)).errors : []),
+    ...positionErrors(positions, repo),
+  ];
   for (const error of errors) console.error(error);
   if (errors.length) process.exit(1);
   const targets = [[join(repo, "docs/prior-art/index.md"), renderIndex(publicEntries)]];
-  if (existsSync(join(repo, "docs/prior-art/private"))) targets.push([join(repo, "docs/prior-art/private/index.md"), renderIndex(allEntries, { link: privateLink, title: "Prior-art knowledge index (private, this machine only)" })]);
+  if (existsSync(privateDir)) targets.push([join(privateDir, "index.md"), renderIndex(allEntries, { link: privateLink, title: "Prior-art knowledge index (private, this machine only)" })]);
   let stale = 0;
   for (const [file, text] of targets) {
     if ((existsSync(file) ? readFileSync(file, "utf8") : "") === text) continue;
     if (command === "write") writeFileSync(file, text);
     else stale += 1;
-    console.log(`${command === "write" ? "wrote" : "stale"}: ${file.slice(repo.length)}`);
+    console.log(`${command === "write" ? "wrote" : "stale"}: ${file.startsWith(repo) ? file.slice(repo.length) : file}`);
   }
   console.log(`${publicEntries.length} public entries, ${allEntries.length - publicEntries.length} private notes`);
   const due = staleEntries(allEntries, new Date().toISOString().slice(0, 10));
