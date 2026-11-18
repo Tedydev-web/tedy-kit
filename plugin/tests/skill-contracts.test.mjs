@@ -325,3 +325,10 @@ test("a reviewer treats comments and commit messages as claims, and a file it re
   const threshold = read("skills/review-pr/references/stack-checks.md").split("## Lens threshold")[1].split("\n## ")[0];
   assert.match(threshold, /names every file a lens skipped or read only in part; such a file is not called reviewed/);
 });
+
+test("a re-review runs its lenses blind to the posted threads and the last report, and compares with them only after every lens reported", () => {
+  const re = read("skills/review-pr/references/follow-up.md").split("## Re-review")[1].split("\n## ")[0];
+  const step3 = re.split("\n").find((l) => l.startsWith("3. ")) ?? "";
+  assert.match(step3, /The lenses get neither the posted threads nor the last findings report/);
+  assert.match(step3, /the comparison in step 4 starts only after every lens has reported/);
+});
