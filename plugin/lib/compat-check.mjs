@@ -1,0 +1,120 @@
+import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { stub } from "./pending.mjs";
+import { resolveMap } from "./project-map.mjs";
+import { CLAUDE_SETTINGS } from "./publish-approval-settings.mjs";
+import { STATE_DIR } from "./state-dir.mjs";
+
+const CHANGELOG_URL = "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md";
+const FAILURE_QUIET_DAYS = 7;
+const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+const newer = (a, b) => {
+  const [x, y] = [a, b].map((version) => version.split(".").map(Number));
+  for (let i = 0; i < Math.max(x.length, y.length); i += 1) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+};
+
+export function compatRows(text) {
+  const stamp = text.match(/^version:\s*(\d+\.\d+\.\d+)\s*$/m)?.[1];
+  if (!stamp) throw new Error("compat.md has no version: <x.y.z> stamp line");
+  const rows = text.split("\n").filter((line) => line.trim().startsWith("|")).slice(2).map(cells)
+    .map(([id, assumption, proof, runs, terms = ""]) => ({ id, assumption, proof, runs, terms: terms.split(",").map((term) => term.trim()).filter(Boolean) }));
+  return { stamp, rows };
+}
+
+export function changelogEntries(text) {
+  return text.split(/^## /m).slice(1).map((block) => {
+    const [head, ...rest] = block.split("\n");
+    return { version: head.trim(), lines: rest.filter((line) => line.startsWith("- ")).map((line) => line.slice(2).trim()) };
+  }).filter((entry) => /^\d+\.\d+\.\d+$/.test(entry.version));
+}
+
+const termPattern = (term) => {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`${/^\w/.test(term) ? "\\b" : "(?<![\\w-])"}${escaped}${/\w$/.test(term) ? "\\b" : ""}`, /[A-Z]/.test(term) ? "" : "i");
+};
+
+export function aliasHash(settingsText) {
+  let env = {};
+  try { env = JSON.parse(settingsText).env ?? {}; } catch { env = {}; }
+  const models = Object.entries(env).filter(([key]) => /MODEL/i.test(key)).sort(([a], [b]) => a.localeCompare(b));
+  return createHash("sha256").update(JSON.stringify(models)).digest("hex").slice(0, 16);
+}
+
+const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 86400000;
+
+export function decide({ installed, compat, changelog, fetchError, last, aliases, today }) {
+  const stubs = [];
+  const next = { ...last };
+  let failed = false;
+  if (fetchError) {
+    failed = true;
+    const since = last.failures?.[fetchError];
+    if (!since || daysBetween(since, today) > FAILURE_QUIET_DAYS) {
+      stubs.push({ title: `compat-check failed: ${fetchError}`, body: "" });
+      next.failures = { ...last.failures, [fetchError]: today };
+    }
+  } else if (compat && installed !== compat.stamp && installed !== last.version) {
+    const entries = changelogEntries(changelog).filter((entry) => newer(entry.version, compat.stamp) && !newer(entry.version, installed));
+    const hits = compat.rows.map((row) => ({ row, lines: entries.flatMap((entry) => entry.lines.filter((line) => row.terms.some((term) => termPattern(term).test(line))).map((line) => `${entry.version}: ${line}`)) })).filter((hit) => hit.lines.length);
+    const move = `compat: Claude Code ${compat.stamp}→${installed}`;
+    stubs.push(hits.length
+      ? { title: `${move}, re-check rows: ${hits.map((hit) => hit.row.id).join(", ")}`, body: hits.map((hit) => `${hit.row.id} ${hit.row.assumption}:\n${hit.lines.slice(0, 3).map((line) => `- ${line}`).join("\n")}`).join("\n\n") }
+      : { title: `${move}, no matched rows; bump the stamp after a glance`, body: "" });
+    next.version = installed;
+  }
+  if (last.aliases !== undefined && last.aliases !== aliases) stubs.push({ title: "compat: the model aliases in settings env changed; rebaseline the dev eval and ablate model-gap rules", body: "" });
+  next.aliases = aliases;
+  return { stubs, last: next, failed };
+}
+
+const installedVersion = () => execFileSync("claude", ["--version"], { encoding: "utf8" }).trim().split(/\s+/)[0];
+
+async function fetchChangelog() {
+  const response = await fetch(CHANGELOG_URL, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
+
+export async function check(argv = process.argv.slice(2), deps = {}) {
+  const at = argv.indexOf("--repo");
+  const repo = at === -1 ? null : argv[at + 1];
+  if (!repo) {
+    console.error("usage: compat-check.mjs --repo <tedy-kit checkout>");
+    return 2;
+  }
+  const d = { installed: installedVersion, fetchChangelog, settingsText: () => (existsSync(CLAUDE_SETTINGS) ? readFileSync(CLAUDE_SETTINGS, "utf8") : "{}"), stateFile: join(STATE_DIR, "compat-last-notified.json"), today: () => new Date().toISOString().slice(0, 10), ...deps };
+  const last = existsSync(d.stateFile) ? JSON.parse(readFileSync(d.stateFile, "utf8")) : {};
+  let compat = null;
+  let installed = null;
+  let changelog = null;
+  let fetchError = null;
+  try {
+    compat = compatRows(readFileSync(join(repo, "docs/prior-art/private/compat.md"), "utf8"));
+    installed = d.installed();
+    if (installed !== compat.stamp && installed !== last.version) changelog = await d.fetchChangelog();
+  } catch (error) {
+    fetchError = error.message.split("\n")[0];
+  }
+  const result = decide({ installed, compat, changelog, fetchError, last, aliases: aliasHash(d.settingsText()), today: d.today() });
+  const resolved = resolveMap(repo);
+  if (result.stubs.length && !resolved) throw new Error(`no project map covers ${repo}, so the stub has nowhere to go; run /tedy:setup`);
+  for (const item of result.stubs) {
+    const file = stub(resolved.map, item.title);
+    if (item.body) appendFileSync(file, `\n${item.body}\n`);
+    console.log(file);
+  }
+  mkdirSync(dirname(d.stateFile), { recursive: true });
+  writeFileSync(d.stateFile, `${JSON.stringify(result.last)}\n`);
+  if (fetchError) console.error(`compat-check: ${fetchError}`);
+  return result.failed ? 1 : 0;
+}
+
+export async function run() {
+  process.exitCode = await check();
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();
