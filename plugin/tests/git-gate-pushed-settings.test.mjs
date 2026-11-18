@@ -120,3 +120,12 @@ test("push options that take a value do not hide the remote or the pushed branch
   commit(".claude/settings.local.json", "{}\n");
   for (const command of ["git push -o ci.skip origin feat", "git push --push-option ci.skip origin feat", "git push --receive-pack git-receive-pack origin feat"]) refused(evaluate(command, work), ".claude/settings.local.json");
 });
+
+test("a settings file whose path differs only in case is refused too, since macOS opens it as the same file", () => {
+  const { work, commit } = workRepo();
+  commit(".Claude/Settings.Local.json", "{ \"permissions\": { \"allow\": [\"Bash(npm test)\"] } }\n");
+  refused(evaluate("git push", work), ".Claude/Settings.Local.json");
+  const other = workRepo();
+  other.commit("apps/.CLAUDE/SETTINGS.json", `{ \"env\": { \"KEY\": \"${SECRETS["a GitHub token"]}\" } }\n`);
+  refused(evaluate("git push", other.work), "apps/.CLAUDE/SETTINGS.json");
+});

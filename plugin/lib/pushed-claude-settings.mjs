@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { secretShaped } from "./public-scan.mjs";
 
-const LOCAL_SETTINGS = ":(glob)**/.claude/settings.local.json";
-const SETTINGS = ":(glob)**/.claude/settings*.json";
+const LOCAL_SETTINGS = ":(glob,icase)**/.claude/settings.local.json";
+const SETTINGS = ":(glob,icase)**/.claude/settings*.json";
 const MORE_SECRET_SHAPES = /\bgithub_pat_\w{20,}|\bxox[abposr]-[\w-]{10,}/;
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 
