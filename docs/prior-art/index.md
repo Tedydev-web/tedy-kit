@@ -4,19 +4,22 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 18 entries
+- agent-skills: 25 entries
 - ai-models: 3 entries
-- cost: 18 entries
-- evals: 12 entries
-- governance: 12 entries
-- guardrails: 13 entries
+- backend: 1 entry
+- cost: 20 entries
+- evals: 21 entries
+- frontend: 1 entry
+- governance: 19 entries
+- guardrails: 22 entries
+- infra: 3 entries
 - platform: 10 entries
 - product-pm: 7 entries
-- qa: 2 entries
+- qa: 11 entries
 - release: 7 entries
 - research: 1 entry
-- security: 2 entries
-- testing: 10 entries
+- security: 7 entries
+- testing: 11 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -32,12 +35,22 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - The listing budget is counted as name plus description plus `when_to_use`, each entry capped at 1,536, total against an assumed 8,000 characters (S32, Q8)
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
+- [aicodeking/deepseek-stack](aicodeking-deepseek-stack.md): you write a loop skill (verify, review, plan, unstick) and need concrete round caps, stop conditions and evidence demands
+  - After two failed fixes, write the one assumption they shared and test it with the cheapest yes/no probe before any third attempt
+  - A reviewer that times out or errors is not an approval
+  - An item still disputed after two exchanges goes to the user with both sides in two or three lines each, instead of another round
+  - A per-run decision ledger whose rows carry an openable pointer (sha, file:line, command) and which stops the run after three rows of no progress
 - [anthropics/claude-plugins-official](claude-plugins-official.md): you match a codebase's needs to Claude Code surfaces or attribute token spend per skill and subagent
   - Before recommending a surface, read the project's existing Claude Code config and map each codebase signal to a surface type (S27)
   - Token and cache spend is attributed per skill, per subagent type and per prompt, and a call with more than 100k uncached input is listed as a cache break (S32)
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+- [edonadei/caliper](edonadei-caliper.md): you evaluate whether a skill activates and earns its context: k runs, an ablated control, and assertions on which skill should win a prompt
+  - Headline the raw single-run success rate, not pass@k, which shows a 1-in-3 skill as about 70%
+  - An eval earns its keep only if the ablated control fails tasks the full run passes and the full run still fails sometimes
+  - Score activation as an exact set (an extra neighbour skill firing fails) and return no verdict, not a fail, when nothing was observed
+  - Save the ablated arm once and compare later versions against it, because the absent skill's text cannot move that number
 - [fagenorn/nix-config](nix-config.md): you hold each agent's model and effort to a declared matrix
   - Pin each agent's `model` and `effort` against one declared matrix and fail on drift or omission (Q20, S32)
   - Pin the exact set of agents that omit CLAUDE.md, so adding or dropping the flag is a visible test change (Q16, S32)
@@ -72,6 +85,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Cheat catalog for red-to-green diffs (copied oracle, special-cased input, always-equal object, early exit, runner patching, swallowed exception, widened tolerance)
   - Red-flag flags in a test command (`--passWithNoTests`, `-u`/`--updateSnapshot`, `--allowOnly`, `--test-skip-pattern`, `--test-name-pattern`)
   - Static check of a red-to-green change (given test files hashed against the original, runner config files, skip-marker regex, zero tests counted as error, held-out suite)
+- [jmanico/grim-prompter](jmanico-grim-prompter.md): writing a threat-model or security-review role, or typing evidence so a claim, an observation and a proposal cannot be confused
+  - Mark every piece of evidence as observation, claim or proposal. A control counts as implemented only on observation evidence, and as tested only on a passed verification
+  - No rating without a supplied rubric, and confidence kept apart from severity
+  - Coverage is part of the result
+  - A typed contract with no validator relies on the model's good faith, and the repo says so itself (L666). A kit contract worth typing deserves a lint
+  - The kit has no threat-model or security-review role. This library is a ready source for one, and its tool-poisoning checklist fits review of MCP config
 - [JoelA510/agent-ready-template](agent-ready-template.md): you ship an agent process (skills, prompts, standards, evals) inside a project template
   - A generated copy is regenerated in CI and the job fails on any modified, deleted or new file under the generated paths, which also catches an orphan whose source was retired (S5, S18)
   - The last release is upgraded to this commit in CI before a release ships, and "nothing to upgrade from" exits 2 except for a full clone that has never released (S19, S2)
@@ -91,6 +110,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Expected values come from an independent source of truth
   - Prompt the positive and hunt no-ops sentence by sentence, deleting any line the model already obeys by default
   - Not taken
+- [morganlinton/BeautifulRust](morganlinton-beautifulrust.md): you distil several style sources into one skill, or ship a lint config that must provably enforce the skill's checkable rules
+  - Prove each shipped lint rule fires on a marked fixture line, that nothing unmarked fires, and that the shipped config is byte-identical to the tested copy
+  - Grade with/without arms blind
+  - A worked example in a reference can cause the regression it should prevent when it resembles the task, so measure the skill with and without before trusting an example
+- [nicobailon/skill-diet](nicobailon-skill-diet.md): you shrink or edit a SKILL.md and need a size budget plus a before/after eval gate, or a skill works worse on another model
+  - Budget a skill's size against its last diet commit (over 10% growth or one idea in two places triggers a full diet) beside a flat cap
+  - A gate that an agent ships on unattended must fail on missing or uneven runs and must check banned patterns against executed commands, not only the final text
+  - Fix a skill below the skill first (clearer tool error, check or test), and keep prose for judgement calls
+  - Close a model gap with one change at a time, then a harm check on every other model, then one held-back run
 - [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, or skill-writing discipline
   - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L282`, read 2026-11-11)
   - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)
@@ -126,8 +154,19 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Patch releases add surfaces
   - Merging each extraction with the previous one keeps every value ever seen, so a removed surface never shows up as drift (S27)
   - An extraction that loses more than half of a field's values fails instead of passing as an upstream removal, though its message says 30% where the code tests 50% (S27)
+- [rudderlabs/devbox](rudderlabs-devbox.md): keeping real credentials out of an agent's reach, or landing agent-written learnings through normal code review
+  - The agent holds a placeholder and a proxy outside its reach injects the real token per host. Nothing secret remains in the sandbox for a command to print
+  - Scope writes per repo at the network layer, with reads open and push allowed only to configured repos
+  - Review the plan once, revise once, then carry unresolved issues forward, with no unbounded review loop
+  - A learning-only commit must touch only knowledge paths, else the run fails
 - [SonarSource/SonarJS](sonarsource-sonarjs.md): you require every PR or commit to name its ticket and need a written form for the change that has none
   - A ticket-less change is written as an explicit word in the place the ticket key goes, so a reader and a check can tell a deliberate choice from a forgotten link
+- [the-open-engine/zeroshot](the-open-engine-zeroshot.md): deciding whether the build-review-deliver order should be enforced by a graph engine rather than by skill prose
+  - Put the order (build, both reviews accepted, delivery, CI) in an engine or gate, not prose, so no agent can skip a step
+  - Cap the repair loop and fail with a named reason
+  - When failure output is cut to fit, keep the first failure markers, not only the tail
+  - A fresh-context reviewer may lack what the writer prepared, so report a missing setup as a fixable finding, not a blocker
+  - The worker drafts thread replies
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
   - Prose-only gate
   - Stub-out and mutation checks
@@ -168,6 +207,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Run each eval in an isolated copy of its fixture (Q25)
   - Effort was not part of the floor
   - Limits
+
+## backend: services, APIs, data stores and server-side code
+
+- [globalmpc/backendskills](globalmpc-backendskills.md): you build a with/without skill benchmark whose checks the agent must not see, and need proof each check can fail
+  - Prove every eval check against a naive reference (must fail on exactly the listed sub-checks) and a safe reference (must pass) before spending on agent runs
+  - Store a hash and a copy of the exact skill files each run used, so a result stays tied to an uncommitted skill edit
+  - Treat the "Good" examples in a skill as code that gets copied literally, and review them for bugs like code
+  - Write some tasks without reference to the skill, because checks that share the skill's examples cannot show the skill generalises
 
 ## cost: tokens, prompt cache and quota
 
@@ -236,12 +283,21 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every bench case is billed at rates from a pinned, dated pricing file, and a model with no price stops the run (S24); this is the cost of the request measured, not the spend of running the bench, and issue 244 shows an unknown price must not be stored as zero
   - A release is cut only from a commit equal to origin/main with every CI check completed green and a non-zero check count, and the tag is the shared workspace version (S15)
   - A change measured only on its target metric hides harm to the task (S10)
+- [garrytan/g-harness-evals](garrytan-g-harness-evals.md): you decide where a must-follow rule goes (CLAUDE.md, system prompt, per-turn hook, skill) or compare harnesses on cost per solved task
+  - On Claude Code a must-follow rule did best in the startup file or system prompt, the per-turn hook came second, and a skill the prompt does not name was never opened
+  - A rule given once fades on later turns of a session, so re-state it rather than trust one injection
+  - Give an instruction arm an equal-size placebo so an effect is attributed to the content, not to extra bytes or an interruption
+  - Compare setups by cost per solved task with a range, and check task difficulty first, because easy tasks hide pass-rate gaps
 - [JuliusBrussee/caveman](caveman.md): one tool supports many coding agents and must record which host surfaces it uses on each
   - Each surface choice is stored with the version it was verified on and a `verified_by` naming what was observed, and a re-check re-runs that observation instead of moving the version (S27)
   - A verification claim older than a fixed budget fails closed, so a choice cannot stay valid by silence (S27)
   - A harness that models the client hides the breakage it exists to catch (S27)
   - CI installs exactly the pinned version and fails when the CI pin and the profile pin differ (S27)
   - The drift lane against the latest release is report-only
+- [localixai/tokendoctor](localixai-tokendoctor.md): you want to price a Claude Code setting (compaction window, subagent model) from the user's own transcripts before changing it, or write settings changes that can be undone
+  - Journal every settings write and undo per key only while the key still holds the value this change wrote, so a later change wins
+  - Price a setting from the user's own transcripts offline and label it an upper bound, because a replay cannot see re-reads after a summary
+  - Free context by eliding stale tool outputs (a file re-read or edited later) at the compaction point only, never on a turn of its own, so the prompt cache is rebuilt rarely
 - [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
   - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
   - Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10)
@@ -314,6 +370,16 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Command samples in the docs are replayed against the real CLI with their exit codes; a malformed marker fails, and the number of markers per file is pinned so a lost marker fails too (S6, S8)
   - Every checker fix lands with a test shown failing on the old main for the reason the issue gives, and a guard that cannot run is a skip, not a pass (S8)
   - The release keeps the package version and the version pins in shipped workflow templates equal through `check:metadata` in CI (S15)
+- [didi/helixharness](didi-helixharness.md): designing a propose-apply-archive flow where review scope is sealed by hash, knowledge writes need an exact user-confirmed path list, and harness changes are benchmarked before a human adopts them
+  - Seal the reviewed scope as a content hash and refuse the finishing step if any non-authorized file changed after review
+  - Knowledge or rule updates go through an exact path allow-list authorized after the user's yes, and refusing them does not block the main work
+  - Harness changes are proposed as candidates in a worktree confined to owned paths, scored by a separate benchmark, and promoted only by a human
+  - Hash any page an agent must read back byte-for-byte in binary mode; text mode broke it on Windows
+- [edonadei/caliper](edonadei-caliper.md): you evaluate whether a skill activates and earns its context: k runs, an ablated control, and assertions on which skill should win a prompt
+  - Headline the raw single-run success rate, not pass@k, which shows a 1-in-3 skill as about 70%
+  - An eval earns its keep only if the ablated control fails tasks the full run passes and the full run still fails sometimes
+  - Score activation as an exact set (an extra neighbour skill firing fails) and return no verdict, not a fail, when nothing was observed
+  - Save the ablated arm once and compare later versions against it, because the absent skill's text cannot move that number
 - [EmadMokhtar/skill-evaluator](skill-evaluator.md): you score SKILL.md cases on assertions, trajectory and a token or cost budget
   - A limit whose figure is unknown fails as not evaluated, never passes on a 0 (S32, S8)
   - A per-case token and cost budget is a default evaluator, and a case over it fails the gate at `min_pass_rate` 1.0 with a non-zero exit (S32, Q24)
@@ -328,6 +394,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every bench case is billed at rates from a pinned, dated pricing file, and a model with no price stops the run (S24); this is the cost of the request measured, not the spend of running the bench, and issue 244 shows an unknown price must not be stored as zero
   - A release is cut only from a commit equal to origin/main with every CI check completed green and a non-zero check count, and the tag is the shared workspace version (S15)
   - A change measured only on its target metric hides harm to the task (S10)
+- [garrytan/g-harness-evals](garrytan-g-harness-evals.md): you decide where a must-follow rule goes (CLAUDE.md, system prompt, per-turn hook, skill) or compare harnesses on cost per solved task
+  - On Claude Code a must-follow rule did best in the startup file or system prompt, the per-turn hook came second, and a skill the prompt does not name was never opened
+  - A rule given once fades on later turns of a session, so re-state it rather than trust one injection
+  - Give an instruction arm an equal-size placebo so an effect is attributed to the content, not to extra bytes or an interruption
+  - Compare setups by cost per solved task with a range, and check task difficulty first, because easy tasks hide pass-rate gaps
 - [garrytan/gstack](gstack.md): you decide which paid evals a change must run, what a skill test may pin, or how to keep generated skills and their size under control
   - Test what software reads, not English sentences
   - Select paid evals from the diff through a touchfile map, with an unknown file restoring everything
@@ -337,6 +408,20 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Gate-integrity reading of every test, CI and lint-config hunk with one question, human decides
   - Generated skills from templates and shared resolvers
   - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted
+- [globalmpc/backendskills](globalmpc-backendskills.md): you build a with/without skill benchmark whose checks the agent must not see, and need proof each check can fail
+  - Prove every eval check against a naive reference (must fail on exactly the listed sub-checks) and a safe reference (must pass) before spending on agent runs
+  - Store a hash and a copy of the exact skill files each run used, so a result stays tied to an uncommitted skill edit
+  - Treat the "Good" examples in a skill as code that gets copied literally, and review them for bugs like code
+  - Write some tasks without reference to the skill, because checks that share the skill's examples cannot show the skill generalises
+- [jwuthri-cloud/Tracely-ai](jwuthri-cloud-tracely-ai.md): you turn a real agent failure into a regression case that replays offline in CI and blocks the change that would bring it back
+  - A regression case built from a failure must be shown to fail on its own source run, or it stays a draft, and it asserts tool names rather than the recorded (buggy) arguments
+  - Give a gate four outcomes
+  - Make test doubles fail closed
+- [kyy-logs/code-review-gate-skill](kyy-logs-code-review-gate-skill.md): making review findings machine-checked (schema, counts, stale-snapshot refusal) before a gate verdict is shown
+  - Validate the reviewer's findings against a schema before rendering any verdict, and derive the final counts from the validated record, not the model's prose
+  - Refuse a review whose base, head or reviewed files moved since the snapshot
+  - "Not checked" must be visible next to "no findings", or a clean verdict over-claims
+  - Severity tiers plus "high cannot be wontfix"
 - [lloydjf/ratchet](ratchet.md): you replay recorded agent runs after each skill edit and pin the model they were recorded on
   - Evidence is bound to the model it was measured on, and a run on another model is refused rather than compared (S30)
   - Each baseline records the harness version and the skills commit it ran against, and replays are grouped so none runs on a different harness (S16, S1)
@@ -344,6 +429,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A rule changed after a measured run says so in the same record and keeps the old rule (S3, S10)
   - A changed baseline is archived with a reason, never overwritten (S2)
   - Every model call is logged with tier, purpose, tokens and cost, and caps refuse calls once reached (S24)
+- [morganlinton/BeautifulRust](morganlinton-beautifulrust.md): you distil several style sources into one skill, or ship a lint config that must provably enforce the skill's checkable rules
+  - Prove each shipped lint rule fires on a marked fixture line, that nothing unmarked fires, and that the shipped config is byte-identical to the tested copy
+  - Grade with/without arms blind
+  - A worked example in a reference can cause the regression it should prevent when it resembles the task, so measure the skill with and without before trusting an example
 - [nano-step/eval-harness](eval-harness.md): you build an eval harness with baselines, A/B runs and a calibrated LLM judge
   - A model change is detected from the run manifest and a rebaseline that turns a PASS into a FAIL is refused unless an explicit override writes an audit event (S30)
   - A grader is measured before its verdicts are trusted
@@ -353,6 +442,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Unknown spend stays null, never zero, and a budget gate applies only when the user sets one (S24)
   - Commands in eval checks run in a shell-free argv runner limited to jq, printf and `wc -l` inside the workdir, and anything else needs an explicit `unsafe_shell
   - A rejected adoption is recorded with its benchmark evidence and the conditions to revisit (S20)
+- [nicobailon/skill-diet](nicobailon-skill-diet.md): you shrink or edit a SKILL.md and need a size budget plus a before/after eval gate, or a skill works worse on another model
+  - Budget a skill's size against its last diet commit (over 10% growth or one idea in two places triggers a full diet) beside a flat cap
+  - A gate that an agent ships on unattended must fail on missing or uneven runs and must check banned patterns against executed commands, not only the final text
+  - Fix a skill below the skill first (clearer tool error, check or test), and keep prose for judgement calls
+  - Close a model gap with one change at a time, then a harm check on every other model, then one held-back run
 - [ryanthedev/code-foundations](code-foundations.md): you pick the cheapest model per task from measured pass rates
   - A role's model is set from a pre-registered floor rule over a model ladder at n=5, with ties going to the cheaper model (Q20, S32)
   - The pin and its measurement drift apart when nothing links them (Q20)
@@ -384,6 +478,18 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Frame caller-supplied arguments as data in the prompt, and lint unframed interpolation (`ARGUMENTS_UNFRAMED`)
   - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500)
   - Not taken
+- [zaxiu88888/issue-rag](zaxiu88888-issue-rag.md): you compare systems or prompts with an LLM judge and need to know which gaps are judge noise before reporting them
+  - Measure the judge's own run-to-run noise (same judge, same answers, twice) and report any ordering inside that band as unresolved
+  - Let the judge answer factual sub-questions and map them to a verdict in code, so the contested boundary cannot drift between runs
+  - Report exact agreement beside weighted kappa
+  - A second judge from the same provider is a consistency check, not an independent one
+
+## frontend: web and mobile UI, design systems and client code
+
+- [ngocanhnckh/renderlint](ngocanhnckh-renderlint.md): you gate an agent's UI work on a rendered check, or design a Stop hook that keeps the agent working until a check passes without trapping it
+  - A Stop-hook gate needs a block cap that hands back to the user naming what is left, re-arms only on new changes, and fails open on its own crash
+  - Each lint rule gets a defect fixture that must produce exactly its errors and clean fixtures that must stay silent, and a false positive is fixed by adding a clean fixture
+  - Check rendered UI across widths and dark mode and cite an annotated screenshot per finding
 
 ## governance: standards, rule ledgers, decision records and drift
 
@@ -395,6 +501,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Reusable checks ship as a parameterised conformance suite, not copies (S4)
   - A release refuses generated text unless it passes a content check (S14)
   - A release gate checks a resource budget before publishing, so a release never lands half-way (S15)
+- [aryehlev/PeerHarness](aryehlev-peerharness.md): letting an agent draft rules or lessons from user corrections while keeping, sharing and approving them a human-only step the agent session cannot answer
+  - The agent may draft a rule or lesson but cannot answer the approval
+  - Text written into a SKILL.md or command file from outside input must be scanned for load-time shell syntax
+  - Edit the user's Claude settings without a lossy JSON round-trip
+  - Rule drafts built from fixed templates plus validated tokens keep observation text and paths out of anything shared
 - [Christian-Katzmann/app-it](app-it.md): you want the build to fail on the conventions an AGENTS.md states
   - Byte-identical copies are diffed by the build gate, and the doc that describes them drifts from the gate (S17, S5)
   - Every manifest of a plugin carries the same version and one script asserts it (S15)
@@ -403,6 +514,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generated output records the template version it came from, and an upgrade compares, re-vendors, re-verifies and rolls back on a failed verify (S1, S2)
   - A rule enforced only by review was broken by the maintainer's own PR (S23, S12)
   - Static checks are not evidence a script works; a behavioral suite that drives the real scripts found a bug on its first run (S8)
+- [didi/helixharness](didi-helixharness.md): designing a propose-apply-archive flow where review scope is sealed by hash, knowledge writes need an exact user-confirmed path list, and harness changes are benchmarked before a human adopts them
+  - Seal the reviewed scope as a content hash and refuse the finishing step if any non-authorized file changed after review
+  - Knowledge or rule updates go through an exact path allow-list authorized after the user's yes, and refusing them does not block the main work
+  - Harness changes are proposed as candidates in a worktree confined to owned paths, scored by a separate benchmark, and promoted only by a human
+  - Hash any page an agent must read back byte-for-byte in binary mode; text mode broke it on Windows
 - [dshakes/compass](compass.md): you set up hooks, a guardrail policy and a spend gate for Claude Code
   - Each guardrail rule is ablated against a labelled corpus and classed load-bearing, unmeasured, broken or inconclusive; CI fails on any broken rule or on unmeasured rules above a floor of 0, an unparseable ablation is inconclusive rather than a finding, and nothing is deleted automatically (S31, S10)
   - CI runs the MCP pin check and the doctor (also run in CI) runs the vendor manifest drift check (S12, S15, S5)
@@ -411,6 +527,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Shell commands are normalised (quotes, `$HOME`, `~`, rm flags in any form) before the PreToolUse policy matches them, untrusted text is decoded (base64, invisible characters, homoglyphs) for injection matching, and the sandbox refuses to run unconfined when no backend exists (S26)
   - A negative-fixture test that nothing runs proves nothing (S8)
   - A cap on fix attempts and a class sweep after a fix are skill prose here (S29, S17)
+- [erensrtky/cogit](erensrtky-cogit.md): linking code commits back to the user request and agent reasoning that produced them, so a line can be traced to its "why" without trusting the agent to remember a rule
+  - Link a commit to its request with a git-hook-written trailer, not an agent-remembered rule, so it survives rebase and clone
+  - "Considered and rejected" options are part of the record and surface per line on demand
+  - Redact before writing and keep raw conversations local by default; only a marker file is committed
+  - Do not ship this kind of trailer into client repos without the user's yes
 - [evidentloop/sopify](sopify.md): you choose plan depth by script or gate releases on working doc links
   - Plan depth is chosen by a script from stated signals (file count over 5, new feature, cross-module, architecture change), and the script prints its reasons (S28)
   - Published docs are checked for relative links, anchors and heading order, and the checker's tests feed it a broken link and assert exit 1 (S6, S8)
@@ -436,6 +557,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Planning depth is chosen by a written trigger list (data model, public API, auth, a new dependency, behaviour others rely on, unknown cause), and a small change stops with no plan (S28)
   - Shared instruction files are held to the strictest documented limit among the agents a project selects, and each limit records its source page and date (S22, S11)
   - A question cap and a sibling sweep after a root-cause fix are skill and prompt prose only (S29, S17)
+- [laulauraluo/looks-good-to-ai](laulauraluo-looks-good-to-ai.md): shaping a PR review skill for AI-written code, especially risk tiers, unit checks on changed constants and a scoped sign-off
+  - For each changed constant, write one line `name
+  - Search history for a revert of the same change (`git log --grep=revert -- <files>`)
+  - Scale the review to the risk, from the bug pass alone up to all three jobs
+  - The approval states what was verified and what was not
+  - If this session wrote the code, it cannot review it independently
 - [mattpocock/skills](mattpocock-skills.md): you write or prune a skill's text, decide model- versus user-invocation, or record why a requested change was refused
   - Prove a forced red actually changed the file before trusting it (#955)
   - A user-invoked skill's description is for the human browsing commands, with trigger lists stripped (invocation.md line 5)
@@ -447,6 +574,23 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Expected values come from an independent source of truth
   - Prompt the positive and hunt no-ops sentence by sentence, deleting any line the model already obeys by default
   - Not taken
+- [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
+  - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
+  - A dev reply that says only "no" is not a dismissal. Require a reason, and default to still open when unsure
+  - Promote a recurring dismissal to a rule only after N occurrences from at least M distinct authors, then a human merges it
+  - When a write is two calls (post the marker, then resolve), a later run must detect the half-done state and replay it
+  - Fence project context as untrusted inside the judging prompt (reply-evaluator.js L21)
+- [orwa-mahmoud/nightshift](orwa-mahmoud-nightshift.md): designing an unattended or long agent run that must not stop early, must park owner decisions instead of asking, and must leave a per-item receipt
+  - A Stop hook that blocks until a file-backed checklist is empty and its evidence files exist (STOP file and deadline the only other releases; unreadable list counts as open) turns "Done" into a check
+  - Stall guard keeps blocking by default; only an owner-edited, hook-guarded rule may auto-release
+  - Parked decisions carry a closed disposition vocabulary and resurface at the next planning session
+  - The "stop only outside the coding boundary" list (publish, merge, deploy, delete prod data, secrets, money, license) matches the kit's ask-list
+  - Plan gate enforced by a PreToolUse hook bound to one session, not by prose
+- [Over9rowth/O9-RD-MAO-Governance](over9rowth-o9-rd-mao-governance.md): labelling each governance rule by how it is actually enforced (tool, form check, human, infra) or adding a spec-AC check, hash-locked baseline or fake-assert scan to a gate
+  - Label every rule with its real enforcement class and back each tool class with a test; the matrix names same-UID key custody as not enforceable locally
+  - Vacuous-assert scan (`assert x == x`, `assertTrue(True)`, pass-only bodies) as a cheap check behind "fail on an assertion"
+  - Refuse to freeze a spec with no structured AC rows
+  - A signature the agent can compute is integrity, not human approval; human approval must come from a channel the agent cannot drive
 - [Q00/ouroboros](ouroboros.md): you run a spec-first agent workflow whose CI gates each name the rule they enforce
   - A grandfather list is checked against the base branch's copy, so an entry can be removed or its budget lowered but never added or raised, and the gate fails when it cannot read the base copy (S2, S25)
   - A defect class found at one call site is grepped across the tree, fixed everywhere, then locked by a CI guard whose test helpers import the guard's own logic (S17, S4)
@@ -517,6 +661,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Zero selected work is not a clean pass (#1454, #1195)
   - Do not ship a separate binary, provider config and multi-host manifests for review
   - Secret paths excluded ahead of any include glob
+- [aryehlev/PeerHarness](aryehlev-peerharness.md): letting an agent draft rules or lessons from user corrections while keeping, sharing and approving them a human-only step the agent session cannot answer
+  - The agent may draft a rule or lesson but cannot answer the approval
+  - Text written into a SKILL.md or command file from outside input must be scanned for load-time shell syntax
+  - Edit the user's Claude settings without a lossy JSON round-trip
+  - Rule drafts built from fixed templates plus validated tokens keep observation text and paths out of anything shared
 - [avelikiy/great_cto](great-cto.md): an agent might weaken a check instead of fixing what the check found
   - Deny an edit that adds a skip or `.only` marker, counted before vs after over the whole file so existing markers and moves net zero
   - Deny an added lint or type suppression and a config that checks less
@@ -524,6 +673,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A run with skips is not green, and the count comes from the runner's summary
   - Drive every gate with the payload Claude Code sends (v3.38.0)
   - P1 (test written and run red before the fix)
+- [Bil0000/Hill-Climb](bil0000-hill-climb.md): designing any agent loop that must not pass by editing its own tests, checks or runner config
+  - Lock the test runner config (`vitest.config.*`, `pytest.ini`), not just test files, or a step goes green by running fewer tests
+  - Score and commit the same tree
+  - A protected file the agent can read is not protected
+  - An out-of-scope edit should be undone by the script, with the reason logged, not left for prose to forbid
 - [BridgLabs/opencodereview](bridglabs-opencodereview.md): you decide how an AI reviewer is sandboxed, how its citations are checked mechanically, which revision its rule files come from, or whether its comments may post without a person
   - Check every reviewer citation mechanically (exact quote on the cited line, nearest within 3, tie fails), one repair, then drop with a warning and never call the review clean
   - Compare the reviewer's list of read files with the diff's file list in the same validator
@@ -579,6 +733,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface, runtime presence
   - Surface, result tally
   - Surface, runner forgery scan
+- [huggingface/safeagents](huggingface-safeagents.md): guarding agent tool calls at the model API boundary (undeclared tools, exfiltration to hosts the user never named, attacks on the guard itself), or rolling out a new guard in observe mode first
+  - A guard must refuse calls that would weaken the guard itself (stop it, switch it to observe, edit its log), checked before every other rule
+  - Match on the decoded value the tool will run, not the raw wire string
+  - A host the model itself wrote earlier is not sourced; only user and tool turns count
+  - Start a new guard in log-only and flip it to block once quiet
+  - Fail loudly on input shapes the guard cannot parse instead of passing them (open #28)
 - [karanb192/claude-code-hooks](claude-code-hooks.md): you add, merge or test a PreToolUse gate, or weigh one dispatcher process against one Node process per gate
   - One dispatcher process for the PreToolUse gates
   - Vendored copies pinned byte-identical by a test
@@ -588,6 +748,21 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Manifest must not re-declare the auto-loaded `hooks/hooks.json` (#51)
   - Rule compliance tally that flags rules to promote into a hook
   - InstructionsLoaded cannot block (README line 62), so detection there must pair with a UserPromptSubmit or PreToolUse arm
+- [lemonadesaltbagel/veil](lemonadesaltbagel-veil.md): keeping personal data or secrets out of model requests while the agent still runs commands and edits against real values
+  - Rewriting what the model sees through PostToolUse `updatedToolOutput` works
+  - Turning a placeholder back into data inside a shell command turns data into code. Escape it for every quoting layer, and if escaping is impossible, leave the token so the command fails safe
+  - Edits may restore only values that already exist in the target file, so the agent can never introduce real data into source or fixtures
+  - Stable pseudonyms (HMAC with a local key) keep prompt-cache prefixes byte-stable across turns, where random masks would break the cache
+  - Byte-dump commands (`xxd`, `od`, `base64`, `cat -v`) are blocked because they bypass pseudonymisation
+- [mokevnin/dev-quality-gates](mokevnin-dev-quality-gates.md): choosing lint, format, security or dependency gates for a project an agent works in, and proving each one can fail before trusting it
+  - A check never seen failing is not known to work; introduce a real violation, see non-zero, revert
+  - One aggregate command shared by hook and CI so the two cannot drift
+  - Registry entries require rationale, limitations, sources and a review date, with a freshness job
+  - A stated inclusion rule that only reviewers apply is a claim, not a gate; record which rules are scripted
+- [ngocanhnckh/renderlint](ngocanhnckh-renderlint.md): you gate an agent's UI work on a rendered check, or design a Stop hook that keeps the agent working until a check passes without trapping it
+  - A Stop-hook gate needs a block cap that hands back to the user naming what is left, re-arms only on new changes, and fails open on its own crash
+  - Each lint rule gets a defect fixture that must produce exactly its errors and clean fixtures that must stay silent, and a false positive is fixed by adding a clean fixture
+  - Check rendered UI across widths and dark mode and cite an annotated screenshot per finding
 - [nizos/tdd-guard](nizos-tdd-guard.md): you want a hook that blocks an agent from skipping tests or over-implementing
   - One failing test per acceptance item before the first source edit, failing on an assertion rather than an import
   - Changing what an assertion checks is a behaviour change
@@ -597,6 +772,23 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Over-implementation is untested features, methods or error handling
   - A guard that errors fails closed and says why
   - Strict test-first needs carve-outs or it loops
+- [orwa-mahmoud/nightshift](orwa-mahmoud-nightshift.md): designing an unattended or long agent run that must not stop early, must park owner decisions instead of asking, and must leave a per-item receipt
+  - A Stop hook that blocks until a file-backed checklist is empty and its evidence files exist (STOP file and deadline the only other releases; unreadable list counts as open) turns "Done" into a check
+  - Stall guard keeps blocking by default; only an owner-edited, hook-guarded rule may auto-release
+  - Parked decisions carry a closed disposition vocabulary and resurface at the next planning session
+  - The "stop only outside the coding boundary" list (publish, merge, deploy, delete prod data, secrets, money, license) matches the kit's ask-list
+  - Plan gate enforced by a PreToolUse hook bound to one session, not by prose
+- [parthh01/sphinx](parthh01-sphinx.md): making sure the human who ships an agent-written change understands its behavior, or giving a reviewer model only the immutable diff and tree, not the coding conversation
+  - Give the reviewer only immutable blobs of base and head through bounded read tools, never the coding conversation
+  - Invalidate a pending approval when the source or policy hash changes while waiting
+  - Tell the agent in the hook's own output not to retry a held operation
+  - After a rebase, diff from the fork point, not the replaced remote tip
+  - Quizzing the human on behavior before push is a different goal from the kit's review (findings for the user); not a kit fit without the user asking for it
+- [rainyZhou2/SreAgentHarness](rainyzhou2-sreagentharness.md): designing how an agent's production action is authorized, bound to what was approved, locked per target, and handled when its effect is unknown after dispatch
+  - Risk classes with a floor no extension can relax, where an unreadable or unknown verdict is a refusal
+  - An approval binds a hash of everything that matters (target, version, args, policy) and any drift voids it
+  - After dispatch, an unknown effect is inspected read-only or handed to a human, never retried
+  - One in-flight change per target with the target version re-checked right before dispatch
 - [sscarduzio/elasticsearch-readonlyrest-plugin](readonlyrest-pr-conventions.md): a CI check refuses a PR without a ticket key and you design the escape hatch for a change that needs none
   - The ticket check stays strict and names its own escape hatch in the refusal, so the author learns the opt-out at the moment it is needed
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
@@ -615,6 +807,25 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Compression without trigger or reason loses the operative step (Attack the Premise against its poteto source)
   - Push to main, agent-chosen disk cleanup and "Delete dead code"
   - Threshold drift between skill and tools (`< 10` and "eliminate ≥ 0.8" in the skill against "5–30 worth a look" and "candidates … worth review" in the tools); at 100% coverage CRAP equals CC, so `< 10` forces a split of any function with CC ≥ 10
+
+## infra: servers, CI/CD, containers, networking and high availability
+
+- [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
+  - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
+  - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
+  - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
+  - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
+  - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory"
+  - Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline
+  - Read-only is stronger as a gate than as a skill rule
+  - Test a check's own suggested fix
+  - Register and glossary lint on generated prose (Korean hapnida, avoided terms)
+- [rainyZhou2/SreAgentHarness](rainyzhou2-sreagentharness.md): designing how an agent's production action is authorized, bound to what was approved, locked per target, and handled when its effect is unknown after dispatch
+  - Risk classes with a floor no extension can relax, where an unreadable or unknown verdict is a refusal
+  - An approval binds a hash of everything that matters (target, version, args, policy) and any drift voids it
+  - After dispatch, an unknown effect is inspected read-only or handed to a human, never retried
+  - One in-flight change per target with the target version re-checked right before dispatch
 
 ## platform: Claude Code and other hosts: their surfaces and compatibility
 
@@ -716,6 +927,55 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Incremental re-review with unresolved findings carried forward
   - Dedupe by same file and same body at any line, never by `path:line`
   - Benchmark under the product's own defaults, and pre-register criteria with run noise stated
+- [jwuthri-cloud/Tracely-ai](jwuthri-cloud-tracely-ai.md): you turn a real agent failure into a regression case that replays offline in CI and blocks the change that would bring it back
+  - A regression case built from a failure must be shown to fail on its own source run, or it stays a draft, and it asserts tool names rather than the recorded (buggy) arguments
+  - Give a gate four outcomes
+  - Make test doubles fail closed
+- [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
+  - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory"
+  - Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline
+  - Read-only is stronger as a gate than as a skill rule
+  - Test a check's own suggested fix
+  - Register and glossary lint on generated prose (Korean hapnida, avoided terms)
+- [kyy-logs/code-review-gate-skill](kyy-logs-code-review-gate-skill.md): making review findings machine-checked (schema, counts, stale-snapshot refusal) before a gate verdict is shown
+  - Validate the reviewer's findings against a schema before rendering any verdict, and derive the final counts from the validated record, not the model's prose
+  - Refuse a review whose base, head or reviewed files moved since the snapshot
+  - "Not checked" must be visible next to "no findings", or a clean verdict over-claims
+  - Severity tiers plus "high cannot be wontfix"
+- [laulauraluo/looks-good-to-ai](laulauraluo-looks-good-to-ai.md): shaping a PR review skill for AI-written code, especially risk tiers, unit checks on changed constants and a scoped sign-off
+  - For each changed constant, write one line `name
+  - Search history for a revert of the same change (`git log --grep=revert -- <files>`)
+  - Scale the review to the risk, from the bug pass alone up to all three jobs
+  - The approval states what was verified and what was not
+  - If this session wrote the code, it cannot review it independently
+- [mokevnin/dev-quality-gates](mokevnin-dev-quality-gates.md): choosing lint, format, security or dependency gates for a project an agent works in, and proving each one can fail before trusting it
+  - A check never seen failing is not known to work; introduce a real violation, see non-zero, revert
+  - One aggregate command shared by hook and CI so the two cannot drift
+  - Registry entries require rationale, limitations, sources and a review date, with a freshness job
+  - A stated inclusion rule that only reviewers apply is a claim, not a gate; record which rules are scripted
+- [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
+  - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
+  - A dev reply that says only "no" is not a dismissal. Require a reason, and default to still open when unsure
+  - Promote a recurring dismissal to a rule only after N occurrences from at least M distinct authors, then a human merges it
+  - When a write is two calls (post the marker, then resolve), a later run must detect the half-done state and replay it
+  - Fence project context as untrusted inside the judging prompt (reply-evaluator.js L21)
+- [Over9rowth/O9-RD-MAO-Governance](over9rowth-o9-rd-mao-governance.md): labelling each governance rule by how it is actually enforced (tool, form check, human, infra) or adding a spec-AC check, hash-locked baseline or fake-assert scan to a gate
+  - Label every rule with its real enforcement class and back each tool class with a test; the matrix names same-UID key custody as not enforceable locally
+  - Vacuous-assert scan (`assert x == x`, `assertTrue(True)`, pass-only bodies) as a cheap check behind "fail on an assertion"
+  - Refuse to freeze a spec with no structured AC rows
+  - A signature the agent can compute is integrity, not human approval; human approval must come from a channel the agent cannot drive
+- [parthh01/sphinx](parthh01-sphinx.md): making sure the human who ships an agent-written change understands its behavior, or giving a reviewer model only the immutable diff and tree, not the coding conversation
+  - Give the reviewer only immutable blobs of base and head through bounded read tools, never the coding conversation
+  - Invalidate a pending approval when the source or policy hash changes while waiting
+  - Tell the agent in the hook's own output not to retry a held operation
+  - After a rebase, diff from the fork point, not the replaced remote tip
+  - Quizzing the human on behavior before push is a different goal from the kit's review (findings for the user); not a kit fit without the user asking for it
+- [the-open-engine/zeroshot](the-open-engine-zeroshot.md): deciding whether the build-review-deliver order should be enforced by a graph engine rather than by skill prose
+  - Put the order (build, both reviews accepted, delivery, CI) in an engine or gate, not prose, so no agent can skip a step
+  - Cap the repair loop and fail with a named reason
+  - When failure output is cut to fit, keep the first failure markers, not only the tail
+  - A fresh-context reviewer may lack what the writer prepared, so report a missing setup as a fixable finding, not a blocker
+  - The worker drafts thread replies
 
 ## release: versioning, changelogs, distribution and published docs
 
@@ -805,6 +1065,23 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Incremental re-review with unresolved findings carried forward
   - Dedupe by same file and same body at any line, never by `path:line`
   - Benchmark under the product's own defaults, and pre-register criteria with run noise stated
+- [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
+  - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
+  - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
+  - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
+  - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [huggingface/safeagents](huggingface-safeagents.md): guarding agent tool calls at the model API boundary (undeclared tools, exfiltration to hosts the user never named, attacks on the guard itself), or rolling out a new guard in observe mode first
+  - A guard must refuse calls that would weaken the guard itself (stop it, switch it to observe, edit its log), checked before every other rule
+  - Match on the decoded value the tool will run, not the raw wire string
+  - A host the model itself wrote earlier is not sourced; only user and tool turns count
+  - Start a new guard in log-only and flip it to block once quiet
+  - Fail loudly on input shapes the guard cannot parse instead of passing them (open #28)
+- [jmanico/grim-prompter](jmanico-grim-prompter.md): writing a threat-model or security-review role, or typing evidence so a claim, an observation and a proposal cannot be confused
+  - Mark every piece of evidence as observation, claim or proposal. A control counts as implemented only on observation evidence, and as tested only on a passed verification
+  - No rating without a supplied rubric, and confidence kept apart from severity
+  - Coverage is part of the result
+  - A typed contract with no validator relies on the model's good faith, and the repo says so itself (L666). A kit contract worth typing deserves a lint
+  - The kit has no threat-model or security-review role. This library is a ready source for one, and its tool-poisoning checklist fits review of MCP config
 - [karanb192/claude-code-hooks](claude-code-hooks.md): you add, merge or test a PreToolUse gate, or weigh one dispatcher process against one Node process per gate
   - One dispatcher process for the PreToolUse gates
   - Vendored copies pinned byte-identical by a test
@@ -814,6 +1091,17 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Manifest must not re-declare the auto-loaded `hooks/hooks.json` (#51)
   - Rule compliance tally that flags rules to promote into a hook
   - InstructionsLoaded cannot block (README line 62), so detection there must pair with a UserPromptSubmit or PreToolUse arm
+- [lemonadesaltbagel/veil](lemonadesaltbagel-veil.md): keeping personal data or secrets out of model requests while the agent still runs commands and edits against real values
+  - Rewriting what the model sees through PostToolUse `updatedToolOutput` works
+  - Turning a placeholder back into data inside a shell command turns data into code. Escape it for every quoting layer, and if escaping is impossible, leave the token so the command fails safe
+  - Edits may restore only values that already exist in the target file, so the agent can never introduce real data into source or fixtures
+  - Stable pseudonyms (HMAC with a local key) keep prompt-cache prefixes byte-stable across turns, where random masks would break the cache
+  - Byte-dump commands (`xxd`, `od`, `base64`, `cat -v`) are blocked because they bypass pseudonymisation
+- [rudderlabs/devbox](rudderlabs-devbox.md): keeping real credentials out of an agent's reach, or landing agent-written learnings through normal code review
+  - The agent holds a placeholder and a proxy outside its reach injects the real token per host. Nothing secret remains in the sandbox for a command to print
+  - Scope writes per repo at the network layer, with reads open and push allowed only to configured repos
+  - Review the plan once, revise once, then carry unresolved issues forward, with no unbounded review loop
+  - A learning-only commit must touch only knowledge paths, else the run fails
 
 ## testing: test-first work, verification and tests that can fail
 
@@ -824,6 +1112,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A run with skips is not green, and the count comes from the runner's summary
   - Drive every gate with the payload Claude Code sends (v3.38.0)
   - P1 (test written and run red before the fix)
+- [Bil0000/Hill-Climb](bil0000-hill-climb.md): designing any agent loop that must not pass by editing its own tests, checks or runner config
+  - Lock the test runner config (`vitest.config.*`, `pytest.ini`), not just test files, or a step goes green by running fewer tests
+  - Score and commit the same tree
+  - A protected file the agent can read is not protected
+  - An out-of-scope edit should be undone by the script, with the reason logged, not left for prose to forbid
 - [button-inc/batten](batten.md): an agent might edit tests until they pass instead of fixing the code
   - Replay the base form of each changed test against the new code, and send a failure to the owner as a question rather than a red
   - Ratchet the test count and the skip count against the base
