@@ -19,3 +19,4 @@ plugin/evals/**/results/
 !plugin/tests/**
 .env*
 docs/prior-art/private/
+plugin/skills/*/evals/**/results/

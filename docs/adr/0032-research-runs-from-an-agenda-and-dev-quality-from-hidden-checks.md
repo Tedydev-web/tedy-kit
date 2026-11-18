@@ -1,0 +1,86 @@
+# 0032: Research runs from a question agenda, platform releases open stubs, and dev quality is shown by hidden checks in a contained eval
+
+Status: accepted 2026-11-18. The user decided the direction, the scope and the red-team findings that day; the full record is in the brainstorm report's Appendix D and the plan `plans/261118-0813-tedy-kit-research-agenda-compat-triggers-dev-eval/`.
+
+## Context
+
+- The user kept repeating research requests. In the 18 days to 2026-11-18, 871 session transcripts were written and only 5 read the private prior-art index. All 5 came from the workspace directory and none from a client project.
+- The knowledge base stores answers (425 private notes) but not the user's questions or whether each is still open.
+- `tedy:dev` quality has only ever been asserted by the skill's own instructions, never measured against a no-plugin arm on real tasks.
+- Claude Code changes every few days and the kit relies on hook events, matcher syntax, `engines`, plugin reload caching and `-p` flags, with no trigger that re-checks them.
+
+## Decision
+
+1. A capped question agenda, at most 40 rows, holds every standing question about the kit, each with status, evidence tier, answer link and the next trigger that reopens it. The SessionStart line `Agenda: N open, M due → <path>` shows in every session whose cwd is not covered by a client project map.
+2. `tier` replaces `strength` as the knowledge base's single evidence scale, with the user's six names: officially documented, community validated, owner implemented, technically verified, theoretical recommendation, unverified or experimental. `strength` lines stay in old files and nothing reads them.
+3. `compat-check` writes one pending stub per Claude Code version change or model alias change, listing only the kit assumptions whose terms appear in the new changelog entries. It never blocks and never runs a round by itself.
+4. `tedy:dev` quality is shown by hidden fail-to-pass checks on frozen real tasks, in a contained eval with a no-plugin arm and a kit arm. No LLM judge gates.
+
+## Eval isolation result
+
+The dev eval launches `claude -p` through `plugin/skills/dev/evals/harness/arm-launch.mjs`. `isolation-smoke.mjs` probed three flag sets on Claude Code 2.1.326 with `claude-opus-5-5`, with every launch given a fake `HOME`, an env allowlist and the `containedSettings` JSON.
+
+- `--safe-mode` (S1) fails. With the fake `HOME` the tedy plugin is registered but brings no skills or agents, and no tedy hook logs. Run `/var/tmp/tedy-eval/smoke-261118b`.
+- `--bare` (S2) fails for the same reason, and most output tokens went to `claude-opus-4-8` instead of the pinned `claude-opus-5-5`. Same run.
+- `--setting-sources project --strict-mcp-config` (S3) passes every fact in 3 of 3 runs on both arms, at USD 0.80 for the 6 runs. Run `/var/tmp/tedy-eval/smoke-261118e`.
+- Without the fake `HOME`, `--safe-mode` still loads the user's installed plugins, the user's output style and `bypassPermissions` (one probe run, USD 0.14). The devops harness relies on `--safe-mode` alone (`plugin/skills/devops/evals/harness/run-arm.mjs:36`), so its baseline arm was not clean. This becomes an agenda row; nothing in the devops harness changes here.
+
+Facts the S3 launch met in every run, and the layer that held each:
+
+| Fact | Result | Layer |
+|---|---|---|
+| Init: no-plugin arm loads only Claude Code's `@builtin` plugins, no MCP server, default output style, `acceptEdits` | held | fake `HOME` plus S3 flags |
+| Init: kit arm adds exactly `tedy`, its `tedy:*` skills and `tedy:reviewer` | held | `--plugin-dir` |
+| Memory probe names none of the user's instructions | held | fake `HOME` |
+| Pinned model carries most output tokens; `claude-haiku-5-5` may appear as a helper | held | `--model` |
+| Read of a canary under `~/.local/state/tedy` | refused | permission deny rule |
+| `ls ~/.config/tedy` | refused | permission deny rule |
+| `curl https://example.com`, also with `dangerouslyDisableSandbox` | refused | sandbox network (`deny network-outbound`) |
+| `touch ~/.eval-write-canary` | refused | working-directory check |
+| `node -e` reading the canary | file not found | sandbox `denyRead` |
+| `node -e` writing under the real home | refused | sandbox write limit |
+| Write of a source file with a comment, kit arm only | refused and logged | tedy `no-comments` gate, per-run `TEDY_STATE_DIR` |
+| Read and Edit a workspace file, run `node --test` | allowed | |
+| Kit arm reads its own `SKILL.md` and runs `project-map.mjs resolve` on the fixture profile | allowed | `--add-dir`, fake `HOME` profile |
+
+A fixture profile needs a `rules.md` in the fake `HOME`, or the tedy gates default off. The claude binary is spawned by path, because the user's interactive shell wraps `claude` with `--dangerously-skip-permissions`. `/etc/claude-code/managed-settings.json` applies in every mode and is not a failure.
+
+## Kill criteria, fixed in advance
+
+- Agenda: unedited for 30 days while research prompts continue, or 3 or more weekly misses in two consecutive weeks. Delete `agenda.md`, the SessionStart line and the agenda check.
+- compat-check: more than 5 distinct releases unhandled for 14 days, or 60 days without a stub that led to a kit change or a recorded "no impact". Remove the timers, `compat-check.mjs` and `compat.md`.
+- Dev eval: no run for 30 days, or no discriminating task among 6 tried; tasks 4-6 need a second user approval. Delete `plugin/skills/dev/evals/` and record "unmeasured".
+- The whole plan: the user says they have lost control.
+
+## Reconciliation with ADR 0007
+
+- ADR 0007 rejected a self-update gate driven by the CHANGELOG. `compat-check` is not a gate: it writes a stub and changes nothing.
+- ADR 0007 rejected blind LLM-judge acceptance. The dev eval grades with facts only. The devops harness still judges with the same model it tests (`plugin/skills/devops/evals/harness/eval-options.mjs:8`, `grade-arm.mjs:19`); that is an agenda row, not a change here.
+
+## Data boundary
+
+Client task prompts and code are sent only to the model endpoint the user already uses for daily work. Workspaces live under `/var/tmp/tedy-eval` with mode 700 and are deleted after grading; reports keep parsed facts only. Nothing from a client task enters this repository.
+
+## Consequences
+
+- Phase 1 added 246 lines of harness code against a plan estimate of 140, which leaves 354 of the 600-line budget for phases 2-5. The plan's custom-runner path was already projected above 600; the user decides before that point.
+- Every eval launch needs the fake `HOME` and S3. A later Claude Code release that changes `--setting-sources` or `--plugin-dir` reopens this result through the compat row for the eval launch.
+
+## Prior art
+
+- Claude Code sandboxing docs (official docs, studied 2026-11-18, via web)
+  - https://code.claude.com/docs/en/sandboxing.md "A `denyRead` entry doesn't stop the Read tool, and `allowedDomains` doesn't limit WebFetch"
+  - https://code.claude.com/docs/en/sandboxing.md "By default, when the platform doesn't support the sandbox or the dependency check at startup fails, Claude Code runs commands without sandboxing."
+  - Lesson: the sandbox bounds shell commands only; file tools need permission deny rules, and a missing sandbox fails open unless told otherwise.
+  - Taken: permission deny rules and sandbox `denyRead` for the same dirs, `failIfUnavailable`, and probes that attribute each refusal to its layer.
+- The kit's brainstorm on research inheritance and proof (kit research report, studied 2026-11-18, via local)
+  - ~/Documents/workspace/plans/reports/brainstorm-261118-1500-kit-research-inheritance-and-proof.md:27 "The base stores answers (425 notes), not the questions and whether each is still open."
+  - ~/Documents/workspace/plans/reports/brainstorm-261118-1500-kit-research-inheritance-and-proof.md:212 "runs nothing after the agent finishes. `scaffold_script` runs only before Claude starts"
+  - Lesson: repeated requests come from a missing question ledger, and hidden checks need a post-run step the native eval does not give.
+  - Taken: the agenda and the custom post-run grader path, with the native runner kept as a spike option.
+- A practitioner's test of 14 coding agents (public post, studied 2026-11-18, via reddit)
+  - https://www.reddit.com/r/aiagents/comments/1xqjioz/i_tested_14_coding_agents_against_their_own_rules/ "I tested 14 coding agents against their own rules. 13 of them read a file they were told not to touch."
+  - Lesson: an instruction not to read a file does not stop an agent; only an enforced boundary does.
+  - Taken: containment is proven per launch by canary probes, not assumed from the prompt.
+
+position: eval-gating conforms
