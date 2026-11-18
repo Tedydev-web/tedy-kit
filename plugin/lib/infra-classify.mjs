@@ -112,7 +112,7 @@ function classifyWords(program, args, context, env) {
   if (program === "curl" || program === "wget") return classifyHttp(program, args, [CLOUDFLARE_API]);
   if (program === "scp" || program === "rsync") return classifyCopy(program, args);
   if (program === "ssh") return classifySsh(args, context);
-  if (context.host) return { ...classifyRemote(program, args), target: hostTarget };
+  if (context.host) return { ...classifyRemote(program, args, context.word ?? program), target: hostTarget };
   if (RUNNERS.has(program) && args.some((word) => INFRA_PROGRAMS.has(basename(word)))) return { tool: program, target: null, cls: "P", why: `an infra program run through ${program}` };
   return null;
 }
@@ -154,7 +154,7 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
     const all = tokenize(text);
     const { tokens } = strippedWords(text);
     const env = Object.fromEntries(all.slice(0, all.length - tokens.length).flatMap((token) => [token.match(ENV_ASSIGNMENT)].filter(Boolean).map((match) => [match[1], match[2]])));
-    const classified = tokens.length ? classifyWords(basename(tokens[0]), tokens.slice(1), { inventory, host, depth }, env) : null;
+    const classified = tokens.length ? classifyWords(basename(tokens[0]), tokens.slice(1), { inventory, host, depth, word: tokens[0] }, env) : null;
     const written = host ? writeRedirect(all) : null;
     const found = written ? { ...(classified ?? { tool: basename(tokens[0] ?? "shell") }), target: { kind: "host", name: host }, cls: classified && rank(classified.cls) > rank("M") ? classified.cls : "M", why: classified?.refused ? classified.why : `a redirect on ${host} writes ${written}`, hostEdit: true } : classified;
     if (found) findings.push(settle({ ...found, segment: text, argv: [basename(tokens[0] ?? ""), ...tokens.slice(1)] }, inventory));
@@ -164,6 +164,6 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
 
 export function classifyArgv(argv, inventory, { host = null, env = {}, contextTier = null } = {}) {
   const [program = "", ...args] = argv;
-  const found = classifyWords(basename(program), args, { inventory, host, depth: 0 }, env);
+  const found = classifyWords(basename(program), args, { inventory, host, depth: 0, word: program }, env);
   return found ? settle({ ...found, segment: argv.join(" "), argv }, inventory, contextTier) : null;
 }

@@ -142,7 +142,7 @@ export function writeRedirect(tokens) {
   return null;
 }
 
-export function classifyRemote(program, args) {
+export function classifyRemote(program, args, word = program) {
   const verdict = (cls, why) => ({ tool: program, target: null, cls, why, onHost: true });
   if (REMOTE_D.has(program)) return verdict("D", `${program} on a host deletes`);
   if (REMOTE_EDITS.has(program) || (program === "sed" && args.some((word) => /^-[a-zA-Z]*i|^--in-place/.test(word))) || (program === "crontab" && !args.includes("-l"))) return { ...verdict("M", `${program} on a host edits files`), hostEdit: true };
@@ -154,5 +154,6 @@ export function classifyRemote(program, args) {
   if (program === "find" && args.some((word) => /^-(?:exec|execdir|ok|okdir|delete)$/.test(word))) return verdict("M", "find runs a command or deletes on a host");
   if (REMOTE_R0.has(program)) return verdict("R0", `${program} reads host metadata`);
   if (REMOTE_R1.has(program)) return verdict("R1", `${program} prints host files or logs`);
+  if (!word.includes("/") && args.length === 1 && ["--version", "-V"].includes(args[0])) return verdict("R0", `${program} ${args[0]} prints its version`);
   return verdict("M", `${program} on a host is a command the gate does not know`);
 }
