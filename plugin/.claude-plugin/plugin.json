@@ -5,5 +5,8 @@
   "author": {
     "name": "tedydev"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.323"
+  }
 }

@@ -332,3 +332,8 @@ test("a re-review runs its lenses blind to the posted threads and the last repor
   assert.match(step3, /The lenses get neither the posted threads nor the last findings report/);
   assert.match(step3, /the comparison in step 4 starts only after every lens has reported/);
 });
+
+test("the plugin manifest names the oldest Claude Code that reads its engines range", () => {
+  const manifest = JSON.parse(read(".claude-plugin/plugin.json"));
+  assert.deepEqual(manifest.engines, { "claude-code": ">=2.1.323" });
+});
