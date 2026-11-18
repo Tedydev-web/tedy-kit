@@ -6,6 +6,7 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { execute } from "../lib/infra-run.mjs";
 import { lockPath } from "../lib/record-lock.mjs";
 import { FAKE_TOKEN, FAKE_USER, fakeCredentials, startFakeJenkins } from "./fake-jenkins-server-for-tests.mjs";
 import { infraInventory, writeInfraProfile } from "./infra-fixtures-for-tests.mjs";
@@ -452,4 +453,10 @@ test("an unreadable inventory, a bad option and a missing argv are refused", () 
   assert.equal(ws.run(["read", "shop/dev", "--"]).status, 2);
   assert.equal(ws.run(["run", "shop/dev", "--sha", "abc", "--", "aws", "s3", "ls"]).status, 2);
   assert.deepEqual(ws.calls(), []);
+});
+
+test("a command killed at the time limit exits 124 and says its effect is unknown, so it is inspected before a rerun", async () => {
+  const result = await execute("sleep", ["5"], { env: process.env, timeoutMs: 200 });
+  assert.equal(result.status, 124);
+  assert.match(result.stderr, /killed because 200 ms passed; what it changed is unknown: inspect the target read-only before running it again/);
 });

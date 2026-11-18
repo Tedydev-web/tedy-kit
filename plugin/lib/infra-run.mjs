@@ -33,12 +33,14 @@ export function parseArgs(args) {
   return { verb, spec, argv: rest.slice(split + 1), sha: flags.sha, preview: flags.preview, input: flags.input };
 }
 
-function execute(program, args, { env, input }) {
+export function execute(program, args, { env, input, timeoutMs = TIMEOUT_MS }) {
   return new Promise((done) => {
-    const child = execFile(program, args, { env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: TIMEOUT_MS }, (error, stdout, stderr) => {
+    const child = execFile(program, args, { env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs }, (error, stdout, stderr) => {
       if (!error) return done({ status: 0, stdout, stderr });
       const status = typeof error.code === "number" ? error.code : error.killed ? 124 : 127;
-      done({ status, stdout: stdout ?? "", stderr: error.code === "ENOENT" ? `${program}: not found on PATH` : `${stderr ?? ""}${typeof error.code === "number" ? "" : `\n${error.message}`}` });
+      const reason = error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "its output passed 64 MB" : `${timeoutMs} ms passed`;
+      const unknown = status === 124 ? `\n${program} was killed because ${reason}; what it changed is unknown: inspect the target read-only before running it again` : "";
+      done({ status, stdout: stdout ?? "", stderr: error.code === "ENOENT" ? `${program}: not found on PATH` : `${stderr ?? ""}${typeof error.code === "number" ? "" : `\n${error.message}`}${unknown}` });
     });
     child.stdin.on("error", (error) => {
       if (error.code !== "EPIPE") process.stderr.write(`infra-run: stdin of ${program}: ${error.message}\n`);
