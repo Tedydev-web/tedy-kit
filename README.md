@@ -198,7 +198,7 @@ Uninstalling the plugin removes none of these.
 
 ## Development
 
-The knowledge base in [docs/prior-art/index.md](docs/prior-art/index.md) holds what was learned from open source, docs, the community and experts, by domain; agents read it before they design. The canon standard, the literature-study toolchain and the eval and probe suites were archived on 2026-11-13: tag `archive/governance-v0.3.4` holds them, and `git checkout archive/governance-v0.3.4 -- <path>` brings one back.
+The knowledge base in [docs/prior-art/index.md](docs/prior-art/index.md) holds what was learned from open source, docs, the community and experts, by domain; agents read it before they design. Each note carries one of six evidence tiers (`docs/prior-art/procedure.md`). Research starts from the private agenda of standing questions (ADR 0032): every session outside a client project starts with `Agenda: N open, M due`, `node plugin/scripts/compat-check.mjs --repo <checkout>` turns a Claude Code release into one pending stub naming the platform rows it may break, and `node plugin/scripts/research-repeat-count.mjs --repo <checkout>` logs how many research prompts skipped the agenda that week. The canon standard, the literature-study toolchain and the eval and probe suites were archived on 2026-11-13: tag `archive/governance-v0.3.4` holds them, and `git checkout archive/governance-v0.3.4 -- <path>` brings one back.
 
 ```bash
 claude --plugin-dir ./plugin
