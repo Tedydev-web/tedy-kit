@@ -44,8 +44,9 @@ export function weekFacts(sessions, answered, agendaMtime) {
   return { research, misses, reasks, sessions: sessions.length };
 }
 
-export function killCrossed(log) {
-  const weeks = [...new Map(log.map((entry, i) => [entry.week ?? i, entry])).values()];
+export function killCrossed(log, release = null) {
+  const counted = release === null ? log : log.filter((entry) => Date.parse(entry.week) - WEEK_MS >= release + 2 * WEEK_MS);
+  const weeks = [...new Map(counted.map((entry, i) => [entry.week ?? i, entry])).values()];
   return weeks.length >= 2 && weeks.slice(-2).every((week) => week.misses >= 3);
 }
 
@@ -56,10 +57,13 @@ const answeredRows = (text) => text.split("\n").filter((line) => line.trim().sta
 export async function check(argv = process.argv.slice(2), deps = {}) {
   const at = argv.indexOf("--repo");
   const repo = at === -1 ? null : argv[at + 1];
-  if (!repo) {
-    console.error("usage: research-repeat-count.mjs --repo <tedy-kit checkout>");
+  const sinceAt = argv.indexOf("--since");
+  const release = sinceAt === -1 ? null : /^\d{4}-\d{2}-\d{2}$/.test(argv[sinceAt + 1] ?? "") ? Date.parse(argv[sinceAt + 1]) : NaN;
+  if (!repo || Number.isNaN(release)) {
+    console.error("usage: research-repeat-count.mjs --repo <tedy-kit checkout> [--since <release yyyy-mm-dd>]");
     return 2;
   }
+  const kit = resolveMap(repo)?.map.name;
   const d = { projectsRoot: join(homedir(), ".claude", "projects"), logFile: join(STATE_DIR, "research-repeat.jsonl"), now: () => Date.now(), ...deps };
   const now = d.now();
   const since = now - WEEK_MS;
@@ -72,6 +76,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
       const file = join(dir, name);
       if (statSync(file).mtimeMs < since) continue;
       const text = readFileSync(file, "utf8");
+      const cwd = entries(text).find((entry) => typeof entry.cwd === "string")?.cwd;
+      const owner = cwd && resolveMap(cwd)?.map.name;
+      if (owner && owner !== kit) continue;
       const prompts = typedPrompts(text).filter((prompt) => Date.parse(prompt.at) >= since && Date.parse(prompt.at) <= now);
       if (prompts.length) sessions.push({ prompts, readAgenda: readsAgenda(text) });
     }
@@ -83,7 +90,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   appendFileSync(d.logFile, `${JSON.stringify(facts)}\n`);
   console.log(JSON.stringify(facts));
   const log = [...previous, facts];
-  if (killCrossed(log)) {
+  if (killCrossed(log, release)) {
     const resolved = resolveMap(repo);
     if (!resolved) throw new Error(`no project map covers ${repo}; run /tedy:setup`);
     console.log(stub(resolved.map, `agenda kill threshold crossed: review per ADR 0032 (misses ${log.slice(-2).map((week) => week.misses).join(" and ")} in the last two weeks)`));
