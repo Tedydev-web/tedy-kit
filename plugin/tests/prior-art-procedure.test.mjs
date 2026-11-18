@@ -26,6 +26,6 @@ test("the research procedure stays within 8 KB and names only scripts that exist
 });
 
 test("procedureProblems flags an oversized procedure and a script that is gone", () => {
-  const texts = { "docs/prior-art/procedure.md": `${"x".repeat(8193)} plugin/scripts/run-judge.py`, "docs/prior-art/templates.md": "plugin/scripts/prior-art-index.mjs" };
-  assert.deepEqual(procedureProblems(texts, (path) => path === "plugin/scripts/prior-art-index.mjs"), ["procedure.md is over 8 KB", "docs/prior-art/procedure.md names plugin/scripts/run-judge.py, which does not exist"]);
+  const texts = { "docs/prior-art/procedure.md": `${"x".repeat(8193)} plugin/scripts/gone-script.py`, "docs/prior-art/templates.md": "plugin/scripts/prior-art-index.mjs" };
+  assert.deepEqual(procedureProblems(texts, (path) => path === "plugin/scripts/prior-art-index.mjs"), ["procedure.md is over 8 KB", "docs/prior-art/procedure.md names plugin/scripts/gone-script.py, which does not exist"]);
 });
