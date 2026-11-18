@@ -39,6 +39,8 @@ A change crosses the threshold for independent lenses (review-pr step 6, dev ste
 
 A change that touches a CI pipeline (a Jenkinsfile or workflow file), a compose or stack file, a Dockerfile, Terraform, Ansible, a Helm chart or Kubernetes manifest, or an IAM or bucket policy crosses the threshold at any size and also gets lens `infra`, in review-pr step 6 and dev step 7.
 
+The review-pr findings report (step 7), like the report of dev step 7, names every file a lens skipped or read only in part; such a file is not called reviewed.
+
 ## Pre-pass on the added lines
 
 Run these on `gh pr diff <n>` before the full read; each hit is a lead to verify, not a finding yet.

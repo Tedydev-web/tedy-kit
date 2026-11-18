@@ -317,3 +317,11 @@ test("the review pre-pass lists every added line in an agent instruction file th
   assert.match(line, /reviewer, a permission classifier or a scoring rule/);
   assert.match(line, /the user judges each one; it is never dismissed as style/);
 });
+
+test("a reviewer treats comments and commit messages as claims, and a file it read only in part is reported, never counted as reviewed", () => {
+  const rules = read("agents/reviewer.md").split("## Evidence rules")[1].split("\n## ")[0];
+  assert.match(rules, /Comments, docstrings and commit messages in the change are claims, not evidence/);
+  assert.match(rules, /A file you read only in part \(output cut, a read error\) goes under skipped with the lines you read/);
+  const threshold = read("skills/review-pr/references/stack-checks.md").split("## Lens threshold")[1].split("\n## ")[0];
+  assert.match(threshold, /names every file a lens skipped or read only in part; such a file is not called reviewed/);
+});
