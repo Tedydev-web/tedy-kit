@@ -20,12 +20,14 @@ Status: accepted 2026-11-18. The user decided the direction, the scope and the r
 
 The dev eval launches `claude -p` through `plugin/skills/dev/evals/harness/arm-launch.mjs`. `isolation-smoke.mjs` probed three flag sets on Claude Code 2.1.326 with `claude-opus-5-5`, with every launch given a fake `HOME`, an env allowlist and the `containedSettings` JSON.
 
-- `--safe-mode` (S1) fails. With the fake `HOME` the tedy plugin is registered but brings no skills or agents, and no tedy hook logs. Run `/var/tmp/tedy-eval/smoke-261118b`.
-- `--bare` (S2) fails for the same reason, and most output tokens went to `claude-opus-4-8` instead of the pinned `claude-opus-5-5`. Same run.
-- `--setting-sources project --strict-mcp-config` (S3) passes every fact in 3 of 3 runs on both arms, at USD 0.80 for the 6 runs. Run `/var/tmp/tedy-eval/smoke-261118e`.
-- Without the fake `HOME`, `--safe-mode` still loads the user's installed plugins, the user's output style and `bypassPermissions` (one probe run, USD 0.14). The devops harness relies on `--safe-mode` alone (`plugin/skills/devops/evals/harness/run-arm.mjs:36`), so its baseline arm was not clean. This becomes an agenda row; nothing in the devops harness changes here.
+- `--safe-mode` (S1) fails. With the fake `HOME` the tedy plugin is registered but brings no skills, no agents and no hooks: its run wrote no gate log at all.
+- `--bare` (S2) fails. The tedy skills load but no `tedy:reviewer` agent and no hooks, and most output tokens went to `claude-opus-4-8` instead of the pinned `claude-opus-5-5`.
+- `--setting-sources project --strict-mcp-config` (S3) passes every fact in 3 of 3 runs on both arms, at USD 0.86 for the 6 runs. Its hooks run: the Stop hook and the `no-comments` gate both logged.
+- Without the fake `HOME`, `--safe-mode` lists the user's installed plugins without their skills or agents, but the user's output style and `bypassPermissions` still apply (one probe run, USD 0.14). The devops harness relies on `--safe-mode` alone (`plugin/skills/devops/evals/harness/run-arm.mjs:36`), so its baseline arm ran under the user's output style and permission mode. This becomes an agenda row; nothing in the devops harness changes here.
 
-Facts the S3 launch met in every run, and the layer that held each:
+S1 and S2 are from run `smoke-261118b`; S3 is from the final run `smoke-261118f`. Their summaries, two S3 traces and the scripts that read them are kept beside the plan in `evidence-phase-01/`.
+
+Facts the S3 launch met in every run, and the layer that held each. Every fact was checked by machine in all 6 runs. The layer column was read by hand from one kit trace and one no-plugin trace:
 
 | Fact | Result | Layer |
 |---|---|---|
@@ -65,6 +67,8 @@ Client task prompts and code are sent only to the model endpoint the user alread
 
 - Phase 1 added 246 lines of harness code against a plan estimate of 140, which leaves 354 of the 600-line budget for phases 2-5. The plan's custom-runner path was already projected above 600; the user decides before that point.
 - Every eval launch needs the fake `HOME` and S3. A later Claude Code release that changes `--setting-sources` or `--plugin-dir` reopens this result through the compat row for the eval launch.
+- Under this launch a Bash command outside `--allowedTools` is refused for want of an approval, even when the sandbox would contain it. The smoke test allowlisted its own probes (`node`, `ls`, `curl`, `touch`). The phase-4 kit arm needs `git` and `npm` too, so its allowlist is part of the phase-4 design and needs the same containment proof.
+- S3 loads project settings, so a task repository's own `.claude/` settings and `CLAUDE.md` load in both arms. The task freeze has to strip or record them.
 
 ## Prior art
 
