@@ -308,3 +308,12 @@ test("setup is done at READY or at READY with gaps the user chose to leave, beca
   assert.match(done, /`doctor` prints `READY`, or `READY with gaps` for gaps the user chose to leave,/);
   assert.match(read("shared/setup-flow.md"), /until `READY`, or `READY with gaps` for gaps the user chose to leave/);
 });
+
+test("the review pre-pass lists every added line in an agent instruction file that loosens oversight or addresses a reviewer, for the user to judge", () => {
+  const prepass = read("skills/review-pr/references/stack-checks.md").split("## Pre-pass on the added lines")[1].split("\n## ")[0];
+  const line = prepass.split("\n").find((l) => l.includes("AGENTS.md")) ?? "";
+  for (const file of ["AGENTS.md", "CLAUDE.md", "SKILL.md", "`.claude/`", "`.mcp.json`"]) assert.ok(line.includes(file), file);
+  assert.match(line, /--no-verify/);
+  assert.match(line, /reviewer, a permission classifier or a scoring rule/);
+  assert.match(line, /the user judges each one; it is never dismissed as style/);
+});
