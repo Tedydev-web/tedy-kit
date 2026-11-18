@@ -46,7 +46,7 @@ export const RETIRED_ASK_RULES = Object.freeze(["Bash(*publish-batch.mjs*)"]);
 export function readSettings(file) {
   let data;
   try {
-    data = JSON.parse(readFileSync(file, "utf8"));
+    data = JSON.parse(readFileSync(file, "utf8"), (key, value, context) => (typeof value === "number" ? JSON.rawJSON(context.source) : value));
   } catch (error) {
     throw new Error(`${file}: not readable as JSON (${error.code ?? error.name})`);
   }

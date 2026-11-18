@@ -117,3 +117,15 @@ test("the README names as many kit publish and infra ask rules as publish-approv
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
   assert.match(readme, new RegExp(`The first restores the ${KIT_PUBLISH_ASK_RULES.length} kit publish rules and the ${KIT_INFRA_ASK_RULES.length} infra runner rules`));
 });
+
+test("ask keeps every number in the settings file exactly as written", () => {
+  const place = places();
+  const text = readFileSync(place.settings, "utf8").replace(`"model": "x"`, `"model": "x",\n  "cleanupPeriodDays": 30.0,\n  "statsId": 12345678901234567890,\n  "ratio": 1e3`);
+  writeFileSync(place.settings, text);
+  const run = toggle(place, "ask");
+  assert.equal(run.status, 0, run.stderr);
+  const after = readFileSync(place.settings, "utf8");
+  assert.match(after, /"cleanupPeriodDays": 30\.0,/);
+  assert.match(after, /"statsId": 12345678901234567890,/);
+  assert.match(after, /"ratio": 1e3,/);
+});
