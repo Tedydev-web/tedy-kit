@@ -28,7 +28,11 @@ else if (args.some((t) => /^-X/.test(t))) out(fx.write ?? {});
 else if (args.some((t) => /\\/reviews\\/[^/]+\\/comments$/.test(t))) out([fx.reviewComments ?? []]);
 else if (args.some((t) => /\\/comments$/.test(t))) out([fx.comments ?? []]);
 else if (args.some((t) => /\\/pulls\\/comments\\/\\d+$/.test(t))) out(fx.comment ?? {});
-else out(fx.default ?? "");
+else if ("default" in fx) out(fx.default);
+else {
+  process.stderr.write("fake gh: no fixture for: " + args.join(" ") + "\\n");
+  process.exit(1);
+}
 `;
 
 const REAL_GIT = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
