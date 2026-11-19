@@ -14,7 +14,7 @@ export const git = (cwd, args) => execFileSync("git", ["-c", "core.hooksPath=/de
 export function sandboxed(cmd, cwd, { realHome, writable, timeout = 1800000 }) {
   const masks = DENIED_DIRS.map((dir) => join(realHome, dir)).filter((dir) => existsSync(dir)).flatMap((dir) => ["--tmpfs", dir]);
   const args = ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", ...masks, "--bind", writable, writable, "--unshare-net", "--die-with-parent", "--chdir", cwd, "--", "sh", "-c", cmd];
-  return spawnSync("bwrap", args, { encoding: "utf8", maxBuffer: BUFFER, timeout, env: { PATH: process.env.PATH, LANG: "C.UTF-8", CI: "true", HOME: join(writable, "home"), ...GIT_ENV } });
+  return spawnSync("bwrap", args, { encoding: "utf8", maxBuffer: BUFFER, timeout, env: { PATH: process.env.PATH, LANG: "C.UTF-8", CI: "true", HOME: join(writable, "home"), COREPACK_HOME: join(realHome, ".cache", "node", "corepack"), ...GIT_ENV } });
 }
 
 function walk(dir, found = []) {

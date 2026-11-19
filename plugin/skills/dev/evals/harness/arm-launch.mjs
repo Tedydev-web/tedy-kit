@@ -46,5 +46,6 @@ export function containedLaunch({ realHome, allowedTools, ...options }) {
   const launch = isolationLaunch(options);
   const tail = launch.argv.splice(-2);
   launch.argv.push("--permission-mode", "acceptEdits", "--settings", JSON.stringify(containedSettings(realHome)), "--allowedTools", allowedTools.join(","), ...tail);
+  launch.env.COREPACK_HOME = join(realHome, ".cache", "node", "corepack");
   return launch;
 }

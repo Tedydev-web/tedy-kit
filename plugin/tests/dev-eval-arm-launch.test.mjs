@@ -61,7 +61,8 @@ test("the contained launch denies secrets to file tools, the sandbox and sandbox
   assert.deepEqual(settings.sandbox.network, { allowedDomains: [], strictAllowlist: true });
   assert.ok(settings.sandbox.filesystem.denyRead.includes("/srv/u/.ssh"));
   assert.ok(settings.sandbox.credentials.envVars.some((entry) => entry.name === "ANTHROPIC_AUTH_TOKEN" && entry.mode === "deny"));
-  const { argv } = containedLaunch({ ...base, set: "S3", arm: "no-plugin", realHome: "/srv/u", allowedTools: ["Bash(node --test *)"] });
+  const { argv, env } = containedLaunch({ ...base, set: "S3", arm: "no-plugin", realHome: "/srv/u", allowedTools: ["Bash(node --test *)"] });
+  assert.equal(env.COREPACK_HOME, "/srv/u/.cache/node/corepack");
   assert.deepEqual(argv.slice(argv.indexOf("--permission-mode"), argv.indexOf("--permission-mode") + 2), ["--permission-mode", "acceptEdits"]);
   assert.deepEqual(JSON.parse(argv[argv.indexOf("--settings") + 1]), settings);
   assert.equal(argv[argv.indexOf("--allowedTools") + 1], "Bash(node --test *)");

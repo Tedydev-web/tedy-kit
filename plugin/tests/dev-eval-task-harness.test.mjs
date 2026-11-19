@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { freezeTask } from "../skills/dev/evals/harness/task-freeze.mjs";
 import { prepareRun, runTask, spent } from "../skills/dev/evals/harness/task-run.mjs";
 import { gradeRun, summarize, wilson } from "../skills/dev/evals/harness/task-grade.mjs";
-import { git } from "../skills/dev/evals/harness/eval-sandbox.mjs";
+import { git, sandboxed } from "../skills/dev/evals/harness/eval-sandbox.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const noBwrap = spawnSync("bwrap", ["--ro-bind", "/", "/", "--unshare-net", "--", "true"]).status !== 0;
@@ -53,6 +53,13 @@ const traceOf = (uses, cost = 0.5) => stream([
   ...uses.map((_, i) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, content: "ok" }] } })),
   { type: "result", total_cost_usd: cost, num_turns: uses.length, modelUsage: { "claude-opus-5-5": { outputTokens: 100 } } }
 ]);
+
+test("sandboxed commands have no network and read package managers from the real corepack cache", { skip: noBwrap }, () => {
+  const dir = tempDir("tedy-eval-box-");
+  const run = sandboxed('printf %s "$COREPACK_HOME"; node -e "require(\'node:dns\').lookup(\'registry.npmjs.org\', (e) => process.exit(e ? 3 : 0))"', dir, { realHome, writable: dir });
+  assert.equal(run.stdout, join(realHome, ".cache/node/corepack"));
+  assert.equal(run.status, 3);
+});
 
 test("freezeTask refuses a spec with a missing field", () => {
   const stateDir = tempDir("tedy-eval-state-");
