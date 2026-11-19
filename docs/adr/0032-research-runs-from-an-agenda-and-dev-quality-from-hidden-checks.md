@@ -54,6 +54,14 @@ A fixture profile needs a `rules.md` in the fake `HOME`, or the tedy gates defau
 - Dev eval: no run for 30 days, or no discriminating task among 6 tried; tasks 4-6 need a second user approval. Delete `plugin/skills/dev/evals/` and record "unmeasured".
 - The whole plan: the user says they have lost control.
 
+## Dev eval result, 2026-11-19: kill criterion met
+
+- Runner: the native `claude plugin eval` runner was contained but not usable on Claude Code 2.1.326. Every Bash result reported exit 1 because the run's TMPDIR was read-only, `.git` was read-only, and the parent's settings env reached the child. A custom runner on the S3 launch was built instead: freeze, run in a controller-made linked worktree, then grade by hidden tests in bwrap with no network.
+- Tasks: six real merged fixes from two client repositories, run on `claude-opus-5-5`. Three had prompts that state the rule. Three had symptom-only prompts, touched 2 to 4 source files, and had hidden tests with low name coupling. Each was checked before any run: its suite passed 3 of 3 times on the base, its hidden tests failed on the base, and both passed once the real fix was applied.
+- Outcome: the no-plugin arm passed 30 of 30 runs (Wilson 95% interval 0.89-1.0), so no task discriminates and the kill criterion above is met. `tedy:dev` outcome quality is recorded as unmeasured.
+- Observed, not measured: with `/tedy:dev` in the prompt, the agent ran tests before its first source edit in 3 of 3 runs, against 3 of 30 for no-plugin, at about three times the cost and two to three times the time. With a plain prompt the skill was never chosen (0 of 6). Both are agenda rows. A new test of them needs its own kill criterion fixed before it runs.
+- 41 runs cost USD 22.81 against the USD 60 ceiling. The harness is kept at tag `archive/dev-eval-v1` and removed from the plugin. The client task tarballs were deleted, and only parsed reports stay in the state dir.
+
 ## Reconciliation with ADR 0007
 
 - ADR 0007 rejected a self-update gate driven by the CHANGELOG. `compat-check` is not a gate: it writes a stub and changes nothing.
