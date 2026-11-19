@@ -77,6 +77,18 @@ The outcome eval closed with `tedy:dev` unmeasured. The kit's eval-gating positi
 - Kill criterion: a fact improves only when the kit arm's Wilson 95% lower bound is above the no-plugin arm's upper bound over its 30 runs. If none of facts 1 to 4 improves, or fact 5 is lower for the kit arm, the skill's process rules become cut candidates in a new ADR and the harness is removed again. If the ceiling is hit first, the eval ends with the runs it completed.
 - Data boundary: as above. Task tarballs are rebuilt from `task.json` and deleted after grading.
 
+## Process eval result, 2026-11-19: keep
+
+- The eval ran 60 runs, 30 per arm, at USD 63.92 against the USD 75 ceiling.
+- The kit arm cleared the rule on three facts:
+  - test before the first source edit, 30/30 against 3/30;
+  - an independent review, 30/30 against 0/30;
+  - one in-bounds commit, 29/30 against 0/30.
+- A failing test seen before the edit was 12/30 against 3/30, which does not clear the rule. Fact 5 (a test changed and the hidden tests pass) was 30/30 against 14/30, which is not lower. The verdict is keep: the skill's process rules stand as measured.
+- Fact 5 counts the skill's untracked `.local` and `.red` tests. The user's policy keeps tests in client repos local, so these are the intended proof. Counted as tests the repo would keep, it falls to 9/30 against 14/30.
+- Outcome was 28/30 against 30/30. Both failures are one task where the skill left a failing untracked red test in the tree. That is a skill follow-up, not part of the verdict.
+- The process costs about 3 to 4 times as much and takes about 4 times as long per task.
+
 ## Reconciliation with ADR 0007
 
 - ADR 0007 rejected a self-update gate driven by the CHANGELOG. `compat-check` is not a gate: it writes a stub and changes nothing.
