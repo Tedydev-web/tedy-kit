@@ -54,12 +54,12 @@ test("the kill threshold needs 3 or more misses in each of the last two weeks", 
   assert.equal(killCrossed([{ week: "2026-11-11", misses: 4 }, { week: "2026-11-18", misses: 42 }, { week: "2026-11-18", misses: 1 }]), false, "the last run of a week counts");
 });
 
-test("weeks that start within two weeks of the release date only report", () => {
-  const log = [{ week: "2026-11-25", misses: 5 }, { week: "2026-12-02", misses: 5 }, { week: "2026-12-09", misses: 5 }, { week: "2026-12-16", misses: 5 }];
+test("runs dated less than 14 days after the release date only report", () => {
+  const log = [{ week: "2026-11-25", misses: 5 }, { week: "2026-12-02", misses: 5 }, { week: "2026-12-09", misses: 5 }];
   const release = Date.parse("2026-11-18");
-  assert.equal(killCrossed(log.slice(0, 2), release), false);
-  assert.equal(killCrossed(log.slice(0, 3), release), false, "one counted week is not two");
-  assert.equal(killCrossed(log, release), true);
+  assert.equal(killCrossed(log.slice(0, 1), release), false);
+  assert.equal(killCrossed(log.slice(0, 2), release), false, "one counted week is not two");
+  assert.equal(killCrossed(log, release), true, "the runs 14 and 21 days after the release count");
   assert.equal(killCrossed(log.slice(0, 2)), true, "no release date means no grace");
 });
 
