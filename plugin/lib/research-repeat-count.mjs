@@ -45,7 +45,7 @@ export function weekFacts(sessions, answered, agendaMtime) {
 }
 
 export function killCrossed(log, release = null) {
-  const counted = release === null ? log : log.filter((entry) => Date.parse(entry.week) - WEEK_MS >= release + 2 * WEEK_MS);
+  const counted = release === null ? log : log.filter((entry) => Date.parse(entry.week) >= release + 2 * WEEK_MS);
   const weeks = [...new Map(counted.map((entry, i) => [entry.week ?? i, entry])).values()];
   return weeks.length >= 2 && weeks.slice(-2).every((week) => week.misses >= 3);
 }
