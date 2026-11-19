@@ -7,6 +7,7 @@ import { DENIED_DIRS } from "./arm-launch.mjs";
 export const GIT_ENV = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" };
 export const SANDBOX_MASKS = [".bashrc", ".bash_profile", ".bash_login", ".profile", ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".gitconfig", ".gitmodules", ".ripgreprc", ".mcp.json", ".vscode", ".idea", ".claude"];
 const BUFFER = 256 * 1024 * 1024;
+const CACHES = new Set([".cache", ".vite", ".vitest"]);
 
 export const git = (cwd, args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", cwd, ...args], { encoding: "utf8", maxBuffer: BUFFER, env: { PATH: process.env.PATH, HOME: process.env.HOME, ...GIT_ENV } });
 
@@ -26,7 +27,7 @@ function walk(dir, found = []) {
 }
 
 function hashTree(hash, root, dir) {
-  for (const name of readdirSync(dir).sort()) {
+  for (const name of readdirSync(dir).sort().filter((entry) => !CACHES.has(entry))) {
     const path = join(dir, name);
     const stat = lstatSync(path);
     hash.update(`${relative(root, path)}\0`);

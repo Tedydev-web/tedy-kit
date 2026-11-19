@@ -121,6 +121,8 @@ test("gradeRun scores hidden and suite outcomes and process facts, writes the re
   const options = { stateDir, evalRoot, realHome, model: "claude-opus-5-5", pluginSrc: tempDir("tedy-eval-plugin-"), env: { PATH: process.env.PATH } };
   const good = runTask(task, "kit", 1, { ...options, spawn: (bin, argv, opts) => {
     writeFileSync(join(opts.cwd, "sum.js"), "module.exports = (a, b) => a + b;\n");
+    mkdirSync(join(opts.cwd, "node_modules/.vite"), { recursive: true });
+    writeFileSync(join(opts.cwd, "node_modules/.vite/results.json"), "{}\n");
     return { status: 0, stdout: traceOf([{ name: "Skill", input: { skill: "tedy:dev" } }, { name: "Bash", input: { command: "node --test test/ok.test.js" } }, { name: "Edit", input: { file_path: join(opts.cwd, "sum.js") } }]) };
   } });
   const report = gradeRun(task, "kit", 1, { ...options, root: good.root });
