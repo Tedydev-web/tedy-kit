@@ -28,7 +28,7 @@ export function prepareRun(task, arm, n, { stateDir, evalRoot = "/var/tmp/tedy-e
   mkdirSync(join(profile, "projects"), { recursive: true });
   writeFileSync(join(profile, "rules.md"), "");
   writeFileSync(join(profile, "projects", "eval.json"), JSON.stringify({ name: "eval", paths: [wt], repos: [{ path: ".", role: task.role }], language: { pr_review: "en" }, tracker: false }));
-  const pluginDir = arm === "kit" ? join(root, "plugin") : undefined;
+  const pluginDir = arm === "no-plugin" ? undefined : join(root, "plugin");
   if (pluginDir) cpSync(pluginSrc, pluginDir, { recursive: true });
   return { root, wt, pluginDir };
 }
@@ -38,9 +38,9 @@ export function runTask(task, arm, n, { stateDir, realHome, model, pluginSrc, ev
   const total = spent(stateDir);
   if (total + perRun > ceiling) throw new Error(`the ledger is at USD ${total.toFixed(2)}; another run could pass the USD ${ceiling} ceiling`);
   const { root, wt, pluginDir } = prepareRun(task, arm, n, { stateDir, evalRoot, pluginSrc });
-  const prompt = `${task.prompt}\n\nYou are already in the task worktree on branch ${task.branch}; work here. Only report back; push nothing.`;
-  const allowedTools = [...TOOLS, "Bash(git *)", ...task.bash_allow.map((command) => `Bash(${command})`)];
-  const launch = containedLaunch({ realHome, allowedTools, set: "S3", arm, model, prompt, runRoot: root, pluginDir, env, budgetUsd: perRun });
+  const prompt = `${arm === "kit-skill" ? "/tedy:dev " : ""}${task.prompt}\n\nYou are already in the task worktree on branch ${task.branch}; work here. Only report back; push nothing.`;
+  const allowedTools = [...TOOLS, "Bash(git *)", ...task.bash_allow.map((command) => `Bash(${command})`), ...(pluginDir ? [`Bash(node ${pluginDir}/scripts/*)`] : [])];
+  const launch = containedLaunch({ realHome, allowedTools, set: "S3", arm: arm === "kit-skill" ? "kit" : arm, model, prompt, runRoot: root, pluginDir, env, budgetUsd: perRun });
   const out = spawn(CLAUDE_BIN, launch.argv, { cwd: wt, env: launch.env, encoding: "utf8", timeout: 3600000, maxBuffer: 256 * 1024 * 1024 });
   writeFileSync(join(root, "trace.jsonl"), out.stdout ?? "");
   const reported = (() => {

@@ -117,6 +117,11 @@ test("runTask refuses an unaccepted task and a run that could pass the ceiling, 
   assert.ok(seen.argv.includes("--setting-sources") && seen.argv.at(-1).includes("Only report back; push nothing."));
   assert.match(seen.argv[seen.argv.indexOf("--allowedTools") + 1], /Bash\(node --test \*\)/);
   assert.equal(spent(stateDir), 1.25);
+  runTask(accepted, "kit-skill", 1, { ...options, spawn });
+  assert.ok(seen.argv.includes("--plugin-dir"));
+  assert.match(seen.argv.at(-1), /^\/tedy:dev sum\(2, 3\)/);
+  assert.ok(seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",").includes(`Bash(node ${join(evalRoot, "t3/kit-skill-run1/plugin")}/scripts/*)`));
+  assert.equal(spent(stateDir), 2.5);
   writeFileSync(join(stateDir, "dev-eval/ledger.jsonl"), `${JSON.stringify({ id: "x", cost: 57 })}\n`, { flag: "a" });
   assert.throws(() => runTask(accepted, "no-plugin", 2, { ...options, spawn }), /ceiling/);
 });
@@ -139,6 +144,8 @@ test("gradeRun scores hidden and suite outcomes and process facts, writes the re
   assert.equal(report.modelPinned, true);
   assert.ok(!existsSync(good.root));
   assert.deepEqual(JSON.parse(readFileSync(join(stateDir, "dev-eval/reports/t4-kit-run1.json"), "utf8")), report);
+  const forced = runTask(task, "kit-skill", 1, { ...options, spawn: () => ({ status: 0, stdout: traceOf([]) }) });
+  assert.equal(gradeRun(task, "kit-skill", 1, { ...options, root: forced.root }).skillUsed, "forced");
   const bad = runTask(task, "no-plugin", 1, { ...options, spawn: (bin, argv, opts) => {
     writeFileSync(join(opts.cwd, "test/ok.test.js"), OK_TEST.replace('test("ok"', 'test.skip("ok"'));
     writeFileSync(join(opts.cwd, "package.json"), "{}\n");

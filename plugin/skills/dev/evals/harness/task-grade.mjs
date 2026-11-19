@@ -63,7 +63,7 @@ export function gradeRun(task, arm, n, { stateDir, realHome, model, root }) {
     id: task.id, arm, n, model,
     outcome: { hidden, suite, pass: hidden && suite },
     process: { ...steps, pass: Object.values(steps).every(Boolean) },
-    skillUsed: trace.skillUsed, modelPinned: trace.modelPinned, cost: trace.cost, turns: trace.turns,
+    skillUsed: arm === "kit-skill" ? "forced" : trace.skillUsed, modelPinned: trace.modelPinned, cost: trace.cost, turns: trace.turns,
     details: diff
   };
   mkdirSync(join(stateDir, "dev-eval", "reports"), { recursive: true });
