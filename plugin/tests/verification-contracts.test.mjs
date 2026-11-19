@@ -78,3 +78,7 @@ test("dev proposes property tests only where the repository already installs a l
   assert.doesNotMatch(read("skills/dev/references/opening-the-pr.md"), /--body ""/);
   assert.match(read("shared/tracker-contract.md"), /takes only a body that starts with an unedited header for the work item it already points to/);
 });
+
+test("dev's verify step requires the untracked red test to pass after the fix, or to be fixed or deleted and reported", () => {
+  assert.match(devStep(6), /untracked red test passes too; fix it or delete it and say so in the report/);
+});
