@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { stub } from "./pending.mjs";
@@ -15,21 +16,37 @@ const LOG_LINES = 52;
 
 export const isResearchPrompt = (text) => RESEARCH.some((term) => term.test(text.replace(QUALITY_BAR, "")));
 
-const entries = (jsonl) => jsonl.split("\n").flatMap((line) => {
-  if (!line.trim()) return [];
-  try { return [JSON.parse(line)]; } catch { return []; }
-});
+const parsed = (line) => {
+  if (!line.trim()) return null;
+  try { return JSON.parse(line); } catch { return null; }
+};
+const entries = (jsonl) => jsonl.split("\n").map(parsed).filter(Boolean);
 
-export function typedPrompts(jsonl) {
-  return entries(jsonl).flatMap((entry) => {
-    if (entry.type !== "user" || entry.isMeta || entry.isSidechain || entry.isCompactSummary || entry.isVisibleInTranscriptOnly || !TYPED_ENTRYPOINTS.has(entry.entrypoint)) return [];
-    const content = entry.message?.content;
-    const text = typeof content === "string" ? content : Array.isArray(content) && !content.some((part) => part.type === "tool_result") ? content.filter((part) => part.type === "text").map((part) => part.text).join("\n") : "";
-    return text.trim() && !text.trimStart().startsWith("<") && !AGENT_TEXT.test(text.trimStart()) ? [{ text: text.trim(), at: entry.timestamp }] : [];
-  });
+function promptOf(entry) {
+  if (entry.type !== "user" || entry.isMeta || entry.isSidechain || entry.isCompactSummary || entry.isVisibleInTranscriptOnly || !TYPED_ENTRYPOINTS.has(entry.entrypoint)) return null;
+  const content = entry.message?.content;
+  const text = typeof content === "string" ? content : Array.isArray(content) && !content.some((part) => part.type === "tool_result") ? content.filter((part) => part.type === "text").map((part) => part.text).join("\n") : "";
+  return text.trim() && !text.trimStart().startsWith("<") && !AGENT_TEXT.test(text.trimStart()) ? { text: text.trim(), at: entry.timestamp } : null;
 }
 
-export const readsAgenda = (jsonl) => entries(jsonl).some((entry) => Array.isArray(entry.message?.content) && entry.message.content.some((part) => part.type === "tool_use" && JSON.stringify(part.input ?? {}).includes("prior-art/private/agenda.md")));
+const readsAgendaEntry = (entry) => Array.isArray(entry.message?.content) && entry.message.content.some((part) => part.type === "tool_use" && JSON.stringify(part.input ?? {}).includes("prior-art/private/agenda.md"));
+
+export const typedPrompts = (jsonl) => entries(jsonl).map(promptOf).filter(Boolean);
+
+export const readsAgenda = (jsonl) => entries(jsonl).some(readsAgendaEntry);
+
+export async function scanTranscript(file) {
+  const facts = { cwd: undefined, prompts: [], readAgenda: false };
+  for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
+    const entry = parsed(line);
+    if (!entry) continue;
+    if (facts.cwd === undefined && typeof entry.cwd === "string") facts.cwd = entry.cwd;
+    const prompt = promptOf(entry);
+    if (prompt) facts.prompts.push(prompt);
+    if (!facts.readAgenda && readsAgendaEntry(entry)) facts.readAgenda = true;
+  }
+  return facts;
+}
 
 export function weekFacts(sessions, answered, agendaMtime) {
   let research = 0;
@@ -75,12 +92,11 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     for (const name of readdirSync(dir).filter((file) => file.endsWith(".jsonl"))) {
       const file = join(dir, name);
       if (statSync(file).mtimeMs < since) continue;
-      const text = readFileSync(file, "utf8");
-      const cwd = entries(text).find((entry) => typeof entry.cwd === "string")?.cwd;
-      const owner = cwd && resolveMap(cwd)?.map.name;
+      const scan = await scanTranscript(file);
+      const owner = scan.cwd && resolveMap(scan.cwd)?.map.name;
       if (owner && owner !== kit) continue;
-      const prompts = typedPrompts(text).filter((prompt) => Date.parse(prompt.at) >= since && Date.parse(prompt.at) <= now);
-      if (prompts.length) sessions.push({ prompts, readAgenda: readsAgenda(text) });
+      const prompts = scan.prompts.filter((prompt) => Date.parse(prompt.at) >= since && Date.parse(prompt.at) <= now);
+      if (prompts.length) sessions.push({ prompts, readAgenda: scan.readAgenda });
     }
   }
   const facts = { week: new Date(now).toISOString().slice(0, 10), ...weekFacts(sessions, existsSync(agenda) ? answeredRows(readFileSync(agenda, "utf8")) : [], existsSync(agenda) ? statSync(agenda).mtimeMs : 0) };

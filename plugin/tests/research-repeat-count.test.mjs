@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isResearchPrompt, killCrossed, readsAgenda, check, typedPrompts, weekFacts } from "../lib/research-repeat-count.mjs";
+import { isResearchPrompt, killCrossed, readsAgenda, check, scanTranscript, typedPrompts, weekFacts } from "../lib/research-repeat-count.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const line = (value) => JSON.stringify(value);
@@ -33,6 +33,12 @@ test("typedPrompts keeps the user's typed messages and drops tool results, meta,
   assert.deepEqual(typedPrompts(transcript).map((prompt) => prompt.text), ["nghiên cứu cache", "research the agenda idea"]);
   assert.equal(readsAgenda([typed("x"), readTool(AGENDA)].join("\n")), true);
   assert.equal(readsAgenda([typed("x"), readTool("/k/docs/prior-art/private/index.md")].join("\n")), false);
+});
+
+test("scanTranscript reads a transcript file line by line into its cwd, typed prompts and agenda read", async () => {
+  const file = join(tempDir("tedy-repeat-scan-"), "s.jsonl");
+  writeFileSync(file, [typed("nghiên cứu cache", "2026-11-17T01:00:00.000Z", { cwd: "/w/kit" }), "not json", line({ type: "user", cwd: "/w/other", message: { content: [{ type: "tool_result", content: "x" }] } }), readTool(AGENDA), typed("commit", "2026-11-17T02:00:00.000Z")].join("\n"));
+  assert.deepEqual(await scanTranscript(file), { cwd: "/w/kit", prompts: [{ text: "nghiên cứu cache", at: "2026-11-17T01:00:00.000Z" }, { text: "commit", at: "2026-11-17T02:00:00.000Z" }], readAgenda: true });
 });
 
 test("weekFacts counts research prompts, sessions that never read the agenda, and re-asks of answered rows", () => {
