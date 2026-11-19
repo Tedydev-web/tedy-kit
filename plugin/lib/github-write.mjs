@@ -304,30 +304,17 @@ async function reply(pr, id, flags) {
   });
 }
 
-const VERIFICATION_HEADING = /^## Verification[ \t]*$/gm;
-
-const verificationStart = (body) => [...String(body ?? "").matchAll(VERIFICATION_HEADING)].at(-1)?.index ?? -1;
-
-export const verificationSection = (body) => {
-  const start = verificationStart(body);
-  return start === -1 ? null : body.slice(start).trim();
-};
-
-export const trackerPart = (body) => {
-  const start = verificationStart(body);
-  return (start === -1 ? body : body.slice(0, start)).trim();
-};
+export const headerPart = (body) => String(body ?? "").split(/\r?\n/).slice(0, 2).join("\n").trim();
 
 export function prBodyRefusal(pr, me, body, generatedFor, tracker) {
   const ref = tracker.ref;
   const op = ref?.first(body);
   if (ref && !op) return `the body has no ${ref.example}`;
   if (pr.author?.login !== me) return `#${pr.number} belongs to ${pr.author?.login}, not ${me}`;
-  if (verificationSection(pr.body) && !verificationSection(body)) return `#${pr.number} has a ## Verification section and the new body drops it; append it again below the tracker output (skills/dev/references/pr-body-refresh.md)`;
   if (pr.isDraft || !ref) return null;
   const current = ref.first(pr.body);
   if (current !== op) return `#${pr.number} is ready and points to ${current ? ref.format(current) : "no work package"}, not ${ref.format(op)}; a ready PR keeps its work package`;
-  if (generatedFor !== op) return `#${pr.number} is ready; its body is replaced only with the unedited output of ${tracker.cli} pr-body ${op}`;
+  if (generatedFor !== op) return `#${pr.number} is ready; its body starts with the unedited output of ${tracker.cli} pr-body ${op}`;
   return null;
 }
 
@@ -340,7 +327,7 @@ function prBody(number, flags) {
     const pr = view();
     const tracker = trackerOf(resolveMap(process.cwd())?.map);
     const runtime = tracker.runtime ? await tracker.runtime() : null;
-    const generatedFor = runtime ? runtime.generatedFor(body) ?? runtime.generatedFor(trackerPart(body)) : null;
+    const generatedFor = runtime ? runtime.generatedFor(body) ?? runtime.generatedFor(headerPart(body)) : null;
     const refusal = prBodyRefusal(pr, gh(["api", "user", "-q", ".login"]).trim(), body, generatedFor, tracker);
     if (refusal) return refuse("github-write", [`refused: ${refusal}`]);
     if (pr.body.trim() === body) {

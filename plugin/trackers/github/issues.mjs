@@ -79,7 +79,7 @@ export const RELATIONS = {
   },
 };
 
-export const prBodyFrom = (repo, issue) => [`${repo}#${issue.number}`, "", `Task read at ${issue.updated_at}`, "", `## ${issue.title}`, "", (issue.body ?? "").trim()].join("\n").trim() + "\n";
+export const prBodyFrom = (repo, issue) => `${repo}#${issue.number}\n<!-- task read at ${issue.updated_at} -->\n`;
 
 const prBodyRecord = (body) => join(STATE_DIR, "pr-bodies", createHash("sha256").update(body.trim()).digest("hex"));
 

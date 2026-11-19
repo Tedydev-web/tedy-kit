@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const LINK = /\bOP#(\d+)\b|\/work_packages\/(\d+)\b/g;
-const KIT_BODY_HEADER = /^OP#(\d+)\r?\n\r?\nTask read at /;
+const KIT_BODY_HEADER = /^OP#(\d+)\r?\n(?:<!-- task read at |\r?\nTask read at )/;
 
 export const type = "openproject";
 export const label = "OpenProject";

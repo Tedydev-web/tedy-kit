@@ -222,7 +222,7 @@ test("get, list and pr-body read only; pr-body writes the qualified reference th
   assert.match(world.run(["list"]).stdout, /2 issue\(s\) in acme\/app/);
   const body = world.run(["pr-body", "5"]);
   assert.equal(body.status, 0, body.stderr);
-  assert.equal(body.stdout, `acme/app#5\n\nTask read at 2026-11-16T00:00:00Z\n\n## [FE] Issue 5\n\n${TASK}\n`);
+  assert.equal(body.stdout, "acme/app#5\n<!-- task read at 2026-11-16T00:00:00Z -->\n");
   assert.deepEqual(github.linkedIds(body.stdout), [5]);
   assert.equal(runtime.generatedFor(body.stdout), "5");
   assert.equal(runtime.generatedFor(`${body.stdout}edited`), null);

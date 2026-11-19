@@ -226,8 +226,7 @@ test("an OpenProject comment already on the work package is refused as a duplica
 
 test("a PR body built from a work package starts with OP#<id> and records when the package was read", () => {
   const body = prBodyFrom({ id: 21453, updatedAt: "2026-10-14T07:00:00Z", subject: "[FE] Gửi USDT không hỏi duyệt", description: { raw: "## Goal\nX.\n\n## Checklist\n- [ ] Y\n" } });
-  assert.match(body, /^OP#21453\n\nTask read at 2026-10-14T07:00:00Z\n\n## \[FE\] Gửi USDT không hỏi duyệt\n\n## Goal\nX\./);
-  assert.ok(body.endsWith("- [ ] Y\n"));
+  assert.equal(body, "OP#21453\n<!-- task read at 2026-10-14T07:00:00Z -->\n");
 });
 
 test("pr-body writes only to the user's PR: a draft takes any OP-linked body, a ready PR only the unedited pr-body output for its own work package", () => {
@@ -239,7 +238,7 @@ test("pr-body writes only to the user's PR: a draft takes any OP-linked body, a 
   assert.match(prBodyRefusal({ ...draft, author: { login: "tin" } }, "tedy", "OP#1", "1", OPENPROJECT), /belongs to tin/);
   assert.match(prBodyRefusal({ ...ready, author: { login: "tin" } }, "tedy", "OP#21453", "21453", OPENPROJECT), /belongs to tin/);
   assert.equal(prBodyRefusal(ready, "tedy", "OP#21453\n\nnew", "21453", OPENPROJECT), null);
-  assert.equal(prBodyRefusal(ready, "tedy", "OP#21453\n\nhand-edited", null, OPENPROJECT), "#744 is ready; its body is replaced only with the unedited output of openproject.mjs pr-body 21453");
+  assert.equal(prBodyRefusal(ready, "tedy", "OP#21453\n\nhand-edited", null, OPENPROJECT), "#744 is ready; its body starts with the unedited output of openproject.mjs pr-body 21453");
   assert.equal(prBodyRefusal(ready, "tedy", "OP#999\n\nother", "999", OPENPROJECT), "#744 is ready and points to OP#21453, not OP#999; a ready PR keeps its work package");
   assert.equal(prBodyRefusal({ ...ready, body: "" }, "tedy", "OP#21453", "21453", OPENPROJECT), "#744 is ready and points to no work package, not OP#21453; a ready PR keeps its work package");
 });
@@ -251,6 +250,6 @@ test("openproject pr-body records what it generated, so a hand-edited body is to
   recordPrBody(body);
   assert.equal(generatedPrBodyOp(body), "21453");
   assert.equal(generatedPrBodyOp(`${body}\n\n`), "21453");
-  assert.equal(generatedPrBodyOp(body.replace("goal", "goal, edited")), null);
+  assert.equal(generatedPrBodyOp(body.replace("21453", "21454")), null);
 });
 

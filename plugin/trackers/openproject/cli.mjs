@@ -216,7 +216,7 @@ async function quickSet(client, id, flags, recorded) {
   return 0;
 }
 
-export const prBodyFrom = (wp) => [`OP#${wp.id}`, "", `Task read at ${wp.updatedAt}`, "", `## ${wp.subject}`, "", (wp.description?.raw ?? "").trim()].join("\n").trim() + "\n";
+export const prBodyFrom = (wp) => `OP#${wp.id}\n<!-- task read at ${wp.updatedAt} -->\n`;
 
 const prBodyRecord = (body) => join(STATE_DIR, "pr-bodies", createHash("sha256").update(body.trim()).digest("hex"));
 

@@ -1,6 +1,6 @@
 const REF = /(?:^|[^\w&/#`.-])((?:[\w.-]{1,100}\/[\w.-]{1,100})?)#(\d+)\b/g;
 const URL_REF = /https:\/\/github\.com\/([\w.-]{1,100}\/[\w.-]{1,100})\/issues\/(\d+)\b/g;
-const KIT_BODY_HEADER = /^([\w.-]{1,100}\/[\w.-]{1,100})#(\d+)\r?\n\r?\nTask read at /;
+const KIT_BODY_HEADER = /^([\w.-]{1,100}\/[\w.-]{1,100})#(\d+)\r?\n(?:<!-- task read at |\r?\nTask read at )/;
 const ISSUE_ENDPOINT = /(?:^|\/)repos\/[^/\s]+\/[^/\s]+\/issues(?:\/|$|\?)/;
 const ISSUE_MUTATION = /\b(?:createIssue|updateIssue|closeIssue|reopenIssue|deleteIssue|transferIssue|pinIssue|unpinIssue|updateIssueComment|deleteIssueComment|addSubIssue|removeSubIssue|reprioritizeSubIssue|addBlockedBy|removeBlockedBy|updateIssueIssueType)\b/;
 

@@ -162,13 +162,13 @@ test("pr-body refreshes a ready PR only with the recorded pr-body output for the
   const { prBodyFrom, recordPrBody } = await import("../trackers/openproject/cli.mjs");
   const dir = tempDir("tedy-ghcwd-");
   const body = prBodyFrom({ id: 21453, updatedAt: "2026-10-22T07:00:00Z", subject: "Ready refresh", description: { raw: "- [ ] goal" } });
-  writeFileSync(join(dir, "b.md"), body);
+  writeFileSync(join(dir, "b.md"), `${body}\nShared Gift Card module for both apps.\n`);
   const fixture = { prView: { number: 744, isDraft: false, author: { login: "tedy" }, body: "OP#21453\n\nTask read at earlier" }, login: "tedy" };
   const args = ["pr-body", "744", "--repo", "o/r", "--body-file", "b.md", "--dry-run"];
   const options = { fixture, cwd: dir, stateDir: process.env.TEDY_STATE_DIR, profileDir: mappedProfile(dir, undefined, OPENPROJECT_MAP) };
   const handWritten = run(args, options);
   assert.equal(handWritten.status, 1);
-  assert.match(handWritten.out, /^refused: #744 is ready; its body is replaced only with the unedited output of openproject\.mjs pr-body 21453$/m);
+  assert.match(handWritten.out, /^refused: #744 is ready; its body starts with the unedited output of openproject\.mjs pr-body 21453$/m);
   recordPrBody(body);
   const generated = run(args, options);
   assert.equal(generated.status, 0, generated.out);

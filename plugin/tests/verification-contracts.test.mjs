@@ -23,20 +23,22 @@ test("dev runs the affected flow through the repository's own verify recipe, fou
     "`<main checkout>/.git/info/exclude`",
     "in the main checkout, never in a worktree",
     "`none: <reason>`",
-    "the dev report and the PR's Verification section",
+    "in the dev report",
     "AskUserQuestion",
   ]) assert.ok(run.includes(phrase), phrase);
   assert.match(run, /never put a token, password or signing secret in the recipe/);
 });
 
-test("the PR body ends with a Verification section that dev writes, the refresh re-attaches, and no work item is named in", () => {
-  assert.match(devStep(8), /then append its `## Verification` section \(`references\/opening-the-pr\.md`\)/);
+test("the PR body is the reference, a hidden read time, a short what and why and notes only when needed; evidence stays in the dev report", () => {
+  assert.match(devStep(8), /append the summary and any notes \(`references\/opening-the-pr\.md`\)/);
+  assert.doesNotMatch(devStep(8), /## Verification/);
   const opening = read("skills/dev/references/opening-the-pr.md");
-  const section = opening.slice(opening.indexOf("## Verification section"));
-  for (const phrase of ["`## Verification`", "the last section of the body", "typecheck, lint and test", "with their counts", "the app flow", "`none: <reason>`", "flaky", "deleted", "`language.pr_body`", "stays in English", "no work item reference or link", "no-tracker"]) assert.ok(section.includes(phrase), phrase);
+  const section = opening.slice(opening.indexOf("## Body"));
+  for (const phrase of ["`<!-- task read at <time> -->`", "The task itself stays in the tracker", "Two to four sentences", "what the change does and why", "No command output, counts or baselines", "only when", "an env name", "`language.pr_body`", "dev report"]) assert.ok(section.includes(phrase), phrase);
+  assert.doesNotMatch(opening, /## Verification/);
   const refresh = read("skills/dev/references/pr-body-refresh.md");
-  assert.match(refresh, /append the PR's current `## Verification` section/);
-  assert.match(refresh, /refuses a body that drops it/);
+  assert.match(refresh, /`<!-- task read at <time> -->`/);
+  assert.match(refresh, /keep the summary and notes below it/);
 });
 
 test("a re-review from round two covers only the diff since the last posted head and never posts a finding twice", () => {
@@ -71,8 +73,8 @@ test("dev proposes property tests only where the repository already installs a l
   assert.match(dev, /Never weaken, skip or delete a deterministic failing test to get green; flaky ones: `references\/flaky-and-property-tests\.md`\./);
   assert.doesNotMatch(dev, /Never weaken, skip or delete a test to get green\./);
   const tests = read("skills/dev/references/flaky-and-property-tests.md");
-  for (const phrase of ["money, decimals, encode/decode or idempotency", "round-trip", "`fast-check`", "already in `package.json`", "never add the dependency", "a fixed seed", "fails, then passes on unchanged code", "flaky, not green", "both outputs", "No sleep, no retry loop", "root cause", "may be deleted", "the commit message and in the PR's Verification section", "deterministic failing test", "stays forbidden"]) assert.ok(tests.includes(phrase), phrase);
+  for (const phrase of ["money, decimals, encode/decode or idempotency", "round-trip", "`fast-check`", "already in `package.json`", "never add the dependency", "a fixed seed", "fails, then passes on unchanged code", "flaky, not green", "both outputs", "No sleep, no retry loop", "root cause", "may be deleted", "the commit message and in the dev report", "deterministic failing test", "stays forbidden"]) assert.ok(tests.includes(phrase), phrase);
   assert.ok(read("skills/dev/references/opening-the-pr.md").includes("(`flaky-and-property-tests.md`)"));
   assert.doesNotMatch(read("skills/dev/references/opening-the-pr.md"), /--body ""/);
-  assert.match(read("shared/tracker-contract.md"), /takes only an unedited body for the work item it already points to, followed by its `## Verification` section/);
+  assert.match(read("shared/tracker-contract.md"), /takes only a body that starts with an unedited header for the work item it already points to/);
 });

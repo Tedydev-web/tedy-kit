@@ -93,7 +93,7 @@ A JSON array, one object per issue:
 | `relation … --apply` | yes | Writes the link through the sub-issues, `relates_to` or dependencies API and reads it back; `parent` replaces an existing parent |
 | `rollback` | no | Lists the issues the last `apply` created, with status and last update, and the `approval lines:` block |
 | `rollback --apply` | yes | Closes them as not planned, children first; never touches an issue `apply` updated |
-| `pr-body <n>` | no | The PR body: `owner/name#<n>`, `Task read at <updated_at>`, the title and the issue body; records its hash for `github-write.mjs pr-body` |
+| `pr-body <n>` | no | The PR body header: `owner/name#<n>` and `<!-- task read at <updated_at> -->`; records its hash for `github-write.mjs pr-body` |
 
 Every command takes `--repo <owner/name>` to override `tracker.repo`. Every command that writes stops for the user's approval through a `permissions.ask` rule or git-gate, exactly as the OpenProject pack does (ADR 0022): show the text it writes or the `approval lines:` block, then run it, alone or in one `publish-batch.mjs` run.
 
