@@ -18,7 +18,7 @@ Status: accepted 2026-11-18. The user decided the direction, the scope and the r
 
 ## Eval isolation result
 
-The dev eval launches `claude -p` through `plugin/skills/dev/evals/harness/arm-launch.mjs`. `isolation-smoke.mjs` probed three flag sets on Claude Code 2.1.326 with `claude-opus-5-5`, with every launch given a fake `HOME`, an env allowlist and the `containedSettings` JSON.
+The dev eval launched `claude -p` through `plugin/skills/dev/evals/harness/arm-launch.mjs`, removed in v0.14.1 and kept at tag `archive/dev-eval-v1` (see "Dev eval result" below). `isolation-smoke.mjs` probed three flag sets on Claude Code 2.1.326 with `claude-opus-5-5`, with every launch given a fake `HOME`, an env allowlist and the `containedSettings` JSON.
 
 - `--safe-mode` (S1) fails. With the fake `HOME` the tedy plugin is registered but brings no skills, no agents and no hooks: its run wrote no gate log at all.
 - `--bare` (S2) fails. The tedy skills load but no `tedy:reviewer` agent and no hooks, and most output tokens went to `claude-opus-4-8` instead of the pinned `claude-opus-5-5`.
