@@ -12,14 +12,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - frontend: 1 entry
 - governance: 19 entries
 - guardrails: 27 entries
-- infra: 3 entries
+- infra: 5 entries
 - platform: 13 entries
 - product-pm: 7 entries
 - qa: 14 entries
 - release: 7 entries
 - research: 1 entry
-- security: 9 entries
-- testing: 11 entries
+- security: 10 entries
+- testing: 12 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -875,6 +875,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
   - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
   - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [dotenv-linter/dotenv-linter](dotenv-linter-dotenv-linter.md): env files must be compared key by key, or linted for duplicates and ordering
+  - A file-to-file key diff misses a name the code reads that no env file lists yet.
 - [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
   - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory"
   - Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline
@@ -886,6 +888,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An approval binds a hash of everything that matters (target, version, args, policy) and any drift voids it
   - After dispatch, an unknown effect is inspected read-only or handed to a human, never retried
   - One in-flight change per target with the target version re-checked right before dispatch
+- [rolodato/dotenv-safe](rolodato-dotenv-safe.md): a check must tell whether an environment holds every env name the code needs
+  - The committed example is the contract of names an environment must hold, checked by name and never by value.
 
 ## platform: Claude Code and other hosts: their surfaces and compatibility
 
@@ -1201,6 +1205,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Edits may restore only values that already exist in the target file, so the agent can never introduce real data into source or fixtures
   - Stable pseudonyms (HMAC with a local key) keep prompt-cache prefixes byte-stable across turns, where random masks would break the cache
   - Byte-dump commands (`xxd`, `od`, `base64`, `cat -v`) are blocked because they bypass pseudonymisation
+- [rolodato/dotenv-safe](rolodato-dotenv-safe.md): a check must tell whether an environment holds every env name the code needs
+  - The committed example is the contract of names an environment must hold, checked by name and never by value.
 - [rudderlabs/devbox](rudderlabs-devbox.md): keeping real credentials out of an agent's reach, or landing agent-written learnings through normal code review
   - The agent holds a placeholder and a proxy outside its reach injects the real token per host. Nothing secret remains in the sandbox for a command to print
   - Scope writes per repo at the network layer, with reads open and push allowed only to configured repos
@@ -1234,6 +1240,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface, zero-test refusal
   - Surface, skipped-check rule
   - Surface, silent skip and retries
+- [dotenv-linter/dotenv-linter](dotenv-linter-dotenv-linter.md): env files must be compared key by key, or linted for duplicates and ordering
+  - A file-to-file key diff misses a name the code reads that no env file lists yet.
 - [fsantibanezleal/CAOS_Batuta](caos-batuta.md): you want proof from git history that every green test run came after a red one
   - A red counts only when one of the new tests fails by its own name
   - History replay
