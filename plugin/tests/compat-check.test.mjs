@@ -13,7 +13,7 @@ version: 2.1.325
 | id | assumption | proof | runs | terms |
 |---|---|---|---|---|
 | H1 | hook events used | hook tests | 3 | hook, SessionStart, PreToolUse |
-| L1 | eval launch flags | isolation-smoke.mjs | 3 | --allowedTools, setting-sources, plugin-dir |
+| L1 | eval launch flags | launch-flags.test.mjs | 3 | --allowedTools, setting-sources, plugin-dir |
 | R1 | plugin reload caching | memory note | 1 | /reload-plugins, plugin cache |
 `;
 const CHANGELOG = `# Changelog
