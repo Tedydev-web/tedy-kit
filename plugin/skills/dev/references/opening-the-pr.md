@@ -11,7 +11,7 @@ How dev step 8 opens a PR when the work has no work item, and which language the
 Every PR body dev writes ends with a `## Verification` section, appended after the tracker reference's PR-body output (or as the whole body in a no-tracker project). It is the last section of the body and says how this commit was proven, from step 6:
 
 - the typecheck, lint and test commands that ran, with their counts;
-- the app flow that ran (`running-the-app.md`) and what was seen, with a screenshot path when there is one;
+- the app flow that ran (`running-the-app.md`), as `- App run: <the flow that ran and what was seen>`, with a screenshot path when there is one, or `- App run: none: <reason>`; in a repository with a verify recipe git-gate refuses a body without this line;
 - any flaky test, with both runs, and any test deleted, with its reason (`flaky-and-property-tests.md`);
 - or `none: <reason>` for a part that did not run.
 

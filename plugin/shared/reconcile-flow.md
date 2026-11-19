@@ -32,6 +32,7 @@ A statement taken from prose (README, AGENTS.md, a PR description, a memory note
    - Backend and contract: `git -C <repo> fetch -q origin`, then `git grep` and `git show origin/<branch>:<path>`; the writer that saves the field, not only its schema.
    - Frontend: the integration branch, or the current checkout when the user names one; say which.
    - Demo: when the map lists one.
+   - Running app: when code reading cannot settle an item (a value computed at run time, a flow across screens) and the frontend repository has a verify recipe, run it on `origin/<integration branch>` in a worktree as `<plugin>/skills/dev/references/running-the-app.md` says, and cite what was seen as `evidence.seen`. Never a PR head here; that is review-pr's `run.app`.
    - A source that does not exist or cannot be read is written down as skipped, with the reason. A source the project does not have (missing from the map or set to `false`) fills its column with `match.nosource` and never stops the run.
 4. **Compare** along the truth ladder, item by item.
 5. **Table.** One row per item and side that disagrees, in this shape:

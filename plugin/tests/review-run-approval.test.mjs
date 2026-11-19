@@ -29,6 +29,8 @@ test("an approving run answer records its head sha and scope, whichever option c
   assert.equal(statSync(join(lint.dir, `${SHA}.json`)).mode & 0o777, 0o600);
   const all = record(hookInput([question()], { [TEXT]: EN["run.all"] }));
   assert.equal(JSON.parse(readFileSync(join(all.dir, `${SHA}.json`), "utf8")).scope, "all");
+  const app = record(hookInput([question({ options: [...question().options, { label: EN["run.app"], description: "d" }] })], { [TEXT]: EN["run.app"] }));
+  assert.equal(JSON.parse(readFileSync(join(app.dir, `${SHA}.json`), "utf8")).scope, "app");
 });
 
 test("no run approval is recorded for run nothing, a typed answer, a note, a timeout, another header, two shas or none", () => {

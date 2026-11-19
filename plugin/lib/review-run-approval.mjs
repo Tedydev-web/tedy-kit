@@ -6,7 +6,7 @@ import { chatLanguage, labels } from "./labels.mjs";
 
 export const runApprovalsDir = (state = STATE_DIR) => join(state, "review-runs");
 const HEAD_SHA = /(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/g;
-const RUN_SCOPES = { "run.lint": "lint", "run.all": "all" };
+const RUN_SCOPES = { "run.lint": "lint", "run.all": "all", "run.app": "app" };
 
 function answered(input) {
   const questions = Array.isArray(input?.tool_input?.questions) ? input.tool_input.questions : [];

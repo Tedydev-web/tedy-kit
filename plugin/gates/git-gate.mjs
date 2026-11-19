@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -447,6 +447,28 @@ const retargetReason = ({ pr, base, repo }) => {
   return `tedy gate: retargeting ${target} to ${base} belongs to the user. This prompt is the approval: allow it only if you want this PR's base changed now.`;
 };
 
+const APP_RUN_LINE = /^- App run: \S/m;
+
+function verifyRecipe(dir) {
+  let common;
+  try {
+    common = execFileSync("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return null;
+  }
+  const recipe = resolve(common, "..", ".claude/skills/verify/SKILL.md");
+  return existsSync(recipe) ? recipe : null;
+}
+
+function appRunCheck(args, dir) {
+  const recipe = verifyRecipe(dir);
+  if (!recipe) return null;
+  const body = prBody(args, dir) ?? "";
+  const section = body.slice(Math.max(0, body.lastIndexOf("## Verification")));
+  if (body.includes("## Verification") && APP_RUN_LINE.test(section)) return null;
+  return { allow: false, reason: `tedy gate: this repository has a verify recipe (${recipe}), so the PR body ends with a \`## Verification\` section holding \`- App run: <the flow that ran and what was seen>\` or \`- App run: none: <reason>\`. Run the app as the dev skill's references/running-the-app.md says, then open the PR. A body file must already exist when the command runs.` };
+}
+
 export function prBody(args, dir) {
   let body = null;
   for (let index = 0; index < args.length; index += 1) {
@@ -571,7 +593,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     };
     if (action.kind === "pr-create") {
       if (gates.draftPrOnly && !isDraft(action.args)) return { allow: false, reason: "tedy gate: open the PR as a draft with `--draft`; the user marks it ready." };
-      const refusal = workPackageCheck(action.args, action.dir, "create");
+      const refusal = workPackageCheck(action.args, action.dir, "create") ?? appRunCheck(action.args, action.dir);
       if (refusal) return refusal;
       continue;
     }

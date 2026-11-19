@@ -1,6 +1,6 @@
 # Running the app
 
-How dev step 6 drives the flow the change affects in the running app, after the scripted checks pass. Tests that pass say little about a screen nobody opened or an endpoint nobody called.
+How dev step 6 drives the flow the change affects in the running app, after the scripted checks pass; review-pr, reconcile and devops use the same recipe (Other roles, below). Tests that pass say little about a screen nobody opened or an endpoint nobody called.
 
 ## Find the recipe
 
@@ -33,3 +33,11 @@ Ask once with `AskUserQuestion`: write a recipe now (recommended when the reposi
 - Then run it as above.
 
 On a no, record `none: <reason>` in the dev report and the PR's Verification section.
+
+## Other roles
+
+The same recipe serves every role; only the commit and the trigger differ. Without a recipe, these roles record `none: no verify recipe` and never write one: writing it is dev's step.
+
+- **review-pr**: only under the run question's `run.app` answer for that head (`<plugin>/skills/review-pr/references/checkout.md`), on the review worktree's head. Recommend it when a finding or an edge case needs the running app to settle; the findings cite what was seen. The recipe's install step is part of running PR code, so it runs only under that answer.
+- **reconcile**: on `origin/<integration branch>`, when code reading cannot settle an item (`<plugin>/shared/reconcile-flow.md` step 3).
+- **devops**: after the smoke check of a promote, when the recipe names how to reach that environment's URL; it drives the same flow against the environment instead of a local server. A recipe that covers local runs only is recorded as `none: recipe covers local runs only`.
