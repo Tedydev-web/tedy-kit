@@ -83,3 +83,9 @@ test("in a monorepo a shared package's reads count for every app example, so mov
   assert.deepEqual(shared.missing, [{ name: "VITE_SOCKET_URL", file: "packages/core/src/client.ts" }]);
   assert.deepEqual(shared.storeCheck, []);
 });
+
+test("names a CI or the hosting build provides (Jenkins, GitHub Actions, Amplify) are not leads for the author or the store", () => {
+  const dir = reviewRepo((repo) => commitFile(repo, "scripts/ci/comment.mjs", "const run = [process.env.BUILD_NUMBER, process.env.BUILD_URL, process.env.JOB_NAME, process.env.GITHUB_SHA, process.env.AWS_BRANCH, process.env.SLACK_HOOK];\n"));
+  const shared = scope(envNames(dir, "main", "pr"), "(no example)");
+  assert.deepEqual(shared.newReads, ["SLACK_HOOK"]);
+});

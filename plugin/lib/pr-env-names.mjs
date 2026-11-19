@@ -8,7 +8,7 @@ const EXCLUDED_PATHS = [":(exclude)**/node_modules/**", ":(exclude)**/dist/**", 
 const READ_PATTERN = String.raw`(process\.env|import\.meta\.env)(\.[A-Z_][A-Z0-9_]*|\[["'][A-Z_][A-Z0-9_]*["']\])`;
 const NAME_IN_READ = /([A-Z_][A-Z0-9_]*)["']?\]?$/;
 const EXAMPLE_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
-const PLATFORM_NAMES = new Set(["NODE_ENV", "MODE", "DEV", "PROD", "SSR", "BASE_URL", "CI"]);
+const PLATFORM_NAMES = new Set(["NODE_ENV", "MODE", "DEV", "PROD", "SSR", "BASE_URL", "CI", "BUILD_NUMBER", "BUILD_ID", "BUILD_URL", "BUILD_TAG", "JOB_NAME", "JOB_URL", "WORKSPACE", "BRANCH_NAME", "CHANGE_ID", "CHANGE_TARGET", "CHANGE_BRANCH", "GIT_COMMIT", "GIT_BRANCH", "NODE_NAME", "EXECUTOR_NUMBER", "GITHUB_ACTIONS", "GITHUB_SHA", "GITHUB_REF", "GITHUB_REF_NAME", "GITHUB_RUN_ID", "GITHUB_RUN_NUMBER", "GITHUB_REPOSITORY", "GITHUB_WORKSPACE", "GITHUB_EVENT_NAME", "RUNNER_OS", "RUNNER_TEMP", "AWS_APP_ID", "AWS_BRANCH", "AWS_BRANCH_ARN", "AWS_CLONE_URL", "AWS_COMMIT_ID", "AWS_JOB_ID", "AWS_PULL_REQUEST_ID"]);
 const SHARED = "(no example)";
 const NOT_CHECKED = "not checked: names read through a config loader or schema (env.X, t3-env, zod), dynamic keys, destructuring from process.env, and non-JS code";
 
