@@ -50,10 +50,10 @@ export function redactor(values, kept = new Set()) {
 function names(value) {
   if (typeof value !== "string") return "***";
   const lines = value.split(/\r?\n/).flatMap((line) => [line.match(NAME_LINE)?.[1]].filter(Boolean));
-  if (lines.length) return lines.map((name) => `${name}=***`).join("\n");
+  if (lines.length) return lines.map((name) => `${name}=***`);
   try {
     const parsed = JSON.parse(value);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return Object.keys(parsed).map((name) => `${name}=***`).join("\n");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return Object.keys(parsed).map((name) => `${name}=***`);
   } catch {
     return `*** (${value.length} characters)`;
   }
