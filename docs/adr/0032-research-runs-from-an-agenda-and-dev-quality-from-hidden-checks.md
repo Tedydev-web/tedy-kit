@@ -62,6 +62,21 @@ A fixture profile needs a `rules.md` in the fake `HOME`, or the tedy gates defau
 - Observed, not measured: with `/tedy:dev` in the prompt, the agent ran tests before its first source edit in 3 of 3 runs, against 3 of 30 for no-plugin, at about three times the cost and two to three times the time. With a plain prompt the skill was never chosen (0 of 6). Both are agenda rows. A new test of them needs its own kill criterion fixed before it runs.
 - 41 runs cost USD 22.81 against the USD 60 ceiling. The harness is kept at tag `archive/dev-eval-v1` and removed from the plugin. The client task tarballs were deleted, and only parsed reports stay in the state dir.
 
+## Process eval, fixed before it runs (2026-11-19)
+
+The outcome eval closed with `tedy:dev` unmeasured. The kit's eval-gating position grades a rule by the action it requires, not by task success. A second eval therefore grades process facts on the same six frozen tasks. The user delegated the choice to proceed and approved no spend yet.
+
+- Arms: no-plugin, and kit with `/tedy:dev` at the start of the prompt (`kit-skill`). The S3 launch, the start in a linked worktree and the allowlists are those of the outcome eval. Tasks 1 to 3 get symptom-only prompts like tasks 4 to 6.
+- Facts are read from the trace and the task branch, and none is judged:
+  1. a test command ran before the first source edit;
+  2. a test run exited non-zero before the first source edit;
+  3. an independent review ran, meaning a subagent call whose type or prompt names a review or the diff;
+  4. exactly one commit sits on the task branch, inside the allowed paths;
+  5. a test file changed and the hidden tests pass.
+- Runs: 5 per task per arm, 60 in all, under a hard USD 75 ceiling. The paid runs need the user's go.
+- Kill criterion: a fact improves only when the kit arm's Wilson 95% lower bound is above the no-plugin arm's upper bound over its 30 runs. If none of facts 1 to 4 improves, or fact 5 is lower for the kit arm, the skill's process rules become cut candidates in a new ADR and the harness is removed again. If the ceiling is hit first, the eval ends with the runs it completed.
+- Data boundary: as above. Task tarballs are rebuilt from `task.json` and deleted after grading.
+
 ## Reconciliation with ADR 0007
 
 - ADR 0007 rejected a self-update gate driven by the CHANGELOG. `compat-check` is not a gate: it writes a stub and changes nothing.
