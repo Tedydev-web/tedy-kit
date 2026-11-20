@@ -78,8 +78,9 @@ test("gh api write flags count in attached and = forms, and help or version is a
 });
 
 test("git commit and push are never blocked, chained or not", () => {
+  const repo = featureRepo();
   for (const command of ["git add -A && git commit -m x && git push", "npm test && git push -u origin feat", "git commit -m 'why > because'", "gh pr create --draft --fill"]) {
-    assert.equal(evaluate(command, "/w").allow, true, command);
+    assert.equal(evaluate(command, repo).allow, true, command);
   }
 });
 
@@ -296,6 +297,61 @@ test("git config of a push key is a read or a write by position, not by any word
   for (const command of ["git config push.default", "git config --get push.default", "git config get push.default", "git config --get-all remote.origin.push", "git config -l", "git config list", "git config --global push.default", "git config --file x remote.o.push", "git config --get remote.origin.push +HEAD"]) {
     assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
   }
+});
+
+test("a push asks when the gate cannot read the branch or upstream it would land on", () => {
+  const outside = tempDir("tedy-gate-no-repo-");
+  for (const command of ["git push", "git push origin", "git push -u origin", "git push origin HEAD", "git push origin +HEAD", `git clone /tmp/none.git r && git -C r push`, "git -C missing push origin HEAD"]) {
+    const result = evaluate(command, outside);
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /belongs to the user/, command);
+  }
+  assert.match(evaluate("git push", outside).reason, /cannot read the branch/);
+  for (const command of ["git push origin feat", "git push origin HEAD:feat", "git push -u origin feat:feat"]) assert.equal(verdictOf(evaluate(command, outside)), "allow", command);
+});
+
+function featureRepo() {
+  const root = tempDir("tedy-gate-feature-");
+  execFileSync("git", ["init", "-q", "-b", "feat", root]);
+  execFileSync("git", ["-C", root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"]);
+  return root;
+}
+
+test("git behind a process wrapper is judged as the same push", () => {
+  const repo = featureRepo();
+  for (const wrapper of ["ssh-agent", "taskset -c 0", "taskset 0x1", "fakeroot", "strace -f -o /tmp/t", "unshare -r", "watch -n 5", "nice -n 5", "ionice -c 3", "nohup", "timeout 60", "stdbuf -o0", "chrt 10", "chrt -r 10", "setsid", "flock /tmp/l", "time", "command", "exec", "nice timeout 5 taskset 0x1"]) {
+    assert.equal(verdictOf(evaluate(`${wrapper} git push origin main`, repo)), "ask", wrapper);
+    assert.equal(verdictOf(evaluate(`${wrapper} git push --force origin feat`, repo)), "ask", `${wrapper} --force`);
+    assert.equal(verdictOf(evaluate(`${wrapper} git push origin feat`, repo)), "allow", `${wrapper} feature`);
+  }
+  assert.equal(verdictOf(evaluate("nice git send-pack /tmp/r feat", repo)), "ask");
+  for (const command of ["xargs -n1 git push origin", "echo feat | xargs git push origin", "xargs -I{} git push origin {}", "parallel git push origin ::: main", "parallel -j1 git push origin ::: feat"]) {
+    const result = evaluate(command, repo);
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /belongs to the user/, command);
+  }
+  for (const command of ["nice npm test", "timeout 60 npm test", "xargs rg foo", "taskset -c 0 npm test", "strace -f ls"]) assert.equal(verdictOf(evaluate(command, repo)), "allow", command);
+});
+
+test("a terminal or user runner whose command text holds a git push asks", () => {
+  const repo = featureRepo();
+  for (const command of ["su -c 'git push origin feat' root", "tmux new -d 'git push origin feat'", "tmux send-keys -t 0 'git push origin feat' Enter", "tmux send-keys -t 0 git push origin feat Enter", "screen -dm git push origin feat", "ssh host 'cd r && git push origin feat'", "watch 'git push origin feat'", "watch -n 5 'git push origin feat/x'", "parallel 'git push origin feat/x' ::: 1", "runuser -u x -- git send-pack /tmp/r feat", "nohup su -c 'git subtree push --prefix=a origin feat'"]) {
+    const result = evaluate(command, repo);
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /runs a git push/, command);
+  }
+  for (const command of ["sh -c 'git push origin main'", "bash -c 'git push origin main'", "zsh -c 'git push origin main'"]) assert.equal(verdictOf(evaluate(command, repo)), "ask", command);
+  for (const command of ["tmux new -d 'npm test'", "su -c 'git status' root", "ssh host uptime", "sh -c 'git push origin feat'"]) assert.equal(verdictOf(evaluate(command, repo)), "allow", command);
+});
+
+test("git subcommands that run a command ask when that command holds a git push", () => {
+  const repo = featureRepo();
+  for (const command of ["git submodule foreach 'git push origin feat'", "git submodule foreach git push origin feat", "git submodule foreach --recursive 'git send-pack /tmp/r feat'", "git rebase -x 'git push origin feat' main", "git rebase --exec 'git push origin feat' main", "git rebase --exec='git push origin feat' main", "git rebase -i -x 'npm test && git push origin feat' main", "git bisect run git push origin feat", "git -C . bisect run sh -c 'git push origin feat'"]) {
+    const result = evaluate(command, repo);
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /runs a git push/, command);
+  }
+  for (const command of ["git submodule foreach git status", "git rebase -i", "git rebase main", "git rebase -x 'npm test' main", "git bisect run npm test", "git submodule update --init"]) assert.equal(verdictOf(evaluate(command, repo)), "allow", command);
 });
 
 test("a repository listed in gates.pushExempt pushes to main without asking, but still asks before rewriting history", () => {

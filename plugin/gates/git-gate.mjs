@@ -50,8 +50,20 @@ const WRAPPERS = new Map([
   ["setsid", []],
   ["flock", ["-w", "--timeout", "-E", "--conflict-exit-code"]],
   ["npx", ["-p", "--package"]],
+  ["ssh-agent", ["-a", "-E", "-P", "-t"]],
+  ["taskset", []],
+  ["fakeroot", ["-l", "--lib", "--faked", "-i", "-s", "-b"]],
+  ["strace", ["-e", "-o", "-p", "-s", "-u", "-E", "-a", "-b", "-I", "-O", "-S", "-P", "-X"]],
+  ["unshare", ["-S", "--setuid", "-G", "--setgid", "-R", "--root", "-w", "--wd"]],
+  ["watch", ["-n", "--interval", "-q", "--equexit"]],
+  ["chrt", ["-T", "--sched-runtime", "-P", "--sched-period", "-D", "--sched-deadline"]],
+  ["parallel", ["-j", "--jobs", "-S", "--sshlogin", "-a", "--arg-file", "-I", "-N", "-n", "--max-args", "--colsep", "-d", "--delimiter", "--joblog", "--results", "--tmpdir", "--env"]],
 ]);
-const WRAPPER_ARGUMENTS = new Map([["timeout", 1], ["flock", 1]]);
+const WRAPPER_ARGUMENTS = new Map([["timeout", 1], ["flock", 1], ["taskset", 1], ["chrt", 1]]);
+const STDIN_WRAPPERS = new Set(["xargs", "parallel"]);
+const SHELL_STRING_WRAPPERS = new Set(["watch", "parallel"]);
+const GIT_PUSH_TEXT = /\bgit\b[\s\S]*\b(?:push|send-pack)\b/;
+const RUNS_COMMAND = { submodule: (words) => words.includes("foreach"), rebase: (words) => words.some((word) => /^(?:-x|--exec)/.test(word)), bisect: (words) => words[0] === "run" };
 const LOCAL_RUNNERS = new Set(["find", "script", "busybox"]);
 const TRACKER_SCRIPTS = trackerWriters().map((adapter) => adapter.cli);
 const KIT_SCRIPTS = ["github-write.mjs", ...TRACKER_SCRIPTS, "figma-comments.mjs", "gdoc-comments.mjs", "doc-comment-file.mjs", "publish-batch.mjs"];
@@ -372,6 +384,10 @@ export function classify(segment, cwd) {
   const raw = tokenize(segment);
   const prefix = raw.slice(0, raw.length - tokens.length);
   if ((program === undefined && prefix.some((word) => GIT_ENV.test(word))) || (ENV_WORDS.has(program) && args.some((word) => GIT_ENV.test(word)))) return { kind: "git-env", dir: cwd };
+  const stripped = strippedTokens(segment);
+  const head = stripped[0] ?? "";
+  const shellString = prefix.some((word) => SHELL_STRING_WRAPPERS.has(basename(word))) && /\s/.test(head) && GIT_PUSH_TEXT.test(stripped.join(" "));
+  if (shellString || (RUNNERS.has(basename(head)) && GIT_PUSH_TEXT.test(args.join(" ")))) return { kind: "push", dir: cwd, args: [], risk: `\`${segment.slice(0, 80)}\` runs a git push the gate cannot judge` };
   const dashed = program?.match(DASHED_GIT)?.[1];
   if (program === "git" || dashed) {
     const words = dashed ? [dashed, ...args] : args;
@@ -379,7 +395,9 @@ export function classify(segment, cwd) {
     const subcommand = words[index];
     const after = words.slice(index + 1);
     const envWord = prefix.find((word) => GIT_ENV.test(word) || basename(word) === "env");
-    const risk = envWord ? `\`${envWord}\` before git can change where this push goes` : globalOptionRisk(options);
+    const stdinWord = prefix.find((word) => STDIN_WRAPPERS.has(basename(word)));
+    const risk = envWord ? `\`${envWord}\` before git can change where this push goes` : stdinWord ? `\`${basename(stdinWord)}\` adds words from its input to this push` : globalOptionRisk(options);
+    if (RUNS_COMMAND[subcommand]?.(after) && GIT_PUSH_TEXT.test(after.join(" "))) return { kind: "push", dir, args: [], risk: `\`git ${subcommand}\` runs a git push the gate cannot judge` };
     const push = (pushArgs) => ({ kind: "push", dir, args: pushArgs, ...(risk ? { risk } : {}) });
     if (subcommand === "push") return push(after);
     if (subcommand === "subtree" && after.includes("push")) return push(subtreePushArgs(after.slice(after.indexOf("push") + 1)));
@@ -443,6 +461,8 @@ export function passStorePush(dir) {
   return top && realDir(top) === root ? `tedy gate: this pushes the pass store at ${root}, which publishes its encrypted secrets to the store's remote. Allow it only if the user approved this secret change.` : null;
 }
 
+const UNREAD_BRANCH = "the gate cannot read the branch this push lands on, because git could not read the repository";
+
 export function pushRisk(args, dir, exempt = []) {
   const rewriting = args.find((arg) => REWRITING_PUSH.test(arg) || BUNDLED_REWRITING_PUSH.test(arg));
   if (rewriting) return `\`${rewriting}\` can rewrite or delete remote branches`;
@@ -456,6 +476,7 @@ export function pushRisk(args, dir, exempt = []) {
   if (!refspecs.length) {
     const upstream = tryGit(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
     const target = upstream ? upstream.replace(/^[^/]+\//, "") : tryGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
+    if (!target) return UNREAD_BRANCH;
     return guarded(target) ? `it pushes to \`${target}\`` : null;
   }
   for (const refspec of refspecs) {
@@ -464,6 +485,7 @@ export function pushRisk(args, dir, exempt = []) {
     if (!source) return `\`${refspec}\` deletes a remote branch`;
     if (!destination) return `\`${refspec}\` names no destination the gate can check`;
     const target = destination === "HEAD" ? tryGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]) : destination.replace(/^(?:refs\/)?heads\//, "");
+    if (!target) return UNREAD_BRANCH;
     if (guarded(target)) return `it pushes to \`${target}\``;
   }
   return null;

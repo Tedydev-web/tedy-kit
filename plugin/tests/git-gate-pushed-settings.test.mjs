@@ -102,7 +102,10 @@ test("a commit already on another remote is still checked when it goes to a remo
 
 test("the settings check stays silent outside a git repository", () => {
   assert.equal(evaluate("git push -u origin feat", "/w").allow, true);
-  assert.equal(evaluate("git push", tempDir("tedy-not-a-repo-")).allow, true);
+  const outside = evaluate("git push", tempDir("tedy-not-a-repo-"));
+  assert.equal(outside.ask, true);
+  assert.doesNotMatch(outside.reason, /settings/);
+  assert.match(outside.reason, /cannot read the branch/);
 });
 
 test("the secret check reads the patch the same way whatever the user's diff prefix or path quoting", () => {
