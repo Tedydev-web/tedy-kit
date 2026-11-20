@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CTX_TOOL } from "../gates/git-gate.mjs";
 
 const KIT_HOOKS = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
 const KNOWN_SHELL_TOOLS = ["ctx_execute", "ctx_execute_file", "ctx_batch", "ctx_batch_execute"];
@@ -43,9 +44,11 @@ function toolList(installPath) {
 export function hostTools(env = process.env, hooksFile = KIT_HOOKS) {
   const { install, warning } = installedContextMode(env);
   if (!install) return result(true, "context-mode not found", warning);
-  let matchers;
+  let matcher;
   try {
-    matchers = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.map((entry) => new RegExp(entry.matcher)).filter((matcher) => matcher.test("Bash"));
+    const entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("/git-gate.mjs")));
+    if (!entry) return [false, `git-gate is not registered in ${hooksFile}`];
+    matcher = new RegExp(entry.matcher);
   } catch (error) {
     return [false, `${hooksFile}: ${error.message}`];
   }
@@ -60,7 +63,7 @@ export function hostTools(env = process.env, hooksFile = KIT_HOOKS) {
     if (unread.length) notes.push(`no input schema read for ${unread.join(", ")} in ${version}, so ${unread.length === 1 ? "it was" : "they were"} not checked`);
   }
   const note = notes.length ? `warn host-tools: ${notes.join("; ")}` : undefined;
-  const ungated = shell.filter((name) => !matchers.some((matcher) => matcher.test(TOOL_PREFIX + name)));
+  const ungated = shell.filter((name) => !matcher.test(TOOL_PREFIX + name) || !CTX_TOOL.test(TOOL_PREFIX + name));
   if (ungated.length) return result(false, `${ungated.join(", ")} matches no shell gate`, note);
   return result(true, `${shell.length} ${list.error ? "known " : ""}shell tools gated (${shell.join(", ")}) in ${version}`, note);
 }

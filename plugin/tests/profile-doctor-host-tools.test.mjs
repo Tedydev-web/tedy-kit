@@ -69,6 +69,20 @@ test("host-tools fails on ctx_batch when the hook matchers name only ctx_batch_e
   assert.deepEqual(check(installed(SERVER_2_2), old), [false, "ctx_batch matches no shell gate"]);
 });
 
+test("host-tools counts a tool as gated only when git-gate's matcher and its CTX_TOOL pattern both cover it", () => {
+  const hooks = JSON.parse(readFileSync(KIT_HOOKS, "utf8"));
+  const gitGate = hooks.hooks.PreToolUse.find((entry) => entry.hooks.some((hook) => hook.command.includes("/git-gate.mjs")));
+  const narrowed = join(tempDir("tedy-host-tools-hooks-"), "hooks.json");
+  gitGate.matcher = "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$";
+  writeFileSync(narrowed, JSON.stringify(hooks));
+  assert.deepEqual(check(installed(SERVER_2_2), narrowed), [false, "ctx_batch matches no shell gate"]);
+  const widened = join(tempDir("tedy-host-tools-hooks-"), "hooks.json");
+  gitGate.matcher = "^(Bash|Monitor)$|^mcp__.*__ctx_[a-z_]+$";
+  writeFileSync(widened, JSON.stringify(hooks));
+  const server = SERVER_2_2.replace('"ctx_search"]', '"ctx_search", "ctx_shell"]') + "var ctxShellSchema = external_exports.object({\n  code: external_exports.string()\n}).strict();\n";
+  assert.deepEqual(check(installed(server), widened), [false, "ctx_shell matches no shell gate"]);
+});
+
 test("host-tools falls back to the known shell tool names, with a warning, when the tool list cannot be read", () => {
   for (const file of [installed("export const nothing = 1;\n", { entry: "start.mjs", version: "1.0.169" }), installed(null)]) {
     const [ok, detail, warning] = check(file);
