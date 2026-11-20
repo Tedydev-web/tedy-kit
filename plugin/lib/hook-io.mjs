@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from "node:fs";
 import { basename, join } from "node:path";
 import { redact } from "./api-request.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
@@ -23,7 +23,9 @@ export function logGate(entry) {
   try {
     mkdirSync(STATE_DIR, { recursive: true });
     const fields = Object.fromEntries(Object.entries(entry).map(([key, value]) => [key, typeof value === "string" ? redact(value) : value]));
-    appendFileSync(join(STATE_DIR, "gate-log.jsonl"), JSON.stringify({ at: new Date().toISOString(), root: process.env.CLAUDE_PLUGIN_ROOT, ...fields }) + "\n");
+    const file = join(STATE_DIR, "gate-log.jsonl");
+    appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), root: process.env.CLAUDE_PLUGIN_ROOT, ...fields }) + "\n", { mode: 0o600 });
+    chmodSync(file, 0o600);
   } catch (error) {
     process.stderr.write(`tedy gate log failed: ${error.message}\n`);
   }

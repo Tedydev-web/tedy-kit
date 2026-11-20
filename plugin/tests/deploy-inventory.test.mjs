@@ -102,7 +102,7 @@ test("infra.json passes with paths and names only, and fails on a bad tier, acco
   bad.jenkins.ci.url = "https://user:pw@ci.example.com";
   bad.jenkins.ci.token = token;
   const findings = validateInfra(bad);
-  assert.deepEqual(at(findings), ["fail jenkins.ci.url", "warn jenkins.ci.token", "fail ssh.dev-box.tier", "fail aws.shop_aws.account_id", "fail jenkins.ci.token"]);
+  assert.deepEqual(at(findings), ["fail jenkins.ci.url", "warn jenkins.ci.token", "fail ssh.dev-box.tier", "fail aws.shop_aws.account_id", "fail jenkins.ci.url", "fail jenkins.ci.token"]);
   assert.match(findings.at(-1).detail, /looks like a secret value; infra\.json holds names and paths only/);
   assert.doesNotMatch(JSON.stringify(findings), new RegExp(token));
   assert.deepEqual(at(validateInfra([])), ["fail "]);

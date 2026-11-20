@@ -50,6 +50,23 @@ test("redact masks key-value secrets and token-shaped values but keeps the rest 
   assert.equal(redact("Subject can't be blank."), "Subject can't be blank.");
 });
 
+test("redact masks a URL password and the common vendor key shapes", () => {
+  const shapes = {
+    "url password": ["git push https://bot:" + "Fak3passw0rdValue" + "@github.com/o/r.git main", "Fak3passw0rdValue"],
+    "aws key id": ["key AKIA" + "ABCDEFGHIJKLMNOP" + " used", "AKIAABCDEFGHIJKLMNOP"],
+    "aws session id": ["ASIA" + "ABCDEFGHIJKLMNOP", "ASIAABCDEFGHIJKLMNOP"],
+    anthropic: ["sk-ant-" + "api03-" + "x".repeat(40), "x".repeat(40)],
+    openai: ["export sk-proj-" + "y".repeat(40), "y".repeat(40)],
+    slack: ["xoxb-" + "1234567890-" + "z".repeat(24), "z".repeat(24)],
+    pem: ["-----BEGIN OPENSSH PRIVATE KEY-----\n" + "b3BlbnNzaC1rZXk".repeat(4) + "\n-----END OPENSSH PRIVATE KEY-----", "b3BlbnNzaC1rZXk"],
+    npm: ["npm_" + "A1b2C3d4".repeat(5), "A1b2C3d4"],
+    gitlab: ["glpat-" + "q".repeat(20), "q".repeat(20)],
+  };
+  for (const [name, [text, secret]] of Object.entries(shapes)) assert.ok(!redact(text).includes(secret), name);
+  assert.equal(redact("git push https://github.com/o/r.git main"), "git push https://github.com/o/r.git main");
+  assert.equal(redact("ask the task-list owner; risk-sk-items stay"), "ask the task-list owner; risk-sk-items stay");
+});
+
 test("a failed request carries its HTTP status, whether it was a quota 403, and Retry-After", async () => {
   globalThis.fetch = async () => new Response('{"error":{"message":"The caller does not have permission"}}', { status: 403 });
   await assert.rejects(requestJson("https://docs.example/v1/documents/D"), (error) => error.status === 403 && error.quota === false);

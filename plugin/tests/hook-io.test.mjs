@@ -2,7 +2,7 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -18,6 +18,16 @@ test("the gate log masks secret values in every string field and keeps the rest"
   assert.equal(entry.reason, "token: ***");
   assert.equal(entry.count, 2);
   assert.equal(entry.decision, "ask");
+});
+
+test("the gate log is readable by its owner only, also when it already existed with wider permissions", async () => {
+  process.env.TEDY_STATE_DIR = tempDir("tedy-hook-io-mode-");
+  const { logGate, STATE_DIR } = await import("../lib/hook-io.mjs?mode");
+  const file = join(STATE_DIR, "gate-log.jsonl");
+  writeFileSync(file, "", { mode: 0o664 });
+  chmodSync(file, 0o664);
+  logGate({ hook: "git-gate", decision: "allow" });
+  assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
 test("gate switches come from the profile config, and a broken config turns every personal gate on", async () => {
