@@ -60,6 +60,13 @@ test("every tedy skill is model-invocable, and its description says when to use 
   }
 });
 
+test("the dev description triggers on a described bug or a change request to a project's code, not only on a tracker task", () => {
+  const description = read("skills/dev/SKILL.md").match(/^description: (.*)$/m)?.[1] ?? "";
+  for (const phrase of ["bug report", "change request", "users cannot sign in", "a project repository"]) assert.ok(description.includes(phrase), phrase);
+  assert.match(description, /Not for reviewing a teammate's PR, infrastructure work, or a question that changes no code\.$/);
+  assert.ok(description.length <= 1024, String(description.length));
+});
+
 test("/tedy:pending lists what waits on the user and archives a finished draft, with no cards or jobs", () => {
   const pending = read("skills/pending/SKILL.md");
   assert.match(pending, /^description: List what waits on the user \(drafts in plans\/drafts\/, stubs, unpushed branches, draft PRs\) and archive a finished draft\. Use when the user asks what is pending or waiting on them, or after a publishing tool confirms a draft went out\. Not for writing or publishing a draft\.$/m);
