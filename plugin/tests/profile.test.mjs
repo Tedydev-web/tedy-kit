@@ -172,13 +172,13 @@ test("doctor prints one obsolete line, and still passes, for a config that says 
   assert.doesNotMatch(ask.stdout, /obsolete/);
 });
 
-test("doctor fails when rules.md is over 6300 bytes", () => {
-  const within = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}", "rules.md": "r".repeat(6300) }) });
+test("doctor fails when rules.md is over 6400 bytes", () => {
+  const within = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}", "rules.md": "r".repeat(6400) }) });
   assert.equal(within.status, 0, within.stdout);
-  assert.match(within.stdout, /^ok rules-size: 6300 bytes$/m);
-  const over = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}", "rules.md": "r".repeat(6301) }) });
+  assert.match(within.stdout, /^ok rules-size: 6400 bytes$/m);
+  const over = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}", "rules.md": "r".repeat(6401) }) });
   assert.equal(over.status, 1);
-  assert.match(over.stdout, /^fail rules-size: 6301 bytes, over 6300$/m);
+  assert.match(over.stdout, /^fail rules-size: 6401 bytes, over 6400$/m);
   const none = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": "{}" }) });
   assert.doesNotMatch(none.stdout, /rules-size/);
 });
