@@ -76,9 +76,22 @@ export { CLAUDE_SETTINGS };
 const REWRITING_PUSH = /^(-f|--force|--force-with-lease(=.*)?|--force-if-includes|--mirror|--all|--prune|-d|--delete)$/;
 const BUNDLED_REWRITING_PUSH = /^-(?=[A-Za-z0-9]{2,}$)[^o]*[fd]/;
 const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
-const PUSH_CONFIG = /^(?:remote\..+\.(?:push|mirror)|push\.default|remote\.pushdefault)(?:=|$)/i;
-const NOT_LITERAL_PUSH_WORD = /[$`]/;
-const READ_CONFIG = /^(?:--get(?:-all|-regexp)?|-l|--list|get|list)$/;
+const PUSH_KEY = /^(?:remote\..+\.(?:push|mirror|pushurl)|push\..+|remote\.pushdefault|branch\..+\.pushremote)$/i;
+const SAFE_CONFIG = /^(?:user|color|advice|gpg)\./i;
+const PUSH_OPTIONS = new Set(["-u", "--set-upstream", "-q", "--quiet", "-v", "--verbose", "--follow-tags", "--no-verify", "-n", "--dry-run", "--porcelain", "--progress"]);
+const BUNDLED_PUSH_OPTIONS = /^-[uqvnf]{2,}$/;
+const LITERAL_PUSH_WORD = /^\+?(?:[A-Za-z0-9._/-]+(?::[A-Za-z0-9._/-]*)?|:[A-Za-z0-9._/-]+)$/;
+const LITERAL_DIR = /^[\w./+@%=,:-]+$/;
+const GIT_ENV = /^GIT_[A-Za-z0-9_]*(?:=|$)/;
+const ENV_WORDS = new Set(["export", "declare", "typeset", "readonly", "local"]);
+const DASHED_GIT = /^git-(push|send-pack|subtree|config|remote)$/;
+const CONFIG_VALUE_OPTIONS = new Set(["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"]);
+const CONFIG_READ = /^(?:--get(?:-all|-regexp|-urlmatch)?|-l|--list)$/;
+const CONFIG_WRITE = /^(?:--add|--unset(?:-all)?|--replace-all)$/;
+const CONFIG_SUBCOMMANDS = new Set(["get", "set", "unset", "list", "edit", "rename-section", "remove-section"]);
+const REMOTE_MIRROR = /^--mi(?:r(?:r(?:or?)?)?)?(?:=|$)/;
+const REMOTE_PUSH_URL = /^--p(?:u(?:sh?)?)?$/;
+const SUBTREE_PREFIX = new Set(["--prefix", "-P"]);
 export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
 const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the user's permission rules never ask. Run the publish as a plain Bash command of its own, so the permission rule asks the user before it goes out.";
 const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
@@ -175,8 +188,8 @@ const strippedTokens = (segment, keep) => strippedWords(segment, keep).tokens;
 function gitOptions(args, cwd) {
   let dir = cwd;
   let configEnv = false;
-  let gitDirSet = false;
   const config = [];
+  const options = [];
   let index = 0;
   while (index < args.length && args[index].startsWith("-")) {
     const option = args[index];
@@ -184,16 +197,48 @@ function gitOptions(args, cwd) {
     const value = separate ? args[index + 1] : undefined;
     const gitDir = option === "--git-dir" ? value : option.match(/^--git-dir=([\s\S]*)$/)?.[1];
     if (option === "-C") dir = resolve(dir, value ?? ".");
-    if (gitDir !== undefined) {
-      dir = resolve(dir, gitDir);
-      gitDirSet = true;
-    }
+    if (gitDir !== undefined) dir = resolve(dir, gitDir);
     if (option === "-c") config.push(value ?? "");
+    options.push({ option, value });
     if (/^--config-env/.test(option)) configEnv = true;
     index += separate ? 2 : 1;
   }
-  return { dir, config, configEnv, gitDirSet, index };
+  return { dir, config, configEnv, options, index };
 }
+
+function globalOptionRisk(options) {
+  for (const { option, value } of options) {
+    if (option === "-C" && LITERAL_DIR.test(value ?? "")) continue;
+    if (option === "-c" && SAFE_CONFIG.test(value ?? "")) continue;
+    return `\`git ${option}${value === undefined ? "" : ` ${value}`}\` can change where this push goes`;
+  }
+  return null;
+}
+
+function configWrites(words) {
+  const positionals = [];
+  let read = false;
+  let write = false;
+  for (let at = 0; at < words.length; at += 1) {
+    if (CONFIG_VALUE_OPTIONS.has(words[at])) at += 1;
+    else if (CONFIG_READ.test(words[at])) read = true;
+    else if (CONFIG_WRITE.test(words[at])) write = true;
+    else if (!words[at].startsWith("-")) positionals.push(words[at]);
+  }
+  const subcommand = CONFIG_SUBCOMMANDS.has(positionals[0]) ? positionals.shift() : null;
+  const [key = "", value] = positionals;
+  if (!PUSH_KEY.test(key)) return false;
+  if (subcommand) return subcommand === "set" || subcommand === "unset";
+  return write || (!read && value !== undefined);
+}
+
+function remoteRedirects(words) {
+  const action = words.find((word) => !word.startsWith("-"));
+  if (["add", "set-url", "set-branches", "rename"].includes(action) && words.some((word) => REMOTE_MIRROR.test(word))) return true;
+  return action === "set-url" && words.some((word) => REMOTE_PUSH_URL.test(word));
+}
+
+const subtreePushArgs = (words) => words.filter((word, at) => !SUBTREE_PREFIX.has(word) && !SUBTREE_PREFIX.has(words[at - 1]) && !/^(?:--prefix=|-P.)/.test(word));
 
 export function unreadable(segment, piped = false) {
   const tokens = strippedTokens(segment);
@@ -324,19 +369,25 @@ export function classify(segment, cwd) {
   const [program, ...rest] = tokens;
   const args = withoutRedirects(rest, quoted.slice(1));
   if (program === "cd") return { kind: "cd", dir: resolve(cwd, (args[0] ?? "~").replace(/^~(?=\/|$)/, homedir())) };
-  if (program === "git") {
-    const { dir, config, gitDirSet, index } = gitOptions(args, cwd);
-    const subcommand = args[index];
-    const after = args.slice(index + 1);
-    const pushConfig = config.find((entry) => PUSH_CONFIG.test(entry));
-    const risk = pushConfig ? { risk: `\`-c ${pushConfig}\` sets where this push goes` } : gitDirSet ? { risk: "`--git-dir` names a repository whose work tree the gate does not resolve" } : {};
-    if (subcommand === "push") return { kind: "push", dir, args: after, ...risk };
-    if (subcommand === "subtree" && after.includes("push")) return { kind: "push", dir, args: after.slice(after.indexOf("push") + 1), ...risk };
+  const raw = tokenize(segment);
+  const prefix = raw.slice(0, raw.length - tokens.length);
+  if ((program === undefined && prefix.some((word) => GIT_ENV.test(word))) || (ENV_WORDS.has(program) && args.some((word) => GIT_ENV.test(word)))) return { kind: "git-env", dir: cwd };
+  const dashed = program?.match(DASHED_GIT)?.[1];
+  if (program === "git" || dashed) {
+    const words = dashed ? [dashed, ...args] : args;
+    const { dir, options, index } = gitOptions(words, cwd);
+    const subcommand = words[index];
+    const after = words.slice(index + 1);
+    const envWord = prefix.find((word) => GIT_ENV.test(word) || basename(word) === "env");
+    const risk = envWord ? `\`${envWord}\` before git can change where this push goes` : globalOptionRisk(options);
+    const push = (pushArgs) => ({ kind: "push", dir, args: pushArgs, ...(risk ? { risk } : {}) });
+    if (subcommand === "push") return push(after);
+    if (subcommand === "subtree" && after.includes("push")) return push(subtreePushArgs(after.slice(after.indexOf("push") + 1)));
     if (subcommand === "send-pack") return { kind: "push", dir, args: after, risk: "`git send-pack` pushes refs the gate cannot resolve" };
-    if (subcommand === "config" && after.some((arg) => PUSH_CONFIG.test(arg)) && !after.some((arg) => READ_CONFIG.test(arg))) return { kind: "push-config", dir };
-    if (subcommand === "add") return { kind: "add", dir, args: args.slice(index + 1) };
+    if ((subcommand === "config" && configWrites(after)) || (subcommand === "remote" && remoteRedirects(after))) return { kind: "push-config", dir };
+    if (subcommand === "add") return { kind: "add", dir, args: after };
     if (subcommand === "commit") {
-      const all = args.slice(index + 1).some((token) => token === "--all" || /^-[^-]*a/.test(token));
+      const all = after.some((token) => token === "--all" || /^-[^-]*a/.test(token));
       return { kind: "commit", dir, all };
     }
     return { kind: READ_ONLY_GIT.has(subcommand) ? "read" : "other", dir };
@@ -393,10 +444,12 @@ export function passStorePush(dir) {
 }
 
 export function pushRisk(args, dir, exempt = []) {
-  const variable = args.find((arg) => NOT_LITERAL_PUSH_WORD.test(arg));
-  if (variable) return `\`${variable}\` is not literal, so the gate cannot tell where this push goes`;
   const rewriting = args.find((arg) => REWRITING_PUSH.test(arg) || BUNDLED_REWRITING_PUSH.test(arg));
   if (rewriting) return `\`${rewriting}\` can rewrite or delete remote branches`;
+  const unknown = args.find((arg) => arg.startsWith("-") && !PUSH_OPTIONS.has(arg) && !BUNDLED_PUSH_OPTIONS.test(arg));
+  if (unknown) return `\`${unknown}\` is not a push option the gate knows`;
+  const variable = args.find((arg) => !arg.startsWith("-") && !LITERAL_PUSH_WORD.test(arg));
+  if (variable) return `\`${variable}\` is not literal, so the gate cannot tell where this push goes`;
   const exemptRoots = new Set(exempt.map((path) => resolve(path)));
   const guarded = (target) => PROTECTED_BRANCHES.has(target) && !exemptRoots.has(tryGit(dir, ["rev-parse", "--show-toplevel"]));
   const refspecs = args.filter((arg) => !arg.startsWith("-")).slice(1);
@@ -409,7 +462,8 @@ export function pushRisk(args, dir, exempt = []) {
     if (refspec.startsWith("+")) return `\`${refspec}\` forces the update`;
     const [source, destination = source] = refspec.split(":");
     if (!source) return `\`${refspec}\` deletes a remote branch`;
-    const target = destination === "HEAD" ? tryGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]) : destination.replace(/^refs\/heads\//, "");
+    if (!destination) return `\`${refspec}\` names no destination the gate can check`;
+    const target = destination === "HEAD" ? tryGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]) : destination.replace(/^(?:refs\/)?heads\//, "");
     if (guarded(target)) return `it pushes to \`${target}\``;
   }
   return null;
@@ -531,6 +585,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   let asked = null;
   let rewrite = null;
   let note = null;
+  let gitEnv = null;
   const askFor = (reason) => {
     asked ??= { allow: false, ask: true, reason };
   };
@@ -555,10 +610,14 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       asked = { allow: false, ask: true, reason: asked ? `${batch.reason}\n${asked.reason}` : batch.reason };
       continue;
     }
+    if (action.kind === "git-env") {
+      gitEnv ??= segment;
+      continue;
+    }
     if (action.kind === "push") {
       const leak = pushedSettingsLeak(action.args, action.dir);
       if (leak) return { allow: false, reason: leak };
-      const risk = action.risk ?? pushRisk(action.args, action.dir, gates.pushExempt);
+      const risk = action.risk ?? (gitEnv ? `\`${gitEnv.slice(0, 120)}\` sets a GIT_ variable that can change where this push goes` : pushRisk(action.args, action.dir, gates.pushExempt));
       if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
       const store = passStorePush(action.dir);
       if (store) askFor(store);

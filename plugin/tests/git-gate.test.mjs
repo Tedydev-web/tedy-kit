@@ -19,7 +19,7 @@ test("splitSegments handles chains, pipes, newlines and shell wrappers", () => {
 test("classify recognises git and gh actions through env vars and -C", () => {
   assert.deepEqual(classify("git push origin x", "/w"), { kind: "push", dir: "/w", args: ["origin", "x"] });
   assert.deepEqual(classify("FOO=1 git -C sub commit -am msg", "/w"), { kind: "commit", dir: "/w/sub", all: true });
-  assert.deepEqual(classify("git -c core.x=y push", "/w"), { kind: "push", dir: "/w", args: [] });
+  assert.deepEqual(classify("git -c core.x=y push", "/w"), { kind: "push", dir: "/w", args: [], risk: "`git -c core.x=y` can change where this push goes" });
   for (const command of ["2>&1 git push origin x", "</dev/null git push origin x", "< /dev/null git push origin x", "2> err git push origin x", "&>/dev/null git push origin x", "FOO=1 >out git push origin x", "(2>&1 git push origin x)", "sudo 2>&1 git push origin x", "env 2>/dev/null git push origin x", "2>&- git push origin x", ">&- git push origin x", "<&- git push origin x", "timeout 30 >/dev/null git push origin x", "nice -n 5 2>&1 git push origin x", "git 2>&1 push origin x", "git -C . 2> err push origin x", "timeout >/dev/null 30 git push origin x", "sudo 2>&1 -u x git push origin x"]) {
     assert.equal(classify(command, "/w").kind, "push", command);
   }
@@ -161,21 +161,22 @@ test("a bare git push asks only when the branch tracks an integration branch", (
 
 const verdictOf = (result) => (result.allow ? "allow" : result.ask ? "ask" : "deny");
 
-test("a bundled short push flag that holds -f or -d asks like --force; a cluster ending in -o passes its value", () => {
+test("a bundled short push flag that holds -f or -d asks like --force; a cluster of known letters passes, and one with -o asks", () => {
   for (const command of ["git push -fu origin feature", "git push -uf origin main", "git push -uf origin feature", "git push -df origin feat", "git push -4f origin feat", "git push -qfu origin feat"]) {
     const result = evaluate(command, "/w");
     assert.equal(verdictOf(result), "ask", command);
     assert.match(result.reason, /can rewrite or delete remote branches/, command);
   }
-  for (const command of ["git push -uo ci.skip origin feature", "git push -u origin feat", "git push -qu origin feat", "git push -of origin feat"]) assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+  for (const command of ["git push -u origin feat", "git push -qu origin feat", "git push -uvn origin feat"]) assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+  for (const command of ["git push -uo ci.skip origin feature", "git push -of origin feat"]) assert.equal(verdictOf(evaluate(command, "/w")), "ask", command);
 });
 
 test("a git global option with a separate value word is skipped, never read as the subcommand", () => {
   for (const command of ["git --git-dir /tmp/x/.git push --force origin feature", "git --work-tree . push --force origin feature", "git --namespace x push --force origin feature", "git --attr-source HEAD push -f origin feature", "git --super-prefix x/ push -f origin feature", "git -C /tmp push --force origin feature", "git --work-tree . -C /tmp push origin main"]) {
     assert.equal(verdictOf(evaluate(command, "/w")), "ask", command);
   }
-  assert.deepEqual(classify("git --work-tree . --namespace x push origin feat", "/w"), { kind: "push", dir: "/w", args: ["origin", "feat"] });
-  assert.equal(verdictOf(evaluate("git --work-tree . push origin feat", "/w")), "allow");
+  assert.deepEqual(classify("git --work-tree . --namespace x push origin feat", "/w"), { kind: "push", dir: "/w", args: ["origin", "feat"], risk: "`git --work-tree .` can change where this push goes" });
+  assert.equal(verdictOf(evaluate("git --work-tree . push origin feat", "/w")), "ask");
   for (const command of ["git --git-dir x config alias.p '!git push -f'", "git --git-dir x -c alias.p=push p origin main", "git --work-tree . --config-env alias.p=E p"]) {
     assert.equal(verdictOf(evaluate(command, "/w")), "deny", command);
   }
@@ -239,6 +240,62 @@ test("a push whose remote, refspec or flag is not literal asks", () => {
     assert.match(result.reason, /not literal/, command);
   }
   assert.equal(verdictOf(evaluate("git push -u origin feat", "/w")), "allow");
+});
+
+test("a push is allowed unasked only in a shape the gate fully reads: known options and literal remote and refspecs", () => {
+  for (const command of ["git push origin 'refs/heads/*:refs/heads/*'", "git push origin ma{in,}", "git push origin HEAD:heads/main", "git push origin heads/main", "git push origin feat:refs/heads/main", "git push --mirr origin", "git push --dele origin feat", "git push --repo=origin main", "git push --repo origin feat", "git push --receive-pack=x origin feat", "git push --exec=x origin feat", "git push -o ci.skip origin feat", "git push --atomic origin feat", "git push -4 origin feat", "git push origin feat:", "git push origin @", "git push origin main~1:feat", "git push origin HEAD^:feat", "git push origin @{u}:feat", "git push -- origin feat"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /belongs to the user/, command);
+  }
+  for (const command of ["git push origin feat", "git push -u origin feat", "git push --set-upstream origin feat", "git push -q --follow-tags origin feat", "git push --no-verify -n --porcelain --progress -v origin feat", "git push -uq origin feat", "git push --quiet --verbose --dry-run origin feat", "git push origin HEAD:feat", "git push origin refs/heads/feat", "git push origin feat:feat", "git push https://github.com/o/r.git feat"]) {
+    assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+  }
+});
+
+test("an env or GIT_* prefix on a push, or a GIT_* variable set earlier in the same command, asks", () => {
+  for (const command of ["GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.default GIT_CONFIG_VALUE_0=matching git push origin feat", "env GIT_CONFIG_PARAMETERS=\"'remote.origin.mirror=true'\" git push origin feat", "env FOO=1 git push origin feat", "GIT_DIR=/tmp/x/.git git push origin feat", "export GIT_CONFIG_PARAMETERS=\"'remote.origin.mirror=true'\"; git push origin feat", "GIT_DIR=/x && git push origin feat", "nohup env GIT_NAMESPACE=x git push origin feat"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /GIT_|env/, command);
+  }
+  for (const command of ["FOO=1 git push origin feat", "GIT_PAGER=cat git log -1", "export GIT_PAGER=cat; git log -1"]) assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+});
+
+test("a dashed git binary is judged like git with that subcommand", () => {
+  for (const command of ["/usr/lib/git-core/git-push --force origin feat", "git-push origin main", "git-push --mirr origin", "git-config remote.origin.push +HEAD:main", "git-remote add --mirror=push m /tmp/r.git", "git-send-pack /tmp/r feat"]) {
+    assert.equal(verdictOf(evaluate(command, "/w")), "ask", command);
+  }
+  assert.equal(verdictOf(evaluate("/usr/lib/git-core/git-push origin feat", "/w")), "allow");
+});
+
+test("a git global option other than -C with a literal dir, and a -c whose key may touch the push, ask on a push", () => {
+  for (const command of ["git --work-tree . push origin feat", "git --namespace x push origin feat", "git --bare push origin feat", "git --no-pager push origin feat", "git --exec-path=/x push origin feat", "git -c http.extraHeader=x push origin feat", "git -c credential.helper=x push origin feat", "git -C $D push origin feat", "git -C ~/r push origin feat"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /belongs to the user/, command);
+  }
+  for (const command of ["git -C /tmp/r push origin feat", "git -c user.name=x -c color.ui=never push origin feat", "git -C sub -c advice.pushNonFastForward=false push -u origin feat"]) assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+});
+
+test("git remote that adds a mirror or sets a push URL asks; reading remotes stays open", () => {
+  for (const command of ["git remote add --mirror=push m /tmp/r.git", "git remote add --mirror m /tmp/r.git", "git remote add --mirr=push m /tmp/r.git", "git remote set-url --push origin /tmp/r.git", "git remote set-url --pu origin /tmp/r.git", "git -C /tmp remote set-branches --mirror origin x"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /later pushes/, command);
+  }
+  for (const command of ["git remote -v", "git remote show origin", "git remote add up https://example.com/o/r.git", "git remote set-url origin https://example.com/o/r.git"]) assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+});
+
+test("git config of a push key is a read or a write by position, not by any word in it", () => {
+  for (const command of ["git config remote.origin.push list", "git config remote.origin.push get", "git config remote.origin.pushurl /tmp/r.git", "git config branch.feat.pushRemote up", "git config push.autoSetupRemote true", "git config --unset push.default", "git config --add remote.origin.push x", "git config set push.default current", "git config unset push.default", "git config --replace-all remote.origin.push x", "git config -f .git/config remote.o.push x", "git config --global --type bool remote.o.mirror true"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /later pushes/, command);
+  }
+  for (const command of ["git config push.default", "git config --get push.default", "git config get push.default", "git config --get-all remote.origin.push", "git config -l", "git config list", "git config --global push.default", "git config --file x remote.o.push", "git config --get remote.origin.push +HEAD"]) {
+    assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+  }
 });
 
 test("a repository listed in gates.pushExempt pushes to main without asking, but still asks before rewriting history", () => {
