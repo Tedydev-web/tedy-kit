@@ -4,21 +4,21 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 28 entries
+- agent-skills: 29 entries
 - ai-models: 3 entries
 - backend: 1 entry
-- cost: 23 entries
+- cost: 24 entries
 - evals: 22 entries
 - frontend: 1 entry
 - governance: 19 entries
 - guardrails: 27 entries
 - infra: 5 entries
-- platform: 13 entries
+- platform: 14 entries
 - product-pm: 7 entries
 - qa: 14 entries
 - release: 7 entries
 - research: 1 entry
-- security: 10 entries
+- security: 11 entries
 - testing: 12 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -183,6 +183,24 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - When failure output is cut to fit, keep the first failure markers, not only the tail
   - A fresh-context reviewer may lack what the writer prepared, so report a missing setup as a fixable finding, not a blocker
   - The worker drafts thread replies
+- [thedotmack/claude-mem](thedotmack-claude-mem.md): you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
+  - Redact the secret shapes the kit misses before they reach the gate log
+  - Bound the whole SessionStart field, notices and separators included
+  - Enforce test isolation at the runner, not by convention
+  - Carry "what was tried and why it failed" across compaction or a fresh session
+  - Measure the resume cache-prefix claim before touching the deliberate `resume` trigger
+  - Re-inject on `/clear`
+  - Fail-open session hooks that never exit 2
+  - Per-prompt injection stays off
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
   - Prose-only gate
   - Stub-out and mutation checks
@@ -353,6 +371,24 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A non-cached-input limit is the only budget found that touches prompt caching, and on claude-code it cannot see a broken prefix (Q1, Q3)
   - A cache share needs one denominator valid for every CLI's token convention, pinned by a test, or it reads 100% (Q24)
   - Each cost figure names its source, and a list-price estimate through a gateway is kept apart from a reconciled one (Q2, Q24)
+- [thedotmack/claude-mem](thedotmack-claude-mem.md): you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
+  - Redact the secret shapes the kit misses before they reach the gate log
+  - Bound the whole SessionStart field, notices and separators included
+  - Enforce test isolation at the runner, not by convention
+  - Carry "what was tried and why it failed" across compaction or a fresh session
+  - Measure the resume cache-prefix claim before touching the deliberate `resume` trigger
+  - Re-inject on `/clear`
+  - Fail-open session hooks that never exit 2
+  - Per-prompt injection stays off
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
 - [tigerless-labs/cost-xray](cost-xray.md): you need to see what each request's context and cost are spent on
   - Each artifact's context footprint is measured per request and an artifact loaded but never used is reported with its token cost (S32, S22)
   - The 1-hour cache write is flagged and priced apart from the 5-minute one (S32)
@@ -960,6 +996,24 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Never assume the cache TTL
   - Take cost from the engine's own figure, not a local price table that goes stale
   - A display or advisory hook catches its own failure and passes the event on, so it never blocks the session
+- [thedotmack/claude-mem](thedotmack-claude-mem.md): you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
+  - Redact the secret shapes the kit misses before they reach the gate log
+  - Bound the whole SessionStart field, notices and separators included
+  - Enforce test isolation at the runner, not by convention
+  - Carry "what was tried and why it failed" across compaction or a fresh session
+  - Measure the resume cache-prefix claim before touching the deliberate `resume` trigger
+  - Re-inject on `/clear`
+  - Fail-open session hooks that never exit 2
+  - Per-prompt injection stays off
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
 - [yonatangross/orchestkit](orchestkit.md): a model switch in the middle of a session would re-cache a large context
   - A mid-session switch on a warm large context is a counted cost, 113 switches in one month on one machine, 102 of them above 100k tokens, about 592 USD of estimated cache writes (Q4, S32)
   - A hook on the switch does not replace a static check on skill front matter (Q4, S32)
@@ -1212,6 +1266,24 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scope writes per repo at the network layer, with reads open and push allowed only to configured repos
   - Review the plan once, revise once, then carry unresolved issues forward, with no unbounded review loop
   - A learning-only commit must touch only knowledge paths, else the run fails
+- [thedotmack/claude-mem](thedotmack-claude-mem.md): you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
+  - Redact the secret shapes the kit misses before they reach the gate log
+  - Bound the whole SessionStart field, notices and separators included
+  - Enforce test isolation at the runner, not by convention
+  - Carry "what was tried and why it failed" across compaction or a fresh session
+  - Measure the resume cache-prefix claim before touching the deliberate `resume` trigger
+  - Re-inject on `/clear`
+  - Fail-open session hooks that never exit 2
+  - Per-prompt injection stays off
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
+  - Not taken
 
 ## testing: test-first work, verification and tests that can fail
 
