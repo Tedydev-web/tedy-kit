@@ -101,7 +101,7 @@ export function evaluate(input, { secretDir = secretDirOf() } = {}) {
   if (CTX.test(tool)) {
     if (toolInput.language !== "shell" && typeof toolInput.code === "string" && toolInput.code.includes(RUNNER_SECRET_DIR)) return REASON;
     const own = typeof toolInput.cwd === "string" ? toolInput.cwd : cwd;
-    const commands = toolInput.language === "shell" ? [toolInput.code] : Array.isArray(toolInput.commands) ? toolInput.commands.map((item) => item?.command) : [];
+    const commands = toolInput.language === "shell" ? [toolInput.code] : Array.isArray(toolInput.commands) ? toolInput.commands.map((item) => (typeof item === "string" ? item : item?.command)) : [];
     if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir))) return REASON;
   }
   if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir)) return REASON;

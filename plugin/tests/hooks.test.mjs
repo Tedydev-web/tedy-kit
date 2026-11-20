@@ -33,6 +33,16 @@ for (const [gate, tools] of [["git-gate", ["Bash"]], ["infra-gate", ["Bash"]], [
   });
 }
 
+test("every hook that runs on ctx_batch_execute also runs on the context-mode 2.2 ctx_batch tool, under any install name", () => {
+  const { PreToolUse, PostToolUse } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
+  const entries = [...PreToolUse, ...PostToolUse].filter((item) => item.matcher && new RegExp(item.matcher).test("mcp__plugin_context-mode_context-mode__ctx_batch_execute"));
+  assert.ok(entries.length >= 7, String(entries.length));
+  for (const entry of entries) {
+    const matcher = new RegExp(entry.matcher);
+    for (const tool of ["mcp__plugin_context-mode_context-mode__ctx_batch", "mcp__context-mode__ctx_batch"]) assert.ok(matcher.test(tool), `${entry.hooks[0].command} ${tool}`);
+  }
+});
+
 test("every PreToolUse gate that reads a Bash command also runs on Monitor, which runs a command as Bash does", () => {
   const { PreToolUse } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
   for (const gate of ["git-gate", "infra-gate", "profile-guard-gate", "tracker-token-gate", "reviewer-gate", "review-run-gate", "infra-secrets-gate"]) {

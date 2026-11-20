@@ -74,7 +74,7 @@ const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `$
 const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\b|^(?=[\\s\\S]*--apply\\b)[\\s\\S]*?(?:${scriptVerbs(KIT_PUBLISH_APPLY_VERBS)})\\b|publish-batch\\.mjs["']?\\s[\\s\\S]*?--shows\\b`);
 export { CLAUDE_SETTINGS };
 const REWRITING_PUSH = /^(-f|--force|--force-with-lease(=.*)?|--force-if-includes|--mirror|--all|--prune|-d|--delete)$/;
-export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute)$/;
+export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
 const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the user's permission rules never ask. Run the publish as a plain Bash command of its own, so the permission rule asks the user before it goes out.";
 const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
 const BATCH_SCRIPT = /publish-batch\.mjs/;
@@ -666,7 +666,7 @@ export function bashInputs(input) {
   if (own !== undefined && !isAbsolute(own)) return { malformed: "`cwd` is relative, and context-mode resolves it against its own install directory, which the gate cannot see; pass an absolute `cwd`" };
   const cwd = own ?? process.env.CLAUDE_PROJECT_DIR ?? input.cwd;
   const shell = (command) => ({ ...input, tool_name: "Bash", cwd, tool_input: { command } });
-  if (tool === "batch_execute") {
+  if (tool === "batch_execute" || tool === "batch") {
     const commands = batchCommands(toolInput.commands);
     return commands ? { inputs: commands.map(shell) } : { malformed: "`commands` is not a non-empty list of commands" };
   }

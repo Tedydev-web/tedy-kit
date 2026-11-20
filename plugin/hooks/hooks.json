@@ -8,31 +8,31 @@
         ]
       },
       {
-        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$",
+        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/git-gate.mjs\"", "timeout": 60, "onFailure": "block" }
         ]
       },
       {
-        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$",
+        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/infra-gate.mjs\"", "timeout": 30, "onFailure": "block" }
         ]
       },
       {
-        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$",
+        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/profile-guard-gate.mjs\"", "timeout": 15, "onFailure": "block" }
         ]
       },
       {
-        "matcher": "Bash|Monitor|Read|Grep|mcp__.*ctx_(execute|execute_file|batch_execute|index|fetch_and_index)",
+        "matcher": "Bash|Monitor|Read|Grep|mcp__.*ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/tracker-token-gate.mjs\"", "timeout": 15, "onFailure": "block" }
         ]
       },
       {
-        "matcher": "^(Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|index)$",
+        "matcher": "^(Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/infra-secrets-gate.mjs\"", "timeout": 15, "onFailure": "block" }
         ]
@@ -44,7 +44,7 @@
         ]
       },
       {
-        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$",
+        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/review-run-gate.mjs\"", "timeout": 30, "onFailure": "block" }
         ]
@@ -52,7 +52,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^Bash$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$",
+        "matcher": "^Bash$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 60 }
         ]

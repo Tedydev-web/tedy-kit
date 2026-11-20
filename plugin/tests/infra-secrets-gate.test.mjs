@@ -46,6 +46,7 @@ const DENIED = [
   ["ctx execute_file", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute_file", cwd: "/", tool_input: { path: FILE, language: "javascript", code: "console.log(1)" } }],
   ["ctx index", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_index", cwd: "/", tool_input: { path: STATE } }],
   ["ctx batch", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch_execute", cwd: "/", tool_input: { commands: [{ label: "x", command: `head ${FILE}` }], queries: ["x"] } }],
+  ["ctx_batch with plain-string commands", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch", cwd: "/", tool_input: { commands: ["ls", `head ${FILE}`], queries: ["x"] } }],
 ];
 
 for (const [name, input] of DENIED) {

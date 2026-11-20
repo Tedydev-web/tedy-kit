@@ -48,6 +48,7 @@ test("shell sent through the context-mode tools is guarded like the same Bash co
   assert.equal(check("ctx_execute", { language: "shell", code: "git checkout v0.0.9", cwd: release }), REASON);
   assert.equal(check("ctx_execute_file", { path: "x", language: "shell", code: `git -C ${release} reset --hard x` }), REASON);
   assert.equal(check("ctx_batch_execute", { commands: [{ label: "a", command: "ls" }, { label: "b", command: `cd ${profile} && mv x config.json` }] }), REASON);
+  assert.equal(check("ctx_batch", { commands: ["ls", `cd ${profile} && mv x config.json`], queries: ["x"] }), REASON);
   assert.equal(check("ctx_execute", { language: "shell", code: `git -C ${release} status` }), null);
   assert.equal(check("ctx_execute", { language: "python", code: `open(${JSON.stringify(join(profile, "rules.md"))}, "w")` }), null);
 });

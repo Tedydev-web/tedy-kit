@@ -266,6 +266,7 @@ test("context-mode shell code is checked where context-mode runs it", () => {
   process.env.CLAUDE_PROJECT_DIR = setup.worktree;
   try {
     assert.ok(verdict(setup, batch));
+    assert.ok(verdict(setup, { tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch", cwd: setup.worktree, tool_input: { commands: ["git status", "npm test"], queries: ["x"] } }));
   } finally {
     if (previous === undefined) delete process.env.CLAUDE_PROJECT_DIR;
     else process.env.CLAUDE_PROJECT_DIR = previous;

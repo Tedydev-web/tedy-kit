@@ -77,3 +77,10 @@ test("Monitor and context-mode shell are judged like Bash, and a malformed conte
   assert.equal(hook({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch_execute", tool_input: { commands: 7 }, cwd: "/" }).output.permissionDecision, "deny");
   assert.equal(hook({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", tool_input: { language: "python", code: "print(1)" }, cwd: "/" }).output, null);
 });
+
+test("the context-mode 2.2 ctx_batch tool, whose commands are plain strings, gets the same infra decision as Bash", () => {
+  const viaBash = hook({ tool_name: "Bash", tool_input: { command: "kubectl delete namespace prod" }, cwd: "/" }).output;
+  assert.equal(viaBash?.permissionDecision, "deny");
+  assert.deepEqual(hook({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch", tool_input: { commands: ["ls", "kubectl delete namespace prod"], queries: ["x"] }, cwd: "/" }).output, viaBash);
+  assert.equal(hook({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch", tool_input: { commands: 7, queries: ["x"] }, cwd: "/" }).output?.permissionDecision, "deny");
+});

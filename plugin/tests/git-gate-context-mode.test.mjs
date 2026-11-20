@@ -12,6 +12,7 @@ const GATE_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "../gates/git-g
 const EXECUTE = "mcp__plugin_context-mode_context-mode__ctx_execute";
 const EXECUTE_FILE = "mcp__plugin_context-mode_context-mode__ctx_execute_file";
 const BATCH = "mcp__context-mode__ctx_batch_execute";
+const CTX_BATCH = "mcp__plugin_context-mode_context-mode__ctx_batch";
 const HEREDOC = "cat <<'EOF' | bash\ngit push origin main\nEOF";
 
 function hook(toolName, toolInput, cwd = "/tmp", ask = []) {
@@ -39,6 +40,20 @@ test("a heredoc in one ctx_batch_execute command is refused with the rewrite tex
   assert.match(viaBash.permissionDecisionReason, /script file/);
   const result = hook(BATCH, { commands: [{ label: "status", command: "git status" }, { label: "push", command: HEREDOC }], queries: ["x"] });
   assert.deepEqual(result, viaBash);
+});
+
+test("a command list sent through the context-mode 2.2 ctx_batch tool is judged exactly like the same Bash commands", () => {
+  const force = "git push --force origin main";
+  const viaBash = bash(force);
+  assert.equal(viaBash?.permissionDecision, "ask");
+  assert.deepEqual(hook(CTX_BATCH, { commands: [force], queries: ["x"] }), viaBash);
+  assert.deepEqual(hook(CTX_BATCH, { commands: ["git status", HEREDOC], queries: ["x"] }), bash(HEREDOC));
+  assert.equal(hook(CTX_BATCH, { commands: ["git log -1", "git diff"], queries: ["x"] }), null);
+  const publish = hook(CTX_BATCH, { commands: ["node /k/github-write.mjs post d.md"], queries: ["x"] }, "/tmp", ["Bash(*github-write.mjs*post*)"]);
+  assert.match(publish?.permissionDecisionReason ?? "", /plain Bash command/);
+  for (const toolInput of [{ commands: [], queries: ["x"] }, { queries: ["x"] }, { commands: [7], queries: ["x"] }]) {
+    assert.match(hook(CTX_BATCH, toolInput)?.permissionDecisionReason ?? "", /could not read this context-mode call/, JSON.stringify(toolInput));
+  }
 });
 
 test("a refusal in any batch command wins over an ask in another", () => {
