@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { hostTools } from "./host-tools-check.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir } from "./state-dir.mjs";
 import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES, profileDir } from "./profile-config.mjs";
@@ -207,6 +208,7 @@ function doctor(dir, env = process.env) {
   check("publish-ask-rules", publishAskRules(CLAUDE_SETTINGS));
   check("runner-ask-rules", infraAskRules(CLAUDE_SETTINGS));
   check("settings-guard", settingsGuard(CLAUDE_SETTINGS));
+  check("host-tools", hostTools(env));
   check("release-worktree", releaseWorktree(resolve(dir), env));
   if (existsSync(join(dir, "rules.md"))) {
     const size = statSync(join(dir, "rules.md")).size;
