@@ -89,6 +89,19 @@ The outcome eval closed with `tedy:dev` unmeasured. The kit's eval-gating positi
 - Outcome was 28/30 against 30/30. Both failures are one task where the skill left a failing untracked red test in the tree. That is a skill follow-up, not part of the verdict.
 - The process costs about 3 to 4 times as much and takes about 4 times as long per task.
 
+## Skill choice on a plain bug prompt, 2026-11-20
+
+- Cause: the description named only tracker tasks ("implement task 21298", "fix per the task"), and a bug report shares none of those words. The skill was already model-invocable, and the `kit` arm allowed the Skill tool.
+- Real sessions since the skill became model-invocable (2026-11-17): about 12 sessions edited client code, and in about half of them the user typed `/tedy:dev`. These counts come from a regex scan of transcripts and are approximate. There were 6 model-made calls. 4 came right after a `/tedy:pm` or `/tedy:reconcile` skill body, 1 after a compaction summary and 1 after a one-word go-ahead. None came from a plain prompt.
+- Change: the description now also names bug reports, broken behaviour and change requests in a project repository. Its Not-for case names infrastructure work and a question that changes no code. Rule 16 of the user's rules (profile, outside this repo) routes a bug fix or code change in a mapped project's repository to `/tedy:dev`.
+- Pass rule, fixed before the run: a canary prompt with "Implement" picks the skill (else the harness is invalid), at least 4/6 plain bug prompts pick it, and 0/3 questions do. The ceiling was USD 15.
+- Result on `claude-opus-5-5`, `kit` arm, two client tasks with their process-eval prompts:
+  - canary 1/1; plain bug prompts 6/6; questions 0/3;
+  - a matched control at v0.15.4, with the old description and the same prompts, picked the skill 0/6 (Fisher exact, two-sided, p about 0.002);
+  - with the skill chosen, all 6 runs passed, wrote the test first and ran an independent review. Mean cost was USD 1.04 and mean time 7.5 minutes, against USD 0.51 and 2.9 minutes in the control, where all 6 also passed and none wrote the test first.
+  - ledger USD 11.31.
+- Not measured: the harness launches with a fake HOME, so it never loads the user's rules. The rule 16 line is judged only from real session traces.
+
 ## Reconciliation with ADR 0007
 
 - ADR 0007 rejected a self-update gate driven by the CHANGELOG. `compat-check` is not a gate: it writes a stub and changes nothing.
