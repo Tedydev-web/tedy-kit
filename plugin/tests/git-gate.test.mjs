@@ -159,6 +159,88 @@ test("a bare git push asks only when the branch tracks an integration branch", (
   assert.equal(evaluate("git push", join(root, "work")).allow, true);
 });
 
+const verdictOf = (result) => (result.allow ? "allow" : result.ask ? "ask" : "deny");
+
+test("a bundled short push flag that holds -f or -d asks like --force; a cluster ending in -o passes its value", () => {
+  for (const command of ["git push -fu origin feature", "git push -uf origin main", "git push -uf origin feature", "git push -df origin feat", "git push -4f origin feat", "git push -qfu origin feat"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /can rewrite or delete remote branches/, command);
+  }
+  for (const command of ["git push -uo ci.skip origin feature", "git push -u origin feat", "git push -qu origin feat", "git push -of origin feat"]) assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+});
+
+test("a git global option with a separate value word is skipped, never read as the subcommand", () => {
+  for (const command of ["git --git-dir /tmp/x/.git push --force origin feature", "git --work-tree . push --force origin feature", "git --namespace x push --force origin feature", "git --attr-source HEAD push -f origin feature", "git --super-prefix x/ push -f origin feature", "git -C /tmp push --force origin feature", "git --work-tree . -C /tmp push origin main"]) {
+    assert.equal(verdictOf(evaluate(command, "/w")), "ask", command);
+  }
+  assert.deepEqual(classify("git --work-tree . --namespace x push origin feat", "/w"), { kind: "push", dir: "/w", args: ["origin", "feat"] });
+  assert.equal(verdictOf(evaluate("git --work-tree . push origin feat", "/w")), "allow");
+  for (const command of ["git --git-dir x config alias.p '!git push -f'", "git --git-dir x -c alias.p=push p origin main", "git --work-tree . --config-env alias.p=E p"]) {
+    assert.equal(verdictOf(evaluate(command, "/w")), "deny", command);
+  }
+});
+
+test("a push through --git-dir asks, a bare push or a feature refspec alike, because the gate does not resolve that work tree", () => {
+  const root = tempDir("tedy-gate-gitdir-");
+  const git = (...args) => execFileSync("git", ["-C", join(root, "main"), ...args], { stdio: "ignore" });
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", join(root, "remote.git")]);
+  execFileSync("git", ["clone", "-q", join(root, "remote.git"), join(root, "main")], { stdio: "ignore" });
+  writeFileSync(join(root, "main", "a.txt"), "a\n");
+  git("add", "-A");
+  git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init");
+  git("push", "-q", "-u", "origin", "main");
+  execFileSync("git", ["init", "-q", "-b", "feat", join(root, "feat")]);
+  const feat = join(root, "feat");
+  assert.equal(verdictOf(evaluate(`git -C ${join(root, "main")} push`, feat)), "ask");
+  assert.equal(verdictOf(evaluate(`git --git-dir ${join(root, "main", ".git")} push`, feat)), "ask");
+  assert.equal(verdictOf(evaluate(`git --git-dir=${join(root, "main", ".git")} push`, feat)), "ask");
+  assert.equal(verdictOf(evaluate(`git -C ${join(root, "main")} push origin feat`, feat)), "allow");
+  const result = evaluate(`git --git-dir ${join(root, "main", ".git")} push origin feat`, feat);
+  assert.equal(verdictOf(result), "ask");
+  assert.match(result.reason, /--git-dir/);
+});
+
+test("push config set inline with -c on a push asks", () => {
+  for (const command of ["git -c remote.origin.push=+HEAD:main push origin", "git -c remote.origin.push=refs/heads/feat push origin", "git -c remote.origin.mirror=true push", "git -c remote.origin.mirror push origin", "git -c push.default=matching push", "git -c Remote.PushDefault=upstream push", "git -c REMOTE.origin.PUSH=+HEAD:main push origin"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /belongs to the user/, command);
+  }
+  assert.equal(verdictOf(evaluate("git -c user.name=x push origin feat", "/w")), "allow");
+});
+
+test("a git config command that redirects later pushes asks", () => {
+  for (const command of ["git config remote.origin.push +HEAD:main", "git config --add remote.origin.push +HEAD:main", "git config --global push.default matching", "git config remote.pushDefault upstream", "git config set remote.origin.mirror true", "git -C /tmp config remote.origin.mirror true", "git config --file .git/config remote.up.push refs/heads/main", "git config --unset remote.origin.push"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /later pushes/, command);
+  }
+  for (const command of ["git config user.name x", "git config --get remote.origin.url", "git config pull.rebase true", "git config --get remote.origin.push", "git config --get-all remote.origin.push", "git config get remote.origin.mirror", "git config -l"]) assert.equal(verdictOf(evaluate(command, "/w")), "allow", command);
+});
+
+test("git send-pack and git subtree push are judged as pushes", () => {
+  for (const command of ["git send-pack --force /tmp/r feature", "git send-pack /tmp/r feature", "git send-pack /tmp/r", "git -C /tmp send-pack --all /tmp/r"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /send-pack/, command);
+  }
+  for (const command of ["git subtree push --prefix=site origin main", "git subtree -P site push origin main", "git subtree push --prefix site origin main", "git subtree push --prefix=site origin +feat", "git subtree push --prefix=site origin feat:main"]) {
+    assert.equal(verdictOf(evaluate(command, "/w")), "ask", command);
+  }
+  assert.equal(verdictOf(evaluate("git subtree push --prefix=site origin feat", "/w")), "allow");
+  assert.equal(classify("git subtree -P site push origin feat", "/w").kind, "push");
+});
+
+test("a push whose remote, refspec or flag is not literal asks", () => {
+  for (const command of ["B=main; git push origin $B", 'git push origin "$BRANCH"', "git push origin ${B}", "git push origin `echo main`", 'git push origin "$(git branch --show-current)"', "F=--force; git push $F origin feat", "git push $R feat", "git subtree push --prefix=site origin $B"]) {
+    const result = evaluate(command, "/w");
+    assert.equal(verdictOf(result), "ask", command);
+    assert.match(result.reason, /not literal/, command);
+  }
+  assert.equal(verdictOf(evaluate("git push -u origin feat", "/w")), "allow");
+});
+
 test("a repository listed in gates.pushExempt pushes to main without asking, but still asks before rewriting history", () => {
   const kit = tempDir("tedy-kit-repo-");
   execFileSync("git", ["init", "-q", kit]);

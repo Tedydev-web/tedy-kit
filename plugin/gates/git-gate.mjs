@@ -74,6 +74,11 @@ const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `$
 const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\b|^(?=[\\s\\S]*--apply\\b)[\\s\\S]*?(?:${scriptVerbs(KIT_PUBLISH_APPLY_VERBS)})\\b|publish-batch\\.mjs["']?\\s[\\s\\S]*?--shows\\b`);
 export { CLAUDE_SETTINGS };
 const REWRITING_PUSH = /^(-f|--force|--force-with-lease(=.*)?|--force-if-includes|--mirror|--all|--prune|-d|--delete)$/;
+const BUNDLED_REWRITING_PUSH = /^-(?=[A-Za-z0-9]{2,}$)[^o]*[fd]/;
+const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
+const PUSH_CONFIG = /^(?:remote\..+\.(?:push|mirror)|push\.default|remote\.pushdefault)(?:=|$)/i;
+const NOT_LITERAL_PUSH_WORD = /[$`]/;
+const READ_CONFIG = /^(?:--get(?:-all|-regexp)?|-l|--list|get|list)$/;
 export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
 const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the user's permission rules never ask. Run the publish as a plain Bash command of its own, so the permission rule asks the user before it goes out.";
 const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
@@ -167,6 +172,29 @@ export function strippedWords(segment, keep = new Set()) {
 
 const strippedTokens = (segment, keep) => strippedWords(segment, keep).tokens;
 
+function gitOptions(args, cwd) {
+  let dir = cwd;
+  let configEnv = false;
+  let gitDirSet = false;
+  const config = [];
+  let index = 0;
+  while (index < args.length && args[index].startsWith("-")) {
+    const option = args[index];
+    const separate = GIT_VALUE_OPTIONS.has(option);
+    const value = separate ? args[index + 1] : undefined;
+    const gitDir = option === "--git-dir" ? value : option.match(/^--git-dir=([\s\S]*)$/)?.[1];
+    if (option === "-C") dir = resolve(dir, value ?? ".");
+    if (gitDir !== undefined) {
+      dir = resolve(dir, gitDir);
+      gitDirSet = true;
+    }
+    if (option === "-c") config.push(value ?? "");
+    if (/^--config-env/.test(option)) configEnv = true;
+    index += separate ? 2 : 1;
+  }
+  return { dir, config, configEnv, gitDirSet, index };
+}
+
 export function unreadable(segment, piped = false) {
   const tokens = strippedTokens(segment);
   const [word = "", ...args] = tokens;
@@ -185,12 +213,8 @@ export function unreadable(segment, piped = false) {
   if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return true;
   if (INTERPRETER.test(program)) return args.some((arg) => /^(-[a-zA-Z]*[ce][a-zA-Z]*|--eval|--print)$/.test(arg)) && /\bgh\b|github/i.test(segment);
   if (program === "git") {
-    let index = 0;
-    for (; index < args.length && args[index].startsWith("-"); index += 1) {
-      if (/^--config-env/.test(args[index])) return true;
-      if (args[index] === "-c" && /^(alias|core)\./i.test(args[index + 1] ?? "")) return true;
-      if (args[index] === "-c" || args[index] === "-C") index += 1;
-    }
+    const { config, configEnv, index } = gitOptions(args, "/");
+    if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return true;
     if (args[index] === "config" && args.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg))) return true;
   }
   return false;
@@ -301,20 +325,15 @@ export function classify(segment, cwd) {
   const args = withoutRedirects(rest, quoted.slice(1));
   if (program === "cd") return { kind: "cd", dir: resolve(cwd, (args[0] ?? "~").replace(/^~(?=\/|$)/, homedir())) };
   if (program === "git") {
-    let dir = cwd;
-    let index = 0;
-    while (index < args.length && args[index].startsWith("-")) {
-      if (args[index] === "-C") {
-        dir = resolve(dir, args[index + 1] ?? ".");
-        index += 2;
-      } else if (args[index] === "-c") {
-        index += 2;
-      } else {
-        index += 1;
-      }
-    }
+    const { dir, config, gitDirSet, index } = gitOptions(args, cwd);
     const subcommand = args[index];
-    if (subcommand === "push") return { kind: "push", dir, args: args.slice(index + 1) };
+    const after = args.slice(index + 1);
+    const pushConfig = config.find((entry) => PUSH_CONFIG.test(entry));
+    const risk = pushConfig ? { risk: `\`-c ${pushConfig}\` sets where this push goes` } : gitDirSet ? { risk: "`--git-dir` names a repository whose work tree the gate does not resolve" } : {};
+    if (subcommand === "push") return { kind: "push", dir, args: after, ...risk };
+    if (subcommand === "subtree" && after.includes("push")) return { kind: "push", dir, args: after.slice(after.indexOf("push") + 1), ...risk };
+    if (subcommand === "send-pack") return { kind: "push", dir, args: after, risk: "`git send-pack` pushes refs the gate cannot resolve" };
+    if (subcommand === "config" && after.some((arg) => PUSH_CONFIG.test(arg)) && !after.some((arg) => READ_CONFIG.test(arg))) return { kind: "push-config", dir };
     if (subcommand === "add") return { kind: "add", dir, args: args.slice(index + 1) };
     if (subcommand === "commit") {
       const all = args.slice(index + 1).some((token) => token === "--all" || /^-[^-]*a/.test(token));
@@ -374,7 +393,9 @@ export function passStorePush(dir) {
 }
 
 export function pushRisk(args, dir, exempt = []) {
-  const rewriting = args.find((arg) => REWRITING_PUSH.test(arg));
+  const variable = args.find((arg) => NOT_LITERAL_PUSH_WORD.test(arg));
+  if (variable) return `\`${variable}\` is not literal, so the gate cannot tell where this push goes`;
+  const rewriting = args.find((arg) => REWRITING_PUSH.test(arg) || BUNDLED_REWRITING_PUSH.test(arg));
   if (rewriting) return `\`${rewriting}\` can rewrite or delete remote branches`;
   const exemptRoots = new Set(exempt.map((path) => resolve(path)));
   const guarded = (target) => PROTECTED_BRANCHES.has(target) && !exemptRoots.has(tryGit(dir, ["rev-parse", "--show-toplevel"]));
@@ -537,7 +558,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     if (action.kind === "push") {
       const leak = pushedSettingsLeak(action.args, action.dir);
       if (leak) return { allow: false, reason: leak };
-      const risk = pushRisk(action.args, action.dir, gates.pushExempt);
+      const risk = action.risk ?? pushRisk(action.args, action.dir, gates.pushExempt);
       if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
       const store = passStorePush(action.dir);
       if (store) askFor(store);
@@ -581,6 +602,10 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
         const refusal = workPackageCheck(tokens, action.dir, "body edit");
         if (refusal) return refusal;
       }
+    }
+    if (action.kind === "push-config") {
+      askFor(`tedy gate: \`${segment.slice(0, 120)}\` changes where later pushes go, which belongs to the user. Allow it only if the user asked for this change.`);
+      continue;
     }
     if (action.kind !== "github-write") {
       if (mentionsGhMerge(segment) || (commandTokens(segment)[0] !== "gh" && API_MERGE.test(shellWords(segment)) && /https?:\/\/|graphql/i.test(segment))) askFor(MERGE_REASON);
