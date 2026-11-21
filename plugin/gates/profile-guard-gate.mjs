@@ -166,6 +166,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       const args = script === -1 ? [] : tokens.slice(script + 1);
       if (args.length && !args.includes("--check") && !args.includes("--help")) return RELEASE_REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
+      if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
+      if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && /^deploy(?:\.|$)/.test(tokens[at + 3] ?? ""))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
       if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, commandTokens(text), places));

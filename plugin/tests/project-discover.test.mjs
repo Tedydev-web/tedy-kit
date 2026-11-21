@@ -34,9 +34,10 @@ test("verifyScripts keeps the scripts that check code", () => {
 });
 
 test("guessIntegration prefers the base most merged PRs used, then dev, develop, staging", () => {
-  assert.deepEqual(guessIntegration(["main", "dev"], ["dev", "dev", "main", "dev"]), { branch: "dev", evidence: "base of 3/4 merged PRs" });
-  assert.deepEqual(guessIntegration(["master", "develop"], []), { branch: "develop", evidence: "origin/develop exists; no merged PRs read" });
-  assert.deepEqual(guessIntegration(["main"], []), { branch: null, evidence: "no dev, develop or staging branch and no merged PRs read" });
+  assert.deepEqual(guessIntegration(["main", "dev"], ["dev", "dev", "main", "dev"]), { branch: "dev", evidence: "base of 3/4 merged PRs", weak: false });
+  assert.deepEqual(guessIntegration(["main", "dev"], ["dev", "main", "dev", "main"]), { branch: "dev", evidence: "base of 2/4 merged PRs", weak: true });
+  assert.deepEqual(guessIntegration(["master", "develop"], []), { branch: "develop", evidence: "origin/develop exists; no merged PRs read", weak: true });
+  assert.deepEqual(guessIntegration(["main"], []), { branch: null, evidence: "no dev, develop or staging branch and no merged PRs read", weak: true });
 });
 
 test("discover lists repositories, instruction files, PRD markdown and links without network", () => {

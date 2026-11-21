@@ -54,10 +54,10 @@ export function guessIntegration(branches, mergedBases) {
     const counts = new Map();
     for (const base of mergedBases) counts.set(base, (counts.get(base) ?? 0) + 1);
     const [branch, count] = [...counts].sort((a, b) => b[1] - a[1])[0];
-    return { branch, evidence: `base of ${count}/${mergedBases.length} merged PRs` };
+    return { branch, evidence: `base of ${count}/${mergedBases.length} merged PRs`, weak: count * 2 <= mergedBases.length };
   }
   const branch = INTEGRATION_CANDIDATES.find((candidate) => branches.includes(candidate));
-  return branch ? { branch, evidence: `origin/${branch} exists; no merged PRs read` } : { branch: null, evidence: "no dev, develop or staging branch and no merged PRs read" };
+  return branch ? { branch, evidence: `origin/${branch} exists; no merged PRs read`, weak: true } : { branch: null, evidence: "no dev, develop or staging branch and no merged PRs read", weak: true };
 }
 
 function git(dir, ...args) {

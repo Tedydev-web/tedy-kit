@@ -11,6 +11,7 @@ import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./ov
 import { STATE_DIR, stateDir } from "./state-dir.mjs";
 import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES, profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
+import { setConfig, showConfig } from "./profile-settings.mjs";
 import { infraPathChecks, INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF, readInfra, validateInfra } from "./deploy-inventory.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
@@ -285,7 +286,7 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   return 0;
 }
 
-const USAGE = "usage: profile.mjs <path <relative-path>|doctor|init [noComments] [draftPrOnly]|publish-approval [ask]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
+const USAGE = "usage: profile.mjs <show|set <setting> <value>|path <relative-path>|doctor|init [noComments] [draftPrOnly]|publish-approval [ask]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
 
 export function rebaseReport(result) {
   if (result.status === "current") return `${result.rel}: no kit commit since its base; nothing to rebase`;
@@ -314,6 +315,20 @@ function overlay(command, arg, rest, dir) {
 function main([command, arg, ...rest]) {
   const dir = profileDir();
   if (command === "doctor") return doctor(dir);
+  if (command === "show" && arg === undefined) {
+    process.stdout.write(`${showConfig(dir)}\n`);
+    return 0;
+  }
+  if (command === "set" && arg && rest.length === 1) {
+    try {
+      const { key, before, after } = setConfig(dir, arg, rest[0]);
+      process.stdout.write(`${key}: ${JSON.stringify(before)} -> ${JSON.stringify(after)} in ${join(dir, "config.json")}\n`);
+      return 0;
+    } catch (error) {
+      process.stderr.write(`${error.message}\n`);
+      return 1;
+    }
+  }
   if (command === "publish-approval" && arg === "answer" && !rest.length) {
     process.stderr.write(`publish-approval answer is gone: a publish is approved once, at the command prompt (ADR 0022); nothing was written. Run profile.mjs publish-approval ask to restore the kit publish ask rules.\n`);
     return 2;

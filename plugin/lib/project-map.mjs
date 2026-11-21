@@ -11,6 +11,7 @@ import { formatChecks, initSchema, loadMaps, migrateMap, PROJECTS_DIR } from "./
 import { redact } from "./api-request.mjs";
 import { deployDoctor, infraJsonSchema, INFRA_SCHEMA_FILE } from "./deploy-inventory.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
+import { setMapValue } from "./profile-settings.mjs";
 
 export { loadMaps, parseMap, PROJECTS_DIR } from "./project-map-files.mjs";
 
@@ -277,8 +278,23 @@ function explain(key) {
   return 0;
 }
 
-async function main([command, argument]) {
+async function main([command, argument, ...rest]) {
   if (command === "explain") return explain(argument);
+  if (command === "set") {
+    const file = join(PROJECTS_DIR, `${argument}.json`);
+    if (!argument || rest.length !== 2 || !existsSync(file)) {
+      console.error(`usage: project-map.mjs set <map name> <dotted.key> <value>; the map is ${join(PROJECTS_DIR, "<map name>.json")}, a JSON map (migrate a legacy .md first); value null deletes the key`);
+      return 2;
+    }
+    try {
+      const { key, before, after } = setMapValue(file, rest[0], rest[1]);
+      console.log(`${key}: ${JSON.stringify(before)} -> ${JSON.stringify(after)} in ${file}`);
+      return 0;
+    } catch (error) {
+      console.error(error.message);
+      return 1;
+    }
+  }
   if (command === "schema") {
     if (argument !== undefined && argument !== "infra") {
       console.error("usage: project-map.mjs schema [infra]");
@@ -325,7 +341,7 @@ async function main([command, argument]) {
     console.log(`required: ${gaps.required.join(", ") || "none"}\noptional: ${gaps.optional.join(", ") || "none"}`);
     return gaps.required.length ? 1 : 0;
   }
-  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key] | migrate <name> | init-schema | schema [infra]");
+  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key] | set <map name> <dotted.key> <value> | migrate <name> | init-schema | schema [infra]");
   return 2;
 }
 
