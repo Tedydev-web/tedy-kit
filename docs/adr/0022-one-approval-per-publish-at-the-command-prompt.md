@@ -26,7 +26,7 @@ Status: accepted 2026-11-12 (user decisions); supersedes [ADR 0016](0016-publish
 - **The prompt shows the target.** Every `github-write.mjs` `post`, `edit`, `reply` and `pr-body` that writes must name `--repo <owner/repo>`, and refuses without it; a `--dry-run` does not need it.
 - **Small fixes.** `github-write.mjs post` prints each posted comment's line (the drafted line when the API reply has none); `job.mjs start` outside every mapped folder names the mapped roots.
 - **Standard v5.** `verbatim-preview` now asks for the verbatim quote in the reply before the publish command, and `answer-mode-target` is retired with answer mode.
-- **Amended 2026-11-16 (user decision): a merge is one approval too.** `/tedy:review-pr`'s merge step no longer asks an `AskUserQuestion` before `gh pr merge`; the reply shows the PR, base, method and status preview lines, the merge runs as a command of its own, one PR per command, and git-gate's ask is the one approval. The status moves after it go out as one `publish-batch.mjs` run, and nothing is reported as merged or moved before its command ran. A tonpass review on 2026-11-16 asked three times for two merges and reported them done before the command ran.
+- **Amended 2026-11-16 (user decision): a merge is one approval too.** `/tedy:review-pr`'s merge step no longer asks an `AskUserQuestion` before `gh pr merge`; the reply shows the PR, base, method and status preview lines, the merge runs as a command of its own, one PR per command, and git-gate's ask is the one approval. The status moves after it go out as one `publish-batch.mjs` run, and nothing is reported as merged or moved before its command ran. A client project review on 2026-11-16 asked three times for two merges and reported them done before the command ran.
 
 ## Prior art
 
@@ -53,12 +53,12 @@ position: approval-to-absent-user deviates: the page still ranks answer mode as 
 Status: accepted 2026-11-17 (user decision: the plan `plans/261117-1330-kit-publish-one-approval/plan.md`, in the user's workspace, not in this repository).
 
 ### Context
-- Review session `20544d2b` on tonpass PR #985, 2026-11-17 06:10 to 06:22 UTC (its transcript `20544d2b-f463-429a-9e02-0c6660eacc27.jsonl` under the tonpass project of `~/.claude/projects/`, on the user's machine):
+- Review session `20544d2b` on a client project PR #985, 2026-11-17 06:10 to 06:22 UTC (its transcript `20544d2b-f463-429a-9e02-0c6660eacc27.jsonl` under that project's folder in `~/.claude/projects/`, on the user's machine):
   - the show held 16 PRD quote lines one blockquote level deeper than the draft (`> >`); the publish-quote gate's `normalise` stripped one `>` per line and refused "comment 5", whose words the chat did show;
   - the refusal named only the label, and two more shows were refused the same way;
   - when the post reached `github-write.mjs`, it refused comment 9 because its PRD quote was not word for word, a check `github-write.mjs post --dry-run` already runs before it writes;
   - each refusal ended the turn and waited for a new "đăng đi": three approvals more than the one this ADR promises.
-- The same day, git-gate refused `gh pr edit 19 --repo playgroundvina/tonpass-gift-shop --base dev` with "merging, closing or editing a PR or issue belongs to the user", and the user retargeted the PR by hand. A merge, which cannot be undone, only asks (`MERGE_REASON`), and `gh pr close` passes, so the reason was wrong on both counts and the reversible retarget had no approval path.
+- The same day, git-gate refused `gh pr edit 19 --repo <org>/<repo> --base dev` with "merging, closing or editing a PR or issue belongs to the user", and the user retargeted the PR by hand. A merge, which cannot be undone, only asks (`MERGE_REASON`), and `gh pr close` passes, so the reason was wrong on both counts and the reversible retarget had no approval path.
 
 ### Decision
 1. **The gate strips every blockquote level.** `normalise` in `plugin/gates/publish-quote-gate.mjs` removes all leading `>` markers of a line (`/^\s*(?:>\s?)+/`), on the draft body and on the chat alike. A changed word is still missing.

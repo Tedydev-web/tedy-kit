@@ -29,10 +29,10 @@ Rejected: deriving the PRD id from the first capture of `prd.heading` (a user-wr
 
 ## Consequences
 
-- A project that relied on the hard-coded split loses `story-layers-unjoined` until its map sets `tracker.split`. The tonpass values were drafted for the user to add to that map before this release goes live.
+- A project that relied on the hard-coded split loses `story-layers-unjoined` until its map sets `tracker.split`. The client project's values were drafted for the user to add to that map before this release goes live.
 - The release after this one drops the `<profile>/release-tag` fallback; each machine moves its tag once.
 - A machine whose `XDG_CONFIG_HOME` or `XDG_STATE_HOME` is set and points away from `~/.config` or `~/.local/state` stops seeing an existing `~/.config/tedy` or `~/.local/state/tedy`. The session-start line then names the new profile dir, but gate approvals, locks and the write ledger in the old state dir are not read. No fallback to the old paths is built; such a machine sets `TEDY_PROFILE_DIR` and `TEDY_STATE_DIR` or moves the folders.
-- A map shared between machines writes `paths` as `~/...`; the tonpass change was drafted for the user to make in the profile. The shipped schema's `paths` description changed, so doctor warns that each machine's `project-map.schema.json` copy differs until `project-map.mjs init-schema` runs there.
+- A map shared between machines writes `paths` as `~/...`; the client project's change was drafted for the user to make in the profile. The shipped schema's `paths` description changed, so doctor warns that each machine's `project-map.schema.json` copy differs until `project-map.mjs init-schema` runs there.
 - Users who installed the kit without a profile see the notice in every session until they run `/tedy:setup`.
 - With only `prd.files` and no tab for the epic, a `PRD EPIC` header's id is still checked by a plain text search of the spec files, so a loose token passes there; the `SPEC <path>:<line>:` block is the strict form for markdown specs.
 

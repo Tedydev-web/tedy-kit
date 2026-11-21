@@ -27,7 +27,7 @@ Rejected:
 
 ## Consequences
 
-- The tonpass map needs no change: it has `prd.tabs`, and the defaults equal the old values.
+- The client project's map needs no change: it has `prd.tabs`, and the defaults equal the old values.
 - A user profile that overrides `style/pr-comment.md` keeps the old one-form wording until `profile.mjs rebase` runs after the release.
 - As first shipped, only one direction was refused, and a tab-less Doc was not served by the rest of the kit (`prd-section.mjs`, Doc comments, doctor). The amendment below closes both.
 - Live, a Google Doc export without a `tab` parameter has not been checked on a Doc that has several tabs; the tests use a fake export. The export URL is undocumented: Google's Drive `files.export` has no per-tab export, and the `tab` parameter is described as undocumented by a Google Workspace developer post (Prior art). What the URL returns without `tab` for a Doc with several tabs is neither documented nor observed.
