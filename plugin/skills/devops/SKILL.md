@@ -28,7 +28,7 @@ Feature or bug work in app code → `/tedy:dev`. Drafting and posting comments o
 2. **Mode.** From the argument; when it fits two modes, one `AskUserQuestion` with the recommended mode first.
 3. **Work.** Follow the mode below. Reads use R0 raw or `infra-run.mjs read`; nothing in assess, design, review or incident triage writes.
 4. **Report.** Write `<paths[0]>/plans/reports/devops-<mode>-<yymmdd-hhmm>-<slug>.md`: the stack and the files that decided it, what was read with its source and date, the findings or plan, and deviations from the request. Drafts for the user (an ADR, a standards note, a command to run by hand, a post-incident review) go under `<paths[0]>/plans/drafts/`, where `/tedy:pending` lists them.
-5. **Next step.** One `AskUserQuestion`, header `next.header`: the recommended follow-up, one alternative, or `next.stop` with a summary of at least 80 characters.
+5. **Next step.** As `decision-points.md` says for the approval mode: the recommended follow-up.
 
 ## Modes
 

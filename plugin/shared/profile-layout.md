@@ -32,6 +32,7 @@ Runtime state (gate log, draft snapshots, last check times) lives in `TEDY_STATE
 | `gates.ghWrites` | boolean | `false` | Block direct `gh` writes (close, edit, comment, API POST) so everything published to GitHub goes through `github-write.mjs` after the user approves the draft |
 | `gates.publishApproval` | `"ask"` or `"answer"` | none | Obsolete (ADR 0022): a publish is approved once, at the `permissions.ask` prompt. Either value loads and is read as ask; `profile.mjs doctor` prints one obsolete line for `"answer"`, and `profile.mjs publish-approval ask` drops the key, restores the kit's 22 ask rules in `~/.claude/settings.json` and removes the retired deny rule on the approval tickets |
 | `gates.pushExempt` | string[] | `[]` | Repositories whose pushes to an integration branch need no prompt; `~/` expands to the home directory |
+| `gates.approvals` | `"strict"`, `"standard"` or `"light"` | `"standard"` | How often skills stop for the user; `decision-points.md` (Approval modes) says what each changes. `light` also lets a batch that only sets tracker status or assignee run with no prompt. An unreadable config counts as `strict` (ADR 0035) |
 | `language.chat` | string | `"en"` | Language of replies and question labels, and of the comment rules in a directory no project map covers |
 
 The defaults apply when no profile exists. `profile.mjs init [noComments] [draftPrOnly]` writes a `config.json` with `ghWrites` and `publishQuote` on, plus each team convention named on the command line.

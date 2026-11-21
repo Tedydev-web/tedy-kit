@@ -18,19 +18,31 @@ How every `/tedy:*` skill hands a decision to the user. The user's rules say whe
 - A write, a merge or a status move is reported as done only from its command's output, after it ran; text before the command says what it will do, never that it is done.
 - Plan mode has its own approval flow; no menus there.
 
+## Approval modes
+
+`gates.approvals` in the profile config sets how often a skill stops for the user (ADR 0035). It is `standard` when unset, and SessionStart names it when it is anything else. A config the kit cannot read counts as `strict`.
+
+- `standard`:
+  - Ask only for what the user must decide: a source conflict, a scope cut, an approach that is costly to undo, another role's work. Put every open decision of the turn in one `AskUserQuestion` call.
+  - Never ask before a command whose own permission prompt approves it (a publish batch, a push to an integration branch, a merge, `release.mjs`). The reply shows what the command does, and the prompt is the one approval.
+  - Decide small, local, reversible choices yourself and say in the reply what you chose and why.
+  - A finished unit of work ends with its summary and one recommended next step, written as a statement rather than a question, not a menu.
+- `strict`: everything above, and also the next-step menu below, and one question before a push, a PR, a merge or a release.
+- `light`: everything in `standard`, but questions are asked only for a source conflict or a scope cut. A batch whose every item only sets a tracker item's status or assignee runs as `publish-batch.mjs <batch.json> --moves "<the summary line>"` with no prompt; `--summary` prints that form when it applies. Every other publish still has its prompt.
+
 ## Labels
 
 Headers and option labels in the skills are keys such as `next.header` or `merge.yes`. `node <plugin>/scripts/labels.mjs` prints each key with its label in the user's chat language (`language.chat` in the profile config); put the label in the question verbatim, never the key.
 
-## The next-step menu
+## The next step
 
-Every role skill ends a completed unit of work (a draft written, a review posted, a reconcile table produced) with one question, header `next.header`:
+In `standard` and `light`, a completed unit of work (a draft written, a review posted, a reconcile table produced) ends with its summary and one line naming the recommended next step and its consequence, written as a statement rather than a question; the user types the next request. In `strict` it ends with one question, header `next.header`:
 
 1. The recommended next step, with its consequence (for example "Review PR #712, the next one waiting on the user").
 2. One real alternative drawn from the current state.
 3. `next.stop`: end the turn with a summary of at least 80 characters that names what was done and what is pending.
 
-Skip the menu only when the user's request already named the next step.
+Skip the menu or the line when the user's request already named the next step.
 
 ## When the question times out
 
