@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Build or update the project map that /tedy skills read (repositories, PRD tabs, Figma nodes, tracker, languages) through guided questions. Use when a /tedy skill reports no map or a missing field, or when the user wants to change one. Not for installing, building or configuring the project's own code.
+description: Build or update the project map that /tedy skills read (repositories, PRD tabs, Figma nodes, tracker, languages) from what the workspace shows plus a few questions, or change a kit setting (approval mode, a gate, the chat language). Use when a /tedy skill reports no map or a missing field, or when the user wants to change a map value or a setting. Not for installing, building or configuring the project's own code.
 argument-hint: "[update]"
 ---
 
@@ -21,5 +21,5 @@ Cross-checking sources against each other → `/tedy:reconcile`. Drafting commen
 ## Procedure
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/shared/setup-flow.md` and `${CLAUDE_PLUGIN_ROOT}/shared/decision-points.md`, and `${CLAUDE_PLUGIN_ROOT}/shared/project-map-schema.md` for the fields.
-2. First the profile check of the flow (`node ${CLAUDE_PLUGIN_ROOT}/scripts/profile.mjs doctor`; a missing profile is created after one question). Then argument `update` → the update branch of the flow; no argument → the bare run, starting with `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-map.mjs doctor`.
-3. Done when `doctor` prints `READY`, or `READY with gaps` for gaps the user chose to leave, for this directory and the map change is committed in the profile when it is a git repository. Finish with the `next.header` menu: run the role the user came for, or stop.
+2. First the profile check of the flow (`node ${CLAUDE_PLUGIN_ROOT}/scripts/profile.mjs doctor`; a missing profile is created after one question). Then a kit setting → `profile.mjs show`, then `profile.mjs set <setting> <value>`; argument `update` → the update branch of the flow; no argument → the bare run, starting with `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-map.mjs doctor`.
+3. Done when `doctor` prints `READY`, or `READY with gaps` for gaps the user chose to leave, or gaps asked at first need, for this directory and the map change is committed in the profile when it is a git repository. Finish with the next step as `decision-points.md` says for the approval mode: run the role the user came for.

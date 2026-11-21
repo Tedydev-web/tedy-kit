@@ -197,7 +197,7 @@ export function degradedRoles(map) {
   const tracker = map.tracker;
   if (!tracker || typeof tracker !== "object" || !tracker.type) return [];
   const gaps = [];
-  if (!Object.keys(flowOf(tracker)).length) gaps.push({ role: "status moves", ready: false, detail: `no tracker.flow, so op-status and merged-sweep skip every work item and no status moves with a PR; ${SETUP}` });
+  if (!Object.keys(flowOf(tracker)).length) gaps.push({ role: "status moves", ready: false, detail: `no tracker.flow, so op-status and merged-sweep skip every work item until the first status move for a type asks its flow; or ${SETUP} now` });
   else if (!tracker.not_started?.length) gaps.push({ role: "status moves", ready: "gaps", detail: `no tracker.not_started, so a work item still in its tracker's first status never moves when work starts; ${SETUP}` });
   if (!map.team || !Object.keys(map.team).length) gaps.push({ role: "pm", ready: "gaps", detail: "no team, so every new task's assignee is asked or taken from git history; add it with /tedy:setup update (People and language)" });
   return gaps;

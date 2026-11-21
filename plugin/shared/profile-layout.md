@@ -1,5 +1,15 @@
 # Profile layout
 
+You configure three things; the kit fills or defaults the rest:
+
+| What | Where | How to change it |
+|---|---|---|
+| Settings: approval mode, gates, chat language | `config.json` | `profile.mjs show`, then `profile.mjs set <setting> <value>` |
+| Your always-on rules | `rules.md` | edit it; it loads in every session |
+| One map per project | `projects/<name>.json` | `/tedy:setup`, or `project-map.mjs set <map> <dotted.key> <value>` |
+
+Overrides of kit files, `infra.json` and the public-scan denylist are advanced (`plugin/shared/setup-advanced.md`).
+
 The engine (this plugin) holds no personal or project data. Everything that belongs to one user lives in their profile directory: `TEDY_PROFILE_DIR` when set (put it in the `env` block of `~/.claude/settings.json` so hooks and Bash both see it), otherwise `$XDG_CONFIG_HOME/tedy` when `XDG_CONFIG_HOME` is an absolute path, otherwise `~/.config/tedy`. `node <plugin>/scripts/profile.mjs init` creates a starting profile and never overwrites a file; `profile.mjs doctor` reports what the engine will read. While the profile directory is missing, every session starts with one line telling you to run `/tedy:setup`, because every personal gate is off until then.
 
 ```
@@ -17,7 +27,7 @@ The engine (this plugin) holds no personal or project data. Everything that belo
   docs/                  your own guides, such as a user guide naming your projects and sessions
 ```
 
-A file at `<profile>/style/<name>.md` overrides `plugin/shared/style/<name>.md`. Skills read style samples through `node <plugin>/scripts/profile.mjs path style/<name>.md`, which prints the profile copy when it exists and the engine copy otherwise. `overrides.json` maps each such path to its base, `{ "blob": <git blob of the kit file>, "commit": <kit commit, when the plugin is a git checkout> }`; `profile.mjs pin <path>` records it after you have compared the two, `profile.mjs doctor` lists each override whose kit file changed since, and `profile.mjs rebase <path>` merges the kit's commits into it one at a time (`plugin/shared/setup-flow.md`, Overrides). A base is never inferred, and an additive override, a "Personal rules" section rather than a full copy, is preferred.
+A file at `<profile>/style/<name>.md` overrides `plugin/shared/style/<name>.md`. Skills read style samples through `node <plugin>/scripts/profile.mjs path style/<name>.md`, which prints the profile copy when it exists and the engine copy otherwise. `overrides.json` maps each such path to its base, `{ "blob": <git blob of the kit file>, "commit": <kit commit, when the plugin is a git checkout> }`; `profile.mjs pin <path>` records it after you have compared the two, `profile.mjs doctor` lists each override whose kit file changed since, and `profile.mjs rebase <path>` merges the kit's commits into it one at a time (`plugin/shared/setup-advanced.md`, Overrides). A base is never inferred, and an additive override, a "Personal rules" section rather than a full copy, is preferred.
 
 Runtime state (gate log, draft snapshots, last check times) lives in `TEDY_STATE_DIR`, else `$XDG_STATE_HOME/tedy` when `XDG_STATE_HOME` is an absolute path, else `~/.local/state/tedy`, never in the profile, so a profile kept in git does not churn. So does `<state>/release-tag`, the tag a linked-worktree plugin install must sit on, which `profile.mjs doctor` checks: it belongs to one machine's install, and a profile synced between machines would carry one install's tag to the others. Doctor still reads a `<profile>/release-tag` when the state dir has none, with a warning to move it, for one more release.
 

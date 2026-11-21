@@ -39,11 +39,14 @@ Release steps:
 
 ## Set up your profile
 
-Run `/tedy:setup` in a project; until you do, each session starts by saying there is no tedy profile. On the first run it creates your profile: it asks where (default `~/.config/tedy`, or `$XDG_CONFIG_HOME/tedy` when that is set, or another folder it then sets as `TEDY_PROFILE_DIR` in `~/.claude/settings.json`), asks whether your team keeps code free of comments or opens pull requests only as drafts, writes a `config.json` with `ghWrites` and `publishQuote` on plus the gate for each rule you keep, a starter `rules.md` and an empty `projects/` folder without overwriting anything, and asks before adding `@<profile>/rules.md` to `~/.claude/CLAUDE.md`, and backs that file up first. It then builds the project map. To create the profile by hand instead, run `node <plugin>/scripts/profile.mjs init`.
+Run `/tedy:setup` in a project. The first run creates your profile (default `~/.config/tedy`) after asking where it goes and which team conventions apply. It asks before adding `@<profile>/rules.md` to `~/.claude/CLAUDE.md`. It then builds the project map from what the workspace shows (repositories, integration branches, Doc and Figma links) and asks one round of questions for the rest. Fields a role needs later, such as the tracker status flow, are asked the first time that role needs them.
 
-To change a kit file such as `plugin/shared/style/pr-comment.md`, put a file at the same path in your profile, preferably one that only adds a "Personal rules" section rather than a full copy. Run `profile.mjs pin <path>` once you have compared it with the kit's, so `profile.mjs doctor` can tell you when the kit file changes and `profile.mjs rebase <path>` can merge those changes in; without a pin, nothing is merged, because a guessed base once dropped a user's whole style (ADR 0026).
+You configure three things:
+- **Settings** in `config.json`: `profile.mjs show`, then `profile.mjs set approvals light`.
+- **Your rules** in `rules.md`.
+- **One map per project:** `/tedy:setup update`, or `project-map.mjs set <map> <dotted.key> <value>`.
 
-`profile.mjs doctor` shows what the plugin will read. The layout and every config key are in [`plugin/shared/profile-layout.md`](plugin/shared/profile-layout.md).
+`profile.mjs doctor` shows what the plugin will read. The layout and every setting are in [`plugin/shared/profile-layout.md`](plugin/shared/profile-layout.md). Overrides of kit files (style samples) and their pin and rebase are in [`plugin/shared/setup-advanced.md`](plugin/shared/setup-advanced.md).
 
 ## Gates
 
