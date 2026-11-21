@@ -119,7 +119,7 @@ test("retargeting a PR's base asks, naming the PR and the base, and a body flag 
     ["gh pr edit 12 -B dev", "PR #12", "dev"],
     ["gh pr edit 12 --base=release/1.2 --body x", "PR #12", "release/1.2"],
     ["gh pr edit 12 --body-file b.md -B staging", "PR #12", "staging"],
-    ["gh pr edit 19 --repo playgroundvina/tonpass-gift-shop --base dev", "PR playgroundvina/tonpass-gift-shop#19", "dev"],
+    ["gh pr edit 19 --repo acme/web-shop --base dev", "PR acme/web-shop#19", "dev"],
     ["gh pr edit --base dev", "the current branch's PR", "dev"],
   ]) {
     const result = evaluate(command, "/w");
