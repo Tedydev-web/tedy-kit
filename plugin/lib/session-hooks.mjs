@@ -136,6 +136,16 @@ export function configWarning(dir = profileDir()) {
   }
 }
 
+export function approvalNotice(dir = profileDir()) {
+  let mode = "strict";
+  try {
+    mode = loadConfig(dir).gates.approvals;
+  } catch {
+    mode = "strict";
+  }
+  return mode === "standard" ? "" : `tedy approval mode: ${mode} (gates.approvals); the approval rules in the profile's rules.md and decision-points.md say what it changes.`;
+}
+
 export function waitingNotice(map, cap = BLOCK_CAP) {
   let text;
   try {
@@ -170,7 +180,7 @@ function runPendingHandoffs() {
     const cwd = input.cwd ?? process.cwd();
     const resolved = resolveMap(cwd);
     const agenda = agendaNotice(cwd);
-    const notice = [configWarning(), agenda, resolved && waitingNotice(resolved.map, BLOCK_CAP - agenda.length)].filter(Boolean).join("\n\n");
+    const notice = [configWarning(), approvalNotice(), agenda, resolved && waitingNotice(resolved.map, BLOCK_CAP - agenda.length)].filter(Boolean).join("\n\n");
     if (notice) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: notice } }));
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "skip-on-error", error: error.message });

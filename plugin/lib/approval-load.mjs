@@ -1,0 +1,75 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { stateDir } from "./state-dir.mjs";
+import { gateSwitches } from "./hook-io.mjs";
+import { exitAfterOutput } from "./cli-exit.mjs";
+
+const parse = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+const isTypedPrompt = (entry) => entry.type === "user" && !entry.isMeta && typeof entry.message?.content === "string" && !/^<(command|local-command)/.test(entry.message.content);
+
+function transcripts(projects, since) {
+  if (!existsSync(projects)) return [];
+  const cutoff = Date.parse(since);
+  return readdirSync(projects).flatMap((folder) => {
+    const dir = join(projects, folder);
+    if (!statSync(dir).isDirectory()) return [];
+    return readdirSync(dir).filter((name) => name.endsWith(".jsonl")).map((name) => join(dir, name)).filter((file) => statSync(file).mtimeMs >= cutoff);
+  });
+}
+
+export function approvalLoad({ state = stateDir(), projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects"), since } = {}) {
+  const days = {};
+  const byHook = {};
+  const day = (at) => (days[at.slice(0, 10)] ??= { hookAsks: 0, questions: 0, asked: 0, prompts: 0 });
+  const log = join(state, "gate-log.jsonl");
+  for (const text of existsSync(log) ? readFileSync(log, "utf8").split("\n") : []) {
+    const entry = parse(text);
+    if (entry?.decision !== "ask" || typeof entry.at !== "string" || entry.at < since) continue;
+    day(entry.at).hookAsks += 1;
+    byHook[entry.hook] = (byHook[entry.hook] ?? 0) + 1;
+  }
+  const seen = new Set();
+  for (const file of transcripts(projects, since)) {
+    for (const text of readFileSync(file, "utf8").split("\n")) {
+      const entry = parse(text);
+      if (typeof entry?.timestamp !== "string" || entry.timestamp < since) continue;
+      if (isTypedPrompt(entry)) day(entry.timestamp).prompts += 1;
+      for (const part of Array.isArray(entry.message?.content) ? entry.message.content : []) {
+        if (part.type !== "tool_use" || part.name !== "AskUserQuestion" || seen.has(part.id)) continue;
+        seen.add(part.id);
+        day(entry.timestamp).questions += 1;
+        day(entry.timestamp).asked += part.input?.questions?.length ?? 0;
+      }
+    }
+  }
+  return { since, days: Object.fromEntries(Object.entries(days).sort()), byHook };
+}
+
+export function formatLoad({ since, days, byHook }) {
+  const rows = Object.entries(days).map(([date, row]) => `| ${date} | ${row.hookAsks} | ${row.questions} | ${row.asked} | ${row.prompts} |`);
+  const hooks = Object.entries(byHook).sort((a, b) => b[1] - a[1]).map(([hook, count]) => `${hook} ${count}`).join(", ");
+  return [`Approval load since ${since} (hook asks from the gate log; AskUserQuestion calls and questions, and typed prompts, from Claude Code transcripts)`, "", "| day | hook asks | AskUserQuestion calls | questions | typed prompts |", "|---|---|---|---|---|", ...rows, "", `hook asks by gate: ${hooks || "none"}`].join("\n");
+}
+
+export function run() {
+  const args = process.argv.slice(2);
+  const span = args.length === 0 ? 7 : args.length === 2 && args[0] === "--days" ? Number(args[1]) : NaN;
+  if (!Number.isInteger(span) || span < 1) {
+    console.error("usage: approval-load.mjs [--days N]");
+    return exitAfterOutput(2);
+  }
+  const since = new Date(Date.now() - span * 86_400_000).toISOString().slice(0, 10);
+  process.stdout.write(`approval mode: ${gateSwitches().approvals}\n${formatLoad(approvalLoad({ since }))}\n`);
+  exitAfterOutput(0);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

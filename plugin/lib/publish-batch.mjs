@@ -7,6 +7,7 @@ import { parseDraft } from "./draft-lint.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { gateSwitches } from "./hook-io.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
 const BOOLEAN_FLAGS = new Set(["apply", "delete", "dry-run", "summary"]);
@@ -128,14 +129,28 @@ const language = () => {
 export const batchSummary = (items, dir, lang = language()) =>
   fill(labels(lang)["batch.summary"], { count: items.length, items: items.map((item, index) => `${index + 1}) ${clean(itemSummary(item, dir))}`).join("; ") });
 
-export function shownSummary(words) {
-  const at = words.indexOf("--shows");
+export function shownSummary(words, flag = "--shows") {
+  const at = words.indexOf(flag);
   if (at !== -1) return words[at + 1] ?? "";
-  const glued = words.find((word) => word.startsWith("--shows="));
-  return glued === undefined ? null : glued.slice("--shows=".length);
+  const glued = words.find((word) => word.startsWith(`${flag}=`));
+  return glued === undefined ? null : glued.slice(flag.length + 1);
 }
 
+const MOVE_FIELDS = new Set(["status", "assignee"]);
+
+function isMove(item) {
+  const [script, verb, ...rest] = item;
+  if (verb !== "set" || !trackerWriters().some((adapter) => adapter.cli === script)) return false;
+  const { positional, flags } = parseArgs(rest);
+  const fields = Object.keys(flags).filter((key) => !["apply", "lock"].includes(key));
+  return positional.length === 1 && flags.apply === true && fields.length > 0 && fields.every((key) => MOVE_FIELDS.has(key));
+}
+
+export const movesOnly = (items) => items.length > 0 && items.every(isMove);
+
 export const SHOWS_REFUSAL = "--shows is not this batch's summary; run publish-batch.mjs <batch.json> --summary and pass the line it prints, unchanged, as --shows";
+export const MOVES_REFUSAL = '--moves runs without a prompt only when gates.approvals is "light" and every item sets only the status or assignee of one tracker item; pass the --summary line as --shows instead';
+export const movesAllowed = (items, approvals) => approvals === "light" && movesOnly(items);
 
 export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = process.stdout } = {}) {
   if (shows !== summary) {
@@ -160,8 +175,9 @@ export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = pr
 export function run() {
   const argv = process.argv.slice(2);
   const { positional, flags } = parseArgs(argv);
-  if (positional.length !== 1 || (!flags.summary && typeof flags.shows !== "string" && shownSummary(argv) === null)) {
-    console.error('usage: publish-batch.mjs <batch.json> --summary | publish-batch.mjs <batch.json> --shows "<the line --summary printed>"\n  batch.json = { "items": [["github-write.mjs", "reply", "<pr>", "<comment id>", "--body-file", "<file>", "--repo", "<owner/repo>"], …] }');
+  const moves = shownSummary(argv, "--moves");
+  if (positional.length !== 1 || (!flags.summary && moves === null && shownSummary(argv) === null)) {
+    console.error('usage: publish-batch.mjs <batch.json> --summary | publish-batch.mjs <batch.json> --shows|--moves "<the line --summary printed>"\n  batch.json = { "items": [["github-write.mjs", "reply", "<pr>", "<comment id>", "--body-file", "<file>", "--repo", "<owner/repo>"], …] }');
     process.exit(2);
   }
   const file = resolve(positional[0]);
@@ -173,11 +189,16 @@ export function run() {
     process.exit(2);
   }
   const summary = batchSummary(items, process.cwd());
+  const light = movesAllowed(items, gateSwitches().approvals);
   if (flags.summary) {
-    process.stdout.write(`${summary}\n\nnode ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(positional[0])} --shows "${summary}"\n`);
+    process.stdout.write(`${summary}\n\nnode ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(positional[0])} ${light ? "--moves" : "--shows"} "${summary}"\n`);
     process.exit(0);
   }
-  exitAfterOutput(runBatch(items, { shows: shownSummary(argv), summary }));
+  if (moves !== null && !light) {
+    console.error(`publish-batch: ${MOVES_REFUSAL}\nrefused by publish-batch: nothing was written`);
+    process.exit(2);
+  }
+  exitAfterOutput(runBatch(items, { shows: moves ?? shownSummary(argv), summary }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

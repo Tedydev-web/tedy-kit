@@ -49,13 +49,13 @@ test("an absolute XDG_CONFIG_HOME and XDG_STATE_HOME are honored after the TEDY_
 test("a missing config gives the defaults, with every personal gate off", () => {
   const config = loadConfig(profileWith({}));
   assert.deepEqual(config, DEFAULT_CONFIG);
-  assert.deepEqual(config.gates, { noComments: false, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: [] });
+  assert.deepEqual(config.gates, { noComments: false, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: [], approvals: "standard" });
   assert.equal(config.language.chat, "en");
 });
 
 test("a partial config keeps the defaults it does not set and expands ~ in pushExempt", () => {
   const dir = profileWith({ "config.json": JSON.stringify({ gates: { noComments: true, pushExempt: ["~/work/kit", "/abs/profile"] }, language: { chat: "vi" } }) });
-  assert.deepEqual(loadConfig(dir), { gates: { noComments: true, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: [join(homedir(), "work/kit"), "/abs/profile"] }, language: { chat: "vi" } });
+  assert.deepEqual(loadConfig(dir), { gates: { noComments: true, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: [join(homedir(), "work/kit"), "/abs/profile"], approvals: "standard" }, language: { chat: "vi" } });
 });
 
 test("a config that still holds gates.roleGate loads, the key is ignored whatever its value, and init no longer writes it", () => {

@@ -5,7 +5,7 @@ import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
-import { batchSummary, itemCommand, parseArgs, readBatch, shownSummary, SHOWS_REFUSAL } from "../lib/publish-batch.mjs";
+import { batchSummary, itemCommand, MOVES_REFUSAL, movesAllowed, parseArgs, readBatch, shownSummary, SHOWS_REFUSAL } from "../lib/publish-batch.mjs";
 import { readInfra } from "../lib/deploy-inventory.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
@@ -726,7 +726,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
 
 function batchVerdict(words, dir, options) {
   const { positional, flags } = parseArgs(words);
-  const shows = shownSummary(words);
+  const moves = shownSummary(words, "--moves");
+  const shows = moves ?? shownSummary(words);
   const [file] = positional;
   if (shows === null && flags.summary === true) return { allow: true };
   let items;
@@ -741,7 +742,9 @@ function batchVerdict(words, dir, options) {
     if (!verdict.allow && !verdict.ask) return { allow: false, reason: `tedy gate: refused by publish-batch: item ${index + 1}: ${verdict.reason}` };
   }
   const summary = batchSummary(items, dir);
+  if (moves !== null && !movesAllowed(items, options.gates?.approvals)) return { allow: false, reason: `tedy gate: refused by publish-batch: ${MOVES_REFUSAL}; nothing was written.` };
   if (shows !== summary) return { allow: false, reason: `tedy gate: refused by publish-batch: ${SHOWS_REFUSAL}; nothing was written.` };
+  if (moves !== null) return { allow: true };
   return { allow: false, ask: true, reason: summary };
 }
 

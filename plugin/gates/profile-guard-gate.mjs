@@ -28,6 +28,11 @@ export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(ho
 export const REASON =
   "tedy gate: this changes the profile config or rules, or moves the release worktree the live plugin runs from. Allow it only if the user asked for this exact change in this turn.";
 
+export const RELEASE_REASON =
+  "tedy gate: this releases the kit: tags, pushes main and the tag, and moves the release worktree the live plugin runs from. This prompt is the user's one approval for the release; allow it only if the user asked to release this tag.";
+
+const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
+
 export const SETTINGS_REASON =
   "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the ask rules every kit publish prompts through. Allow it only if the user asked for this exact change in this turn; a kit ask rule removed here stops that prompt.";
 
@@ -157,6 +162,9 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (changesDir) continue;
       const tokens = tokenize(text);
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
+      const script = tokens.findIndex((token) => RELEASE_SCRIPT.test(resolve(dir, expandHome(token))));
+      const args = script === -1 ? [] : tokens.slice(script + 1);
+      if (args.length && !args.includes("--check") && !args.includes("--help")) return RELEASE_REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);

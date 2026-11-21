@@ -33,7 +33,7 @@ test("the gate log is readable by its owner only, also when it already existed w
 test("gate switches come from the profile config, and a broken config turns every personal gate on", async () => {
   const { ALL_GATES_ON, STATE_DIR, gateSwitches } = await import("../lib/hook-io.mjs");
   process.env.TEDY_PROFILE_DIR = profileWith({ gates: { ghWrites: true } });
-  assert.deepEqual(gateSwitches(), { noComments: false, draftPrOnly: false, ghWrites: true, publishQuote: false, pushExempt: [] });
+  assert.deepEqual(gateSwitches(), { noComments: false, draftPrOnly: false, ghWrites: true, publishQuote: false, pushExempt: [], approvals: "standard" });
   process.env.TEDY_PROFILE_DIR = profileWith({ gates: { publishQuote: true } });
   assert.equal(gateSwitches().publishQuote, true);
   assert.equal(ALL_GATES_ON.publishQuote, true);

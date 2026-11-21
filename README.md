@@ -33,11 +33,9 @@ Write the tag to `<state>/release-tag` (`TEDY_STATE_DIR`, default `~/.local/stat
 
 Release steps:
 1. Change on a branch in the development clone, and test with `claude --plugin-dir <clone>/plugin`.
-2. Merge to `main`, and tag `vX.Y.Z` with `plugin.json` `version` equal to the tag.
-3. Smoke the tag in a temporary worktree, then push the branch and the tag.
-4. Write the tag to `<state>/release-tag`; it belongs to this machine's install, so it is neither committed nor synced with the profile.
-5. `git -C ~/Documents/workspace/tedy-kit-release checkout --detach <tag>`; the profile guard asks first.
-6. Run `/reload-plugins` in each open session.
+2. Merge to `main` with `plugin.json` `version` set to the new version, and check with `node plugin/scripts/release.mjs --check vX.Y.Z`.
+3. `node plugin/scripts/release.mjs vX.Y.Z`, the one approval of a release (the profile guard asks for it). It tags `main`, smokes the tag in a temporary worktree (`npm test`, `claude plugin validate plugin`), pushes `main` and the tag, writes the tag to `<state>/release-tag`, which belongs to this machine's install and is neither committed nor synced with the profile, and checks out the tag in `~/Documents/workspace/tedy-kit-release`. It stops at the first failure and names what it already did.
+4. Run `/reload-plugins` in each open session.
 
 ## Set up your profile
 
