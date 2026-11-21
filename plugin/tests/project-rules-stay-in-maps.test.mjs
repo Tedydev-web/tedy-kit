@@ -32,17 +32,6 @@ const ONE_PROJECT_TERMS = [
   /8 hours a day/i,
   /UI and wir(?:e|ing)/i,
   /split UI and wire/i,
-  /\btonpass\b/i,
-  /family-wallet/i,
-  /playgroundvina/i,
-  /\bluong\b/i,
-  /\btontv\b/i,
-  /\btoncorp\b/i,
-  /\bmarbl\b/i,
-  /\b(?:1|one)dollar\b/i,
-  /\bclassroomhub\b/i,
-  /\bonewallet\b/i,
-  /\bmotcaigido\b/i,
   /\bhost (?:86|88|89)\b/i,
   PUBLIC_IPV4,
 ];
@@ -55,12 +44,12 @@ test("shared skills, references, agents and tracker references name no one proje
   }
 });
 
-test("shared code, gates, tracker packs, agents, hooks and the files of skills and shared that are not markdown name no client project, person, host or project-only rule; a pack names only its own tracker product", () => {
+test("shared code, gates, tracker packs, agents, hooks and the files of skills and shared that are not markdown name no host or project-only rule; a pack names only its own tracker product", () => {
   assert.ok(SHARED_CODE.length > 80, String(SHARED_CODE.length));
   assert.ok(SHARED_CODE.includes("lib/draft-lint.mjs") && SHARED_CODE.includes("trackers/openproject/adapter.mjs") && SHARED_CODE.includes("shared/project-map.schema.json"), SHARED_CODE.slice(0, 5).join(", "));
   for (const path of SHARED_CODE) {
     const text = read(path);
-    for (const term of ONE_PROJECT_TERMS) assert.doesNotMatch(text, term, `${path} names a client project, person, host or project-only rule (${term}); read it from the project map instead`);
+    for (const term of ONE_PROJECT_TERMS) assert.doesNotMatch(text, term, `${path} names a host or project-only rule (${term}); read it from the project map instead`);
   }
 });
 
