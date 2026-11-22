@@ -21,3 +21,4 @@ plugin/evals/**/results/
 .env*
 docs/prior-art/private/
 plugin/skills/*/evals/**/results/
+!.github/
