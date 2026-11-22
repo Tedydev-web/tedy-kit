@@ -1,0 +1,178 @@
+import { execFileSync } from "node:child_process";
+import { appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { draftFiles, repoDirs, stub } from "./pending.mjs";
+import { loadMaps } from "./project-map-files.mjs";
+import { resolveMap } from "./project-map.mjs";
+import { STATE_DIR } from "./state-dir.mjs";
+
+const WEEK_MS = 7 * 86400000;
+const KILL_OPEN = 3;
+const LISTED = 15;
+const DIGEST = "kit digest ";
+const KILL = "kit-digest kill";
+const TYPE = /^(\w+)(\([^)]*\))?!?:/;
+
+export function commitTypes(subjects) {
+  const types = {};
+  for (const subject of subjects) {
+    const type = subject.match(TYPE)?.[1] ?? "other";
+    types[type] = (types[type] ?? 0) + 1;
+  }
+  return { types, changes: subjects.filter((subject) => ["feat", "fix"].includes(subject.match(TYPE)?.[1])) };
+}
+
+export function prOutcomes(prs, since) {
+  const inside = (at) => Boolean(at) && Date.parse(at) >= since;
+  return {
+    opened: prs.filter((pr) => inside(pr.createdAt)).length,
+    merged: prs.filter((pr) => inside(pr.mergedAt)).length,
+    closedUnmerged: prs.filter((pr) => pr.state === "CLOSED" && inside(pr.closedAt)).length,
+    open: prs.filter((pr) => pr.state === "OPEN").length,
+  };
+}
+
+export function spendBy(entries, since, owner) {
+  const seen = new Set();
+  const totals = {};
+  for (const entry of entries) {
+    if (seen.has(entry.id) || Date.parse(entry.at) < since) continue;
+    seen.add(entry.id);
+    const name = owner(entry.cwd) ?? "unmapped";
+    const row = (totals[name] ??= { calls: 0, input: 0, cacheRead: 0, output: 0 });
+    row.calls += 1;
+    row.input += (entry.usage.input_tokens ?? 0) + (entry.usage.cache_creation_input_tokens ?? 0);
+    row.cacheRead += entry.usage.cache_read_input_tokens ?? 0;
+    row.output += entry.usage.output_tokens ?? 0;
+  }
+  return totals;
+}
+
+const listing = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? listing(join(dir, entry.name)) : entry.name.endsWith(".jsonl") ? [join(dir, entry.name)] : []));
+
+async function transcriptEntries(since, root = join(homedir(), ".claude", "projects")) {
+  const entries = [];
+  for (const file of existsSync(root) ? listing(root) : []) {
+    if (statSync(file).mtimeMs < since) continue;
+    for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
+      if (!line.includes('"usage"')) continue;
+      let entry;
+      try { entry = JSON.parse(line); } catch { continue; }
+      if (entry.type === "assistant" && entry.message?.id && entry.message.usage) entries.push({ id: entry.message.id, at: entry.timestamp, cwd: entry.cwd ?? "", usage: entry.message.usage });
+    }
+  }
+  return entries;
+}
+
+const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).split("\n").filter(Boolean);
+
+function pullRequests(dir, since) {
+  try {
+    const out = execFileSync("gh", ["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "state,createdAt,mergedAt,closedAt"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 });
+    return { items: JSON.parse(out) };
+  } catch (error) {
+    const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
+    return /not a git repository|no git remotes|none of the git remotes/i.test(reason) ? { items: [] } : { items: [], error: reason.trim() };
+  }
+}
+
+const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+const yymmdd = (ms) => day(ms).slice(2).replaceAll("-", "");
+const firstLine = (file) => readFileSync(file, "utf8").split("\n")[0];
+
+export async function check(argv = process.argv.slice(2), deps = {}) {
+  const at = argv.indexOf("--repo");
+  const repo = at === -1 ? null : argv[at + 1];
+  if (!repo) {
+    console.error("usage: kit-digest.mjs --repo <tedy-kit checkout>");
+    return 2;
+  }
+  const d = {
+    now: () => Date.now(),
+    commits: (since) => git(repo, ["log", "main", `--since=${new Date(since).toISOString()}`, "--format=%s"]),
+    tags: (since) => git(repo, ["tag", "--sort=-creatordate", "--format=%(refname:short) %(creatordate:unix)"]).map((line) => line.split(" ")).filter(([, unix]) => Number(unix) * 1000 >= since).map(([tag]) => tag),
+    prs: pullRequests,
+    entries: transcriptEntries,
+    researchLog: () => {
+      const file = join(STATE_DIR, "research-repeat.jsonl");
+      return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").at(-1) : null;
+    },
+    ...deps,
+  };
+  const resolved = resolveMap(repo);
+  if (!resolved) throw new Error(`no project map covers ${repo}, so the digest has nowhere to go; run /tedy:setup`);
+  const kit = resolved.map;
+  const now = d.now();
+  const since = now - WEEK_MS;
+  const open = draftFiles([kit.paths[0]]).map(firstLine);
+  if (open.filter((line) => line.startsWith(DIGEST)).length >= KILL_OPEN) {
+    if (!open.some((line) => line.startsWith(KILL))) console.log(stub(kit, `${KILL}: ${KILL_OPEN} digests wait unread; remove tedy-kit-digest.timer per ADR 0039, or archive them to keep it`));
+    return 0;
+  }
+  const commits = commitTypes(d.commits(since));
+  const tags = d.tags(since);
+  const clients = loadMaps().map((entry) => entry.map).filter((map) => map?.name && Array.isArray(map.paths) && map.name !== kit.name);
+  const outcomes = clients.map((map) => {
+    const dirs = repoDirs(map);
+    const results = dirs.map((dir) => d.prs(dir, since));
+    const failed = results.find((result) => result.error);
+    return failed ? { name: map.name, error: failed.error } : { name: map.name, ...prOutcomes(results.flatMap((result) => result.items), since), waiting: draftFiles(dirs).length };
+  });
+  const rows = outcomes.map((o) => (o.error ? `| ${o.name} | gh failed: ${o.error} |` : `| ${o.name} | ${o.opened} | ${o.merged} | ${o.closedUnmerged} | ${o.open} | ${o.waiting} |`));
+  const merged = outcomes.reduce((sum, o) => sum + (o.merged ?? 0), 0);
+  const owners = new Map();
+  const owner = (cwd) => {
+    if (!owners.has(cwd)) owners.set(cwd, cwd ? resolveMap(cwd)?.map.name ?? null : null);
+    return owners.get(cwd);
+  };
+  const spend = spendBy(await d.entries(since), since, owner);
+  const output = Object.values(spend).reduce((sum, row) => sum + row.output, 0);
+  const share = (name) => (output ? Math.round((100 * (spend[name]?.output ?? 0)) / output) : 0);
+  const shares = `kit ${share(kit.name)}%, unmapped ${share("unmapped")}%`;
+  const counts = Object.entries(commits.types).map(([type, count]) => `${type} ${count}`).join(", ");
+  const total = Object.values(commits.types).reduce((sum, count) => sum + count, 0);
+  const report = [
+    `# Kit digest ${day(now)}, 7 days from ${day(since)}`,
+    "",
+    "## Kit",
+    "",
+    `${total} commits on main: ${counts || "none"}. Releases: ${tags.join(", ") || "none"}.`,
+    ...commits.changes.slice(0, LISTED).map((subject) => `- ${subject}`),
+    ...(commits.changes.length > LISTED ? [`- and ${commits.changes.length - LISTED} more`] : []),
+    "",
+    "## Client outcomes (PRs by @me)",
+    "",
+    "| project | opened | merged | closed unmerged | open now | waiting drafts |",
+    "|---|---|---|---|---|---|",
+    ...rows,
+    "",
+    "## Spend (tokens, one count per message id)",
+    "",
+    "| where | calls | input and cache write | cache read | output |",
+    "|---|---|---|---|---|",
+    ...Object.entries(spend).sort(([, a], [, b]) => b.output - a.output).map(([name, row]) => `| ${name} | ${row.calls} | ${row.input} | ${row.cacheRead} | ${row.output} |`),
+    "",
+    `Output tokens: ${shares}. Unmapped is a session whose cwd no map covers, such as the workspace root.`,
+    "",
+    "## Research prompts that skipped the agenda (last research-repeat line)",
+    "",
+    d.researchLog() ?? "no log yet",
+    "",
+  ].join("\n");
+  const file = join(kit.paths[0], "plans", "reports", `digest-${yymmdd(now)}.md`);
+  mkdirSync(join(kit.paths[0], "plans", "reports"), { recursive: true });
+  writeFileSync(file, report);
+  const draft = stub(kit, `${DIGEST}${yymmdd(now)}: ${total} kit commits, ${merged} client PRs merged, output tokens ${shares.replace(",", "")}`);
+  appendFileSync(draft, `\n${file}\n`);
+  console.log(file);
+  return 0;
+}
+
+export async function run() {
+  process.exitCode = await check();
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();
