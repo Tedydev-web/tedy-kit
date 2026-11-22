@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stateDir } from "./state-dir.mjs";
 import { releaseDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
 
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -18,14 +19,41 @@ function tagCommit(repo, tag) {
   }
 }
 
+const PLUGIN_JSON = "plugin/.claude-plugin/plugin.json";
+const pluginVersion = (repo) => JSON.parse(readFileSync(join(repo, PLUGIN_JSON), "utf8")).version;
+
+function above(a, b) {
+  const [x, y] = [versionOf(a), versionOf(b)];
+  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+
+export function bumpVersion(repo, tag) {
+  const version = tag.slice(1);
+  const pluginFile = join(repo, PLUGIN_JSON);
+  writeFileSync(pluginFile, readFileSync(pluginFile, "utf8").replace(/"version":\s*"[^"]+"/, `"version": "${version}"`));
+  const readme = join(repo, "README.md");
+  writeFileSync(readme, readFileSync(readme, "utf8").replace(/#v\d+\.\d+\.\d+/g, `#${tag}`));
+  git(repo, "add", PLUGIN_JSON, "README.md");
+  git(repo, "commit", "-q", "-m", `build: release ${version}`);
+}
+
+export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateDir(), fetch = true } = {}) {
+  if (fetch) git(live, "fetch", "--quiet", "--tags", "origin");
+  if (!tagCommit(live, tag) && !tagCommit(repo, tag)) throw new Error(`no tag ${tag} in ${live}`);
+  git(live, "checkout", "--quiet", "--detach", tag);
+  mkdirSync(state, { recursive: true });
+  writeFileSync(join(state, "release-tag"), `${tag}\n`);
+}
+
 export function releaseProblems(repo, tag, release = releaseDir()) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) return [`${tag ?? "no tag"} is not a vX.Y.Z tag`];
   const problems = [];
   const branch = git(repo, "branch", "--show-current");
   if (branch !== "main") problems.push(`the clone is on ${branch || "a detached HEAD"}, not main`);
   if (git(repo, "status", "--porcelain")) problems.push("the working tree is not clean");
-  const version = JSON.parse(readFileSync(join(repo, "plugin/.claude-plugin/plugin.json"), "utf8")).version;
-  if (`v${version}` !== tag) problems.push(`plugin.json says ${version}, not ${tag.slice(1)}`);
+  const version = pluginVersion(repo);
+  if (above(`v${version}`, tag)) problems.push(`${tag} is not above plugin.json's ${version}`);
   const tagged = tagCommit(repo, tag);
   if (tagged && tagged !== git(repo, "rev-parse", "HEAD")) problems.push(`${tag} already points at another commit`);
   if (resolve(release) === resolve(repo)) problems.push("this is the release worktree; release from the development clone");
@@ -49,9 +77,20 @@ function quiet(command, args, cwd) {
 
 export function release(tag, { repo = REPO, live = releaseDir(), state = stateDir() } = {}) {
   const smoke = mkdtempSync(join(tmpdir(), "tedy-release-smoke-"));
+  const notesFile = `${smoke}-notes.txt`;
   const done = [];
   try {
-    if (!tagCommit(repo, tag)) step(`tag ${tag}`, () => git(repo, "tag", "-a", tag, "-m", tag));
+    if (pluginVersion(repo) !== tag.slice(1)) {
+      step(`bump to ${tag.slice(1)}`, () => bumpVersion(repo, tag));
+      done.push("bumped and committed");
+    }
+    if (!tagCommit(repo, tag)) {
+      const notes = releaseNotes(repo, tag);
+      const warning = semverWarning(notes.previous, tag, notes.level);
+      if (warning) process.stdout.write(`${warning}\n`);
+      writeFileSync(notesFile, notes.text);
+      step(`tag ${tag} with notes since ${notes.previous ?? "the first commit"}`, () => git(repo, "tag", "-a", tag, "-F", notesFile));
+    }
     done.push("tagged");
     step("smoke worktree", () => git(repo, "worktree", "add", "--detach", smoke, tag));
     step("smoke npm test", () => quiet("npm", ["test"], smoke));
@@ -75,6 +114,7 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
     return 1;
   } finally {
     if (existsSync(join(smoke, ".git"))) git(repo, "worktree", "remove", "--force", smoke);
+    rmSync(notesFile, { force: true });
   }
 }
 
@@ -82,13 +122,26 @@ export function run() {
   const args = process.argv.slice(2);
   const check = args.includes("--check");
   const tag = args.find((arg) => !arg.startsWith("--"));
+  if (args.includes("--rollback")) {
+    try {
+      rollback(tag ?? "");
+      process.stdout.write(`release: live root rolled back to ${tag}; run /reload-plugins in each open session\n`);
+      return exitAfterOutput(0);
+    } catch (error) {
+      process.stdout.write(`release: rollback failed: ${error.message}\n`);
+      return exitAfterOutput(1);
+    }
+  }
   const problems = releaseProblems(REPO, tag);
   if (problems.length) {
     process.stdout.write(`release: not ready for ${tag ?? "a tag"}:\n${problems.map((problem) => `- ${problem}`).join("\n")}\n`);
     return exitAfterOutput(2);
   }
   if (check) {
-    process.stdout.write(`release: ${tag} is ready: main is clean and plugin.json matches\n`);
+    const version = pluginVersion(REPO);
+    const notes = releaseNotes(REPO, tag);
+    const warning = semverWarning(notes.previous, tag, notes.level);
+    process.stdout.write(`release: ${tag} is ready: main is clean${version === tag.slice(1) ? " and plugin.json matches" : `; plugin.json and README will be bumped from ${version}`}\n${warning ? `${warning}\n` : ""}\n${notes.text}`);
     return exitAfterOutput(0);
   }
   const code = release(tag);

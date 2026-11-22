@@ -91,7 +91,7 @@ test("publish-batch --summary prints the --moves form only for a moves-only batc
   assert.match(refused, /refused by publish-batch: nothing was written/);
 });
 
-test("the release script refuses a tag that is not vX.Y.Z, a clone off main or dirty, a plugin.json version that differs, and the release worktree itself", () => {
+test("the release script refuses a tag that is not vX.Y.Z, a clone off main or dirty, a tag not above plugin.json's version, and the release worktree itself", () => {
   const repo = tempDir("tedy-release-repo-");
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   git("init", "-q", "-b", "main");
@@ -102,7 +102,8 @@ test("the release script refuses a tag that is not vX.Y.Z, a clone off main or d
   const elsewhere = tempDir("tedy-release-live-");
   assert.deepEqual(releaseProblems(repo, "v1.2.3", elsewhere), []);
   assert.deepEqual(releaseProblems(repo, "1.2.3", elsewhere), ["1.2.3 is not a vX.Y.Z tag"]);
-  assert.match(releaseProblems(repo, "v1.2.4", elsewhere).join(), /plugin\.json says 1\.2\.3, not 1\.2\.4/);
+  assert.deepEqual(releaseProblems(repo, "v1.2.4", elsewhere), []);
+  assert.match(releaseProblems(repo, "v1.2.2", elsewhere).join(), /v1\.2\.2 is not above plugin\.json's 1\.2\.3/);
   assert.match(releaseProblems(repo, "v1.2.3", repo).join(), /this is the release worktree/);
   writeFileSync(join(repo, "dirty.txt"), "x");
   assert.match(releaseProblems(repo, "v1.2.3", elsewhere).join(), /the working tree is not clean/);

@@ -33,6 +33,9 @@ export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(ho
 export const REASON =
   "tedy gate: this changes the profile config or rules, or moves the release worktree the live plugin runs from. Allow it only if the user asked for this exact change in this turn.";
 
+export const ROLLBACK_REASON =
+  "tedy gate: this moves the release worktree the live plugin runs from back to an earlier tag and records it as the release tag; nothing is tagged, committed or sent. Allow it only if the user asked for this rollback in this turn.";
+
 export const RELEASE_REASON =
   "tedy gate: this releases the kit: tags, pushes main and the tag, and moves the release worktree the live plugin runs from. This prompt is the user's one approval for the release; allow it only if the user asked to release this tag.";
 
@@ -216,6 +219,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
       const script = tokens.findIndex((token) => RELEASE_SCRIPT.test(resolve(dir, expandHome(token))));
       const args = script === -1 ? [] : tokens.slice(script + 1);
+      if (args.includes("--rollback")) return ROLLBACK_REASON;
       if (args.length && !args.includes("--check") && !args.includes("--help")) return RELEASE_REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
