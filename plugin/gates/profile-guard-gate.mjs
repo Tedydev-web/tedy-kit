@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -15,6 +15,10 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const GUARDED_FILES = ["config.json", "rules.md"];
 const HEAD_MOVES = new Set(["checkout", "switch", "reset", "pull", "merge", "rebase"]);
 const GIT_TREE_WRITES = new Set([...HEAD_MOVES, "restore", "rm", "mv", "clean", "stash", "apply", "revert", "cherry-pick"]);
+const GIT_KEEPS_TREE = new Set(["log", "show", "diff", "status", "blame", "ls-files", "grep", "rev-parse", "shortlog", "add", "commit", "fetch"]);
+const SED_IN_PLACE = /^(?:-[a-zA-Z]*i|--in-place)/;
+const DELETERS = new Set(["rm", "rmdir", "mv", "unlink", "shred", "trash", "trash-put"]);
+const FIND_WRITES = /^-(?:delete|exec|execdir|ok|okdir|fprint|fprintf|fls)$/;
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
 const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
 const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
@@ -113,22 +117,31 @@ const realFile = (path) => join(real(dirname(path)), basename(path));
 const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
 const stronger = (a, b) => (!a ? b : !b ? a : STRONGER.indexOf(a) <= STRONGER.indexOf(b) ? a : b);
 
-function gitBase(dir, command) {
-  if (basename(command[0] ?? "") !== "git") return dir;
+function gitShape(dir, command) {
+  if (basename(command[0] ?? "") !== "git") return { sub: null, base: dir };
   const at = command.indexOf("-C");
-  const sub = command.slice(1).find((token, index, rest) => !token.startsWith("-") && rest[index - 1] !== "-C");
-  return at >= 0 && command[at + 1] && GIT_TREE_WRITES.has(sub) ? resolve(dir, expandHome(command[at + 1])) : dir;
+  const sub = command.slice(1).find((token, index, rest) => !token.startsWith("-") && rest[index - 1] !== "-C") ?? null;
+  return { sub, base: at >= 0 && command[at + 1] ? resolve(dir, expandHome(command[at + 1])) : dir };
 }
 
 function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
-  const reader = READERS.has(basename(command[0] ?? ""));
-  const bases = [...new Set([dir, gitBase(dir, command)])];
+  const name = basename(command[0] ?? "");
+  const git = gitShape(dir, command);
+  const treeWrite = GIT_TREE_WRITES.has(git.sub) && !(git.sub === "stash" && ["list", "show"].includes(command[command.indexOf("stash") + 1]));
+  const reader = READERS.has(name) || (name === "find" && !command.some((token) => FIND_WRITES.test(token))) || (name === "sed" && !command.some((token) => SED_IN_PLACE.test(token))) || GIT_KEEPS_TREE.has(git.sub);
+  const destructive = DELETERS.has(name) || treeWrite || (name === "find" && !reader);
+  const projects = join(profile, "projects");
+  const holdsMaps = (path) => path === projects || projects.startsWith(`${path}/`);
+  const bases = [...new Set([dir, treeWrite ? git.base : dir])];
+  if (treeWrite && holdsMaps(real(git.base))) return UNDIFFABLE_TIER_REASON;
   let found = null;
   tokens.forEach((token, at) => {
     const paths = spellings(token).flatMap((form) => bases.map((base) => realFile(resolve(base, expandHome(form)))));
     const kill = paths.includes(killSwitch);
     const record = paths.some((path) => inside(records, path));
-    if (!kill && !record && !paths.some((path) => isTierFile(profile, path) || inProjects(profile, path))) return;
+    if (destructive && paths.some(holdsMaps)) found = stronger(found, UNDIFFABLE_TIER_REASON);
+    const named = (path) => existsSync(path) || (token.includes("/") && existsSync(dirname(path)));
+    if (!kill && !record && !paths.some((path) => isTierFile(profile, path) || (inProjects(profile, path) && named(path)))) return;
     if (reader && !OUTPUT_REDIRECT.test(token) && !OUTPUT_REDIRECT.test(tokens[at - 1] ?? "x")) return;
     found = stronger(found, kill ? KILL_SWITCH_REASON : record ? TIER_RECORD_REASON : UNDIFFABLE_TIER_REASON);
   });

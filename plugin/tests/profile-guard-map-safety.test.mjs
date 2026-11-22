@@ -59,6 +59,32 @@ test("Bash that deletes or restores a map's side folder or the projects folder a
   assert.equal(check("Bash", { command: `git -C ${profile} log --oneline -- projects` }), null);
 });
 
+test("a destructive command on a folder that holds the maps asks, while reads and the setup commit pass", () => {
+  const { profile, check } = places();
+  const projects = join(profile, "projects");
+  assert.equal(check("Bash", { command: `git -C ${profile} reset --hard` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: "git checkout -- ." }, profile), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `rm -rf ${profile}` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `mv ${projects} /tmp/elsewhere` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `find ${projects} -name '*.json'` }), null);
+  assert.equal(check("Bash", { command: `find ${projects} -name '*.json' -delete` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: "git log --oneline -- projects" }, profile), null);
+  assert.equal(check("Bash", { command: `git -C ${profile} add projects/shop.json` }), null);
+  assert.equal(check("Bash", { command: `git -C ${profile} commit -m "feat: update shop project map"` }), null);
+});
+
+test("reads and the profile commit from inside the projects folder pass, so the guard asks only for a command that names a real path there", () => {
+  const { profile, check } = places();
+  const projects = join(profile, "projects");
+  assert.equal(check("Bash", { command: `sed -n 1,20p ${join(projects, "shop", "review-calibration.md")}` }), null);
+  assert.equal(check("Bash", { command: "node -e 'console.log(1)'" }, projects), null);
+  assert.equal(check("Bash", { command: "git add shop/review-calibration.md" }, projects), null);
+  assert.equal(check("Bash", { command: `git -C ${profile} stash list` }), null);
+  assert.equal(check("Bash", { command: `git -C ${profile} stash` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `sed -i s/a/b/ ${join(projects, "shop", "review-calibration.md")}` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `cp /tmp/ledger.md ${join(projects, "shop", "review-calibration.md")}` }), UNDIFFABLE_TIER_REASON);
+});
+
 test("project-map.mjs set asks before it turns a repo writable or removes the tracker", () => {
   const { check } = places();
   const set = (...args) => check("Bash", { command: `node /k/plugin/scripts/project-map.mjs set shop ${args.join(" ")}` });
