@@ -33,9 +33,11 @@ Write the tag to `<state>/release-tag` (`TEDY_STATE_DIR`, default `~/.local/stat
 
 Release steps:
 1. Change on a branch in the development clone, and test with `claude --plugin-dir <clone>/plugin`.
-2. Merge to `main` with `plugin.json` `version` set to the new version, and check with `node plugin/scripts/release.mjs --check vX.Y.Z`.
-3. `node plugin/scripts/release.mjs vX.Y.Z`, the one approval of a release (the profile guard asks for it). It tags `main`, smokes the tag in a temporary worktree (`npm test`, `claude plugin validate plugin`), pushes `main` and the tag, writes the tag to `<state>/release-tag`, which belongs to this machine's install and is neither committed nor synced with the profile, and checks out the tag in `~/Documents/workspace/tedy-kit-release`. It stops at the first failure and names what it already did.
+2. Merge to `main`, and check with `node plugin/scripts/release.mjs --check vX.Y.Z`. It prints the release notes, grouped from the conventional commits since the previous tag into Breaking, Features, Fixes and Other, and warns when the tag bumps less than those commits need. The warning does not refuse the release.
+3. `node plugin/scripts/release.mjs vX.Y.Z`, the one approval of a release (the profile guard asks for it). When `plugin.json` holds an older version, it bumps `plugin.json` and the README pins and commits `build: release X.Y.Z`. It refuses a tag that is not above the current version. It then tags `main` with the notes as the annotated tag's message, smokes the tag in a temporary worktree (`npm test`, `claude plugin validate plugin`), pushes `main` and the tag, writes the tag to `<state>/release-tag`, which belongs to this machine's install and is neither committed nor synced with the profile, and checks out the tag in `~/Documents/workspace/tedy-kit-release`. It stops at the first failure and names what it already did.
 4. Run `/reload-plugins` in each open session.
+
+To go back after a bad release, run `node plugin/scripts/release.mjs --rollback vX.Y.Z` (the profile guard asks for it). It checks the release worktree out at that earlier tag and writes it to `<state>/release-tag`. It pushes nothing and deletes no tag. Fix forward on `main` and release a newer tag. `git tag -n99 vX.Y.Z` shows a release's notes. GitHub Actions runs `npm test` on every push to `main` and on every pull request (`.github/workflows/test.yml`).
 
 ## Set up your profile
 
