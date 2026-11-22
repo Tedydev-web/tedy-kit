@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { stub } from "./pending.mjs";
+import { archive, draftFiles, stub } from "./pending.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS } from "./publish-approval-settings.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
@@ -32,6 +32,15 @@ export function changelogEntries(text) {
   }).filter((entry) => /^\d+\.\d+\.\d+$/.test(entry.version));
 }
 
+export function agendaTriggers(text) {
+  const rows = text.split("\n").filter((line) => line.trim().startsWith("|")).slice(2).map(cells);
+  const ids = (trigger) => rows.filter((row) => row[7] === trigger).map((row) => row[0]);
+  return { release: ids("release"), model: ids("model") };
+}
+
+const due = (label, ids) => (ids.length ? `Agenda rows due on ${label}: ${ids.join(", ")}` : "");
+const joined = (...parts) => parts.filter(Boolean).join("\n\n");
+
 const termPattern = (term) => {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`${/^\w/.test(term) ? "\\b" : "(?<![\\w-])"}${escaped}${/\w$/.test(term) ? "\\b" : ""}`, /[A-Z]/.test(term) ? "" : "i");
@@ -46,7 +55,7 @@ export function aliasHash(settingsText) {
 
 const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 86400000;
 
-export function decide({ installed, compat, changelog, fetchError, last, aliases, today }) {
+export function decide({ installed, compat, changelog, fetchError, last, aliases, today, agenda = { release: [], model: [] } }) {
   const stubs = [];
   const next = { ...last };
   let failed = false;
@@ -61,12 +70,13 @@ export function decide({ installed, compat, changelog, fetchError, last, aliases
     const entries = changelogEntries(changelog).filter((entry) => newer(entry.version, compat.stamp) && !newer(entry.version, installed));
     const hits = compat.rows.map((row) => ({ row, lines: entries.flatMap((entry) => entry.lines.filter((line) => row.terms.some((term) => termPattern(term).test(line))).map((line) => `${entry.version}: ${line}`)) })).filter((hit) => hit.lines.length);
     const move = `compat: Claude Code ${compat.stamp}→${installed}`;
+    const releaseRows = due("a Claude Code release", agenda.release);
     stubs.push(hits.length
-      ? { title: `${move}, re-check rows: ${hits.map((hit) => hit.row.id).join(", ")}`, body: hits.map((hit) => `${hit.row.id} ${hit.row.assumption}:\n${hit.lines.slice(0, 3).map((line) => `- ${line}`).join("\n")}`).join("\n\n") }
-      : { title: `${move}, no matched rows; bump the stamp after a glance`, body: "" });
+      ? { title: `${move}, re-check rows: ${hits.map((hit) => hit.row.id).join(", ")}`, body: joined(...hits.map((hit) => `${hit.row.id} ${hit.row.assumption}:\n${hit.lines.slice(0, 3).map((line) => `- ${line}`).join("\n")}`), releaseRows) }
+      : { title: `${move}, no matched rows; bump the stamp after a glance`, body: releaseRows });
     next.version = installed;
   }
-  if (last.aliases !== undefined && last.aliases !== aliases) stubs.push({ title: "compat: the model aliases in settings env changed; rebaseline the dev eval and ablate model-gap rules", body: "" });
+  if (last.aliases !== undefined && last.aliases !== aliases) stubs.push({ title: "compat: the model aliases in settings env changed; rebaseline the dev eval and ablate model-gap rules", body: due("a model change", agenda.model) });
   next.aliases = aliases;
   return { stubs, last: next, failed };
 }
@@ -79,14 +89,38 @@ async function fetchChangelog() {
   return response.text();
 }
 
+function handled(repo, version, d) {
+  const file = join(repo, "docs/prior-art/private/compat.md");
+  const text = readFileSync(file, "utf8");
+  const { stamp } = compatRows(text);
+  const installed = d.installed();
+  if (!/^\d+\.\d+\.\d+$/.test(version ?? "") || !newer(version, stamp) || newer(version, installed)) {
+    console.error(`--handled needs an x.y.z above the stamp ${stamp} and not above the installed ${installed}`);
+    return 2;
+  }
+  const resolved = resolveMap(repo);
+  if (!resolved) throw new Error(`no project map covers ${repo}, so its stubs cannot be found; run /tedy:setup`);
+  writeFileSync(file, text.replace(/^version:\s*\d+\.\d+\.\d+\s*$/m, `version: ${version}`));
+  console.log(`compat.md stamp: ${stamp}→${version}`);
+  for (const draft of draftFiles([resolved.map.paths[0]])) {
+    const target = readFileSync(draft, "utf8").match(/^compat: Claude Code \d+\.\d+\.\d+→(\d+\.\d+\.\d+)/)?.[1];
+    if (target && !newer(target, version)) console.log(archive(draft, resolved.map));
+  }
+  return 0;
+}
+
 export async function check(argv = process.argv.slice(2), deps = {}) {
   const at = argv.indexOf("--repo");
   const repo = at === -1 ? null : argv[at + 1];
   if (!repo) {
-    console.error("usage: compat-check.mjs --repo <tedy-kit checkout>");
+    console.error("usage: compat-check.mjs --repo <tedy-kit checkout> [--handled <x.y.z>]");
     return 2;
   }
   const d = { installed: installedVersion, fetchChangelog, settingsText: () => (existsSync(CLAUDE_SETTINGS) ? readFileSync(CLAUDE_SETTINGS, "utf8") : "{}"), stateFile: join(STATE_DIR, "compat-last-notified.json"), today: () => new Date().toISOString().slice(0, 10), ...deps };
+  const handledAt = argv.indexOf("--handled");
+  if (handledAt !== -1) return handled(repo, argv[handledAt + 1], d);
+  const agendaFile = join(repo, "docs/prior-art/private/agenda.md");
+  const agenda = agendaTriggers(existsSync(agendaFile) ? readFileSync(agendaFile, "utf8") : "");
   const last = existsSync(d.stateFile) ? JSON.parse(readFileSync(d.stateFile, "utf8")) : {};
   let compat = null;
   let installed = null;
@@ -99,7 +133,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   } catch (error) {
     fetchError = error.message.split("\n")[0];
   }
-  const result = decide({ installed, compat, changelog, fetchError, last, aliases: aliasHash(d.settingsText()), today: d.today() });
+  const result = decide({ installed, compat, changelog, fetchError, last, aliases: aliasHash(d.settingsText()), today: d.today(), agenda });
   const resolved = resolveMap(repo);
   if (result.stubs.length && !resolved) throw new Error(`no project map covers ${repo}, so the stub has nowhere to go; run /tedy:setup`);
   for (const item of result.stubs) {

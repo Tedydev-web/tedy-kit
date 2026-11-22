@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { aliasHash, changelogEntries, compatRows, decide, check } from "../lib/compat-check.mjs";
+import { agendaTriggers, aliasHash, changelogEntries, compatRows, decide, check } from "../lib/compat-check.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const COMPAT = `# Platform compatibility rows
@@ -114,4 +114,73 @@ test("run writes the stub into the repo's plans/drafts through its project map a
   assert.equal(readdirSync(join(repo, "plans/drafts")).length, 2);
   assert.ok(existsSync(state));
   assert.equal(await check([], deps), 2);
+});
+
+const AGENDA = `# Research agenda
+
+| id | question | asked | surface | status | tier | answer | next | keywords |
+|---|---|---|---|---|---|---|---|---|
+| Q03 | q | 261027 | s | open | - | - | release | a, b |
+| Q06 | q | 261018 | s | answered | note | [x](x) | 261202 | a, b |
+| Q07 | q | 261020 | s | answered | note | [x](x) | release | a, b |
+| Q40 | q | 261119 | s | answered | note | [x](x) | model | a, b |
+`;
+
+test("agendaTriggers lists the rows whose next is release or model", () => {
+  assert.deepEqual(agendaTriggers(AGENDA), { release: ["Q03", "Q07"], model: ["Q40"] });
+  assert.deepEqual(agendaTriggers(""), { release: [], model: [] });
+});
+
+test("a version move names the release rows and an alias change names the model rows", () => {
+  const agenda = { release: ["Q03", "Q07"], model: ["Q40"] };
+  const moved = decide({ ...base, agenda, installed: "2.1.326", last: { aliases: "a1" } });
+  assert.match(moved.stubs[0].body, /\n\nAgenda rows due on a Claude Code release: Q03, Q07$/);
+  const bare = compatRows(COMPAT.replace("hook, SessionStart, PreToolUse", "x-none").replace("--allowedTools, setting-sources, plugin-dir", "y-none").replace("/reload-plugins, plugin cache", "z-none"));
+  assert.equal(decide({ ...base, compat: bare, agenda, installed: "2.1.326", last: { aliases: "a1" } }).stubs[0].body, "Agenda rows due on a Claude Code release: Q03, Q07");
+  const changed = decide({ ...base, agenda, aliases: "b2", installed: "2.1.325", last: { aliases: "a1" } });
+  assert.equal(changed.stubs[0].body, "Agenda rows due on a model change: Q40");
+  assert.equal(decide({ ...base, installed: "2.1.326", last: { aliases: "a1" } }).stubs[0].body.includes("Agenda"), false);
+});
+
+function handledRepo() {
+  const repo = tempDir("tedy-compat-handled-");
+  mkdirSync(join(repo, "docs/prior-art/private"), { recursive: true });
+  writeFileSync(join(repo, "docs/prior-art/private/compat.md"), COMPAT);
+  mkdirSync(join(repo, "plans/drafts"), { recursive: true });
+  writeFileSync(join(repo, "plans/drafts/261118-0900-compat-a.md"), "compat: Claude Code 2.1.325→2.1.326, re-check rows: H1\n");
+  writeFileSync(join(repo, "plans/drafts/261119-0900-compat-b.md"), "compat: Claude Code 2.1.326→2.1.328, no matched rows; bump the stamp after a glance\n");
+  writeFileSync(join(repo, "plans/drafts/261119-0901-other.md"), "compat: the model aliases in settings env changed; rebaseline the dev eval and ablate model-gap rules\n");
+  const projects = join(process.env.TEDY_PROFILE_DIR, "projects");
+  mkdirSync(projects, { recursive: true });
+  writeFileSync(join(projects, "compat-handled.json"), JSON.stringify({ name: "compat-handled", paths: [repo], repos: [{ path: ".", role: "plugin" }], language: { pr_review: "en" }, tracker: false }));
+  return repo;
+}
+
+test("--handled bumps the stamp and archives only the version stubs it covers", async () => {
+  const repo = handledRepo();
+  const deps = { installed: () => "2.1.328", settingsText: () => "{}", stateFile: join(tempDir("tedy-compat-state-"), "last.json"), today: () => "2026-11-22" };
+  assert.equal(await check(["--repo", repo, "--handled", "2.1.326"], deps), 0);
+  assert.match(readFileSync(join(repo, "docs/prior-art/private/compat.md"), "utf8"), /^version: 2\.1\.326$/m);
+  assert.deepEqual(readdirSync(join(repo, "plans/drafts")).sort(), ["261119-0900-compat-b.md", "261119-0901-other.md"]);
+  assert.ok(existsSync(join(repo, "plans/archive/drafts/261118-0900-compat-a.md")));
+  assert.equal(await check(["--repo", repo, "--handled", "2.1.328"], deps), 0);
+  assert.deepEqual(readdirSync(join(repo, "plans/drafts")), ["261119-0901-other.md"]);
+});
+
+test("--handled refuses a version that is not above the stamp, is above the installed one, or is malformed", async () => {
+  const repo = handledRepo();
+  const deps = { installed: () => "2.1.327", settingsText: () => "{}", stateFile: join(tempDir("tedy-compat-state-"), "last.json"), today: () => "2026-11-22" };
+  for (const version of ["2.1.325", "2.1.324", "2.1.328", "2.1", "latest"]) assert.equal(await check(["--repo", repo, "--handled", version], deps), 2, version);
+  assert.match(readFileSync(join(repo, "docs/prior-art/private/compat.md"), "utf8"), /^version: 2\.1\.325$/m);
+  assert.equal(readdirSync(join(repo, "plans/drafts")).length, 3);
+});
+
+test("run reads the agenda beside compat.md into the stub", async () => {
+  const repo = handledRepo();
+  writeFileSync(join(repo, "docs/prior-art/private/agenda.md"), AGENDA);
+  const deps = { installed: () => "2.1.326", fetchChangelog: async () => CHANGELOG, settingsText: () => "{}", stateFile: join(tempDir("tedy-compat-state-"), "last.json"), today: () => "2026-11-22" };
+  assert.equal(await check(["--repo", repo], deps), 0);
+  const fresh = readdirSync(join(repo, "plans/drafts")).filter((file) => !/^26111[89]/.test(file));
+  assert.equal(fresh.length, 1);
+  assert.match(readFileSync(join(repo, "plans/drafts", fresh[0]), "utf8"), /Agenda rows due on a Claude Code release: Q03, Q07\n$/);
 });

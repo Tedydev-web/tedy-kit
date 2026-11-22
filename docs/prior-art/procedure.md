@@ -6,7 +6,7 @@ The sweep toolchain (topic configs, screening, the v4 sweep records and their ga
 
 ## Start from the agenda
 
-`docs/prior-art/private/agenda.md` holds every standing question the user has asked about the kit, one table row each, at most 40 rows. The columns are `id`, `question` (the user's words), `asked`, `surface`, `status` (`open`, `answered`, `rejected`, `parked`, `unmeasured`), `tier` (`-` while open), `answer` (required for answered and rejected rows), `next` (a `yymmdd` date or `release`, `model`, `failure`) and `keywords` (2 to 6 terms).
+`docs/prior-art/private/agenda.md` holds every standing question the user has asked about the kit, one table row each, at most 40 rows. The columns are `id`, `question` (the user's words), `asked`, `surface`, `status` (`open`, `answered`, `rejected`, `parked`, `unmeasured`), `tier` (`-` while open), `answer` (required for answered and rejected rows), `next` (a `yymmdd` date or `release`, `model`, `failure`) and `keywords` (2 to 6 terms). The compat-check stub for a Claude Code version move names the `release` rows, and its stub for a model alias change names the `model` rows.
 
 - Research starts from a row. Before searching, read the agenda: an answered row with no new information is answered from its links; otherwise open or reopen the row and work from it.
 - A new question merges with or displaces a row; the cap holds.
