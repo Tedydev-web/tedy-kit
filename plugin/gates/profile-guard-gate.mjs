@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ask, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
-import { inProjects, isTierFile, tierEditCheck } from "../lib/deploy-tier-edits.mjs";
+import { inProjects, isTierFile, tierEditCheck, valueAt } from "../lib/deploy-tier-edits.mjs";
 import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";
 import { INTERPRETER, SHELLS, scriptOperand } from "../lib/shell-program-arguments.mjs";
 import { bashInputs, commandTokens } from "./git-gate.mjs";
@@ -49,6 +49,9 @@ export const TIER_RECORD_REASON =
 
 export const KILL_SWITCH_REASON =
   "tedy gate: this changes the infra kill switch, which stops every infra-run.mjs call while it exists. Turning it on or off belongs to the user: allow it only if the user asked for this exact change in this turn.";
+
+export const SIDE_FILE_REASON =
+  "tedy gate: this edits a side file of a project map (its review calibration ledger or devops standards), which roles treat as settled decisions; the ledger is written through review-calibration.mjs record. Allow it only if the user asked for this exact change in this turn.";
 
 const weakenReason = (found) =>
   `tedy gate: this edit weakens a project map (${found.join("; ")}), so the gates and roles that read it would check less. Allow it only if the user asked for this exact change in this turn.`;
@@ -153,13 +156,35 @@ function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
 function tierEdit(input, target, places) {
   if (target === places.killSwitch) return KILL_SWITCH_REASON;
   if (inside(places.records, target)) return TIER_RECORD_REASON;
+  if (inProjects(places.profile, target) && dirname(target) !== join(places.profile, "projects")) return SIDE_FILE_REASON;
   if (!isTierFile(places.profile, target)) return null;
   const { undiffable, lowered, weakened } = tierEditCheck(input, target, places.profile);
   if (undiffable) return UNDIFFABLE_TIER_REASON;
   return lowered.length ? tierReason(lowered) : weakened.length ? weakenReason(weakened) : null;
 }
 
-const WEAKENING_SET = (key, value) => /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value));
+function parsedValue(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function changesTrackerValue(profile, name, key, value) {
+  if (key !== "tracker" && !key.startsWith("tracker.")) return false;
+  let map;
+  try {
+    map = JSON.parse(readFileSync(join(profile, "projects", `${name}.json`), "utf8"));
+  } catch {
+    return true;
+  }
+  const current = valueAt(map, key);
+  return current !== undefined && JSON.stringify(current) !== JSON.stringify(parsedValue(value));
+}
+
+const WEAKENING_SET = (profile, [name = "", key = "", value = ""]) =>
+  /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value)) || changesTrackerValue(profile, name, key, value);
 
 export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir() } = {}) {
   const cwd = input.cwd ?? process.cwd();
@@ -194,7 +219,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (args.length && !args.includes("--check") && !args.includes("--help")) return RELEASE_REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
-      if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(tokens[at + 3] ?? "", tokens[at + 4] ?? ""))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
+      if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(places.profile, tokens.slice(at + 2, at + 5)))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
       if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, commandTokens(text), places));

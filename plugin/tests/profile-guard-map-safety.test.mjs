@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { UNDIFFABLE_TIER_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
 import { BASE, DEPLOY, clone } from "./deploy-inventory-fixtures-for-tests.mjs";
@@ -46,7 +46,7 @@ test("edits that keep or strengthen the map's checks pass", () => {
   const { map, check, write } = places();
   assert.equal(check("Edit", { file_path: map, old_string: '"name": "shop"', new_string: '"name": "shop", "description": "the shop"' }), null);
   assert.equal(write((value) => ({ ...value, repos: value.repos.map((repo) => ({ ...repo, readonly: true })) })), null);
-  assert.equal(write((value) => ({ ...value, tracker: { ...TRACKER, project: 8 } })), null);
+  assert.equal(write((value) => ({ ...value, tracker: { ...TRACKER, rules: ["one PR per item"] } })), null);
 });
 
 test("Bash that deletes or restores a map's side folder or the projects folder asks", () => {
@@ -83,6 +83,34 @@ test("reads and the profile commit from inside the projects folder pass, so the 
   assert.equal(check("Bash", { command: `git -C ${profile} stash` }), UNDIFFABLE_TIER_REASON);
   assert.equal(check("Bash", { command: `sed -i s/a/b/ ${join(projects, "shop", "review-calibration.md")}` }), UNDIFFABLE_TIER_REASON);
   assert.equal(check("Bash", { command: `cp /tmp/ledger.md ${join(projects, "shop", "review-calibration.md")}` }), UNDIFFABLE_TIER_REASON);
+});
+
+test("an Edit or Write that changes or drops an existing tracker value asks and names it, while a new tracker key passes", () => {
+  const { write } = places();
+  const flowed = (map) => ({ ...map, tracker: { ...TRACKER, flow: { Task: { start: "In progress", merged: "Done" } } } });
+  const base = places();
+  writeFileSync(base.map, `${JSON.stringify(flowed(JSON.parse(readFileSync(base.map, "utf8"))), null, 2)}\n`);
+  weakens(base.check("Edit", { file_path: base.map, old_string: '"merged": "Done"', new_string: '"merged": "Closed"' }), "tracker\\.flow\\.Task\\.merged was \"Done\", now \"Closed\"");
+  weakens(base.check("Edit", { file_path: base.map, old_string: '"project": 7', new_string: '"project": 9' }), "tracker\\.project was 7, now 9");
+  assert.equal(write((map) => ({ ...map, tracker: { ...TRACKER, flow: { Bug: { start: "Open" } } } })), null);
+});
+
+test("an Edit, MultiEdit or Write to a map's side file asks, because roles treat it as settled", () => {
+  const { profile, check } = places();
+  const ledger = join(profile, "projects", "shop", "review-calibration.md");
+  assert.match(check("Edit", { file_path: ledger, old_string: "# ledger", new_string: "# ledger\n- settled" }) ?? "", /side file of a project map/);
+  assert.match(check("Write", { file_path: join(profile, "projects", "shop", "devops-standards.md"), content: "# standards\n" }) ?? "", /side file of a project map/);
+});
+
+test("project-map.mjs set asks before it changes an existing tracker value, and passes a new one", () => {
+  const { profile, check } = places();
+  const set = (...args) => check("Bash", { command: `node /k/plugin/scripts/project-map.mjs set shop ${args.join(" ")}` });
+  assert.equal(set("tracker.project", "9"), UNDIFFABLE_TIER_REASON);
+  assert.equal(set("tracker.project", "7"), null);
+  assert.equal(set("tracker.flow.Task", `'{"start":"In progress"}'`), null);
+  assert.equal(set("tracker.type", "openproject"), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: "node /k/plugin/scripts/project-map.mjs set ghost tracker.project 9" }), UNDIFFABLE_TIER_REASON);
+  assert.ok(profile);
 });
 
 test("project-map.mjs set asks before it turns a repo writable or removes the tracker", () => {

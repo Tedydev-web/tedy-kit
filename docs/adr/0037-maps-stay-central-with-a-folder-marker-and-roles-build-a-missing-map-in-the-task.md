@@ -28,7 +28,7 @@ Research and four adversarial reviews (two on the setup model, two on storage), 
 ## Decision
 
 1. **The guard asks before a map edit weakens a check.**
-   - An Edit, MultiEdit or Write that turns a readonly repo writable, drops a readonly repo, removes the tracker or removes the `deploy` block asks, and the prompt names what changes.
+   - An Edit, MultiEdit or Write that turns a readonly repo writable, drops a readonly repo, changes or removes an existing tracker value, removes the tracker or removes the `deploy` block asks, and the prompt names what changes. An Edit, MultiEdit or Write to a side file under `projects/<name>/` asks.
    - Bash that names an existing path under `projects/` asks, except reads (`sed` without `-i`, `find` without `-delete` or `-exec`, and git subcommands that leave the tree alone, such as `add`, `commit` and `log`). A git tree write resolves its paths against `git -C <dir>`. A deleting or moving command, or a git tree write, on a folder that holds the maps (`rm -rf <profile>`, `git reset --hard` in the profile) asks too.
    - `project-map.mjs set` asks for `repos`, `repos.N`, `repos.N.readonly` other than `true`, and `tracker` set to `false` or `null`.
 2. **A marker in the project folder.**
@@ -45,7 +45,13 @@ Research and four adversarial reviews (two on the setup model, two on storage), 
 
 - **Gate config stays in one central place.** The map, tiers, tracker and readonly marks remain in `~/.config/tedy/projects/`, under the guard. The project folder shows which map applies but holds none of it.
 - **About as many prompts as before.** The old and new guards were replayed over the 18,453 Bash, Edit and Write calls of the last 14 days, counting each tool call once. The new guard asks 244 times and the old one 243. It adds 17 asks: deletions and restores under `projects/`, `cp` into a side file, and restoring `infra.json`. It drops 16, because `sed` without `-i`, `find` without `-delete` or `-exec`, and `git add`, `commit`, `log` and the like now count as reads.
-- **Still open in the guard.** An Edit to the tracker flow or rules, and an Edit or Write to the calibration ledger or devops standards, pass without a prompt. Only Bash writes to those files ask.
+- **Tracker values and side files.** The user then asked to close the two remaining gaps.
+  - An Edit or Write now asks when it changes or removes an existing value under `tracker`, and the prompt names up to three of them.
+  - `project-map.mjs set` asks when it changes a `tracker` key that already has a value.
+  - An Edit, MultiEdit or Write to a map's side files asks.
+  - A new tracker key still passes, so the first status move's flow question is not approved twice.
+  - Over 28 days there were 0 Edits to side files, because the ledger goes through `review-calibration.mjs record`, and 2 map edits touching tracker keys. The 14-day replay asks 243 times, the same as main.
+- **Still open in the guard.** Map fields other than `readonly`, `tracker` and `deploy` (languages, PRD and Figma ids, team, gotchas, truth overrides) change without a prompt.
 - **Rejected: a snapshot keyed by map.** The planned fix for draft snapshots keyed by absolute path was dropped. Pin records share the same key and are lost with the snapshot, so a moved draft is already refused at the pin recheck ("post refuses a draft that was never linted"). No silent post was reachable.
 - **Not covered.** `readonly` stays a model rule: no gate blocks a push to a readonly repo. The profile's git history has no remote; that choice is deferred to the user.
 - **A first task in a new project still asks one round.** It just no longer needs a separate `/tedy:setup` first.

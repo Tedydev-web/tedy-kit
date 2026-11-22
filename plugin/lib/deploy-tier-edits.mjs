@@ -43,11 +43,30 @@ export const inProjects = (profile, path) => path === join(profile, "projects") 
 
 const readonlyRepos = (map) => (isObject(map) && Array.isArray(map.repos) ? map.repos : []).filter((repo) => repo?.readonly === true).map((repo) => repo.path);
 
+function leaves(value, path, out = new Map()) {
+  if (isObject(value)) for (const [key, inner] of Object.entries(value)) leaves(inner, `${path}.${key}`, out);
+  else out.set(path, value);
+  return out;
+}
+
+export const valueAt = (map, path) => path.split(".").reduce((value, key) => (isObject(value) || Array.isArray(value) ? value[key] : undefined), map);
+
+const shown = (value) => (value === undefined ? "removed" : JSON.stringify(value));
+
+export function changedTracker(before, after) {
+  if (!isObject(before) || !isObject(after)) return [];
+  const now = leaves(after, "tracker");
+  const changed = [...leaves(before, "tracker")].filter(([path, value]) => JSON.stringify(now.get(path)) !== JSON.stringify(value));
+  const named = changed.slice(0, 3).map(([path, value]) => `${path} was ${shown(value)}, now ${shown(now.get(path))}`);
+  return changed.length > 3 ? [...named, `${changed.length - 3} more tracker values`] : named;
+}
+
 export function weakenings(before, after) {
   if (!isObject(before)) return [];
   const still = new Set(readonlyRepos(after));
   const found = readonlyRepos(before).filter((path) => !still.has(path)).map((path) => `repo ${path} is no longer readonly`);
   if (before.tracker && !(isObject(after) && after.tracker)) found.push("the tracker is removed");
+  else found.push(...changedTracker(before.tracker, isObject(after) ? after.tracker : undefined));
   if (isObject(before.deploy) && !(isObject(after) && isObject(after.deploy))) found.push("the deploy block is removed");
   return found;
 }
