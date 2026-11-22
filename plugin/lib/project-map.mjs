@@ -12,6 +12,9 @@ import { redact } from "./api-request.mjs";
 import { deployDoctor, infraJsonSchema, INFRA_SCHEMA_FILE } from "./deploy-inventory.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 import { setMapValue } from "./profile-settings.mjs";
+import { MARKER, noMapHint, writeMarker } from "./project-marker.mjs";
+
+const SCRIPT_PATH = join(dirname(new URL(import.meta.url).pathname), "..", "scripts", "project-map.mjs");
 
 export { loadMaps, parseMap, PROJECTS_DIR } from "./project-map-files.mjs";
 
@@ -181,11 +184,13 @@ async function doctor(cwd) {
     return 1;
   }
   if (!resolved) {
-    console.log(`NOT_READY\nfail map: no project map in ${PROJECTS_DIR} covers ${cwd}; run /tedy:setup`);
+    console.log(`NOT_READY\nfail map: no project map in ${PROJECTS_DIR} covers ${cwd}; ${noMapHint(cwd, loadMaps(PROJECTS_DIR), SCRIPT_PATH)}`);
     return 1;
   }
   const { file, map } = resolved;
   const results = [{ check: "map", status: "ok", detail: resolved.by === "repository" ? `${file} (matched by git repository, outside its paths)` : file }];
+  const marker = writeMarker(resolved);
+  results.push(marker.path ? { check: "marker", status: "ok", detail: marker.path } : { check: "marker", status: "warn", detail: marker.skipped });
   results.push(...formatChecks(resolved));
   if (map && typeof map === "object" && !Array.isArray(map)) results.push(versionCheck(map));
   const sibling = unlistedRepoWarning(cwd, resolved);
@@ -328,12 +333,14 @@ async function main([command, argument, ...rest]) {
   if (command === "resolve" || command === "missing") {
     const resolved = resolveMap(cwd);
     if (!resolved) {
-      console.log(`no project map in ${PROJECTS_DIR} covers ${cwd}; run /tedy:setup`);
+      console.log(`no project map in ${PROJECTS_DIR} covers ${cwd}; ${noMapHint(cwd, loadMaps(PROJECTS_DIR), SCRIPT_PATH)}`);
       return 1;
     }
     if (command === "resolve") {
       const sibling = unlistedRepoWarning(cwd, resolved);
       if (sibling) console.error(`warn: ${sibling}`);
+      const marker = writeMarker(resolved);
+      if (marker.skipped) console.error(`note: no ${MARKER} written: ${marker.skipped}`);
       console.log(resolved.file);
       return 0;
     }

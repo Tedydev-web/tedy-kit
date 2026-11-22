@@ -12,6 +12,7 @@ plugin/evals/results/
 plugin/evals/pressure/results/
 plans/
 .tedy/
+.tedy.json
 plugin/evals/**/results/
 .pytest_cache/
 .claude/agent-memory/
