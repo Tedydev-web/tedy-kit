@@ -77,5 +77,5 @@ test("at a folder above mapped projects, resolve lists the maps below it instead
   const profile = profileWithMaps({ name: "one", paths: [join(parent, "one")] }, { name: "two", paths: [join(parent, "two")] });
   const result = resolveIn(profile, parent);
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /maps below it: one \(.*one\), two \(.*two\)/);
+  assert.match(result.stdout, /maps below it: one \(.*one\), two \(.*two\); cd into the folder of the project this task belongs to \(ask the user when it is unclear\), then run node \S+project-map\.mjs resolve again before anything else/);
 });

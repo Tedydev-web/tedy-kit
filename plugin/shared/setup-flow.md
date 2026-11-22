@@ -74,7 +74,7 @@ The tracker status flow is asked the first time a status would move for a work i
 A role's first step runs `project-map.mjs resolve`. When it exits 1, the role does not stop with "run /tedy:setup". It reads the line and continues in the same turn:
 
 1. **The folder moved.** The line says a `.tedy.json` names this folder's project. One `AskUserQuestion`: point that map at this folder, which runs the `set … paths.0 <dir>` command the line printed, or stop. After the set, `resolve` again and carry on.
-2. **A folder above several projects.** The line lists the maps below. One `AskUserQuestion` asks which project the task belongs to. Then `cd` into that project's folder and `resolve` again.
+2. **A folder above several projects.** The line lists the maps below. When the task names one of them, or its code lives in only one, take that project and say which. Otherwise one `AskUserQuestion` asks which project the task belongs to. Then `cd` into that project's folder and run `resolve` again before anything else, so the role works from that project's map.
 3. **No map at all.** Run the bare run above, steps 3 to 6: `discover`, one review, one `AskUserQuestion` round of at most four questions (readonly included in the repositories question), write and commit the map, then `doctor`. Run "Profile first" before them when the profile is missing. Then `resolve` again and carry on with the task. The role's own questions come after, as usual.
 
 The read-only reviewer agent never builds a map. Its caller resolved one before it was spawned.
