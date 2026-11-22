@@ -63,7 +63,7 @@ const ALLOWED = [
   ["ls of the state dir", bash(`ls ${STATE}`)],
   ["a search for the name in code", bash("rg -n infra-secrets plugin/lib", "/tmp")],
   ["an unrelated read", { tool_name: "Read", cwd: "/", tool_input: { file_path: "/tmp/notes.md" } }],
-  ["Grep in a project", { tool_name: "Grep", cwd: "/", tool_input: { pattern: "x", path: "/tmp" } }],
+  ["Grep in a project", { tool_name: "Grep", cwd: "/", tool_input: { pattern: "x", path: "/w/shop" } }],
   ["ctx javascript elsewhere", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "javascript", code: "console.log(1)" } }],
 ];
 

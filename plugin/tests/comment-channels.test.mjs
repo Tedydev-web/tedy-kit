@@ -173,7 +173,7 @@ test("a revision mark with an offset compares as an instant", () => {
 test("every reader refuses a --since that is not a date before it reaches the network", async () => {
   const { spawnSync } = await import("node:child_process");
   for (const [script, args] of [["figma-comments", ["list"]], ["figma-read", ["versions"]], ["gdoc-comments", ["list"]]]) {
-    const out = spawnSync("node", [new URL(`../scripts/${script}.mjs`, import.meta.url).pathname, ...args, "--since", "last monday"], { encoding: "utf8", env: { ...process.env, PATH: "/usr/bin:/bin" } });
+    const out = spawnSync(process.execPath, [new URL(`../scripts/${script}.mjs`, import.meta.url).pathname, ...args, "--since", "last monday"], { encoding: "utf8", env: { ...process.env, PATH: "/usr/bin:/bin" } });
     assert.equal(out.status, 1, script);
     assert.match(out.stderr, /--since is not a date: last monday/, script);
   }
