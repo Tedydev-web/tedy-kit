@@ -10,6 +10,8 @@ You configure three things; the kit fills or defaults the rest:
 
 Overrides of kit files, `infra.json` and the public-scan denylist are advanced (`plugin/shared/setup-advanced.md`).
 
+Maps stay here, not in the project folder, because the gates read them and the profile guard protects them (ADR 0037). Each project folder gets a generated `.tedy.json` that names its map. `project-map.mjs resolve` and `doctor` write it, and never into a repository with a remote that does not ignore it. When the folder moves, `resolve` reads the marker and prints the command that points the map at the new folder.
+
 The engine (this plugin) holds no personal or project data. Everything that belongs to one user lives in their profile directory: `TEDY_PROFILE_DIR` when set (put it in the `env` block of `~/.claude/settings.json` so hooks and Bash both see it), otherwise `$XDG_CONFIG_HOME/tedy` when `XDG_CONFIG_HOME` is an absolute path, otherwise `~/.config/tedy`. `node <plugin>/scripts/profile.mjs init` creates a starting profile and never overwrites a file; `profile.mjs doctor` reports what the engine will read. While the profile directory is missing, every session starts with one line telling you to run `/tedy:setup`, because every personal gate is off until then.
 
 ```
