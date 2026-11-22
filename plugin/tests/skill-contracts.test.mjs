@@ -308,6 +308,17 @@ test("the tracker's status flow and not_started are asked the first time a statu
   assert.match(flow, /`READY with gaps`/);
 });
 
+test("a role that finds no map handles a moved folder, a parent folder and a new project in the same turn instead of stopping at /tedy:setup", () => {
+  const flow = read("shared/setup-flow.md");
+  const section = flow.split("## No map when a role starts")[1] ?? "";
+  for (const phrase of ["**The folder moved.**", "**A folder above several projects.**", "**No map at all.** Run the bare run above, steps 3 to 6", "readonly included", "carry on with the task"]) assert.ok(section.includes(phrase), phrase);
+  for (const file of ["skills/dev/SKILL.md", "skills/pm/SKILL.md", "skills/review-pr/SKILL.md", "skills/devops/SKILL.md", "shared/reconcile-flow.md"]) {
+    const context = read(file).split("\n").find((line) => line.includes("project-map.mjs resolve`")) ?? "";
+    assert.match(context, /No map when a role starts/, file);
+    assert.doesNotMatch(context, /offer `\/tedy:setup`/, file);
+  }
+});
+
 test("the setup update menu fills the devops gap: it adds or changes the deploy block and the infra.json entries it names", () => {
   const flow = read("shared/setup-flow.md");
   assert.match(flow, /^- Repositories: change an integration branch or a readonly flag; add or change the map's `deploy` block and the profile's `infra\.json` entries it names \(`project-map\.mjs explain` lists the keys\)\.$/m);

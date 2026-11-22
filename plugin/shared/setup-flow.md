@@ -1,6 +1,6 @@
 # Setup flow
 
-How `/tedy:setup` builds and updates a project map. This file is the single source; role skills that meet a missing field follow "Filling a gap mid-task" below. Questions follow `<plugin>/shared/decision-points.md`; the schema is `<plugin>/shared/project-map-schema.md`; maps live in the user's profile (`<plugin>/shared/profile-layout.md`).
+How `/tedy:setup` builds and updates a project map. This file is the single source; role skills that meet a missing field follow "Filling a gap mid-task" below, and a role that finds no map follows "No map when a role starts". Questions follow `<plugin>/shared/decision-points.md`; the schema is `<plugin>/shared/project-map-schema.md`; maps live in the user's profile (`<plugin>/shared/profile-layout.md`).
 
 ## Three tiers
 
@@ -29,7 +29,7 @@ Any other `fail` line in the `profile.mjs doctor` output (`release-worktree`, `r
 ## Bare run: `/tedy:setup`
 
 1. `node <plugin>/scripts/project-map.mjs doctor` in the current directory.
-2. `READY` or `READY with gaps`: show the result. A `warn map format: legacy format` line gets one `AskUserQuestion` whether to run `project-map.mjs migrate <name>` now; on yes run it, then `doctor`, and tell the user the `.md` is theirs to delete once `doctor` reads the `.json`. A `warn schema copy` line is fixed with `project-map.mjs init-schema` without asking, because it writes only the kit's schema copy. Each `gap` line names the role it degrades. A gap for a field asked at first need (the tracker flow, Figma nodes, team, gotchas, truth overrides, `deploy`) is left for that role and not asked here; offer the update option only for any other gap, or when the user asks.
+2. `READY` or `READY with gaps`: show the result. A `warn map format: legacy format` line gets one `AskUserQuestion` whether to run `project-map.mjs migrate <name>` now; on yes run it, then `doctor`, and tell the user the `.md` is theirs to delete once `doctor` reads the `.json`. A `warn schema copy` line is fixed with `project-map.mjs init-schema` without asking, because it writes only the kit's schema copy. Each `gap` line names the role it degrades. A gap for a field asked at first need (the tracker flow, team, gotchas, truth overrides, `deploy`) is left for that role and not asked here; offer the update option only for any other gap, or when the user asks.
 3. No map, or `NOT_READY`: run `node <plugin>/scripts/project-map.mjs discover` from the workspace root before asking anything. It prints JSON with:
    - `repos[]`: remote, `origin/HEAD`, the integration branch with its evidence (base of the last 30 merged PRs, else `dev`/`develop`/`staging`), stack markers, and the package scripts that check code.
    - `instructions[]`: `AGENTS.md` and `CLAUDE.md` at the root and in each repository.
@@ -65,6 +65,16 @@ A kit setting (the approval mode, a gate, the chat language) skips the menu: `no
 
 ## Filling a gap mid-task
 
-When a role skill needs a field the map lacks (a Figma node for epic 07, the tracker project), it gathers candidates as in step 3, asks once, writes the field with `project-map.mjs set`, commits it, and carries on with the task in the same turn. A field set to `false` is not a gap: the skill works without that source and never asks for it.
+When a role skill needs a field the map lacks (a PRD tab for epic 07, the tracker project), it gathers candidates as in step 3, asks once, writes the field with `project-map.mjs set`, commits it, and carries on with the task in the same turn. A field set to `false` is not a gap: the skill works without that source and never asks for it.
 
 The tracker status flow is asked the first time a status would move for a work item type with no flow: for that type, the `start`, `review`, `merged` and `revert` statuses, and the `not_started` statuses, offering the tracker's own status names as options (`<plugin>/shared/status-flow.md`).
+
+## No map when a role starts
+
+A role's first step runs `project-map.mjs resolve`. When it exits 1, the role does not stop with "run /tedy:setup". It reads the line and continues in the same turn:
+
+1. **The folder moved.** The line says a `.tedy.json` names this folder's project. One `AskUserQuestion`: point that map at this folder, which runs the `set … paths.0 <dir>` command the line printed, or stop. After the set, `resolve` again and carry on.
+2. **A folder above several projects.** The line lists the maps below. One `AskUserQuestion` asks which project the task belongs to. Then `cd` into that project's folder and `resolve` again.
+3. **No map at all.** Run the bare run above, steps 3 to 6: `discover`, one review, one `AskUserQuestion` round of at most four questions (readonly included in the repositories question), write and commit the map, then `doctor`. Run "Profile first" before them when the profile is missing. Then `resolve` again and carry on with the task. The role's own questions come after, as usual.
+
+The read-only reviewer agent never builds a map. Its caller resolved one before it was spawned.
