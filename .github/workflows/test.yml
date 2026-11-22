@@ -20,5 +20,5 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24
-      - run: git config --global user.email ci@example.invalid && git config --global user.name ci
+      - run: git config --global user.email ci && git config --global user.name ci
       - run: npm test
