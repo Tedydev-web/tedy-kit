@@ -14,7 +14,7 @@ Research and four adversarial reviews (two on the setup model, two on storage), 
 
 **The kit's gates need durable identity.** The quote check maps "PRD EPIC nn" to a stored tab (`github-write.mjs:121-136`). The calibration ledger and the source pins are keyed to the map. Status moves need the stored meaning of each status, which no tracker API gives. BMAD and community spec-kit extensions store the same kind of facts. Elsewhere, stored mappings sit behind an admin install the user cannot do on client organisations.
 
-**A map derived on the fly failed review.** It has no `readonly`, and no gate reads `readonly` today. It turns "unknown tracker" into "no tracker", so rule 21 would go off silently. It loses the ledger. It was wrong in the folder where most stops happen: 6 of the 8 no-map stops in 200 `resolve` calls since 2026-10-15 were at the folder above all projects.
+**A map derived on the fly failed review.** It has no `readonly`, and no gate reads `readonly` today. It turns "unknown tracker" into "no tracker", so rule 21 would go off silently. It loses the ledger. It would be wrong in the folder where most stops happen. A re-run on 2026-11-22 found 10 of 225 `resolve` calls since 2026-10-15 stopped on a missing map, and 8 of the 10 were at the folder above all projects. Counted as distinct events (some sessions repeat across transcripts), that is 6 stops, 4 of them at that folder.
 
 **Moving the map into the project folder failed review.**
 - A symlink escapes the guard, which matches the literal profile path. `sed -i` through a file link forks the data, and `rm -rf .tedy/` empties the profile folder.
@@ -29,7 +29,7 @@ Research and four adversarial reviews (two on the setup model, two on storage), 
 
 1. **The guard asks before a map edit weakens a check.**
    - An Edit, MultiEdit or Write that turns a readonly repo writable, drops a readonly repo, removes the tracker or removes the `deploy` block asks, and the prompt names what changes.
-   - Bash that names a path under `projects/` asks, except readers. A git tree write resolves its paths against `git -C <dir>`.
+   - Bash that names an existing path under `projects/` asks, except reads (`sed` without `-i`, `find` without `-delete` or `-exec`, and git subcommands that leave the tree alone, such as `add`, `commit` and `log`). A git tree write resolves its paths against `git -C <dir>`. A deleting or moving command, or a git tree write, on a folder that holds the maps (`rm -rf <profile>`, `git reset --hard` in the profile) asks too.
    - `project-map.mjs set` asks for `repos`, `repos.N`, `repos.N.readonly` other than `true`, and `tracker` set to `false` or `null`.
 2. **A marker in the project folder.**
    - `resolve` and `doctor` write `<paths[0]>/.tedy.json` with the project name, the map file and a "generated, edit the map" note.
@@ -44,7 +44,8 @@ Research and four adversarial reviews (two on the setup model, two on storage), 
 ## Consequences
 
 - **Gate config stays in one central place.** The map, tiers, tracker and readonly marks remain in `~/.config/tedy/projects/`, under the guard. The project folder shows which map applies but holds none of it.
-- **More prompts, rarely.** Edits that weaken a map now prompt. On the measured history, map edits ran at 4 to 13 a week, and most of them added or strengthened fields, which still pass.
+- **About as many prompts as before.** The old and new guards were replayed over the 18,453 Bash, Edit and Write calls of the last 14 days, counting each tool call once. The new guard asks 244 times and the old one 243. It adds 17 asks: deletions and restores under `projects/`, `cp` into a side file, and restoring `infra.json`. It drops 16, because `sed` without `-i`, `find` without `-delete` or `-exec`, and `git add`, `commit`, `log` and the like now count as reads.
+- **Still open in the guard.** An Edit to the tracker flow or rules, and an Edit or Write to the calibration ledger or devops standards, pass without a prompt. Only Bash writes to those files ask.
 - **Rejected: a snapshot keyed by map.** The planned fix for draft snapshots keyed by absolute path was dropped. Pin records share the same key and are lost with the snapshot, so a moved draft is already refused at the pin recheck ("post refuses a draft that was never linted"). No silent post was reachable.
 - **Not covered.** `readonly` stays a model rule: no gate blocks a push to a readonly repo. The profile's git history has no remote; that choice is deferred to the user.
 - **A first task in a new project still asks one round.** It just no longer needs a separate `/tedy:setup` first.
