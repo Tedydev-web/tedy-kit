@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 export const MARKER = ".tedy.json";
@@ -25,7 +26,9 @@ export function writeMarker({ file, map }) {
   if (!root || !existsSync(root)) return { skipped: `the map's first path ${root ?? "(none)"} does not exist` };
   if (!markerAllowed(root)) return { skipped: `${root} is a repository with a remote that does not ignore ${MARKER}; add ${MARKER} to its .gitignore or .git/info/exclude` };
   const path = join(root, MARKER);
-  const text = `${JSON.stringify({ project: map.name, map: file, note: NOTE }, null, 2)}\n`;
+  const home = homedir();
+  const shown = file.startsWith(`${home}/`) ? `~${file.slice(home.length)}` : file;
+  const text = `${JSON.stringify({ project: map.name, map: shown, note: NOTE }, null, 2)}\n`;
   if (!existsSync(path) || readFileSync(path, "utf8") !== text) writeFileSync(path, text);
   return { path };
 }

@@ -32,6 +32,18 @@ test("resolve writes a marker in the project folder that names the map, and leav
   assert.equal(readFileSync(join(root, ".tedy.json"), "utf8"), first);
 });
 
+test("the marker names a map under the home directory with ~/, so two machines with different homes write the same file", () => {
+  const home = tempDir("tedy-marker-home-");
+  const profile = join(home, ".config", "tedy");
+  mkdirSync(join(profile, "projects"), { recursive: true });
+  writeFileSync(join(profile, "config.json"), JSON.stringify({ language: { chat: "en" } }));
+  const root = tempDir("tedy-marker-root-");
+  writeFileSync(join(profile, "projects", "shop.json"), JSON.stringify({ name: "shop", paths: [root], repos: [{ path: "app", role: "frontend" }], language: { chat: "en" } }));
+  const result = spawnSync("node", [SCRIPT, "resolve", root], { encoding: "utf8", env: { ...process.env, HOME: home, TEDY_PROFILE_DIR: profile } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(readFileSync(join(root, ".tedy.json"), "utf8")).map, "~/.config/tedy/projects/shop.json");
+});
+
 test("resolve writes no marker into a repository with a remote until the marker is ignored there", () => {
   const root = tempDir("tedy-marker-repo-");
   git(root, "init", "-q");
