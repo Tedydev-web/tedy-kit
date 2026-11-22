@@ -33,6 +33,13 @@ function run(command, map, cwd, { root, bin }) {
   return spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, command, cwd], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile } });
 }
 
+test("doctor warns that open_questions has no reader and prints the command that removes it", () => {
+  const ws = workspace();
+  const result = run("doctor", { open_questions: [{ q: "which fee applies", tried: "PRD tab 3" }] }, ws.root, ws);
+  assert.match(result.stdout, /warn open_questions: 1 entries that no role reads; move them to the project's docs, then run project-map\.mjs set shop open_questions null/);
+  assert.doesNotMatch(run("doctor", {}, ws.root, ws).stdout, /open_questions/);
+});
+
 test("the schema check reports unknown keys as warnings and wrong types or values as failures, and leaves the obsolete keys to their own line", () => {
   assert.deepEqual(validateMap({ ...BASE, tracker: { type: "openproject", instance: "https://x", project: 7, rules: [], flow: FLOW, not_started: ["New"] }, team: { "Ledger tab": "Sam" }, sessions: [], jobs: true }), []);
   assert.deepEqual(validateMap({ ...BASE, prd: false, tracker: false }), []);
