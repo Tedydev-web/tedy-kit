@@ -54,7 +54,7 @@ function setup() {
     commits: () => ["feat(compat): add --handled", "docs: add CLAUDE.md"],
     tags: () => ["v0.19.0"],
     prs: (dir) => (dir === shop ? { items: [{ state: "MERGED", createdAt: "2026-11-16T00:00:00Z", mergedAt: "2026-11-17T00:00:00Z", closedAt: "2026-11-17T00:00:00Z" }] } : { items: [] }),
-    entries: async () => [{ id: "a", at: "2026-11-20T00:00:00Z", cwd: kit, usage }, { id: "b", at: "2026-11-20T00:00:00Z", cwd: shop, usage: { ...usage, output_tokens: 90 } }],
+    entries: async () => ({ skipped: 2, items: [{ id: "a", at: "2026-11-20T00:00:00Z", cwd: kit, usage }, { id: "b", at: "2026-11-20T00:00:00Z", cwd: shop, usage: { ...usage, output_tokens: 90 } }] }),
     researchLog: () => '{"week":"2026-11-22","misses":0}',
   };
   return { kit, shop, deps };
@@ -66,8 +66,10 @@ test("check writes the report into the kit's plans/reports and one stub that poi
   const report = readFileSync(join(kit, "plans/reports/digest-261122.md"), "utf8");
   assert.match(report, /^# Kit digest 2026-11-22, 7 days from 2026-11-15$/m);
   assert.match(report, /2 commits on main: feat 1, docs 1\. Releases: v0\.19\.0/);
+  assert.match(report, /^\| project \| opened \| merged \| closed unmerged \| open, updated in the window \| waiting drafts \|$/m);
   assert.match(report, /^\| digest-shop \| 1 \| 1 \| 0 \| 0 \| 0 \|$/m);
   assert.match(report, /^\| digest-kit \| 1 \| 10 \| 50 \| 30 \|$/m);
+  assert.match(report, /^2 transcript lines with usage did not parse and are not counted\.$/m);
   assert.match(report, /Output tokens: kit 25%, unmapped 0%\./);
   assert.match(report, /"misses":0/);
   const drafts = readdirSync(join(kit, "plans/drafts"));
@@ -78,7 +80,7 @@ test("check writes the report into the kit's plans/reports and one stub that poi
 test("the report lists at most 15 feat and fix subjects and counts the rest", async () => {
   const { kit, deps } = setup();
   const commits = () => Array.from({ length: 20 }, (_, i) => `fix: change ${i}`);
-  const entries = async () => [{ id: "u", at: "2026-11-20T00:00:00Z", cwd: "/nowhere", usage: { output_tokens: 10 } }];
+  const entries = async () => ({ skipped: 0, items: [{ id: "u", at: "2026-11-20T00:00:00Z", cwd: "/nowhere", usage: { output_tokens: 10 } }] });
   assert.equal(await check(["--repo", kit], { ...deps, commits, entries }), 0);
   const report = readFileSync(join(kit, "plans/reports/digest-261122.md"), "utf8");
   assert.equal(report.match(/^- fix: /gm).length, 15);

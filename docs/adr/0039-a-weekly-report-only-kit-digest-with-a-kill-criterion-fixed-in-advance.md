@@ -18,8 +18,8 @@ Rule 27 asks for "a weekly digest [that] compares client outcomes with kit commi
 
 1. **`kit-digest.mjs --repo <kit checkout>`** covers the last 7 days. It writes `plans/reports/digest-YYMMDD.md` into the folder of the kit's map, and one pending stub that names the report. `plans/` is gitignored there, so client names stay out of the public tree. The report has four parts:
    - **Kit.** Commit counts on `main` by conventional type, the releases, and up to 15 `feat` and `fix` subjects.
-   - **Client outcomes.** Per map other than the kit: the PRs by `@me` opened, merged, closed unmerged and open now, plus the drafts that wait. A failed `gh` call prints its reason in place of the row.
-   - **Spend.** Tokens per map, counted once per message id and attributed by each entry's own `cwd`. An entry whose `cwd` no map covers counts as `unmapped`. The report gives the kit's and the unmapped share of output tokens. It prints no USD, because no pinned pricing file exists.
+   - **Client outcomes.** Per map other than the kit: the PRs by `@me` opened, merged and closed unmerged in the window, the ones still open among those updated in it, and the drafts that wait. A failed `gh` call prints its reason in place of the row.
+   - **Spend.** Tokens per map, counted once per message id and attributed by each entry's own `cwd`. An entry whose `cwd` no map covers counts as `unmapped`. The report gives the kit's and the unmapped share of output tokens. It prints no USD, because no pinned pricing file exists. It also prints the count of transcript lines with usage that did not parse.
    - **Research.** The last line of `research-repeat.jsonl`.
 2. **It folds the streams in.** It reads the research-repeat log and counts the waiting drafts. compat-check, the breadth stub and research-repeat-count keep their own jobs.
 3. **The kill criterion, fixed now.** When 3 digest stubs wait unarchived, the next run writes no digest. It writes one `kit-digest kill` stub that proposes removing `tedy-kit-digest.timer`, and writes it once.

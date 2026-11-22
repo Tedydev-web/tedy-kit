@@ -54,17 +54,23 @@ export function spendBy(entries, since, owner) {
 const listing = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? listing(join(dir, entry.name)) : entry.name.endsWith(".jsonl") ? [join(dir, entry.name)] : []));
 
 async function transcriptEntries(since, root = join(homedir(), ".claude", "projects")) {
-  const entries = [];
+  const items = [];
+  let skipped = 0;
   for (const file of existsSync(root) ? listing(root) : []) {
     if (statSync(file).mtimeMs < since) continue;
     for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
       if (!line.includes('"usage"')) continue;
       let entry;
-      try { entry = JSON.parse(line); } catch { continue; }
-      if (entry.type === "assistant" && entry.message?.id && entry.message.usage) entries.push({ id: entry.message.id, at: entry.timestamp, cwd: entry.cwd ?? "", usage: entry.message.usage });
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        skipped += 1;
+        continue;
+      }
+      if (entry.type === "assistant" && entry.message?.id && entry.message.usage) items.push({ id: entry.message.id, at: entry.timestamp, cwd: entry.cwd ?? "", usage: entry.message.usage });
     }
   }
-  return entries;
+  return { items, skipped };
 }
 
 const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).split("\n").filter(Boolean);
@@ -128,7 +134,8 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     if (!owners.has(cwd)) owners.set(cwd, cwd ? resolveMap(cwd)?.map.name ?? null : null);
     return owners.get(cwd);
   };
-  const spend = spendBy(await d.entries(since), since, owner);
+  const transcripts = await d.entries(since);
+  const spend = spendBy(transcripts.items, since, owner);
   const output = Object.values(spend).reduce((sum, row) => sum + row.output, 0);
   const share = (name) => (output ? Math.round((100 * (spend[name]?.output ?? 0)) / output) : 0);
   const shares = `kit ${share(kit.name)}%, unmapped ${share("unmapped")}%`;
@@ -145,7 +152,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "",
     "## Client outcomes (PRs by @me)",
     "",
-    "| project | opened | merged | closed unmerged | open now | waiting drafts |",
+    "| project | opened | merged | closed unmerged | open, updated in the window | waiting drafts |",
     "|---|---|---|---|---|---|",
     ...rows,
     "",
@@ -156,6 +163,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     ...Object.entries(spend).sort(([, a], [, b]) => b.output - a.output).map(([name, row]) => `| ${name} | ${row.calls} | ${row.input} | ${row.cacheRead} | ${row.output} |`),
     "",
     `Output tokens: ${shares}. Unmapped is a session whose cwd no map covers, such as the workspace root.`,
+    ...(transcripts.skipped ? ["", `${transcripts.skipped} transcript lines with usage did not parse and are not counted.`] : []),
     "",
     "## Research prompts that skipped the agenda (last research-repeat line)",
     "",
