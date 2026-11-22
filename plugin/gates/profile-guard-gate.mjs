@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ask, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
-import { isTierFile, tierEditCheck } from "../lib/deploy-tier-edits.mjs";
+import { inProjects, isTierFile, tierEditCheck } from "../lib/deploy-tier-edits.mjs";
 import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";
 import { INTERPRETER, SHELLS, scriptOperand } from "../lib/shell-program-arguments.mjs";
 import { bashInputs, commandTokens } from "./git-gate.mjs";
@@ -14,6 +14,7 @@ import { expandHome, tokenize, walkParts } from "../lib/shell-segments.mjs";
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const GUARDED_FILES = ["config.json", "rules.md"];
 const HEAD_MOVES = new Set(["checkout", "switch", "reset", "pull", "merge", "rebase"]);
+const GIT_TREE_WRITES = new Set([...HEAD_MOVES, "restore", "rm", "mv", "clean", "stash", "apply", "revert", "cherry-pick"]);
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
 const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
 const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
@@ -44,6 +45,9 @@ export const TIER_RECORD_REASON =
 
 export const KILL_SWITCH_REASON =
   "tedy gate: this changes the infra kill switch, which stops every infra-run.mjs call while it exists. Turning it on or off belongs to the user: allow it only if the user asked for this exact change in this turn.";
+
+const weakenReason = (found) =>
+  `tedy gate: this edit weakens a project map (${found.join("; ")}), so the gates and roles that read it would check less. Allow it only if the user asked for this exact change in this turn.`;
 
 const tierReason = (lowered) =>
   `tedy gate: this edit lowers a deploy tier (${lowered.map((change) => `${change.key} was ${change.from}, now ${change.to}`).join("; ")}), so devops would treat that target with less care. Allow it only if the user asked for this exact change in this turn.`;
@@ -109,14 +113,22 @@ const realFile = (path) => join(real(dirname(path)), basename(path));
 const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
 const stronger = (a, b) => (!a ? b : !b ? a : STRONGER.indexOf(a) <= STRONGER.indexOf(b) ? a : b);
 
+function gitBase(dir, command) {
+  if (basename(command[0] ?? "") !== "git") return dir;
+  const at = command.indexOf("-C");
+  const sub = command.slice(1).find((token, index, rest) => !token.startsWith("-") && rest[index - 1] !== "-C");
+  return at >= 0 && command[at + 1] && GIT_TREE_WRITES.has(sub) ? resolve(dir, expandHome(command[at + 1])) : dir;
+}
+
 function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
   const reader = READERS.has(basename(command[0] ?? ""));
+  const bases = [...new Set([dir, gitBase(dir, command)])];
   let found = null;
   tokens.forEach((token, at) => {
-    const paths = spellings(token).map((form) => realFile(resolve(dir, expandHome(form))));
+    const paths = spellings(token).flatMap((form) => bases.map((base) => realFile(resolve(base, expandHome(form)))));
     const kill = paths.includes(killSwitch);
     const record = paths.some((path) => inside(records, path));
-    if (!kill && !record && !paths.some((path) => isTierFile(profile, path))) return;
+    if (!kill && !record && !paths.some((path) => isTierFile(profile, path) || inProjects(profile, path))) return;
     if (reader && !OUTPUT_REDIRECT.test(token) && !OUTPUT_REDIRECT.test(tokens[at - 1] ?? "x")) return;
     found = stronger(found, kill ? KILL_SWITCH_REASON : record ? TIER_RECORD_REASON : UNDIFFABLE_TIER_REASON);
   });
@@ -129,10 +141,12 @@ function tierEdit(input, target, places) {
   if (target === places.killSwitch) return KILL_SWITCH_REASON;
   if (inside(places.records, target)) return TIER_RECORD_REASON;
   if (!isTierFile(places.profile, target)) return null;
-  const { undiffable, lowered } = tierEditCheck(input, target, places.profile);
+  const { undiffable, lowered, weakened } = tierEditCheck(input, target, places.profile);
   if (undiffable) return UNDIFFABLE_TIER_REASON;
-  return lowered.length ? tierReason(lowered) : null;
+  return lowered.length ? tierReason(lowered) : weakened.length ? weakenReason(weakened) : null;
 }
+
+const WEAKENING_SET = (key, value) => /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value));
 
 export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir() } = {}) {
   const cwd = input.cwd ?? process.cwd();
@@ -167,7 +181,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (args.length && !args.includes("--check") && !args.includes("--help")) return RELEASE_REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
-      if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && /^deploy(?:\.|$)/.test(tokens[at + 3] ?? ""))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
+      if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(tokens[at + 3] ?? "", tokens[at + 4] ?? ""))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
       if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, commandTokens(text), places));

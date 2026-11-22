@@ -39,6 +39,19 @@ function record(pairs, infra, file) {
   return resolvedTiers({ maps: pairs.map(([, value]) => value).filter(isObject), infra }, map.name);
 }
 
+export const inProjects = (profile, path) => path === join(profile, "projects") || path.startsWith(`${join(profile, "projects")}/`);
+
+const readonlyRepos = (map) => (isObject(map) && Array.isArray(map.repos) ? map.repos : []).filter((repo) => repo?.readonly === true).map((repo) => repo.path);
+
+export function weakenings(before, after) {
+  if (!isObject(before)) return [];
+  const still = new Set(readonlyRepos(after));
+  const found = readonlyRepos(before).filter((path) => !still.has(path)).map((path) => `repo ${path} is no longer readonly`);
+  if (before.tracker && !(isObject(after) && after.tracker)) found.push("the tracker is removed");
+  if (isObject(before.deploy) && !(isObject(after) && isObject(after.deploy))) found.push("the deploy block is removed");
+  return found;
+}
+
 export function tierEditCheck(input, target, profile) {
   const projects = join(profile, "projects");
   const infraFile = join(profile, INFRA_FILE);
@@ -56,5 +69,5 @@ export function tierEditCheck(input, target, profile) {
   for (const file of files) {
     for (const change of tierDowngrades(record(before, beforeInfra, file), record(afterMaps, afterInfra, file))) seen.set(`${change.key} ${change.from} ${change.to}`, change);
   }
-  return { lowered: [...seen.values()] };
+  return { lowered: [...seen.values()], weakened: target === infraFile ? [] : weakenings(parsed(current), after) };
 }
