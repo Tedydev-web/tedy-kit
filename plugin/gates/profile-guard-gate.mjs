@@ -2,6 +2,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { callFields, head } from "../lib/gate-log-call.mjs";
 import { ask, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
@@ -255,7 +256,7 @@ export function run() {
   try {
     const reason = evaluate(input);
     if (reason) {
-      logGate({ hook: "profile-guard-gate", decision: "ask", tool: input.tool_name, cwd: input.cwd });
+      logGate({ hook: "profile-guard-gate", decision: "ask", tool: input.tool_name, cwd: input.cwd, ...callFields(input), reason: head(reason) });
       ask(reason);
     }
   } catch (error) {

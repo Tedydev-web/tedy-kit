@@ -31,3 +31,12 @@ test("approval load counts hook asks per gate, AskUserQuestion calls once per to
   assert.match(text, /2026-11-20 \| 2 \| 1 \| 2 \| 1/);
   assert.match(text, /git-gate 1, profile-guard-gate 1/);
 });
+
+test("approval load also counts the asks in the older gate log", () => {
+  const state = tempDir("tedy-load-state-");
+  writeFileSync(join(state, "gate-log.1.jsonl"), line({ at: "2026-11-19T08:00:00Z", hook: "git-gate", decision: "ask" }));
+  writeFileSync(join(state, "gate-log.jsonl"), line({ at: "2026-11-20T08:00:00Z", hook: "git-gate", decision: "ask" }));
+  const load = approvalLoad({ state, projects: tempDir("tedy-load-projects-"), since: "2026-11-14" });
+  assert.deepEqual(Object.keys(load.days), ["2026-11-19", "2026-11-20"]);
+  assert.deepEqual(load.byHook, { "git-gate": 2 });
+});

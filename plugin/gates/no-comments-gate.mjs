@@ -28,7 +28,7 @@ export function run() {
     const result = mode ? checkEdit(input.tool_name, input.tool_input) : { allow: true };
     if (!result.allow && mode === "observe") logGate({ hook: "no-comments-edit", decision: "observe", file: input.tool_input?.file_path, reason: result.reason });
     else if (!result.allow) {
-      logGate({ hook: "no-comments-edit", decision: "deny", file: input.tool_input?.file_path });
+      logGate({ hook: "no-comments-edit", decision: "deny", file: input.tool_input?.file_path, reason: result.reason });
       deny(result.reason);
     }
   } catch (error) {

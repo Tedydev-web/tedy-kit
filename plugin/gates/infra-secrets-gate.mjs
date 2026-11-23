@@ -2,6 +2,7 @@ import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { boundedGlobMatch } from "../lib/bounded-glob.mjs";
+import { callFields } from "../lib/gate-log-call.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { RUNNER_SECRET_DIR } from "../lib/infra-classify-aws.mjs";
 import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
@@ -94,23 +95,27 @@ function commandReaches(command, cwd, dir) {
   return false;
 }
 
-export function evaluate(input, { secretDir = secretDirOf() } = {}) {
+export function evaluate(input, { secretDir = secretDirOf(), trace = {} } = {}) {
   const tool = String(input?.tool_name ?? "");
   const toolInput = input?.tool_input ?? {};
   const cwd = typeof input?.cwd === "string" ? input.cwd : process.cwd();
   const dir = resolve(secretDir);
+  const refuse = (check) => {
+    trace.check = check;
+    return REASON;
+  };
   if (CTX.test(tool)) {
-    if (toolInput.language !== "shell" && typeof toolInput.code === "string" && toolInput.code.includes(RUNNER_SECRET_DIR)) return REASON;
+    if (toolInput.language !== "shell" && typeof toolInput.code === "string" && toolInput.code.includes(RUNNER_SECRET_DIR)) return refuse("context-mode code names the secrets folder");
     const own = typeof toolInput.cwd === "string" ? toolInput.cwd : cwd;
     const commands = toolInput.language === "shell" ? [toolInput.code] : Array.isArray(toolInput.commands) ? toolInput.commands.map((item) => (typeof item === "string" ? item : item?.command)) : [];
-    if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir))) return REASON;
+    if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir))) return refuse("a context-mode command reaches the secrets folder");
   }
-  if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir)) return REASON;
-  if (tool === "Grep" && typeof toolInput.path !== "string" && reaches(resolve(cwd), dir, true)) return REASON;
+  if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir)) return refuse("the command reaches the secrets folder");
+  if (tool === "Grep" && typeof toolInput.path !== "string" && reaches(resolve(cwd), dir, true)) return refuse("a search from the working directory covers the secrets folder");
   for (const field of PATH_FIELDS) {
     const value = toolInput[field];
     if (typeof value !== "string") continue;
-    if (NAMED.test(value) || reaches(resolve(cwd, expandHome(value)), dir, tool !== "Read")) return REASON;
+    if (NAMED.test(value) || reaches(resolve(cwd, expandHome(value)), dir, tool !== "Read")) return refuse("the path reaches the secrets folder");
   }
   return null;
 }
@@ -118,9 +123,10 @@ export function evaluate(input, { secretDir = secretDirOf() } = {}) {
 export function run() {
   const input = readHookInput({ askOnFailure: true });
   try {
-    const reason = evaluate(input);
+    const trace = {};
+    const reason = evaluate(input, { trace });
     if (reason) {
-      logGate({ hook: "infra-secrets-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd });
+      logGate({ hook: "infra-secrets-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd, ...callFields(input), reason: trace.check });
       deny(reason);
     }
   } catch (error) {

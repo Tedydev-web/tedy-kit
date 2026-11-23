@@ -30,8 +30,8 @@ export function approvalLoad({ state = stateDir(), projects = join(process.env.C
   const days = {};
   const byHook = {};
   const day = (at) => (days[at.slice(0, 10)] ??= { hookAsks: 0, questions: 0, asked: 0, prompts: 0 });
-  const log = join(state, "gate-log.jsonl");
-  for (const text of existsSync(log) ? readFileSync(log, "utf8").split("\n") : []) {
+  const logs = ["gate-log.1.jsonl", "gate-log.jsonl"].map((name) => join(state, name)).filter((file) => existsSync(file));
+  for (const text of logs.flatMap((file) => readFileSync(file, "utf8").split("\n"))) {
     const entry = parse(text);
     if (entry?.decision !== "ask" || typeof entry.at !== "string" || entry.at < since) continue;
     day(entry.at).hookAsks += 1;

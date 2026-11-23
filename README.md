@@ -127,6 +127,8 @@ The first restores the 28 kit publish rules and the 2 infra runner rules (`Bash(
 
 Every refusal says which check refused: a refused `github-write.mjs` run ends with `refused by github-write: nothing was written` or `refused by pins: nothing was written`, and the publish-quote gate's reason starts `tedy gate (publishQuote)`. Each is logged to the gate log with `"decision":"refused"` and its reason. When `github-write.mjs` fails, its last line says whether a write was sent.
 
+The gate log is `<state>/gate-log.jsonl`. Every row has the time, the hook and its decision, plus the session, the tool and the working directory of the call. A row that asks or denies also has the reason and the first 200 characters of the command, or the file path; a command that carries a secret value as an argument is withheld. At 5 MB the log moves to `gate-log.1.jsonl`, replacing the previous one, so about 10 MB of history is kept. A row that cannot be written never changes a gate's decision.
+
 ## Pinned sources
 
 A draft is only as current as the sources it was read from. The kit records them in its state directory, without reading cites out of the text, at two moments:

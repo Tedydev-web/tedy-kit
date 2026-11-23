@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
 
@@ -17,7 +18,7 @@ const INSTEAD = "Use git log/show/diff/blame/grep, rg, grep, cat, head, sed -n '
 
 export const isReviewer = (input) => (input.tool_name === "Bash" || input.tool_name === "Monitor") && input.agent_type === REVIEWER;
 
-const refuse = (segment, why) => ({ decision: "deny", reason: `tedy reviewer gate: the reviewer is read-only, so "${segment}" is refused (${why}). ${INSTEAD}` });
+const refuse = (segment, why) => ({ decision: "deny", why, reason: `tedy reviewer gate: the reviewer is read-only, so "${segment}" is refused (${why}). ${INSTEAD}` });
 
 function redirectProblem(tokens) {
   const args = [];
@@ -122,7 +123,7 @@ export function run() {
   const command = input.tool_input?.command ?? "";
   try {
     const verdict = reviewerVerdict(command, input.cwd ?? process.cwd());
-    logGate({ hook: "reviewer-gate", decision: verdict.decision, agent: input.agent_id, command: command.slice(0, 200) });
+    logGate({ hook: "reviewer-gate", decision: verdict.decision, agent: input.agent_id, ...(verdict.decision === "allow" ? { command: head(command) } : { command: commandHead(command, input.cwd), reason: head(verdict.why ?? verdict.reason) }) });
     if (verdict.decision === "deny") deny(verdict.reason);
     if (verdict.decision === "ask") ask(verdict.reason);
   } catch (error) {

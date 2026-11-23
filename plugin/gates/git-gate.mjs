@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { commandHead } from "../lib/gate-log-call.mjs";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
 import { batchSummary, itemCommand, MOVES_REFUSAL, movesAllowed, parseArgs, readBatch, shownSummary, SHOWS_REFUSAL } from "../lib/publish-batch.mjs";
@@ -806,7 +807,7 @@ function judge(input, tool) {
       }
       if (quoted && (!quoted.ask || result.allow)) result = { allow: false, ...quoted };
     }
-    if (!result.allow) logGate({ hook: "git-gate", decision: result.ask ? "ask" : "deny", tool, command: command.slice(0, 200), cwd: input.cwd, reason: result.reason });
+    if (!result.allow) logGate({ hook: "git-gate", decision: result.ask ? "ask" : "deny", tool, command: commandHead(command, input.cwd), cwd: input.cwd, reason: result.reason });
     return result;
   } catch (error) {
     return checkFailed(command, tool, error);
@@ -826,7 +827,7 @@ export function checkFailed(command, tool, error) {
     logGate({ hook: "git-gate", decision: "deny", tool, error: `${message}; ${errorText(unreadableError)}` });
     return { allow: false, reason: `tedy gate: could not read this command (${errorText(unreadableError)}), so it is refused unchecked. ${REWRITE}` };
   }
-  logGate({ hook: "git-gate", decision: "ask", tool, command: text.slice(0, 200), error: message });
+  logGate({ hook: "git-gate", decision: "ask", tool, command: commandHead(text), error: message });
   return { allow: false, ask: true, reason: publish ? `tedy gate: could not check this publish command (${message}). Approve only if you have seen the exact draft.` : `tedy gate: could not check this command (${message}). Allow it only if the user asked for it.` };
 }
 

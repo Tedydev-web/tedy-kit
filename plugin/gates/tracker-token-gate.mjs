@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { boundedGlobMatch } from "../lib/bounded-glob.mjs";
+import { callFields } from "../lib/gate-log-call.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
 import { trackersWithToken } from "../lib/tracker.mjs";
@@ -80,32 +81,37 @@ function namesConfig(path, config) {
   }
 }
 
-export function evaluate(toolInput, host, { configFile = FIRST?.token.file, patterns = FIRST?.token.patterns ?? [], reason = REASON, cwd = process.cwd() } = {}) {
+export function evaluate(toolInput, host, { configFile = FIRST?.token.file, patterns = FIRST?.token.patterns ?? [], reason = REASON, cwd = process.cwd(), trace = {} } = {}) {
   const REASON = reason;
+  const refuse = (check) => {
+    trace.check = check;
+    return REASON;
+  };
   const texts = strings(toolInput);
-  if (texts.some((text) => patterns.some((pattern) => pattern.test(text)))) return REASON;
-  if (host && texts.some((text) => text.includes(host) && WRITE_VERB.test(text))) return REASON;
+  if (texts.some((text) => patterns.some((pattern) => pattern.test(text)))) return refuse("the call names the token file");
+  if (host && texts.some((text) => text.includes(host) && WRITE_VERB.test(text))) return refuse("the call writes to the tracker host");
   if (!configFile) return null;
   if (!existsSync(configFile)) return null;
   const config = real(configFile);
   const configDir = dirname(config);
   if (typeof toolInput?.command === "string") {
     const { paths, searched } = bashPaths(toolInput.command, cwd);
-    if ([...paths].some((path) => namesConfig(path, config)) || [...searched].some((path) => contains(real(path), configDir))) return REASON;
+    if ([...paths].some((path) => namesConfig(path, config))) return refuse("a word in the command resolves to the token file");
+    if ([...searched].some((path) => contains(real(path), configDir))) return refuse("the command searches a folder that holds the token file");
   }
   for (const field of PATH_FIELDS) {
     if (typeof toolInput?.[field] !== "string") continue;
     const path = resolve(cwd, expandHome(toolInput[field]));
-    if (namesConfig(path, config)) return REASON;
+    if (namesConfig(path, config)) return refuse("the path resolves to the token file");
     const target = real(path);
-    if (field === "path" && contains(target, configDir)) return REASON;
+    if (field === "path" && contains(target, configDir)) return refuse("the search path holds the token file");
   }
   return null;
 }
 
-export function evaluateAll(toolInput, cwd) {
+export function evaluateAll(toolInput, cwd, trace = {}) {
   for (const adapter of GUARDED) {
-    const reason = evaluate(toolInput, trackerHost(undefined, adapter), { configFile: adapter.token.file, patterns: adapter.token.patterns, reason: adapter.token.reason, cwd });
+    const reason = evaluate(toolInput, trackerHost(undefined, adapter), { configFile: adapter.token.file, patterns: adapter.token.patterns, reason: adapter.token.reason, cwd, trace });
     if (reason) return reason;
   }
   return null;
@@ -114,9 +120,10 @@ export function evaluateAll(toolInput, cwd) {
 export function run() {
   const input = readHookInput({ askOnFailure: true });
   try {
-    const reason = evaluateAll(input.tool_input, input.cwd ?? process.cwd());
+    const trace = {};
+    const reason = evaluateAll(input.tool_input, input.cwd ?? process.cwd(), trace);
     if (reason) {
-      logGate({ hook: "tracker-token-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd });
+      logGate({ hook: "tracker-token-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd, ...callFields(input), reason: trace.check });
       deny(reason);
     }
   } catch (error) {

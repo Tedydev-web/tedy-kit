@@ -1,4 +1,4 @@
-import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { redact } from "./api-request.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
@@ -6,9 +6,15 @@ import { STATE_DIR } from "./state-dir.mjs";
 
 export { STATE_DIR };
 
+export const MAX_GATE_LOG_BYTES = 5_000_000;
+const STALE_GUARD_MS = 60_000;
+let call = {};
+
 export function readHookInput({ askOnFailure = false } = {}) {
   try {
-    return JSON.parse(readFileSync(0, "utf8"));
+    const input = JSON.parse(readFileSync(0, "utf8"));
+    call = Object.fromEntries(Object.entries({ session: input?.session_id, tool: input?.tool_name, cwd: input?.cwd }).filter(([, value]) => typeof value === "string"));
+    return input;
   } catch {
     logGate({ hook: basename(process.argv[1] ?? "", ".mjs"), decision: "hook-input-unreadable" });
     if (askOnFailure) {
@@ -19,11 +25,39 @@ export function readHookInput({ askOnFailure = false } = {}) {
   }
 }
 
+function clearStaleGuard(guard) {
+  try {
+    if (Date.now() - statSync(guard).mtimeMs > STALE_GUARD_MS) rmSync(guard, { force: true });
+  } catch (error) {
+    if (error.code !== "ENOENT") process.stderr.write(`tedy gate log rotation failed: ${error.message}\n`);
+  }
+}
+
+function rotate(file) {
+  const guard = `${file}.rotating`;
+  try {
+    if (statSync(file).size < MAX_GATE_LOG_BYTES) return;
+    closeSync(openSync(guard, "wx", 0o600));
+  } catch (error) {
+    if (error.code === "EEXIST") clearStaleGuard(guard);
+    else if (error.code !== "ENOENT") process.stderr.write(`tedy gate log rotation failed: ${error.message}\n`);
+    return;
+  }
+  try {
+    if (statSync(file).size >= MAX_GATE_LOG_BYTES) renameSync(file, join(STATE_DIR, "gate-log.1.jsonl"));
+  } catch (error) {
+    process.stderr.write(`tedy gate log rotation failed: ${error.message}\n`);
+  } finally {
+    rmSync(guard, { force: true });
+  }
+}
+
 export function logGate(entry) {
   try {
     mkdirSync(STATE_DIR, { recursive: true });
-    const fields = Object.fromEntries(Object.entries(entry).map(([key, value]) => [key, typeof value === "string" ? redact(value) : value]));
+    const fields = Object.fromEntries(Object.entries({ ...call, ...entry }).map(([key, value]) => [key, typeof value === "string" ? redact(value) : value]));
     const file = join(STATE_DIR, "gate-log.jsonl");
+    rotate(file);
     appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), root: process.env.CLAUDE_PLUGIN_ROOT, ...fields }) + "\n", { mode: 0o600 });
     chmodSync(file, 0o600);
   } catch (error) {

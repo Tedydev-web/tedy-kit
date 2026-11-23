@@ -3,6 +3,7 @@ import { realpathSync, statSync } from "node:fs";
 import { basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bashInputs, commandTokens } from "./git-gate.mjs";
+import { callFields, head } from "../lib/gate-log-call.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { hasRunApproval, runApprovalsDir } from "../lib/review-run-approval.mjs";
 import { scriptOperand } from "../lib/shell-program-arguments.mjs";
@@ -161,7 +162,7 @@ export function run() {
   try {
     const verdict = reviewRunVerdict(input);
     if (!verdict) return;
-    logGate({ hook: "review-run-gate", decision: "deny", head: verdict.sha, dir: verdict.top });
+    logGate({ hook: "review-run-gate", decision: "deny", head: verdict.sha, dir: verdict.top, ...callFields(input), reason: head(verdict.reason) });
     deny(verdict.reason);
   } catch (error) {
     logGate({ hook: "review-run-gate", decision: "deny-on-error", error: error.message });

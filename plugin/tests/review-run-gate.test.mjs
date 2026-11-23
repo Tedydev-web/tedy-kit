@@ -2,7 +2,7 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluate } from "../gates/git-gate.mjs";
@@ -293,6 +293,9 @@ test("the hook denies through its shim with the state folder's approvals, and pa
   const output = JSON.parse(denied.stdout).hookSpecificOutput;
   assert.equal(output.permissionDecision, "deny");
   assert.ok(output.permissionDecisionReason.includes(setup.head));
+  const row = JSON.parse(readFileSync(join(state, "gate-log.jsonl"), "utf8").trim().split("\n").at(-1));
+  assert.deepEqual([row.hook, row.decision, row.tool, row.command], ["review-run-gate", "deny", "Bash", "npm test"]);
+  assert.ok(row.reason.startsWith("tedy review-run gate:") && row.reason.length <= 200);
   mkdirSync(join(state, "review-runs"), { recursive: true });
   writeFileSync(join(state, "review-runs", `${setup.head}.json`), '{"scope":"lint"}\n');
   assert.equal(hook().stdout, "");
