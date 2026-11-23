@@ -1,19 +1,19 @@
 # 0045: A push that carries a secret-looking value in any file asks
 
-Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question with the place named and never the value).
+Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date).
 
 ## Context
 
 The git gate already reads the commits a push sends that the target remote lacks, and refuses the push when they add a secret-looking value to a `.claude/settings*.json` (ADR 0002). Every other file passed unread. The same pattern list checks the whole tree at release time (`public-scan.mjs`, ADR 0042) and a teammate's change in a review, but not the user's own push from a project repository.
 
-On 2026-11-23 the remote-ref reflogs of the repositories on the maintainer's machine gave 695 recorded pushes with a known before and after. Replayed through the patterns, 25 of them (3.6%) add at least one matching line: 16 files under test or fixture folders, 5 documents, the rest source and config files, none a dotenv file. Whether any of the 25 is a real secret was not determined, because the values were not read. One push was too large to read. The first push of a new branch leaves no before, so those are not in the count.
+On 2026-11-23 the remote-ref reflogs of the repositories on the maintainer's machine gave 695 recorded pushes with a known before and after. Replayed through the patterns, 25 of them (3.6%) add at least one matching line, at 74 places. In 12 of the 25 every matching file is a test or fixture file, in 3 every one is a document, and 10 touch at least one source or config file; none touches a dotenv file. Whether any of the 25 is a real secret was not determined, because the values were not read. One push was too large to read. The first push of a new branch leaves no before, so those are not in the count.
 
-Hosting-side protection does not cover this. GitHub's push protection for a user's own account covers public repositories; a private repository needs it enabled by its owner.
+Hosting-side protection is not known to cover this. GitHub documents push protection for users as "on by default for public repositories" (https://docs.github.com/en/code-security/secret-scanning/working-with-secret-scanning-and-push-protection/push-protection-for-users); the user's project repositories are private, and whether their owners enabled it was not checked.
 
 ## Decision
 
 1. **Every file is scanned, and a match asks.** For a push, the gate reads the added lines of the commits the target remote lacks and asks when one matches the pattern list the public scan uses. The question names up to five places as `file:line (commit <short sha>)` and counts the rest. It never shows the value.
-2. **It asks, it does not refuse.** A pattern list cannot tell a test fixture from a live key, and the replay shows fixtures are the common case. The user answers; no allow list, ignore file or inline marker is kept.
+2. **It asks, it does not refuse.** A pattern list cannot tell a test fixture from a live key, and in about half of the replayed questions every match sits in a test file. The user answers; no allow list, ignore file or inline marker is kept.
 3. **The settings refusal stays a refusal.** A match in a `.claude/settings*.json` is still refused before this question is reached.
 4. **A push too large to read asks.** When the patch of the outgoing commits passes 64 MB the gate asks instead of passing them unscanned. Any other failure to read them (no repository, no commits) passes, as it does for the settings check: such a push fails on its own.
 5. **Always on**, with no setting. Another reason to ask about the same push is shown beside this one.
@@ -35,7 +35,7 @@ Hosting-side protection does not cover this. GitHub's push protection for a user
   - https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection "push protection blocks pushes that contain secrets before they reach your repository"
   - https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection "anyone with write access to the repository can bypass push protection by specifying a bypass reason"
   - Lesson: the vendor stops the secret at the push, not after it, and lets the person who pushes pass a match by giving a reason.
-  - Taken: decisions 1 and 2, the check at the push and a question a person can answer. Not taken: reliance on the hosting side, which the user's private repositories do not have by default.
+  - Taken: decisions 1 and 2, the check at the push and a question a person can answer. Not taken: reliance on the hosting side, which is documented as on by default for public repositories only.
 - gitleaks/gitleaks (MIT, studied 2026-11-23, via github)
   - card: gitleaks-gitleaks
   - https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/README.md#L177 "You can configure the behavior of `git log -p` with the `log-opts` option."
