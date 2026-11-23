@@ -12,7 +12,7 @@ export function procedureProblems(texts, exists) {
   const problems = [];
   if (Buffer.byteLength(texts["docs/prior-art/procedure.md"]) > 8192) problems.push("procedure.md is over 8 KB");
   for (const [page, text] of Object.entries(texts)) {
-    for (const [script] of text.matchAll(/[\w./-]*[\w-]+\.(?:mjs|py)\b/g)) {
+    for (const [script] of text.matchAll(/(?<![\w./-])[\w./-]*[\w-]\.(?:mjs|py)\b/g)) {
       if (!script.includes("/") || exists(script)) continue;
       problems.push(`${page} names ${script}, which does not exist`);
     }
