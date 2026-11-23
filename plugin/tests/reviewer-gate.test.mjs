@@ -1,6 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isReviewer, reviewerVerdict } from "../gates/reviewer-gate.mjs";
 
@@ -93,4 +94,35 @@ test("network fetches ask the user", () => {
 test("a refusal says what the reviewer may run instead", () => {
   assert.match(reviewerVerdict("git commit -m x", "/repo").reason, /read-only/);
   assert.match(reviewerVerdict("git commit -m x", "/repo").reason, /git commit/);
+});
+
+test("the reviewer's prompt names only command forms the gate decides the way the prompt says", () => {
+  const section = readFileSync(new URL("../agents/reviewer.md", import.meta.url), "utf8").split("\n## Commands\n")[1]?.split("\n## ")[0] ?? "";
+  const bullet = (name) => section.split("\n").find((line) => line.startsWith(`- ${name}:`)) ?? "";
+  const quoted = (text) => [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+  const runnable = (form) => form.replace("N,Mp", "1,2p").replace("<file>", "f").replace("<dir>", ".");
+
+  const [reads, refused] = bullet("Programs").split("There is no");
+  assert.ok(quoted(reads).length > 10 && quoted(refused).length > 3, "the Programs line lists what runs and what does not");
+  for (const form of quoted(reads)) assert.equal(decision(runnable(form)), "allow", form);
+  for (const form of quoted(refused)) assert.equal(decision(form), "deny", form);
+
+  const [gitReads, gitNote] = bullet("git").split("List branches");
+  assert.ok(quoted(gitReads).length > 8, "the git line lists the read subcommands");
+  for (const form of quoted(gitReads)) assert.equal(decision(form.startsWith("-") ? `git ${runnable(form)} status` : `git ${form}`), "allow", form);
+  const [branches, noBranch] = quoted(gitNote);
+  assert.equal(decision(branches), "allow", branches);
+  assert.equal(decision(noBranch), "deny", noBranch);
+
+  const scripts = [...bullet("node").matchAll(/([\w-]+\.mjs) ([a-z|]+)/g)].flatMap(([, name, subs]) => subs.split("|").map((sub) => `node ${SCRIPTS}${name} ${sub}`));
+  assert.equal(scripts.length, 9);
+  for (const command of scripts) assert.equal(decision(command), "allow", command);
+  assert.equal(decision(`node ${SCRIPTS}openproject.mjs get /api/v3/work_packages/1`), "deny");
+
+  for (const command of ["gh pr view 1", "gh pr diff 1", "gh pr list", "gh pr checks 1", "gh issue view 1", "gh issue list", "gh api repos/o/r/pulls/1"]) assert.equal(decision(command), "allow", command);
+  for (const command of ["gh api -X POST repos/o/r/issues", "gh api repos/o/r/issues -f title=x"]) assert.equal(decision(command), "deny", command);
+
+  assert.match(bullet("Paths"), /NAME=value/);
+  for (const command of ["P=/x/plugin; cat $P/shared/a.md", "cat $(ls)", "cat `ls`", "git diff a b > /tmp/a.diff"]) assert.equal(decision(command), "deny", command);
+  for (const command of ["rg -n x src > /dev/null 2>&1", "cat a && ls b; rg x src | head -5"]) assert.equal(decision(command), "allow", command);
 });
