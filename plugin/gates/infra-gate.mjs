@@ -9,7 +9,7 @@ import { stateDir } from "../lib/state-dir.mjs";
 import { mainTranscript, shownSince, transcriptSince } from "./publish-quote-gate.mjs";
 import { INTERPRETER, scriptOperand } from "../lib/shell-program-arguments.mjs";
 import { tokenize, walkCommands } from "../lib/shell-segments.mjs";
-import { bashInputs, CTX_TOOL, globMatches, loadAskRules, strippedWords, UNREADABLE_REASON } from "./git-gate.mjs";
+import { bashInputs, CTX_TOOL, globMatches, loadAskRules, REWRITE, strippedWords, UNREADABLE_REASON } from "./git-gate.mjs";
 
 export const RUNNER = fileURLToPath(new URL("../scripts/infra-run.mjs", import.meta.url));
 const RUNNER_SCRIPT = /(?:^|\/)infra-run\.mjs$/;
@@ -27,7 +27,7 @@ const NO_RUNNER = {
 const targetText = (finding) => (finding.target?.name ? `${finding.target.kind} ${finding.target.name}, tier ${finding.tier}` : finding.tier === "implicit" ? "no explicit target, so it counts as prod" : `tier ${finding.tier}`);
 
 export function reasonFor(finding) {
-  if (finding.cls === "X") return UNREADABLE_REASON;
+  if (finding.cls === "X") return finding.unchecked ? `tedy infra gate: the gate cannot check this command: ${finding.why}. ${REWRITE}` : UNREADABLE_REASON;
   const shown = finding.secretInArgv ? `\`${finding.argv[0]} …\` (its secret value is not repeated here)` : `\`${finding.segment.slice(0, 160)}\``;
   if (finding.prodRefused) return `tedy infra gate: ${shown} is ${finding.prodRefused} on ${targetText(finding)}. The gate and the runner both refuse it on a prod-tier or unknown target, in every form. Draft the exact command and its preview for the user to run by hand, quote both in the reply, and do not route around this gate.`;
   if (finding.refused) return `tedy infra gate: ${shown} is refused in every form, the runner included: ${finding.why}. Tell the user what you need and let them run it.`;

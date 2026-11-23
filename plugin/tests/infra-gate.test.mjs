@@ -35,7 +35,23 @@ test("failure class: a parse failure or nesting too deep is refused as unreadabl
   const deep = `aws s3 ls ${"$(".repeat(21)}x${")".repeat(21)}`;
   assert.equal(evaluate(deep, "/", inventory).cls, "X");
   assert.equal(evaluate(`aws s3 ls ${"a".repeat(10_001)}`, "/", inventory).cls, "X");
-  assert.match(evaluate(deep, "/", inventory).reason, /code the gate cannot read/);
+  assert.match(evaluate('eval "aws s3 ls"', "/", inventory).reason, /code the gate cannot read/);
+});
+
+test("failure class: a command too deep, too long or left unclosed is refused with its own cause, not the unreadable-code text", () => {
+  const inventory = infraInventory();
+  const causes = [
+    [`aws s3 ls ${"$(".repeat(21)}x${")".repeat(21)}`, /command substitutions nested too deeply/],
+    [`aws s3 ls ${"a".repeat(10_001)}`, /longer than 10000 characters/],
+    ["aws s3 ls 'never closed", /a quote, a substitution or an expansion never closes/],
+  ];
+  for (const [command, cause] of causes) {
+    const { reason } = evaluate(command, "/", inventory);
+    assert.match(reason, /^tedy infra gate: /, command.slice(0, 40));
+    assert.match(reason, cause, command.slice(0, 40));
+    assert.doesNotMatch(reason, /code the gate cannot read/, command.slice(0, 40));
+    assert.match(reason, /Rewrite it so every command word is literal/, command.slice(0, 40));
+  }
 });
 
 test("failure class: an unreadable inventory makes every target prod, and metadata reads still run", () => {

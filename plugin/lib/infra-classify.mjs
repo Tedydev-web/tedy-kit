@@ -140,11 +140,11 @@ function settle(finding, inventory, contextTier = null) {
 
 export function classifyCommand(command, cwd, inventory, { depth = 0, host = null } = {}) {
   if (command.length > MAX_COMMAND) {
-    const finding = { tool: "shell", cls: "X", why: `longer than ${MAX_COMMAND} characters`, segment: command.slice(0, 200), tier: "implicit" };
+    const finding = { tool: "shell", cls: "X", why: `longer than ${MAX_COMMAND} characters`, unchecked: true, segment: command.slice(0, 200), tier: "implicit" };
     return { worst: finding, findings: [finding] };
   }
   const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
-  const findings = tooDeep || unclosed ? [{ tool: "shell", cls: "X", why: tooDeep ? "command substitutions nested too deeply" : "a quote, a substitution or an expansion never closes, or the shell's reading is unclear (a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair)", segment: command.slice(0, 200), tier: "implicit" }] : [];
+  const findings = tooDeep || unclosed ? [{ tool: "shell", cls: "X", why: tooDeep ? "command substitutions nested too deeply" : "a quote, a substitution or an expansion never closes, or the shell's reading is unclear (a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair)", unchecked: true, segment: command.slice(0, 200), tier: "implicit" }] : [];
   for (const { text, piped, changesDir, comment } of parts) {
     if (changesDir) continue;
     if (!comment && unreadable(text, piped)) {

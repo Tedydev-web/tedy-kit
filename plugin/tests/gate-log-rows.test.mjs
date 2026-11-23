@@ -94,3 +94,22 @@ test("no gate log row keeps a secret value that a command carries as a plain wor
   const withheld = text.split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.command === WITHHELD).map((row) => row.hook);
   assert.deepEqual([...new Set(withheld)].sort(), ["git-gate", "infra-gate", "reviewer-gate"]);
 });
+
+test("the infra gate's answer and its log row name the cause when a command is left unclosed, too deep or too long", () => {
+  const causes = [
+    ["echo 'never closed", /never closes/],
+    [`echo ${"$(".repeat(21)}x${")".repeat(21)}`, /nested too deeply/],
+    [`echo ${"a".repeat(10_001)}`, /longer than 10000 characters/],
+  ];
+  for (const [command, cause] of causes) {
+    const state = tempDir("tedy-rows-state-");
+    const run = spawnSync(process.execPath, [join(SCRIPTS, "infra-gate.mjs")], { input: JSON.stringify(bash(command)), encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: PROFILE, TEDY_STATE_DIR: state } });
+    const answer = JSON.parse(run.stdout).hookSpecificOutput;
+    const row = JSON.parse(readFileSync(join(state, "gate-log.jsonl"), "utf8").trim().split("\n").at(-1));
+    assert.equal(answer.permissionDecision, "deny", command.slice(0, 40));
+    for (const text of [answer.permissionDecisionReason, row.reason]) {
+      assert.match(text, cause, command.slice(0, 40));
+      assert.doesNotMatch(text, /code the gate cannot read/, command.slice(0, 40));
+    }
+  }
+});
