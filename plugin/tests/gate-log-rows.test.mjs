@@ -95,6 +95,17 @@ test("no gate log row keeps a secret value that a command carries as a plain wor
   assert.deepEqual([...new Set(withheld)].sort(), ["git-gate", "infra-gate", "reviewer-gate"]);
 });
 
+test("the push report row withholds a command that carries a secret value as a plain word", () => {
+  const value = "plainword-not-shaped-123";
+  const command = `aws ssm put-parameter --name /a/b --value ${value} --type SecureString && git push origin feat`;
+  const input = { hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command }, tool_response: { stdout: "", stderr: "fatal: no upstream" }, cwd: CWD, session_id: "s-rows" };
+  const rows = rowsOf("push-report.mjs", input);
+  assert.deepEqual(rows.map((row) => [row.hook, row.decision, row.command]), [["push-report", "skipped-failed-push", WITHHELD]]);
+  assert.equal(JSON.stringify(rows).includes(value), false);
+  const plain = rowsOf("push-report.mjs", { ...input, tool_input: { command: "git push origin feat" } });
+  assert.deepEqual(plain.map((row) => row.command), ["git push origin feat"]);
+});
+
 test("the infra gate's answer and its log row name the cause when a command is left unclosed, too deep or too long", () => {
   const causes = [
     ["echo 'never closed", /never closes/],

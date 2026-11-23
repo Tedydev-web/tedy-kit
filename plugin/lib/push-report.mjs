@@ -4,6 +4,7 @@ import { isScannedFile, newComments } from "./comment-scan.mjs";
 import { CTX_TOOL, bashInputs, classify } from "../gates/git-gate.mjs";
 import { walkCommands } from "./shell-segments.mjs";
 import { strings } from "../gates/tracker-token-gate.mjs";
+import { commandHead } from "./gate-log-call.mjs";
 import { gateSwitches, logGate, readHookInput } from "./hook-io.mjs";
 
 const BASE_CANDIDATES = ["origin/dev", "origin/develop", "origin/main", "origin/master"];
@@ -79,17 +80,17 @@ export function run() {
     if (!targets.length) process.exit(0);
     const output = CTX_TOOL.test(String(input.tool_name ?? "")) ? strings(input.tool_response).join("\n") : `${input.tool_response?.stdout ?? ""}\n${input.tool_response?.stderr ?? ""}`;
     if (pushFailed(output)) {
-      logGate({ hook: "push-report", decision: "skipped-failed-push", command: command.slice(0, 200), cwd: input.cwd });
+      logGate({ hook: "push-report", decision: "skipped-failed-push", command: commandHead(command, input.cwd), cwd: input.cwd });
       process.exit(0);
     }
     const reports = targets
       .filter((dir) => tryGit(dir, ["rev-parse", "--is-inside-work-tree"])?.trim() === "true")
       .map((dir) => reportText(dir, pushFindings(dir, { comments: gateSwitches().noComments !== false })))
       .filter(Boolean);
-    logGate({ hook: "push-report", decision: reports.length ? "reported" : "clean", command: command.slice(0, 200), cwd: input.cwd });
+    logGate({ hook: "push-report", decision: reports.length ? "reported" : "clean", command: commandHead(command, input.cwd), cwd: input.cwd });
     if (reports.length) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: reports.join("\n\n") } }));
   } catch (error) {
-    logGate({ hook: "push-report", decision: "error", command: command.slice(0, 200), error: error.message });
+    logGate({ hook: "push-report", decision: "error", command: commandHead(command, input.cwd), error: error.message });
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `tedy report could not check this push (${error.message}). Tell the user, and check \`git status\` and the pushed diff by hand.` } }));
   }
 }

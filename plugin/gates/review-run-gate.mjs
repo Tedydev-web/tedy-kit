@@ -162,7 +162,7 @@ export function run() {
   try {
     const verdict = reviewRunVerdict(input);
     if (!verdict) return;
-    logGate({ hook: "review-run-gate", decision: "deny", head: verdict.sha, dir: verdict.top, ...callFields(input), reason: head(verdict.reason) });
+    logGate({ hook: "review-run-gate", decision: "deny", head: verdict.sha.slice(0, 12), dir: verdict.top, ...callFields(input), reason: head(verdict.reason) });
     deny(verdict.reason);
   } catch (error) {
     logGate({ hook: "review-run-gate", decision: "deny-on-error", error: error.message });

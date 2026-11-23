@@ -296,6 +296,7 @@ test("the hook denies through its shim with the state folder's approvals, and pa
   const row = JSON.parse(readFileSync(join(state, "gate-log.jsonl"), "utf8").trim().split("\n").at(-1));
   assert.deepEqual([row.hook, row.decision, row.tool, row.command], ["review-run-gate", "deny", "Bash", "npm test"]);
   assert.ok(row.reason.startsWith("tedy review-run gate:") && row.reason.length <= 200);
+  assert.equal(row.head, setup.head.slice(0, 12));
   mkdirSync(join(state, "review-runs"), { recursive: true });
   writeFileSync(join(state, "review-runs", `${setup.head}.json`), '{"scope":"lint"}\n');
   assert.equal(hook().stdout, "");
