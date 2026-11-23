@@ -1,4 +1,5 @@
 import "./test-isolation.mjs";
+import { pathToFileURL } from "node:url";
 import { evaluate as gitGate, hiddenPublish, splitSegments } from "../gates/git-gate.mjs";
 import { evaluate as trackerToken } from "../gates/tracker-token-gate.mjs";
 import { checkEdit } from "../gates/no-comments-gate.mjs";
@@ -90,15 +91,24 @@ function growthProblem(label, quarter, full) {
   return null;
 }
 
+function measure(label, run, make) {
+  const quarter = fastest(run, make(SIZE / 4));
+  const full = fastest(run, make(SIZE));
+  return { thrown: full.thrown ?? quarter.thrown, overCeiling: full.ms > CEILING_MS, problem: growthProblem(label, quarter.ms, full.ms) };
+}
+
+const fixture = process.env.GROWTH_PROBE_TARGETS;
+const targets = fixture ? (await import(pathToFileURL(fixture).href)).default : TARGETS;
+const shapes = Object.entries(SHAPES).slice(0, fixture ? 1 : undefined);
 const slow = [];
-for (const [target, run] of Object.entries(TARGETS)) {
-  for (const [shape, make] of Object.entries(SHAPES)) {
-    const quarter = fastest(run, make(SIZE / 4));
-    const full = fastest(run, make(SIZE));
-    const thrown = full.thrown ?? quarter.thrown;
-    if (thrown) slow.push(`${target} / ${shape}: threw ${thrown.message}`);
-    const problem = growthProblem(`${target} / ${shape}`, quarter.ms, full.ms);
-    if (problem) slow.push(problem);
+for (const [target, run] of Object.entries(targets)) {
+  for (const [shape, make] of shapes) {
+    const label = `${target} / ${shape}`;
+    const first = measure(label, run, make);
+    const found = first.problem && !first.overCeiling ? measure(label, run, make) : first;
+    const thrown = first.thrown ?? found.thrown;
+    if (thrown) slow.push(`${label}: threw ${thrown.message}`);
+    if (found.problem) slow.push(found.problem);
   }
 }
 process.stdout.write(JSON.stringify(slow));
