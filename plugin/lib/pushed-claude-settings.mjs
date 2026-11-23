@@ -5,10 +5,17 @@ const LOCAL_SETTINGS = ":(glob,icase)**/.claude/settings.local.json";
 const SETTINGS = ":(glob,icase)**/.claude/settings*.json";
 const MORE_SECRET_SHAPES = /\bgithub_pat_\w{20,}|\bxox[abposr]-[\w-]{10,}/;
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
+const MAX_PATCH = 64 * 1024 * 1024;
+const PATCH = ["log", "-p", "-U0", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
+const SHOWN = 5;
+
+function git(dir, args, maxBuffer = MAX_PATCH) {
+  return execFileSync("git", ["-C", dir, "-c", "core.quotePath=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer });
+}
 
 function tryGit(dir, args) {
   try {
-    return execFileSync("git", ["-C", dir, "-c", "core.quotePath=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+    return git(dir, args);
   } catch {
     return null;
   }
@@ -22,26 +29,52 @@ function pushedRange(args, dir) {
   return [...(sources.length ? sources : ["HEAD"]), "--not", `--remotes=${remote}`];
 }
 
-function fileWithSecret(patch) {
+export function secretLines(patch) {
+  const found = [];
+  let commit = "";
   let file = null;
   let inHunk = false;
+  let number = 0;
   for (const line of patch.split("\n")) {
-    if (line.startsWith("diff --git ")) {
+    if (line.startsWith("commit ")) {
+      commit = line.slice("commit ".length);
+      file = null;
+      inHunk = false;
+    } else if (line.startsWith("diff --git ")) {
       file = null;
       inHunk = false;
     } else if (!inHunk && line.startsWith("+++ b/")) file = line.slice("+++ b/".length);
-    else if (line.startsWith("@@")) inHunk = true;
-    else if (inHunk && file && line.startsWith("+") && (secretShaped(line.slice(1)) || MORE_SECRET_SHAPES.test(line))) return file;
+    else if (line.startsWith("@@")) {
+      inHunk = true;
+      number = Number(/\+(\d+)/.exec(line)?.[1] ?? 0);
+    } else if (inHunk && file && line.startsWith("+")) {
+      if (secretShaped(line.slice(1)) || MORE_SECRET_SHAPES.test(line)) found.push({ file, line: number, commit });
+      number += 1;
+    }
   }
-  return null;
+  return found;
 }
 
 export function pushedSettingsLeak(args, dir) {
   const range = pushedRange(args, dir);
   const local = tryGit(dir, ["log", "--format=", "--name-only", "--no-renames", "--diff-filter=d", ...range, "--", LOCAL_SETTINGS])?.split("\n").find(Boolean);
   if (local) return `tedy gate: this push is refused because its commits add or change \`${local}\`. Rule: a .claude/settings.local.json holds one person's permissions, which can carry tokens, and never goes to a remote. Remove it from the unpushed commits (\`git rm --cached\`, add it to .gitignore, then amend or rebase), and push again.`;
-  const patch = tryGit(dir, ["log", "-p", "--format=", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", ...range, "--", SETTINGS]);
-  const file = patch ? fileWithSecret(patch) : null;
+  const patch = tryGit(dir, [...PATCH, ...range, "--", SETTINGS]);
+  const file = patch ? secretLines(patch)[0]?.file : null;
   if (file) return `tedy gate: this push is refused because its commits add a secret-looking value to \`${file}\`. Rule: no token, key or password goes into a .claude/settings*.json. Move the value to an environment variable or the user's own settings, remove it from the unpushed commits (amend or rebase), and push again; rotate it if it ever left this machine.`;
   return null;
+}
+
+export function pushedSecrets(args, dir, maxBuffer = MAX_PATCH) {
+  let patch;
+  try {
+    patch = git(dir, [...PATCH, ...pushedRange(args, dir)], maxBuffer);
+  } catch (error) {
+    if (error.code !== "ENOBUFS") return null;
+    return "tedy gate: the commits this push sends are too large to scan for secret-looking values. Allow it only if the user knows what this push carries.";
+  }
+  const places = [...new Set(secretLines(patch).map((hit) => `\`${hit.file}:${hit.line}\` (commit ${hit.commit})`))];
+  if (!places.length) return null;
+  const more = places.length > SHOWN ? ` and ${places.length - SHOWN} more` : "";
+  return `tedy gate: this push carries secret-looking values, added at ${places.slice(0, SHOWN).join(", ")}${more}. Rule: no token, key or password goes to a remote. Allow it only if the user confirms every one is a test fixture or a public value; otherwise take it out of the unpushed commits (amend or rebase), and rotate it if it is real.`;
 }

@@ -77,3 +77,27 @@ test("the same forms carrying an unnamed stash or a worktree prune are held wher
     );
   }
 });
+
+test("the same forms carrying a feature-branch push are held when its commits add a secret-looking value, except the same three heredoc forms", () => {
+  const FEATURE = "git push origin feat";
+  const remote = join(base, "secret-remote.git");
+  const work = join(base, "secret-work");
+  const git = (...args) => assert.equal(spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" }).status, 0, args.join(" "));
+  const commit = (name, text) => {
+    writeFileSync(join(work, name), text);
+    git("-C", work, "add", "-A");
+    git("-C", work, "commit", "-qm", name);
+  };
+  git("init", "-q", "--bare", "-b", "feat", remote);
+  git("clone", "-q", remote, work);
+  commit("a.txt", "a\n");
+  git("-C", work, "push", "-q", "-u", "origin", "feat");
+  assert.equal(evaluate(FEATURE, work).allow, true);
+  commit("config.js", `const token = "${"ghp" + "_" + "A1b2C3d4E5".repeat(3)}";\n`);
+  assert.equal(evaluate(FEATURE, work).ask, true);
+  const running = FORMS.filter((form) => SHELLS.some((shell) => ran(shell, form.replaceAll(PUSH, `touch ${marker}`))));
+  assert.deepEqual(
+    running.filter((form) => evaluate(form.replaceAll(PUSH, FEATURE), work).allow),
+    KNOWN_GIT_LEAKS,
+  );
+});

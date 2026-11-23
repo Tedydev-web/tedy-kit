@@ -10,7 +10,7 @@ import { batchSummary, itemCommand, MOVES_REFUSAL, movesAllowed, parseArgs, read
 import { readInfra } from "../lib/deploy-inventory.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
-import { pushedSettingsLeak } from "../lib/pushed-claude-settings.mjs";
+import { pushedSecrets, pushedSettingsLeak } from "../lib/pushed-claude-settings.mjs";
 import { expandHome, shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import { check as checkQuoted } from "./publish-quote-gate.mjs";
@@ -665,6 +665,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
       const store = passStorePush(action.dir);
       if (store) askFor(store);
+      const secrets = pushedSecrets(action.args, action.dir);
+      if (secrets) asked = { allow: false, ask: true, reason: asked ? `${secrets}\n${asked.reason}` : secrets };
       continue;
     }
     const workPackageCheck = (args, dir, verb) => {

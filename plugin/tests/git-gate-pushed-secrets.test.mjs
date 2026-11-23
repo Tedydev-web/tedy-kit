@@ -1,0 +1,105 @@
+import "./test-isolation.mjs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { evaluate } from "../gates/git-gate.mjs";
+import { pushedSecrets } from "../lib/pushed-claude-settings.mjs";
+import { tempDir } from "./temp-dir-for-tests.mjs";
+
+const FILLER = "A1b2C3d4E5".repeat(3);
+const SECRETS = {
+  "a GitHub token": "ghp" + "_" + FILLER,
+  "a fine-grained GitHub token": "github" + "_pat_" + FILLER,
+  "a private key": "-----BEGIN " + "RSA PRIVATE KEY-----",
+  "a quoted password": "pass" + 'word: "' + FILLER + '"',
+};
+
+function workRepo() {
+  const root = tempDir("tedy-pushed-secrets-");
+  const work = join(root, "work");
+  execFileSync("git", ["init", "-q", "--bare", "-b", "feat", join(root, "remote.git")]);
+  execFileSync("git", ["clone", "-q", join(root, "remote.git"), work], { stdio: "ignore" });
+  const git = (...args) => execFileSync("git", ["-C", work, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const commit = (path, text) => {
+    const file = join(work, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    git("add", "-A");
+    git("commit", "-qm", `change ${path}`);
+    return git("rev-parse", "--short", "HEAD").trim();
+  };
+  commit("a.txt", "one\ntwo\nthree\nfour\n");
+  git("push", "-q", "-u", "origin", "feat");
+  return { root, work, git, commit };
+}
+
+const asked = (result, ...parts) => {
+  assert.equal(result.allow, false);
+  assert.equal(result.ask, true, result.reason);
+  for (const part of parts) assert.ok(result.reason.includes(part), `${part} missing from: ${result.reason}`);
+};
+
+test("a push that adds a secret-looking value to any file asks, naming the file, line and commit and never the value", () => {
+  for (const [shape, secret] of Object.entries(SECRETS)) {
+    for (const path of ["src/config.js", "docs/setup.md"]) {
+      const { work, commit } = workRepo();
+      const sha = commit(path, `first line\nsecond line\nconst value = ${secret};\n`);
+      for (const command of ["git push", "git push -u origin feat", "git push origin HEAD:feat"]) {
+        const result = evaluate(command, work);
+        asked(result, `\`${path}:3\` (commit ${sha})`, "secret-looking");
+        assert.ok(!result.reason.includes(secret) && !result.reason.includes(FILLER), `${shape}: ${result.reason}`);
+      }
+    }
+  }
+});
+
+test("the line number is the one in the commit that added the value, also inside an existing file", () => {
+  const { work, commit } = workRepo();
+  const sha = commit("a.txt", `one\ntwo\nkey ${SECRETS["a GitHub token"]}\nthree\nfour\n`);
+  asked(evaluate("git push", work), `\`a.txt:3\` (commit ${sha})`);
+});
+
+test("a value added and removed again within the pushed commits still asks and names the commit that added it", () => {
+  const { work, commit } = workRepo();
+  const sha = commit("notes.md", `token ${SECRETS["a GitHub token"]}\n`);
+  commit("notes.md", "nothing here\n");
+  asked(evaluate("git push", work), `\`notes.md:1\` (commit ${sha})`);
+});
+
+test("a push with no secret-looking value, a long hex digest, or a value the remote already has goes through", () => {
+  const { work, git, commit } = workRepo();
+  commit("b.txt", `plain text\nsha256 ${"0123456789abcdef".repeat(4)}\n`);
+  assert.equal(evaluate("git push", work).allow, true);
+  commit("src/config.js", `const value = "${SECRETS["a GitHub token"]}";\n`);
+  git("push", "-q", "origin", "feat");
+  commit("c.txt", "c\n");
+  assert.equal(evaluate("git push", work).allow, true);
+});
+
+test("more than five places are counted, not listed, and one place is named once", () => {
+  const { work, commit } = workRepo();
+  commit("many.txt", Array.from({ length: 7 }, (_, at) => `line ${at} ${SECRETS["a GitHub token"]}`).join("\n") + "\n");
+  const result = evaluate("git push", work);
+  asked(result, "`many.txt:5`", "and 2 more");
+  assert.ok(!result.reason.includes("`many.txt:6`"), result.reason);
+});
+
+test("a push that is risky for another reason keeps that reason beside the secret one", () => {
+  const { work, commit } = workRepo();
+  commit("src/config.js", `const value = "${SECRETS["a GitHub token"]}";\n`);
+  const plain = evaluate("git push --force origin feat", workRepo().work);
+  assert.equal(plain.ask, true, plain.reason);
+  const result = evaluate("git push --force origin feat", work);
+  asked(result, "`src/config.js:1`", plain.reason);
+});
+
+test("commits too large to read ask instead of passing unscanned, and a folder that is no repository does not ask", () => {
+  const { work, commit } = workRepo();
+  commit("big.txt", "x".repeat(20000) + "\n");
+  const question = pushedSecrets([], work, 1024);
+  assert.match(question, /too large to scan for secret-looking values/);
+  assert.equal(pushedSecrets([], work), null);
+  assert.equal(pushedSecrets([], tempDir("tedy-no-repo-")), null);
+});

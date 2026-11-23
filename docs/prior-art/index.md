@@ -11,14 +11,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 23 entries
 - frontend: 1 entry
 - governance: 19 entries
-- guardrails: 28 entries
+- guardrails: 29 entries
 - infra: 5 entries
 - platform: 14 entries
 - product-pm: 7 entries
 - qa: 14 entries
 - release: 7 entries
 - research: 1 entry
-- security: 12 entries
+- security: 13 entries
 - testing: 12 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -831,6 +831,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface, runtime presence
   - Surface, result tally
   - Surface, runner forgery scan
+- [gitleaks/gitleaks](gitleaks-gitleaks.md): you weigh scanning outgoing commits for secrets, or how to live with a pattern scanner's false positives
+  - A history scan is `git log -p` over a commit range with a pattern list on the added lines
+  - A pattern scanner that refuses needs a way to pass a known test value
 - [hitianqi/troupe](hitianqi-troupe.md): you design a gate where a human approves a plan or a step and later actions must refuse if the approved text changed, or you split work across parallel agents in worktrees
   - Bind an approval to a hash of the exact approved bytes plus every file they reference, and re-check that hash at the moment of action
   - A cleanup that deletes work should refuse in code until a human gate is approved and each branch is provably merged (ancestor, or equal content after squash)
@@ -1255,6 +1258,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
   - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
   - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [gitleaks/gitleaks](gitleaks-gitleaks.md): you weigh scanning outgoing commits for secrets, or how to live with a pattern scanner's false positives
+  - A history scan is `git log -p` over a commit range with a pattern list on the added lines
+  - A pattern scanner that refuses needs a way to pass a known test value
 - [globalmpc/vibe-preflight](globalmpc-vibe-preflight.md): you write an audit skill whose findings go to a non-technical owner and to a fixing agent, must not anchor on its last run, and must treat repo content as hostile
   - Run this round's checks before opening the previous report, then diff by finding key, so the old verdicts cannot steer the new ones
   - Write the technical file for the fixer first and the owner's file as its plain translation, with doubts kept only in the technical file

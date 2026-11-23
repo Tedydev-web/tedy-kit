@@ -1,0 +1,51 @@
+# 0045: A push that carries a secret-looking value in any file asks
+
+Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question with the place named and never the value).
+
+## Context
+
+The git gate already reads the commits a push sends that the target remote lacks, and refuses the push when they add a secret-looking value to a `.claude/settings*.json` (ADR 0002). Every other file passed unread. The same pattern list checks the whole tree at release time (`public-scan.mjs`, ADR 0042) and a teammate's change in a review, but not the user's own push from a project repository.
+
+On 2026-11-23 the remote-ref reflogs of the repositories on the maintainer's machine gave 695 recorded pushes with a known before and after. Replayed through the patterns, 25 of them (3.6%) add at least one matching line: 16 files under test or fixture folders, 5 documents, the rest source and config files, none a dotenv file. Whether any of the 25 is a real secret was not determined, because the values were not read. One push was too large to read. The first push of a new branch leaves no before, so those are not in the count.
+
+Hosting-side protection does not cover this. GitHub's push protection for a user's own account covers public repositories; a private repository needs it enabled by its owner.
+
+## Decision
+
+1. **Every file is scanned, and a match asks.** For a push, the gate reads the added lines of the commits the target remote lacks and asks when one matches the pattern list the public scan uses. The question names up to five places as `file:line (commit <short sha>)` and counts the rest. It never shows the value.
+2. **It asks, it does not refuse.** A pattern list cannot tell a test fixture from a live key, and the replay shows fixtures are the common case. The user answers; no allow list, ignore file or inline marker is kept.
+3. **The settings refusal stays a refusal.** A match in a `.claude/settings*.json` is still refused before this question is reached.
+4. **A push too large to read asks.** When the patch of the outgoing commits passes 64 MB the gate asks instead of passing them unscanned. Any other failure to read them (no repository, no commits) passes, as it does for the settings check: such a push fails on its own.
+5. **Always on**, with no setting. Another reason to ask about the same push is shown beside this one.
+6. **Review on 2026-12-21.** Count this question in the gate log and how often the user allowed it. If nearly every one is a fixture under a test folder, weigh leaving test folders out on that evidence, not before.
+
+## Consequences
+
+- A push that carries a test fixture shaped like a token now asks. In the kit's own repository 9 of 255 recorded pushes would have asked, all for test files.
+- The line number is the line in the commit that added the value. A later commit in the same push may have moved or removed it, so the commit is named too.
+- A value added and removed again inside the pushed commits still asks: the history carries it.
+- Not read: commit messages, pull request text, the changes a merge commit makes on its own, and a push written inside a script file. A push that only deletes a remote branch is scanned as if it sent the current branch.
+- Cost per push: one more `git log -p` over the outgoing commits. A whole history of 26 MB took under one second here; a history over the limit was stopped in under five seconds, inside the hook's 60 seconds.
+- The oracle test replays its 213 command forms with a feature-branch push whose commits carry a matching value. Wherever bash or zsh runs the push, the gate holds it, except the three heredoc forms already known.
+- No eval measures whether the question changes what gets pushed. The replay counts questions, not leaks prevented; no leak through a push is recorded on this machine.
+
+## Prior art
+
+- GitHub Docs, About push protection (vendor documentation, studied 2026-11-23, via web)
+  - https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection "push protection blocks pushes that contain secrets before they reach your repository"
+  - https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection "anyone with write access to the repository can bypass push protection by specifying a bypass reason"
+  - Lesson: the vendor stops the secret at the push, not after it, and lets the person who pushes pass a match by giving a reason.
+  - Taken: decisions 1 and 2, the check at the push and a question a person can answer. Not taken: reliance on the hosting side, which the user's private repositories do not have by default.
+- gitleaks/gitleaks (MIT, studied 2026-11-23, via github)
+  - card: gitleaks-gitleaks
+  - https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/README.md#L177 "You can configure the behavior of `git log -p` with the `log-opts` option."
+  - https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/README.md#L488 "If you are knowingly committing a test secret that gitleaks will catch you can add a `gitleaks:allow` comment to that line"
+  - https://github.com/gitleaks/gitleaks/issues/579 "I can see the situation where a secret could be found during the pre-commit hook routine"
+  - Lesson: the standard scanner reads `git log -p` over a commit range, and a scanner that refuses had to grow an inline marker, an ignore file and a baseline for values that are not secrets.
+  - Taken: the patch of a commit range as the thing to read. Not taken: the binary, which every machine would have to install while the kit already ships a pattern list; and the allow list, which the question replaces.
+- u/utilstudios on r/ClaudeAI (Reddit post, studied 2026-11-23, via reddit)
+  - https://www.reddit.com/r/ClaudeAI/comments/1mdk90e/watch_out_claude_code_casually_commits_keys_and/ "Claude Code will sneakily add a password or API key or Auth token directly into a script or a markdown documentation file"
+  - Lesson: a coding agent writes the value into ordinary scripts and documents and commits it, and the author caught it only by reading every commit.
+  - Taken: decision 1, every file and not only settings files. Not taken: a second model pass that reviews each commit for secrets.
+
+position: enforcement-gates conforms
