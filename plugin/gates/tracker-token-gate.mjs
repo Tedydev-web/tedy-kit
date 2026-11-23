@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, matchesGlob, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { boundedGlobMatch } from "../lib/bounded-glob.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
 import { trackersWithToken } from "../lib/tracker.mjs";
@@ -73,7 +74,7 @@ function namesConfig(path, config) {
   const pattern = path.replace(/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/g, "*");
   if (!GLOB.test(pattern)) return real(path) === config || sameFile(path, config);
   try {
-    return matchesGlob(config, pattern);
+    return boundedGlobMatch(config, pattern);
   } catch {
     return false;
   }

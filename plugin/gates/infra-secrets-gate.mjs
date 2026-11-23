@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, realpathSync } from "node:fs";
-import { basename, dirname, join, matchesGlob, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { boundedGlobMatch } from "../lib/bounded-glob.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { RUNNER_SECRET_DIR } from "../lib/infra-classify-aws.mjs";
 import { expandHome, walkSegments } from "../lib/shell-segments.mjs";
@@ -51,7 +52,7 @@ function ancestors(dir) {
 
 function globMatches(candidate, pattern) {
   try {
-    return matchesGlob(candidate, pattern);
+    return boundedGlobMatch(candidate, pattern);
   } catch {
     return true;
   }

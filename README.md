@@ -92,6 +92,7 @@ Known limitations, by design or left out by the threat model:
 - An interpreter one-liner (`node -e`, `python3 -c`) is read only for `gh`, so a push inside one passes.
 - A script file is not read, and a renamed copy or a symlink of a kit script is not seen as a publish.
 - A heredoc whose tag is not one plain or fully quoted word (`<<"E"OF`, `<<E$X`), and a `<<` inside open parentheses or square brackets, are refused, because the gate cannot tell where the body ends.
+- The tracker token gate and the secrets gate do not match a word as a path glob when it has more than 16 braces or its braces and commas could expand to more than 1,000 paths. Such a word is code text, and matching it used to stall the hook until it timed out.
 - `bash <script> < file`, `bash <script> -s` and `bash <script> -c <arg>` are refused, although the script, not stdin, holds the code.
 - A directory change other than `cd`, `pushd` and `popd` (`git --git-dir=…`, `GIT_DIR=…`, `env -C …`) is not followed; a push behind one asks instead. A branch name read from stdin (`echo main | xargs git push origin`) is not seen.
 - Runners such as `su -c`, `ssh`, `tmux` and `screen` are refused only when their text mentions `gh` or `github`; when it names a git push they ask, and other git commands through them pass.
