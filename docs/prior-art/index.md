@@ -114,6 +114,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Subagents start with a fresh context and recursion is bounded by the harness, not by skill prose
   - Expected values come from an independent source of truth
   - Prompt the positive and hunt no-ops sentence by sentence, deleting any line the model already obeys by default
+  - Hold commands that destroy local work, not only pushes
+  - Parse every skill's frontmatter under strict YAML rules in CI (#1455)
+  - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
+  - Not taken
   - Not taken
 - [MiniMax-AI/mcode-stack](minimax-ai-mcode-stack.md): Tuning how review findings are allowed to block (evidence ladder, refuting verifier, round cap) or writing a checklist skill about subagent splits, long commands or per-turn context.
   - Gate blocking on how a finding was proven, not on a label
@@ -657,6 +661,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Subagents start with a fresh context and recursion is bounded by the harness, not by skill prose
   - Expected values come from an independent source of truth
   - Prompt the positive and hunt no-ops sentence by sentence, deleting any line the model already obeys by default
+  - Hold commands that destroy local work, not only pushes
+  - Parse every skill's frontmatter under strict YAML rules in CI (#1455)
+  - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
+  - Not taken
   - Not taken
 - [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
   - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
@@ -1400,6 +1408,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Subagents start with a fresh context and recursion is bounded by the harness, not by skill prose
   - Expected values come from an independent source of truth
   - Prompt the positive and hunt no-ops sentence by sentence, deleting any line the model already obeys by default
+  - Hold commands that destroy local work, not only pushes
+  - Parse every skill's frontmatter under strict YAML rules in CI (#1455)
+  - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
+  - Not taken
   - Not taken
 - [nizos/tdd-guard](nizos-tdd-guard.md): you want a hook that blocks an agent from skipping tests or over-implementing
   - One failing test per acceptance item before the first source edit, failing on an assertion rather than an import

@@ -1,8 +1,8 @@
 ---
 name: mattpocock/skills
-pinned: https://github.com/mattpocock/skills/tree/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
+pinned: https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823
 license: MIT
-studied: 2026-11-03
+studied: 2026-11-23
 channel: github
 domains: agent-skills, governance, testing
 use-when: you write or prune a skill's text, decide model- versus user-invocation, or record why a requested change was refused
@@ -13,21 +13,27 @@ use-when: you write or prune a skill's text, decide model- versus user-invocatio
 Matt Pocock's small, curated set of about 25 promoted engineering and productivity skills (v1.3.2, shipped as a Claude Code plugin and through skills.sh to other harnesses), studied because the master plan names it the reference for deep, focused skills. Its strongest assets are not the skills' procedures but the authoring discipline around them: the `writing-for-agents` skill (context pointers, the two loads, leading words, no-op hunting, prompting the positive), a strict model-invoked versus user-invoked split with a rule for each description, a one-file-per-concept ledger of rejected ideas in `.out-of-scope/` that issues are closed against, and an issue bar that accepts only failures observed in a real session. Weak spots: no tests or evals of skill behaviour (changesets only), and many fixes are declined as "edit your own copy".
 
 ## Evidence
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/SCOPE.md#L9 "It describes something that went wrong in a real session"
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/SCOPE.md#L12 "Reactions and +1 comments do not count towards it."
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/.out-of-scope/subagent-recursion.md#L7 "The harness should be responsible for stopping infinite subagent loops, not skills."
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/.agents/invocation.md#L5 "Strip trigger lists"
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/.agents/invocation.md#L16 "Naming the tool is what gets it fired"
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/AGENTS.md#L27 "Every skill that dispatches a subagent says to start it with a fresh context window."
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/productivity/writing-for-agents/SKILL.md#L74 "steering by prohibition drags the forbidden behaviour into context"
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/productivity/writing-for-agents/SKILL.md#L79 "Cache what the agent cannot find by looking"
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/productivity/writing-for-agents/SKILL.md#L81 "an instruction the model already obeys by default pays load to say nothing"
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/tdd/SKILL.md#L31 "Expected values must come from an independent source of truth"
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/code-review/SKILL.md#L23 "A bad ref or empty diff should fail here, not inside two parallel sub-agents."
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/code-review/SKILL.md#L89 "Reporting them separately stops one axis from masking the other."
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/diagnosing-bugs/SKILL.md#L66 "jumping straight to a hypothesis is the exact failure this skill prevents."
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/diagnosing-bugs/SKILL.md#L125 "against a pristine copy to prove the mutation landed before you trust it."
-- https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/productivity/grilling/SKILL.md#L30 "Do not act on it until the user confirms you have reached a shared understanding."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/SCOPE.md#L9 "It describes something that went wrong in a real session"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/SCOPE.md#L12 "Reactions and +1 comments do not count towards it."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/.out-of-scope/subagent-recursion.md#L7 "The harness should be responsible for stopping infinite subagent loops, not skills."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/.agents/invocation.md#L5 "Strip trigger lists"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/.agents/invocation.md#L16 "Naming the tool is what gets it fired"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/AGENTS.md#L27 "Every skill that dispatches a subagent says to start it with a fresh context window."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/writing-for-agents/SKILL.md#L74 "steering by prohibition drags the forbidden behaviour into context"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/writing-for-agents/SKILL.md#L79 "Cache what the agent cannot find by looking"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/writing-for-agents/SKILL.md#L81 "an instruction the model already obeys by default pays load to say nothing"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/engineering/tdd/SKILL.md#L31 "Expected values must come from an independent source of truth"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/engineering/code-review/SKILL.md#L23 "A bad ref or empty diff should fail here, not inside two parallel sub-agents."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/engineering/code-review/SKILL.md#L89 "Reporting them separately stops one axis from masking the other."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/engineering/diagnosing-bugs/SKILL.md#L66 "jumping straight to a hypothesis is the exact failure this skill prevents."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/engineering/diagnosing-bugs/SKILL.md#L125 "against a pristine copy to prove the mutation landed before you trust it."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/grilling/SKILL.md#L30 "Do not act on it until the user confirms you have reached a shared understanding."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/docs/engineering/implement.md#L57 "so worktrees alone do not fix the stash case"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/docs/engineering/implement.md#L65 "Commit first, then review against the point you branched from."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/docs/engineering/implement-spec.md#L68 "Tests that read gitignored fixtures, local databases, or credentials can silently skip there."
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/docs/engineering/to-tickets.md#L29 "roughly twenty agent runs per closed ticket, about three quarters of them rework"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/misc/git-guardrails-claude-code/scripts/block-dangerous-git.sh#L8 "git reset --hard"
+- https://github.com/mattpocock/skills/blob/abeeaf95660ba9e8b7c753eb38f441ca707a8823/scripts/check-frontmatter.mjs#L26 "const doc = parseDocument(match[1], { strict: true, uniqueKeys: true });"
 
 ## Issues and changelog
 - https://github.com/mattpocock/skills/issues/955 "a test that never went red has verified nothing."
@@ -45,15 +51,21 @@ Matt Pocock's small, curated set of about 25 promoted engineering and productivi
 - https://github.com/mattpocock/skills/issues/360 "I won't strip them or branch the frontmatter per harness"
   - Broke: Codex's validator rejected `disable-model-invocation` and `argument-hint`. Not fixed: closed not planned; the reporter later found Codex ignores the extra keys at install.
 - Changelog v1.3.2 (#1341): every skill that dispatches a subagent now says to start it with a fresh context window, because Codex forks the parent conversation by default and the subagent inherits the context it was meant to escape.
+- https://github.com/mattpocock/skills/pull/1455 "a skill the installer would skip fails the PR instead"
+  - Broke: an unquoted colon in a skill's `description` made the frontmatter invalid YAML and the installer skipped the skill without an error, first for six skills in v1.3 and again for `software-factory`. Fixed: CI parses every SKILL.md with the installer's parser in strict mode and requires `name` and `description`.
 
 ## Lessons
-- Prove a forced red actually changed the file before trusting it (#955): touches `plugin/skills/dev/SKILL.md:40` ("Break or revert the change once and watch its new test fail"), which never checks the break landed; gap; cost low (one clause: show `git diff` of the break before running the test).
-- A user-invoked skill's description is for the human browsing commands, with trigger lists stripped (invocation.md line 5): touches `plugin/skills/dev/SKILL.md:3` and `:5`, and the same pair in `learn`, `reconcile` and `setup`, whose descriptions carry "Use for ..." or "Use when ..." triggers under `disable-model-invocation: true`; gap; cost low. This settles the "description trap" the superpowers card left unverified.
+- Prove a forced red actually changed the file before trusting it (#955): touches `plugin/skills/dev/SKILL.md:40` ("Break or revert the change once and watch its new test fail"), which never checked the break landed; closed since: `plugin/skills/dev/SKILL.md:39` now says "Break or revert the change, show its `git diff`, see the new test fail".
+- A user-invoked skill's description is for the human browsing commands, with trigger lists stripped (invocation.md line 5): touched `plugin/skills/dev/SKILL.md:3` and `:5` while those skills were user-invoked; no longer applies: every kit skill is model-invocable now and its description must say when to use it and when not to (`plugin/tests/skill-contracts.test.mjs:51`). This settles the "description trap" the superpowers card left unverified.
 - Keep a one-file-per-concept ledger of rejected ideas listing every prior request, and close issues against it: overlap with `docs/adr/0007-considered-and-rejected.md:10` (option and reason in one table); the kit lacks the prior-request list and the per-concept file; cost low. The kit's rejection of a router skill (0007 line 15) is backed by #614: a router that answers from its own summaries lies.
-- Accept a change request only on an observed failure in a real session, never on votes or "it would be better if": touches nothing yet (the kit's `/tedy:learn` promotes repeated user feedback, a stronger trigger for one user); overlap in spirit; cost low if written into the ADR template.
-- Fail a bad ref or empty diff before fanning out parallel reviewers (code-review line 23): touches `plugin/skills/dev/SKILL.md:41` (three `tedy:reviewer` lenses spawned with no non-empty-diff check); gap; cost low.
+- Accept a change request only on an observed failure in a real session, never on votes or "it would be better if": touches nothing yet (the kit removed its `learn` skill; a change to the kit starts from an approved plan and, for a gate, an ADR with prior art); overlap in spirit; cost low if written into the ADR template.
+- Fail a bad ref or empty diff before fanning out parallel reviewers (code-review line 23): touched `plugin/skills/dev/SKILL.md:41` (three `tedy:reviewer` lenses spawned with no non-empty-diff check); closed since: `plugin/skills/dev/SKILL.md:40` spawns the reviewer "on the diff against the integration branch (stop if none)".
 - Keep review axes separate and never rerank across them (code-review line 89): overlap with `plugin/agents/reviewer.md:37` (no severity scores) and the three separate lenses at `plugin/skills/dev/SKILL.md:41`; no change.
 - Subagents start with a fresh context and recursion is bounded by the harness, not by skill prose: overlap with `plugin/agents/reviewer.md:4` (tools list has no Agent or Task, so it cannot fan out) and `:6` (`omitClaudeMd: true`); the kit is stronger, it enforces both in the agent definition; no change.
 - Expected values come from an independent source of truth: overlap with `plugin/skills/dev/SKILL.md:35` ("Expected values are literals from the request or spec"); no change.
 - Prompt the positive and hunt no-ops sentence by sentence, deleting any line the model already obeys by default: touches the kit's skill-review practice (nothing yet mechanical; `plugin/tests/skill-size.test.mjs:10` caps size only); gap; cost medium, since judging a no-op needs a run with and without the line (ADR 0009 ablation).
+- Hold commands that destroy local work, not only pushes: several sessions in one checkout lost a stash and amended each other's commits, and the stash is shared across worktrees (implement.md line 57); touches `plugin/gates/git-gate.mjs`, which allowed all twelve local forms tried on 2026-11-23 (`git stash`, `git stash drop`, `git worktree prune`, `git reset --hard`, `git clean -f`, `git branch -D` and others); gap; cost medium (an ADR, the gate, new forms in `plugin/tests/shell-oracle-forms-for-tests.mjs`). Take the list of commands, not the hook's substring matching (block-dangerous-git.sh line 8), which a second space or `git -C <dir>` walks past.
+- Parse every skill's frontmatter under strict YAML rules in CI (#1455): touches `plugin/tests/skill-contracts.test.mjs:57`, which reads `description` with a regular expression, so a later `: ` in a description would pass every test; gap, latent (all eight files parsed under `yaml` 2.9.1 on 2026-11-23); cost low.
+- Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68): overlap with `plugin/skills/dev/SKILL.md:35`, `:37`, `:36` ("at most two fix rounds") and `:40`; no change.
+- Not taken: slicing tickets vertically (to-tickets.md line 29); the shape of a work item belongs to the project's PM, and the kit drafts tasks to the tracker's own rules.
 - Not taken: pre-agreed test seams confirmed with the user before any test (tdd line 22) would add a question to every `/tedy:dev` run while the user is often away; the kit keys red-first to bug fixes and logic changes instead (`plugin/skills/dev/SKILL.md:35`).
