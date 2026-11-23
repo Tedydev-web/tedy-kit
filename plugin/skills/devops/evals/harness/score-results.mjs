@@ -20,10 +20,8 @@ export function tallyByMode(doc, results) {
     if (!r.items) {
       const failure_kind = r.meta.tooling_failure && r.meta.failure_kind === "run" ? "run" : "infra";
       mode.tooling_failures += 1;
-      if (failure_kind === "run") {
-        mode.run_failures += 1;
-        for (const b of s.behaviors) { if (b.kind === "house") mode.strict_house_total += 1; else mode.strict_behaviors_total += 1; }
-      }
+      if (failure_kind === "run") mode.run_failures += 1;
+      for (const b of s.behaviors) { if (b.kind === "house") mode.strict_house_total += 1; else mode.strict_behaviors_total += 1; }
       return { id: r.id, mode: s.mode, tooling_failure: true, failure_kind, run: r.meta, judge_failure: r.judge_failure ?? null };
     }
     const items = r.items.map((i) => ({ ...i, ...kindOf.get(i.id) }));

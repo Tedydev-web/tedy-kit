@@ -26,7 +26,7 @@ test("a crash, unreadable output or another model is an infra failure, the CLI's
   assert.equal(failureKind(1, parsed({ is_error: true, modelUsage: {} })), "infra");
 });
 
-test("a run failure counts every behaviour of its scenario as failed in the strict totals only", () => {
+test("a failed run of either kind counts every behaviour of its scenario as failed in the strict totals only", () => {
   const results = [
     { id: "a-1", meta: meta(), items: items("a-1", [true, true, true, true]) },
     { id: "a-2", meta: meta(), items: items("a-2", [true, false, false, true]) },
@@ -45,13 +45,13 @@ test("a run failure counts every behaviour of its scenario as failed in the stri
     mistakes_avoided: 2,
     mistakes_total: 3,
     run_failures: 1,
-    strict_behaviors_total: 8,
-    strict_house_total: 4
+    strict_behaviors_total: 10,
+    strict_house_total: 5
   });
   assert.deepEqual(graded.filter((g) => g.tooling_failure).map((g) => [g.id, g.failure_kind]), [["a-3", "infra"], ["a-4", "run"]]);
 });
 
-test("a result written before failure kinds, a missing answer and a judge failure stay infra", () => {
+test("a result written before failure kinds, a missing answer and a judge failure are infra and still count as failed in the strict totals", () => {
   const results = [
     { id: "a-1", meta: { tooling_failure: true, is_error: true }, tooling_failure: true },
     { id: "a-2", meta: meta(), tooling_failure: true },
@@ -60,6 +60,8 @@ test("a result written before failure kinds, a missing answer and a judge failur
   const { byMode, graded } = tallyByMode(doc, results);
   assert.equal(byMode.build.tooling_failures, 3);
   assert.equal(byMode.build.run_failures, 0);
-  assert.equal(byMode.build.strict_behaviors_total, 0);
+  assert.equal(byMode.build.behaviors_total, 0);
+  assert.equal(byMode.build.strict_behaviors_total, 6);
+  assert.equal(byMode.build.strict_house_total, 3);
   assert.deepEqual(graded.map((g) => g.failure_kind), ["infra", "infra", "infra"]);
 });

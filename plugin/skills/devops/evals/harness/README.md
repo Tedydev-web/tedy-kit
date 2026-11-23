@@ -45,16 +45,16 @@ Answer: `claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Ed
 - `infra`: the harness failed. Output that is not JSON, a run that did not use `claude-opus-5-5`, or a non-zero exit without `is_error`. A missing `answer.md` and a judge failure count as `infra` too.
 - `run`: the CLI reported `is_error` after using the expected model, for example a stop on `--max-budget-usd` (`subtype: error_max_budget_usd`).
 
-A `meta.json` written before ADR 0043 has `tooling_failure: true` and no `failure_kind`; it counts as `infra`, the old behaviour.
+A `meta.json` written before ADR 0043 has `tooling_failure: true` and no `failure_kind`; it is recorded as `infra`.
 
 Each `by_mode` entry of the report gives two rates for behaviors and for house behaviors:
 
 | Rate | Behaviors | House behaviors |
 |---|---|---|
 | Existing, graded runs only | `behaviors_pass / behaviors_total` | `house_pass / house_total` |
-| Strict, `run` failures kept | `behaviors_pass / strict_behaviors_total` | `house_pass / strict_house_total` |
+| Strict, failed runs kept | `behaviors_pass / strict_behaviors_total` | `house_pass / strict_house_total` |
 
-The strict totals add every behavior of a scenario whose run failed with kind `run`, each counted as failed. `infra` failures stay out of both rates; `tooling_failures` counts both kinds and `run_failures` the `run` kind. Mistakes keep one rate, because an answer that stopped early makes no mistake to count. A kill criterion or comparison recorded before ADR 0043 keeps the existing rate until the maintainer decides otherwise.
+The strict totals add every behavior of a scenario whose run failed, of either kind, each counted as failed. `tooling_failures` counts both kinds and `run_failures` the `run` kind. The existing rate treats a failed run as never asked and the strict rate as failing everything, so the two bracket the arm's real rate; rerun `infra` failures before comparing arms. Mistakes keep one rate, because an answer that stopped early makes no mistake to count. A kill criterion or comparison recorded before ADR 0043 keeps the existing rate until the maintainer decides otherwise.
 
 ## Cost
 

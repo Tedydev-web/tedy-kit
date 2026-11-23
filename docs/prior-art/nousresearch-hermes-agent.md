@@ -27,5 +27,5 @@ A Python agent runtime that screens shell commands with a pattern table, lets a 
 - An agent retries a refused command by following the wording of the refusal. Touches plugin/gates/git-gate.mjs (the REWRITE text); taken: the text is a control surface and stays under test. This project sends the agent away from script files; the kit sends it to one and forbids a push inside it, which nothing enforces.
 - A model as the approver approved a command that lost a user's unsaved work. Touches docs/adr/0035; taken: nothing, the kit asks the user.
 - A background pass that is told to write a skill every time raises utility and carries harm into later sessions. Touches docs/adr/0023 and docs/adr/0039; taken: nothing, skills stay human-written.
-- An errored eval run stays in the denominator. Touches plugin/skills/devops/evals/harness/grade-arm.mjs; taken: ADR 0043 keeps a run the CLI reports as an error in a strict rate next to the existing one, and leaves harness failures out of both.
+- An errored eval run stays in the denominator. Touches plugin/skills/devops/evals/harness/grade-arm.mjs; taken: ADR 0043 counts every failed run as failed in a strict rate next to the existing one.
 - An eval result that decides code is written next to the decision. Touches docs/adr; taken: already so, the kit records it in the ADR.
