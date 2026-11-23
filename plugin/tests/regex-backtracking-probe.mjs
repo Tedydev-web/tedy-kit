@@ -5,6 +5,7 @@ import { checkEdit } from "../gates/no-comments-gate.mjs";
 import { publishes } from "../gates/publish-quote-gate.mjs";
 import { reviewRunVerdict } from "../gates/review-run-gate.mjs";
 import { lintChatComment, lintComment, parseDraft } from "../lib/draft-lint.mjs";
+import { tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import * as github from "../trackers/github/adapter.mjs";
 
 const CEILING_MS = 1_000;
@@ -38,6 +39,14 @@ const SHAPES = {
   "nested substitutions": (n) => "$(".repeat(n / 2),
   "closed nested substitutions": (n) => `${"$(".repeat(n / 4)}${")".repeat(n / 4)}`,
   "many substitutions": (n) => "$(a) ".repeat(n / 5),
+  "nested expansions": (n) => "${".repeat(n / 2),
+  "closed nested expansions": (n) => `${"${a:-".repeat(n / 8)}${"}".repeat(n / 8)}`,
+  "quoted substitutions": (n) => '"$(a)" '.repeat(n / 7),
+  "nested backticks and quotes": (n) => '`"'.repeat(n / 2),
+  "hashes inside words": (n) => "a#".repeat(n / 2),
+  "comment lines": (n) => "x #'\n".repeat(n / 5),
+  "heredoc inside a substitution": (n) => `$(cat <<EOF\n${"x\n".repeat(n / 2)}`,
+  "nested parentheses in a substitution": (n) => `$(${"(".repeat(n)}`,
   "dotted names without a hash": (n) => "a.".repeat(n / 2),
   "repo paths without a hash": (n) => "a/b ".repeat(n / 4),
 };
@@ -46,6 +55,7 @@ const TARGETS = {
   "git-gate evaluate (SHELL_WRAPPER, ENV_ASSIGNMENT, HEREDOC, PUBLISH, REWRITING_PUSH, prBody)": (text) => gitGate(text, "/w"),
   "git-gate hiddenPublish (PUBLISH)": (text) => hiddenPublish(text),
   "git-gate splitSegments (HEREDOC, SHELL_WRAPPER)": (text) => splitSegments(text),
+  "shell-segments walkCommands and tokenize (spans, comments, substitutions)": (text) => walkCommands(text, "/w").parts.map((part) => tokenize(part.text)),
   "tracker-token-gate evaluate (TOKEN_FILE, WRITE_VERB)": (text) => trackerToken({ command: text }, "op.example.com"),
   "no-comments-gate checkEdit (comment-scan DIRECTIVE, TEST_PATH)": (text) => checkEdit("Edit", { file_path: "/w/x.mjs", old_string: "", new_string: text }),
   "publish-quote-gate publishes (SCRIPT)": (text) => publishes(text, "/w", () => ""),

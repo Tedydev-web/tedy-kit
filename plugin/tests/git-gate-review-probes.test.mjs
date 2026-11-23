@@ -46,7 +46,7 @@ test("tokenize splits a redirect glued to the word before it and keeps fd number
   assert.deepEqual(tokenize("bash<<EOF"), ["bash", "<<EOF"]);
   assert.deepEqual(tokenize("python3 -<<EOF"), ["python3", "-", "<<EOF"]);
   assert.deepEqual(tokenize("x 2>&1 0<<EOF >out.log"), ["x", "2>&1", "0<<EOF", ">out.log"]);
-  assert.deepEqual(tokenize("bash <(echo x)"), ["bash", "<(echo", "x)"]);
+  assert.deepEqual(tokenize("bash <(echo x)"), ["bash", "<(echo x)"]);
   assert.deepEqual(tokenize("echo 'a<b' \"c>d\""), ["echo", "a<b", "c>d"]);
   assert.deepEqual(splitSegments(`bash<<EOF\n${PUSH}\nEOF\ngit status`), ["bash<<EOF", "git status"]);
 });
@@ -291,7 +291,7 @@ test("honest: a push or commit inside a subshell is judged in the subshell's dir
 });
 
 test("parentheses that are not a subshell keep their current behaviour", () => {
-  assert.deepEqual(splitSegments("x=$(git rev-parse HEAD) && echo $((1 + 2)) && diff <(sort a) <(sort b)"), ["x=$(git rev-parse HEAD)", "echo $((1 + 2))", "diff <(sort a) <(sort b)"]);
+  assert.deepEqual(splitSegments("x=$(git rev-parse HEAD) && echo $((1 + 2)) && diff <(sort a) <(sort b)"), ["x=$(git rev-parse HEAD)", "echo $((1 + 2))", "diff <(sort a) <(sort b)", "git rev-parse HEAD", "1 + 2", "sort a", "sort b"]);
   assert.deepEqual(splitSegments("echo 'f() { x; }' \"(a)\""), ["echo 'f() { x; }' \"(a)\""]);
   const allowed = ["[[ -n x ]] && echo y", "[[ $x == a ]] || echo n", "(( i = i + 1 ))", "echo \"(git push origin main)\"", "echo 'f() { git push; }'", "find . \\( -name a -o -name b \\) -print", "x=$(git rev-parse HEAD) && echo $x", "echo $((1 + 2))", "diff <(sort a) <(sort b)"];
   assert.deepEqual(allowed.filter((command) => verdict(command) !== "allow"), []);

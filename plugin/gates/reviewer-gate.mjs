@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { splitParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
+import { scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
@@ -103,10 +103,12 @@ function segmentVerdict(segment, cwd) {
 }
 
 export function reviewerVerdict(command, cwd) {
-  const nested = substitutions(command);
-  if (nested === null || nested.length) return refuse(command, "a command substitution hides what runs");
+  const { parts, unclosed } = scanParts(command, false);
+  if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes, or a # sits inside parentheses or brackets");
+  if ([command, ...parts.map((part) => part.text)].some((text) => substitutions(text)?.length !== 0)) return refuse(command, "a command substitution hides what runs");
   let asked = null;
-  for (const { text } of splitParts(command, false)) {
+  for (const { text, comment } of parts) {
+    if (comment) continue;
     const verdict = segmentVerdict(text.trim(), cwd);
     if (verdict.decision === "deny") return verdict;
     if (verdict.decision === "ask") asked ??= verdict;

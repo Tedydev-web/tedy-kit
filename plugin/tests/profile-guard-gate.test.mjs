@@ -160,6 +160,106 @@ test("the kit's own publish-approval write keeps its existing ask, and unrelated
   }
 });
 
+test("a shell command that only reads the profile config, the rules or the user settings passes, and one that writes them asks", () => {
+  const { profile, release } = places();
+  const claude = join(tempDir("tedy-guard-home-"), ".claude");
+  mkdirSync(claude);
+  const settings = join(claude, "settings.json");
+  const local = join(claude, "settings.local.json");
+  writeFileSync(settings, "{}");
+  writeFileSync(local, "{}");
+  const check = (command, cwd = "/") => evaluate({ tool_name: "Bash", tool_input: { command }, cwd }, { profile, release, settings });
+  const rules = join(profile, "rules.md");
+  const config = join(profile, "config.json");
+  for (const command of [
+    `cat ${rules}`,
+    `wc -l ${config} ${rules}`,
+    `head -5 ${rules}`,
+    `rg -n approvals ${config}`,
+    `jq .gates ${config}`,
+    `sed -n 1,5p ${rules}`,
+    `stat ${config}`,
+    `cd ${profile} && cat rules.md`,
+    `cd ${profile} && git diff rules.md`,
+    `cd ${profile} && git log --oneline -- config.json`,
+    `cat ${rules} > /tmp/copy.md`,
+    `cat ${rules} | head -3`,
+    `cat < ${rules}`,
+    `find ${profile} -name rules.md`,
+    `cat ${settings}`,
+    `rg -n permissions ${settings}`,
+    `jq .permissions ${local}`,
+    `cd ${claude} && wc -l settings.json`,
+    `diff ${settings} /tmp/x`,
+    `ls -la ${claude}/settings.json`,
+    `rg -l settings.json ${claude}`,
+  ]) {
+    assert.equal(check(command), null, command);
+  }
+  for (const command of [
+    `cat /tmp/x > ${rules}`,
+    `cat /tmp/x >${rules}`,
+    `cat /tmp/x >> ${config}`,
+    `jq . ${config} > ${config}`,
+    `cat /tmp/x &> ${rules}`,
+    `sed -n 1p /tmp/x | tee ${rules}`,
+    `sed -i s/a/b/ ${rules}`,
+    `rg --pre /tmp/run.sh x ${rules}`,
+    `cat /tmp/x | less -o ${rules}`,
+    `cat /tmp/x | less --log-file=${config}`,
+    `cd ${profile} && git diff --output=rules.md`,
+    `find /tmp -name x -fprint0 ${rules}`,
+    `echo x>${rules}`,
+    `rm ${rules}`,
+    `truncate -s 0 ${config}`,
+    `cd ${profile} && git checkout rules.md`,
+    `cd ${profile} && git restore config.json`,
+    `cd ${profile} && git add rules.md`,
+    `cd ${profile} && git commit -m rules config.json`,
+  ]) {
+    assert.equal(check(command), REASON, command);
+  }
+  for (const command of [
+    `cat /tmp/x > ${settings}`,
+    `cat /tmp/x >${local}`,
+    `jq . ${settings} >> ${settings}`,
+    `cat /tmp/x 1>${settings}`,
+    `sed -n 1p /tmp/x | tee ${local}`,
+    `rg --pre /tmp/run.sh x ${settings}`,
+    `cat /tmp/settings.json > ${claude}/settings.json`,
+    `cd ${claude} && git checkout settings.json`,
+  ]) {
+    assert.equal(check(command), SETTINGS_REASON, command);
+  }
+});
+
+test("the guard judges the commands inside a substitution: a read there passes and a write there asks", () => {
+  const { profile, release } = places();
+  const claude = join(tempDir("tedy-guard-home-"), ".claude");
+  mkdirSync(claude);
+  const settings = join(claude, "settings.json");
+  writeFileSync(settings, "{}");
+  const check = (command) => evaluate({ tool_name: "Bash", tool_input: { command }, cwd: "/" }, { profile, release, settings });
+  const rules = join(profile, "rules.md");
+  for (const command of [`X=$(cat ${rules})`, `echo "$(head -3 ${rules})"`, `n=$(wc -l < ${rules}); echo $n`, `X=\`cat ${rules}\`; echo "$X"`, `ls $(dirname ${rules})`, `echo "$(jq .permissions ${settings})"`]) assert.equal(check(command), null, command);
+  for (const command of [
+    `X=$(sed -i s/a/b/ ${rules})`,
+    `X=$(echo a b; rm ${rules})`,
+    `echo "$(tee ${rules} < /tmp/x)"`,
+    `echo "$(echo "a b"; cp /tmp/x ${rules})"`,
+    `X=\`cp /tmp/x ${rules}\``,
+    `echo \${Y:-$(rm ${rules})}`,
+    `diff <(sed -i s/a/b/ ${rules}) /dev/null`,
+    `X=$(cat /tmp/x > ${rules})`,
+    `X=$(echo a b) rm ${rules}`,
+    `echo hi # it's\nrm ${rules}`,
+    `X=$( (echo a); rm ${rules} )`,
+  ]) {
+    assert.equal(check(command), REASON, command);
+  }
+  for (const command of [`X=$(echo a b; cp /tmp/x ${settings})`, `echo "$(tee ${settings} < /tmp/x)"`, `X=$(echo a b) rm ${settings}`]) assert.equal(check(command), SETTINGS_REASON, command);
+});
+
 test("only the command word starts interpreter code, and an operand that is not a regular file passes", () => {
   const { settings, check } = withSettings();
   const work = tempDir("tedy-guard-work-");

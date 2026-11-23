@@ -143,11 +143,11 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
     const finding = { tool: "shell", cls: "X", why: `longer than ${MAX_COMMAND} characters`, segment: command.slice(0, 200), tier: "implicit" };
     return { worst: finding, findings: [finding] };
   }
-  const { parts, tooDeep } = walkCommands(command, cwd);
-  const findings = tooDeep ? [{ tool: "shell", cls: "X", why: "command substitutions nested too deeply", segment: command.slice(0, 200), tier: "implicit" }] : [];
-  for (const { text, piped, changesDir } of parts) {
+  const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
+  const findings = tooDeep || unclosed ? [{ tool: "shell", cls: "X", why: tooDeep ? "command substitutions nested too deeply" : "a quote, a substitution or an expansion never closes, or a # sits inside parentheses or square brackets", segment: command.slice(0, 200), tier: "implicit" }] : [];
+  for (const { text, piped, changesDir, comment } of parts) {
     if (changesDir) continue;
-    if (unreadable(text, piped)) {
+    if (!comment && unreadable(text, piped)) {
       findings.push({ tool: "shell", cls: "X", why: "the gate cannot read it", segment: text, tier: "implicit" });
       continue;
     }

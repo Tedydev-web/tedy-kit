@@ -9,16 +9,19 @@ import { inProjects, isTierFile, tierEditCheck, valueAt } from "../lib/deploy-ti
 import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";
 import { INTERPRETER, SHELLS, scriptOperand } from "../lib/shell-program-arguments.mjs";
 import { bashInputs, commandTokens } from "./git-gate.mjs";
-import { expandHome, tokenize, walkParts } from "../lib/shell-segments.mjs";
+import { expandHome, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const GUARDED_FILES = ["config.json", "rules.md"];
 const HEAD_MOVES = new Set(["checkout", "switch", "reset", "pull", "merge", "rebase"]);
 const GIT_TREE_WRITES = new Set([...HEAD_MOVES, "restore", "rm", "mv", "clean", "stash", "apply", "revert", "cherry-pick"]);
 const GIT_KEEPS_TREE = new Set(["log", "show", "diff", "status", "blame", "ls-files", "grep", "rev-parse", "shortlog", "add", "commit", "fetch"]);
-const SED_IN_PLACE = /^(?:-[a-zA-Z]*i|--in-place)/;
+const GIT_READS = new Set(["log", "show", "diff", "status", "blame", "ls-files", "grep", "rev-parse", "shortlog"]);
+const SED_IN_PLACE =/^(?:-[a-zA-Z]*i|--in-place)/;
 const DELETERS = new Set(["rm", "rmdir", "mv", "unlink", "shred", "trash", "trash-put"]);
-const FIND_WRITES = /^-(?:delete|exec|execdir|ok|okdir|fprint|fprintf|fls)$/;
+const FIND_WRITES = /^-(?:delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/;
+const RG_PREPROCESSOR = /^--(?:pre|hostname-bin)(?:=|$)/;
+const GIT_WRITES_OR_RUNS = /^(?:--output(?:=|$)|--ext-diff$|-O|--open-files-in-pager(?:=|$))/;
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
 const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
 const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
@@ -26,7 +29,7 @@ const HOME_VARIABLE = /^\$(?:\{HOME\}|HOME(?![A-Za-z0-9_]))/;
 const NAMES_TIER_FILES = /\binfra\.json\b|deploy-tiers/;
 const OUTPUT_REDIRECT = /^\d*(?:&>>?|>>?\|?)/;
 const KIT_ROOT = real(fileURLToPath(new URL("..", import.meta.url)));
-const READERS = new Set(["cat", "head", "tail", "less", "more", "wc", "jq", "rg", "grep", "diff", "cmp", "stat", "ls", "file", "sha256sum", "md5sum"]);
+const READERS = new Set(["cat", "head", "tail", "wc", "jq", "rg", "grep", "diff", "cmp", "stat", "ls", "file", "sha256sum", "md5sum", "dirname", "basename", "realpath"]);
 
 export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
 
@@ -109,12 +112,32 @@ function namesInCode(dir, command, named, trusted = () => false) {
   }
 }
 
+function gitShape(dir, command) {
+  if (basename(command[0] ?? "") !== "git") return { sub: null, base: dir };
+  const at = command.indexOf("-C");
+  const sub = command.slice(1).find((token, index, rest) => !token.startsWith("-") && rest[index - 1] !== "-C") ?? null;
+  return { sub, base: at >= 0 && command[at + 1] ? resolve(dir, expandHome(command[at + 1])) : dir };
+}
+
+function readsOnly(dir, command, gitReads = GIT_KEEPS_TREE) {
+  const name = basename(command[0] ?? "");
+  if (name === "rg") return !command.some((token) => RG_PREPROCESSOR.test(token));
+  if (name === "find") return !command.some((token) => FIND_WRITES.test(token));
+  if (name === "sed") return !command.some((token) => SED_IN_PLACE.test(token));
+  if (name === "git") return gitReads.has(gitShape(dir, command).sub) && !command.some((token) => GIT_WRITES_OR_RUNS.test(token));
+  return READERS.has(name);
+}
+
+const writtenAt = (tokens, at) => OUTPUT_REDIRECT.test(tokens[at]) || OUTPUT_REDIRECT.test(tokens[at - 1] ?? "x");
+
 function changesSettings(dir, tokens, command, files) {
-  const paths = tokens.flatMap((token) => spellings(token).map((form) => real(resolve(dir, expandHome(form)))));
-  if (paths.some((path) => files.has(path))) return true;
+  const reads = readsOnly(dir, command, GIT_READS);
+  const changed = (at) => !reads || writtenAt(tokens, at);
+  const paths = tokens.map((token) => spellings(token).map((form) => real(resolve(dir, expandHome(form)))));
+  if (paths.some((forms, at) => changed(at) && forms.some((path) => files.has(path)))) return true;
   const folders = new Set([...files].map(dirname));
   const names = new Set([...files].map((file) => basename(file)));
-  if (paths.some((path) => folders.has(path)) && tokens.some((token) => names.has(basename(token)))) return true;
+  if (paths.some((forms, at) => changed(at) && forms.some((path) => folders.has(path))) && tokens.some((token) => names.has(basename(token)))) return true;
   return namesInCode(dir, command, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)));
 }
 
@@ -123,18 +146,11 @@ const realFile = (path) => join(real(dirname(path)), basename(path));
 const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
 const stronger = (a, b) => (!a ? b : !b ? a : STRONGER.indexOf(a) <= STRONGER.indexOf(b) ? a : b);
 
-function gitShape(dir, command) {
-  if (basename(command[0] ?? "") !== "git") return { sub: null, base: dir };
-  const at = command.indexOf("-C");
-  const sub = command.slice(1).find((token, index, rest) => !token.startsWith("-") && rest[index - 1] !== "-C") ?? null;
-  return { sub, base: at >= 0 && command[at + 1] ? resolve(dir, expandHome(command[at + 1])) : dir };
-}
-
 function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
   const name = basename(command[0] ?? "");
   const git = gitShape(dir, command);
   const treeWrite = GIT_TREE_WRITES.has(git.sub) && !(git.sub === "stash" && ["list", "show"].includes(command[command.indexOf("stash") + 1]));
-  const reader = READERS.has(name) || (name === "find" && !command.some((token) => FIND_WRITES.test(token))) || (name === "sed" && !command.some((token) => SED_IN_PLACE.test(token))) || GIT_KEEPS_TREE.has(git.sub);
+  const reader = readsOnly(dir, command);
   const destructive = DELETERS.has(name) || treeWrite || (name === "find" && !reader);
   const projects = join(profile, "projects");
   const holdsMaps = (path) => path === projects || projects.startsWith(`${path}/`);
@@ -148,7 +164,7 @@ function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
     if (destructive && paths.some(holdsMaps)) found = stronger(found, UNDIFFABLE_TIER_REASON);
     const named = (path) => existsSync(path) || (token.includes("/") && existsSync(dirname(path)));
     if (!kill && !record && !paths.some((path) => isTierFile(profile, path) || (inProjects(profile, path) && named(path)))) return;
-    if (reader && !OUTPUT_REDIRECT.test(token) && !OUTPUT_REDIRECT.test(tokens[at - 1] ?? "x")) return;
+    if (reader && !writtenAt(tokens, at)) return;
     found = stronger(found, kill ? KILL_SWITCH_REASON : record ? TIER_RECORD_REASON : UNDIFFABLE_TIER_REASON);
   });
   if (found) return found;
@@ -213,7 +229,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   let tierChange = null;
   for (const item of bashInputs(input).inputs ?? []) {
     if (item.tool_name !== "Bash" || typeof item.tool_input?.command !== "string") continue;
-    for (const { text, dir, changesDir } of walkParts(item.tool_input.command, item.cwd ?? cwd)) {
+    for (const { text, dir, changesDir } of walkCommands(item.tool_input.command, item.cwd ?? cwd).parts) {
       if (changesDir) continue;
       const tokens = tokenize(text);
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
@@ -224,9 +240,11 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(places.profile, tokens.slice(at + 2, at + 5)))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
-      if (tokens.some((token) => guarded.has(real(resolve(dir, expandHome(token)))))) return REASON;
-      settingsChange ||= changesSettings(dir, tokens, commandTokens(text), files);
-      tierChange = stronger(tierChange, changesTiers(dir, tokens, commandTokens(text), places));
+      const command = commandTokens(text);
+      const reads = readsOnly(dir, command, GIT_READS);
+      if (tokens.some((token, at) => (!reads || writtenAt(tokens, at)) && spellings(token).some((form) => guarded.has(real(resolve(dir, expandHome(form))))))) return REASON;
+      settingsChange ||= changesSettings(dir, tokens, command, files);
+      tierChange = stronger(tierChange, changesTiers(dir, tokens, command, places));
     }
   }
   return settingsChange ? SETTINGS_REASON : tierChange;

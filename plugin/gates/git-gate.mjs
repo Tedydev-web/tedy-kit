@@ -271,6 +271,7 @@ export function unreadable(segment, piped = false) {
   if (INTERPRETER.test(program)) return args.some((arg) => /^(-[a-zA-Z]*[ce][a-zA-Z]*|--eval|--print)$/.test(arg)) && /\bgh\b|github/i.test(segment);
   if (program === "git") {
     const { config, configEnv, index } = gitOptions(args, "/");
+    if (NOT_LITERAL.test(args[index] ?? "")) return true;
     if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return true;
     if (args[index] === "config" && args.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg))) return true;
   }
@@ -618,12 +619,13 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   if (hidden) askFor(`tedy gate: this publishes through a kit script in a form the permission rules do not match (\`${hidden.slice(0, 120)}\`). Allow it only if the user approved this exact publish; otherwise run it as a plain \`node <script> …\` command.`);
   const uncovered = settingsFile ? uncoveredPublish(command, settingsFile) : null;
   if (uncovered) askFor(uncovered);
-  const { parts, tooDeep } = walkCommands(command, cwd);
+  const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
   if (tooDeep) rewriteFor(`tedy gate: this command nests command substitutions too deeply to check. ${REWRITE}`);
-  for (const { text: segment, piped, dir } of parts) {
+  if (unclosed) rewriteFor(`tedy gate: a quote, a substitution or an expansion in this command never closes, or a \`#\` sits inside parentheses or square brackets where the shell may not read it as a comment, so the gate cannot tell where the commands after it start. ${REWRITE}`);
+  for (const { text: segment, piped, dir, comment } of parts) {
     const action = classify(segment, dir);
     if (action.kind === "cd") continue;
-    if (unreadable(segment, piped)) rewriteFor(UNREADABLE_REASON);
+    if (!comment && unreadable(segment, piped)) rewriteFor(UNREADABLE_REASON);
     const call = BATCH_SCRIPT.test(segment) ? kitScriptCall(segment) : null;
     if (call?.words[0] === "publish-batch.mjs") {
       const batch = batchVerdict(call.words.slice(1), dir, { gates, projectsDir, settingsFile });
