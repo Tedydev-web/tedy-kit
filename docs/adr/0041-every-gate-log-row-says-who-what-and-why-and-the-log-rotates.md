@@ -28,7 +28,7 @@ ADR 0029 already rules that a secret value in a command line is refused everywhe
 - A command that asks or denies now costs one infra classification when its row is written (36 ms measured for five commands, most of it loading the classifier). The reviewer gate also logs allows; those keep the plain head, because no program that takes a secret argument is on its read list.
 - The path of a guarded file appears in the row of the gate that refused it. A path is not a secret value (ADR 0029 keeps such paths in the argv and the audit); the content never reaches the log.
 - `push-report` rows withhold such a command the same way since v0.22.1. The hook runs after the tool and writes a row only for a push, so the classification cost lands there alone.
-- The review-run gate writes the first 12 characters of the head SHA in its `head` column, because the log masks any run of 32 or more hex characters and the full SHA came out as `***`. The prefix joins the row to the approval file `review-runs/<sha>.json` and to the approval row.
+- The review-run gate writes the first 12 characters of the head SHA in its `head` column and, since v0.22.2, in the row's reason, because the log masks any run of 32 or more hex characters and the full SHA came out as `***`. The prefix joins the row to the approval file `review-runs/<sha>.json` and to the approval row.
 
 ## Prior art
 
