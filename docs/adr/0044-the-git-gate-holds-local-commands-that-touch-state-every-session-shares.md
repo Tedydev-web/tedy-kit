@@ -8,7 +8,7 @@ The git gate holds what leaves the machine: a push to an integration branch, a h
 
 Two pieces of local state do not belong to one checkout. The stash list is one per repository, so every worktree and every session sees and can pop or drop the same entries. The worktree records are one per repository too, and `git worktree prune` deletes the record of every worktree whose folder is missing, whoever owns it. The kit works in several worktrees at once, with subagents inside them.
 
-On 2026-11-11 a reviewer subagent ran `git worktree prune` on the real repository; nothing was lost that time. From 2026-11-17 the briefs handed to subagents carry "Never run `git worktree prune`" and "never use a bare `git stash`" as prose. A count over the maintainer's session transcripts from 2026-10-01 to 2026-11-23 (1,713 files, each call counted once and paired with its result) found 86 stash calls without a subcommand or with `push` or `save`, 51 of them inside subagents, 16 prunes and 10 `stash drop` or `stash clear`. No call was found that lost work.
+On 2026-11-11 a reviewer subagent ran `git worktree prune` on the real repository; nothing was lost that time. From 2026-11-17 the briefs handed to subagents carry "Never run `git worktree prune`" and "never use a bare `git stash`" as prose. The maintainer's session transcripts from 2026-10-01 to 2026-11-23 (1,713 files) hold 244 distinct Bash calls that mention a stash or a worktree prune. Replayed through the gate before and after this change, 85 moved from allowed to refused (an unnamed stash, 48 of them inside subagents), 25 moved from allowed to a question (prune, drop or clear, 9 inside subagents) and no other verdict changed. No call was found that lost work.
 
 ## Decision
 
@@ -21,6 +21,8 @@ On 2026-11-11 a reviewer subagent ran `git worktree prune` on the real repositor
 ## Consequences
 
 - Dropping one's own named stash now asks. A WIP commit avoids the question, and the refusal says so.
+- One entry of an earlier gate review's list of everyday commands is reversed: `git stash && git checkout -b <branch>` was expected to pass and is now refused, and its named form (`git stash push -m <tag> && git checkout -b <branch>`) passes (`plugin/tests/git-gate-review-probes.test.mjs`).
+- No approval mode lowers these verdicts; the `approvals` setting touches only status moves in a publish batch.
 - The oracle test runs its 213 command forms with `git stash` and with `git worktree prune` in place of the push. Wherever bash or zsh runs the command, the gate holds it, except the three heredoc forms already known for the push.
 - A command inside a script file passes, as it does for a push. The gate reads command text and stays friction against an honest mistake, not a boundary.
 - A question raised inside a subagent depends on the host showing it to the user. That was not probed for this change.

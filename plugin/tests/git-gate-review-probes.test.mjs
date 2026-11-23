@@ -328,7 +328,7 @@ test("the round-2 review's everyday commands, reconstructed from its list, give 
     ["for f in *.md; do echo $f; done"], ["if [ -f x ]; then echo y; fi"], ["while read -r l; do echo $l; done < f"], ["x=$(git rev-parse HEAD) && echo $x"], ["cd plugin && npm test && cd .."], ["(cd plugin && npm test)"], ["tail -f log & sleep 1; kill %1"], ["node x.mjs > log 2>&1 &"],
     ["bash s.sh > log 2>&1"], ["bash -euo pipefail s.sh"], ["sh ./configure"],
     ["gh pr view 1"], ["gh pr list && gh pr checks 1"], ["gh api repos/o/r/pulls --paginate | jq '.[].number'"], ["curl -s https://example.com | jq ."],
-    ["git stash push -m wip && git checkout -b feat/y"], ["git stash && git checkout -b feat/y", "deny"],["tar -czf a.tgz dir"], ["docker compose up -d"], ["sqlite3 db.sqlite 'select 1'"], ["node -e 'console.log(1)'"], ["python3 -c 'print(1)'"], ["mv script sh && ls busybox"],
+    ["git stash push -m wip && git checkout -b feat/y"], ["git stash && git checkout -b feat/y", "deny"], ["git stash drop", "ask"], ["git worktree prune", "ask"],["tar -czf a.tgz dir"], ["docker compose up -d"], ["sqlite3 db.sqlite 'select 1'"], ["node -e 'console.log(1)'"], ["python3 -c 'print(1)'"], ["mv script sh && ls busybox"],
     ["python3 - <<'EOF'\nprint(1)\nEOF", "deny"], ["bash <<'EOF'\necho hi\nEOF", "deny"],
   ];
   assert.ok(forms.length >= 80);
