@@ -100,13 +100,15 @@ test("the release script refuses a tag that is not vX.Y.Z, a clone off main or d
   git("add", ".");
   git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init");
   const elsewhere = tempDir("tedy-release-live-");
-  assert.deepEqual(releaseProblems(repo, "v1.2.3", elsewhere), []);
-  assert.deepEqual(releaseProblems(repo, "1.2.3", elsewhere), ["1.2.3 is not a vX.Y.Z tag"]);
-  assert.deepEqual(releaseProblems(repo, "v1.2.4", elsewhere), []);
-  assert.match(releaseProblems(repo, "v1.2.2", elsewhere).join(), /v1\.2\.2 is not above plugin\.json's 1\.2\.3/);
-  assert.match(releaseProblems(repo, "v1.2.3", repo).join(), /this is the release worktree/);
+  const scan = { denylist: join(tempDir("tedy-release-deny-"), "public-denylist.txt") };
+  writeFileSync(scan.denylist, "");
+  assert.deepEqual(releaseProblems(repo, "v1.2.3", elsewhere, scan), []);
+  assert.deepEqual(releaseProblems(repo, "1.2.3", elsewhere, scan), ["1.2.3 is not a vX.Y.Z tag"]);
+  assert.deepEqual(releaseProblems(repo, "v1.2.4", elsewhere, scan), []);
+  assert.match(releaseProblems(repo, "v1.2.2", elsewhere, scan).join(), /v1\.2\.2 is not above plugin\.json's 1\.2\.3/);
+  assert.match(releaseProblems(repo, "v1.2.3", repo, scan).join(), /this is the release worktree/);
   writeFileSync(join(repo, "dirty.txt"), "x");
-  assert.match(releaseProblems(repo, "v1.2.3", elsewhere).join(), /the working tree is not clean/);
+  assert.match(releaseProblems(repo, "v1.2.3", elsewhere, scan).join(), /the working tree is not clean/);
 });
 
 test("the release script is one approval: the profile guard asks for it, naming the push and the live-root move", () => {

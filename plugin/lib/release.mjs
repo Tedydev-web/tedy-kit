@@ -7,6 +7,8 @@ import { stateDir } from "./state-dir.mjs";
 import { releaseDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
+import { profileDir } from "./profile-config.mjs";
+import { loadDenylist, scanTree } from "./public-scan.mjs";
 
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -46,7 +48,30 @@ export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateD
   writeFileSync(join(state, "release-tag"), `${tag}\n`);
 }
 
-export function releaseProblems(repo, tag, release = releaseDir()) {
+const KNOWN_HITS = "docs/public-scan-known.txt";
+
+function publicScanProblems(repo, denylist) {
+  if (!existsSync(denylist)) return [`no public-scan denylist at ${denylist}`];
+  const problems = [];
+  const known = new Map();
+  const knownFile = join(repo, KNOWN_HITS);
+  const lines = existsSync(knownFile) ? readFileSync(knownFile, "utf8").split("\n") : [];
+  lines.forEach((line, index) => {
+    if (!line.trim()) return;
+    const match = /^(.+) (\S+) (\d+)$/.exec(line.trim());
+    if (match) known.set(`${match[1]} ${match[2]}`, Number(match[3]));
+    else problems.push(`${KNOWN_HITS}:${index + 1} is not "<path> <rule> <count>"`);
+  });
+  const found = new Map();
+  for (const { label, rule } of scanTree(repo, loadDenylist(denylist))) found.set(`${label} ${rule}`, (found.get(`${label} ${rule}`) ?? 0) + 1);
+  for (const [key, count] of found) {
+    const listed = known.get(key) ?? 0;
+    if (count > listed) problems.push(`public-scan finds ${key} ${count} time(s), ${KNOWN_HITS} lists ${listed}`);
+  }
+  return problems;
+}
+
+export function releaseProblems(repo, tag, release = releaseDir(), { denylist = join(profileDir(), "public-denylist.txt") } = {}) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) return [`${tag ?? "no tag"} is not a vX.Y.Z tag`];
   const problems = [];
   const branch = git(repo, "branch", "--show-current");
@@ -57,6 +82,7 @@ export function releaseProblems(repo, tag, release = releaseDir()) {
   const tagged = tagCommit(repo, tag);
   if (tagged && tagged !== git(repo, "rev-parse", "HEAD")) problems.push(`${tag} already points at another commit`);
   if (resolve(release) === resolve(repo)) problems.push("this is the release worktree; release from the development clone");
+  problems.push(...publicScanProblems(repo, denylist));
   return problems;
 }
 

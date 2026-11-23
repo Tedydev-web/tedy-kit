@@ -33,7 +33,7 @@ npm test
 node plugin/scripts/public-scan.mjs tree . --denylist <your-profile>/public-denylist.txt
 ```
 
-`npm test` also lints the commit trailers since the latest tag, the ADR prior-art sections, the published links and the release tag. CI runs `npm test` on Node 24 for every push to `main` and every pull request.
+`npm test` also lints the commit trailers since the latest tag, the ADR prior-art sections, the published links and the release tag. CI runs `npm test` on Node 24 for every push to `main` and every pull request. Neither `npm test` nor CI has the denylist: `release.mjs` and its `--check` run the scan and refuse any hit that `docs/public-scan-known.txt` does not list (ADR 0042). Report a new hit to the maintainer; the list changes only with their approval.
 
 ## Commits
 
