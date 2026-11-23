@@ -3,17 +3,23 @@ import { join, resolve } from "node:path";
 import { redirectLength, withoutRedirects } from "./shell-program-arguments.mjs";
 
 const SHELL_WRAPPER = /^(?:bash|sh|zsh|dash|ksh)\s+(?:--login\s+)?-[a-zA-Z]*c[a-zA-Z]*\s+(?:--\s+)?(['"])([\s\S]*)\1$/;
-const HEREDOC = /(?<!<)<<(?!<)(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/g;
+const HEREDOC = /(?<!<)<<(?!<)(-?)[ \t]*(?:(['"])(\w+)\2|\\(\w+)|([^\s;&|<>()'"\\$`]+))(?=$|[\s;&|<>()])/g;
+const HEREDOC_OPERATOR = /(?<!<)<<(?!<)/g;
 
-function skipHeredocs(command, index, line) {
+const oddHeredoc = (line) => line.includes("<<") && (line.match(HEREDOC_OPERATOR) ?? []).length !== [...line.matchAll(HEREDOC)].length;
+
+function skipHeredocs(command, index, line, expanded = []) {
   let at = index;
-  for (const [, dash, , tag] of line.matchAll(HEREDOC)) {
+  for (const [, dash, quote, quotedTag, escapedTag, plainTag] of line.matchAll(HEREDOC)) {
+    const tag = quotedTag ?? escapedTag ?? plainTag;
+    const from = at;
     while (at < command.length) {
       const end = command.indexOf("\n", at + 1);
       const body = command.slice(at + 1, end === -1 ? command.length : end);
       at = end === -1 ? command.length : end;
       if ((dash ? body.replace(/^\t+/, "") : body) === tag) break;
     }
+    if (!quote && !escapedTag) expanded.push(command.slice(from, at));
   }
   return at;
 }
@@ -75,6 +81,7 @@ function spanEnd(text, start, quoted = false) {
     }
     const opened = opens(text, index, dq);
     if (opened) {
+      line += "$";
       open(opened, char === "`" ? 1 : 2, dq);
       wordStart = true;
       continue;
@@ -117,6 +124,7 @@ function spanEnd(text, start, quoted = false) {
       continue;
     }
     if (code && char === "\n") {
+      if (oddHeredoc(line)) return -1;
       index = skipHeredocs(text, index, line) + 1;
       line = "";
       wordStart = true;
@@ -129,7 +137,7 @@ function spanEnd(text, start, quoted = false) {
   return -1;
 }
 
-function scan(command, unwrap) {
+function scan(command, unwrap, level = 0) {
   const segments = [];
   let current = "";
   let line = "";
@@ -149,7 +157,7 @@ function scan(command, unwrap) {
     if (found === -1) unclosed = true;
     const last = found === -1 ? command.length - 1 : found;
     current += command.slice(from, last + 1);
-    line += " ";
+    line += "$";
     return last;
   };
   for (let index = 0; index < command.length; index += 1) {
@@ -234,9 +242,20 @@ function scan(command, unwrap) {
       continue;
     }
     if (char === "\n") {
-      index = skipHeredocs(command, index, line);
+      const expanded = [];
+      if (oddHeredoc(line)) unclosed = true;
+      index = skipHeredocs(command, index, line, expanded);
       line = "";
       end();
+      for (const body of expanded) {
+        const bodies = level < MAX_SUBSTITUTION_DEPTH ? substitutions(body, true) : null;
+        if (bodies === null) unclosed = true;
+        for (const text of bodies ?? []) {
+          const inner = scan(text, unwrap, level + 1);
+          unclosed ||= inner.unclosed;
+          for (const part of inner.parts) segments.push({ ...part, depth: depth + 1 + part.depth });
+        }
+      }
       continue;
     }
     if (char === "&" && command[index - 1] === "|") continue;
@@ -252,6 +271,7 @@ function scan(command, unwrap) {
     }
     if (char === "[") square += 1;
     else if (char === "]") square = Math.max(0, square - 1);
+    else if (pair === "<<" && (depth > 0 || square > 0) && command[index + 2] !== "<" && command[index - 1] !== "<") unclosed = true;
     line += char;
     current += char;
   }
@@ -422,9 +442,9 @@ export const shellWords = (segment) => tokenize(segment).join(" ");
 
 const MAX_SUBSTITUTION_DEPTH = 20;
 
-export function substitutions(command) {
+export function substitutions(command, quoted = false) {
   const bodies = [];
-  const pending = [{ text: command, depth: 0, quoted: false }];
+  const pending = [{ text: command, depth: 0, quoted }];
   while (pending.length) {
     const { text, depth, quoted } = pending.pop();
     let quote = quoted ? '"' : null;

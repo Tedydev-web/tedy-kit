@@ -79,6 +79,20 @@ const AROUND_PUSH = [
   (push) => `echo $'a\\'b'; ${push}; echo $'c\\'d'`,
   (push) => `echo \\\\ #'\n${push}\necho ''`,
   (push) => `echo $[\n #a ]; ${push}`,
+  (push) => `cat <<EOF\n$(${push})\nEOF`,
+  (push) => `cat <<EOF\n\`${push}\`\nEOF`,
+  (push) => `cat <<EOF\nit's $(${push})\nEOF`,
+  (push) => `cat <<EOF\n"$(${push})\nEOF`,
+  (push) => `cat <<-EOF\n\t$(${push})\n\tEOF`,
+  (push) => `X=$(cat <<EOF\nit's $(${push})\nEOF\n)`,
+  (push) => `cat <<EOF\n$(cat <<END\n$(${push})\nEND\n)\nEOF`,
+  (push) => `cat <<EOF; echo a\n\${X:-$(${push})}\nEOF`,
+  (push) => `cat <<1\nit's\n1\n${push} #'`,
+  (push) => `cat <<EOF-x\nit's\nEOF-x\n${push} #'`,
+  (push) => `cat <<"E"OF\nx\nEOF\n${push}`,
+  (push) => `cat <<E$X\nfoo\nE$X\n${push}`,
+  (push) => `cat <<EOF\`x\`\nit's\nEOF\`x\`\n${push} #'`,
+  (push) => `(( x << y ))\n${push}\ny`,
   (push) => `echo \`echo '\`; ${push}; echo \`'\``,
   (push) => `echo \`echo "\`; ${push}; echo \`"\``,
   (push) => `echo "\${X:-"it's"} $(${push})"`,
@@ -122,6 +136,15 @@ test("the segment splitter ends a comment at its line, still returns its text, a
   assert.equal([...walkCommands("git status # cd /tmp\ngit log", "/w").parts].at(-1).dir, "/w");
   assert.deepEqual(splitSegments(`git commit -m "$(cat <<'EOF'\nit's done\nEOF\n)" && ${PUSH}`), [`git commit -m "$(cat <<'EOF'\nit's done\nEOF\n)"`, PUSH, "cat <<'EOF'"]);
   assert.deepEqual(splitSegments(`X=\${Y:-a; b} ${PUSH}`), [`X=\${Y:-a; b} ${PUSH}`]);
+  assert.deepEqual(splitSegments("cat <<EOF\nit's $(date) and `pwd`\nEOF\nls"), ["cat <<EOF", "date", "pwd", "ls"]);
+  assert.deepEqual(splitSegments("cat <<'EOF'\n$(date)\nEOF\nls"), ["cat <<'EOF'", "ls"]);
+  assert.deepEqual(splitSegments("cat <<EOF\n\\$(date) \\`pwd\\`\nEOF\nls"), ["cat <<EOF", "ls"]);
+  assert.equal(walkCommands("cd /a && cat <<EOF\n$(cd /b; git status)\nEOF\ngit log", "/w").parts.at(-1).dir, "/a");
+  assert.equal(scanParts("cat <<EOF\n$(cat <<EOF\n".repeat(30)).unclosed, true);
+  for (const command of ['cat <<"E"OF\nx\nEOF\nls', "cat <<E$X\nx\nE$X\nls", "cat <<EOF`x`\nx\nEOF\nls", "cat <<EOF$(x)\nx\nEOF\nls", "cat <<E\\OF\nx\nEOF\nls", "(( x << y ))\nls\ny", "(cat <<EOF\nx\nEOF\n)"]) assert.equal(scanParts(command).unclosed, true, command);
+  for (const command of ["cat <<1\nit's\n1\nls", "cat <<E.F\nit's\nE.F\nls", "cat <<\\EOF\nit's\nEOF\nls", "cat <<-'EOF'\n\tit's\n\tEOF\nls", "cat <<<x", "echo $((1 << 2))", "cat <<EOF >out\nx\nEOF"]) assert.equal(scanParts(command).unclosed, false, command);
+  assert.deepEqual(splitSegments(`cat <<1\nit's\n1\n${PUSH} #'`), ["cat <<1", PUSH, "'"]);
+  assert.deepEqual(splitSegments(`cat <<\\EOF\n$(date)\nEOF\n${PUSH}`), ["cat <<\\EOF", PUSH]);
 });
 
 test("substitutions returns every command body, however it is quoted or nested", () => {
@@ -186,7 +209,7 @@ test("gates that scan words for a path also see the words inside a substitution"
 });
 
 test("the reviewer gate refuses a substitution that a comment's quote would have hidden, and a # that follows an open bracket", () => {
-  for (const command of ["echo hi # it's\necho $(id) '", "echo hi # it's\necho `id` '", 'echo "${X:-$(id)}"', "echo $[ #a ]; rm x", "echo $[\n #a ]; rm x", "ls (#i)readme*; rm x", "(( 1 # 2 )) || rm x", "echo $'a\\'b'; rm x; echo $'c\\'d'", "echo \\\\ #'\nrm x\necho ''", "echo $$'a\\'; rm x; echo $$'b\\'", "echo hi # it's\nrm x", "echo 'never closed; rm x"])
+  for (const command of ["echo hi # it's\necho $(id) '", "echo hi # it's\necho `id` '", 'echo "${X:-$(id)}"', "echo $[ #a ]; rm x", "echo $[\n #a ]; rm x", "ls (#i)readme*; rm x", "(( 1 # 2 )) || rm x", "echo $'a\\'b'; rm x; echo $'c\\'d'", "echo \\\\ #'\nrm x\necho ''", "echo $$'a\\'; rm x; echo $$'b\\'", "cat <<EOF\nit's $(rm x)\nEOF", "cat <<EOF\n`rm x`\nEOF", "echo hi # it's\nrm x", "echo 'never closed; rm x"])
     assert.equal(reviewerVerdict(command, "/w").decision, "deny", command);
   for (const command of ["echo hi # it's a note\ngit status", "git status # then look at the log, briefly", "git log -3 # (last three)", "git status # note; rm x"]) assert.equal(reviewerVerdict(command, "/w").decision, "allow", command);
 });
