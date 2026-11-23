@@ -202,8 +202,10 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const file = join(kit.paths[0], "plans", "reports", `digest-${yymmdd(now)}.md`);
   mkdirSync(join(kit.paths[0], "plans", "reports"), { recursive: true });
   writeFileSync(file, report);
-  const draft = stub(kit, `${DIGEST}${yymmdd(now)}: ${total} kit commits, ${merged} client PRs merged, output tokens ${shares.replace(",", "")}`);
-  appendFileSync(draft, `\n${file}\n`);
+  const action = `${DIGEST}${yymmdd(now)}: ${total} kit commits, ${merged} client PRs merged, output tokens ${shares.replace(",", "")}`;
+  const named = draftFiles([kit.paths[0]]).find((draft) => readFileSync(draft, "utf8").split("\n").includes(file));
+  if (named) writeFileSync(named, `${action}\n\n${file}\n`);
+  else appendFileSync(stub(kit, action), `\n${file}\n`);
   console.log(file);
   return 0;
 }

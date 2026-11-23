@@ -77,6 +77,17 @@ test("check writes the report into the kit's plans/reports and one stub that poi
   assert.match(readFileSync(join(kit, "plans/drafts", drafts[0]), "utf8"), /^kit digest 261122: 2 kit commits, 1 client PRs merged, output tokens kit 25% unmapped 0%\n\n.*plans\/reports\/digest-261122\.md\n$/);
 });
 
+test("a second run for the same report rewrites its stub, and a run for another day adds one", async () => {
+  const { kit, deps } = setup();
+  const stubs = () => readdirSync(join(kit, "plans/drafts")).map((file) => readFileSync(join(kit, "plans/drafts", file), "utf8")).sort();
+  assert.equal(await check(["--repo", kit], deps), 0);
+  assert.equal(await check(["--repo", kit], { ...deps, commits: () => ["fix: one", "fix: two", "fix: three"] }), 0);
+  assert.equal(stubs().length, 1);
+  assert.match(stubs()[0], /^kit digest 261122: 3 kit commits, 1 client PRs merged, output tokens kit 25% unmapped 0%\n\n.*plans\/reports\/digest-261122\.md\n$/);
+  assert.equal(await check(["--repo", kit], { ...deps, now: () => Date.parse("2026-11-23T06:00:00Z") }), 0);
+  assert.deepEqual(stubs().map((text) => text.slice(0, 17)), ["kit digest 261122", "kit digest 261123"]);
+});
+
 test("the report lists at most 15 feat and fix subjects and counts the rest", async () => {
   const { kit, deps } = setup();
   const commits = () => Array.from({ length: 20 }, (_, i) => `fix: change ${i}`);
