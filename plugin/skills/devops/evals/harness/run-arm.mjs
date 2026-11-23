@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { MODEL, SKILL_DIR, evalOptions } from "./eval-options.mjs";
+import { failureKind } from "./score-results.mjs";
 
 const opts = evalOptions();
 const DISALLOWED = "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch";
@@ -62,8 +63,9 @@ function runOne(s) {
         turns: parsed?.num_turns ?? null,
         permission_denials: parsed?.permission_denials?.length ?? null,
         result_chars: parsed?.result?.length ?? 0,
-        tooling_failure: code !== 0 || !parsed || parsed.is_error || !parsed.modelUsage?.[MODEL]
+        failure_kind: failureKind(code, parsed)
       };
+      meta.tooling_failure = meta.failure_kind !== null;
       if (parsed?.result) writeFileSync(join(base, "answer.md"), parsed.result);
       writeFileSync(join(base, "meta.json"), JSON.stringify(meta, null, 2) + "\n");
       console.log(`${s.id} exit=${code} cost=${meta.cost_usd} turns=${meta.turns} chars=${meta.result_chars} tooling_failure=${meta.tooling_failure}`);

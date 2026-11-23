@@ -1,6 +1,6 @@
 # DevOps eval harness
 
-Runs the devops scenarios through `claude -p`, grades each answer with a second `claude -p` acting as judge, and lists the failures. It calls paid models, so `npm test` never runs it: none of these files matches the `node --test` patterns. The only part `npm test` covers is the offline parser test, `plugin/tests/devops-eval-judge-reply.test.mjs`.
+Runs the devops scenarios through `claude -p`, grades each answer with a second `claude -p` acting as judge, and lists the failures. It calls paid models, so `npm test` never runs it: none of these files matches the `node --test` patterns. The parts `npm test` covers are offline: the parser test, `plugin/tests/devops-eval-judge-reply.test.mjs`, and the scoring test, `plugin/tests/devops-eval-score-results.test.mjs`.
 
 ## Files
 
@@ -10,6 +10,7 @@ Runs the devops scenarios through `claude -p`, grades each answer with a second 
 | `grade-arm.mjs` | judges every answer of one arm and run against the scenario's rubric, writes a report |
 | `list-failures.mjs` | prints raw and audited counts per scenario, each failed item with the judge's quote, and the overrides |
 | `judge-reply.mjs` | the judge prompt, the reply parser and the override rule; no side effects |
+| `score-results.mjs` | the kind of a failed run and the per-mode totals; no side effects |
 | `eval-options.mjs` | shared options and paths |
 
 ## Arms
@@ -36,6 +37,24 @@ Options for both scripts: `--arm`, `--run <label>` (default `1`), `--only <id,id
 ## Models and flags
 
 Answer: `claude -p --safe-mode --model claude-opus-5-5 --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4`. Judge: the same model with `Read,Glob,Grep,Agent,WebSearch` also disallowed, run in an empty `judge-cwd`. Pass the full model id: the settings env remaps the aliases. `meta.json` records the models a run used, and a run that did not use `claude-opus-5-5` is a tooling failure.
+
+## Two pass rates
+
+`meta.json` sets `tooling_failure` as before and names its kind in `failure_kind` (ADR 0043):
+
+- `infra`: the harness failed. Output that is not JSON, a run that did not use `claude-opus-5-5`, or a non-zero exit without `is_error`. A missing `answer.md` and a judge failure count as `infra` too.
+- `run`: the CLI reported `is_error` after using the expected model, for example a stop on `--max-budget-usd` (`subtype: error_max_budget_usd`).
+
+A `meta.json` written before ADR 0043 has `tooling_failure: true` and no `failure_kind`; it counts as `infra`, the old behaviour.
+
+Each `by_mode` entry of the report gives two rates for behaviors and for house behaviors:
+
+| Rate | Behaviors | House behaviors |
+|---|---|---|
+| Existing, graded runs only | `behaviors_pass / behaviors_total` | `house_pass / house_total` |
+| Strict, `run` failures kept | `behaviors_pass / strict_behaviors_total` | `house_pass / strict_house_total` |
+
+The strict totals add every behavior of a scenario whose run failed with kind `run`, each counted as failed. `infra` failures stay out of both rates; `tooling_failures` counts both kinds and `run_failures` the `run` kind. Mistakes keep one rate, because an answer that stopped early makes no mistake to count. A kill criterion or comparison recorded before ADR 0043 keeps the existing rate until the maintainer decides otherwise.
 
 ## Cost
 

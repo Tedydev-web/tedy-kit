@@ -23,7 +23,7 @@ The dev eval launched `claude -p` through `plugin/skills/dev/evals/harness/arm-l
 - `--safe-mode` (S1) fails. With the fake `HOME` the tedy plugin is registered but brings no skills, no agents and no hooks: its run wrote no gate log at all.
 - `--bare` (S2) fails. The tedy skills load but no `tedy:reviewer` agent and no hooks, and most output tokens went to `claude-opus-4-8` instead of the pinned `claude-opus-5-5`.
 - `--setting-sources project --strict-mcp-config` (S3) passes every fact in 3 of 3 runs on both arms, at USD 0.86 for the 6 runs. Its hooks run: the Stop hook and the `no-comments` gate both logged.
-- Without the fake `HOME`, `--safe-mode` lists the user's installed plugins without their skills or agents, but the user's output style and `bypassPermissions` still apply (one probe run, USD 0.14). The devops harness relies on `--safe-mode` alone (`plugin/skills/devops/evals/harness/run-arm.mjs:36`), so its baseline arm ran under the user's output style and permission mode. This becomes an agenda row; nothing in the devops harness changes here.
+- Without the fake `HOME`, `--safe-mode` lists the user's installed plugins without their skills or agents, but the user's output style and `bypassPermissions` still apply (one probe run, USD 0.14). The devops harness relies on `--safe-mode` alone (`plugin/skills/devops/evals/harness/run-arm.mjs:37`), so its baseline arm ran under the user's output style and permission mode. This becomes an agenda row; nothing in the devops harness changes here.
 
 S1 and S2 are from run `smoke-261118b`; S3 is from the final run `smoke-261118f`. Their summaries, two S3 traces and the scripts that read them are kept beside the plan in `evidence-phase-01/`.
 
@@ -105,7 +105,7 @@ The outcome eval closed with `tedy:dev` unmeasured. The kit's eval-gating positi
 ## Reconciliation with ADR 0007
 
 - ADR 0007 rejected a self-update gate driven by the CHANGELOG. `compat-check` is not a gate: it writes a stub and changes nothing.
-- ADR 0007 rejected blind LLM-judge acceptance. The dev eval grades with facts only. The devops harness still judges with the same model it tests (`plugin/skills/devops/evals/harness/eval-options.mjs:8`, `grade-arm.mjs:19`); that is an agenda row, not a change here.
+- ADR 0007 rejected blind LLM-judge acceptance. The dev eval grades with facts only. The devops harness still judges with the same model it tests (`plugin/skills/devops/evals/harness/eval-options.mjs:8`, `grade-arm.mjs:20`); that is an agenda row, not a change here.
 
 ## Data boundary
 

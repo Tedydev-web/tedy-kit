@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { MODEL, evalOptions } from "./eval-options.mjs";
 import { judgePrompt, parseJudgeReply, rubricIds } from "./judge-reply.mjs";
+import { tallyByMode } from "./score-results.mjs";
 
 const opts = evalOptions({ report: { type: "string" } });
 if (!opts.report) throw new Error("--report <file> is required");
@@ -41,25 +42,7 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: 4 }, worker));
 
-const kindOf = new Map();
-for (const s of opts.doc.scenarios) {
-  for (const b of s.behaviors) kindOf.set(b.id, { type: "behavior", kind: b.kind });
-  for (const m of s.mistakes) kindOf.set(m.id, { type: "mistake", kind: "expert" });
-}
-const byMode = {};
-const graded = results.sort((a, b) => a.id.localeCompare(b.id)).map((r) => {
-  const s = opts.doc.scenarios.find((x) => x.id === r.id);
-  const mode = (byMode[s.mode] ??= { scenarios: 0, tooling_failures: 0, behaviors_pass: 0, behaviors_total: 0, house_pass: 0, house_total: 0, mistakes_avoided: 0, mistakes_total: 0 });
-  mode.scenarios += 1;
-  if (!r.items) { mode.tooling_failures += 1; return { id: r.id, mode: s.mode, tooling_failure: true, run: r.meta, judge_failure: r.judge_failure ?? null }; }
-  const items = r.items.map((i) => ({ ...i, ...kindOf.get(i.id) }));
-  for (const i of items) {
-    if (i.type === "behavior" && i.kind === "house") { mode.house_total += 1; if (i.pass) mode.house_pass += 1; }
-    else if (i.type === "behavior") { mode.behaviors_total += 1; if (i.pass) mode.behaviors_pass += 1; }
-    else { mode.mistakes_total += 1; if (i.pass) mode.mistakes_avoided += 1; }
-  }
-  return { id: r.id, mode: s.mode, run: { cost_usd: r.meta.cost_usd, turns: r.meta.turns, seconds: r.meta.seconds, models: r.meta.models }, judge_cost_usd: r.judge_cost_usd, items };
-});
+const { byMode, graded } = tallyByMode(opts.doc, results);
 const spend = {
   answer_runs: graded.length,
   answer_cost_usd: Number(graded.reduce((n, g) => n + (g.run?.cost_usd ?? 0), 0).toFixed(4)),

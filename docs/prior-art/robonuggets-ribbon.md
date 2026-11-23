@@ -32,5 +32,5 @@ A Claude Code mod (`hooks/hooks.json` loads `register.tsx` through the `claude-c
 
 ## Lessons
 - Never assume the cache TTL: read which TTL the last main-thread reply wrote from its usage (`ephemeral_5m` vs `ephemeral_1h`), because the user's setup changes it: touches docs/prior-art/private/notes/per-agent-cache-ttl-ignored-while-global-subagent-ttl-set.md:1; gap (kit has notes on TTL but no code that reads it); cost low.
-- Take cost from the engine's own figure, not a local price table that goes stale: touches plugin/skills/devops/evals/harness/run-arm.mjs:60; overlap (kit evals record `total_cost_usd` from `claude -p`); cost low.
+- Take cost from the engine's own figure, not a local price table that goes stale: touches plugin/skills/devops/evals/harness/run-arm.mjs:61; overlap (kit evals record `total_cost_usd` from `claude -p`); cost low.
 - A display or advisory hook catches its own failure and passes the event on, so it never blocks the session: touches plugin/lib/session-hooks.mjs:56; overlap (kit hooks log `pass-on-error` and pass); cost low.
