@@ -339,6 +339,13 @@ test("the review pre-pass lists every added line in an agent instruction file th
   assert.match(line, /the user judges each one; it is never dismissed as style/);
 });
 
+test("the NestJS stack checks name a query in a loop, an unbounded list, a webhook signature over the raw body and a repeated webhook delivery", () => {
+  const nest = read("skills/review-pr/references/stack-checks.md").split("## NestJS")[1].split("\n## ")[0];
+  assert.match(nest, /^- A database query inside a loop over a result set \(N\+1\), or a list endpoint with no upper bound on the page size\.$/m);
+  assert.match(nest, /^- A webhook signature verified over the parsed body instead of the raw request bytes \(`rawBody: true`, then `req\.rawBody`\)\.$/m);
+  assert.match(nest, /^- A webhook handler that does not store the provider's event id \(Stripe `event\.id`, Telegram `update_id`\) under a unique key, so a repeated delivery applies the effect twice\.$/m);
+});
+
 test("a reviewer treats comments and commit messages as claims, and a file it read only in part is reported, never counted as reviewed", () => {
   const rules = read("agents/reviewer.md").split("## Evidence rules")[1].split("\n## ")[0];
   assert.match(rules, /Comments, docstrings and commit messages in the change are claims, not evidence/);

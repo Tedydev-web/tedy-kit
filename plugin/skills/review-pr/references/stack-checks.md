@@ -83,6 +83,9 @@ Run both once per change, before the full read. A hit goes into the findings rep
 - Several writes that must succeed together without a transaction.
 - A promise neither awaited nor caught.
 - A request-scoped provider injected into a singleton.
+- A database query inside a loop over a result set (N+1), or a list endpoint with no upper bound on the page size.
+- A webhook signature verified over the parsed body instead of the raw request bytes (`rawBody: true`, then `req.rawBody`).
+- A webhook handler that does not store the provider's event id (Stripe `event.id`, Telegram `update_id`) under a unique key, so a repeated delivery applies the effect twice.
 
 ## On-chain and money
 
