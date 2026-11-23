@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { check, commitTypes, prOutcomes, spendBy } from "../lib/kit-digest.mjs";
+import { check, commitTypes, earlierWork, prOutcomes, spendBy, transcriptEntries } from "../lib/kit-digest.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SINCE = Date.parse("2026-11-15T00:00:00Z");
@@ -103,6 +103,64 @@ test("three open digest stubs stop the digest and leave one kill stub, written o
   const kills = readdirSync(join(kit, "plans/drafts")).filter((file) => readFileSync(join(kit, "plans/drafts", file), "utf8").startsWith("kit-digest kill"));
   assert.equal(kills.length, 1);
   assert.equal(readdirSync(join(kit, "plans")).includes("reports"), false);
+});
+
+test("earlierWork counts typed prompts that point at earlier work, per owner, inside the window", () => {
+  const at = "2026-11-16T00:00:00Z";
+  const prompts = [
+    { at, cwd: "/w/kit", text: "lúc trước mình đã cài agent-reach rồi mà" },
+    { at, cwd: "/w/shop/src", text: "viết mail giống lần trước nhé" },
+    { at, cwd: "/w/shop", text: "hôm qua tôi gửi 2 link cho họ rồi" },
+    { at, cwd: "/elsewhere", text: "as I said, keep the old port" },
+    { at, cwd: "/w/shop", text: "trước khi merge hãy chạy test" },
+    { at, cwd: "/w/shop", text: "lần này làm khác đi" },
+    { at: "2026-11-01T00:00:00Z", cwd: "/w/shop", text: "giống lần trước" },
+  ];
+  const owner = (cwd) => (cwd.startsWith("/w/kit") ? "kit" : cwd.startsWith("/w/shop") ? "shop" : null);
+  const result = earlierWork(prompts, SINCE, owner);
+  assert.deepEqual(result.counts, { kit: 1, shop: 2, unmapped: 1 });
+  assert.equal(result.total, 4);
+  assert.deepEqual(result.samples.map((sample) => sample.split(": ")[0]), ["kit 2026-11-16", "shop 2026-11-16", "shop 2026-11-16", "unmapped 2026-11-16"]);
+});
+
+test("earlierWork counts a prompt copied into a forked transcript once, and skips host notifications", () => {
+  const at = "2026-11-16T00:00:00Z";
+  const prompts = [
+    { at, cwd: "/w/shop", text: "giống lần trước nhé" },
+    { at, cwd: "/w/shop", text: "giống lần trước nhé" },
+    { at, cwd: "/w/shop", text: "Delegated task node:x (Research) [completed]: lần trước đã làm" },
+    { at, cwd: "/w/shop", text: "Another Claude session sent a message: lúc trước" },
+  ];
+  assert.deepEqual(earlierWork(prompts, SINCE, () => "shop").counts, { shop: 1 });
+});
+
+test("transcriptEntries keeps typed prompts with their cwd and skips agent text, sidechains and tool results", async () => {
+  const root = tempDir("tedy-digest-transcripts-");
+  mkdirSync(join(root, "p"), { recursive: true });
+  const at = "2026-11-20T00:00:00Z";
+  const lines = [
+    { type: "user", entrypoint: "cli", cwd: "/w/shop", timestamp: at, message: { content: "giống lần trước nhé" } },
+    { type: "user", entrypoint: "cli", cwd: "/w/shop", timestamp: at, message: { content: "This session is being continued from a previous conversation" } },
+    { type: "user", entrypoint: "cli", cwd: "/w/shop", timestamp: at, isSidechain: true, message: { content: "lúc trước sub" } },
+    { type: "user", entrypoint: "cli", cwd: "/w/shop", timestamp: at, message: { content: [{ type: "tool_result", content: "lúc trước" }] } },
+    { type: "assistant", cwd: "/w/shop", timestamp: at, message: { id: "m1", usage: { output_tokens: 3 } } },
+  ];
+  writeFileSync(join(root, "p", "s.jsonl"), `${lines.map((line) => JSON.stringify(line)).join("\n")}\nnot json "usage"\n`);
+  const result = await transcriptEntries(SINCE, root);
+  assert.deepEqual(result.prompts, [{ at, cwd: "/w/shop", text: "giống lần trước nhé" }]);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.skipped, 1);
+});
+
+test("the report lists earlier-work references with at most 5 samples", async () => {
+  const { kit, shop, deps } = setup();
+  const prompts = Array.from({ length: 7 }, (_, i) => ({ at: "2026-11-20T00:00:00Z", cwd: shop, text: `mail giống lần trước số ${i}` }));
+  const entries = async () => ({ ...(await deps.entries()), prompts });
+  assert.equal(await check(["--repo", kit], { ...deps, entries }), 0);
+  const report = readFileSync(join(kit, "plans/reports/digest-261122.md"), "utf8");
+  assert.match(report, /^## Earlier-work references \(typed prompts\)$/m);
+  assert.match(report, /^7 prompts pointed at earlier work: digest-shop 7\.$/m);
+  assert.equal(report.match(/^- digest-shop 2026-11-20: mail giống lần trước/gm).length, 5);
 });
 
 test("check needs --repo and a map that covers it", async () => {

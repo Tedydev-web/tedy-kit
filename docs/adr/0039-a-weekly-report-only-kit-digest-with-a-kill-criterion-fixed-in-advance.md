@@ -1,6 +1,6 @@
 # 0039: A weekly report-only kit digest, with a kill criterion fixed in advance
 
-Status: accepted 2026-11-22 (user decision: maintainer plan steps 2-5 approved). Builds the weekly digest of the user's rule 27, which was never built. Adds no gate and no SessionStart line.
+Status: accepted 2026-11-22 (user decision: maintainer plan steps 2-5 approved). Builds the weekly digest of the user's rule 27, which was never built. Adds no gate and no SessionStart line. Amended 2026-11-23 (user decision: count earlier-work references instead of adding a memory plugin): decision 5.
 
 ## Context
 
@@ -24,6 +24,8 @@ Rule 27 asks for "a weekly digest [that] compares client outcomes with kit commi
 2. **It folds the streams in.** It reads the research-repeat log and counts the waiting drafts. compat-check, the breadth stub and research-repeat-count keep their own jobs.
 3. **The kill criterion, fixed now.** When 3 digest stubs wait unarchived, the next run writes no digest. It writes one `kit-digest kill` stub that proposes removing `tedy-kit-digest.timer`, and writes it once.
 4. **A weekly systemd user timer** on this machine runs it from the release worktree, like the compat-check timer. The unit files live outside the repository.
+5. **Earlier-work references.** The same pass over the transcripts collects the user's typed prompts (`typedPrompts`, so agent text, sidechains and tool results stay out). It counts, per map and unmapped, the prompts that point at earlier work ("lúc trước", "lần trước", "tôi đã gửi", "as I said"), once per timestamp and text, leaving out host notifications. The report lists up to 5 samples.
+   - **Why.** A 30-day probe on 2026-11-23 found the agent missing earlier work in about 6 to 8 sessions, all outside mapped folders. The user chose a shared-core rule to search past sessions first, over a memory plugin. These counts show whether that rule works.
 
 ## Consequences
 

@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { draftFiles, repoDirs, stub } from "./pending.mjs";
 import { loadMaps } from "./project-map-files.mjs";
 import { resolveMap } from "./project-map.mjs";
+import { typedPrompts } from "./research-repeat-count.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 const WEEK_MS = 7 * 86400000;
@@ -15,6 +16,9 @@ const LISTED = 15;
 const DIGEST = "kit digest ";
 const KILL = "kit-digest kill";
 const TYPE = /^(\w+)(\([^)]*\))?!?:/;
+const SAMPLES = 5;
+const NOT_TYPED = /^(Delegated task |Another Claude session sent a message)/;
+const EARLIER = /lúc trước|lần trước|hôm trước|hôm qua (tôi |mình |anh |em )?(đã |có )?gửi|(tôi|anh|mình) (đã|có) (nói|gửi|bảo|dặn|chốt)|as I (said|mentioned)|I already (said|told|sent)/i;
 
 export function commitTypes(subjects) {
   const types = {};
@@ -53,24 +57,42 @@ export function spendBy(entries, since, owner) {
 
 const listing = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? listing(join(dir, entry.name)) : entry.name.endsWith(".jsonl") ? [join(dir, entry.name)] : []));
 
-async function transcriptEntries(since, root = join(homedir(), ".claude", "projects")) {
+export function earlierWork(prompts, since, owner) {
+  const counts = {};
+  const samples = [];
+  const seen = new Set();
+  for (const prompt of prompts) {
+    const key = `${prompt.at}|${prompt.text}`;
+    if (seen.has(key) || Date.parse(prompt.at) < since || NOT_TYPED.test(prompt.text) || !EARLIER.test(prompt.text)) continue;
+    seen.add(key);
+    const name = owner(prompt.cwd) ?? "unmapped";
+    counts[name] = (counts[name] ?? 0) + 1;
+    samples.push(`${name} ${prompt.at.slice(0, 10)}: ${prompt.text.replace(/\s+/g, " ").slice(0, 160)}`);
+  }
+  return { counts, total: samples.length, samples };
+}
+
+export async function transcriptEntries(since, root = join(homedir(), ".claude", "projects")) {
   const items = [];
+  const prompts = [];
   let skipped = 0;
   for (const file of existsSync(root) ? listing(root) : []) {
     if (statSync(file).mtimeMs < since) continue;
     for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
-      if (!line.includes('"usage"')) continue;
+      const usage = line.includes('"usage"');
+      if (!usage && !line.includes('"type":"user"')) continue;
       let entry;
       try {
         entry = JSON.parse(line);
       } catch {
-        skipped += 1;
+        if (usage) skipped += 1;
         continue;
       }
       if (entry.type === "assistant" && entry.message?.id && entry.message.usage) items.push({ id: entry.message.id, at: entry.timestamp, cwd: entry.cwd ?? "", usage: entry.message.usage });
+      if (entry.type === "user") for (const prompt of typedPrompts(line)) prompts.push({ at: prompt.at, cwd: entry.cwd ?? "", text: prompt.text });
     }
   }
-  return { items, skipped };
+  return { items, prompts, skipped };
 }
 
 const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).split("\n").filter(Boolean);
@@ -136,6 +158,8 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   };
   const transcripts = await d.entries(since);
   const spend = spendBy(transcripts.items, since, owner);
+  const earlier = earlierWork(transcripts.prompts ?? [], since, owner);
+  const earlierCounts = Object.entries(earlier.counts).sort(([, a], [, b]) => b - a).map(([name, count]) => `${name} ${count}`).join(", ");
   const output = Object.values(spend).reduce((sum, row) => sum + row.output, 0);
   const share = (name) => (output ? Math.round((100 * (spend[name]?.output ?? 0)) / output) : 0);
   const shares = `kit ${share(kit.name)}%, unmapped ${share("unmapped")}%`;
@@ -164,6 +188,11 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "",
     `Output tokens: ${shares}. Unmapped is a session whose cwd no map covers, such as the workspace root.`,
     ...(transcripts.skipped ? ["", `${transcripts.skipped} transcript lines with usage did not parse and are not counted.`] : []),
+    "",
+    "## Earlier-work references (typed prompts)",
+    "",
+    earlier.total ? `${earlier.total} prompts pointed at earlier work: ${earlierCounts}.` : "No prompt pointed at earlier work.",
+    ...earlier.samples.slice(0, SAMPLES).map((sample) => `- ${sample}`),
     "",
     "## Research prompts that skipped the agenda (last research-repeat line)",
     "",
