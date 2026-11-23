@@ -133,6 +133,46 @@ export function kitSkills(repo) {
   return readdirSync(root).filter((name) => existsSync(join(root, name, "SKILL.md"))).map((name) => ({ name, text: readFileSync(join(root, name, "SKILL.md"), "utf8") }));
 }
 
+export function kitAgents(repo) {
+  const root = join(repo, "plugin/agents");
+  return readdirSync(root).filter((file) => file.endsWith(".md")).map((file) => ({ name: file.slice(0, -3), text: readFileSync(join(root, file), "utf8") }));
+}
+
+export const SKILL_KEYS = ["name", "description", "when_to_use", "argument-hint", "arguments", "disable-model-invocation", "user-invocable", "allowed-tools", "disallowed-tools", "model", "effort", "context", "agent", "background", "hooks", "paths", "shell", "metadata", "license", "compatibility"];
+export const AGENT_KEYS = ["name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns", "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd", "effort", "isolation", "color", "initialPrompt", "experimental"];
+
+export function frontMatterKeyErrors(files, known) {
+  return files.flatMap(({ name, text }) => {
+    const pairs = (text.match(FRONT_MATTER)?.[1] ?? "").split("\n").map((line) => line.match(/^([A-Za-z_][\w-]*):(?: (.*))?$/)).filter(Boolean);
+    const keys = pairs.map((pair) => pair[1]);
+    return [
+      ...[...new Set(keys)].flatMap((key) => [
+        ...(known.includes(key) ? [] : [`${name}: front matter key ${key} is not one Claude Code reads here`]),
+        ...(keys.indexOf(key) === keys.lastIndexOf(key) ? [] : [`${name}: the front matter sets ${key} twice`]),
+      ]),
+      ...pairs.filter(([, , value = ""]) => !/^["'[{|>]/.test(value) && / #|: /.test(value)).map(([, key]) => `${name}: the value of ${key} holds " #" or ": " outside quotes, which plain YAML reads as a comment or a mapping`),
+    ];
+  });
+}
+
+const SAME_WORDS = 0.5;
+
+export function similarDescriptionErrors(skills) {
+  const words = skills.map(({ text }) => new Set((text.match(FRONT_MATTER)?.[1].match(/^description: (.*)$/m)?.[1] ?? "").toLowerCase().match(/[a-z][a-z-]{3,}/g) ?? []));
+  return skills.flatMap((skill, at) => skills.slice(at + 1).flatMap((other, offset) => {
+    const [one, two] = [words[at], words[at + 1 + offset]];
+    const shared = [...one].filter((word) => two.has(word)).length;
+    const share = shared / (one.size + two.size - shared || 1);
+    return share < SAME_WORDS ? [] : [`${skill.name} and ${other.name}: the descriptions share ${Math.round(share * 100)}% of their words, so one request can trigger either`];
+  }));
+}
+
+export function skillReferenceErrors({ names, scanned }) {
+  return scanned.flatMap(({ file, text }) => [...new Set([...text.matchAll(/\/tedy:([a-z][a-z0-9-]*)/g)].map((hit) => hit[1]))]
+    .filter((name) => !names.includes(name))
+    .map((name) => `${file} names /tedy:${name}, which is no skill of this plugin`));
+}
+
 export function sourceCommentErrors({ scripts }) {
   return scripts.flatMap(({ file, text }) => findComments(text).map((comment) => `${file}:${comment.line}: ${comment.text}`));
 }

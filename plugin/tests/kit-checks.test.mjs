@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { docReferenceErrors, hookEventErrors, kitHookEvents, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, skillDescriptionErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors } from "../lib/kit-checks.mjs";
+import { AGENT_KEYS, SKILL_KEYS, docReferenceErrors, frontMatterKeyErrors, hookEventErrors, kitAgents, kitHookEvents, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, similarDescriptionErrors, skillDescriptionErrors, skillReferenceErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors } from "../lib/kit-checks.mjs";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -131,6 +131,54 @@ test("a skill that sets model: in its front matter fails", () => {
 test("the kit's hook events and skill models stay within the quota rules", () => {
   assert.deepEqual(hookEventErrors(kitHookEvents(REPO)), []);
   assert.deepEqual(skillModelErrors(kitSkills(REPO)), []);
+});
+
+test("a front matter key Claude Code does not read, or a key set twice, fails for a skill and for an agent", () => {
+  const file = (name, front) => ({ name, text: `---\nname: ${name}\ndescription: d\n${front}---\nbody\nstray: line\n` });
+  assert.deepEqual(frontMatterKeyErrors([file("ok", 'argument-hint: "[x]"\nhooks:\n  PreToolUse: []\n')], SKILL_KEYS), []);
+  assert.deepEqual(frontMatterKeyErrors([file("typo", "argument_hint: x\n"), file("twice", "model: a\nmodel: b\n"), file("agent-key", "omitClaudeMd: true\n")], SKILL_KEYS), [
+    "typo: front matter key argument_hint is not one Claude Code reads here",
+    "twice: the front matter sets model twice",
+    "agent-key: front matter key omitClaudeMd is not one Claude Code reads here",
+  ]);
+  assert.deepEqual(frontMatterKeyErrors([file("ok", "tools: Read\nomitClaudeMd: true\n"), file("skill-key", "argument-hint: x\n")], AGENT_KEYS), [
+    "skill-key: front matter key argument-hint is not one Claude Code reads here",
+  ]);
+  assert.deepEqual(frontMatterKeyErrors([file("quoted", 'argument-hint: "scope: epic #1"\n'), file("bare", "argument-hint: scope: epic\n"), file("hash", "tools: Read #all\n")], [...SKILL_KEYS, "tools"]), [
+    'bare: the value of argument-hint holds " #" or ": " outside quotes, which plain YAML reads as a comment or a mapping',
+    'hash: the value of tools holds " #" or ": " outside quotes, which plain YAML reads as a comment or a mapping',
+  ]);
+});
+
+test("two skill descriptions that share half of their words fail, and unrelated ones do not", () => {
+  const skill = (name, description) => ({ name, text: `---\nname: ${name}\ndescription: ${description}\n---\nbody\n` });
+  assert.deepEqual(similarDescriptionErrors([
+    skill("review", "Review a teammate's pull request against the product document and draft line comments."),
+    skill("setup", "Build the project map from the workspace and a few questions."),
+  ]), []);
+  assert.deepEqual(similarDescriptionErrors([
+    skill("review", "Review a teammate's pull request against the product document and draft line comments."),
+    skill("inspect", "Review a teammate's pull request against the product document and post line comments."),
+    skill("setup", "Build the project map from the workspace and a few questions."),
+  ]), ["review and inspect: the descriptions share 82% of their words, so one request can trigger either"]);
+});
+
+test("a slash reference to a skill the plugin does not have fails", () => {
+  const gone = "/tedy" + ":learn";
+  assert.deepEqual(skillReferenceErrors({ names: ["dev", "review-pr"], scanned: [
+    { file: "plugin/skills/dev/SKILL.md", text: `Reviewing a PR is /tedy${":"}review-pr; a fix is /tedy${":"}dev.` },
+    { file: "README.md", text: `Run ${gone} then ${gone}, or /tedy${":"}dev.` },
+  ] }), [`README.md names ${gone}, which is no skill of this plugin`]);
+});
+
+test("the kit's skills and agent use only front matter keys Claude Code reads, differ in their descriptions, and are named correctly wherever the plugin refers to them", () => {
+  const skills = kitSkills(REPO);
+  assert.equal(skills.length, 7);
+  assert.deepEqual(frontMatterKeyErrors(skills, SKILL_KEYS), []);
+  assert.deepEqual(kitAgents(REPO).map((agent) => agent.name), ["reviewer"]);
+  assert.deepEqual(frontMatterKeyErrors(kitAgents(REPO), AGENT_KEYS), []);
+  assert.deepEqual(similarDescriptionErrors(skills), []);
+  assert.deepEqual(skillReferenceErrors({ names: skills.map((skill) => skill.name), scanned: kitRetiredNames(REPO).scanned }), []);
 });
 
 test("the reviewer agent runs on the model measured at parity and without the user's CLAUDE.md, as measured", () => {
