@@ -44,6 +44,7 @@ test("failure class: a command too deep, too long or left unclosed is refused wi
     [`aws s3 ls ${"$(".repeat(21)}x${")".repeat(21)}`, /command substitutions nested too deeply/],
     [`aws s3 ls ${"a".repeat(10_001)}`, /longer than 10000 characters/],
     ["aws s3 ls 'never closed", /a quote, a substitution or an expansion never closes/],
+    ["ssh dev-box \"echo 'never closed\"", /on dev-box: a quote, a substitution or an expansion never closes/],
   ];
   for (const [command, cause] of causes) {
     const { reason } = evaluate(command, "/", inventory);

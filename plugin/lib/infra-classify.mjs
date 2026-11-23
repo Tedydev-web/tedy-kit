@@ -81,15 +81,15 @@ function classifySsh(args, context) {
   const verdict = (cls, why, more = {}) => ({ tool: "ssh", target: host ? { kind: "host", name: host } : null, cls, why, ...more });
   if (options.has("V")) return verdict("R0", "ssh -V prints the version");
   if (options.has("G")) return verdict("R0", "ssh -G prints the resolved config");
-  if (extra.some((value) => SSH_COMMAND_OPTION.test(value))) return verdict("X", "an ssh -o option that runs a command");
+  if (extra.some((value) => SSH_COMMAND_OPTION.test(value))) return verdict("X", "an ssh -o option that runs a command", { unchecked: true });
   if (SSH_FORWARDS.some((letter) => options.has(letter))) return verdict("P", "ssh port or stdio forwarding opens a tunnel; the user runs it", { refused: true });
   if (!host) return verdict("P", "ssh with no host");
   if (!remote.trim()) return verdict("P", "an ssh session with no remote command hangs with no terminal", { interactive: true });
-  if (context.depth + 1 > MAX_SSH_DEPTH) return verdict("X", `ssh nested more than ${MAX_SSH_DEPTH} deep`);
+  if (context.depth + 1 > MAX_SSH_DEPTH) return verdict("X", `ssh nested more than ${MAX_SSH_DEPTH} deep`, { unchecked: true });
   const inner = classifyCommand(remote, "/", context.inventory, { depth: context.depth + 1, host });
   if (!inner.worst) return verdict("P", `ssh ${host} runs a command the gate found no program in`);
   const top = inner.findings.find((finding) => finding.refused) ?? inner.worst;
-  return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, deploy: inner.worst.deploy, inner: inner.findings });
+  return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, unchecked: top.unchecked, deploy: inner.worst.deploy, inner: inner.findings });
 }
 
 function classifyWords(program, args, context, env) {

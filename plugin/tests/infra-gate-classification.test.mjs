@@ -256,6 +256,11 @@ const ROWS = {
   ],
 };
 
+const X_CAUSE = {
+  "ssh a \"ssh b 'ssh c ssh d uptime'\"": /^tedy infra gate: the gate cannot check this command: on a: .*ssh nested more than \d+ deep\. Rewrite it/,
+  "ssh -o ProxyCommand=nc dev-box uptime": /^tedy infra gate: the gate cannot check this command: an ssh -o option that runs a command\. Rewrite it/,
+};
+
 const classOf = (verdict) => (verdict === null ? null : verdict.allow ? "R0" : /both refuse it on a prod-tier or unknown target/.test(verdict.reason) ? PROD : /refused in every form/.test(verdict.reason) ? REFUSED : verdict.cls);
 
 for (const [tool, rows] of Object.entries(ROWS)) {
@@ -273,7 +278,7 @@ test("every refusal outside R0 names the runner form or says it is refused every
       if (!verdict || verdict.allow) continue;
       if (expected === PROD) assert.match(verdict.reason, /Draft the exact command and its preview for the user to run by hand/, command);
       else if (expected === REFUSED) assert.match(verdict.reason, /refused in every form, the runner included/, command);
-      else if (expected === "X") assert.match(verdict.reason, /code the gate cannot read/, command);
+      else if (expected === "X") assert.match(verdict.reason, X_CAUSE[command] ?? /code the gate cannot read/, command);
       else if (/^pass (?:insert|git push)\b/.test(command)) assert.match(verdict.reason, /infra-run\.mjs input <map>\/<environment> -- pass insert|`git -C <pass store> push` as a plain command/, command);
       else if (NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs has no path for/, command);
       else assert.match(verdict.reason, new RegExp(`infra-run\\.mjs ${expected === "R1" ? "read" : "run"} <map>/<environment> -- `), command);
