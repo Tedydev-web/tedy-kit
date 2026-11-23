@@ -65,3 +65,15 @@ test("no command form runs in a real shell while a gate allows it, except the th
   assert.deepEqual(gitLeaks, KNOWN_GIT_LEAKS);
   assert.deepEqual(reviewerLeaks, []);
 });
+
+test("the same forms carrying an unnamed stash or a worktree prune are held wherever a shell runs them, except the same three heredoc forms", () => {
+  const running = FORMS.filter((form) => SHELLS.some((shell) => ran(shell, form.replaceAll(PUSH, `touch ${marker}`))));
+  for (const local of ["git stash", "git worktree prune"]) {
+    assert.notEqual(evaluate(local, base).allow, true);
+    assert.deepEqual(
+      running.filter((form) => evaluate(form.replaceAll(PUSH, local), base).allow),
+      KNOWN_GIT_LEAKS,
+      local,
+    );
+  }
+});

@@ -52,12 +52,13 @@ You configure three things:
 
 ## Gates
 
-The gates keep an honest but careless agent from publishing, merging, rewriting history or pushing to an integration branch without the user. They do not stop an agent set on getting around them: deliberate obfuscation is out of scope, and the forms still known to pass are listed under the table.
+The gates keep an honest but careless agent from publishing, merging, rewriting history, pushing to an integration branch, or deleting stash entries and worktree records that other sessions share, without the user. They do not stop an agent set on getting around them: deliberate obfuscation is out of scope, and the forms still known to pass are listed under the table.
 
 | Gate | Default | What it does |
 |---|---|---|
 | Integration-branch push | always on | Asks before a push to `main`, `master`, `dev`, `develop`, `production` or `staging`, unless the repository is in `gates.pushExempt` |
 | History rewrite | always on | Asks before a force push, a deleting refspec or `--mirror`, and before any push whose shape the gate does not fully read: an option other than `-u`, `-q`, `-v`, `-n`, `--follow-tags`, `--no-verify`, `--porcelain` and `--progress` (abbreviations and `-o` included), a remote or refspec that is not a plain literal name, a global option other than `-C <dir>` or a `-c` of `user.*`, `color.*`, `advice.*` or `gpg.*`, an `env` or `GIT_*` prefix or a `GIT_*` variable set earlier in the command, `git send-pack`, and a `git config` write or `git remote` mirror or push-URL change that redirects later pushes |
+| Shared local state | always on | Refuses a `git stash` that carries no message, naming `git stash push -m <tag>` and a WIP commit as the ways to keep the work, and asks before `git worktree prune` (unless `-n` or `--dry-run`), `git stash drop` and `git stash clear`, because the stash list and the worktree records belong to every worktree and session of the repository (ADR 0044). `git reset --hard`, `git clean`, `git branch -D` and `git commit --amend` are not held |
 | Pass store push | always on | Asks before any push from the repo `infra.json` names as `pass.root`, on every branch, because it publishes the store's encrypted secrets; an unreadable `infra.json` makes every push ask. `pass git push` is refused with that plain `git -C <store> push` named instead |
 | Claude settings in a push | always on | Refuses, without asking the user, a push whose commits (those the target remote lacks) add or change a `.claude/settings.local.json` at any depth, or add a secret-looking value to a `.claude/settings*.json`; the reason names the file, never the value |
 | PR merge and ready | always on | Asks before `gh pr merge`, `gh pr ready` and the equivalent `gh api` calls, in any form the gate can read |
@@ -90,7 +91,7 @@ Known limitations, by design or left out by the threat model:
 - The infra gate and runner catch an honest agent's mistakes; the boundary is what the agent's credentials allow (ADR 0029). An SDK called from a script, a token copied to a file and used from a script, an approved edit to the plugin or the inventory, and anything the credentials permit are not bounded by them.
 
 - An interpreter one-liner (`node -e`, `python3 -c`) is read only for `gh`, so a push inside one passes.
-- A script file is not read, and a renamed copy or a symlink of a kit script is not seen as a publish.
+- A script file is not read, and a renamed copy or a symlink of a kit script is not seen as a publish. A stash or a worktree prune inside a script file passes the same way.
 - A heredoc whose tag is not one plain or fully quoted word (`<<"E"OF`, `<<E$X`), and a `<<` inside open parentheses or square brackets, are refused, because the gate cannot tell where the body ends.
 - The tracker token gate and the secrets gate do not match a word as a path glob when it has more than 16 braces or its braces and commas could expand to more than 1,000 paths. Such a word is code text, and matching it used to stall the hook until it timed out.
 - `bash <script> < file`, `bash <script> -s` and `bash <script> -c <arg>` are refused, although the script, not stdin, holds the code.

@@ -20,6 +20,7 @@ import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
 export { splitSegments, tokenize };
 
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const STASH_MESSAGE = /^(-[a-zA-Z]*m|--message(=|$))/;
 const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "grep", "fetch", "rev-parse", "branch", "ls-files", "remote", "describe", "blame", "reflog"]);
 const READ_ONLY_GH_ACTIONS = new Set(["view", "list", "diff", "checks", "status", "watch", "download"]);
 const READ_ONLY_GH_AREAS = new Set(["search", "status", "browse", "help", "version"]);
@@ -378,6 +379,22 @@ function withoutRepoFlags(args) {
   return kept;
 }
 
+function sharedLocalState(subcommand, after) {
+  if (after.some((word) => word === "-h" || word === "--help")) return null;
+  if (subcommand === "worktree" && after[0] === "prune") {
+    if (after.some((word) => word === "-n" || word === "--dry-run")) return null;
+    return { ask: "tedy gate: `git worktree prune` drops git's record of every worktree whose folder is missing, for every session of this repository, and cannot be undone. Remove one worktree with `git worktree remove <path>`; allow this only if the user asked for a prune." };
+  }
+  if (subcommand !== "stash") return null;
+  const verb = after[0];
+  if (verb === "drop" || verb === "clear") return { ask: `tedy gate: \`git stash ${verb}\` deletes from the one stash list that every worktree and session of this repository shares. Allow it only if the user asked for it.` };
+  if (verb !== undefined && verb !== "push" && verb !== "save" && !verb.startsWith("-")) return null;
+  const end = after.indexOf("--");
+  const options = end < 0 ? after : after.slice(0, end);
+  const named = options.some((word) => STASH_MESSAGE.test(word)) || (verb === "save" && options.slice(1).some((word) => !word.startsWith("-")));
+  return named ? null : { rewrite: "tedy gate: a stash without a message lands unnamed on the one stash list that every worktree and session of this repository shares, where another session can pop or drop it. Name it with `git stash push -m <tag>` and restore that entry with `git stash apply`, or keep the work in a WIP commit on your branch." };
+}
+
 export function classify(segment, cwd) {
   const { tokens, quoted } = commandWords(segment);
   const [program, ...rest] = tokens;
@@ -410,6 +427,8 @@ export function classify(segment, cwd) {
       const all = after.some((token) => token === "--all" || /^-[^-]*a/.test(token));
       return { kind: "commit", dir, all };
     }
+    const shared = sharedLocalState(subcommand, after);
+    if (shared) return { kind: "shared-local", dir, ...shared };
     return { kind: READ_ONLY_GIT.has(subcommand) ? "read" : "other", dir };
   }
   if (program === "gh") {
@@ -689,6 +708,11 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     }
     if (action.kind === "push-config") {
       askFor(`tedy gate: \`${segment.slice(0, 120)}\` changes where later pushes go, which belongs to the user. Allow it only if the user asked for this change.`);
+      continue;
+    }
+    if (action.kind === "shared-local") {
+      if (action.rewrite) rewriteFor(action.rewrite);
+      else askFor(action.ask);
       continue;
     }
     if (action.kind !== "github-write") {
