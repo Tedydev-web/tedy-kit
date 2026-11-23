@@ -621,7 +621,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   if (uncovered) askFor(uncovered);
   const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
   if (tooDeep) rewriteFor(`tedy gate: this command nests command substitutions too deeply to check. ${REWRITE}`);
-  if (unclosed) rewriteFor(`tedy gate: a quote, a substitution or an expansion in this command never closes, or a \`#\` sits inside parentheses or square brackets where the shell may not read it as a comment, so the gate cannot tell where the commands after it start. ${REWRITE}`);
+  if (unclosed) rewriteFor(`tedy gate: a quote, a substitution or an expansion in this command never closes, or the gate cannot tell how the shell reads part of it (a \`#\` or a \`<<\` inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair), so the gate cannot tell where the commands after it start. ${REWRITE}`);
   for (const { text: segment, piped, dir, comment } of parts) {
     const action = classify(segment, dir);
     if (action.kind === "cd") continue;

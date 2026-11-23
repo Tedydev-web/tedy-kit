@@ -26,7 +26,7 @@ function skipHeredocs(command, index, line, expanded = []) {
 
 const QUOTED_EXPANSION = "quoted }";
 const ANSI_QUOTE = "$'";
-const PID_QUOTE = "$$'";
+const PROCESS_ID = "$$";
 
 function ansiQuoteEnd(text, start) {
   let index = start + 2;
@@ -91,7 +91,7 @@ function spanEnd(text, start, quoted = false) {
       open(char, 1, true);
       continue;
     }
-    if (text.startsWith(PID_QUOTE, index)) {
+    if (text.startsWith(PROCESS_ID, index)) {
       line += "  ";
       index += 2;
       wordStart = false;
@@ -178,7 +178,7 @@ function scan(command, unwrap, level = 0) {
       line += /[\w'"]/.test(char) ? char : " ";
       continue;
     }
-    if (command.startsWith(PID_QUOTE, index)) {
+    if (command.startsWith(PROCESS_ID, index)) {
       current += pair;
       line += pair;
       index += 1;
@@ -247,14 +247,21 @@ function scan(command, unwrap, level = 0) {
       index = skipHeredocs(command, index, line, expanded);
       line = "";
       end();
-      for (const body of expanded) {
-        const bodies = level < MAX_SUBSTITUTION_DEPTH ? substitutions(body, true) : null;
+      const queue = [];
+      const enqueue = (text, quoted, nest) => {
+        const bodies = level < MAX_SUBSTITUTION_DEPTH && nest <= MAX_SUBSTITUTION_DEPTH ? substitutions(text, quoted, false) : null;
         if (bodies === null) unclosed = true;
-        for (const text of bodies ?? []) {
-          const inner = scan(text, unwrap, level + 1);
-          unclosed ||= inner.unclosed;
-          for (const part of inner.parts) segments.push({ ...part, depth: depth + 1 + part.depth });
-        }
+        for (const found of bodies ?? []) queue.push({ text: found, nest });
+      };
+      for (const body of expanded) enqueue(body, true, 1);
+      for (let next = 0; next < queue.length; next += 1) {
+        const { text, nest } = queue[next];
+        const inner = scan(text, unwrap, level + 1);
+        unclosed ||= inner.unclosed;
+        inner.parts.forEach((part, at) => {
+          segments.push({ ...part, depth: depth + 1 + part.depth, expanded: true, fresh: at === 0 || part.fresh === true });
+          if (!part.expanded) enqueue(part.text, false, nest + 1);
+        });
       }
       continue;
     }
@@ -304,6 +311,7 @@ const LEADING_WORDS = new Set(["if", "then", "else", "elif", "do", "while", "unt
 function* walk(split, cwd) {
   const scopes = [{ dir: cwd, stack: [] }];
   for (const part of split) {
+    if (part.fresh) while (scopes.length > part.depth) scopes.pop();
     while (scopes.length > part.depth + 1) scopes.pop();
     while (scopes.length < part.depth + 1) scopes.push({ dir: scopes.at(-1).dir, stack: [...scopes.at(-1).stack] });
     const scope = scopes.at(-1);
@@ -346,7 +354,7 @@ export function walkCommands(command, cwd) {
   let tooDeep = false;
   let unclosed = top.unclosed;
   const nested = parts.flatMap((part) => {
-    const bodies = substitutions(part.text);
+    const bodies = part.expanded ? [] : substitutions(part.text);
     if (bodies === null) tooDeep = true;
     return (bodies ?? []).flatMap((body) => {
       const inner = scan(body, true);
@@ -358,8 +366,9 @@ export function walkCommands(command, cwd) {
 }
 
 export function splitSegments(command, unwrap = true) {
-  const texts = splitParts(command, unwrap).map((part) => part.text);
-  return [...texts, ...texts.flatMap((text) => substitutions(text) ?? []).flatMap((body) => splitParts(body, unwrap).map((part) => part.text))];
+  const parts = splitParts(command, unwrap);
+  const bodies = parts.filter((part) => !part.expanded).flatMap((part) => substitutions(part.text) ?? []);
+  return [...parts.map((part) => part.text), ...bodies.flatMap((body) => splitParts(body, unwrap).map((part) => part.text))];
 }
 
 const OPERATOR = /^\d*(?:[<>][<>&|-]*|&>>?)/;
@@ -406,7 +415,7 @@ export function tokenize(segment, quoted = []) {
       started = true;
       continue;
     }
-    if (segment.startsWith(PID_QUOTE, index)) {
+    if (segment.startsWith(PROCESS_ID, index)) {
       current += "$$";
       index += 1;
       started = true;
@@ -442,7 +451,7 @@ export const shellWords = (segment) => tokenize(segment).join(" ");
 
 const MAX_SUBSTITUTION_DEPTH = 20;
 
-export function substitutions(command, quoted = false) {
+export function substitutions(command, quoted = false, deep = true) {
   const bodies = [];
   const pending = [{ text: command, depth: 0, quoted }];
   while (pending.length) {
@@ -462,7 +471,7 @@ export function substitutions(command, quoted = false) {
         if (char === "'") quote = null;
         continue;
       }
-      if (text.startsWith(PID_QUOTE, index)) {
+      if (text.startsWith(PROCESS_ID, index)) {
         index += 1;
         continue;
       }
@@ -485,7 +494,7 @@ export function substitutions(command, quoted = false) {
       const found = spanEnd(text, index, quote === '"');
       const inner = text.slice(index + (char === "`" ? 1 : 2), found === -1 ? text.length : found);
       if (closer !== "}") bodies.push(inner);
-      pending.push({ text: inner, depth: depth + 1, quoted: closer === "}" && quote === '"' });
+      if (deep || closer === "}") pending.push({ text: inner, depth: depth + 1, quoted: closer === "}" && quote === '"' });
       if (found === -1) break;
       index = found;
     }

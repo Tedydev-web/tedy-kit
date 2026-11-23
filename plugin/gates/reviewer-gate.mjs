@@ -104,7 +104,7 @@ function segmentVerdict(segment, cwd) {
 
 export function reviewerVerdict(command, cwd) {
   const { parts, unclosed } = scanParts(command, false);
-  if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes, or a # sits inside parentheses or brackets");
+  if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes, or the shell's reading is unclear: a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, or a backtick inside a backtick pair");
   if ([command, ...parts.map((part) => part.text)].some((text) => substitutions(text)?.length !== 0)) return refuse(command, "a command substitution hides what runs");
   let asked = null;
   for (const { text, comment } of parts) {
