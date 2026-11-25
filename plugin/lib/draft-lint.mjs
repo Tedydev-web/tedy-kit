@@ -142,6 +142,7 @@ export function lintChatComment(text, channel, lang, locator = prdLocator(undefi
   if (!body) return ["the comment is empty"];
   if (body.includes("```")) problems.push("no code block in a comment");
   if (body.length > MAX_CHAT) problems.push(`comment is ${body.length} characters; keep it at or under ${MAX_CHAT}`);
+  if (body.split("\n").some(secretShaped)) problems.push("credential-shaped text in the comment; remove it");
   if (rules.fillers.test(body)) problems.push(rules.fillerHint);
   if (FOREIGN_SCRIPT.test(withoutCodeSpans(body, ""))) problems.push("non-Latin characters outside backticks");
   if (channel === "figma" && !/^@\S/.test(body)) problems.push("a Figma comment opens with the @handle of whoever owns the fix");

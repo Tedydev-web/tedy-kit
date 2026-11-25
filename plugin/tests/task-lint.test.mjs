@@ -208,3 +208,11 @@ test("the OpenProject preview warns on a story's UI and wire split only when the
     op.server.close();
   }
 });
+
+test("a work package whose subject or description carries a credential-shaped value is blocked", () => {
+  const value = ["gh", "p_", "a1".repeat(18)].join("");
+  assert.ok(blocks({ ...task, description: task.description.replace("## AC", `Staging key ${value}\n\n## AC`) }).includes("credential"));
+  assert.ok(blocks({ ...task, subject: `${task.subject} ${value}` }).includes("credential"));
+  assert.equal(blocks(task).includes("credential"), false);
+  assert.ok(lintWorkPackage({ type: "Bug", subject: "[FE] Login fails", description: `## AC\n- [ ] Login works with ${value}` }).some((finding) => finding.rule === "credential" && finding.severity === "BLOCK"));
+});

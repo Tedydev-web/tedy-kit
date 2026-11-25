@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { chatLanguage, labels } from "./labels.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { secretShaped } from "./public-scan.mjs";
 
 const REQUIRED = {
   epic: [["outcome"], ["context"], ["acceptance criteria"], ["definition of done"]],
@@ -108,6 +109,7 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
   const block = (rule, message) => findings.push({ severity: "BLOCK", rule, message });
   const warn = (rule, message) => findings.push({ severity: "WARN", rule, message });
   const found = sections(description);
+  if (`${subject}\n${description}`.split("\n").some(secretShaped)) block("credential", "credential-shaped text in the subject or description; remove it");
   if (!description.trim()) block("desc-missing", `no description; the ${kind} template is mandatory`);
   else {
     for (const alternatives of REQUIRED[kind]) {

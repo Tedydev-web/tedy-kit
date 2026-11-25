@@ -235,3 +235,10 @@ test("a SPEC block quotes a line of the written spec in prd.files under a path:l
   assert.ok(lintComment("Ledger đang sai ạ.\n\nSPEC research/docs/adr/0001-ledger.md:\n> The ledger is double-entry.", "vi").some((problem) => /SPEC header must read "SPEC <path>:<line>:"/.test(problem)));
   assert.ok(lintComment("Ledger đang sai ạ.\n\nSPEC research/docs/adr/0001-ledger.md:5:\nThe ledger is double-entry.", "vi").some((problem) => /followed by a "> " quote/.test(problem)));
 });
+
+test("a Doc or Figma comment that carries a credential-shaped value is refused", () => {
+  const value = ["gh", "p_", "a1".repeat(18)].join("");
+  assert.ok(lintChatComment(`Màn đăng nhập báo lỗi khi dùng khóa ${value} ở bước 2 ạ`, "doc", "vi").some((problem) => /credential-shaped/.test(problem)));
+  assert.ok(lintChatComment(`@designer.lan Hint đang hiện ${value} thay vì tên ví nha`, "figma", "vi").some((problem) => /credential-shaped/.test(problem)));
+  assert.equal(lintChatComment("Thêm 1 ý ở UC_LG_01 BR8: e đang hiểu là gồm cả 2, a xác nhận giúp e nha", "doc", "vi").some((problem) => /credential-shaped/.test(problem)), false);
+});
