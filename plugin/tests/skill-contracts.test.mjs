@@ -365,3 +365,12 @@ test("the plugin manifest names the oldest Claude Code that reads its engines ra
   const manifest = JSON.parse(read(".claude-plugin/plugin.json"));
   assert.deepEqual(manifest.engines, { "claude-code": ">=2.1.323" });
 });
+
+test("the Docker host reference checks a copy-everything Dockerfile for its ignore file and json-file logs for a size limit", () => {
+  const host = read("skills/devops/references/swarm-and-docker-host.md");
+  const table = host.split("## Decision table")[1].split("\n## ")[0];
+  assert.match(table, /^\| A Dockerfile copies the whole folder \(`COPY \. \.` or `ADD \. `\) \| .*`\.dockerignore`.*`\.env\*`/m);
+  assert.match(table, /^\| A service logs through `json-file` with no `max-size` \| .*`max-file`.*`daemon\.json`/m);
+  assert.match(host, /^- https:\/\/docs\.docker\.com\/build\/concepts\/context\/ /m);
+  assert.match(host, /^- https:\/\/docs\.docker\.com\/engine\/logging\/configure\/ /m);
+});
