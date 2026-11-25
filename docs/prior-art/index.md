@@ -11,7 +11,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 23 entries
 - frontend: 1 entry
 - governance: 19 entries
-- guardrails: 29 entries
+- guardrails: 30 entries
 - infra: 5 entries
 - platform: 14 entries
 - product-pm: 7 entries
@@ -19,7 +19,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - release: 7 entries
 - research: 1 entry
 - security: 13 entries
-- testing: 12 entries
+- testing: 14 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -134,13 +134,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A gate that an agent ships on unattended must fail on missing or uneven runs and must check banned patterns against executed commands, not only the final text
   - Fix a skill below the skill first (clearer tool error, check or test), and keep prose for judgement calls
   - Close a model gap with one change at a time, then a harm check on every other model, then one held-back run
-- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, or an agent that writes its own skills
+- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, an agent that writes its own skills, or a shell tool that reports the exit status of the last stage of a pipeline
   - A pattern table over shell strings needs steady upkeep
   - An agent retries a refused command by following the wording of the refusal
   - A model as the approver approved a command that lost a user's unsaved work
   - A background pass that is told to write a skill every time raises utility and carries harm into later sessions
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
+  - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
 - [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, or skill-writing discipline
   - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L282`, read 2026-11-11)
   - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)
@@ -528,13 +529,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A gate that an agent ships on unattended must fail on missing or uneven runs and must check banned patterns against executed commands, not only the final text
   - Fix a skill below the skill first (clearer tool error, check or test), and keep prose for judgement calls
   - Close a model gap with one change at a time, then a harm check on every other model, then one held-back run
-- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, or an agent that writes its own skills
+- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, an agent that writes its own skills, or a shell tool that reports the exit status of the last stage of a pipeline
   - A pattern table over shell strings needs steady upkeep
   - An agent retries a refused command by following the wording of the refusal
   - A model as the approver approved a command that lost a user's unsaved work
   - A background pass that is told to write a skill every time raises utility and carries harm into later sessions
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
+  - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
 - [ryanthedev/code-foundations](code-foundations.md): you pick the cheapest model per task from measured pass rates
   - A role's model is set from a pre-registered floor rule over a model ladder at n=5, with ties going to the cheaper model (Q20, S32)
   - The pin and its measurement drift apart when nothing links them (Q20)
@@ -864,6 +866,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Split capability
   - Card-and-resume waiting for a human is the design the kit tried and removed, because subagents cannot ask and the user lost sight of the work
   - Resuming a long session for a check that finds nothing still re-reads the full history; probe with a cheap script and start fresh from a state file
+- [langchain-ai/deepagents](langchain-ai-deepagents.md): you weigh turning `pipefail` on for every command an agent runs, or relabelling a command result whose status came from the last stage of a pipeline
+  - `pipefail` on every command makes correct commands fail
+  - The source owns its shell tool and can relabel a result; a plugin cannot change what the host's Bash tool returns
 - [lemonadesaltbagel/veil](lemonadesaltbagel-veil.md): keeping personal data or secrets out of model requests while the agent still runs commands and edits against real values
   - Rewriting what the model sees through PostToolUse `updatedToolOutput` works
   - Turning a placeholder back into data inside a shell command turns data into code. Escape it for every quoting layer, and if escaping is impossible, leave the token so the command fails safe
@@ -893,13 +898,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Over-implementation is untested features, methods or error handling
   - A guard that errors fails closed and says why
   - Strict test-first needs carve-outs or it loops
-- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, or an agent that writes its own skills
+- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, an agent that writes its own skills, or a shell tool that reports the exit status of the last stage of a pipeline
   - A pattern table over shell strings needs steady upkeep
   - An agent retries a refused command by following the wording of the refusal
   - A model as the approver approved a command that lost a user's unsaved work
   - A background pass that is told to write a skill every time raises utility and carries harm into later sessions
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
+  - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
 - [orwa-mahmoud/nightshift](orwa-mahmoud-nightshift.md): designing an unattended or long agent run that must not stop early, must park owner decisions instead of asking, and must leave a per-item receipt
   - A Stop hook that blocks until a file-backed checklist is empty and its evidence files exist (STOP file and deadline the only other releases; unreadable list counts as open) turns "Done" into a check
   - Stall guard keeps blocking by default; only an owner-edited, hook-guarded rule may auto-release
@@ -1294,13 +1300,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Edits may restore only values that already exist in the target file, so the agent can never introduce real data into source or fixtures
   - Stable pseudonyms (HMAC with a local key) keep prompt-cache prefixes byte-stable across turns, where random masks would break the cache
   - Byte-dump commands (`xxd`, `od`, `base64`, `cat -v`) are blocked because they bypass pseudonymisation
-- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, or an agent that writes its own skills
+- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, an agent that writes its own skills, or a shell tool that reports the exit status of the last stage of a pipeline
   - A pattern table over shell strings needs steady upkeep
   - An agent retries a refused command by following the wording of the refusal
   - A model as the approver approved a command that lost a user's unsaved work
   - A background pass that is told to write a skill every time raises utility and carries harm into later sessions
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
+  - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
 - [rolodato/dotenv-safe](rolodato-dotenv-safe.md): a check must tell whether an environment holds every env name the code needs
   - The committed example is the contract of names an environment must hold, checked by name and never by value.
 - [rudderlabs/devbox](rudderlabs-devbox.md): keeping real credentials out of an agent's reach, or landing agent-written learnings through normal code review
@@ -1404,6 +1411,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Manifest must not re-declare the auto-loaded `hooks/hooks.json` (#51)
   - Rule compliance tally that flags rules to promote into a hook
   - InstructionsLoaded cannot block (README line 62), so detection there must pair with a UserPromptSubmit or PreToolUse arm
+- [langchain-ai/deepagents](langchain-ai-deepagents.md): you weigh turning `pipefail` on for every command an agent runs, or relabelling a command result whose status came from the last stage of a pipeline
+  - `pipefail` on every command makes correct commands fail
+  - The source owns its shell tool and can relabel a result; a plugin cannot change what the host's Bash tool returns
 - [mattpocock/skills](mattpocock-skills.md): you write or prune a skill's text, decide model- versus user-invocation, or record why a requested change was refused
   - Prove a forced red actually changed the file before trusting it (#955)
   - A user-invoked skill's description is for the human browsing commands, with trigger lists stripped (invocation.md line 5)
@@ -1428,6 +1438,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Over-implementation is untested features, methods or error handling
   - A guard that errors fails closed and says why
   - Strict test-first needs carve-outs or it loops
+- [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, an agent that writes its own skills, or a shell tool that reports the exit status of the last stage of a pipeline
+  - A pattern table over shell strings needs steady upkeep
+  - An agent retries a refused command by following the wording of the refusal
+  - A model as the approver approved a command that lost a user's unsaved work
+  - A background pass that is told to write a skill every time raises utility and carries harm into later sessions
+  - An errored eval run stays in the denominator
+  - An eval result that decides code is written next to the decision
+  - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
 - [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, or skill-writing discipline
   - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L282`, read 2026-11-11)
   - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)

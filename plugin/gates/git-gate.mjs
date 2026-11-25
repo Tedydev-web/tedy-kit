@@ -16,6 +16,7 @@ import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, scriptOperand
 import { check as checkQuoted } from "./publish-quote-gate.mjs";
 import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
 import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
+import { maskedTestRun, testExitReason } from "../lib/test-exit-status.mjs";
 
 export { splitSegments, tokenize };
 
@@ -824,6 +825,7 @@ function judge(input, tool) {
       const token = trackerToken(input.tool_input, input.cwd ?? process.cwd());
       if (token) result = { allow: false, reason: token };
     }
+    if (result.allow || result.ask) result = testExitVerdict(command) ?? result;
     if ((result.allow || result.ask) && gates.publishQuote) {
       let quoted = null;
       try {
@@ -841,6 +843,16 @@ function judge(input, tool) {
 }
 
 const errorText = (error) => (error instanceof Error ? error.message : String(error));
+
+export function testExitVerdict(command, find = maskedTestRun) {
+  try {
+    const found = find(command, commandTokens);
+    return found ? { allow: false, reason: testExitReason(found) } : null;
+  } catch (error) {
+    logGate({ hook: "git-gate", decision: "allow-on-error", check: "test-exit-status", error: errorText(error) });
+    return null;
+  }
+}
 
 export function checkFailed(command, tool, error) {
   const message = errorText(error);
