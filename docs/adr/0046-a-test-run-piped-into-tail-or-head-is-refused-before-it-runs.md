@@ -28,6 +28,8 @@ Measured on zsh 5.9: with `set -o pipefail`, `seq 100000 | tail -2` exits 0 and 
 - The check adds about 0.04 ms to a Bash call and no process: it runs inside the gate that already reads the command.
 - Not covered: a pipe into `cat`, `tee`, `wc` or `sort`; `|| true` and `; echo done`; builds and linters; a pipeline inside `$(…)`; a stale pass, where an earlier green run is reported after a later edit.
 - The runner list is fixed. A project whose test command is a custom script name is not read.
+- A runner asked only to list its tests (`jest --listTests`, `pytest --collect-only`, `go test -list`) is read as a run and refused when piped into `tail` or `head`. The offered forms work for it too.
+- Under zsh `PIPESTATUS` is empty and the array is `pipestatus`. A command that reads `PIPESTATUS` there passes the gate and prints an empty status, which is visible but is not a status.
 - No eval measures whether the refusal changes what the agent claims. The replay counts refusals, not failures caught, and one of the sources below found real contradictions to be rare.
 
 ## Prior art
