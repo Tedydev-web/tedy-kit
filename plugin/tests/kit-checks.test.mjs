@@ -187,14 +187,14 @@ test("the reviewer agent runs on the model measured at parity and without the us
   assert.match(front, /^omitClaudeMd: true$/m);
 });
 
-test("no kit skill or reference tells an agent to spawn the reviewer in the background", () => {
-  const root = join(REPO, "plugin/skills");
+test("every kit sentence that spawns the reviewer names the foreground", () => {
+  const root = join(REPO, "plugin");
   const files = readdirSync(root, { recursive: true }).filter((name) => name.endsWith(".md"));
-  assert.ok(files.length >= 7, String(files.length));
-  const hits = files.flatMap((name) =>
+  const spawns = files.flatMap((name) =>
     readFileSync(join(root, name), "utf8")
       .split("\n")
-      .flatMap((line, index) => (line.includes("tedy:reviewer") && /\bbackground\b/.test(line) ? [`${name}:${index + 1}`] : [])),
+      .flatMap((line, index) => (/spawn the `tedy:reviewer` agent/i.test(line) ? [{ at: `${name}:${index + 1}`, line }] : [])),
   );
-  assert.deepEqual(hits, []);
+  assert.ok(spawns.length >= 5, String(spawns.length));
+  assert.deepEqual(spawns.filter((spawn) => !spawn.line.includes("in the foreground")).map((spawn) => spawn.at), []);
 });
