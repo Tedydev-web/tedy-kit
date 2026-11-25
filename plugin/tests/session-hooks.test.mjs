@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { activeRole, decideNudge, hooksLoadedSince, reloadHint } from "../lib/session-hooks.mjs";
+import { activeRole, decideNudge, hooksLoadedSince, languageReminder, reloadHint } from "../lib/session-hooks.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
 const prompt = (text) => ({ type: "user", entrypoint: "cli", message: { content: text } });
@@ -196,4 +196,32 @@ test("the waiting list leaves room for the agenda line inside the block cap", as
   const map = { name: "c", paths: [dir], repos: [{ path: ".", role: "app" }] };
   assert.ok(waitingNotice(map, 400).length <= 400);
   assert.ok(waitingNotice(map).length <= BLOCK_CAP);
+});
+
+test("languageReminder names the chat language and the fields of a question, and says nothing for English", () => {
+  assert.equal(languageReminder("en"), "");
+  const reminder = languageReminder("vi");
+  assert.match(reminder, /^Chat language: vi\./);
+  for (const field of ["AskUserQuestion", "header", "question", "labels", "descriptions"]) assert.ok(reminder.includes(field), field);
+});
+
+test("the compact hook restates the chat language with or without an active role, and keeps the role line on a broken config", () => {
+  const compacted = (config, entries) =>
+    spawnSync(process.execPath, [new URL("../scripts/session-hooks.mjs", import.meta.url).pathname, "role-reminder"], {
+      input: JSON.stringify({ source: "compact", session_id: "s-1", transcript_path: transcript(entries.map((entry) => JSON.stringify(entry))) }),
+      encoding: "utf8",
+      env: { ...process.env, TEDY_PROFILE_DIR: profileWith(config), TEDY_STATE_DIR: tempDir("tedy-language-state-") },
+    });
+  const role = [use("Skill", { skill: "tedy:dev" })];
+  const vietnamese = { language: { chat: "vi" } };
+  assert.match(compacted(vietnamese, [say("x")]).stdout, /^Chat language: vi\./m);
+  const withRole = compacted(vietnamese, role).stdout;
+  assert.match(withRole, /^Active role before compaction: \/tedy:dev\./m);
+  assert.match(withRole, /^Chat language: vi\./m);
+  assert.doesNotMatch(compacted({ language: { chat: "en" } }, role).stdout, /Chat language/);
+  assert.doesNotMatch(compacted({}, role).stdout, /Chat language/);
+  const broken = compacted("{ not json", role);
+  assert.equal(broken.status, 0);
+  assert.match(broken.stdout, /^Active role before compaction: \/tedy:dev\./m);
+  assert.doesNotMatch(broken.stdout, /Chat language/);
 });

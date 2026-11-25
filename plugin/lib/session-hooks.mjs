@@ -111,15 +111,24 @@ export function reloadHint(path, changedMs) {
   return `This session last loaded the tedy hooks before hooks.json changed at ${new Date(changedMs).toISOString()}, so newer gates do not run here yet. Tell the user in this reply to run /reload-plugins in this session.`;
 }
 
+export const languageReminder = (language) => (language === "en" ? "" : `Chat language: ${language}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.`);
+
 function runRoleReminder() {
   const input = readHookInput();
+  const lines = [];
   try {
     const role = activeRole(readTranscriptTail(input.transcript_path, 4_000_000));
-    const lines = [role ? `Active role before compaction: /${role}. Its iron laws sit at the top of that skill; invoke /${role} again before the next request of the same kind.` : "", reloadHint(input.transcript_path, statSync(HOOKS_FILE).mtimeMs)].filter(Boolean);
-    if (lines.length) process.stdout.write(lines.join("\n"));
+    lines.push(role ? `Active role before compaction: /${role}. Its iron laws sit at the top of that skill; invoke /${role} again before the next request of the same kind.` : "", reloadHint(input.transcript_path, statSync(HOOKS_FILE).mtimeMs));
   } catch (error) {
     logGate({ hook: "role-reminder", decision: "skip-on-error", error: error.message });
   }
+  try {
+    lines.push(languageReminder(loadConfig().language.chat));
+  } catch (error) {
+    logGate({ hook: "role-reminder", decision: "skip-on-error", error: error.message });
+  }
+  const text = lines.filter(Boolean).join("\n");
+  if (text) process.stdout.write(text);
 }
 
 export function configWarning(dir = profileDir()) {
