@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_KEYS, SKILL_KEYS, docReferenceErrors, frontMatterKeyErrors, hookEventErrors, kitAgents, kitHookEvents, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, similarDescriptionErrors, skillDescriptionErrors, skillReferenceErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors } from "../lib/kit-checks.mjs";
@@ -185,4 +185,16 @@ test("the reviewer agent runs on the model measured at parity and without the us
   const front = readFileSync(join(REPO, "plugin/agents/reviewer.md"), "utf8").split("---")[1];
   assert.match(front, /^model: claude-sonnet-5-5$/m);
   assert.match(front, /^omitClaudeMd: true$/m);
+});
+
+test("no kit skill or reference tells an agent to spawn the reviewer in the background", () => {
+  const root = join(REPO, "plugin/skills");
+  const files = readdirSync(root, { recursive: true }).filter((name) => name.endsWith(".md"));
+  assert.ok(files.length >= 7, String(files.length));
+  const hits = files.flatMap((name) =>
+    readFileSync(join(root, name), "utf8")
+      .split("\n")
+      .flatMap((line, index) => (line.includes("tedy:reviewer") && /\bbackground\b/.test(line) ? [`${name}:${index + 1}`] : [])),
+  );
+  assert.deepEqual(hits, []);
 });
