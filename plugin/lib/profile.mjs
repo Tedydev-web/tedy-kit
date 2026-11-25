@@ -69,6 +69,9 @@ export function initProfile(dir = profileDir(), conventions = []) {
 }
 
 const MIN_CLAUDE_VERSION = [2, 1, 301];
+const SHIP_SINCE = [2, 1, 330];
+const SHIP_SWITCH_SINCE = [2, 1, 331];
+const SHIP_SWITCH = "CLAUDE_CODE_DISABLE_SHIP";
 const RULES_BUDGET = 6400;
 
 function git(dir, ...args) {
@@ -102,6 +105,30 @@ function claudeVersion(env) {
   const below = version.findIndex((part, index) => part !== MIN_CLAUDE_VERSION[index]);
   const ok = below === -1 || version[below] > MIN_CLAUDE_VERSION[below];
   return [ok, `${found[0]}${ok ? "" : `, below ${MIN_CLAUDE_VERSION.join(".")}`}`];
+}
+
+function shipCommand(versionDetail, file, env) {
+  const found = versionDetail.match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!found) return null;
+  const version = found.slice(1).map(Number);
+  const atLeast = (min) => {
+    const differs = version.findIndex((part, index) => part !== min[index]);
+    return differs === -1 || version[differs] > min[differs];
+  };
+  if (!atLeast(SHIP_SINCE)) return [true, `Claude Code ${found[0]} has no built-in /ship`];
+  let data = {};
+  let unread = "";
+  try {
+    ({ data } = readSettings(file));
+  } catch (error) {
+    unread = ` (${error.message})`;
+  }
+  const skills = data.skillOverrides ?? {};
+  const variable = env[SHIP_SWITCH] === "1" ? "in the environment" : data.env?.[SHIP_SWITCH] === "1" ? `under env in ${file}` : null;
+  const off = variable && atLeast(SHIP_SWITCH_SINCE) ? `${SHIP_SWITCH}=1 ${variable}` : skills["ship-local"] === "off" && skills.steward === "off" ? `skillOverrides in ${file}` : null;
+  if (off) return [true, `/ship and /steward are off (${off})`];
+  const fix = atLeast(SHIP_SWITCH_SINCE) ? `set "${SHIP_SWITCH}": "1" under env in ${file}` : `set "ship-local" and "steward" to "off" under skillOverrides in ${file}, because ${SHIP_SWITCH} needs Claude Code ${SHIP_SWITCH_SINCE.join(".")}`;
+  return [true, "the built-in /ship and /steward are on", `warn ship-command: their own commit, push and pull request do not pass through the kit's gates, by the Claude Code docs; to turn both off, ${fix}${unread}`];
 }
 
 function publishAskRules(file) {
@@ -205,10 +232,13 @@ function doctor(dir, env = process.env) {
     }
   }
   check("claude-md-imports", claudeMdImports(env));
-  check("claude-version", claudeVersion(env));
+  const version = claudeVersion(env);
+  check("claude-version", version);
   check("publish-ask-rules", publishAskRules(CLAUDE_SETTINGS));
   check("runner-ask-rules", infraAskRules(CLAUDE_SETTINGS));
   check("settings-guard", settingsGuard(CLAUDE_SETTINGS));
+  const ship = shipCommand(version[1], CLAUDE_SETTINGS, env);
+  if (ship) check("ship-command", ship);
   check("host-tools", hostTools(env));
   check("release-worktree", releaseWorktree(resolve(dir), env));
   if (existsSync(join(dir, "rules.md"))) {
