@@ -15,11 +15,11 @@ A schedule starts this run once a week, and nobody is watching it (ADR 0049). On
 2. **Record the state.** Save the output of `git -C <kit> rev-parse HEAD origin/main`, `git -C <kit> worktree list` and `git -C <kit> status --short`.
 3. **Pick one row** from `<kit>/docs/prior-art/private/agenda.md`:
    - among rows that are not `answered` or `rejected`, the one whose `next` date passed longest ago, lowest id on a tie;
-   - when none is due, the open row with the nearest `next` date;
+   - when none is due, the open row with the nearest `next` date, lowest id on a tie;
    - rows whose `next` is `release`, `model` or `failure` wait for their own trigger.
 4. **Research that row** by steps 2 to 8 of `docs/prior-art/procedure.md`. Start with one canary query per lane and name any dead lane. Read sources in full where the row depends on them, and keep a list of what was found and not read.
 5. **Write the results.**
-   - Each finding becomes a note with its `tier`.
+   - Each finding becomes a note with its `tier`. A card is a tracked file, so during a run a GitHub source also becomes a note, with its pinned commit, and the summary lists it as a card to write.
    - Read the agenda again, then change only the picked row, by exact replacement of that one line: its status, tier, answer and `next`. If the line changed since step 3, read it again first.
    - Run `node plugin/scripts/prior-art-index.mjs write` and `check` from `<kit>`.
    - Write `<kit>/plans/reports/weekly-run-<yymmdd>.md`, one page: the row and why it was picked; what was read, in counts; the findings with their tiers; at most two trial-lane candidates, each with the kit file it would touch and a removal criterion; "Needs you"; what was not read.
