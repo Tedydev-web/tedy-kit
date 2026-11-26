@@ -1,6 +1,6 @@
 # 0049: A weekly research run starts on a schedule, and two outside ideas a month may enter on trial
 
-Status: accepted 2026-11-26 (user decision, asked after the third send of the same research directive: an unattended weekly run that only reads and records, and a trial lane for outside ideas). Changes one point of the plan behind ADR 0032, where every timer only wrote a stub, and is the one exception to the maintainer's rule that no research round starts unless they start it.
+Status: accepted 2026-11-26 (user decision, asked after the third send of the same research directive: an unattended weekly run that only reads and records, and a trial lane for outside ideas). Changes one point of the plan behind ADR 0032, where every timer only wrote a stub and the breadth run started only when the maintainer started it. The maintainer's profile rules keep their text (decision of the same day): they bar fix and review rounds the maintainer did not start, and this run is neither. This record is where the exception lives.
 
 ## Context
 

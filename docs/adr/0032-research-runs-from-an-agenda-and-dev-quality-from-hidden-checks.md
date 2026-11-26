@@ -102,6 +102,19 @@ The outcome eval closed with `tedy:dev` unmeasured. The kit's eval-gating positi
   - ledger USD 11.31.
 - Not measured: the harness launches with a fake HOME, so it never loads the user's rules. The rule 16 line is judged only from real session traces.
 
+## Model arms, fixed before they run (2026-11-26)
+
+The process eval measured one model. Model ids counted in the maintainer's transcripts of the last 14 days show three in use: `claude-opus-5-5`, `claude-sonnet-5-5` and `claude-fable-5-2`. The maintainer approved a run now under a hard USD 15 ceiling.
+
+- Arm: `kit-skill` only, on `claude-sonnet-5-5` and `claude-fable-5-2`. The no-plugin arm is not rerun.
+- Tasks: the five of the process eval, one run per task per model, task by task with the two models back to back, so a ceiling stop leaves matched tasks. The launch, allowlists, prompts and the USD 4 budget of one run are those of the process eval.
+- Tarballs are rebuilt from the stored task files in a separate state folder. A task runs only when its base and fix are full commit ids and its rebuilt dependency hash and list of stripped files equal the stored ones; the maintainer's acceptance carries over on that match only. The rebuilt commit id carries the time of the rebuild, so it is not compared.
+- The first run of each model is graded before the rest: exit 0, a reported cost, and the requested model holding most of the output tokens. Otherwise that model stops.
+- A run that exits non-zero or reaches its budget is reported as cut and left out of the counts.
+- Reading rule: at most five runs a model give a table, not a verdict. A cell reads "below" when its Wilson 95% upper bound is under the lower bound of the same fact for `claude-opus-5-5` on 2026-11-19 (30/30, 12/30, 30/30, 29/30 and 30/30 for facts 1 to 5). Any other cell reads "no difference seen in n runs". A "below" cell opens a follow-up of 6 runs per task on that model, with its own ceiling and go. It changes no skill text.
+- Limit known before the run: the baseline ran the plugin as it was on 2026-11-19 and these arms run v0.29.0, so a difference can come from the kit version as well as from the model.
+- Data boundary: as below. Traces stay in the private report folder, and this record gets counts only.
+
 ## Counter method 2, 2026-11-26
 
 The maintainer sent the same research directive three times in eight days, and the weekly log showed `reasks: 0` each time. A replay over the same transcripts found five causes:
