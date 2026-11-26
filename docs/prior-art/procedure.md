@@ -56,7 +56,7 @@ At most two outside ideas a month may enter the kit on trial without a measured 
 
 ## Monthly breadth run
 
-Every fourth weekly run is a breadth run, and the user can start one at any time; a timer also writes a "breadth scan due" stub once a month. First send one canary query per lane (arXiv, X, HN, dev.to, Reddit, GitHub repository search, agent-reach) and report any dead lane: last30days credentials kept in `/tmp` are lost on a reboot. Started by the user, its output is new or reopened agenda rows, not bulk notes. Started by the schedule, it lists row candidates in its summary and changes no row.
+Every fourth weekly run is a breadth run, and the user can start one at any time. First send one canary query per lane (arXiv, X, HN, dev.to, Reddit, GitHub repository search, agent-reach) and report any dead lane: last30days credentials kept in `/tmp` are lost on a reboot. Started by the user, its output is new or reopened agenda rows, not bulk notes. Started by the schedule, it lists row candidates in its summary and changes no row.
 
 ## Re-sweep cadence
 

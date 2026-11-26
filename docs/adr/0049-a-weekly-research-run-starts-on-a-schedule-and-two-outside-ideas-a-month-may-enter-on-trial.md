@@ -4,7 +4,7 @@ Status: accepted 2026-11-26 (user decision, asked after the third send of the sa
 
 ## Context
 
-- The maintainer sent one research directive three times in eight days. Its kit part did not change by a word.
+- The maintainer sent one research directive three times in eight days. Its kit part did not change, apart from one closing sentence added in the third send.
 - Everything built after the first send waits for the maintainer. Four timers count or write stubs, and the monthly breadth run "starts only when the user starts it". On 2026-11-26, 22 of 40 agenda rows were open and 10 stubs waited.
 - The directive asks for research that does not depend on being reminded.
 - Two source studies under the rule "adopt only on a measured local need" took nothing. One of them looked up 1,163 mechanisms of one source row by row: 563 were absent from the kit and none was taken. With no idea ever tried, a bar that is right cannot be told from a bar that blocks everything.
