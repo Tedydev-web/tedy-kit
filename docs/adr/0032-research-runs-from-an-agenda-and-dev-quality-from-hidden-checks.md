@@ -102,6 +102,34 @@ The outcome eval closed with `tedy:dev` unmeasured. The kit's eval-gating positi
   - ledger USD 11.31.
 - Not measured: the harness launches with a fake HOME, so it never loads the user's rules. The rule 16 line is judged only from real session traces.
 
+## Counter method 2, 2026-11-26
+
+The maintainer sent the same research directive three times in eight days, and the weekly log showed `reasks: 0` each time. A replay over the same transcripts found five causes:
+
+- Resumed and forked sessions copy their history into new transcript files. Over 8 days, 699 of 1,585 distinct prompts sat in two to five files, so `research` and `misses` counted copies.
+- `reasks` counted only prompts later than the agenda file's modification time. The agenda is edited almost daily, so the count stayed at 0.
+- A prompt sent as an attached file holds only the file reference. Its text arrives in the result of the agent's read.
+- The reader split lines with `node:readline`, which also splits on U+2028 and U+2029. A transcript line holding one was cut in two and dropped. 27 of about 1.3 million lines in 30 days held one; one of them was a typed prompt, the third send.
+- A side-chat prompt starts with the host's preamble, so the user's words were dropped or counted together with the preamble.
+
+What changed in `research-repeat-count.mjs`:
+
+- `mergeCopies` folds the transcripts that share their first prompt in the window (timestamp and first 200 characters) into one session. The session read the agenda when any copy did.
+- A re-ask is a research prompt that matches two keywords of a row the previous log line recorded as answered. Each log line now stores the answered ids. With no earlier snapshot, the rows answered now are used.
+- The text of a read whose input names an `attachments/` path is added to the attached-file prompt it follows, up to 60,000 characters.
+- Lines are split on `\n` only, in the counter and in `kit-digest.mjs`.
+- A side-chat prompt is cut to the text after `User message:`. A prompt that starts with `Weekly agenda run` is a scheduled run and is left out.
+- New log lines carry `v: 2`. Lines written before 2026-11-26 are not comparable with them. The kill criterion is unchanged and still counts from 2026-12-03.
+
+Replay on the real transcripts, windows ending 2026-11-25 and 2026-11-26:
+
+| method | research | misses | re-asks |
+|---|---|---|---|
+| 1 | 92 and 93 | 7 and 7 | 0 and 0 |
+| 2 | 31 and 37 | 4 and 4 | 6 and 6 |
+
+All three sends are among the re-asks of method 2. Limit: a long prompt matches several rows on generic keywords, so `reasks` counts prompts, not rows, and its precision was not measured.
+
 ## Reconciliation with ADR 0007
 
 - ADR 0007 rejected a self-update gate driven by the CHANGELOG. `compat-check` is not a gate: it writes a stub and changes nothing.
@@ -136,5 +164,10 @@ Client task prompts and code are sent only to the model endpoint the user alread
   - https://www.reddit.com/r/aiagents/comments/1xqjioz/i_tested_14_coding_agents_against_their_own_rules/ "I tested 14 coding agents against their own rules. 13 of them read a file they were told not to touch."
   - Lesson: an instruction not to read a file does not stop an agent; only an enforced boundary does.
   - Taken: containment is proven per launch by canary probes, not assumed from the prompt.
+- Node.js readline source (MIT, studied 2026-11-26, via github)
+  - card: nodejs-node
+  - https://github.com/nodejs/node/blob/20da4aeadabc5b0a01e3fcf520f91df8285c68a2/lib/internal/readline/interface.js#L88 "const lineEnding = /\r?\n|\r(?!\n)|"
+  - Lesson: the pattern goes on to name U+2028 and U+2029, so readline cuts a JSON Lines record wherever a string value holds one of them unescaped.
+  - Taken: transcript files are split on the newline character only.
 
 position: eval-gating conforms

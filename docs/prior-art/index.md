@@ -13,13 +13,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - governance: 19 entries
 - guardrails: 30 entries
 - infra: 5 entries
-- platform: 14 entries
+- platform: 15 entries
 - product-pm: 7 entries
 - qa: 14 entries
 - release: 7 entries
 - research: 1 entry
 - security: 13 entries
-- testing: 14 entries
+- testing: 15 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -1014,6 +1014,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - No UserPromptSubmit output (S32, Q10, Q3)
   - A once-marker keyed by `session_id` is shared by a parent and its subagents (S32, Q10)
   - Another plugin's text in every subagent is outside the kit's artifacts (Q16)
+- [nodejs/node](nodejs-node.md): a script reads JSON Lines files, such as agent transcripts, line by line
+  - The pattern goes on to name U+2028 and U+2029. `JSON.stringify` leaves both unescaped inside a string, so readline cuts a JSON Lines record in two wherever a value holds one, and both halves fail to parse
 - [orchidautomation/pluxx](pluxx.md): one plugin source must build for Claude Code, Codex, Cursor and other hosts
   - A proof receipt marked current must match the package version, come from a commit reachable from the branch, pass every command, and for environment tiers be under 30 days old; CI runs this on every push and the release chain runs it first (S1, S2, S13)
   - The waiver is too cheap
@@ -1438,6 +1440,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Over-implementation is untested features, methods or error handling
   - A guard that errors fails closed and says why
   - Strict test-first needs carve-outs or it loops
+- [nodejs/node](nodejs-node.md): a script reads JSON Lines files, such as agent transcripts, line by line
+  - The pattern goes on to name U+2028 and U+2029. `JSON.stringify` leaves both unescaped inside a string, so readline cuts a JSON Lines record in two wherever a value holds one, and both halves fail to parse
 - [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, an agent that writes its own skills, or a shell tool that reports the exit status of the last stage of a pipeline
   - A pattern table over shell strings needs steady upkeep
   - An agent retries a refused command by following the wording of the refusal

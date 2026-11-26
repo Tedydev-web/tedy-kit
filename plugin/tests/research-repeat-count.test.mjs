@@ -1,9 +1,9 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isResearchPrompt, killCrossed, readsAgenda, check, scanTranscript, typedPrompts, weekFacts } from "../lib/research-repeat-count.mjs";
+import { isResearchPrompt, killCrossed, mergeCopies, readsAgenda, check, scanTranscript, typedPrompts, weekFacts } from "../lib/research-repeat-count.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const line = (value) => JSON.stringify(value);
@@ -26,11 +26,13 @@ test("typedPrompts keeps the user's typed messages and drops tool results, meta,
     typed("This session is being continued from a previous conversation. research", undefined, { isCompactSummary: true, isVisibleInTranscriptOnly: true }),
     typed("Act as the research sub-agent for this task. Research task."),
     typed("Context handoff (full_thread_summary): research"),
+    typed("Weekly agenda run: research the oldest overdue row"),
+    typed("You are in a side chat beside the main thread. Main thread activity: research notes.\n\nUser message:\nhọc hỏi từ cộng đồng", "2026-11-17T01:30:00.000Z"),
     line({ type: "user", entrypoint: "t3-code", timestamp: "2026-11-17T02:00:00.000Z", message: { content: [{ type: "text", text: "research the agenda idea" }, { type: "image" }] } }),
     line({ type: "user", entrypoint: "cli", message: { content: [{ type: "tool_result", content: "research output" }] } }),
     "not json",
   ].join("\n");
-  assert.deepEqual(typedPrompts(transcript).map((prompt) => prompt.text), ["nghiên cứu cache", "research the agenda idea"]);
+  assert.deepEqual(typedPrompts(transcript).map((prompt) => prompt.text), ["nghiên cứu cache", "học hỏi từ cộng đồng", "research the agenda idea"]);
   assert.equal(readsAgenda([typed("x"), readTool(AGENDA)].join("\n")), true);
   assert.equal(readsAgenda([typed("x"), readTool("/k/docs/prior-art/private/index.md")].join("\n")), false);
 });
@@ -41,6 +43,36 @@ test("scanTranscript reads a transcript file line by line into its cwd, typed pr
   assert.deepEqual(await scanTranscript(file), { cwd: "/w/kit", prompts: [{ text: "nghiên cứu cache", at: "2026-11-17T01:00:00.000Z" }, { text: "commit", at: "2026-11-17T02:00:00.000Z" }], readAgenda: true });
 });
 
+test("scanTranscript keeps a prompt whose text holds a Unicode line separator, and adds the text of an attached file the agent read", async () => {
+  const file = join(tempDir("tedy-repeat-attached-"), "s.jsonl");
+  const separator = String.fromCharCode(0x2028);
+  writeFileSync(file, [
+    typed(`ghi chú${separator}nghiên cứu cache`, "2026-11-17T01:00:00.000Z"),
+    typed("[File: pasted-text-3.txt; ref=file_1] <t3_context>name: pasted-text-3.txt</t3_context>", "2026-11-17T02:00:00.000Z"),
+    line({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Read", input: { file_path: "/h/.t3/userdata/attachments/a-txt.txt" } }, { type: "tool_use", id: "t2", name: "Read", input: { file_path: "/w/kit/README.md" } }] } }),
+    line({ type: "user", entrypoint: "t3-code", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "hãy nghiên cứu cộng đồng" }] }, { type: "tool_result", tool_use_id: "t2", content: "research readme" }] } }),
+    typed("commit", "2026-11-17T03:00:00.000Z"),
+  ].join("\n"));
+  const { prompts } = await scanTranscript(file);
+  assert.deepEqual(prompts.map((prompt) => prompt.at.slice(11, 13)), ["01", "02", "03"]);
+  assert.match(prompts[1].text, /hãy nghiên cứu cộng đồng$/);
+  assert.doesNotMatch(prompts[1].text, /research readme/);
+  assert.equal(isResearchPrompt(prompts[1].text), true);
+});
+
+test("mergeCopies folds resumed and forked copies of a session into one, by its first prompt in the window", () => {
+  const first = { text: "nghiên cứu cache", at: "2026-11-17T01:00:00.000Z" };
+  const second = { text: "commit", at: "2026-11-17T02:00:00.000Z" };
+  const fork = { text: "tìm hiểu thêm", at: "2026-11-17T03:00:00.000Z" };
+  const merged = mergeCopies([
+    { prompts: [first, second], readAgenda: false },
+    { prompts: [first, second, fork], readAgenda: true },
+    { prompts: [{ text: "nghiên cứu cache", at: "2026-11-17T05:00:00.000Z" }], readAgenda: false },
+    { prompts: [], readAgenda: true },
+  ]);
+  assert.deepEqual(merged, [{ prompts: [first, second, fork], readAgenda: true }, { prompts: [{ text: "nghiên cứu cache", at: "2026-11-17T05:00:00.000Z" }], readAgenda: false }]);
+});
+
 test("weekFacts counts research prompts, sessions that never read the agenda, and re-asks of answered rows", () => {
   const answered = [{ id: "Q07", keywords: ["cache", "ttl"] }];
   const sessions = [
@@ -48,8 +80,8 @@ test("weekFacts counts research prompts, sessions that never read the agenda, an
     { prompts: [{ text: "research cache ttl", at: "2026-11-17T03:00:00.000Z" }], readAgenda: true },
     { prompts: [{ text: "fix bug", at: "2026-11-17T04:00:00.000Z" }], readAgenda: false },
   ];
-  assert.deepEqual(weekFacts(sessions, answered, Date.parse("2026-11-16T00:00:00.000Z")), { research: 2, misses: 1, reasks: 2, sessions: 3 });
-  assert.equal(weekFacts(sessions, answered, Date.parse("2026-11-18T00:00:00.000Z")).reasks, 0);
+  assert.deepEqual(weekFacts(sessions, answered), { research: 2, misses: 1, reasks: 2, sessions: 3 });
+  assert.equal(weekFacts(sessions, []).reasks, 0);
 });
 
 test("the kill threshold needs 3 or more misses in each of the last two weeks", () => {
@@ -75,9 +107,9 @@ test("run reads the window's transcripts, appends one line to the log, and write
   mkdirSync(join(repo, "docs/prior-art/private"), { recursive: true });
   const agenda = join(repo, "docs/prior-art/private/agenda.md");
   writeFileSync(agenda, "| id | question | asked | surface | status | tier | answer | next | keywords |\n|---|---|---|---|---|---|---|---|---|\n| Q07 | q | 261020 | s | answered | technically-verified | notes/x.md | release | cache, ttl |\n");
-  utimesSync(agenda, new Date("2026-11-01T00:00:00Z"), new Date("2026-11-01T00:00:00Z"));
   mkdirSync(join(projects, "-home-x"), { recursive: true });
-  for (let i = 0; i < 3; i += 1) writeFileSync(join(projects, "-home-x", `s${i}.jsonl`), typed("nghiên cứu cache ttl", "2026-11-17T01:00:00.000Z"));
+  for (let i = 0; i < 3; i += 1) writeFileSync(join(projects, "-home-x", `s${i}.jsonl`), typed("nghiên cứu cache ttl", `2026-11-17T01:0${i}:00.000Z`));
+  writeFileSync(join(projects, "-home-x", "copy.jsonl"), typed("nghiên cứu cache ttl", "2026-11-17T01:00:00.000Z"));
   const projectsDir = join(process.env.TEDY_PROFILE_DIR, "projects");
   mkdirSync(projectsDir, { recursive: true });
   writeFileSync(join(projectsDir, "repeat-kit.json"), JSON.stringify({ name: "repeat-kit", paths: [repo], repos: [{ path: ".", role: "plugin" }], language: { pr_review: "en" }, tracker: false }));
@@ -86,11 +118,27 @@ test("run reads the window's transcripts, appends one line to the log, and write
   const deps = { projectsRoot: projects, logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") };
   assert.equal(await check(["--repo", repo], deps), 0);
   const lines = readFileSync(log, "utf8").trim().split("\n").map((entry) => JSON.parse(entry));
-  assert.deepEqual(lines.at(-1), { week: "2026-11-18", research: 3, misses: 3, reasks: 3, sessions: 3 });
+  assert.deepEqual(lines.at(-1), { week: "2026-11-18", v: 2, research: 3, misses: 3, reasks: 3, sessions: 3, answered: ["Q07"] });
   const drafts = readdirSync(join(repo, "plans/drafts"));
   assert.equal(drafts.length, 1);
   assert.match(readFileSync(join(repo, "plans/drafts", drafts[0]), "utf8"), /^agenda kill threshold crossed/);
   assert.equal(await check([], deps), 2);
+});
+
+test("a re-ask is a prompt about a row that the previous run already recorded as answered", async () => {
+  const projects = tempDir("tedy-repeat-projects-");
+  const repo = tempDir("tedy-repeat-repo-");
+  mkdirSync(join(repo, "docs/prior-art/private"), { recursive: true });
+  const head = "| id | question | asked | surface | status | tier | answer | next | keywords |\n|---|---|---|---|---|---|---|---|---|\n";
+  writeFileSync(join(repo, "docs/prior-art/private/agenda.md"), `${head}| Q07 | q | 261020 | s | answered | technically-verified | notes/x.md | release | cache, ttl |\n| Q08 | q | 261117 | s | answered | technically-verified | notes/y.md | release | gate, hook |\n`);
+  mkdirSync(join(projects, "-x"), { recursive: true });
+  writeFileSync(join(projects, "-x", "s.jsonl"), [typed("nghiên cứu cache ttl", "2026-11-17T01:00:00.000Z"), typed("nghiên cứu gate hook", "2026-11-17T02:00:00.000Z")].join("\n"));
+  const log = join(tempDir("tedy-repeat-state-"), "research-repeat.jsonl");
+  writeFileSync(log, `${JSON.stringify({ week: "2026-11-11", v: 2, research: 0, misses: 0, reasks: 0, sessions: 0, answered: ["Q07"] })}\n`);
+  assert.equal(await check(["--repo", repo], { projectsRoot: projects, logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") }), 0);
+  const last = JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1));
+  assert.equal(last.reasks, 1, "Q08 was answered inside this window, so only the Q07 prompt is a re-ask");
+  assert.deepEqual(last.answered, ["Q07", "Q08"]);
 });
 
 test("run leaves out sessions whose cwd a client map covers, and writes no stub inside the release grace", async () => {
@@ -103,13 +151,13 @@ test("run leaves out sessions whose cwd a client map covers, and writes no stub 
   writeFileSync(join(projectsDir, "grace-client.json"), JSON.stringify({ name: "grace-client", paths: [client], repos: [{ path: ".", role: "fe" }], language: { pr_review: "en" }, tracker: false }));
   mkdirSync(join(projects, "-x"), { recursive: true });
   for (let i = 0; i < 3; i += 1) writeFileSync(join(projects, "-x", `client${i}.jsonl`), typed("nghiên cứu cache", "2026-11-17T01:00:00.000Z", { cwd: join(client, "app") }));
-  for (let i = 0; i < 3; i += 1) writeFileSync(join(projects, "-x", `kit${i}.jsonl`), typed("nghiên cứu cache", "2026-11-17T01:00:00.000Z", { cwd: repo }));
-  writeFileSync(join(projects, "-x", "unmapped.jsonl"), typed("nghiên cứu cache", "2026-11-17T01:00:00.000Z", { cwd: "/nowhere/mapped" }));
+  for (let i = 0; i < 3; i += 1) writeFileSync(join(projects, "-x", `kit${i}.jsonl`), typed("nghiên cứu cache", `2026-11-17T02:0${i}:00.000Z`, { cwd: repo }));
+  writeFileSync(join(projects, "-x", "unmapped.jsonl"), typed("nghiên cứu cache", "2026-11-17T03:00:00.000Z", { cwd: "/nowhere/mapped" }));
   const log = join(tempDir("tedy-repeat-state-"), "research-repeat.jsonl");
   writeFileSync(log, `${JSON.stringify({ week: "2026-11-11", research: 4, misses: 4, reasks: 0, sessions: 9 })}\n`);
   const deps = { projectsRoot: projects, logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") };
   assert.equal(await check(["--repo", repo, "--since", "2026-11-01"], deps), 0);
-  assert.deepEqual(JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1)), { week: "2026-11-18", research: 4, misses: 4, reasks: 0, sessions: 4 });
+  assert.deepEqual(JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1)), { week: "2026-11-18", v: 2, research: 4, misses: 4, reasks: 0, sessions: 4, answered: [] });
   assert.equal(existsSync(join(repo, "plans/drafts")), false);
   assert.equal(await check(["--repo", repo, "--since", "18/11"], deps), 2);
 });

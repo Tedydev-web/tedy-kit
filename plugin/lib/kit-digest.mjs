@@ -1,13 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { createInterface } from "node:readline";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { draftFiles, repoDirs, stub } from "./pending.mjs";
 import { loadMaps } from "./project-map-files.mjs";
 import { resolveMap } from "./project-map.mjs";
-import { typedPrompts } from "./research-repeat-count.mjs";
+import { transcriptLines, typedPrompts } from "./research-repeat-count.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 const WEEK_MS = 7 * 86400000;
@@ -78,7 +77,7 @@ export async function transcriptEntries(since, root = join(homedir(), ".claude",
   let skipped = 0;
   for (const file of existsSync(root) ? listing(root) : []) {
     if (statSync(file).mtimeMs < since) continue;
-    for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
+    for await (const line of transcriptLines(file)) {
       const usage = line.includes('"usage"');
       if (!usage && !line.includes('"type":"user"')) continue;
       let entry;
