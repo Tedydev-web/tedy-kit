@@ -127,6 +127,22 @@ test("a frame's hash ignores its own name and where it sits on the canvas, but n
   assert.notEqual(subtreeHash(frame("Home", 0, "Receive")), base);
 });
 
+test("a frame's hash ignores a box that drifted by a fraction of a pixel and render bounds, but not a layer that moved", () => {
+  const frame = (child) => ({ id: "1:1", name: "Home", type: "FRAME", absoluteBoundingBox: box(0, 0), children: [{ id: "1:2", type: "TEXT", characters: "Send", ...child }] });
+  const base = subtreeHash(frame({ absoluteBoundingBox: { x: 16, y: 20, width: 40, height: 20 }, absoluteRenderBounds: { x: 16.2, y: 20.4, width: 39.1, height: 19.3 } }));
+  assert.equal(subtreeHash(frame({ absoluteBoundingBox: { x: 16.000244140625, y: 20, width: 40.0003662109375, height: 20 }, absoluteRenderBounds: { x: 16.7, y: 20.4, width: 38.6, height: 19.3 } })), base);
+  assert.notEqual(subtreeHash(frame({ absoluteBoundingBox: { x: 20, y: 20, width: 40, height: 20 }, absoluteRenderBounds: { x: 16.2, y: 20.4, width: 39.1, height: 19.3 } })), base);
+});
+
+test("diffSnapshots refuses two snapshots taken with different frame hashes and names the one to take again", () => {
+  const frames = { a: { name: "Home", page: "P", type: "FRAME", hash: "1" } };
+  const old = { file: "F", version: "70", frames };
+  const fresh = { file: "F", version: "90", hash: 2, frames };
+  for (const pair of [[old, fresh], [fresh, old]]) assert.throws(() => diffSnapshots(...pair), /^Error: refused: the snapshot of version 70 was taken with an older frame hash.*figma-read\.mjs snapshot --version 70 --out <file\.json>/);
+  assert.deepEqual(diffSnapshots(fresh, { ...fresh, version: "91" }), []);
+  assert.deepEqual(diffSnapshots(old, { ...old, version: "71" }), []);
+});
+
 test("compactFrames lists frame-like nodes down to the depth limit, under their page", () => {
   const pages = [
     {

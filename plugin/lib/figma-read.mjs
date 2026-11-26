@@ -6,7 +6,6 @@ import { notBefore, sinceTime } from "./since.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 const FRAME_TYPES = ["FRAME", "SECTION", "COMPONENT", "COMPONENT_SET"];
-const BOX_KEYS = ["absoluteBoundingBox", "absoluteRenderBounds"];
 const NODE_BATCH = 25;
 
 export function textLines(node, depth = 0, lines = []) {
@@ -95,15 +94,9 @@ export const morePages =(data, since) => Boolean(since && data.versions.at(-1) &
 
 export const versionsSince = (versions, since) => (since ? versions.filter((version) => notBefore(version.created_at, since)) : versions);
 
-export function subtreeHash(node) {
-  const origin = node.absoluteBoundingBox ?? { x: 0, y: 0 };
-  const json = JSON.stringify({ ...node, name: undefined }, (key, value) =>
-    BOX_KEYS.includes(key) && value ? { ...value, x: value.x - origin.x, y: value.y - origin.y } : value,
-  );
-  return createHash("sha1").update(json).digest("hex");
-}
+export const HASH_SCHEME = 2;
 
-export function shapeHash(node) {
+export function subtreeHash(node) {
   const origin = node.absoluteBoundingBox ?? { x: 0, y: 0 };
   const near = (value) => Math.round(value * 100) / 100;
   const json = JSON.stringify({ ...node, name: undefined }, (key, value) => {
@@ -118,11 +111,11 @@ export async function snapshotHashes(figma, ids) {
   return Object.fromEntries(ids.map((id) => [id, data.nodes?.[id]?.document ? subtreeHash(data.nodes[id].document) : null]));
 }
 
-export function compactFrames(pages, maxDepth, hash = subtreeHash) {
+export function compactFrames(pages, maxDepth) {
   const frames = {};
   const walk = (node, page, level) => {
     if (level > maxDepth) return;
-    if (FRAME_TYPES.includes(node.type)) frames[node.id] = { name: node.name, page, type: node.type, hash: hash(node) };
+    if (FRAME_TYPES.includes(node.type)) frames[node.id] = { name: node.name, page, type: node.type, hash: subtreeHash(node) };
     for (const child of node.children ?? []) walk(child, page, level + 1);
   };
   for (const page of pages) for (const node of page.children) walk(node, page.name, 2);
@@ -130,6 +123,8 @@ export function compactFrames(pages, maxDepth, hash = subtreeHash) {
 }
 
 export function diffSnapshots(before, after) {
+  const [older, newer] = [before, after].sort((a, b) => (a.hash ?? 1) - (b.hash ?? 1));
+  if ((older.hash ?? 1) !== (newer.hash ?? 1)) throw new Error(`refused: the snapshot of version ${older.version} was taken with an older frame hash, so nearly every frame would read as changed; take it again with \`figma-read.mjs snapshot --version ${older.version} --out <file.json>\` and the same --depth, then compare`);
   const label = (frame) => `${frame.page} / ${frame.name}`;
   const lines = [];
   for (const [id, frame] of Object.entries(after.frames)) {
@@ -217,7 +212,7 @@ async function main([command, target, ...rest]) {
     const depth = Number(flags.depth ?? 3);
     if (!Number.isInteger(depth) || depth < 2) throw new Error("--depth must be an integer of at least 2 (page = 1, top-level frame = 2)");
     const { version, pages } = await fullPages(figma, flags.version);
-    const snapshot = { file: figma.file, version, at: new Date().toISOString(), frames: compactFrames(pages, depth) };
+    const snapshot = { file: figma.file, version, at: new Date().toISOString(), hash: HASH_SCHEME, frames: compactFrames(pages, depth) };
     writeFileSync(flags.out, `${JSON.stringify(snapshot, null, 1)}\n`);
     console.log(`${flags.out}: ${Object.keys(snapshot.frames).length} frames at version ${version}`);
     return 0;

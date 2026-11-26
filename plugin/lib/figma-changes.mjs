@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, readNodes } from "./figma-comments.mjs";
-import { compactFrames, diffSnapshots, shapeHash } from "./figma-read.mjs";
+import { compactFrames, diffSnapshots, subtreeHash } from "./figma-read.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 const BATCH = 20;
@@ -42,7 +42,7 @@ export function frameVerdict(pin, entry) {
   if (!entry?.document) return "gone";
   if (createHash("sha256").update(canonicalJson(entry)).digest("hex") === pin.hash) return "same";
   if (!pin.shape) return "differs";
-  return shapeHash(entry.document) === pin.shape ? "touched" : "changed";
+  return subtreeHash(entry.document) === pin.shape ? "touched" : "changed";
 }
 
 const day = (iso) => String(iso).slice(0, 10);
@@ -101,7 +101,7 @@ export async function changes(figma, node, { accept = false, say = console.log }
   if (old.size > BY_DRAFT) say(`differs  ${[...new Set([...old.values()].flatMap((item) => item.ids))].join(", ")}: pinned by ${old.size} drafts before pins kept a version, so an edit cannot be told from a move; pass a smaller node to see them draft by draft`);
   else for (const item of [...old.values()].sort(oldestFirst)) say(`differs  ${basename(item.draft)} (pinned ${day(item.pin.at)}, before pins kept a version, so an edit cannot be told from a move): ${item.ids.join(", ")}`);
   const path = baselinePath(figma.file, node);
-  const now = { file: figma.file, version: read.version ?? null, at: new Date().toISOString(), frames: compactFrames([{ name: root.name, children: root.children ?? [] }], DEPTH, shapeHash) };
+  const now = { file: figma.file, version: read.version ?? null, at: new Date().toISOString(), frames: compactFrames([{ name: root.name, children: root.children ?? [] }], DEPTH) };
   const keep = () => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${JSON.stringify(now, null, 1)}\n`);

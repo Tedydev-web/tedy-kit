@@ -6,7 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { baselinePath, changes, frameVerdict, pinnedFrames } from "../lib/figma-changes.mjs";
 import { canonicalJson, figmaPin, recheckFigma } from "../lib/figma-comments.mjs";
-import { shapeHash } from "../lib/figma-read.mjs";
+import { subtreeHash } from "../lib/figma-read.mjs";
 import { STATE_DIR } from "../lib/state-dir.mjs";
 import { world } from "./fake-services-for-tests.mjs";
 
@@ -49,7 +49,7 @@ test("pinnedFrames keeps the latest pin of each frame of the file and every draf
   const old = frame("1:2", "Card", 0, [label("1:3", "Pay")]);
   const edited = frame("1:2", "Card", 0, [label("1:3", "Pay now")]);
   record("pm-a", "2026-11-01T00:00:00.000Z", [pinOf("F1", { "1:2": old }), pinOf("F2", { "9:9": old }), { kind: "git", repo: "r", ref: "main", sha: "a" }]);
-  record("review-b", "2026-11-10T00:00:00.000Z", [pinOf("F1", { "1:2": edited }, { version: "77", shapes: { "1:2": shapeHash(edited) } }), { kind: "figma", file: "F1", nodes: { "5:5": null }, held: true }]);
+  record("review-b", "2026-11-10T00:00:00.000Z", [pinOf("F1", { "1:2": edited }, { version: "77", shapes: { "1:2": subtreeHash(edited) } }), { kind: "figma", file: "F1", nodes: { "5:5": null }, held: true }]);
   writeFileSync(join(DRAFTS, "broken.sources.json"), "{");
   const { frames, unreadable } = pinnedFrames("F1");
   assert.deepEqual([...frames.keys()], ["1:2"]);
@@ -57,7 +57,7 @@ test("pinnedFrames keeps the latest pin of each frame of the file and every draf
   const drafts = frames.get("1:2");
   assert.deepEqual([...drafts.keys()].sort(), ["/work/plans/drafts/pm-a.md", "/work/plans/drafts/review-b.md"]);
   assert.deepEqual(drafts.get("/work/plans/drafts/pm-a.md"), { at: "2026-11-01T00:00:00.000Z", hash: sha(entry(old)), shape: undefined, version: undefined });
-  assert.deepEqual(drafts.get("/work/plans/drafts/review-b.md"), { at: "2026-11-10T00:00:00.000Z", hash: sha(entry(edited)), shape: shapeHash(edited), version: "77" });
+  assert.deepEqual(drafts.get("/work/plans/drafts/review-b.md"), { at: "2026-11-10T00:00:00.000Z", hash: sha(entry(edited)), shape: subtreeHash(edited), version: "77" });
   record("pm-a", "2026-11-12T00:00:00.000Z", [pinOf("F1", { "1:2": edited })], "read-pins");
   assert.equal(pinnedFrames("F1").frames.get("1:2").get("/work/plans/drafts/pm-a.md").hash, sha(entry(edited)));
   writeFileSync(join(DRAFTS, "other_pm-a.sources.json"), JSON.stringify({ file: "/other/plans/drafts/pm-a.md", at: "2026-11-02T00:00:00.000Z", sources: [pinOf("F1", { "1:2": old })] }));
@@ -69,8 +69,8 @@ test("a draft that pinned a frame before an edit stays flagged after a later dra
   rmSync(join(STATE_DIR, "figma"), { recursive: true, force: true });
   const card = frame("1:2", "Card", 0, [label("1:3", "Pay")]);
   const edited = frame("1:2", "Card", 0, [label("1:3", "Pay now")]);
-  record("task-old", "2026-11-01T00:00:00.000Z", [pinOf("F1", { "1:2": card }, { version: "70", shapes: { "1:2": shapeHash(card) } })]);
-  record("pm-new", "2026-11-20T00:00:00.000Z", [pinOf("F1", { "1:2": edited }, { version: "90", shapes: { "1:2": shapeHash(edited) } })]);
+  record("task-old", "2026-11-01T00:00:00.000Z", [pinOf("F1", { "1:2": card }, { version: "70", shapes: { "1:2": subtreeHash(card) } })]);
+  record("pm-new", "2026-11-20T00:00:00.000Z", [pinOf("F1", { "1:2": edited }, { version: "90", shapes: { "1:2": subtreeHash(edited) } })]);
   const result = await said(stub("F1", { "1:1": frame("1:1", "Epic", 0, [edited]), "1:2": edited }), "1:1");
   assert.equal(result.lines[0], '1:1 "Epic": 1 of 1 pinned frames checked: 1 changed');
   assert.equal(result.lines[1], "changed  1:2 Card · stale for task-old.md (pinned 2026-11-01) · 1 later draft pinned it as it is now · as pinned: figma-read.mjs props 1:2 --version 70");
@@ -78,7 +78,7 @@ test("a draft that pinned a frame before an edit stays flagged after a later dra
 
 test("frameVerdict tells an edit inside the frame from a change around it, and says when an old pin cannot tell", () => {
   const pinned = frame("1:2", "Card", 0, [label("1:3", "Pay")]);
-  const pin = { hash: sha(entry(pinned)), shape: shapeHash(pinned) };
+  const pin = { hash: sha(entry(pinned)), shape: subtreeHash(pinned) };
   assert.equal(frameVerdict(pin, entry(pinned)), "same");
   assert.equal(frameVerdict(pin, null), "gone");
   assert.equal(frameVerdict(pin, entry(frame("1:2", "Card renamed", 500, [{ ...label("1:3", "Pay"), absoluteBoundingBox: box(500, 0) }]))), "touched");
@@ -95,7 +95,7 @@ test("changes checks the pinned frames under one node, names the drafts that cit
   const card = frame("1:2", "Card", 0, [label("1:3", "Pay")]);
   const list = frame("1:4", "List", 200, [label("1:5", "Items")]);
   const elsewhere = frame("8:1", "Elsewhere", 0);
-  record("pm-a", "2026-11-05T00:00:00.000Z", [pinOf("F1", { "1:2": card, "1:4": list, "8:1": elsewhere }, { version: "77", shapes: { "1:2": shapeHash(card), "1:4": shapeHash(list) } })]);
+  record("pm-a", "2026-11-05T00:00:00.000Z", [pinOf("F1", { "1:2": card, "1:4": list, "8:1": elsewhere }, { version: "77", shapes: { "1:2": subtreeHash(card), "1:4": subtreeHash(list) } })]);
   record("pm-old", "2026-10-28T00:00:00.000Z", [pinOf("F1", { "1:7": frame("1:7", "Legacy", 600) })]);
   const edited = frame("1:2", "Card", 0, [label("1:3", "Pay now")]);
   const legacy = frame("1:7", "Legacy", 700);
@@ -125,7 +125,7 @@ test("a long list of stale drafts is cut with a count, and many old drafts colla
   const card = frame("1:2", "Card", 0, [label("1:3", "Pay")]);
   const edited = frame("1:2", "Card", 0, [label("1:3", "Pay now")]);
   const legacy = frame("1:7", "Legacy", 600);
-  for (let index = 1; index <= 8; index += 1) record(`task-${index}`, `2026-11-0${index}T00:00:00.000Z`, [pinOf("F1", { "1:2": card }, { version: `7${index}`, shapes: { "1:2": shapeHash(card) } })]);
+  for (let index = 1; index <= 8; index += 1) record(`task-${index}`, `2026-11-0${index}T00:00:00.000Z`, [pinOf("F1", { "1:2": card }, { version: `7${index}`, shapes: { "1:2": subtreeHash(card) } })]);
   for (let index = 10; index <= 30; index += 1) record(`old-${index}`, `2026-10-${index}T00:00:00.000Z`, [pinOf("F1", { "1:7": legacy })]);
   const moved = frame("1:7", "Legacy", 700);
   const result = await said(stub("F1", { "1:1": frame("1:1", "Epic", 0, [edited, moved]), "1:2": edited, "1:7": moved }), "1:1");
@@ -153,7 +153,7 @@ test("a new pin keeps the file version and a hash that ignores name and position
   const card = frame("1:2", "Card", 0, [label("1:3", "Pay")]);
   const pin = await figmaPin(stub("F1", { "1:2": card }, { version: "123" }), ["1:2"]);
   assert.equal(pin.version, "123");
-  assert.deepEqual(pin.shapes, { "1:2": shapeHash(card) });
+  assert.deepEqual(pin.shapes, { "1:2": subtreeHash(card) });
   assert.equal(pin.nodes["1:2"], sha(entry(card)));
   const verdict = await recheckFigma(stub("F1", { "1:2": card }, { version: "124" }), pin);
   assert.equal(verdict.refusal, undefined);

@@ -115,8 +115,8 @@ export async function figmaPin(figma, nodes = [], whole = !nodes.length) {
   if (missing.length) throw new Error(`node ${missing.join(", ")} not found in Figma ${figma.file}`);
   const modified = await lastModified(figma);
   const read = fileRead(figma);
-  const { shapeHash } = await import("./figma-read.mjs");
-  const shapes = Object.fromEntries(nodes.filter((id) => read.nodes.get(id)?.document).map((id) => [id, shapeHash(read.nodes.get(id).document)]));
+  const { subtreeHash } = await import("./figma-read.mjs");
+  const shapes = Object.fromEntries(nodes.filter((id) => read.nodes.get(id)?.document).map((id) => [id, subtreeHash(read.nodes.get(id).document)]));
   return { kind: "figma", file: figma.file, lastModified: modified, ...(read.version ? { version: read.version } : {}), whole, nodes: hashes, ...(Object.keys(shapes).length ? { shapes } : {}) };
 }
 
