@@ -187,6 +187,14 @@ test("the reviewer agent runs on the model measured at parity and without the us
   assert.match(front, /^omitClaudeMd: true$/m);
 });
 
+test("the reviewer agent's description tells the spawning session to hold a push until its report, also where the host starts it in the background", () => {
+  const front = readFileSync(join(REPO, "plugin/agents/reviewer.md"), "utf8").split("---")[1];
+  const description = /^description: (.+)$/m.exec(front)?.[1] ?? "";
+  assert.match(description, /report before any push/);
+  assert.match(description, /in the background, end the turn and continue from its completion notice/);
+  assert.doesNotMatch(description, / #|: /);
+});
+
 test("every kit sentence that spawns the reviewer names the foreground", () => {
   const root = join(REPO, "plugin");
   const files = readdirSync(root, { recursive: true }).filter((name) => name.endsWith(".md"));
