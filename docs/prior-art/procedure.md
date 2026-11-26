@@ -38,13 +38,21 @@ The method follows the multivocal literature review guidelines for software engi
    - X, Reddit, YouTube, Hacker News and dev.to through last30days or agent-reach;
    - npm.
 3. **Rank and screen.** Outlet tier 1 is official docs, papers, books and white papers; tier 2 talks, videos, Q&A answers and wiki articles; tier 3 blog posts, threads and tweets. Code at a pinned SHA stands as its own evidence. Ask of each source who wrote it (authority), what backs its claims (accuracy), what it leaves out (coverage), what it sells (objectivity) and how old it is (date). Keep it when authority and accuracy hold, or when several tier-3 sources agree; record why each dropped source was dropped.
-4. **Dissect within the budget.** Shallow clone at a tag or commit into `/tmp`; read at most 8 files (3 per skill in a multi-skill repo); at most 10 closed issues or merged PRs, sorted by reactions or comments; the changelog. Delete the clone after. Study rejected projects too, and record the rejection with its reason.
+4. **Dissect within the budget.** Shallow clone at a tag or commit into `/tmp`; read at most 8 files (3 per skill in a multi-skill repo); at most 10 closed issues or merged PRs, sorted by reactions or comments; the changelog. Delete the clone after. Study rejected projects too, and record the rejection with its reason. A source tied to an open agenda row has no file cap: list its mechanisms one by one, look each up in the kit (same, partial, opposite, absent) and say what was left unread.
 5. **Write lessons.** For each pattern worth learning: the pinned link with a short verbatim excerpt, what broke for its users and how it was fixed, the kit file it would touch (`plugin/skills/dev/SKILL.md:<n>`), gap or overlap, cost to adopt.
 6. **Compare and propose.** Name the kit file and line each lesson changes; propose the strongest form (gate or test, then skill line, then rule). A change that claims to alter agent behaviour carries an eval that is red before and green after (ADR 0009, ADR 0032).
 7. **Stop on purpose** with one rule, recorded: the top N hits per query, two rounds in a row with no new finding, or the whole source pool read.
 8. **Record.** A GitHub source becomes a card in this folder, anything else a note in `private/notes/`, each with its tier; the ADR's `## Prior art` section cites them; the agenda row gets its status, tier, answer and next trigger.
 
 Every evidence line holds only the link and its quoted excerpt; notes go on the next sub-bullet. `prior-art-verify.mjs` reports any other line holding a GitHub blob, issue or PR link as `unparsed`. Find the ADRs that cite a card with `git grep -n 'card: <slug>'`.
+
+## Weekly run
+
+A schedule starts one research run a week with nobody watching (ADR 0049). It works one agenda row, writes notes, that row and a one-page summary, and changes nothing else. Its steps are in `docs/prior-art/weekly-run.md`.
+
+## Trial lane
+
+At most two outside ideas a month may enter the kit on trial without a measured local need (ADR 0049). The idea must be in real use elsewhere (`community-validated` or stronger). Each trial is its own approved plan and its own ADR, whose status reads `trial until <date>` and which fixes the removal criterion before the change. A pending stub carries the date; on it the trial is kept with its evidence or removed. The weekly run names candidates and starts none.
 
 ## Monthly breadth run
 
