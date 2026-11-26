@@ -61,10 +61,16 @@ test("redact masks a URL password and the common vendor key shapes", () => {
     pem: ["-----BEGIN OPENSSH PRIVATE KEY-----\n" + "b3BlbnNzaC1rZXk".repeat(4) + "\n-----END OPENSSH PRIVATE KEY-----", "b3BlbnNzaC1rZXk"],
     npm: ["npm_" + "A1b2C3d4".repeat(5), "A1b2C3d4"],
     gitlab: ["glpat-" + "q".repeat(20), "q".repeat(20)],
+    "0x key": ["cast send --private-key 0x" + "ab12".repeat(16) + " to", "ab12".repeat(16)],
+    "hex after an underscore": ["id key_" + "cd34".repeat(8) + " used", "cd34".repeat(8)],
+    "bare hex": ["digest " + "ef56".repeat(8), "ef56".repeat(8)],
   };
   for (const [name, [text, secret]] of Object.entries(shapes)) assert.ok(!redact(text).includes(secret), name);
   assert.equal(redact("git push https://github.com/o/r.git main"), "git push https://github.com/o/r.git main");
   assert.equal(redact("ask the task-list owner; risk-sk-items stay"), "ask the task-list owner; risk-sk-items stay");
+  const address = "0x" + "ab12".repeat(10);
+  assert.equal(redact(`send to ${address} now`), `send to ${address} now`);
+  assert.equal(redact("run 123e4567-e89b-12d3-a456-426614174000 ok"), "run 123e4567-e89b-12d3-a456-426614174000 ok");
 });
 
 test("a failed request carries its HTTP status, whether it was a quota 403, and Retry-After", async () => {

@@ -10,7 +10,7 @@ function parse(text) {
 }
 
 const SECRET_ASSIGNMENT = /((?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|token|secret|password|authorization)["']?\s*[:=]\s*["']?)((?:(?:Basic|Bearer)\s+)?[^\s"'&,;{}]{4,})/gi;
-export const SECRET_SHAPE = /\b(?:eyJ[\w-]{10,}\.[\w.-]*|[A-Fa-f0-9]{32,}|(?:Basic|Bearer) [\w.~+/=-]{16,}|gh[pousr]_\w{20,}|figd_[\w-]{20,}|ya29\.[\w.-]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abposr]-[\w-]{10,}|npm_[A-Za-z0-9]{30,}|glpat-[\w-]{20,})/g;
+export const SECRET_SHAPE = /\b(?:eyJ[\w-]{10,}\.[\w.-]*|[A-Fa-f0-9]{32,}|(?:Basic|Bearer) [\w.~+/=-]{16,}|gh[pousr]_\w{20,}|figd_[\w-]{20,}|ya29\.[\w.-]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}|sk-[\w-]{20,}|xox[abposr]-[\w-]{10,}|npm_[A-Za-z0-9]{30,}|glpat-[\w-]{20,})|(?<![A-Za-z0-9])[A-Fa-f0-9]{32,}|\b0x[A-Fa-f0-9]{64,}/g;
 const URL_PASSWORD = /(\b[a-z][\w+.-]*:\/\/[^\s/:@]+:)[^\s/@]+@/gi;
 const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g;
 
