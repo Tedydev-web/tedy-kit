@@ -31,7 +31,8 @@ test("canonical JSON sorts keys at every depth, so key order never moves a pin",
 test("a Figma pin hashes the live JSON of each node, with no version parameter, and the file's lastModified", async () => {
   const stub = figmaStub({ nodes: { "1:2": node("Pay"), "3:4": node("Cancel") } });
   const pin = await figmaPin(stub.figma, ["1:2", "3:4"], false);
-  assert.deepEqual(Object.keys(pin), ["kind", "file", "lastModified", "whole", "nodes"]);
+  assert.deepEqual(Object.keys(pin), ["kind", "file", "lastModified", "whole", "nodes", "shapes"]);
+  assert.deepEqual(Object.keys(pin.shapes), ["1:2", "3:4"]);
   assert.equal(pin.lastModified, "2026-10-01T00:00:00Z");
   assert.deepEqual(Object.keys(pin.nodes), ["1:2", "3:4"]);
   assert.match(pin.nodes["1:2"], /^[0-9a-f]{64}$/);
@@ -39,7 +40,7 @@ test("a Figma pin hashes the live JSON of each node, with no version parameter, 
   assert.ok(stub.calls.includes("/files/F1/nodes?ids=1%3A2%2C3%3A4"), stub.calls.join("\n"));
   assert.ok(stub.calls.every((call) => !call.includes("version=")), stub.calls.join("\n"));
   await assert.rejects(figmaPin(figmaStub({}).figma, ["9:9"], false), /node 9:9 not found in Figma F1/);
-  assert.deepEqual(await figmaPin(figmaStub({}).figma, [], true), { kind: "figma", file: "F1", lastModified: "2026-10-01T00:00:00Z", whole: true, nodes: {} });
+  assert.deepEqual(await figmaPin(figmaStub({}).figma, [], true), { kind: "figma", file: "F1", lastModified: "2026-10-01T00:00:00Z", version: "ignored", whole: true, nodes: {} });
 });
 
 test("the Figma recheck refuses a changed or deleted node, notes a file change elsewhere, and refuses any change to a whole-file pin", async () => {

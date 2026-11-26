@@ -74,12 +74,13 @@ const fileRead = (figma) => {
   return figma.read;
 };
 
-async function readNodes(figma, ids) {
+export async function readNodes(figma, ids) {
   const read = fileRead(figma);
   const missing = [...new Set(ids)].filter((id) => !read.nodes.has(id));
   if (missing.length) {
     const data = await figma.request(`/files/${figma.file}/nodes?ids=${encodeURIComponent(missing.join(","))}`);
     if (typeof data?.lastModified === "string") read.lastModified ??= data.lastModified;
+    if (typeof data?.version === "string") read.version ??= data.version;
     for (const id of missing) read.nodes.set(id, data?.nodes?.[id] ?? null);
   }
   return read;
@@ -88,9 +89,11 @@ async function readNodes(figma, ids) {
 async function lastModified(figma) {
   const read = fileRead(figma);
   if (!read.lastModified) {
-    const modified = (await figma.request(`/files/${figma.file}?depth=1`))?.lastModified;
+    const data = await figma.request(`/files/${figma.file}?depth=1`);
+    const modified = data?.lastModified;
     if (typeof modified !== "string") throw new Error(`Figma ${figma.file} returned no lastModified`);
     read.lastModified = modified;
+    if (typeof data.version === "string") read.version ??= data.version;
   }
   return read.lastModified;
 }
@@ -110,7 +113,11 @@ export async function figmaPin(figma, nodes = [], whole = !nodes.length) {
   const hashes = await nodeHashes(figma, nodes);
   const missing = nodes.filter((id) => hashes[id] === null);
   if (missing.length) throw new Error(`node ${missing.join(", ")} not found in Figma ${figma.file}`);
-  return { kind: "figma", file: figma.file, lastModified: await lastModified(figma), whole, nodes: hashes };
+  const modified = await lastModified(figma);
+  const read = fileRead(figma);
+  const { shapeHash } = await import("./figma-read.mjs");
+  const shapes = Object.fromEntries(nodes.filter((id) => read.nodes.get(id)?.document).map((id) => [id, shapeHash(read.nodes.get(id).document)]));
+  return { kind: "figma", file: figma.file, lastModified: modified, ...(read.version ? { version: read.version } : {}), whole, nodes: hashes, ...(Object.keys(shapes).length ? { shapes } : {}) };
 }
 
 export async function recheckFigma(figma, pin) {

@@ -103,16 +103,26 @@ export function subtreeHash(node) {
   return createHash("sha1").update(json).digest("hex");
 }
 
+export function shapeHash(node) {
+  const origin = node.absoluteBoundingBox ?? { x: 0, y: 0 };
+  const near = (value) => Math.round(value * 100) / 100;
+  const json = JSON.stringify({ ...node, name: undefined }, (key, value) => {
+    if (key === "absoluteRenderBounds") return undefined;
+    return key === "absoluteBoundingBox" && value ? { x: near(value.x - origin.x), y: near(value.y - origin.y), width: near(value.width), height: near(value.height) } : value;
+  });
+  return createHash("sha1").update(json).digest("hex");
+}
+
 export async function snapshotHashes(figma, ids) {
   const data = await figma.request(`/files/${figma.file}/nodes?ids=${encodeURIComponent(ids.join(","))}`);
   return Object.fromEntries(ids.map((id) => [id, data.nodes?.[id]?.document ? subtreeHash(data.nodes[id].document) : null]));
 }
 
-export function compactFrames(pages, maxDepth) {
+export function compactFrames(pages, maxDepth, hash = subtreeHash) {
   const frames = {};
   const walk = (node, page, level) => {
     if (level > maxDepth) return;
-    if (FRAME_TYPES.includes(node.type)) frames[node.id] = { name: node.name, page, type: node.type, hash: subtreeHash(node) };
+    if (FRAME_TYPES.includes(node.type)) frames[node.id] = { name: node.name, page, type: node.type, hash: hash(node) };
     for (const child of node.children ?? []) walk(child, page, level + 1);
   };
   for (const page of pages) for (const node of page.children) walk(node, page.name, 2);
@@ -175,6 +185,10 @@ async function main([command, target, ...rest]) {
     console.log(lines.join("\n"));
     return 0;
   }
+  if (command === "changes" && node) {
+    const { changes } = await import("./figma-changes.mjs");
+    return changes(figma, node, { accept: args.includes("--accept") });
+  }
   if (command === "image" && node) {
     const data = await figma.request(`/images/${figma.file}?ids=${encodeURIComponent(node)}&format=png&scale=1${pin}`);
     const url = data.images?.[node];
@@ -208,7 +222,7 @@ async function main([command, target, ...rest]) {
     console.log(`${flags.out}: ${Object.keys(snapshot.frames).length} frames at version ${version}`);
     return 0;
   }
-  console.error("usage: figma-read.mjs text <node-id> | style <node-id> | props <node-id> | image <node-id> | versions [--since <ISO>] | snapshot [--depth 3] --out <file.json> | diff <a.json> <b.json>   (text, style, props, image and snapshot take [--version <id>]; all but diff take [--file <key>])");
+  console.error("usage: figma-read.mjs text <node-id> | style <node-id> | props <node-id> | image <node-id> | changes <node-id> [--accept] | versions [--since <ISO>] | snapshot [--depth 3] --out <file.json> | diff <a.json> <b.json>   (text, style, props, image and snapshot take [--version <id>]; all but diff take [--file <key>])");
   return 2;
 }
 

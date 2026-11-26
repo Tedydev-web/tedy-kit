@@ -28,7 +28,7 @@ A statement taken from prose (README, AGENTS.md, a PR description, a memory note
 2. **Items.** Turn the scope (an epic, a use case, a rule in words, or a PR) into items: one behaviour each, with its PRD locator. Find the locators with `prd-section.mjs index` and `find`; with `prd.files`, the `path:line` of the rule. Without a PRD, items come from the work item's checklist and acceptance criteria, else from the user's words, each with that source. Write the item list into the report before reading code.
 3. **Read, per item and per source.**
    - PRD: the `find` output for the locator, quoted as printed; with `prd.files`, the line quoted with its `path:line`.
-   - Figma: the epic's node from the map; the frame and the exact copy on it.
+   - Figma: the epic's node from the map. First, once for the node in a run, `node <plugin>/scripts/figma-read.mjs changes <node>` (`source-access.md`): a frame it prints as changed, touched, gone, differing or added is read again before it is cited, and one that an item, a work item or a settled point rests on becomes a table row of its own, naming the drafts it is stale for and what changed. Then the frame and the exact copy on it.
    - Backend and contract: `git -C <repo> fetch -q origin`, then `git grep` and `git show origin/<branch>:<path>`; the writer that saves the field, not only its schema.
    - Frontend: the integration branch, or the current checkout when the user names one; say which.
    - Demo: when the map lists one.
