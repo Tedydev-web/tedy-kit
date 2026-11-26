@@ -451,7 +451,17 @@ export const shellWords = (segment) => tokenize(segment).join(" ");
 
 const MAX_SUBSTITUTION_DEPTH = 20;
 
+let lastSubstitutions = null;
+
 export function substitutions(command, quoted = false, deep = true) {
+  const last = lastSubstitutions;
+  if (last !== null && last.command === command && last.quoted === quoted && last.deep === deep) return last.bodies;
+  const bodies = findSubstitutions(command, quoted, deep);
+  lastSubstitutions = { command, quoted, deep, bodies: bodies === null ? null : Object.freeze(bodies) };
+  return lastSubstitutions.bodies;
+}
+
+function findSubstitutions(command, quoted, deep) {
   const bodies = [];
   const pending = [{ text: command, depth: 0, quoted }];
   while (pending.length) {

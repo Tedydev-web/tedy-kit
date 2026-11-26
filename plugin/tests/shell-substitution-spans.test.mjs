@@ -160,6 +160,26 @@ test("substitutions returns every command body, however it is quoted or nested",
   assert.equal(substitutions("$(".repeat(30)), null);
 });
 
+test("substitutions keeps the answer of its last call and nothing else", () => {
+  const nested = "echo $(a $(b))";
+  const first = substitutions(nested);
+  assert.deepEqual(first, ["a $(b)", "b"]);
+  assert.equal(substitutions(nested), first);
+  assert.equal(substitutions(["echo $(a ", "$(b))"].join("")), first);
+  assert.throws(() => first.push(PUSH), TypeError);
+  assert.deepEqual(substitutions(nested, false, false), ["a $(b)"]);
+  assert.deepEqual(substitutions(nested), ["a $(b)", "b"]);
+  assert.deepEqual(substitutions("diff <(b)"), ["b"]);
+  assert.deepEqual(substitutions("diff <(b)", true), []);
+  assert.deepEqual(substitutions("diff <(b)"), ["b"]);
+  const tooDeep = "$(".repeat(30);
+  assert.equal(substitutions(tooDeep), null);
+  assert.equal(substitutions(tooDeep), null);
+  assert.deepEqual(substitutions(`X=$(${PUSH})`), [PUSH]);
+  assert.deepEqual(substitutions(nested), ["a $(b)", "b"]);
+  assert.deepEqual(substitutions(`X=$(${PUSH})`), [PUSH]);
+});
+
 test("a command word behind a substitution, an expansion or a comment is still judged as a push", () => {
   const repo = featureRepo();
   for (const before of BEFORE_PUSH) {

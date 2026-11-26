@@ -6,7 +6,7 @@ import { checkEdit } from "../gates/no-comments-gate.mjs";
 import { publishes } from "../gates/publish-quote-gate.mjs";
 import { reviewRunVerdict } from "../gates/review-run-gate.mjs";
 import { lintChatComment, lintComment, parseDraft } from "../lib/draft-lint.mjs";
-import { tokenize, walkCommands } from "../lib/shell-segments.mjs";
+import { substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import * as github from "../trackers/github/adapter.mjs";
 
 const CEILING_MS = 1_000;
@@ -75,6 +75,7 @@ function fastest(run, text, runs = RUNS) {
   let best = Infinity;
   let thrown = null;
   for (let attempt = 0; attempt < runs; attempt += 1) {
+    substitutions("");
     const start = process.cpuUsage();
     try {
       run(text);
