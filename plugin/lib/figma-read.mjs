@@ -17,7 +17,33 @@ export function textLines(node, depth = 0, lines = []) {
   return lines;
 }
 
-export const morePages = (data, since) => Boolean(since && data.versions.at(-1) && data.pagination?.next_page && notBefore(data.versions.at(-1).created_at, since));
+const hex = ({ r, g, b }) => `#${[r, g, b].map((part) => Math.round(part * 255).toString(16).padStart(2, "0")).join("")}`;
+
+function colorText(color, opacity = 1) {
+  const alpha = (color.a ?? 1) * opacity;
+  return alpha < 1 ? `${hex(color)} ${Math.round(alpha * 100)}%` : hex(color);
+}
+
+function paintText(paint) {
+  if (paint.type === "SOLID") return colorText(paint.color, paint.opacity);
+  if (paint.gradientStops) return `${paint.type.toLowerCase()} ${paint.gradientStops.map((stop) => colorText(stop.color, paint.opacity)).join(", ")}`;
+  return paint.type.toLowerCase();
+}
+
+const paintsText = (paints) => (paints ?? []).filter((paint) => paint.visible !== false).map(paintText).join(" + ");
+
+export function styleLines(node, depth = 0, lines = []) {
+  const fill = paintsText(node.fills);
+  const stroke = paintsText(node.strokes);
+  if (fill || stroke) {
+    const label = node.type === "TEXT" ? `"${node.characters.replace(/\s+/g, " ").trim()}"` : `${node.type.toLowerCase()} ${node.name} (${node.id})`;
+    lines.push(`${"  ".repeat(depth)}${label}${fill ? ` fill ${fill}` : ""}${stroke ? ` stroke ${stroke} ${node.strokeWeight}px` : ""}`);
+  }
+  for (const child of node.children ?? []) styleLines(child, depth + 1, lines);
+  return lines;
+}
+
+export const morePages =(data, since) => Boolean(since && data.versions.at(-1) && data.pagination?.next_page && notBefore(data.versions.at(-1).created_at, since));
 
 export const versionsSince = (versions, since) => (since ? versions.filter((version) => notBefore(version.created_at, since)) : versions);
 
@@ -91,11 +117,11 @@ async function main([command, target, ...rest]) {
   }
   const figma = client(flags);
   const node = (target ?? "").replace("-", ":");
-  if (command === "text" && node) {
+  if ((command === "text" || command === "style") && node) {
     const data = await figma.request(`/files/${figma.file}/nodes?ids=${encodeURIComponent(node)}`);
     const document = data.nodes?.[node]?.document;
     if (!document) throw new Error(`node ${node} not found in ${figma.file}`);
-    console.log(textLines(document).join("\n"));
+    console.log((command === "text" ? textLines : styleLines)(document).join("\n"));
     return 0;
   }
   if (command === "image" && node) {
@@ -131,7 +157,7 @@ async function main([command, target, ...rest]) {
     console.log(`${flags.out}: ${Object.keys(snapshot.frames).length} frames at version ${version}`);
     return 0;
   }
-  console.error("usage: figma-read.mjs text <node-id> | image <node-id> | versions [--since <ISO>] | snapshot [--version <id>] [--depth 3] --out <file.json> | diff <a.json> <b.json>   (all but diff take [--file <key>])");
+  console.error("usage: figma-read.mjs text <node-id> | style <node-id> | image <node-id> | versions [--since <ISO>] | snapshot [--version <id>] [--depth 3] --out <file.json> | diff <a.json> <b.json>   (all but diff take [--file <key>])");
   return 2;
 }
 

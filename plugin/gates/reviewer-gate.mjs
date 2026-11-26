@@ -6,7 +6,7 @@ import { scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
-const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "diff", "versions"], "review-calibration.mjs": ["match", "stale"] };
+const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "style", "diff", "versions"], "review-calibration.mjs": ["match", "stale"] };
 const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed"]);
 const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };

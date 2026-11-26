@@ -1,9 +1,39 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compactFrames, diffSnapshots, morePages, subtreeHash, versionsSince } from "../lib/figma-read.mjs";
+import { compactFrames, diffSnapshots, morePages, styleLines, subtreeHash, versionsSince } from "../lib/figma-read.mjs";
 
 const box = (x, y) => ({ x, y, width: 375, height: 812 });
+
+test("styleLines prints the visible fills and strokes of each layer and skips layers that have none", () => {
+  const solid = (r, g, b, extra = {}) => ({ type: "SOLID", color: { r, g, b, a: 1 }, ...extra });
+  const button = {
+    id: "1:2",
+    name: "Button",
+    type: "FRAME",
+    fills: [solid(1, 1, 1)],
+    strokes: [solid(0, 0, 0, { opacity: 0.5 })],
+    strokeWeight: 1.5,
+    children: [
+      { id: "1:3", name: "Label", type: "TEXT", characters: "Sign  in", fills: [solid(0.2, 0.4, 0.6)], strokes: [], strokeWeight: 1 },
+      { id: "1:4", name: "Spacer", type: "GROUP", fills: [solid(1, 0, 0, { visible: false })], strokes: [], strokeWeight: 1, children: [] },
+      {
+        id: "1:5",
+        name: "Glow",
+        type: "RECTANGLE",
+        fills: [
+          { type: "GRADIENT_LINEAR", gradientStops: [{ color: { r: 1, g: 0, b: 0, a: 1 }, position: 0 }, { color: { r: 0, g: 0, b: 1, a: 0 }, position: 1 }] },
+          { type: "IMAGE", imageRef: "x" },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(styleLines(button), [
+    "frame Button (1:2) fill #ffffff stroke #000000 50% 1.5px",
+    '  "Sign in" fill #336699',
+    "  rectangle Glow (1:5) fill gradient_linear #ff0000, #0000ff 0% + image",
+  ]);
+});
 
 test("versionsSince keeps versions created at or after the mark, and all of them without one", () => {
   const versions = [{ id: "3", created_at: "2026-10-14T08:00:00Z" }, { id: "2", created_at: "2026-10-13T00:00:00Z" }, { id: "1", created_at: "2026-10-12T23:59:59Z" }];
