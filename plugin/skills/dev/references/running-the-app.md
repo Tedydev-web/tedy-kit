@@ -21,6 +21,8 @@ Skip this section when the change has no runtime surface (docs, types only, conf
 3. Record the evidence: what ran (the commands), what was seen (the response, the rendered state, the console or log lines that matter) and a screenshot path when there is one, which you open and look at before citing it. Screenshots and recordings become one file a teammate can open (Evidence report, below). It goes into the dev report, and a flow not run goes into the PR body's notes (`opening-the-pr.md`).
 4. A run that cannot reach the flow (missing env, a service that will not start, a login the recipe cannot do) is not a pass. Record what stopped it, as `none: <reason>`, in the report and in the app-run record, and tell the user in the reply.
 
+A recipe may name an entry of the user's personal pass store (`verify/<entry>`) for a value it reuses between sessions. Read it only through `node <plugin>/scripts/verify-secret.mjs run --file <NAME_FILE>=verify/<entry> -- <the recipe's helper>`, which hands the helper a file and masks the value in its output. Exit 3 means the store is missing or locked, or lacks the entry: ask the user for the value the way the recipe says, and do not retry. Never run `pass` yourself, and never write to that store.
+
 These are not evidence of the flow: a render in isolation, a mocked API, or a run against a shared environment that does not hold the branch's code.
 
 ## Evidence report
