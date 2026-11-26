@@ -141,6 +141,22 @@ test("a re-ask is a prompt about a row that the previous run already recorded as
   assert.deepEqual(last.answered, ["Q07", "Q08"]);
 });
 
+test("a row reopened because of the re-ask still counts it, and leaves the next snapshot", async () => {
+  const projects = tempDir("tedy-repeat-projects-");
+  const repo = tempDir("tedy-repeat-repo-");
+  mkdirSync(join(repo, "docs/prior-art/private"), { recursive: true });
+  const head = "| id | question | asked | surface | status | tier | answer | next | keywords |\n|---|---|---|---|---|---|---|---|---|\n";
+  writeFileSync(join(repo, "docs/prior-art/private/agenda.md"), `${head}| Q07 | q | 261020 | s | open | - | notes/x.md | 261224 | cache, ttl |\n`);
+  mkdirSync(join(projects, "-x"), { recursive: true });
+  writeFileSync(join(projects, "-x", "s.jsonl"), typed("nghiên cứu cache ttl", "2026-11-17T01:00:00.000Z"));
+  const log = join(tempDir("tedy-repeat-state-"), "research-repeat.jsonl");
+  writeFileSync(log, `${JSON.stringify({ week: "2026-11-11", v: 2, research: 0, misses: 0, reasks: 0, sessions: 0, answered: ["Q07"] })}\n`);
+  assert.equal(await check(["--repo", repo], { projectsRoot: projects, logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") }), 0);
+  const last = JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1));
+  assert.equal(last.reasks, 1);
+  assert.deepEqual(last.answered, []);
+});
+
 test("run leaves out sessions whose cwd a client map covers, and writes no stub inside the release grace", async () => {
   const projects = tempDir("tedy-repeat-projects-");
   const repo = tempDir("tedy-repeat-repo-");

@@ -106,9 +106,9 @@ export function killCrossed(log, release = null) {
   return weeks.length >= 2 && weeks.slice(-2).every((week) => week.misses >= 3);
 }
 
-const answeredRows = (text) => text.split("\n").filter((line) => line.trim().startsWith("|")).slice(2)
+const agendaRows = (text) => text.split("\n").filter((line) => line.trim().startsWith("|")).slice(2)
   .map((line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim()))
-  .filter((cells) => cells[4] === "answered").map((cells) => ({ id: cells[0], keywords: (cells[8] ?? "").split(",").map((term) => term.trim()).filter(Boolean) }));
+  .map((cells) => ({ id: cells[0], answered: cells[4] === "answered", keywords: (cells[8] ?? "").split(",").map((term) => term.trim()).filter(Boolean) }));
 
 export async function check(argv = process.argv.slice(2), deps = {}) {
   const at = argv.indexOf("--repo");
@@ -138,9 +138,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     }
   }
   const previous = existsSync(d.logFile) ? readFileSync(d.logFile, "utf8").trim().split("\n").filter(Boolean).map((entry) => JSON.parse(entry)) : [];
-  const rows = existsSync(agenda) ? answeredRows(readFileSync(agenda, "utf8")) : [];
+  const rows = existsSync(agenda) ? agendaRows(readFileSync(agenda, "utf8")) : [];
   const before = previous.at(-1)?.answered;
-  const facts = { week: new Date(now).toISOString().slice(0, 10), v: 2, ...weekFacts(mergeCopies(scans), before ? rows.filter((row) => before.includes(row.id)) : rows), answered: rows.map((row) => row.id) };
+  const facts = { week: new Date(now).toISOString().slice(0, 10), v: 2, ...weekFacts(mergeCopies(scans), rows.filter((row) => before ? before.includes(row.id) : row.answered)), answered: rows.filter((row) => row.answered).map((row) => row.id) };
   mkdirSync(dirname(d.logFile), { recursive: true });
   if (previous.length >= LOG_LINES) renameSync(d.logFile, `${d.logFile}.1`);
   appendFileSync(d.logFile, `${JSON.stringify(facts)}\n`);
