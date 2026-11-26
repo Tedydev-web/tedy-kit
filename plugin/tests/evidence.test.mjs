@@ -1,0 +1,130 @@
+import "./test-isolation.mjs";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { problems, render } from "../lib/evidence.mjs";
+import { tempDir } from "./temp-dir-for-tests.mjs";
+
+const SCRIPT = fileURLToPath(new URL("../scripts/evidence.mjs", import.meta.url));
+
+function png(width, height) {
+  const bytes = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes);
+  bytes.writeUInt32BE(13, 8);
+  bytes.write("IHDR", 12, "latin1");
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  return bytes;
+}
+
+function folder() {
+  const dir = tempDir("tedy-evidence-");
+  mkdirSync(join(dir, "shots"));
+  writeFileSync(join(dir, "shots", "phone.png"), png(390, 844));
+  writeFileSync(join(dir, "shots", "desktop.png"), png(1280, 800));
+  writeFileSync(join(dir, "shots", "flow.webm"), Buffer.from("not a real video"));
+  return dir;
+}
+
+const seen = (extra = {}) => ({ title: "Save keeps the form open", where: "src/form.tsx:12", steps: ["Open the form", "Press `Save`"], expected: "A toast says saved", status: "seen", seen: "The toast appeared", media: [{ file: "shots/phone.png", caption: "after save" }], ...extra });
+const notRun = (extra = {}) => ({ title: "Limit resets at midnight", expected: "The counter is 0 after midnight", status: "not-run", derived: "The reset job reads the server clock", reason: "The dev server has no way to move the clock", ...extra });
+const manifest = (items = [seen(), notRun()], extra = {}) => ({ title: "Evidence for change 12", facts: [{ name: "Commit", value: "abc1234", url: "https://example.com/c/abc1234" }], setup: ["Start the app on port 3000"], items, ...extra });
+
+const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
+
+test("build writes one self-contained HTML file beside the manifest", () => {
+  const dir = folder();
+  const file = join(dir, "evidence.json");
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/phone.png" }, { file: "shots/desktop.png" }, { file: "shots/flow.webm" }] }), notRun()])));
+  const built = run(["build", file, "--lang", "en"]);
+  assert.equal(built.status, 0, built.stderr);
+  assert.match(built.stdout, /2 item\(s\), 1 seen, 1 not run/);
+  const html = readFileSync(join(dir, "evidence.html"), "utf8");
+  assert.match(html, /<figure class="narrow">.*390×844 px · 1 KB · click to enlarge/);
+  assert.match(html, /<figure class="wide">.*1280×800 px/);
+  assert.match(html, /<video controls preload="metadata" src="data:video\/webm;base64,/);
+  assert.equal(html.match(/src="data:image\/png;base64,/g).length, 2);
+  assert.doesNotMatch(html, /src="(?!data:)/);
+  assert.doesNotMatch(html, /<script|<link/);
+  assert.match(html, /Press <code>Save<\/code>/);
+  assert.match(html, /1 run · 1 not run/);
+});
+
+test("an item that was not run is shown as derived from code, never as seen", () => {
+  const dir = folder();
+  const html = render(manifest([notRun({ media: [{ file: "shots/desktop.png" }] })]), dir, "en");
+  assert.match(html, /<th>Derived from code<\/th><td>The reset job reads the server clock/);
+  assert.match(html, /<th>Why it was not run<\/th>/);
+  assert.match(html, /Context only, not evidence/);
+  assert.doesNotMatch(html, /<th>Seen<\/th>/);
+  assert.doesNotMatch(html, /A\. Run in the app/);
+});
+
+test("labels follow the language and text cannot inject markup", () => {
+  const dir = folder();
+  const html = render(manifest([seen({ title: "<script>alert(1)</script>", media: [{ file: "shots/phone.png", caption: '"><img src=x>' }] })]), dir, "vi");
+  assert.match(html, /<html lang="vi">/);
+  assert.match(html, /<th>Đã thấy<\/th>/);
+  assert.match(html, /Đã chạy trên app/);
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.doesNotMatch(html, /<img src=x>/);
+});
+
+test("the manifest is refused when the evidence does not back its claim", () => {
+  const dir = folder();
+  const refused = (items, pattern, extra) => assert.match(problems(manifest(items, extra), dir).join("\n"), pattern);
+  assert.deepEqual(problems(manifest(), dir), []);
+  refused([seen({ media: [] })], /items\[0\]\.media: an item marked "seen" needs at least one screenshot or video/);
+  refused([seen({ seen: undefined })], /items\[0\]\.seen: text is missing/);
+  refused([notRun({ reason: " " })], /items\[0\]\.reason: text is missing/);
+  refused([notRun({ seen: "It worked" })], /items\[0\]\.seen: an item that was not run has nothing seen/);
+  refused([seen({ reason: "x" })], /items\[0\]\.reason: belongs to a "not-run" item/);
+  refused([seen({ status: "passed" })], /items\[0\]\.status: must be "seen" or "not-run"/);
+  refused([seen({ media: [{ file: "shots/missing.png" }] })], /shots\/missing\.png does not exist/);
+  refused([seen({ media: [{ file: "../outside.png" }] })], /must be a relative path inside the manifest's folder/);
+  refused([seen({ media: [{ file: join(dir, "shots", "phone.png") }] })], /must be a relative path inside the manifest's folder/);
+  refused([seen({ media: [{ file: "shots" }] })], /must end in \.png/);
+  refused([seen({ verdict: "pass" })], /items\[0\]: unknown key "verdict"/);
+  refused([seen({ link: "http://example.com/a" })], /items\[0\]\.link: must be an https URL/);
+  refused([seen({ link: "https://user:word@example.com/a" })], /items\[0\]\.link: must be an https URL without a user or password/);
+  refused([seen({ steps: "Open the form" })], /items\[0\]\.steps: must be a list/);
+  refused(["a string"], /items\[0\]: must be an object/);
+  refused([], /items: at least one item is needed/);
+  refused([seen()], /manifest: unknown key "note"/, { note: "x" });
+  assert.match(problems(manifest([seen()]), dir, 10).join("\n"), /media: 0\.0 MB in total, above the 0 MB limit/);
+  assert.deepEqual(problems([], dir), ["the manifest is not a JSON object"]);
+});
+
+test("text shaped like a secret is refused, a wallet address is not", () => {
+  const dir = folder();
+  const token = ["gh", "p_", "a1B2".repeat(9)].join("");
+  const hex = "0123456789abcdef".repeat(2);
+  const jwt = ["eyJ", "hbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxIn0", ".", "c2ln"].join("");
+  for (const value of [token, hex, jwt, `Bearer ${"x".repeat(20)}`, `0x${hex}${hex}`, `key_${hex}`, `0:${hex}${hex}`]) {
+    assert.match(problems(manifest([seen({ seen: `The header was ${value}` })]), dir).join("\n"), /items\[0\]\.seen: holds text shaped like a secret/, value.slice(0, 6));
+  }
+  assert.match(problems(manifest([seen({ media: [{ file: "shots/phone.png", caption: token }] })]), dir).join("\n"), /media\[0\]\.caption: holds text shaped like a secret/);
+  assert.match(problems(manifest([seen()], { facts: [{ name: "Key", value: hex }] }), dir).join("\n"), /facts\[0\]\.value: holds text shaped like a secret/);
+  assert.deepEqual(problems(manifest([seen({ seen: `Sent to 0x${"ab12".repeat(10)} at commit abc1234` })]), dir), []);
+});
+
+test("check validates without writing, and a refusal exits non-zero with every problem listed", () => {
+  const dir = folder();
+  const good = join(dir, "good.json");
+  writeFileSync(good, JSON.stringify(manifest()));
+  const checked = run(["check", good]);
+  assert.equal(checked.status, 0, checked.stderr);
+  assert.match(checked.stdout, /evidence: ok, 2 item\(s\), 1 seen, 1 not run/);
+  assert.equal(existsSync(join(dir, "good.html")), false);
+  const bad = join(dir, "bad.json");
+  writeFileSync(bad, JSON.stringify(manifest([seen({ media: [] }), notRun({ reason: undefined })])));
+  const refused = run(["build", bad, "--lang", "en"]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /refused, 2 problem\(s\)/);
+  assert.equal(existsSync(join(dir, "bad.html")), false);
+  assert.equal(run(["build"]).status, 2);
+  assert.equal(run(["build", join(dir, "absent.json")]).status, 1);
+});

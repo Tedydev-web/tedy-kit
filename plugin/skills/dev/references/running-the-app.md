@@ -18,10 +18,34 @@ Skip this section when the change has no runtime surface (docs, types only, conf
 
 1. Read the recipe and follow it to start what it starts (dev server, local service, simulator, browser driver), on the worktree's commit, never on the main checkout's branch. Use the ports and commands the recipe names; stop a process the recipe left running before starting another, and stop what you started when the run ends.
 2. Drive the flow the change affects, and the state it adds or fixes, the way a user or caller would. A backend change calls the changed route; a frontend change opens the changed screen.
-3. Record the evidence: what ran (the commands), what was seen (the response, the rendered state, the console or log lines that matter) and a screenshot path when there is one, which you open and look at before citing it. It goes into the dev report, and a flow not run goes into the PR body's notes (`opening-the-pr.md`).
+3. Record the evidence: what ran (the commands), what was seen (the response, the rendered state, the console or log lines that matter) and a screenshot path when there is one, which you open and look at before citing it. Screenshots and recordings become one file a teammate can open (Evidence report, below). It goes into the dev report, and a flow not run goes into the PR body's notes (`opening-the-pr.md`).
 4. A run that cannot reach the flow (missing env, a service that will not start, a login the recipe cannot do) is not a pass. Record what stopped it, as `none: <reason>`, and tell the user in the reply.
 
 These are not evidence of the flow: a render in isolation, a mocked API, or a run against a shared environment that does not hold the branch's code.
+
+## Evidence report
+
+A run that produced a screenshot or a recording ends as one HTML file that opens without the repository. `<plugin>/scripts/evidence.mjs` builds it from a list you write, reads each file's size and save time itself, and refuses a claim the files do not back.
+
+1. Make a folder beside the role's report, named after it: `plans/reports/<report name>-evidence/`. Save every screenshot and recording straight into it, never into `/tmp`, because the save time shown under each one is read from the file.
+2. Capture at the width the user sees: a phone-width viewport for a mobile or in-chat app. Record a flow of several steps as one video (`.webm` or `.mp4`) when the recipe's browser driver can record. Start recording after sign-in: no video, and no screenshot, of a sign-in, PIN, one-time code or recovery screen.
+3. Write `evidence.json` in the folder, one item per flow or finding:
+
+   ```json
+   {
+     "title": "<what was checked, on which commit>",
+     "facts": [{ "name": "Commit", "value": "<short id>", "url": "https://…" }],
+     "setup": ["<how the app was started and signed in, no secret>"],
+     "items": [
+       { "title": "…", "where": "<path:line>", "link": "https://…", "steps": ["…"], "expected": "…", "status": "seen", "seen": "<what the media shows>", "media": [{ "file": "after-save.png", "caption": "…" }] },
+       { "title": "…", "expected": "…", "status": "not-run", "derived": "<what reading the code suggests>", "reason": "<what stopped the run>" }
+     ]
+   }
+   ```
+
+   `seen` is only for what the listed media shows. A flow the run did not reach is `not-run` with its reason; the page marks it as derived from code, and media on it as context. Text is plain, with backticks around code.
+4. Build: `node <plugin>/scripts/evidence.mjs build <folder>/evidence.json --lang <the map's language.pr_review>` writes `evidence.html` beside it (`check` validates only). It refuses a `seen` item without media, a `not-run` item without a reason, a missing file, text shaped like a secret (32 or more hex characters in a row count, so write a commit id or a transaction hash in its short form; a 40-character `0x` address is allowed) and media above 25 MB in total, where a shorter video is the fix. Correct the list and build again; never edit the HTML.
+5. Open the HTML and look at it, then give its path in the report and the reply. Sending it to anyone is the user's step.
 
 ## Without a recipe
 

@@ -62,6 +62,27 @@ export const LABELS = {
     "doc.copied": "Copied",
     "doc.locale": "en-GB",
     "batch.summary": "Publish {count} items under your name: {items}",
+    "report.ran": "Run in the app",
+    "report.notRun": "Not run · read from code",
+    "report.resultName": "Result",
+    "report.result": "{count} items · {ran} run · {notRun} not run",
+    "report.item": "Item",
+    "report.where": "Where",
+    "report.status": "Status",
+    "report.media": "Media",
+    "report.setup": "Setup",
+    "report.groupRan": "A. Run in the app ({count})",
+    "report.groupNotRun": "B. Not run ({count})",
+    "report.notRunNote": "Nobody ran the items below in the app. Their \"Derived from code\" row comes from reading the code, not from a screen.",
+    "report.link": "link",
+    "report.steps": "Steps",
+    "report.expected": "Expected",
+    "report.seen": "Seen",
+    "report.derived": "Derived from code",
+    "report.reason": "Why it was not run",
+    "report.captured": "saved {at}",
+    "report.context": "Context only, not evidence",
+    "report.zoom": "click to enlarge",
   },
   vi: {
     "next.header": "Bước tiếp",
@@ -122,6 +143,27 @@ export const LABELS = {
     "doc.copied": "Đã copy",
     "doc.locale": "vi-VN",
     "batch.summary": "Đăng {count} mục dưới tên anh: {items}",
+    "report.ran": "Đã chạy trên app",
+    "report.notRun": "Chưa chạy · đọc code",
+    "report.resultName": "Kết quả",
+    "report.result": "{count} mục · {ran} đã chạy · {notRun} chưa chạy",
+    "report.item": "Mục",
+    "report.where": "Vị trí",
+    "report.status": "Trạng thái",
+    "report.media": "Ảnh / video",
+    "report.setup": "Chuẩn bị",
+    "report.groupRan": "A. Đã chạy trên app ({count})",
+    "report.groupNotRun": "B. Chưa chạy ({count})",
+    "report.notRunNote": "Các mục dưới đây chưa ai chạy trên app. Dòng \"Suy ra từ code\" đến từ việc đọc code, không phải từ màn hình.",
+    "report.link": "liên kết",
+    "report.steps": "Các bước",
+    "report.expected": "Mong đợi",
+    "report.seen": "Đã thấy",
+    "report.derived": "Suy ra từ code",
+    "report.reason": "Vì sao chưa chạy",
+    "report.captured": "lưu lúc {at}",
+    "report.context": "Ảnh bối cảnh, không phải bằng chứng",
+    "report.zoom": "bấm để xem cỡ gốc",
   },
 };
 
@@ -134,7 +176,7 @@ export const chatLanguage = () => loadConfig().language.chat;
 function main([asked]) {
   const lang = asked ?? chatLanguage();
   const pack = labels(lang);
-  const rows = Object.entries(pack).filter(([key]) => !key.startsWith("doc."));
+  const rows = Object.entries(pack).filter(([key]) => !/^(?:doc|report)\./.test(key));
   process.stdout.write(`language: ${LABELS[lang] ? lang : `${lang} (no pack; English shown)`}\n\n| Key | Label |\n|---|---|\n${rows.map(([key, text]) => `| \`${key}\` | ${text} |`).join("\n")}\n`);
   return 0;
 }

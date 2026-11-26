@@ -1,0 +1,232 @@
+import { existsSync, openSync, readSync, closeSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { SECRET_SHAPE } from "./api-request.mjs";
+import { exitAfterOutput } from "./cli-exit.mjs";
+import { parseFlags } from "./cli-flags.mjs";
+import { chatLanguage, fill, labels } from "./labels.mjs";
+
+const MEDIA_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4" };
+export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+const NARROW_PX = 520;
+const STATUSES = ["seen", "not-run"];
+const TOP_KEYS = ["title", "lang", "facts", "setup", "items"];
+const FACT_KEYS = ["name", "value", "url"];
+const ITEM_KEYS = ["title", "where", "link", "steps", "expected", "status", "seen", "derived", "reason", "media"];
+const MEDIA_KEYS = ["file", "caption"];
+const TOKEN_SHAPE = new RegExp(SECRET_SHAPE.source);
+const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+const CHAIN_ADDRESS = /\b0x[0-9a-fA-F]{40}\b/g;
+const LONG_HEX = /[0-9a-fA-F]{32,}/;
+
+const filled = (value) => typeof value === "string" && value.trim() !== "";
+const list = (value) => (Array.isArray(value) ? value : []);
+const secretShaped = (text) => PRIVATE_KEY.test(text) || [TOKEN_SHAPE, LONG_HEX].some((shape) => shape.test(text.replace(CHAIN_ADDRESS, "")));
+
+function mediaPath(dir, file) {
+  if (!filled(file) || isAbsolute(file)) return null;
+  const path = resolve(dir, file);
+  const inside = relative(dir, path);
+  return inside === "" || inside.startsWith(`..${sep}`) || inside === ".." ? null : path;
+}
+
+export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
+  if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) return ["the manifest is not a JSON object"];
+  const found = [];
+  const unknown = (value, allowed, at) => {
+    for (const key of Object.keys(value)) if (!allowed.includes(key)) found.push(`${at}: unknown key "${key}"`);
+  };
+  const text = (value, at, required = true) => {
+    if (value === undefined && !required) return;
+    if (!filled(value)) found.push(`${at}: text is missing`);
+    else if (secretShaped(value)) found.push(`${at}: holds text shaped like a secret (a token, a key or 32 or more hex characters); remove it or shorten it`);
+  };
+  const url = (value, at) => {
+    if (value === undefined) return;
+    const parsed = typeof value === "string" && URL.canParse(value) ? new URL(value) : null;
+    if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) found.push(`${at}: must be an https URL without a user or password`);
+    else if (secretShaped(value)) found.push(`${at}: holds text shaped like a secret`);
+  };
+  unknown(manifest, TOP_KEYS, "manifest");
+  text(manifest.title, "title");
+  if (manifest.lang !== undefined && !filled(manifest.lang)) found.push("lang: text is missing");
+  const rows = (value, at, shape = "object") => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value)) {
+      found.push(`${at}: must be a list`);
+      return [];
+    }
+    return [...value.entries()].filter(([index, row]) => {
+      const fits = shape === "text" || (row !== null && typeof row === "object" && !Array.isArray(row));
+      if (!fits) found.push(`${at}[${index}]: must be an object`);
+      return fits;
+    });
+  };
+  for (const [at, fact] of rows(manifest.facts, "facts")) {
+    unknown(fact, FACT_KEYS, `facts[${at}]`);
+    text(fact.name, `facts[${at}].name`);
+    text(fact.value, `facts[${at}].value`);
+    url(fact.url, `facts[${at}].url`);
+  }
+  for (const [at, step] of rows(manifest.setup, "setup", "text")) text(step, `setup[${at}]`);
+  if (!list(manifest.items).length) found.push("items: at least one item is needed");
+  let bytes = 0;
+  for (const [at, item] of rows(manifest.items, "items")) {
+    const here = `items[${at}]`;
+    unknown(item, ITEM_KEYS, here);
+    text(item.title, `${here}.title`);
+    text(item.where, `${here}.where`, false);
+    url(item.link, `${here}.link`);
+    text(item.expected, `${here}.expected`);
+    for (const [step, value] of rows(item.steps, `${here}.steps`, "text")) text(value, `${here}.steps[${step}]`);
+    if (!STATUSES.includes(item.status)) found.push(`${here}.status: must be "seen" or "not-run"`);
+    if (item.status === "seen") {
+      text(item.seen, `${here}.seen`);
+      if (!list(item.media).length) found.push(`${here}.media: an item marked "seen" needs at least one screenshot or video`);
+      for (const key of ["derived", "reason"]) if (item[key] !== undefined) found.push(`${here}.${key}: belongs to a "not-run" item`);
+    }
+    if (item.status === "not-run") {
+      text(item.reason, `${here}.reason`);
+      text(item.derived, `${here}.derived`, false);
+      if (item.seen !== undefined) found.push(`${here}.seen: an item that was not run has nothing seen; write what the code suggests in "derived"`);
+    }
+    for (const [index, media] of rows(item.media, `${here}.media`)) {
+      const where = `${here}.media[${index}]`;
+      unknown(media, MEDIA_KEYS, where);
+      text(media.caption, `${where}.caption`, false);
+      const path = mediaPath(dir, media.file);
+      if (!path) found.push(`${where}.file: must be a relative path inside the manifest's folder`);
+      else if (!MEDIA_TYPES[extname(path).toLowerCase()]) found.push(`${where}.file: must end in ${Object.keys(MEDIA_TYPES).join(", ")}`);
+      else if (!existsSync(path) || !statSync(path).isFile()) found.push(`${where}.file: ${media.file} does not exist`);
+      else bytes += statSync(path).size;
+    }
+  }
+  if (bytes > maxBytes) found.push(`media: ${(bytes / 1024 / 1024).toFixed(1)} MB in total, above the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit; cut a video or drop a file`);
+  return found;
+}
+
+function pngSize(path) {
+  const header = Buffer.alloc(24);
+  const handle = openSync(path, "r");
+  try {
+    readSync(handle, header, 0, 24, 0);
+  } finally {
+    closeSync(handle);
+  }
+  return header.toString("latin1", 1, 4) === "PNG" ? { width: header.readUInt32BE(16), height: header.readUInt32BE(20) } : null;
+}
+
+const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ESCAPES[char]);
+const inline = (value) => escape(value).replace(/`([^`]+)`/g, "<code>$1</code>");
+
+const STYLE = `body{font:15px/1.55 system-ui,sans-serif;max-width:960px;margin:24px auto;padding:0 16px;color:#111}
+code{background:#f3f4f6;padding:1px 4px;border-radius:4px;font-size:13px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:12px 0}
+.facts div{border:1px solid #e5e7eb;border-radius:8px;padding:8px 12px}.facts b{display:block;font-size:12px;color:#6b7280;font-weight:600}
+.sum{width:100%;border-collapse:collapse;margin:8px 0 20px}.sum td,.sum th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.card{border:1px solid #e5e7eb;border-left:4px solid #16a34a;border-radius:10px;padding:14px 18px;margin:16px 0}
+.card.not-run{border-left-color:#d97706}
+.card header{display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+h3{margin:0 0 4px}h4{margin:10px 0 2px;font-size:13px;color:#4b5563}.where{margin:0 0 4px;color:#4b5563;font-size:13px}
+.chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.chip.seen{background:#dcfce7;color:#166534}.chip.not-run{background:#fef3c7;color:#92400e}
+.card table{border-collapse:collapse;width:100%;margin:8px 0}.card th{width:130px;text-align:left;vertical-align:top;color:#4b5563;font-weight:600}
+.card td,.card th{border-top:1px solid #f0f0f0;padding:6px 8px}
+.media{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+figure{margin:10px 0;flex:1 1 100%}figure.narrow{flex:0 1 240px}
+img,video{max-width:100%;max-height:520px;border:1px solid #d1d5db;border-radius:6px}
+video{background:#000}
+img{object-fit:contain;cursor:zoom-in}
+figure.narrow:has(input:checked){flex-basis:100%}
+input:checked+label img{max-height:none;cursor:zoom-out}
+figcaption{font-size:13px;color:#374151}.meta{display:block;color:#6b7280}
+@media print{.card{break-inside:avoid}a{color:inherit}}`;
+
+export function render(manifest, dir, lang) {
+  const text = labels(lang);
+  const items = manifest.items.map((item, at) => ({ ...item, number: at + 1 }));
+  const ran = items.filter((item) => item.status === "seen");
+  const notRun = items.filter((item) => item.status === "not-run");
+  const chip = (item) => `<span class="chip ${item.status}">${escape(text[item.status === "seen" ? "report.ran" : "report.notRun"])}</span>`;
+  const figure = (item, media, at) => {
+    const path = mediaPath(dir, media.file);
+    const type = MEDIA_TYPES[extname(path).toLowerCase()];
+    const stat = statSync(path);
+    const size = type === "image/png" ? pngSize(path) : null;
+    const source = `data:${type};base64,${readFileSync(path).toString("base64")}`;
+    const captured = fill(text["report.captured"], { at: new Date(stat.mtimeMs).toLocaleString(text["doc.locale"], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
+    const meta = [captured, size && `${size.width}×${size.height} px`, `${Math.max(1, Math.round(stat.size / 1024))} KB`, type.startsWith("image/") && text["report.zoom"]].filter(Boolean).join(" · ");
+    const caption = [item.status === "not-run" && text["report.context"], media.caption].filter(Boolean).map(inline).join(" · ");
+    const id = `m${item.number}-${at + 1}`;
+    const body = type.startsWith("video/") ? `<video controls preload="metadata" src="${source}"></video>` : `<input type="checkbox" id="${id}" hidden><label for="${id}"><img src="${source}" alt="${escape(media.caption ?? "")}"></label>`;
+    return `<figure class="${size && size.width <= NARROW_PX ? "narrow" : "wide"}">${body}<figcaption>${caption}<span class="meta">${escape(meta)}</span></figcaption></figure>`;
+  };
+  const card = (item) => `
+<section class="card ${item.status}" id="item-${item.number}">
+  <header><h3>${item.number}. ${inline(item.title)}</h3>${chip(item)}</header>
+  ${item.where || item.link ? `<p class="where">${[item.where && `<code>${escape(item.where)}</code>`, item.link && `<a href="${escape(item.link)}">${escape(text["report.link"])}</a>`].filter(Boolean).join(" · ")}</p>` : ""}
+  ${list(item.steps).length ? `<h4>${escape(text["report.steps"])}</h4><ol>${item.steps.map((step) => `<li>${inline(step)}</li>`).join("")}</ol>` : ""}
+  <table>
+    <tr><th>${escape(text["report.expected"])}</th><td>${inline(item.expected)}</td></tr>
+    ${item.status === "seen" ? `<tr><th>${escape(text["report.seen"])}</th><td>${inline(item.seen)}</td></tr>` : ""}
+    ${item.status === "not-run" && item.derived ? `<tr><th>${escape(text["report.derived"])}</th><td>${inline(item.derived)}</td></tr>` : ""}
+    ${item.status === "not-run" ? `<tr><th>${escape(text["report.reason"])}</th><td>${inline(item.reason)}</td></tr>` : ""}
+  </table>
+  ${list(item.media).length ? `<div class="media">${item.media.map((media, at) => figure(item, media, at)).join("")}</div>` : ""}
+</section>`;
+  const row = (item) => `<tr><td>${item.number}</td><td><a href="#item-${item.number}">${inline(item.title)}</a></td><td>${item.where ? `<code>${escape(item.where)}</code>` : ""}</td><td>${chip(item)}</td><td>${list(item.media).length}</td></tr>`;
+  const fact = ({ name, value, url }) => `<div><b>${escape(name)}</b>${url ? `<a href="${escape(url)}">${inline(value)}</a>` : inline(value)}</div>`;
+  const result = fill(text["report.result"], { count: items.length, ran: ran.length, notRun: notRun.length });
+  return `<!doctype html><html lang="${escape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(manifest.title)}</title>
+<style>
+${STYLE}
+</style></head><body>
+<h1>${inline(manifest.title)}</h1>
+<div class="facts">${list(manifest.facts).map(fact).join("")}<div><b>${escape(text["report.resultName"])}</b>${escape(result)}</div></div>
+<table class="sum"><tr><th>#</th><th>${escape(text["report.item"])}</th><th>${escape(text["report.where"])}</th><th>${escape(text["report.status"])}</th><th>${escape(text["report.media"])}</th></tr>${items.map(row).join("")}</table>
+${list(manifest.setup).length ? `<h2>${escape(text["report.setup"])}</h2><ol>${manifest.setup.map((step) => `<li>${inline(step)}</li>`).join("")}</ol>` : ""}
+${ran.length ? `<h2>${escape(fill(text["report.groupRan"], { count: ran.length }))}</h2>${ran.map(card).join("")}` : ""}
+${notRun.length ? `<h2>${escape(fill(text["report.groupNotRun"], { count: notRun.length }))}</h2><p>${escape(text["report.notRunNote"])}</p>${notRun.map(card).join("")}` : ""}
+</body></html>
+`;
+}
+
+function main(args) {
+  const { positional, flags } = parseFlags(args);
+  const [command, file] = positional;
+  if (!["build", "check"].includes(command) || !file) {
+    process.stderr.write("usage: evidence.mjs build|check <manifest.json> [--lang <code>]\n");
+    return 2;
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    process.stderr.write(`evidence: cannot read ${file}: ${error.message}\n`);
+    return 1;
+  }
+  const path = resolve(file);
+  const found = problems(manifest, dirname(path));
+  if (found.length) {
+    process.stderr.write(`evidence: refused, ${found.length} problem(s) in ${file}:\n${found.map((line) => `- ${line}`).join("\n")}\n`);
+    return 1;
+  }
+  const ran = manifest.items.filter((item) => item.status === "seen").length;
+  const counts = `${manifest.items.length} item(s), ${ran} seen, ${manifest.items.length - ran} not run`;
+  if (command === "check") {
+    process.stdout.write(`evidence: ok, ${counts}\n`);
+    return 0;
+  }
+  const html = render(manifest, dirname(path), flags.lang ?? manifest.lang ?? chatLanguage());
+  const out = `${path.replace(/\.json$/, "")}.html`;
+  writeFileSync(out, html);
+  process.stdout.write(`evidence: wrote ${out} (${Math.round(html.length / 1024)} KB), ${counts}\n`);
+  return 0;
+}
+
+export function run() {
+  exitAfterOutput(main(process.argv.slice(2)));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();
