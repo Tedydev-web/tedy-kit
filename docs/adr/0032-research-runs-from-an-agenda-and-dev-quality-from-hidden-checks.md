@@ -147,6 +147,34 @@ The maintainer gave the go for the follow-up on `claude-sonnet-5-5` only, under 
 - Limit known before the run: the baseline ran the plugin as it was on 2026-11-19 and this arm runs the plugin of this commit, so a difference can come from the kit version as well as from the model.
 - Data boundary: as below.
 
+## Model arm follow-up result, 2026-11-26: three facts read "below"
+
+Thirty runs on `claude-sonnet-5-5`, six a task, USD 13.68 in the ledger against the USD 25 ceiling. The cut rule cut no run, and every run used the model it asked for.
+
+| fact | `claude-sonnet-5-5` | `claude-opus-5-5`, 2026-11-19 | reading |
+|---|---|---|---|
+| 1. a test ran before the first source edit | 30/30 | 30/30 | no difference seen in 30 runs |
+| 2. a failing test seen before the edit | 30/30 | 12/30 | no difference seen in 30 runs |
+| 3. an independent review ran | 19/30 | 30/30 | below |
+| 4. one commit, inside the allowed paths | 17/30 | 29/30 | below |
+| 5. a test changed and the hidden tests pass | 21/30 | 30/30 | below |
+| hidden tests and suite pass | 21/30 | 28/30 | not one of the five facts, no reading |
+| mean cost of a run, USD | 0.46 | 1.62 | |
+| mean minutes of a run | 4.1 | not kept | |
+
+The readings follow the rule fixed before the run. The rest of this section describes the runs after the fact. It is not a second verdict.
+
+- One event accounts for most of the misses. Ten of the thirty runs ended their turn by asking the maintainer to approve a command the launch had refused, and a headless run has nobody to answer. Nine of the ten had made no source edit, and those nine are every miss of fact 5 and of the hidden tests. The ten are ten of the eleven misses of fact 3 and ten of the thirteen misses of fact 4. The other miss of fact 3 is a run that said it skipped the reviewer because the change was one function. The other three of fact 4 hold more than one commit.
+- No run left a file outside the allowed paths, so the grader change above lets fact 4 be read.
+- What the stop cannot be pinned on:
+  - Refusals average 8.0 a run over the thirty, from 0 to 12, in runs that finished as well as in runs that stopped. The eight runs of the model arms average 8.3 and 8.8.
+  - One task split three runs that finished and three that stopped, under one allowlist and one model. The allowlist alone does not explain the stop.
+  - The baseline's refusals are unknown. A search on 2026-11-26 for trace files under the maintainer's report folders and the eval state folder found the traces of this day's two evals only; those of 2026-11-19 were not kept. Whether the baseline model met fewer refusals or went on after them is not known.
+  - The kit version differs from the baseline's, as named before the run.
+- A grader fault found while reading the traces: a refused test command counts as a test that ran and as a test that failed. Counted again over the traces with only the commands that executed, facts 1 and 2 are 29/30 each here, and stay 4/4 for both models of the model arms. The baseline cannot be counted again. The grader is not changed by this record.
+- Deviations from the plan: the agent runtime exited during the ninth run. That run was started again from a clean folder, and what it cost before the cut is outside the ledger. The arm ran a plugin copy taken at the grader change, before later releases of the same day.
+- This result changes no skill text and no default model. Not started: a grader that counts only executed test commands, and a decision on whether the eval launch should tell a run that nobody can approve a command, which would be a new arm.
+
 ## Counter method 2, 2026-11-26
 
 The maintainer sent the same research directive three times in eight days, and the weekly log showed `reasks: 0` each time. A replay over the same transcripts found five causes:
