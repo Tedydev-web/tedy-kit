@@ -195,6 +195,16 @@ test("the reviewer agent's description tells the spawning session to hold a push
   assert.doesNotMatch(description, / #|: /);
 });
 
+test("the reviewer agent lists the three Figma read tools under both server names, the hand-added one and the official plugin's, and no other Figma tool", () => {
+  const front = readFileSync(join(REPO, "plugin/agents/reviewer.md"), "utf8").split("---")[1];
+  const tools = (/^tools: (.+)$/m.exec(front)?.[1] ?? "").split(", ");
+  const read = ["get_metadata", "get_screenshot", "get_design_context"];
+  const expected = ["mcp__figma__", "mcp__plugin_figma_figma__"].flatMap((prefix) => read.map((tool) => prefix + tool));
+  assert.deepEqual(tools.filter((tool) => tool.startsWith("mcp__")), expected);
+  const access = readFileSync(join(REPO, "plugin/shared/source-access.md"), "utf8");
+  for (const tool of expected) assert.ok(access.includes(`\`${tool}\``), tool);
+});
+
 test("every kit sentence that spawns the reviewer names the foreground", () => {
   const root = join(REPO, "plugin");
   const files = readdirSync(root, { recursive: true }).filter((name) => name.endsWith(".md"));

@@ -11,7 +11,7 @@ These options came up while building the kit. Each was tried or measured, and th
 |---|---|
 | Role persona through `claude --agent` | Replaces the default Claude Code system prompt (kill-test 2026-10-06) |
 | Agent `memory:` for accumulated experience | `code-reviewer` ran 97 times with an empty memory directory |
-| New MCP servers for GitHub, Figma, Google Docs, OpenProject | Existing CLIs and REST cover them; the Figma MCP cannot read or write comments |
+| New MCP servers for GitHub, Figma, Google Docs, OpenProject | Existing CLIs and REST cover them; the Figma MCP cannot read or write comments (amended 2026-11-26: it now reads them through `get_comments` and still cannot post one; REST still covers both, so the rejection stands) |
 | Router skill | `/tedy:` autocomplete already lists every command |
 | Self-update gate, CHANGELOG | The plugin loads in place from a checkout; git history and release tags are enough. Version parity was rejected here for a personal kit and is superseded by ADR 0011 (2026-10-28): with the public-release goal, `npm test` checks that each release tag holds its own manifest version |
 | Blind LLM-judge acceptance | Circular (the judge reads the same style docs), underpowered at 6 pairs, self-preference bias; the edit rate on real approvals replaces it. Fact graders with a no-plugin arm are a different thing, allowed by 0009 |

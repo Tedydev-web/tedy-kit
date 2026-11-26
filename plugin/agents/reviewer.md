@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Read-only reviewer for one lens (spec, bugs, standards or infra) of a PR or change set, spawned by tedy skills; returns findings, never edits or posts. Get its report before any push; where the host starts it in the background, end the turn and continue from its completion notice.
-tools: Read, Grep, Glob, Bash, mcp__figma__get_metadata, mcp__figma__get_screenshot, mcp__figma__get_design_context
+tools: Read, Grep, Glob, Bash, mcp__figma__get_metadata, mcp__figma__get_screenshot, mcp__figma__get_design_context, mcp__plugin_figma_figma__get_metadata, mcp__plugin_figma_figma__get_screenshot, mcp__plugin_figma_figma__get_design_context
 model: claude-sonnet-5-5
 omitClaudeMd: true
 ---
