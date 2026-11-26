@@ -1,0 +1,80 @@
+# 0054: A tester role hands the app run for one change to a fresh-context agent, with a removal rule fixed in advance
+
+Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion "no QA role" for the app run only
+
+## Context
+
+- The app run is a step inside the role that wrote or read the code. Measured on one project since 2026-11-17, on the app its verify recipe covers: 21 of 35 role reports never ran the app; of 11 dev reports, 2 cite a screenshot. Every signed run that started reached a screenshot (10 of 10). The step is skipped, not done badly.
+- The earlier conclusion (2026-10-18) was about who writes tests: tests before code, a fresh-context read-only reviewer and frozen tests give independence, so no QA role. It predates the app run and says nothing about who runs the app.
+- New evidence since then is listed under Prior art. One study of verification designs for coding agents finds a separate critic that sees the task and the changes a better trade than a self-check, and finds its visual benchmark improved by every independent-review design. One study finds tests written from the task description alone detect more faults than tests written with the code in view.
+- Evidence against, read by a research delegate and not re-read here: two budget-matched comparisons find no gain from a coder plus reviewer over the same budget spent on more attempts; one vendor calls its evaluator overhead on tasks the generator already handles; a vendor benchmark of exploratory testing by an agent with a browser found 4.2% of labelled bugs. No study compares a tester that drives a real app with the coder running it at a matched budget.
+- Two projects removed or narrowed a tester: one deleted its QA agent and moved the capability into the developer agent; another spawns its tester only for risky changes.
+- Checked in this host on 2026-11-26: a subagent can drive the browser driver, start and stop a server and list the host's secret prompt tool; it has no tool to ask the user a question.
+- Skill or agent. Claude Code's docs give a subagent to work that is self-contained, returns a summary and needs its own tool limits, and a skill to a workflow that runs in the main conversation. The kit ran its roles as background subagents for two days and removed them on 2026-11-13: 25 spawns against 235 inline runs, and a subagent cannot ask the user. The read-only reviewer stayed a subagent because it never asks. Of the studied projects that wire a tester into a workflow, most pair an entry the user calls (a skill or a command) with a separate agent for the run; that count comes from a research delegate's table.
+
+## Decision
+
+0. **A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, hands the run to the agent, settles with the user what the agent cannot (an unclear task, a value the recipe needs), opens the media of every `fail` and writes the test report. It changes no code and posts nothing; a teammate's PR stays with review-pr. A skill alone would run in the session that may have built the change; an agent alone cannot be called by the user and cannot ask.
+1. **A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the change was built. It writes its check list from the task and the spec before it opens the diff, uses the diff only to choose screens and routes, follows the repository's verify recipe, looks at every screenshot, builds the evidence report and returns `pass`, `fail` or `not-run` per check. It runs on the reviewer's model, without the user's `CLAUDE.md` files.
+2. **Who spawns it.** The tester skill; dev before the PR, review-pr under the `run.app` answer, reconcile for an item reading cannot settle. Only when the main checkout has a recipe and the change has a runtime surface. Devops, and any role on a host with no agent tool, runs the steps itself as before.
+3. **A gate for the tester.** In that subagent, `git` and `gh` run as reads only, and Edit, Write, MultiEdit and NotebookEdit work only inside a folder whose name ends in `-evidence`. Every other command runs, because a recipe's commands cannot be listed in advance.
+4. **The caller checks the worktree.** `git status --porcelain` and `HEAD` are compared before the spawn and after the report; a difference outside the evidence folder discards the report.
+5. **A `fail` leaves no app-run record.** The fix is a new commit and a fresh tester. A second run with a `fail` ends the loop and goes to the user. The record of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md) is otherwise unchanged.
+6. **When it needs the user.** It returns `blocked: <need>` and the role settles it. For a value the recipe names, it may ask through the host's secret prompt with file delivery.
+7. **A fixed last line.** `Tester: <n> pass, <n> fail, <n> not-run`, copied unchanged into the role's report. A `fail` the role finds wrong is written as `disputed` and goes to the user with the media; the role does not settle it, and it never records `none` on a branch whose last tester run had a `fail`.
+8. **The removal rule, fixed now.** Count after 20 tester runs or on 2026-12-24, whichever comes first. Keep the agent when at least 3 runs reported a defect that led to a code change before the PR, and fewer than 1 in 4 `fail` verdicts were disputed. Otherwise remove the agent, its gate and the tester skill, and return the step to the roles.
+9. **Left out.** Test cases kept between runs for a whole feature, exploratory testing, a tester for devops promotes, a `fail` status in the evidence report, a question tool for the tester.
+
+## Consequences
+
+- The gate does not stop a shell command that rewrites a file: `sed -i`, a redirect, a script. Decision 4 notices a change to a tracked or untracked file afterwards; it does not notice a change to an ignored file or to anything outside the worktree.
+- The tester's tool list names one host's secret prompt. On a host without it, a signed flow whose stored value cannot be read is `blocked`. Whether that prompt reaches the user from a subagent is not shown yet.
+- A one-time code cannot be carried into a fresh tester, so a flow that needs one mid-run can end as `not-run`.
+- In review-pr the tester runs a pull request's code with a signed-in session, under the same `run.app` approval as before; the review-run gate applies to it by checkout and head.
+- The user does not see the tester's steps, only its report and the evidence file.
+- The cost of a run is not measured. The reviewer's model was measured for reading diffs, not for judging screenshots.
+- The question asked when a PR opens without an app-run record shipped the same day, so a later count cannot separate its effect from the tester's.
+- "Checks before code" is prose: nothing stops the tester from reading the diff first.
+- The dev skill's step 6 still names only the reference file, because the skill sits at its size limit; the instruction to spawn lives in that reference.
+
+## Prior art
+
+- Rethinking Verification in Agent Harnesses, arXiv 2610.34577 (paper, studied 2026-11-26, via web)
+  - https://arxiv.org/abs/2610.34577 "Independent review by a critic offers a more favorable accuracy–cost tradeoff"
+  - https://arxiv.org/abs/2610.34577 "On VisualBench, all four independent-review designs outperform the evaluated L0–L2 designs"
+  - https://arxiv.org/abs/2610.34577 "Changes-based review outperforms trajectory-based review both with and without required visual inspection"
+  - Lesson: across 17 verification designs, a critic separate from the coder that sees the task and the changes does better per unit of cost than a completion gate, and seeing the coder's whole trajectory does not help. Only the abstract page was read here. The critic was a different, cheaper model, so fresh context and a different model are mixed, and there was no arm that spent the same budget on more attempts.
+  - Taken: a separate agent that gets the task and the commit range and not the coder's reasoning, on a different model from the coder, and that must look at the screen. Not taken: the claim that this beats spending the same budget elsewhere, which the paper does not test.
+- wshobson/agents, ship-mate plugin (MIT, studied 2026-11-26, via github)
+  - card: wshobson-agents
+  - https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L3 "Tests all acceptance criteria and edge cases from orchestrator-output.md."
+  - https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L3 "Loops back to implement if bugs found (max 2 iterations)."
+  - https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L15 "NO production code editing — you test and validate, you do not fix bugs"
+  - Lesson: a QA agent called by a pipeline tests from the acceptance criteria, may not edit product code, and sends a failure back to the implementer for a bounded number of rounds.
+  - Taken: checks from the criteria, no product edits, two rounds. Not taken: a prose-only ban on edits, which here is also a gate; a triage of bugs by severity.
+- bmad-code-org/BMAD-METHOD (MIT, studied 2026-11-26, via github)
+  - card: bmad-method
+  - https://github.com/bmad-code-org/BMAD-METHOD/blob/e435a22574fe55722841086e5566420178b98df3/CHANGELOG.md#L410 "Consolidate three agent personas into Developer agent (Amelia): remove Barry quick-flow-solo-dev (#2177), Quinn QA agent (#2179), and Bob Scrum Master agent (#2186)"
+  - Lesson: a widely used method deleted its separate QA agent and kept the capability inside the developer agent. The changelog gives no measurement for the removal.
+  - Taken: the tester is an agent the roles spawn, not a fourth role the user calls, and it carries a removal rule with a date. Not taken: folding the run back into the developer, which is the arrangement that was skipped in 21 of 35 reports here.
+- u/Rdqp on r/ClaudeAI (Reddit post, studied 2026-11-26, via reddit)
+  - https://www.reddit.com/r/ClaudeAI/comments/1m5ca34/automated_claude_max_to_run_a_team_of_2_qa_1_dev/ "17 minor to medium individual bugs were found and fixed by agents (confirmed by my test)"
+  - https://www.reddit.com/r/ClaudeAI/comments/1m5ca34/automated_claude_max_to_run_a_team_of_2_qa_1_dev/ "dev was faster than QA and start hallucinating tasks"
+  - Lesson: a practitioner running QA agents beside a dev agent reports real bugs found, and also invented work when the agents ran without a person between them. Self-reported; only the excerpt a search returned was read, not the 36 comments.
+  - Taken: the tester reports and stops; a `fail` goes through the role, and a second one goes to the user. Not taken: QA agents that open their own tasks or fix what they find.
+- Claude Code documentation, subagents and skills (public docs, studied 2026-11-26, via web)
+  - https://code.claude.com/docs/en/sub-agents "The work is self-contained and can return a summary"
+  - https://code.claude.com/docs/en/sub-agents "Consider Skills instead when you want reusable prompts or workflows that run in the main conversation context rather than isolated subagent context."
+  - https://code.claude.com/docs/en/skills "The subagent doesn't see your conversation history, so the skill's instructions have to stand on their own."
+  - Lesson: the platform draws the line by context: a subagent for isolated, tool-limited work that returns a summary, a skill for a workflow in the conversation the user is in, and it documents the two used together.
+  - Taken: the run is the subagent and the role is the skill. Not taken: a skill with `context: fork`, which would make the whole role a subagent that cannot ask the user.
+- tedy-kit ADR 0023 (MIT, studied 2026-11-26, via local)
+  - docs/adr/0023-roles-run-inline-and-the-job-layer-is-removed.md:9 "A subagent cannot ask the user: Claude Code removes `AskUserQuestion` from every subagent."
+  - Lesson: the kit already tried roles as subagents and removed them, keeping a subagent only for a checker that never asks.
+  - Taken: the part of testing that needs the user stays in an inline role; only the run is handed off.
+- tedy-kit reviewer gate (MIT, studied 2026-11-26, via local)
+  - plugin/gates/reviewer-gate.mjs:19 "input.agent_type === REVIEWER"
+  - Lesson: the kit already holds one subagent to a rule by its agent type, in a PreToolUse hook that fails closed.
+  - Taken: the same hook shape for the tester, reusing the reviewer's reading of `git` and `gh` commands. Not taken: the reviewer's allow-list of programs, because a recipe's commands are not known in advance.
+
+position: none (no position page covers who runs the app)

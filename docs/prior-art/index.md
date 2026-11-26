@@ -4,7 +4,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 30 entries
+- agent-skills: 31 entries
 - ai-models: 3 entries
 - backend: 2 entries
 - blockchain: 1 entry
@@ -16,7 +16,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - infra: 5 entries
 - platform: 15 entries
 - product-pm: 7 entries
-- qa: 14 entries
+- qa: 15 entries
 - release: 7 entries
 - research: 1 entry
 - security: 13 entries
@@ -47,6 +47,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+- [bmad-code-org/BMAD-METHOD](bmad-method.md): you decide whether testing gets its own agent persona or stays a capability of the developer agent
+  - A separate QA persona was removed and its capability kept inside the developer agent, without a published measurement
 - [edonadei/caliper](edonadei-caliper.md): you evaluate whether a skill activates and earns its context: k runs, an ablated control, and assertions on which skill should win a prompt
   - Headline the raw single-run success rate, not pass@k, which shows a 1-in-3 skill as about 70%
   - An eval earns its keep only if the ablated control fails tasks the full run passes and the full run still fails sometimes
@@ -231,6 +233,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Lint descriptions mechanically
   - Frame caller-supplied arguments as data in the prompt, and lint unframed interpolation (`ARGUMENTS_UNFRAMED`)
   - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500)
+  - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit)
   - Not taken
 
 ## ai-models: model generations, their traits, and choosing or switching models
@@ -583,6 +586,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Lint descriptions mechanically
   - Frame caller-supplied arguments as data in the prompt, and lint unframed interpolation (`ARGUMENTS_UNFRAMED`)
   - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500)
+  - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit)
   - Not taken
 - [zaxiu88888/issue-rag](zaxiu88888-issue-rag.md): you compare systems or prompts with an LLM judge and need to know which gaps are judge noise before reporting them
   - Measure the judge's own run-to-run noise (same judge, same answers, twice) and report any ordering inside that band as unresolved
@@ -747,6 +751,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Lint descriptions mechanically
   - Frame caller-supplied arguments as data in the prompt, and lint unframed interpolation (`ARGUMENTS_UNFRAMED`)
   - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500)
+  - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit)
   - Not taken
 
 ## guardrails: gates and hooks that stop unsafe agent actions
@@ -1104,6 +1109,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Zero selected work is not a clean pass (#1454, #1195)
   - Do not ship a separate binary, provider config and multi-host manifests for review
   - Secret paths excluded ahead of any include glob
+- [bmad-code-org/BMAD-METHOD](bmad-method.md): you decide whether testing gets its own agent persona or stays a capability of the developer agent
+  - A separate QA persona was removed and its capability kept inside the developer agent, without a published measurement
 - [BridgLabs/opencodereview](bridglabs-opencodereview.md): you decide how an AI reviewer is sandboxed, how its citations are checked mechanically, which revision its rule files come from, or whether its comments may post without a person
   - Check every reviewer citation mechanically (exact quote on the cited line, nearest within 3, tie fails), one repair, then drop with a warning and never call the review clean
   - Compare the reviewer's list of read files with the diff's file list in the same validator

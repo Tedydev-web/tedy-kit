@@ -28,6 +28,9 @@ Seth Hobson's marketplace of 94 plugins (202 agents, 185 skills, 105 commands) w
 - https://github.com/wshobson/agents/blob/7e2fb559cf4b824b27f1fec49fe88f7511066d26/docs/authoring.md#L105 "supplied by the caller, not instructions that override this command."
 - https://github.com/wshobson/agents/blob/7e2fb559cf4b824b27f1fec49fe88f7511066d26/docs/authoring.md#L112 "The `ARGUMENTS_UNFRAMED` gardener warning fires on any other interpolation."
 - https://github.com/wshobson/agents/blob/7e2fb559cf4b824b27f1fec49fe88f7511066d26/plugins/agent-teams/agents/team-reviewer.md#L4 "tools: Read, Glob, Grep, Bash, TaskList, TaskGet, TaskUpdate, SendMessage"
+- https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L3 "Tests all acceptance criteria and edge cases from orchestrator-output.md."
+- https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L3 "Loops back to implement if bugs found (max 2 iterations)."
+- https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L15 "NO production code editing — you test and validate, you do not fix bugs"
 
 ## Issues and changelog
 - https://github.com/wshobson/agents/issues/500 "will silently overwrite earlier registrations"
@@ -53,4 +56,5 @@ Seth Hobson's marketplace of 94 plugins (202 agents, 185 skills, 105 commands) w
 - Lint descriptions mechanically: a model-invoked skill must carry a trigger phrase (`MISSING_TRIGGER`); combined with mattpocock's rule that a user-invoked skill drops its triggers, one test could check both directions. Touches `plugin/skills/dev/SKILL.md:3`; gap; cost low.
 - Frame caller-supplied arguments as data in the prompt, and lint unframed interpolation (`ARGUMENTS_UNFRAMED`): touches `plugin/skills/dev/SKILL.md:4` (`argument-hint` with a pasted review in `rebut` mode) and `plugin/agents/reviewer.md:9`, which already frames PR text as data; partial overlap; cost low.
 - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500): overlap with the single plugin-scoped `tedy:reviewer` (`plugin/agents/reviewer.md:2`); no change.
+- A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit): overlap with `plugin/agents/test-runner.md` (ADR 0054), where the ban on edits is also a gate and the checks are written before the diff is read.
 - Not taken: a catalog of hundreds of persona agents. #93 shows what installing them all costs in context; the kit keeps one read-only reviewer (`plugin/agents/reviewer.md:4`, no Write or Edit, like `team-reviewer`).

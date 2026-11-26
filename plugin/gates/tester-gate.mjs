@@ -1,0 +1,53 @@
+import { basename, dirname, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { commandHead, head } from "../lib/gate-log-call.mjs";
+import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
+
+const TESTER = "tedy:test-runner";
+const SHELL_TOOLS = new Set(["Bash", "Monitor"]);
+const WRITE_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+const INSTEAD = "The tester never changes the code under test, its history or the remote: report what you saw, and the caller compares the worktree before and after your run.";
+
+export const isTester = (input) => input.agent_type === TESTER && (SHELL_TOOLS.has(input.tool_name) || WRITE_TOOLS.has(input.tool_name));
+
+const refuse = (what, why) => ({ decision: "deny", why, reason: `tedy tester gate: "${what}" is refused (${why}). ${INSTEAD}` });
+
+export async function testerShellVerdict(command) {
+  const [{ commandTokens, splitSegments }, { ghVerdict, gitVerdict }] = await Promise.all([import("./git-gate.mjs"), import("./reviewer-gate.mjs")]);
+  let asked = null;
+  for (const segment of splitSegments(command)) {
+    const [program, ...args] = commandTokens(segment);
+    const word = basename(program ?? "");
+    const verdict = word === "git" ? gitVerdict(segment, args) : word === "gh" ? ghVerdict(segment, args) : null;
+    if (verdict?.decision === "deny") return refuse(segment, verdict.why);
+    if (verdict?.decision === "ask") asked ??= { decision: "ask", reason: `tedy tester gate: "${segment}" reaches the network and moves refs in the repository under test. Allow it only if the run needs that ref.` };
+  }
+  return asked ?? { decision: "allow" };
+}
+
+export function testerWriteVerdict(path, cwd) {
+  if (!path) return refuse("a write without a path", "the file cannot be checked");
+  const inside = dirname(resolve(cwd, path)).split(sep).some((part) => part.endsWith("-evidence"));
+  return inside ? { decision: "allow" } : refuse(path, "the tester writes files only inside the evidence folder");
+}
+
+export async function run() {
+  const input = readHookInput({ askOnFailure: true });
+  if (!isTester(input)) return;
+  const cwd = input.cwd ?? process.cwd();
+  const command = input.tool_input?.command ?? "";
+  const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
+  const shell = SHELL_TOOLS.has(input.tool_name);
+  try {
+    const verdict = shell ? await testerShellVerdict(command) : testerWriteVerdict(path, cwd);
+    const what = shell ? (verdict.decision === "allow" ? head(command) : commandHead(command, cwd)) : head(String(path));
+    logGate({ hook: "tester-gate", decision: verdict.decision, agent: input.agent_id, tool: input.tool_name, command: what, ...(verdict.decision === "allow" ? {} : { reason: head(verdict.why ?? verdict.reason) }) });
+    if (verdict.decision === "deny") deny(verdict.reason);
+    if (verdict.decision === "ask") ask(verdict.reason);
+  } catch (error) {
+    logGate({ hook: "tester-gate", decision: "deny-on-error", error: error.message });
+    deny(`tedy tester gate: could not read this call (${error.message}), so the tester may not run it. ${INSTEAD}`);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

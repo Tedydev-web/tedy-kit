@@ -47,7 +47,7 @@ function plainProblem(word, args) {
   return null;
 }
 
-function gitVerdict(segment, args) {
+export function gitVerdict(segment, args) {
   let at = 0;
   while (at < args.length && args[at].startsWith("-")) {
     if (args[at] === "-C") at += 2;
@@ -61,7 +61,7 @@ function gitVerdict(segment, args) {
   return { decision: "allow" };
 }
 
-function ghVerdict(segment, args) {
+export function ghVerdict(segment, args) {
   const [group, action, ...rest] = args;
   if (group === "api") {
     const all = [action, ...rest];

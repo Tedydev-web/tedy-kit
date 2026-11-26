@@ -3,9 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const GATES = ["no-comments-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "review-run-gate", "infra-gate", "infra-secrets-gate"];
+const GATES = ["no-comments-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate"];
 
-test("the eight PreToolUse gates block the tool call when their hook fails", () => {
+test("the nine PreToolUse gates block the tool call when their hook fails", () => {
   const hooks = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks.PreToolUse.flatMap((entry) => entry.hooks);
   const gates = hooks.filter((hook) => GATES.some((gate) => hook.command.includes(`/${gate}.mjs`)));
   assert.deepEqual(gates.map((hook) => GATES.find((gate) => hook.command.includes(`/${gate}.mjs`))).sort(), [...GATES].sort());
@@ -45,7 +45,7 @@ test("every hook that runs on ctx_batch_execute also runs on the context-mode 2.
 
 test("every PreToolUse gate that reads a Bash command also runs on Monitor, which runs a command as Bash does", () => {
   const { PreToolUse } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
-  for (const gate of ["git-gate", "infra-gate", "profile-guard-gate", "tracker-token-gate", "reviewer-gate", "review-run-gate", "infra-secrets-gate"]) {
+  for (const gate of ["git-gate", "infra-gate", "profile-guard-gate", "tracker-token-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-secrets-gate"]) {
     const entry = PreToolUse.find((item) => item.hooks.some((hook) => hook.command.includes(`/${gate}.mjs`)));
     const matcher = new RegExp(entry.matcher);
     assert.ok(matcher.test("Bash"), `${gate} Bash`);
