@@ -33,6 +33,9 @@ test("the tester takes its checks from the task and the spec before the diff, ne
     "A value that failed once is never tried again",
     "Do not name a cause in the code and do not propose a fix",
     "It is not a pass",
+    "gets no verdict, even when the app satisfies one of them",
+    "leave it out of the numbered checks and of the last line's counts",
+    "A variable may hold a path or a value, never the program or its flags",
     "Tester: <n> pass, <n> fail, <n> not-run",
     "Tester: blocked: <what you need from the user>",
   ]) assert.ok(agent.includes(phrase), phrase);
@@ -46,6 +49,8 @@ test("dev, review-pr and reconcile hand the app run to the tester, pass it nothi
     "only when the main checkout has a recipe and the change has a runtime surface",
     "Pass nothing about how the change was built",
     "Give it no instruction on how to build the report either",
+    "the agent can write files only in a folder whose name ends in `-evidence`",
+    "An entry under `Unclear:` is an open question, not a pass",
     "`git -C <worktree> status --porcelain` and `git -C <worktree> rev-parse HEAD`",
     "A difference outside the evidence folder means the tester changed the code under test",
     "discard its report",
@@ -74,6 +79,9 @@ test("the tester skill is a role the user calls: it changes nothing, hands the r
     "then spawn a fresh agent",
     "Keep the agent's last line unchanged",
     "plans/reports/test-<yymmdd-hhmm>-<target>.md",
+    "in the main checkout, never in the worktree under test",
+    "no instruction on how to build the report",
+    "open the reply with what stands open",
   ]) assert.ok(skill.includes(phrase), phrase);
   assert.match(/^description: (.+)$/m.exec(skill)?.[1] ?? "", /Not for a teammate's PR \(that is \/tedy:review-pr and its run question\)/);
   assert.match(agent, /- `role`: `dev`, `tester`, `review-pr` or `reconcile`\./);

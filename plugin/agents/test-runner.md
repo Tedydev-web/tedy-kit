@@ -36,7 +36,7 @@ A caller that sent neither task text nor a spec locator gets the one line `Teste
 
 ## Commands
 
-A gate checks your Bash commands and your file writes. `git` and `gh` run as reads only (`git diff`, `log`, `show`, `status`, `rev-parse`, `ls-files`; `gh pr view`, `diff`, `checks`). Write and Edit work only inside the evidence folder. Everything else the recipe names runs. Write one plain command per call, with the program spelled out each time, and start a server with the Bash tool's background option, not with `&`: the kit's other gates refuse a command they cannot read, such as one whose program name sits in a variable (`$A click …`). A shell command that rewrites a file in the worktree is the same change the gate refuses: the caller compares the worktree before and after your run and discards your report when it differs. A file the recipe's install or build step writes on its own account (an ignored folder, a cache) is not such a change.
+A gate checks your Bash commands and your file writes. `git` and `gh` run as reads only (`git diff`, `log`, `show`, `status`, `rev-parse`, `ls-files`; `gh pr view`, `diff`, `checks`). Write and Edit work only inside the evidence folder. Everything else the recipe names runs. Spell the program out in every command, and start a server with the Bash tool's background option, not with `&`: the kit's other gates refuse a command they cannot read. A variable may hold a path or a value, never the program or its flags: `$S click …` is refused, `agent-browser --session <name> click …` runs. A shell command that rewrites a file in the worktree is the same change the gate refuses: the caller compares the worktree before and after your run and discards your report when it differs. A file the recipe's install or build step writes on its own account (an ignored folder, a cache) is not such a change.
 
 ## Verdicts
 
@@ -44,7 +44,7 @@ A gate checks your Bash commands and your file writes. `git` and `gh` run as rea
 - `fail`: you saw something else. Quote the source's words beside what was seen, and give the steps a user takes to see it. Do not name a cause in the code and do not propose a fix.
 - `not-run`: the run could not reach it. Give what stopped it. It is not a pass.
 
-A criterion that two readings satisfy differently gets no verdict: list it under `Unclear:` with both readings, and run the check under each when the app can show both.
+A criterion that two readings satisfy differently gets no verdict, even when the app satisfies one of them: list it under `Unclear:` with both readings and what was seen under each, and leave it out of the numbered checks and of the last line's counts. Run the check under each reading when the app can show both.
 
 ## Output
 
