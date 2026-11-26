@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
 import { commandHead } from "../lib/gate-log-call.mjs";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
@@ -624,7 +625,7 @@ function ownedGhWrite(segment, dir, projectsDir, trackers) {
   return owners.includes(tracker) ? { deny: tracker.rawWriteReason } : null;
 }
 
-export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, trackers } = {}) {
+export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, trackers, appRuns } = {}) {
   if (command.length > MAX_COMMAND) return { allow: false, reason: `tedy gate: this command is longer than ${MAX_COMMAND} characters, too long to check. ${REWRITE}` };
   let asked = null;
   let rewrite = null;
@@ -700,6 +701,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (gates.draftPrOnly && !isDraft(action.args)) return { allow: false, reason: "tedy gate: open the PR as a draft with `--draft`; the user marks it ready." };
       const refusal = workPackageCheck(action.args, action.dir, "create");
       if (refusal) return refusal;
+      const recipe = verifyRecipe(action.dir);
+      if (recipe && !appRunFor(action.dir, appRuns)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and this branch has no app-run record on a commit under HEAD. Run the app as the dev skill's references/running-the-app.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
       continue;
     }
     if (action.kind === "github-write" && action.pr && action.verbs.length === 1 && action.verbs[0] === "edit") {

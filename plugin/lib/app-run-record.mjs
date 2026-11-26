@@ -1,0 +1,55 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { STATE_DIR } from "./state-dir.mjs";
+
+export const appRunsDir = (state = STATE_DIR) => join(state, "app-runs");
+
+function git(dir, args) {
+  try {
+    return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return null;
+  }
+}
+
+const commonDir = (dir) => git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+
+export function verifyRecipe(dir) {
+  const common = commonDir(dir);
+  if (!common) return null;
+  const recipe = resolve(common, "..", ".claude/skills/verify/SKILL.md");
+  return existsSync(recipe) ? recipe : null;
+}
+
+function branchKey(dir) {
+  const common = commonDir(dir);
+  const branch = git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+  const sha = git(dir, ["rev-parse", "HEAD"]);
+  if (!common || !branch || !sha) return null;
+  return { branch, sha, file: `${createHash("sha256").update(`${common}\n${branch}`).digest("hex").slice(0, 32)}.json` };
+}
+
+export function recordAppRun(dir, fields, { runs = appRunsDir(), now = Date.now() } = {}) {
+  const key = branchKey(dir);
+  if (!key) return null;
+  mkdirSync(runs, { recursive: true, mode: 0o700 });
+  const file = join(runs, key.file);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ created: now, branch: key.branch, sha: key.sha, ...fields })}\n`, { mode: 0o600 });
+  renameSync(`${file}.tmp`, file);
+  return key;
+}
+
+export function appRunFor(dir, runs = appRunsDir()) {
+  const key = branchKey(dir);
+  if (!key || !existsSync(join(runs, key.file))) return null;
+  let record;
+  try {
+    record = JSON.parse(readFileSync(join(runs, key.file), "utf8"));
+  } catch {
+    return null;
+  }
+  if (!/^[0-9a-f]{40}$/.test(record?.sha ?? "")) return null;
+  return git(dir, ["merge-base", "--is-ancestor", record.sha, "HEAD"]) === null ? null : record;
+}

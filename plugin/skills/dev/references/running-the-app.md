@@ -14,12 +14,12 @@ The main checkout is the parent of the printed `.git` folder. The recipe is `<ma
 
 ## With a recipe
 
-Skip this section when the change has no runtime surface (docs, types only, configuration nothing reads at run time) and say so in the report.
+Skip this section when the change has no runtime surface (docs, types only, configuration nothing reads at run time), say so in the report and record it (The app-run record, below).
 
 1. Read the recipe and follow it to start what it starts (dev server, local service, simulator, browser driver), on the worktree's commit, never on the main checkout's branch. Use the ports and commands the recipe names; stop a process the recipe left running before starting another, and stop what you started when the run ends.
 2. Drive the flow the change affects, and the state it adds or fixes, the way a user or caller would. A backend change calls the changed route; a frontend change opens the changed screen.
 3. Record the evidence: what ran (the commands), what was seen (the response, the rendered state, the console or log lines that matter) and a screenshot path when there is one, which you open and look at before citing it. Screenshots and recordings become one file a teammate can open (Evidence report, below). It goes into the dev report, and a flow not run goes into the PR body's notes (`opening-the-pr.md`).
-4. A run that cannot reach the flow (missing env, a service that will not start, a login the recipe cannot do) is not a pass. Record what stopped it, as `none: <reason>`, and tell the user in the reply.
+4. A run that cannot reach the flow (missing env, a service that will not start, a login the recipe cannot do) is not a pass. Record what stopped it, as `none: <reason>`, in the report and in the app-run record, and tell the user in the reply.
 
 These are not evidence of the flow: a render in isolation, a mocked API, or a run against a shared environment that does not hold the branch's code.
 
@@ -47,6 +47,15 @@ A run that produced a screenshot or a recording ends as one HTML file that opens
 4. Build: `node <plugin>/scripts/evidence.mjs build <folder>/evidence.json --lang <the map's language.pr_review>` writes `evidence.html` beside it (`check` validates only). It refuses a `seen` item without media, a `not-run` item without a reason, a missing file, text shaped like a secret (32 or more hex characters in a row count, so write a commit id or a transaction hash in its short form; a 40-character `0x` address is allowed) and media above 25 MB in total, where a shorter video is the fix. Correct the list and build again; never edit the HTML.
 5. Open the HTML and look at it, then give its path in the report and the reply. Sending it to anyone is the user's step.
 
+## The app-run record
+
+Dev leaves one record per branch, so that opening the PR can tell whether the app run happened:
+
+- A run with evidence: add `--repo <worktree>` to the build command. It records the branch, its commit, how many items were seen and the report's path.
+- No run (no runtime surface, or a run that could not reach the flow): `node <plugin>/scripts/evidence.mjs none --repo <worktree> --reason "<what stopped it>"`.
+
+`gh pr create` in a repository with a recipe asks the user when the branch has no record on a commit under HEAD. A commit made after the run keeps the record; an amended or rebased branch needs a new one. The record says that a run or a reason was written down, not that the flow passed: the evidence path, or `none: <reason>`, still goes in the dev report. When the user declines that prompt, run the app or record the reason, then open the PR again. A repository without a recipe is not asked. The check is on the PR, not on the role: any role that opens a PR from a branch in such a repository, a devops draft PR for one, records `none` with its reason first.
+
 ## Without a recipe
 
 Ask once with `AskUserQuestion`: write a recipe now (recommended when the repository has a runtime surface), or go on without one. On a yes:
@@ -62,6 +71,6 @@ On a no, record `none: <reason>` in the dev report.
 
 The same recipe serves every role; only the commit and the trigger differ. Without a recipe, these roles record `none: no verify recipe` and never write one: writing it is dev's step.
 
-- **review-pr**: only under the run question's `run.app` answer for that head (`<plugin>/skills/review-pr/references/checkout.md`), on the review worktree's head. Recommend it when a finding or an edge case needs the running app to settle; the findings cite what was seen. The recipe's install step is part of running PR code, so it runs only under that answer.
-- **reconcile**: on `origin/<integration branch>`, when code reading cannot settle an item (`<plugin>/shared/reconcile-flow.md` step 3).
-- **devops**: after the smoke check of a promote, when the recipe names how to reach that environment's URL; it drives the same flow against the environment instead of a local server. A recipe that covers local runs only is recorded as `none: recipe covers local runs only`.
+- **review-pr**: only under the run question's `run.app` answer for that head (`<plugin>/skills/review-pr/references/checkout.md`), on the review worktree's head. It is offered whenever the main checkout has a recipe and recommended when the PR changes code the app runs, or a finding needs the running app to settle. The run ends in an evidence report beside the findings file, and the findings cite what was seen and its path. The recipe's install step is part of running PR code, so it runs only under that answer.
+- **reconcile**: on `origin/<integration branch>`, when code reading cannot settle an item (`<plugin>/shared/reconcile-flow.md` step 3); the report cites the evidence report's path.
+- **devops**: after the smoke check of a promote, when the recipe names how to reach that environment's URL; it drives the same flow against the environment instead of a local server, and the report cites the evidence report's path. A recipe that covers local runs only is recorded as `none: recipe covers local runs only`.

@@ -2,6 +2,7 @@ import { existsSync, openSync, readSync, closeSync, readFileSync, statSync, writ
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SECRET_SHAPE } from "./api-request.mjs";
+import { recordAppRun } from "./app-run-record.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
@@ -195,8 +196,19 @@ ${notRun.length ? `<h2>${escape(fill(text["report.groupNotRun"], { count: notRun
 function main(args) {
   const { positional, flags } = parseFlags(args);
   const [command, file] = positional;
-  if (!["build", "check"].includes(command) || !file) {
-    process.stderr.write("usage: evidence.mjs build|check <manifest.json> [--lang <code>]\n");
+  const noRecord = (repo) => process.stderr.write(`evidence: no app-run record written: ${repo} is not a git checkout on a branch\n`);
+  if (command === "none" && filled(flags.repo) && filled(flags.reason)) {
+    if (secretShaped(flags.reason)) {
+      process.stderr.write("evidence: refused, the reason holds text shaped like a secret\n");
+      return 1;
+    }
+    const key = recordAppRun(flags.repo, { outcome: "none", reason: flags.reason.trim() });
+    if (!key) noRecord(flags.repo);
+    else process.stdout.write(`evidence: recorded for ${key.branch}@${key.sha.slice(0, 8)}: app not run, ${flags.reason.trim()}\n`);
+    return key ? 0 : 1;
+  }
+  if (!["build", "check"].includes(command) || !file || (flags.repo !== undefined && !filled(flags.repo))) {
+    process.stderr.write("usage: evidence.mjs build|check <manifest.json> [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n");
     return 2;
   }
   let manifest;
@@ -222,7 +234,11 @@ function main(args) {
   const out = `${path.replace(/\.json$/, "")}.html`;
   writeFileSync(out, html);
   process.stdout.write(`evidence: wrote ${out} (${Math.round(html.length / 1024)} KB), ${counts}\n`);
-  return 0;
+  if (command !== "build" || flags.repo === undefined) return 0;
+  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun: manifest.items.length - ran, report: out });
+  if (!key) noRecord(flags.repo);
+  else process.stdout.write(`evidence: recorded for ${key.branch}@${key.sha.slice(0, 8)}\n`);
+  return key ? 0 : 1;
 }
 
 export function run() {

@@ -29,6 +29,33 @@ test("dev runs the affected flow through the repository's own verify recipe, fou
   assert.match(run, /never put a token, password or signing secret in the recipe/);
 });
 
+test("an app run ends in an evidence report and a record for the branch, and review recommends the app run when the diff changes code the app runs", () => {
+  const run = read("skills/dev/references/running-the-app.md");
+  for (const phrase of [
+    "`<plugin>/scripts/evidence.mjs` builds it",
+    "never into `/tmp`",
+    "no video, and no screenshot, of a sign-in, PIN, one-time code or recovery screen",
+    "add `--repo <worktree>` to the build command",
+    "evidence.mjs none --repo <worktree> --reason",
+    "asks the user when the branch has no record on a commit under HEAD",
+    "When the user declines that prompt, run the app or record the reason, then open the PR again",
+    "The check is on the PR, not on the role",
+    "the findings cite what was seen and its path",
+  ]) assert.ok(run.includes(phrase), phrase);
+  const checkout = read("skills/review-pr/references/checkout.md");
+  for (const phrase of [
+    "`run.app`: offered whenever the main checkout has a verify recipe",
+    "The description says first that it installs and runs this PR's code",
+    "never makes `run.lint` or `run.all` the recommendation",
+    "App-run rule: recommend `run.app` when the main checkout has a verify recipe and the diff changes code the app runs",
+    "The rule holds whatever the surface lists",
+    "A `run.app` run ends in an evidence report beside the findings file",
+  ]) assert.ok(checkout.includes(phrase), phrase);
+  assert.doesNotMatch(checkout, /never makes a run the recommendation/);
+  assert.match(read("shared/reconcile-flow.md"), /with the path of the evidence report the run ends in/);
+  assert.match(read("skills/devops/references/operate.md"), /with the path of the evidence report/);
+});
+
 test("the PR body is the reference, a hidden read time, a short what and why and notes only when needed; evidence stays in the dev report", () => {
   assert.match(devStep(8), /append the summary and any notes \(`references\/opening-the-pr\.md`\)/);
   assert.doesNotMatch(devStep(8), /## Verification/);
