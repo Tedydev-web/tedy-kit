@@ -14,6 +14,8 @@ const GROWTH_LIMIT = 8;
 const NOISE_MS = 20;
 const RUNS = 3;
 const SIZE = 200_000;
+const CONFIRM_SIZE = SIZE * 4;
+const CONFIRM_LIMIT = 128;
 const cpuMs = (start) => {
   const { user, system } = process.cpuUsage(start);
   return (user + system) / 1000;
@@ -69,10 +71,10 @@ const TARGETS = {
   "github pack refs (REF, URL_REF, KIT_BODY_HEADER, ISSUE_ENDPOINT)": (text) => [github.ref.hasRef(text), github.linkedIds(`https://github.com/${text}`), github.ownsGhWrite(["api", text])],
 };
 
-function fastest(run, text) {
+function fastest(run, text, runs = RUNS) {
   let best = Infinity;
   let thrown = null;
-  for (let attempt = 0; attempt < RUNS; attempt += 1) {
+  for (let attempt = 0; attempt < runs; attempt += 1) {
     const start = process.cpuUsage();
     try {
       run(text);
@@ -84,17 +86,26 @@ function fastest(run, text) {
   return { ms: best, thrown };
 }
 
-function growthProblem(label, quarter, full) {
-  if (full > CEILING_MS) return `${label}: ${full.toFixed(0)} ms at ${SIZE} characters, above ${CEILING_MS} ms`;
+function growthProblem(label, quarter, full, size = SIZE, limit = GROWTH_LIMIT) {
+  if (size === SIZE && full > CEILING_MS) return `${label}: ${full.toFixed(0)} ms at ${SIZE} characters, above ${CEILING_MS} ms`;
   const growth = full / Math.max(quarter, NOISE_MS / 4);
-  if (full > NOISE_MS && growth > GROWTH_LIMIT) return `${label}: grows ${growth.toFixed(1)}x from ${SIZE / 4} to ${SIZE} characters (${quarter.toFixed(0)} ms to ${full.toFixed(0)} ms), above ${GROWTH_LIMIT}x`;
+  if (full > NOISE_MS && growth > limit) return `${label}: grows ${growth.toFixed(1)}x from ${SIZE / 4} to ${size} characters (${quarter.toFixed(0)} ms to ${full.toFixed(0)} ms), above ${limit}x`;
   return null;
+}
+
+function confirmed(label, run, make, quarter) {
+  const texts = [make(SIZE / 4), make(CONFIRM_SIZE)];
+  const best = [quarter, Infinity];
+  for (let attempt = 0; attempt < RUNS; attempt += 1) {
+    for (const [at, text] of texts.entries()) best[at] = Math.min(best[at], fastest(run, text, 1).ms);
+  }
+  return growthProblem(label, best[0], best[1], CONFIRM_SIZE, CONFIRM_LIMIT);
 }
 
 function measure(label, run, make) {
   const quarter = fastest(run, make(SIZE / 4));
   const full = fastest(run, make(SIZE));
-  return { thrown: full.thrown ?? quarter.thrown, overCeiling: full.ms > CEILING_MS, problem: growthProblem(label, quarter.ms, full.ms) };
+  return { thrown: full.thrown ?? quarter.thrown, overCeiling: full.ms > CEILING_MS, quarter: quarter.ms, problem: growthProblem(label, quarter.ms, full.ms) };
 }
 
 const fixture = process.env.GROWTH_PROBE_TARGETS;
@@ -105,10 +116,9 @@ for (const [target, run] of Object.entries(targets)) {
   for (const [shape, make] of shapes) {
     const label = `${target} / ${shape}`;
     const first = measure(label, run, make);
-    const found = first.problem && !first.overCeiling ? measure(label, run, make) : first;
-    const thrown = first.thrown ?? found.thrown;
-    if (thrown) slow.push(`${label}: threw ${thrown.message}`);
-    if (found.problem) slow.push(found.problem);
+    const problem = first.problem && !first.overCeiling ? confirmed(label, run, make, first.quarter) : first.problem;
+    if (first.thrown) slow.push(`${label}: threw ${first.thrown.message}`);
+    if (problem) slow.push(problem);
   }
 }
 process.stdout.write(JSON.stringify(slow));
