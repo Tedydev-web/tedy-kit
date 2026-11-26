@@ -21,7 +21,26 @@ test("prOutcomes counts only what happened inside the window", () => {
     { state: "CLOSED", createdAt: "2026-11-01T00:00:00Z", mergedAt: null, closedAt: "2026-11-18T00:00:00Z" },
     { state: "CLOSED", createdAt: "2026-11-01T00:00:00Z", mergedAt: null, closedAt: "2026-11-02T00:00:00Z" },
   ];
-  assert.deepEqual(prOutcomes(prs, SINCE), { opened: 1, merged: 1, closedUnmerged: 1, open: 1 });
+  assert.deepEqual(prOutcomes(prs, SINCE), { opened: 1, merged: 1, closedUnmerged: 1, open: 1, reviewed: 0, changesRequested: 0, reworked: 0 });
+});
+
+test("prOutcomes counts reviews by someone else, requests for changes and commits after the first review, inside the window", () => {
+  const me = { login: "me" };
+  const other = { login: "other" };
+  const pr = (reviews, commits) => ({ state: "OPEN", createdAt: "2026-11-01T00:00:00Z", mergedAt: null, closedAt: null, author: me, reviews, commits });
+  const facts = (reviews, commits) => {
+    const { reviewed, changesRequested, reworked } = prOutcomes([pr(reviews, commits)], SINCE);
+    return [reviewed, changesRequested, reworked];
+  };
+  const before = { committedDate: "2026-11-16T00:00:00Z" };
+  const after = { committedDate: "2026-11-18T00:00:00Z" };
+  assert.deepEqual(facts([], [before, after]), [0, 0, 0], "no review");
+  assert.deepEqual(facts([{ author: me, state: "COMMENTED", submittedAt: "2026-11-17T00:00:00Z" }], [after]), [0, 0, 0], "the author's own review does not count");
+  assert.deepEqual(facts([{ author: other, state: "APPROVED", submittedAt: "2026-11-17T00:00:00Z" }], [before]), [1, 0, 0], "approved with no later commit");
+  assert.deepEqual(facts([{ author: other, state: "CHANGES_REQUESTED", submittedAt: "2026-11-17T00:00:00Z" }], [before, after]), [1, 1, 1], "changes requested, then a commit");
+  assert.deepEqual(facts([{ author: other, state: "COMMENTED", submittedAt: "2026-11-17T00:00:00Z" }], [after]), [1, 0, 1], "a comment review, then a commit");
+  assert.deepEqual(facts([{ author: other, state: "CHANGES_REQUESTED", submittedAt: "2026-11-02T00:00:00Z" }], [{ committedDate: "2026-11-03T00:00:00Z" }]), [0, 0, 0], "review and commit before the window");
+  assert.deepEqual(facts([{ author: other, state: "CHANGES_REQUESTED", submittedAt: "2026-11-02T00:00:00Z" }], [after]), [0, 0, 1], "an old review, a commit inside the window");
 });
 
 test("spendBy dedupes by message id, skips entries before the window and attributes each entry by its own cwd", () => {
@@ -53,7 +72,7 @@ function setup() {
     now: () => Date.parse("2026-11-22T06:00:00Z"),
     commits: () => ["feat(compat): add --handled", "docs: add CLAUDE.md"],
     tags: () => ["v0.19.0"],
-    prs: (dir) => (dir === shop ? { items: [{ state: "MERGED", createdAt: "2026-11-16T00:00:00Z", mergedAt: "2026-11-17T00:00:00Z", closedAt: "2026-11-17T00:00:00Z" }] } : { items: [] }),
+    prs: (dir) => (dir === shop ? { items: [{ state: "MERGED", createdAt: "2026-11-16T00:00:00Z", mergedAt: "2026-11-17T00:00:00Z", closedAt: "2026-11-17T00:00:00Z", author: { login: "me" }, reviews: [{ author: { login: "other" }, state: "CHANGES_REQUESTED", submittedAt: "2026-11-16T06:00:00Z" }], commits: [{ committedDate: "2026-11-16T09:00:00Z" }] }] } : { items: [] }),
     entries: async () => ({ skipped: 2, items: [{ id: "a", at: "2026-11-20T00:00:00Z", cwd: kit, usage }, { id: "b", at: "2026-11-20T00:00:00Z", cwd: shop, usage: { ...usage, output_tokens: 90 } }] }),
     researchLog: () => '{"week":"2026-11-22","misses":0}',
   };
@@ -66,15 +85,15 @@ test("check writes the report into the kit's plans/reports and one stub that poi
   const report = readFileSync(join(kit, "plans/reports/digest-261122.md"), "utf8");
   assert.match(report, /^# Kit digest 2026-11-22, 7 days from 2026-11-15$/m);
   assert.match(report, /2 commits on main: feat 1, docs 1\. Releases: v0\.19\.0/);
-  assert.match(report, /^\| project \| opened \| merged \| closed unmerged \| open, updated in the window \| waiting drafts \|$/m);
-  assert.match(report, /^\| digest-shop \| 1 \| 1 \| 0 \| 0 \| 0 \|$/m);
+  assert.match(report, /^\| project \| opened \| merged \| closed unmerged \| open, updated in the window \| reviewed \| changes requested \| commits after review \| waiting drafts \|$/m);
+  assert.match(report, /^\| digest-shop \| 1 \| 1 \| 0 \| 0 \| 1 \| 1 \| 1 \| 0 \|$/m);
   assert.match(report, /^\| digest-kit \| 1 \| 10 \| 50 \| 30 \|$/m);
   assert.match(report, /^2 transcript lines with usage did not parse and are not counted\.$/m);
   assert.match(report, /Output tokens: kit 25%, unmapped 0%\./);
   assert.match(report, /"misses":0/);
   const drafts = readdirSync(join(kit, "plans/drafts"));
   assert.equal(drafts.length, 1);
-  assert.match(readFileSync(join(kit, "plans/drafts", drafts[0]), "utf8"), /^kit digest 261122: 2 kit commits, 1 client PRs merged, output tokens kit 25% unmapped 0%\n\n.*plans\/reports\/digest-261122\.md\n$/);
+  assert.match(readFileSync(join(kit, "plans/drafts", drafts[0]), "utf8"), /^kit digest 261122: 2 kit commits, 1 client PRs merged, 1 changed after review, output tokens kit 25% unmapped 0%\n\n.*plans\/reports\/digest-261122\.md\n$/);
 });
 
 test("a second run for the same report rewrites its stub, and a run for another day adds one", async () => {
@@ -83,7 +102,7 @@ test("a second run for the same report rewrites its stub, and a run for another 
   assert.equal(await check(["--repo", kit], deps), 0);
   assert.equal(await check(["--repo", kit], { ...deps, commits: () => ["fix: one", "fix: two", "fix: three"] }), 0);
   assert.equal(stubs().length, 1);
-  assert.match(stubs()[0], /^kit digest 261122: 3 kit commits, 1 client PRs merged, output tokens kit 25% unmapped 0%\n\n.*plans\/reports\/digest-261122\.md\n$/);
+  assert.match(stubs()[0], /^kit digest 261122: 3 kit commits, 1 client PRs merged, 1 changed after review, output tokens kit 25% unmapped 0%\n\n.*plans\/reports\/digest-261122\.md\n$/);
   assert.equal(await check(["--repo", kit], { ...deps, now: () => Date.parse("2026-11-23T06:00:00Z") }), 0);
   assert.deepEqual(stubs().map((text) => text.slice(0, 17)), ["kit digest 261122", "kit digest 261123"]);
 });

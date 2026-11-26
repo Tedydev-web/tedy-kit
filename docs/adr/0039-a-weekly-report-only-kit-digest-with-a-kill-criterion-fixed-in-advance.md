@@ -26,6 +26,9 @@ Rule 27 asks for "a weekly digest [that] compares client outcomes with kit commi
 4. **A weekly systemd user timer** on this machine runs it from the release worktree, like the compat-check timer. The unit files live outside the repository.
 5. **Earlier-work references.** The same pass over the transcripts collects the user's typed prompts (`typedPrompts`, so agent text, sidechains and tool results stay out). It counts, per map and unmapped, the prompts that point at earlier work ("lúc trước", "lần trước", "tôi đã gửi", "as I said"), once per timestamp and text, leaving out host notifications. The report lists up to 5 samples.
    - **Why.** A 30-day probe on 2026-11-23 found the agent missing earlier work in about 6 to 8 sessions, all outside mapped folders. The user chose a shared-core rule to search past sessions first, over a memory plugin. These counts show whether that rule works.
+6. **Review verdicts (added 2026-11-26).** Among the same PRs, the client row also counts three things: the PRs with a review by someone other than the author submitted in the window, the PRs where such a review asked for changes, and the PRs with a commit dated in the window and after the first such review. The stub's line names the last count.
+   - **Why.** On 2026-11-18 the user accepted their real PR review verdicts, counted monthly, as the in-use signal for dev quality, and nothing counted them. The digest is weekly, so a month is four digests.
+   - **Limit.** A bot's review counts like a person's, and a commit after a review is not always a fix for it.
 
 ## Consequences
 

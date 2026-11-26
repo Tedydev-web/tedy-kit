@@ -30,11 +30,16 @@ export function commitTypes(subjects) {
 
 export function prOutcomes(prs, since) {
   const inside = (at) => Boolean(at) && Date.parse(at) >= since;
+  const byOthers = (pr) => (pr.reviews ?? []).filter((review) => review.submittedAt && review.author?.login !== pr.author?.login);
+  const firstReview = (pr) => Math.min(...byOthers(pr).map((review) => Date.parse(review.submittedAt)));
   return {
     opened: prs.filter((pr) => inside(pr.createdAt)).length,
     merged: prs.filter((pr) => inside(pr.mergedAt)).length,
     closedUnmerged: prs.filter((pr) => pr.state === "CLOSED" && inside(pr.closedAt)).length,
     open: prs.filter((pr) => pr.state === "OPEN").length,
+    reviewed: prs.filter((pr) => byOthers(pr).some((review) => inside(review.submittedAt))).length,
+    changesRequested: prs.filter((pr) => byOthers(pr).some((review) => review.state === "CHANGES_REQUESTED" && inside(review.submittedAt))).length,
+    reworked: prs.filter((pr) => (pr.commits ?? []).some((commit) => inside(commit.committedDate) && Date.parse(commit.committedDate) > firstReview(pr))).length,
   };
 }
 
@@ -98,8 +103,9 @@ const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encodin
 
 function pullRequests(dir, since) {
   try {
-    const out = execFileSync("gh", ["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "state,createdAt,mergedAt,closedAt"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 });
-    return { items: JSON.parse(out) };
+    const gh = (args) => JSON.parse(execFileSync("gh", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }));
+    const items = gh(["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "number,state,createdAt,mergedAt,closedAt,author,reviews"]);
+    return { items: items.map((pr) => (pr.reviews.some((review) => review.author?.login !== pr.author?.login) ? { ...pr, commits: gh(["pr", "view", String(pr.number), "--json", "commits"]).commits } : pr)) };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
     return /not a git repository|no git remotes|none of the git remotes/i.test(reason) ? { items: [] } : { items: [], error: reason.trim() };
@@ -148,8 +154,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     const failed = results.find((result) => result.error);
     return failed ? { name: map.name, error: failed.error } : { name: map.name, ...prOutcomes(results.flatMap((result) => result.items), since), waiting: draftFiles(dirs).length };
   });
-  const rows = outcomes.map((o) => (o.error ? `| ${o.name} | gh failed: ${o.error} |` : `| ${o.name} | ${o.opened} | ${o.merged} | ${o.closedUnmerged} | ${o.open} | ${o.waiting} |`));
+  const rows = outcomes.map((o) => (o.error ? `| ${o.name} | gh failed: ${o.error} |` : `| ${o.name} | ${o.opened} | ${o.merged} | ${o.closedUnmerged} | ${o.open} | ${o.reviewed} | ${o.changesRequested} | ${o.reworked} | ${o.waiting} |`));
   const merged = outcomes.reduce((sum, o) => sum + (o.merged ?? 0), 0);
+  const reworked = outcomes.reduce((sum, o) => sum + (o.reworked ?? 0), 0);
   const owners = new Map();
   const owner = (cwd) => {
     if (!owners.has(cwd)) owners.set(cwd, cwd ? resolveMap(cwd)?.map.name ?? null : null);
@@ -175,8 +182,8 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "",
     "## Client outcomes (PRs by @me)",
     "",
-    "| project | opened | merged | closed unmerged | open, updated in the window | waiting drafts |",
-    "|---|---|---|---|---|---|",
+    "| project | opened | merged | closed unmerged | open, updated in the window | reviewed | changes requested | commits after review | waiting drafts |",
+    "|---|---|---|---|---|---|---|---|---|",
     ...rows,
     "",
     "## Spend (tokens, one count per message id)",
@@ -201,7 +208,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const file = join(kit.paths[0], "plans", "reports", `digest-${yymmdd(now)}.md`);
   mkdirSync(join(kit.paths[0], "plans", "reports"), { recursive: true });
   writeFileSync(file, report);
-  const action = `${DIGEST}${yymmdd(now)}: ${total} kit commits, ${merged} client PRs merged, output tokens ${shares.replace(",", "")}`;
+  const action = `${DIGEST}${yymmdd(now)}: ${total} kit commits, ${merged} client PRs merged, ${reworked} changed after review, output tokens ${shares.replace(",", "")}`;
   const named = draftFiles([kit.paths[0]]).find((draft) => readFileSync(draft, "utf8").split("\n").includes(file));
   if (named) writeFileSync(named, `${action}\n\n${file}\n`);
   else appendFileSync(stub(kit, action), `\n${file}\n`);
