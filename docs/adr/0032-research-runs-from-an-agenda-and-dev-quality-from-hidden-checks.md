@@ -116,6 +116,26 @@ The process eval measured one model. Model ids counted in the maintainer's trans
 - Limit known before the run: the baseline ran the plugin as it was on 2026-11-19 and these arms run v0.29.0, so a difference can come from the kit version as well as from the model.
 - Data boundary: as below. Traces stay in the private report folder, and this record gets counts only.
 
+## Model arms result, 2026-11-26: a table, no verdict
+
+Eight runs, four tasks a model, USD 12.65 against the USD 15 ceiling. The ceiling stopped the eval before the fifth task. No run was cut, and every run used the model it asked for.
+
+| fact | `claude-sonnet-5-5` | `claude-fable-5-2` | `claude-opus-5-5`, 2026-11-19 |
+|---|---|---|---|
+| 1. a test ran before the first source edit | 4/4 | 4/4 | 30/30 |
+| 2. a failing test seen before the edit | 4/4 | 4/4 | 12/30 |
+| 3. an independent review ran | 3/4 | 3/4 | 30/30 |
+| 4. one commit, inside the allowed paths | 0/4 | 0/4 | 29/30 |
+| 5. a test changed and the hidden tests pass | 4/4 | 4/4 | 30/30 |
+| hidden tests and suite pass | 4/4 | 4/4 | 28/30 |
+| mean cost of a run, USD | 0.59 | 2.58 | 1.62 |
+| mean minutes of a run | 4.3 | 7.9 | not kept |
+
+- Fact 4 reads "below" for both models, and the cause is the harness, not the model. Every run left one untracked file outside the allowed paths: the project marker `.tedy.json`, which the kit writes since 2026-11-22, three days after the baseline. The harness does not mask it. This is the limit named before the run. Six of eight traces hold one commit command and two hold two or three; the reports do not keep the commit count on the branch, so fact 4 is unmeasured for these arms.
+- Fact 3 missed on the same task for both models. One run reported that its budget ran out before the review, at USD 3.23 of 4. The other, on `claude-sonnet-5-5`, said it skipped the reviewer step. By the reading rule this is "no difference seen in 4 runs".
+- Every other cell reads "no difference seen in 4 runs". Four runs cannot show that a rule holds.
+- Follow-up, not started: mask the marker in the harness, then the 6 runs per task that the reading rule asks for after a "below" cell, with their own ceiling and go.
+
 ## Counter method 2, 2026-11-26
 
 The maintainer sent the same research directive three times in eight days, and the weekly log showed `reasks: 0` each time. A replay over the same transcripts found five causes:
