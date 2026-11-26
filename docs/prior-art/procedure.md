@@ -48,7 +48,7 @@ Every evidence line holds only the link and its quoted excerpt; notes go on the 
 
 ## Weekly run
 
-A schedule starts one research run a week with nobody watching (ADR 0049). It works one agenda row, writes notes, that row and a one-page summary, and changes nothing else. Its steps are in `docs/prior-art/weekly-run.md`.
+A schedule starts one research run a week with nobody watching (ADR 0049). It works one agenda row, writes notes, that row, a one-page summary and a receipt of its sources, and changes nothing else. Every fourth run is a breadth run. Its steps are in `docs/prior-art/weekly-run.md`.
 
 ## Trial lane
 
@@ -56,7 +56,7 @@ At most two outside ideas a month may enter the kit on trial without a measured 
 
 ## Monthly breadth run
 
-A timer writes a "breadth scan due" stub once a month; the run starts only when the user starts it. First send one canary query per lane (arXiv, X, HN, dev.to, Reddit, GitHub repository search, agent-reach) and report any dead lane: last30days credentials kept in `/tmp` are lost on a reboot. The run's output is new or reopened agenda rows, not bulk notes.
+Every fourth weekly run is a breadth run, and the user can start one at any time; a timer also writes a "breadth scan due" stub once a month. First send one canary query per lane (arXiv, X, HN, dev.to, Reddit, GitHub repository search, agent-reach) and report any dead lane: last30days credentials kept in `/tmp` are lost on a reboot. Started by the user, its output is new or reopened agenda rows, not bulk notes. Started by the schedule, it lists row candidates in its summary and changes no row.
 
 ## Re-sweep cadence
 

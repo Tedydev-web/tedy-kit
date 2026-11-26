@@ -20,6 +20,17 @@ Status: accepted 2026-11-26 (user decision, asked after the third send of the sa
 6. **A trial lane.** At most two outside ideas a month may enter the kit without a measured local need, when they are in real use elsewhere. Each trial is its own approved plan and ADR with `trial until <date>` in its status and a removal criterion fixed before the change. The weekly run names candidates and starts none.
 7. **No file cap for a source tied to an open row.** Its mechanisms are listed and looked up in the kit one by one, and the unread part is named.
 
+## Amended 2026-11-26, before the first run
+
+The maintainer asked whether the run would follow the directive in full. It could not: it read one agenda line and the procedure, never the directive. An audit of the directive's third send against the run found three more gaps. Rows that wait on a Claude Code release or a model change were skipped, so the platform and model parts never ran unattended. The breadth run still started only when the maintainer started it. A problem no row covered had no place to go. The maintainer approved these changes the same day:
+
+8. **The run reads the directive itself.** The third send is kept word for word in the private folder, and the run reads it before it picks a row. It is context, not a task list, and `weekly-run.md` wins where they differ. The procedure gains no rule: the directive asks for a mechanism that adapts, not a longer list.
+9. **A receipt of sources.** Beside the summary the run lists every source by URL or path, marked full, part or opening only, and says what it did and left undone for each part of the directive that bears on the row.
+10. **`release` and `model` rows fall due** from the date of a compat stub that waits for that trigger.
+11. **Every fourth run is a breadth run.** It changes no row and lists row candidates.
+12. **"Not on the agenda".** The summary names a problem no row covers and any evidence against something the kit assumes.
+13. **Infrastructure rows are never picked** (maintainer's ruling). They wait for a session the maintainer starts.
+
 ## Kill criteria, fixed in advance
 
 - **Unread summaries.** With three `weekly-run:` stubs waiting, the next run does no research and writes one `weekly-run kill` stub.
@@ -34,6 +45,7 @@ Status: accepted 2026-11-26 (user decision, asked after the third send of the sa
 - The run's own prompt is left out of the weekly research count (ADR 0032, counter method 2).
 - The two-a-month limit and the trial status are text. No test counts trials.
 - The summary is one more stream for the maintainer to read, beside the digest and the compat stubs.
+- Nothing guarantees that a run follows the directive. The receipt is the run's own account of itself; it names each source so that the maintainer can open a few and check, and no script checks it.
 
 ## Prior art
 
