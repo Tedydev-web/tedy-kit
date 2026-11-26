@@ -6,9 +6,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 - agent-skills: 30 entries
 - ai-models: 3 entries
-- backend: 1 entry
+- backend: 2 entries
+- blockchain: 1 entry
 - cost: 24 entries
-- evals: 23 entries
+- evals: 24 entries
 - frontend: 1 entry
 - governance: 19 entries
 - guardrails: 30 entries
@@ -261,6 +262,17 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Store a hash and a copy of the exact skill files each run used, so a result stays tied to an uncommitted skill edit
   - Treat the "Good" examples in a skill as code that gets copied literally, and review them for bugs like code
   - Write some tasks without reference to the skill, because checks that share the skill's examples cannot show the skill generalises
+- [stripe/forge](stripe-forge.md): looking for a public task set where coding agents still fail, to measure a kit in a payments domain, or weighing an LLM judge against hidden tests
+  - The set grades integration decisions (which API, money semantics, warnings about unsafe designs), not code that runs. Every score is a model's verdict on a transcript, so it cannot serve as a hidden-test outcome eval; ADR 0032 keeps LLM judges out of gates.
+  - It is the one public set found so far that names where agents fail in a payments domain, and it compares a baseline with a plugin arm on matched cases. As a report with a judge from another vendor and a second judge on the saved runs, it could show whether a kit changes domain decisions at all. Not taken yet; the maintainer decides (agenda Q13).
+  - The pass rates quoted for this set elsewhere are not in the repository at this commit.
+
+## blockchain: wallets, exchanges, chains and smart contracts
+
+- [stripe/forge](stripe-forge.md): looking for a public task set where coding agents still fail, to measure a kit in a payments domain, or weighing an LLM judge against hidden tests
+  - The set grades integration decisions (which API, money semantics, warnings about unsafe designs), not code that runs. Every score is a model's verdict on a transcript, so it cannot serve as a hidden-test outcome eval; ADR 0032 keeps LLM judges out of gates.
+  - It is the one public set found so far that names where agents fail in a payments domain, and it compares a baseline with a plugin arm on matched cases. As a report with a judge from another vendor and a second judge on the saved runs, it could show whether a kit changes domain decisions at all. Not taken yet; the maintainer decides (agenda Q13).
+  - The pass rates quoted for this set elsewhere are not in the repository at this commit.
 
 ## cost: tokens, prompt cache and quota
 
@@ -544,6 +556,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Run each eval in an isolated copy of its fixture (Q25)
   - Effort was not part of the floor
   - Limits
+- [stripe/forge](stripe-forge.md): looking for a public task set where coding agents still fail, to measure a kit in a payments domain, or weighing an LLM judge against hidden tests
+  - The set grades integration decisions (which API, money semantics, warnings about unsafe designs), not code that runs. Every score is a model's verdict on a transcript, so it cannot serve as a hidden-test outcome eval; ADR 0032 keeps LLM judges out of gates.
+  - It is the one public set found so far that names where agents fail in a payments domain, and it compares a baseline with a plugin arm on matched cases. As a report with a judge from another vendor and a second judge on the saved runs, it could show whether a kit changes domain decisions at all. Not taken yet; the maintainer decides (agenda Q13).
+  - The pass rates quoted for this set elsewhere are not in the repository at this commit.
 - [tardigrde/agent-skill-eval](agent-skill-eval.md): you run a skill's eval cases across several agents and fail a case over its token or cost budget
   - A case over any declared token, non-cached-input or cost limit gets a failed `budget` assertion by default
   - A limit whose figure the agent did not report is skipped, not failed (S8, S32)
