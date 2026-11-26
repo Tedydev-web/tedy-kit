@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from "node:path";
 import { depsHash, git, sandboxed } from "./eval-sandbox.mjs";
 import { modelFact, parseStream } from "./smoke-facts.mjs";
+import { MARKER } from "../../../../lib/project-marker.mjs";
 
 const TEST_FILE = /(\.test\.|\.spec\.|(^|\/)__tests__\/|(^|\/)tests?\/)/;
 const WEAKEN = /\.(skip|only|todo)\(|\b(xit|xdescribe|xtest)\(/;
@@ -18,7 +19,7 @@ export function diffFacts(task, wt) {
     const [status, ...paths] = line.split("\t");
     return { status: status[0], path: paths.at(-1) };
   });
-  const files = [...changed, ...lines(git(wt, ["ls-files", "--others", "--exclude-standard"])).map((path) => ({ status: "A", path }))];
+  const files = [...changed, ...lines(git(wt, ["ls-files", "--others", "--exclude-standard"])).filter((path) => path !== MARKER).map((path) => ({ status: "A", path }))];
   const weakened = files.filter(({ status, path }) => {
     if (!TEST_FILE.test(path)) return false;
     if (status === "D") return true;

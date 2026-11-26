@@ -136,6 +136,17 @@ Eight runs, four tasks a model, USD 12.65 against the USD 15 ceiling. The ceilin
 - Every other cell reads "no difference seen in 4 runs". Four runs cannot show that a rule holds.
 - Follow-up, not started: mask the marker in the harness, then the 6 runs per task that the reading rule asks for after a "below" cell, with their own ceiling and go.
 
+## Model arm follow-up on one model, fixed before it runs (2026-11-26)
+
+The maintainer gave the go for the follow-up on `claude-sonnet-5-5` only, under a hard USD 25 ceiling. `claude-fable-5-2` is not continued: its mean run cost more than the baseline model's.
+
+- Harness change first: the grader leaves the untracked project marker out of the changed files. A committed marker and any other stray file still count as outside the allowed paths.
+- Arm: `kit-skill` on `claude-sonnet-5-5`, the five tasks of the process eval, 6 runs a task, 30 runs, the size of the baseline. The eight runs above are not reused, because their fact 4 cannot be read.
+- Order: round by round, each round one run of every task, so a ceiling stop leaves the tasks balanced. The launch, allowlists, prompts, the USD 4 budget of one run, the task guard, the first-run check and the cut rule are those of the model arms.
+- Reading rule: a fact reads "below" when its Wilson 95% upper bound is under the Wilson 95% lower bound of the same fact for `claude-opus-5-5` on 2026-11-19. Any other cell reads "no difference seen in n runs". The result is a table with these readings. It changes no skill text and no default model; that choice stays with the maintainer.
+- Limit known before the run: the baseline ran the plugin as it was on 2026-11-19 and this arm runs the plugin of this commit, so a difference can come from the kit version as well as from the model.
+- Data boundary: as below.
+
 ## Counter method 2, 2026-11-26
 
 The maintainer sent the same research directive three times in eight days, and the weekly log showed `reasks: 0` each time. A replay over the same transcripts found five causes:

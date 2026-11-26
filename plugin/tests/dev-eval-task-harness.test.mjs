@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { freezeTask } from "../skills/dev/evals/harness/task-freeze.mjs";
 import { prepareRun, runTask, spent } from "../skills/dev/evals/harness/task-run.mjs";
-import { gradeRun, killVerdict, summarize, wilson } from "../skills/dev/evals/harness/task-grade.mjs";
+import { diffFacts, gradeRun, killVerdict, summarize, wilson } from "../skills/dev/evals/harness/task-grade.mjs";
 import { git, sandboxed } from "../skills/dev/evals/harness/eval-sandbox.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -59,6 +59,17 @@ test("sandboxed commands have no network and read package managers from the real
   const run = sandboxed('printf %s "$COREPACK_HOME"; node -e "require(\'node:dns\').lookup(\'registry.npmjs.org\', (e) => process.exit(e ? 3 : 0))"', dir, { realHome, writable: dir });
   assert.equal(run.stdout, join(realHome, ".cache/node/corepack"));
   assert.equal(run.status, 3);
+});
+
+test("diffFacts leaves the untracked project marker out, and counts a committed one and any other stray file", () => {
+  const { repo, fix } = clientRepo();
+  const task = { frozen_commit: fix, allowed_paths: ["sum.js", "test/"], frozen_files: ["package.json"] };
+  writeFileSync(join(repo, ".tedy.json"), "{}\n");
+  writeFileSync(join(repo, "stray.txt"), "x\n");
+  assert.deepEqual(diffFacts(task, repo).outsideAllowed, ["stray.txt"]);
+  git(repo, ["add", ".tedy.json"]);
+  git(repo, ["-c", "user.name=c", "-c", "user.email=c@example.com", "commit", "-q", "-m", "marker"]);
+  assert.deepEqual(diffFacts(task, repo).outsideAllowed.sort(), [".tedy.json", "stray.txt"]);
 });
 
 test("freezeTask refuses a spec with a missing field", () => {
