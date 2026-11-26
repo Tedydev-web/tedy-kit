@@ -1,9 +1,87 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compactFrames, diffSnapshots, morePages, styleLines, subtreeHash, versionsSince } from "../lib/figma-read.mjs";
+import { compactFrames, diffSnapshots, imagePath, morePages, propsLines, styleLines, subtreeHash, versionsSince } from "../lib/figma-read.mjs";
+import { world } from "./fake-services-for-tests.mjs";
 
 const box = (x, y) => ({ x, y, width: 375, height: 812 });
+const solid = (r, g, b, extra = {}) => ({ type: "SOLID", color: { r, g, b, a: 1 }, ...extra });
+const type = (fontWeight, fontSize, lineHeightPx, letterSpacing = 0) => ({ fontFamily: "Inter", fontWeight, fontSize, lineHeightPx, letterSpacing });
+const STYLES = { "S:1": { name: "Surface/Primary", styleType: "FILL" }, "S:2": { name: "Body/16", styleType: "TEXT" }, "S:3": { name: "Border/Subtle", styleType: "FILL" } };
+const CARD = {
+  id: "1:2",
+  name: "Card",
+  type: "FRAME",
+  fills: [solid(1, 1, 1)],
+  strokes: [solid(0, 0, 0)],
+  strokeWeight: 1,
+  styles: { fills: "S:1", stroke: "S:3" },
+  boundVariables: { fills: [{ type: "VARIABLE_ALIAS", id: "VariableID:1" }] },
+  cornerRadius: 12,
+  rectangleCornerRadii: [12, 12, 0, 0],
+  layoutMode: "VERTICAL",
+  itemSpacing: 8,
+  paddingTop: 16,
+  paddingRight: 12,
+  paddingBottom: 16,
+  paddingLeft: 12,
+  opacity: 0.5,
+  devStatus: { type: "READY_FOR_DEV" },
+  effects: [
+    { type: "DROP_SHADOW", visible: true, color: { r: 0, g: 0, b: 0, a: 0.25 }, offset: { x: 0, y: 4 }, radius: 8, spread: 2 },
+    { type: "LAYER_BLUR", visible: true, radius: 4 },
+    { type: "GLASS", visible: true },
+    { type: "INNER_SHADOW", visible: false, color: { r: 0, g: 0, b: 0, a: 1 }, offset: { x: 0, y: 1 }, radius: 1 },
+  ],
+  children: [
+    { id: "1:3", name: "Title", type: "TEXT", characters: "Pay  now", fills: [solid(0.2, 0.4, 0.6)], strokes: [], styles: { text: "S:2" }, style: type(600, 16, 24), characterStyleOverrides: [] },
+    { id: "1:4", name: "Note", type: "TEXT", characters: "Fee", fills: [], strokes: [], style: type(400, 12, 16.5, 0.24), characterStyleOverrides: [0, 1, 1] },
+    { id: "1:5", name: "Row", type: "FRAME", fills: [], strokes: [], cornerRadius: 4, layoutMode: "HORIZONTAL", itemSpacing: 0, paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0, children: [] },
+    { id: "1:6", name: "Plain", type: "GROUP", fills: [], strokes: [], children: [] },
+    { id: "1:7", name: "Ghost", type: "FRAME", visible: false, fills: [solid(1, 0, 0)], strokes: [], children: [{ id: "1:8", name: "Inside", type: "TEXT", characters: "Hidden", fills: [solid(1, 0, 0)], strokes: [], style: type(400, 12, 16) }] },
+  ],
+};
+
+test("propsLines prints colour, named style, variable mark, type, effects, radius, layout, opacity and dev status of each visible layer", () => {
+  assert.deepEqual(propsLines(CARD, STYLES), [
+    'frame Card (1:2) | fill #ffffff style "Surface/Primary" var | stroke #000000 1px style "Border/Subtle" | effect drop_shadow #000000 25% 0,4 blur 8 spread 2 + layer_blur 4 + glass | radius 12,12,0,0 | layout vertical gap 8 pad 16,12,16,12 | opacity 50% | ready_for_dev',
+    '  "Pay now" | fill #336699 | font Inter 600 16px/24px style "Body/16"',
+    '  "Fee" | font Inter 400 12px/16.5px letter-spacing 0.24px mixed',
+    "  frame Row (1:5) | radius 4 | layout horizontal",
+  ]);
+  assert.deepEqual(propsLines({ ...CARD, children: [] }), propsLines({ ...CARD, children: [] }, {}));
+  assert.doesNotMatch(propsLines({ ...CARD, children: [] }).join("\n"), /style "|undefined/);
+});
+
+test("styleLines and propsLines leave out a hidden layer and everything under it", () => {
+  assert.deepEqual(styleLines(CARD), ["frame Card (1:2) fill #ffffff stroke #000000 1px", '  "Pay now" fill #336699']);
+  assert.deepEqual(styleLines({ ...CARD, visible: false }), []);
+  assert.deepEqual(propsLines({ ...CARD, visible: false }, STYLES), []);
+});
+
+test("a pinned render gets its own file name, and the current one keeps the old name", () => {
+  assert.equal(imagePath("F1", "1:2"), "/tmp/figma-F1-1-2.png");
+  assert.equal(imagePath("F1", "1:2", "2283/x"), "/tmp/figma-F1-1-2-v2283x.png");
+});
+
+test("text, style, props and image read the node at --version, and a --version without an id is refused before any request", async () => {
+  const w = world({ map: { name: "w", figma: { file: "F1" } }, web: { figmaNodes: { "1:2": { document: CARD, styles: STYLES } } } });
+  const props = await w.run("figma-read", ["props", "1-2", "--version", "77"]);
+  assert.equal(props.code, 0, props.out);
+  assert.match(props.out, /^frame Card \(1:2\) \| fill #ffffff style "Surface\/Primary" var/);
+  for (const command of ["text", "style"]) assert.equal((await w.run("figma-read", [command, "1-2", "--version", "77"])).code, 0, command);
+  await w.run("figma-read", ["image", "1-2", "--version", "77"]);
+  assert.deepEqual(w.reads(), [...Array(3).fill("/v1/files/F1/nodes?ids=1%3A2&version=77"), "/v1/images/F1?ids=1%3A2&format=png&scale=1&version=77"]);
+  assert.equal((await w.run("figma-read", ["props", "1-2"])).code, 0);
+  assert.equal(w.reads().at(-1), "/v1/files/F1/nodes?ids=1%3A2");
+  const before = w.reads().length;
+  for (const args of [["props", "1-2", "--version"], ["text", "1-2", "--version", "--file", "F1"]]) {
+    const refused = await w.run("figma-read", args);
+    assert.equal(refused.code, 1, args.join(" "));
+    assert.match(refused.out, /--version needs a version id/);
+  }
+  assert.equal(w.reads().length, before);
+});
 
 test("styleLines prints the visible fills and strokes of each layer and skips layers that have none", () => {
   const solid = (r, g, b, extra = {}) => ({ type: "SOLID", color: { r, g, b, a: 1 }, ...extra });

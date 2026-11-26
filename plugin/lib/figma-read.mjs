@@ -32,16 +32,64 @@ function paintText(paint) {
 
 const paintsText = (paints) => (paints ?? []).filter((paint) => paint.visible !== false).map(paintText).join(" + ");
 
+const layerLabel = (node) => (node.type === "TEXT" ? `"${node.characters.replace(/\s+/g, " ").trim()}"` : `${node.type.toLowerCase()} ${node.name} (${node.id})`);
+
 export function styleLines(node, depth = 0, lines = []) {
+  if (node.visible === false) return lines;
   const fill = paintsText(node.fills);
   const stroke = paintsText(node.strokes);
-  if (fill || stroke) {
-    const label = node.type === "TEXT" ? `"${node.characters.replace(/\s+/g, " ").trim()}"` : `${node.type.toLowerCase()} ${node.name} (${node.id})`;
-    lines.push(`${"  ".repeat(depth)}${label}${fill ? ` fill ${fill}` : ""}${stroke ? ` stroke ${stroke} ${node.strokeWeight}px` : ""}`);
-  }
+  if (fill || stroke) lines.push(`${"  ".repeat(depth)}${layerLabel(node)}${fill ? ` fill ${fill}` : ""}${stroke ? ` stroke ${stroke} ${node.strokeWeight}px` : ""}`);
   for (const child of node.children ?? []) styleLines(child, depth + 1, lines);
   return lines;
 }
+
+const num = (value) => String(Math.round(value * 100) / 100);
+
+function effectText(effect) {
+  const name = effect.type.toLowerCase();
+  if (effect.color) return `${name} ${colorText(effect.color)} ${num(effect.offset.x)},${num(effect.offset.y)} blur ${num(effect.radius)}${effect.spread ? ` spread ${num(effect.spread)}` : ""}`;
+  return effect.radius === undefined ? name : `${name} ${num(effect.radius)}`;
+}
+
+function layerProps(node, styles) {
+  const named = (...slots) => {
+    const name = styles[slots.map((slot) => node.styles?.[slot]).find(Boolean)]?.name;
+    return name ? ` style "${name}"` : "";
+  };
+  const bound = (field) => (node.boundVariables?.[field] ? " var" : "");
+  const parts = [];
+  const fill = paintsText(node.fills);
+  if (fill) parts.push(`fill ${fill}${named("fill", "fills")}${bound("fills")}`);
+  const stroke = paintsText(node.strokes);
+  if (stroke) parts.push(`stroke ${stroke} ${num(node.strokeWeight)}px${named("stroke", "strokes")}${bound("strokes")}`);
+  if (node.type === "TEXT" && node.style) {
+    const { fontFamily, fontWeight, fontSize, lineHeightPx, letterSpacing } = node.style;
+    const mixed = (node.characterStyleOverrides ?? []).some((override) => override !== 0);
+    parts.push(`font ${fontFamily} ${fontWeight} ${num(fontSize)}px/${num(lineHeightPx)}px${letterSpacing ? ` letter-spacing ${num(letterSpacing)}px` : ""}${named("text")}${mixed ? " mixed" : ""}`);
+  }
+  const effects = (node.effects ?? []).filter((effect) => effect.visible !== false).map(effectText).join(" + ");
+  if (effects) parts.push(`effect ${effects}${named("effect", "effects")}${bound("effects")}`);
+  const corners = node.rectangleCornerRadii;
+  if (corners && new Set(corners).size > 1) parts.push(`radius ${corners.map(num).join(",")}`);
+  else if (node.cornerRadius > 0) parts.push(`radius ${num(node.cornerRadius)}`);
+  if (node.layoutMode && node.layoutMode !== "NONE") {
+    const pad = [node.paddingTop, node.paddingRight, node.paddingBottom, node.paddingLeft].map((side) => side ?? 0);
+    parts.push(`layout ${node.layoutMode.toLowerCase()}${node.itemSpacing ? ` gap ${num(node.itemSpacing)}` : ""}${pad.some(Boolean) ? ` pad ${pad.map(num).join(",")}` : ""}`);
+  }
+  if (typeof node.opacity === "number" && node.opacity < 1) parts.push(`opacity ${Math.round(node.opacity * 100)}%`);
+  if (node.devStatus?.type) parts.push(node.devStatus.type.toLowerCase());
+  return parts;
+}
+
+export function propsLines(node, styles = {}, depth = 0, lines = []) {
+  if (node.visible === false) return lines;
+  const parts = layerProps(node, styles);
+  if (parts.length) lines.push(`${"  ".repeat(depth)}${[layerLabel(node), ...parts].join(" | ")}`);
+  for (const child of node.children ?? []) propsLines(child, styles, depth + 1, lines);
+  return lines;
+}
+
+export const imagePath = (file, node, version) => `/tmp/figma-${file}-${node.replace(":", "-")}${version ? `-v${version.replace(/[^\w.-]/g, "")}` : ""}.png`;
 
 export const morePages =(data, since) => Boolean(since && data.versions.at(-1) && data.pagination?.next_page && notBefore(data.versions.at(-1).created_at, since));
 
@@ -115,20 +163,23 @@ async function main([command, target, ...rest]) {
     if (lines.length) console.log(lines.join("\n"));
     return 0;
   }
+  if (args.includes("--version") && !(flags.version && !flags.version.startsWith("--"))) throw new Error("--version needs a version id; `figma-read.mjs versions` lists them");
   const figma = client(flags);
   const node = (target ?? "").replace("-", ":");
-  if ((command === "text" || command === "style") && node) {
-    const data = await figma.request(`/files/${figma.file}/nodes?ids=${encodeURIComponent(node)}`);
-    const document = data.nodes?.[node]?.document;
-    if (!document) throw new Error(`node ${node} not found in ${figma.file}`);
-    console.log((command === "text" ? textLines : styleLines)(document).join("\n"));
+  const pin = flags.version ? `&version=${encodeURIComponent(flags.version)}` : "";
+  if (["text", "style", "props"].includes(command) && node) {
+    const data = await figma.request(`/files/${figma.file}/nodes?ids=${encodeURIComponent(node)}${pin}`);
+    const found = data.nodes?.[node];
+    if (!found?.document) throw new Error(`node ${node} not found in ${figma.file}${flags.version ? ` at version ${flags.version}` : ""}`);
+    const lines = command === "props" ? propsLines(found.document, found.styles) : (command === "text" ? textLines : styleLines)(found.document);
+    console.log(lines.join("\n"));
     return 0;
   }
   if (command === "image" && node) {
-    const data = await figma.request(`/images/${figma.file}?ids=${encodeURIComponent(node)}&format=png&scale=1`);
+    const data = await figma.request(`/images/${figma.file}?ids=${encodeURIComponent(node)}&format=png&scale=1${pin}`);
     const url = data.images?.[node];
     if (!url) throw new Error(`no image rendered for node ${node}`);
-    const path = `/tmp/figma-${figma.file}-${node.replace(":", "-")}.png`;
+    const path = imagePath(figma.file, node, flags.version);
     writeFileSync(path, Buffer.from(await (await fetch(url)).arrayBuffer()));
     console.log(path);
     return 0;
@@ -157,7 +208,7 @@ async function main([command, target, ...rest]) {
     console.log(`${flags.out}: ${Object.keys(snapshot.frames).length} frames at version ${version}`);
     return 0;
   }
-  console.error("usage: figma-read.mjs text <node-id> | style <node-id> | image <node-id> | versions [--since <ISO>] | snapshot [--version <id>] [--depth 3] --out <file.json> | diff <a.json> <b.json>   (all but diff take [--file <key>])");
+  console.error("usage: figma-read.mjs text <node-id> | style <node-id> | props <node-id> | image <node-id> | versions [--since <ISO>] | snapshot [--depth 3] --out <file.json> | diff <a.json> <b.json>   (text, style, props, image and snapshot take [--version <id>]; all but diff take [--file <key>])");
   return 2;
 }
 

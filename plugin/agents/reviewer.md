@@ -30,7 +30,7 @@ A gate checks every Bash command you run and refuses anything that is not a plai
 - Programs: `rg`, `grep`, `fd`, `find`, `ls`, `cat`, `head`, `tail`, `wc`, `sort`, `uniq`, `cut`, `tr`, `jq`, `diff`, `stat`, `echo` and `sed -n 'N,Mp' <file>`, the only sed form that runs. There is no `awk`, `for`, `while`, `mkdir`, `python3`, `npx` or `find . -exec cat {} ;`.
 - git: `log`, `show`, `diff`, `blame`, `grep`, `ls-files`, `ls-tree`, `rev-parse`, `merge-base`, `cat-file`, `status`, `rev-list` and `for-each-ref`, with `-C <dir>` in front when needed. List branches with `git for-each-ref refs/remotes`, because `git branch` is refused.
 - gh: `gh pr view`, `diff`, `list` or `checks`, `gh issue view` or `list`, and `gh api` as a GET without fields.
-- node: only `node <plugin>/scripts/project-map.mjs resolve|missing`, `prd-section.mjs find|index`, `figma-read.mjs text|style|diff|versions` and `review-calibration.mjs match|stale`. The tracker scripts do not run from here: name in your report a work item you needed and could not read.
+- node: only `node <plugin>/scripts/project-map.mjs resolve|missing`, `prd-section.mjs find|index`, `figma-read.mjs text|style|props|diff|versions` and `review-calibration.mjs match|stale`. The tracker scripts do not run from here: name in your report a work item you needed and could not read.
 - Paths: write every path in full, the plugin root included. A `NAME=value` assignment is refused, and so are `$(…)`, backticks and a redirect into a file; `> /dev/null` and `2>&1` pass. Chain reads with `&&`, `;` or `|`.
 
 ## Lenses
