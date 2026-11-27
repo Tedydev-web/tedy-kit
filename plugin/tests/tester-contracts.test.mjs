@@ -125,8 +125,11 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "A relative path is written where the session was first started",
     "Record only what a still cannot show",
     "or you delete it before the build",
-    "Say in the video what each step is",
-    "never a secret or a verdict",
+    "A `fail` points at what is wrong",
+    "(never `--full`), then, with no scroll in between,",
+    "not what you clicked",
+    "mark the place where it should be",
+    "The build refuses a `fail` without a mark",
     "says what to watch for and at which second",
     "--cursor --contact-sheet",
     "You cannot play a video. Open the contact sheet with Read",
@@ -140,4 +143,7 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "Leave them unless the recipe names them",
   ]) assert.ok(page.includes(line), line);
   assert.match(read("skills/dev/references/running-the-app.md"), /`browser-driver\.md` beside this file says how/);
+  for (const line of ["A `fail` carries at least one mark on a screenshot of the page", "refuses a `fail` without a mark and a mark that reaches outside its screenshot", '"marks": [{ "x": 0, "y": 64, "width": 1440, "height": 48, "label": "<what is wrong at this spot>" }]']) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);
+  assert.ok(read("agents/test-runner.md").includes("every `fail` with a mark on its screenshot at the spot that is wrong"));
+  assert.doesNotMatch(page, /__step|note of each step|highlight <ref>/);
 });

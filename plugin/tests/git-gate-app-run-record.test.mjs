@@ -120,7 +120,7 @@ test("evidence.mjs build --repo writes no record while an item failed, and says 
   const folder = join(root, "evidence");
   mkdirSync(folder);
   writeFileSync(join(folder, "shot.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0x86, 0, 0, 3, 0x4c]));
-  const item = (status) => ({ title: "Save", expected: "A toast", status, seen: "No toast", media: [{ file: "shot.png" }] });
+  const item = (status) => ({ title: "Save", expected: "A toast", status, seen: "No toast", media: [{ file: "shot.png", marks: [{ x: 10, y: 10, width: 100, height: 30, label: "no toast here" }] }] });
   writeFileSync(join(folder, "evidence.json"), JSON.stringify({ title: "Run", items: [item("seen"), item("fail")] }));
   const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
   const built = run(["build", join(folder, "evidence.json"), "--lang", "en", "--repo", worktree]);

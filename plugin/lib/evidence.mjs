@@ -14,7 +14,10 @@ const STATUSES = ["seen", "fail", "not-run"];
 const TOP_KEYS = ["title", "lang", "facts", "setup", "items"];
 const FACT_KEYS = ["name", "value", "url"];
 const ITEM_KEYS = ["title", "where", "link", "steps", "expected", "status", "seen", "derived", "reason", "media"];
-const MEDIA_KEYS = ["file", "caption"];
+const MEDIA_KEYS = ["file", "caption", "marks"];
+const MARK_KEYS = ["x", "y", "width", "height", "label"];
+const MARK_SLACK_PX = 1;
+const isContactSheet = (file) => /\.contact-sheet\.png$/i.test(String(file ?? ""));
 const TOKEN_SHAPE = new RegExp(SECRET_SHAPE.source);
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 const CHAIN_ADDRESS = /\b0x[0-9a-fA-F]{40}\b/g;
@@ -137,8 +140,23 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
       if (!path) found.push(`${where}.file: must be a relative path inside the manifest's folder`);
       else if (!MEDIA_TYPES[extname(path).toLowerCase()]) found.push(`${where}.file: must end in ${Object.keys(MEDIA_TYPES).join(", ")}`);
       else if (!existsSync(path) || !statSync(path).isFile()) found.push(`${where}.file: ${media.file} does not exist`);
-      else bytes += statSync(path).size;
+      else {
+        bytes += statSync(path).size;
+        if (media.marks === undefined) continue;
+        const size = isContactSheet(path) ? null : pngSize(path);
+        if (!size) found.push(`${where}.marks: a mark goes on a PNG screenshot of the page, never on a video, a contact sheet or another image type`);
+        for (const [mark, value] of rows(media.marks, `${where}.marks`)) {
+          const spot = `${where}.marks[${mark}]`;
+          unknown(value, MARK_KEYS, spot);
+          text(value.label, `${spot}.label`);
+          const { x, y, width, height } = value;
+          if (![x, y, width, height].every(Number.isFinite) || x < 0 || y < 0 || width <= 0 || height <= 0) found.push(`${spot}: x, y, width and height are numbers of pixels in the screenshot, from its top left corner`);
+          else if (size && (x + width > size.width + MARK_SLACK_PX || y + height > size.height + MARK_SLACK_PX)) found.push(`${spot}: reaches outside the screenshot (${size.width}×${size.height} px); take the box and the screenshot at the same scroll position, and cut the box to the part that shows`);
+        }
+      }
     }
+    if (item.status === "fail" && list(item.media).length && !list(item.media).some((media) => list(media?.marks).length))
+      found.push(`${here}.media: a "fail" needs a mark on a screenshot that points at what is wrong: "marks": [{ "x", "y", "width", "height", "label" }] in the screenshot's pixels; for something missing, mark the place where it should be`);
   }
   if (bytes > maxBytes) found.push(`media: ${(bytes / 1024 / 1024).toFixed(1)} MB in total, above the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit; cut a video or drop a file`);
   const cited = new Set(list(manifest.items).flatMap((item) => list(item?.media).map((media) => mediaPath(dir, media?.file))));
@@ -160,6 +178,8 @@ function pngSize(path) {
   return header.toString("latin1", 1, 4) === "PNG" ? { width: header.readUInt32BE(16), height: header.readUInt32BE(20) } : null;
 }
 
+const MAX_SHOT_PX = 520;
+const LOW_MARK_SHARE = 0.06;
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ESCAPES[char]);
 const inline = (value) => escape(value).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -182,6 +202,12 @@ figure{margin:10px 0;flex:1 1 100%}figure.narrow{flex:0 1 240px}
 img,video{max-width:100%;max-height:520px;border:1px solid #d1d5db;border-radius:6px}
 video{background:#000}
 img{object-fit:contain;cursor:zoom-in}
+label.marked{display:block;position:relative;max-width:var(--fit);line-height:0}
+label.marked img{display:block;box-sizing:border-box;width:100%;max-height:none}
+input:checked+label.marked{max-width:var(--full)}
+.mark{position:absolute;box-sizing:border-box;border:2px solid #dc2626;border-radius:3px;box-shadow:0 0 0 1px #fff}
+.mark b{position:absolute;left:-2px;bottom:100%;width:max-content;max-width:220px;margin-bottom:2px;padding:2px 6px;background:#dc2626;color:#fff;font:600 12px/1.35 system-ui,sans-serif;border-radius:3px}
+.mark.low b{bottom:auto;top:100%;margin:2px 0 0}.mark.right b{left:auto;right:-2px}
 figure.narrow:has(input:checked){flex-basis:100%}
 input:checked+label img{max-height:none;cursor:zoom-out}
 figcaption{font-size:13px;color:#374151}.meta{display:block;color:#6b7280}
@@ -205,7 +231,15 @@ export function render(manifest, dir, lang) {
     const meta = [captured, size && `${size.width}×${size.height} px`, `${Math.max(1, Math.round(stat.size / 1024))} KB`, type.startsWith("image/") && text["report.zoom"]].filter(Boolean).join(" · ");
     const caption = [item.status === "not-run" && text["report.context"], media.caption].filter(Boolean).map(inline).join(" · ");
     const id = `m${item.number}-${at + 1}`;
-    const body = type.startsWith("video/") ? `<video controls preload="metadata" src="${source}"></video>` : `<input type="checkbox" id="${id}" hidden><label for="${id}"><img src="${source}" alt="${escape(media.caption ?? "")}"></label>`;
+    const percent = (part, whole) => `${Number(((part / whole) * 100).toFixed(2))}%`;
+    const marks = size
+      ? list(media.marks).map((mark) => {
+          const place = ["mark", mark.y < size.height * LOW_MARK_SHARE && "low", mark.x + mark.width / 2 > size.width / 2 && "right"].filter(Boolean).join(" ");
+          return `<span class="${place}" style="left:${percent(mark.x, size.width)};top:${percent(mark.y, size.height)};width:${percent(mark.width, size.width)};height:${percent(mark.height, size.height)}"><b>${escape(mark.label)}</b></span>`;
+        })
+      : [];
+    const fit = marks.length ? ` class="marked" style="--fit:${Math.round(Math.min(size.width, (MAX_SHOT_PX * size.width) / size.height))}px;--full:${size.width}px"` : "";
+    const body = type.startsWith("video/") ? `<video controls preload="metadata" src="${source}"></video>` : `<input type="checkbox" id="${id}" hidden><label for="${id}"${fit}><img src="${source}" alt="${escape(media.caption ?? "")}">${marks.join("")}</label>`;
     return `<figure class="${size && size.width <= NARROW_PX ? "narrow" : "wide"}">${body}<figcaption>${caption}<span class="meta">${escape(meta)}</span></figcaption></figure>`;
   };
   const card = (item) => `

@@ -131,7 +131,7 @@ test("check validates without writing, and a refusal exits non-zero with every p
 
 test("a failed item needs what was seen and its media, and is shown as failed ahead of the other groups", () => {
   const dir = folder();
-  const failed = seen({ status: "fail", title: "Header stays in view" });
+  const failed = seen({ status: "fail", title: "Header stays in view", media: [{ file: "shots/phone.png", caption: "after a scroll", marks: [{ x: 10, y: 20, width: 300, height: 40, label: "the header row is gone" }] }] });
   assert.deepEqual(problems(manifest([failed]), dir), []);
   assert.ok(problems(manifest([{ ...failed, media: [] }]), dir).some((line) => /marked "fail" needs at least one screenshot or video/.test(line)));
   assert.ok(problems(manifest([{ ...failed, reason: "no clock" }]), dir).some((line) => /belongs to a "not-run" item/.test(line)));
@@ -211,4 +211,30 @@ test("a recorded video is used or gone, and says what to watch", () => {
   mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
   writeFileSync(join(dir, "node_modules", "pkg", "demo.webm"), "x");
   assert.doesNotMatch(lines([seen({ media: [{ file: "shots/flow.webm", caption: "The toast appears at 0:02" }] }), notRun()]), /demo\.webm/);
+});
+
+test("a fail points at what is wrong: a mark on a screenshot, drawn by the report", () => {
+  const dir = folder();
+  const fail = (media) => seen({ status: "fail", title: "Count under All time", media });
+  const lines = (media) => problems(manifest([fail(media)]), dir).join("\n");
+  const mark = (extra = {}) => ({ x: 39, y: 211, width: 78, height: 42, label: "shows 4 of 4; spec: no count", ...extra });
+  assert.match(lines([{ file: "shots/phone.png" }]), /items\[0\]\.media: a "fail" needs a mark on a screenshot that points at what is wrong/);
+  assert.equal(lines([{ file: "shots/phone.png", marks: [mark()] }]), "");
+  assert.equal(problems(manifest([seen({ media: [{ file: "shots/phone.png", marks: [mark()] }] })]), dir).join("\n"), "");
+  assert.match(lines([{ file: "shots/phone.png", marks: [mark({ x: 380 })] }]), /marks\[0\]: reaches outside the screenshot \(390×844 px\)/);
+  assert.match(lines([{ file: "shots/phone.png", marks: [mark({ width: 0 })] }]), /marks\[0\]: x, y, width and height are numbers of pixels/);
+  assert.match(lines([{ file: "shots/phone.png", marks: [mark({ label: " " })] }]), /marks\[0\]\.label/);
+  assert.match(lines([{ file: "shots/phone.png", marks: [mark({ colour: "red" })] }]), /marks\[0\]: unknown key "colour"/);
+  assert.match(lines([{ file: "shots/phone.png", marks: "here" }]), /marks: must be a list/);
+  assert.equal(lines([{ file: "shots/phone.png", marks: [mark({ x: 311.6, y: 801.5, width: 78.9, height: 42.9 })] }]), "");
+  copyFileSync(join(dir, "shots/desktop.png"), join(dir, "shots/flow.contact-sheet.png"));
+  assert.match(lines([{ file: "shots/flow.contact-sheet.png", marks: [mark()] }]), /marks: a mark goes on a PNG screenshot of the page, never on a video, a contact sheet/);
+  assert.match(lines([{ file: "shots/phone.png" }, { file: "shots/flow.contact-sheet.png" }]), /a "fail" needs a mark/);
+  const html = render(manifest([fail([{ file: "shots/phone.png", caption: "Stamps tab", marks: [mark(), mark({ x: 0, y: 4, width: 390, height: 20, label: "second place" }), mark({ x: 300, label: "a <b> & more" })] }])]), dir, "en");
+  assert.match(html, /<span class="mark" style="left:10%;top:25%;width:20%;height:4\.98%"><b>shows 4 of 4; spec: no count<\/b><\/span>/);
+  assert.match(html, /<span class="mark low" style="left:0%;top:0\.47%;width:100%;height:2\.37%"><b>second place<\/b><\/span>/);
+  assert.match(html, /<span class="mark right" style="left:76\.92%;top:25%;width:20%;height:4\.98%"><b>a &lt;b&gt; &amp; more<\/b><\/span>/);
+  assert.equal(html.split('<span class="mark').length - 1, 3);
+  assert.match(html, /<label for="m1-1" class="marked" style="--fit:240px;--full:390px">/);
+  assert.doesNotMatch(render(manifest(), dir, "en"), /<span class="mark|class="marked"/);
 });
