@@ -238,3 +238,13 @@ test("a fail points at what is wrong: a mark on a screenshot, drawn by the repor
   assert.match(html, /<label for="m1-1" class="marked" style="--fit:240px;--full:390px">/);
   assert.doesNotMatch(render(manifest(), dir, "en"), /<span class="mark|class="marked"/);
 });
+
+test("a check that ran says how it got there: a seen or fail item without steps is refused", () => {
+  const dir = folder();
+  const lines = (item) => problems(manifest([item]), dir).join("\n");
+  assert.match(lines(seen({ steps: undefined })), /items\[0\]\.steps: an item marked "seen" needs the steps that led to what its media shows, in order/);
+  assert.match(lines(seen({ steps: [] })), /items\[0\]\.steps: an item marked "seen" needs the steps/);
+  assert.match(lines(seen({ status: "fail", steps: undefined, media: [{ file: "shots/phone.png", marks: [{ x: 1, y: 1, width: 10, height: 10, label: "wrong" }] }] })), /items\[0\]\.steps: an item marked "fail" needs the steps/);
+  assert.equal(lines(seen()), "");
+  assert.equal(lines(notRun()), "");
+});

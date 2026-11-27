@@ -123,6 +123,7 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
     if (!STATUSES.includes(item.status)) found.push(`${here}.status: must be "seen", "fail" or "not-run"`);
     if (item.status === "seen" || item.status === "fail") {
       text(item.seen, `${here}.seen`);
+      if (!list(item.steps).length) found.push(`${here}.steps: an item marked "${item.status}" needs the steps that led to what its media shows, in order`);
       if (!list(item.media).length) found.push(`${here}.media: an item marked "${item.status}" needs at least one screenshot or video`);
       for (const key of ["derived", "reason"]) if (item[key] !== undefined) found.push(`${here}.${key}: belongs to a "not-run" item`);
     }
