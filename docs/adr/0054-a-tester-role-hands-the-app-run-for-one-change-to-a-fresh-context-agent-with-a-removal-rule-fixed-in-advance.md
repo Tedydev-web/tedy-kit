@@ -48,6 +48,14 @@ Five reruns on the same three pairs followed decisions 10 to 13 (the sixth, a co
 
 Not changed: refused commands (3 of 5 reruns had one) are still counted in real use.
 
+Tried on one app after these decisions, six runs. Two ran on a tree the wording was never written from, which holds no defect a user can see; four were a third pass on the earlier pairs, so their catch counts are tuned numbers. One run was blocked at sign-in for a cause not established, and one lost the role's report to an API timeout.
+
+- Decision 14 held as built: the role wrote `spec.md` in 6 of 6, and no id was missing from `checks.md`. It did not split a line: the same input became 38 to 68 ids, and the requirement that names the defect stayed inside one id with two others in 6 of 6. The defect was still caught in 2 of 2, by an agent that made the table scroll.
+- Decision 15 held for the session, the paths and the sign-in: no media outside its folder (six before), one `auth login` and no secret in a command in 6 of 6. It did not hold for the console, read in three of five runs, and a host the allowlist blocked was never named.
+- Decision 16 held for recording and not for the report: the five runs that reached the app recorded 40 videos, each with a contact sheet, 1.9 to 6.8 MB a run against the 25 MB limit. The agent then cited the sheet or a screenshot: 3 of 85 items carry the video file and 1 of 11 failed checks does, so three of five reports embed no video, and the agent opened 12 of 40 sheets. The count the build prints made this visible. Putting the video into the report by a mechanical step, where wording did not, is the open change.
+- Decision 17 as tried by hand: a save needs the form's selectors when its button carries no `type` attribute, and a save opens the tool's default session, which is then closed.
+- A fail on the tree without the defect: one known from earlier passes, asked only by the spec as read later, in 2 of 2; and one new verdict on a sample record the backend does not hold, in 1 of 2. No blocked host was reported as a defect.
+
 ## Consequences
 
 - The gate does not stop a shell command that rewrites a file: `sed -i`, a redirect, a script. Decision 4 notices a change to a tracked or untracked file afterwards; it does not notice a change to an ignored file or to anything outside the worktree.
