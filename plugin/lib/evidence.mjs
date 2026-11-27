@@ -181,7 +181,7 @@ function pngSize(path) {
 }
 
 const MAX_SHOT_PX = 520;
-const LOW_MARK_SHARE = 0.06;
+const EDGE_PX = 60;
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ESCAPES[char]);
 const inline = (value) => escape(value).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -208,8 +208,10 @@ label.marked{display:block;position:relative;max-width:var(--fit);line-height:0}
 label.marked img{display:block;box-sizing:border-box;width:100%;max-height:none}
 input:checked+label.marked{max-width:var(--full)}
 .mark{position:absolute;box-sizing:border-box;border:2px solid #dc2626;border-radius:3px;box-shadow:0 0 0 1px #fff}
-.mark b{position:absolute;left:-2px;bottom:100%;width:max-content;max-width:220px;margin-bottom:2px;padding:2px 6px;background:#dc2626;color:#fff;font:600 12px/1.35 system-ui,sans-serif;border-radius:3px}
-.mark.low b{bottom:auto;top:100%;margin:2px 0 0}.mark.right b{left:auto;right:-2px}
+.mark b,.note b{min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
+.mark b{position:absolute;right:100%;top:-2px;margin-right:3px;box-shadow:0 0 0 1px #fff}
+.mark.edge b{right:auto;left:100%;margin:0 0 0 3px}
+.note{display:block;color:#991b1b;font-weight:600}.note b{display:inline-block;margin-right:6px}
 figure.narrow:has(input:checked){flex-basis:100%}
 input:checked+label img{max-height:none;cursor:zoom-out}
 figcaption{font-size:13px;color:#374151}.meta{display:block;color:#6b7280}
@@ -235,14 +237,12 @@ export function render(manifest, dir, lang) {
     const id = `m${item.number}-${at + 1}`;
     const percent = (part, whole) => `${Number(((part / whole) * 100).toFixed(2))}%`;
     const marks = size
-      ? list(media.marks).map((mark) => {
-          const place = ["mark", mark.y < size.height * LOW_MARK_SHARE && "low", mark.x + mark.width / 2 > size.width / 2 && "right"].filter(Boolean).join(" ");
-          return `<span class="${place}" style="left:${percent(mark.x, size.width)};top:${percent(mark.y, size.height)};width:${percent(mark.width, size.width)};height:${percent(mark.height, size.height)}"><b>${escape(mark.label)}</b></span>`;
-        })
+      ? list(media.marks).map((mark, number) => `<span class="mark${mark.x < EDGE_PX ? " edge" : ""}" style="left:${percent(mark.x, size.width)};top:${percent(mark.y, size.height)};width:${percent(mark.width, size.width)};height:${percent(mark.height, size.height)}"><b>${number + 1}</b></span>`)
       : [];
+    const notes = marks.map((_, number) => `<span class="note"><b>${number + 1}</b>${inline(media.marks[number].label)}</span>`).join("");
     const fit = marks.length ? ` class="marked" style="--fit:${Math.round(Math.min(size.width, (MAX_SHOT_PX * size.width) / size.height))}px;--full:${size.width}px"` : "";
     const body = type.startsWith("video/") ? `<video controls preload="metadata" src="${source}"></video>` : `<input type="checkbox" id="${id}" hidden><label for="${id}"${fit}><img src="${source}" alt="${escape(media.caption ?? "")}">${marks.join("")}</label>`;
-    return `<figure class="${size && size.width <= NARROW_PX ? "narrow" : "wide"}">${body}<figcaption>${caption}<span class="meta">${escape(meta)}</span></figcaption></figure>`;
+    return `<figure class="${size && size.width <= NARROW_PX ? "narrow" : "wide"}">${body}<figcaption>${notes}${caption}<span class="meta">${escape(meta)}</span></figcaption></figure>`;
   };
   const card = (item) => `
 <section class="card ${item.status}" id="item-${item.number}">
