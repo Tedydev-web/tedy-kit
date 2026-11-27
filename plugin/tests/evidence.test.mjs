@@ -20,12 +20,12 @@ function png(width, height) {
   return bytes;
 }
 
-function folder() {
+function folder({ video = false } = {}) {
   const dir = tempDir("tedy-evidence-");
   mkdirSync(join(dir, "shots"));
   writeFileSync(join(dir, "shots", "phone.png"), png(390, 844));
   writeFileSync(join(dir, "shots", "desktop.png"), png(1280, 800));
-  writeFileSync(join(dir, "shots", "flow.webm"), Buffer.from("not a real video"));
+  if (video) writeFileSync(join(dir, "shots", "flow.webm"), Buffer.from("not a real video"));
   return dir;
 }
 
@@ -36,9 +36,9 @@ const manifest = (items = [seen(), notRun()], extra = {}) => ({ title: "Evidence
 const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
 
 test("build writes one self-contained HTML file beside the manifest", () => {
-  const dir = folder();
+  const dir = folder({ video: true });
   const file = join(dir, "evidence.json");
-  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/phone.png" }, { file: "shots/desktop.png" }, { file: "shots/flow.webm" }] }), notRun()])));
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/phone.png" }, { file: "shots/desktop.png" }, { file: "shots/flow.webm", caption: "The toast appears at 0:02" }] }), notRun()])));
   const built = run(["build", file, "--lang", "en"]);
   assert.equal(built.status, 0, built.stderr);
   assert.match(built.stdout, /2 item\(s\), 1 seen, 1 not run/);
@@ -165,9 +165,9 @@ test("a spec.md beside the manifest makes every numbered line owe a place in che
 });
 
 test("check and build say how many items carry a video and how many spec lines came back", () => {
-  const dir = folder();
+  const dir = folder({ video: true });
   const file = join(dir, "evidence.json");
-  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.webm" }, { file: "shots/phone.png" }] }), seen(), notRun()])));
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.webm", caption: "The toast appears at 0:02" }, { file: "shots/phone.png" }] }), seen(), notRun()])));
   assert.match(run(["check", file]).stdout, /3 item\(s\), 2 seen, 1 not run, 1 with video\n/);
   writeFileSync(join(dir, "spec.md"), "S1 a\nS2 b\n");
   writeFileSync(join(dir, "checks.md"), "1. a [S1]\n2. b [S2]\n");
@@ -179,18 +179,36 @@ test("check and build say how many items carry a video and how many spec lines c
 });
 
 test("a cited contact sheet brings its video into the report, once", () => {
-  const dir = folder();
+  const dir = folder({ video: true });
   const file = join(dir, "evidence.json");
   copyFileSync(join(dir, "shots/phone.png"), join(dir, "shots/flow.contact-sheet.png"));
   copyFileSync(join(dir, "shots/phone.png"), join(dir, "shots/alone.contact-sheet.png"));
-  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.contact-sheet.png" }] }), seen({ media: [{ file: "shots/alone.contact-sheet.png" }] }), notRun()])));
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.contact-sheet.png", caption: "The rows narrow at 0:01" }] }), seen({ media: [{ file: "shots/alone.contact-sheet.png" }] }), notRun()])));
   assert.match(run(["check", file]).stdout, /1 with video \(1 attached to its contact sheet\)\n/);
   const built = run(["build", file, "--lang", "en"]);
   assert.equal(built.status, 0);
   assert.equal(readFileSync(join(dir, "evidence.html"), "utf8").split("<video").length - 1, 1);
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).items[0].media, [{ file: "shots/flow.contact-sheet.png" }]);
-  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.contact-sheet.png" }, { file: "shots/flow.webm" }] }), notRun()])));
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).items[0].media, [{ file: "shots/flow.contact-sheet.png", caption: "The rows narrow at 0:01" }]);
+  assert.match(readFileSync(join(dir, "evidence.html"), "utf8"), /<video[^>]*><\/video>[\s\S]{0,200}The rows narrow at 0:01/);
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.contact-sheet.png" }, { file: "shots/flow.webm", caption: "The toast appears at 0:02" }] }), notRun()])));
   assert.match(run(["check", file]).stdout, /1 with video\n/);
   run(["build", file, "--lang", "en"]);
   assert.equal(readFileSync(join(dir, "evidence.html"), "utf8").split("<video").length - 1, 1);
+});
+
+test("a recorded video is used or gone, and says what to watch", () => {
+  const dir = folder({ video: true });
+  const lines = (items) => problems(manifest(items), dir).join("\n");
+  assert.match(lines([seen(), notRun()]), /shots\/flow\.webm: a video no item cites; put it in the media of the check it proves with a caption, or delete it/);
+  assert.match(lines([seen({ media: [{ file: "shots/flow.webm" }] }), notRun()]), /items\[0\]\.media\[0\]\.caption: a video needs a caption that says what to watch for and at which second/);
+  assert.equal(lines([seen({ media: [{ file: "shots/flow.webm", caption: "The toast appears at 0:02" }] }), notRun()]), "");
+  writeFileSync(join(dir, "shots", "flow.contact-sheet.png"), readFileSync(join(dir, "shots", "phone.png")));
+  const file = join(dir, "evidence.json");
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.contact-sheet.png" }] }), notRun()])));
+  const refused = run(["check", file]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /items\[0\]\.media\[1\]\.caption: a video needs a caption/);
+  mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
+  writeFileSync(join(dir, "node_modules", "pkg", "demo.webm"), "x");
+  assert.doesNotMatch(lines([seen({ media: [{ file: "shots/flow.webm", caption: "The toast appears at 0:02" }] }), notRun()]), /demo\.webm/);
 });

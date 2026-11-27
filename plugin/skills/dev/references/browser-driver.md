@@ -21,10 +21,14 @@ Every `screenshot` and `record start` path is absolute and inside the evidence f
 
 ## What proves a check
 
-- A check that takes an action (a click, a scroll, typed input, a change of filter or tab) and every `fail` gets a video of that check alone: `agent-browser --session <name> record start <evidence folder>/<check>.webm --cursor --contact-sheet`, the steps, then `record stop`. It leaves `<check>.webm` and `<check>.contact-sheet.png`.
+- Record only what a still cannot show: a check whose result is a change over time (a filter narrowing rows, a drawer opening and closing, a header staying or leaving on scroll, an order of events). A check a screenshot settles gets a screenshot, a `fail` included: a wrong label needs no video.
+- Every video you record ends in the media of the check it proves, with a caption, or you delete it before the build. The build refuses a video no item cites and a video without a caption.
+- One video per check: `agent-browser --session <name> record start <evidence folder>/<check>.webm --cursor --contact-sheet`, the steps, then `record stop`. It leaves `<check>.webm` and `<check>.contact-sheet.png`. Keep it to the steps of its check: seconds, not the whole run.
+- Say in the video what each step is. Before a step, put a one-line note on the page, then act: `agent-browser --session <name> eval "(()=>{let b=document.getElementById('__step');if(!b){b=document.createElement('div');b.id='__step';b.style.cssText='position:fixed;left:0;right:0;bottom:0;padding:8px 14px;background:#111;color:#fff;font:14px system-ui;z-index:2147483647;pointer-events:none';document.body.append(b)}b.textContent='Step 1: type an in the filter. Expect one row';})()"`. The note names the step and what is expected, never a secret or a verdict. Remove it before any screenshot that is evidence of layout: `eval "document.getElementById('__step')?.remove()"`.
+- `highlight <ref>` outlines the element a step is about; the pointer and the changed regions are drawn by the recording itself.
 - You cannot play a video. Open the contact sheet with Read, say what its frames show, and list both files in the item's media, the sheet first: the reader of the report plays the video, so a sheet alone is half the evidence. The build adds a video left beside a sheet you cited. When the sheet misses the frame that matters, take a screenshot of that state and list it too.
-- A state at rest (a label, a column, a layout) gets one screenshot.
-- Keep a video to the steps of its check: seconds, not the whole run.
+- The caption of a video says what to watch for and at which second, read from the sheet's time stamps: "the header row leaves at 0:03". A reader who plays nothing still learns the result from it.
+- A state at rest (a label, a column, a layout) gets one screenshot. `screenshot --annotate` numbers the controls on it; use it when the item has to point at one control among several.
 - Wait on what the user would see, not on time: `wait --text "<text>"`, `wait --url "<pattern>"`, `wait <selector>`.
 
 ## After each screen

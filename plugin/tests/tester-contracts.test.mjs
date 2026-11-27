@@ -38,6 +38,7 @@ test("the tester takes its checks from the task and the spec before the diff, ne
     "`Not checked:` (may be empty)",
     "the build refuses an id that `checks.md` lacks",
     "read `<plugin>/skills/dev/references/browser-driver.md` before the first browser command",
+    "every video you record cited with a caption or deleted",
     "A video goes into the item's media as its own file, after its contact sheet",
     "You never save, show, list or delete one",
     "No secret value appears in your output",
@@ -77,8 +78,10 @@ test("dev, review-pr and reconcile hand the app run to the tester, pass it nothi
     "is named first in the role's report as not covered",
     "one requirement per id",
     "Write the numbered list to `spec.md` in the evidence folder before the spawn, each line starting with its id",
-    "every `fail` gets a video",
-    "It puts a video that sits beside a cited contact sheet into the report, and prints how many items carry a video",
+    "A video is recorded to be used",
+    "refuses a video in the folder that no item cites and a video without a caption",
+    "It puts a video that sits beside a cited contact sheet into the report",
+    "and prints how many items carry a video",
   ]) assert.ok(run.includes(phrase), phrase);
   assert.match(read("skills/review-pr/references/checkout.md"), /driven through the recipe on this head by the `tedy:test-runner` agent/);
   assert.match(read("shared/reconcile-flow.md"), /have the `tedy:test-runner` agent run it on `origin\/<integration branch>`/);
@@ -120,7 +123,11 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "`--username-selector`, `--password-selector`, `--submit-selector`",
     "Every `screenshot` and `record start` path is absolute and inside the evidence folder",
     "A relative path is written where the session was first started",
-    "and every `fail` gets a video of that check alone",
+    "Record only what a still cannot show",
+    "or you delete it before the build",
+    "Say in the video what each step is",
+    "never a secret or a verdict",
+    "says what to watch for and at which second",
     "--cursor --contact-sheet",
     "You cannot play a video. Open the contact sheet with Read",
     "The build adds a video left beside a sheet you cited",

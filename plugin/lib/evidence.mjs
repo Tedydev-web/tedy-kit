@@ -1,5 +1,5 @@
-import { existsSync, openSync, readSync, closeSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { existsSync, openSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SECRET_SHAPE } from "./api-request.mjs";
 import { recordAppRun } from "./app-run-record.mjs";
@@ -31,6 +31,18 @@ function mediaPath(dir, file) {
   return inside === "" || inside.startsWith(`..${sep}`) || inside === ".." ? null : path;
 }
 
+const isVideo = (file) => MEDIA_TYPES[extname(String(file ?? "")).toLowerCase()]?.startsWith("video/") === true;
+
+function videosIn(dir, depth = 0) {
+  if (depth > 3 || !existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name.startsWith(".") || entry.name === "node_modules") return [];
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return videosIn(path, depth + 1);
+    return entry.isFile() && isVideo(entry.name) ? [path] : [];
+  });
+}
+
 export function specLines(dir) {
   const spec = resolve(dir, "spec.md");
   if (!existsSync(spec)) return null;
@@ -50,7 +62,7 @@ export function attachVideos(manifest, dir) {
       if (!video) return [entry];
       attached += 1;
       listed.add(video);
-      return [entry, { file: video }];
+      return [entry, { file: video, ...(filled(entry.caption) ? { caption: entry.caption } : {}) }];
     });
   }
   return attached;
@@ -120,6 +132,7 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
       const where = `${here}.media[${index}]`;
       unknown(media, MEDIA_KEYS, where);
       text(media.caption, `${where}.caption`, false);
+      if (isVideo(media.file) && !filled(media.caption)) found.push(`${where}.caption: a video needs a caption that says what to watch for and at which second`);
       const path = mediaPath(dir, media.file);
       if (!path) found.push(`${where}.file: must be a relative path inside the manifest's folder`);
       else if (!MEDIA_TYPES[extname(path).toLowerCase()]) found.push(`${where}.file: must end in ${Object.keys(MEDIA_TYPES).join(", ")}`);
@@ -128,6 +141,8 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
     }
   }
   if (bytes > maxBytes) found.push(`media: ${(bytes / 1024 / 1024).toFixed(1)} MB in total, above the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit; cut a video or drop a file`);
+  const cited = new Set(list(manifest.items).flatMap((item) => list(item?.media).map((media) => mediaPath(dir, media?.file))));
+  for (const video of videosIn(dir)) if (!cited.has(video)) found.push(`${relative(dir, video)}: a video no item cites; put it in the media of the check it proves with a caption, or delete it`);
   const spec = specLines(dir);
   if (spec && spec.ids.length === 0) found.push("spec.md: holds no numbered line (S1, S2, …), so nothing can be checked against checks.md");
   for (const id of spec?.missing ?? []) found.push(`spec.md: ${id} is not in checks.md; add it beside the check that covers it, under Unclear, or under Not checked with the reason`);
@@ -259,7 +274,7 @@ function main(args) {
   const ran = manifest.items.filter((item) => item.status === "seen").length;
   const failed = manifest.items.filter((item) => item.status === "fail").length;
   const notRun = manifest.items.length - ran - failed;
-  const videos = manifest.items.filter((item) => (item.media ?? []).some((entry) => MEDIA_TYPES[extname(entry.file).toLowerCase()]?.startsWith("video/"))).length;
+  const videos = manifest.items.filter((item) => (item.media ?? []).some((entry) => isVideo(entry.file))).length;
   const spec = specLines(dirname(path));
   const counts = `${manifest.items.length} item(s), ${ran} seen, ${notRun} not run${failed ? `, ${failed} failed` : ""}, ${videos} with video${attached ? ` (${attached} attached to its contact sheet)` : ""}${spec ? `, ${spec.ids.length} of ${spec.ids.length} spec lines in checks.md` : ""}`;
   if (command === "check") {
