@@ -76,7 +76,7 @@ test("dev, review-pr and reconcile hand the app run to the tester, pass it nothi
     "a spec line you pass as text goes word for word, never as a summary",
     "is named first in the role's report as not covered",
     "one requirement per id",
-    "Write the numbered list to `spec.md` in the evidence folder before the spawn",
+    "Write the numbered list to `spec.md` in the evidence folder before the spawn, each line starting with its id",
     "every `fail` gets a video",
     "It prints how many items carry a video",
   ]) assert.ok(run.includes(phrase), phrase);
@@ -116,6 +116,8 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "run `agent-browser skills get core` once before the first browser command",
     "One session per run, named on every command",
     "Never use the unnamed default session",
+    "that line is the list's doing, not a defect of the change",
+    "`--username-selector`, `--password-selector`, `--submit-selector`",
     "Every `screenshot` and `record start` path is absolute and inside the evidence folder",
     "A relative path is written where the session was first started",
     "and every `fail` gets a video of that check alone",

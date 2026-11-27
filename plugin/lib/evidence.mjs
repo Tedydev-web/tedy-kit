@@ -34,7 +34,7 @@ function mediaPath(dir, file) {
 export function specLines(dir) {
   const spec = resolve(dir, "spec.md");
   if (!existsSync(spec)) return null;
-  const ids = [...new Set((readFileSync(spec, "utf8").match(/^\s*(?:[-*]\s*)?S\d+\b/gm) ?? []).map((line) => line.replace(/^[\s*-]*/, "")))];
+  const ids = [...new Set([...readFileSync(spec, "utf8").matchAll(/^[\s>#|*`-]*(?:\d+[.)]\s*)?[*`]*(S\d+)\b/gm)].map((match) => match[1]))];
   const checks = existsSync(resolve(dir, "checks.md")) ? readFileSync(resolve(dir, "checks.md"), "utf8") : "";
   return { ids, missing: ids.filter((id) => !new RegExp(`\\b${id}\\b`).test(checks)) };
 }

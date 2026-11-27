@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { problems, render } from "../lib/evidence.mjs";
+import { problems, render, specLines } from "../lib/evidence.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/evidence.mjs", import.meta.url));
@@ -159,6 +159,9 @@ test("a spec.md beside the manifest makes every numbered line owe a place in che
   assert.equal(lines(), "");
   writeFileSync(join(dir, "spec.md"), "The form saves\n");
   assert.match(lines(), /spec\.md: holds no numbered line/);
+  writeFileSync(join(dir, "checks.md"), "nothing\n");
+  writeFileSync(join(dir, "spec.md"), "**S1** a\n1. S2 b\n| S3 | c |\n### S4 d\n- `S5` e\n> S6 f\nSee S7 for more\n");
+  assert.deepEqual(specLines(dir), { ids: ["S1", "S2", "S3", "S4", "S5", "S6"], missing: ["S1", "S2", "S3", "S4", "S5", "S6"] });
 });
 
 test("check and build say how many items carry a video and how many spec lines came back", () => {
