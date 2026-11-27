@@ -39,6 +39,23 @@ export function specLines(dir) {
   return { ids, missing: ids.filter((id) => !new RegExp(`\\b${id}\\b`).test(checks)) };
 }
 
+export function attachVideos(manifest, dir) {
+  let attached = 0;
+  for (const item of list(manifest?.items)) {
+    if (!Array.isArray(item?.media)) continue;
+    const listed = new Set(item.media.map((entry) => entry?.file));
+    item.media = item.media.flatMap((entry) => {
+      const base = /^(.*)\.contact-sheet\.png$/i.exec(filled(entry?.file) ? entry.file : "")?.[1];
+      const video = base && [".webm", ".mp4"].map((ext) => `${base}${ext}`).find((name) => !listed.has(name) && mediaPath(dir, name) && existsSync(mediaPath(dir, name)));
+      if (!video) return [entry];
+      attached += 1;
+      listed.add(video);
+      return [entry, { file: video }];
+    });
+  }
+  return attached;
+}
+
 export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
   if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) return ["the manifest is not a JSON object"];
   const found = [];
@@ -233,6 +250,7 @@ function main(args) {
     return 1;
   }
   const path = resolve(file);
+  const attached = attachVideos(manifest, dirname(path));
   const found = problems(manifest, dirname(path));
   if (found.length) {
     process.stderr.write(`evidence: refused, ${found.length} problem(s) in ${file}:\n${found.map((line) => `- ${line}`).join("\n")}\n`);
@@ -243,7 +261,7 @@ function main(args) {
   const notRun = manifest.items.length - ran - failed;
   const videos = manifest.items.filter((item) => (item.media ?? []).some((entry) => MEDIA_TYPES[extname(entry.file).toLowerCase()]?.startsWith("video/"))).length;
   const spec = specLines(dirname(path));
-  const counts = `${manifest.items.length} item(s), ${ran} seen, ${notRun} not run${failed ? `, ${failed} failed` : ""}, ${videos} with video${spec ? `, ${spec.ids.length} of ${spec.ids.length} spec lines in checks.md` : ""}`;
+  const counts = `${manifest.items.length} item(s), ${ran} seen, ${notRun} not run${failed ? `, ${failed} failed` : ""}, ${videos} with video${attached ? ` (${attached} attached to its contact sheet)` : ""}${spec ? `, ${spec.ids.length} of ${spec.ids.length} spec lines in checks.md` : ""}`;
   if (command === "check") {
     process.stdout.write(`evidence: ok, ${counts}\n`);
     return 0;

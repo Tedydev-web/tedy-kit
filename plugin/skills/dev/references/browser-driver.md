@@ -22,7 +22,7 @@ Every `screenshot` and `record start` path is absolute and inside the evidence f
 ## What proves a check
 
 - A check that takes an action (a click, a scroll, typed input, a change of filter or tab) and every `fail` gets a video of that check alone: `agent-browser --session <name> record start <evidence folder>/<check>.webm --cursor --contact-sheet`, the steps, then `record stop`. It leaves `<check>.webm` and `<check>.contact-sheet.png`.
-- You cannot play a video. Open the contact sheet with Read, say what its frames show, and list both files in the item's media, the sheet first. When the sheet misses the frame that matters, take a screenshot of that state and list it too.
+- You cannot play a video. Open the contact sheet with Read, say what its frames show, and list both files in the item's media, the sheet first: the reader of the report plays the video, so a sheet alone is half the evidence. The build adds a video left beside a sheet you cited. When the sheet misses the frame that matters, take a screenshot of that state and list it too.
 - A state at rest (a label, a column, a layout) gets one screenshot.
 - Keep a video to the steps of its check: seconds, not the whole run.
 - Wait on what the user would see, not on time: `wait --text "<text>"`, `wait --url "<pattern>"`, `wait <selector>`.

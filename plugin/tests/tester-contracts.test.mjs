@@ -38,7 +38,7 @@ test("the tester takes its checks from the task and the spec before the diff, ne
     "`Not checked:` (may be empty)",
     "the build refuses an id that `checks.md` lacks",
     "read `<plugin>/skills/dev/references/browser-driver.md` before the first browser command",
-    "A video is cited through its contact sheet",
+    "A video goes into the item's media as its own file, after its contact sheet",
     "You never save, show, list or delete one",
     "No secret value appears in your output",
     "is read only through `node <plugin>/scripts/verify-secret.mjs run",
@@ -78,7 +78,7 @@ test("dev, review-pr and reconcile hand the app run to the tester, pass it nothi
     "one requirement per id",
     "Write the numbered list to `spec.md` in the evidence folder before the spawn, each line starting with its id",
     "every `fail` gets a video",
-    "It prints how many items carry a video",
+    "It puts a video that sits beside a cited contact sheet into the report, and prints how many items carry a video",
   ]) assert.ok(run.includes(phrase), phrase);
   assert.match(read("skills/review-pr/references/checkout.md"), /driven through the recipe on this head by the `tedy:test-runner` agent/);
   assert.match(read("shared/reconcile-flow.md"), /have the `tedy:test-runner` agent run it on `origin\/<integration branch>`/);
@@ -123,6 +123,7 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "and every `fail` gets a video of that check alone",
     "--cursor --contact-sheet",
     "You cannot play a video. Open the contact sheet with Read",
+    "The build adds a video left beside a sheet you cited",
     "A state at rest (a label, a column, a layout) gets one screenshot",
     "auth login <sign-in name>",
     "Never pass a secret as an argument",

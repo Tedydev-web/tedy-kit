@@ -56,6 +56,8 @@ Tried on one app after these decisions, six runs. Two ran on a tree the wording 
 - Decision 17 as tried by hand: a save needs the form's selectors when its button carries no `type` attribute, and a save opens the tool's default session, which is then closed.
 - A fail on the tree without the defect: one known from earlier passes, asked only by the spec as read later, in 2 of 2; and one new verdict on a sample record the backend does not hold, in 1 of 2. No blocked host was reported as a defect.
 
+19. **The build puts the video beside its contact sheet.** When an item cites `<name>.contact-sheet.png` and `<name>.webm` or `<name>.mp4` sits beside it unlisted, `evidence.mjs` adds the video after the sheet for the check, the size limit and the report, and prints how many it attached; the manifest file is left as written. The agent definition now says the video goes into the item's media as its own file. The maintainer chose this after the six runs: the agent recorded and then left the file out, and the reader of the report is the one who can play it. Replayed on the five stored manifests of those runs, the step raises the items that carry a video from 3 of 85 to 15 of 85 and the videos in the reports from 3 to 16; the other 24 of the 40 recorded videos are cited by no item, through a sheet or otherwise, and stay beside the report.
+
 ## Consequences
 
 - The gate does not stop a shell command that rewrites a file: `sed -i`, a redirect, a script. Decision 4 notices a change to a tracked or untracked file afterwards; it does not notice a change to an ignored file or to anything outside the worktree.

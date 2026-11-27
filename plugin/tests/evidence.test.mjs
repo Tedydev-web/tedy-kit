@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -176,4 +176,21 @@ test("check and build say how many items carry a video and how many spec lines c
   const refused = run(["build", file, "--lang", "en"]);
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /spec\.md: S2 is not in checks\.md/);
+});
+
+test("a cited contact sheet brings its video into the report, once", () => {
+  const dir = folder();
+  const file = join(dir, "evidence.json");
+  copyFileSync(join(dir, "shots/phone.png"), join(dir, "shots/flow.contact-sheet.png"));
+  copyFileSync(join(dir, "shots/phone.png"), join(dir, "shots/alone.contact-sheet.png"));
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.contact-sheet.png" }] }), seen({ media: [{ file: "shots/alone.contact-sheet.png" }] }), notRun()])));
+  assert.match(run(["check", file]).stdout, /1 with video \(1 attached to its contact sheet\)\n/);
+  const built = run(["build", file, "--lang", "en"]);
+  assert.equal(built.status, 0);
+  assert.equal(readFileSync(join(dir, "evidence.html"), "utf8").split("<video").length - 1, 1);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).items[0].media, [{ file: "shots/flow.contact-sheet.png" }]);
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.contact-sheet.png" }, { file: "shots/flow.webm" }] }), notRun()])));
+  assert.match(run(["check", file]).stdout, /1 with video\n/);
+  run(["build", file, "--lang", "en"]);
+  assert.equal(readFileSync(join(dir, "evidence.html"), "utf8").split("<video").length - 1, 1);
 });
