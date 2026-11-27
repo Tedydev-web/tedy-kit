@@ -231,10 +231,10 @@ test("a fail points at what is wrong: a mark on a screenshot, drawn by the repor
   assert.match(lines([{ file: "shots/flow.contact-sheet.png", marks: [mark()] }]), /marks: a mark goes on a PNG screenshot of the page, never on a video, a contact sheet/);
   assert.match(lines([{ file: "shots/phone.png" }, { file: "shots/flow.contact-sheet.png" }]), /a "fail" needs a mark/);
   const html = render(manifest([fail([{ file: "shots/phone.png", caption: "Stamps tab", marks: [mark(), mark({ x: 0, y: 4, width: 390, height: 20, label: "second place" }), mark({ x: 300, label: "a <b> & more" })] }])]), dir, "en");
-  assert.match(html, /<span class="mark edge" style="left:10%;top:25%;width:20%;height:4\.98%"><b>1<\/b><\/span>/);
+  assert.match(html, /<span class="mark" style="left:10%;top:25%;width:20%;height:4\.98%"><b>1<\/b><\/span>/);
   assert.match(html, /<figcaption><span class="note"><b>1<\/b>shows 4 of 4; spec: no count<\/span><span class="note"><b>2<\/b>second place<\/span><span class="note"><b>3<\/b>a &lt;b&gt; &amp; more<\/span>Stamps tab/);
-  assert.match(html, /<span class="mark edge" style="left:0%;top:0\.47%;width:100%;height:2\.37%"><b>2<\/b><\/span>/);
-  assert.match(html, /<span class="mark" style="left:76\.92%;top:25%;width:20%;height:4\.98%"><b>3<\/b><\/span>/);
+  assert.match(html, /<span class="mark low edge" style="left:0%;top:0\.47%;width:100%;height:2\.37%"><b>2<\/b><\/span>/);
+  assert.match(html, /<span class="mark edge" style="left:76\.92%;top:25%;width:20%;height:4\.98%"><b>3<\/b><\/span>/);
   assert.equal(html.split('<span class="mark').length - 1, 3);
   assert.match(html, /<label for="m1-1" class="marked" style="--fit:240px;--full:390px">/);
   assert.doesNotMatch(render(manifest(), dir, "en"), /<span class="mark|class="marked"/);

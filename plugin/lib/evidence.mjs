@@ -181,7 +181,7 @@ function pngSize(path) {
 }
 
 const MAX_SHOT_PX = 520;
-const EDGE_PX = 60;
+const EDGE_PX = 40;
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ESCAPES[char]);
 const inline = (value) => escape(value).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -209,8 +209,8 @@ label.marked img{display:block;box-sizing:border-box;width:100%;max-height:none}
 input:checked+label.marked{max-width:var(--full)}
 .mark{position:absolute;box-sizing:border-box;border:2px solid #dc2626;border-radius:3px;box-shadow:0 0 0 1px #fff}
 .mark b,.note b{min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
-.mark b{position:absolute;right:100%;top:-2px;margin-right:3px;box-shadow:0 0 0 1px #fff}
-.mark.edge b{right:auto;left:100%;margin:0 0 0 3px}
+.mark b{position:absolute;left:100%;bottom:100%;margin:0 0 -4px -4px;box-shadow:0 0 0 1px #fff}
+.mark.low b{bottom:auto;top:100%;margin:-4px 0 0 -4px}.mark.edge b{left:auto;right:100%;margin-left:0;margin-right:-4px}
 .note{display:block;color:#991b1b;font-weight:600}.note b{display:inline-block;margin-right:6px}
 figure.narrow:has(input:checked){flex-basis:100%}
 input:checked+label img{max-height:none;cursor:zoom-out}
@@ -237,7 +237,7 @@ export function render(manifest, dir, lang) {
     const id = `m${item.number}-${at + 1}`;
     const percent = (part, whole) => `${Number(((part / whole) * 100).toFixed(2))}%`;
     const marks = size
-      ? list(media.marks).map((mark, number) => `<span class="mark${mark.x < EDGE_PX ? " edge" : ""}" style="left:${percent(mark.x, size.width)};top:${percent(mark.y, size.height)};width:${percent(mark.width, size.width)};height:${percent(mark.height, size.height)}"><b>${number + 1}</b></span>`)
+      ? list(media.marks).map((mark, number) => `<span class="mark${mark.y < EDGE_PX ? " low" : ""}${mark.x + mark.width > size.width - EDGE_PX ? " edge" : ""}" style="left:${percent(mark.x, size.width)};top:${percent(mark.y, size.height)};width:${percent(mark.width, size.width)};height:${percent(mark.height, size.height)}"><b>${number + 1}</b></span>`)
       : [];
     const notes = marks.map((_, number) => `<span class="note"><b>${number + 1}</b>${inline(media.marks[number].label)}</span>`).join("");
     const fit = marks.length ? ` class="marked" style="--fit:${Math.round(Math.min(size.width, (MAX_SHOT_PX * size.width) / size.height))}px;--full:${size.width}px"` : "";
