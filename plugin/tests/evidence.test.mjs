@@ -82,7 +82,7 @@ test("the manifest is refused when the evidence does not back its claim", () => 
   refused([notRun({ reason: " " })], /items\[0\]\.reason: text is missing/);
   refused([notRun({ seen: "It worked" })], /items\[0\]\.seen: an item that was not run has nothing seen/);
   refused([seen({ reason: "x" })], /items\[0\]\.reason: belongs to a "not-run" item/);
-  refused([seen({ status: "passed" })], /items\[0\]\.status: must be "seen" or "not-run"/);
+  refused([seen({ status: "passed" })], /items\[0\]\.status: must be "seen", "fail" or "not-run"/);
   refused([seen({ media: [{ file: "shots/missing.png" }] })], /shots\/missing\.png does not exist/);
   refused([seen({ media: [{ file: "../outside.png" }] })], /must be a relative path inside the manifest's folder/);
   refused([seen({ media: [{ file: join(dir, "shots", "phone.png") }] })], /must be a relative path inside the manifest's folder/);
@@ -127,4 +127,20 @@ test("check validates without writing, and a refusal exits non-zero with every p
   assert.equal(existsSync(join(dir, "bad.html")), false);
   assert.equal(run(["build"]).status, 2);
   assert.equal(run(["build", join(dir, "absent.json")]).status, 1);
+});
+
+test("a failed item needs what was seen and its media, and is shown as failed ahead of the other groups", () => {
+  const dir = folder();
+  const failed = seen({ status: "fail", title: "Header stays in view" });
+  assert.deepEqual(problems(manifest([failed]), dir), []);
+  assert.ok(problems(manifest([{ ...failed, media: [] }]), dir).some((line) => /marked "fail" needs at least one screenshot or video/.test(line)));
+  assert.ok(problems(manifest([{ ...failed, reason: "no clock" }]), dir).some((line) => /belongs to a "not-run" item/.test(line)));
+  assert.ok(problems(manifest([{ ...failed, status: "failed" }]), dir).some((line) => /must be "seen", "fail" or "not-run"/.test(line)));
+  const html = render(manifest([seen(), failed, notRun()]), dir, "en");
+  assert.match(html, /3 items · 1 run · 1 not run · 1 failed/);
+  assert.match(html, /class="card fail"/);
+  assert.match(html, /class="chip fail">Failed in the app</);
+  assert.ok(html.indexOf("Failed in the app (1)") > 0 && html.indexOf("Failed in the app (1)") < html.indexOf("A. Run in the app (1)"));
+  assert.match(render(manifest([failed]), dir, "vi"), /Rớt trên app \(1\)/);
+  assert.doesNotMatch(render(manifest(), dir, "en"), /failed/i);
 });

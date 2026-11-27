@@ -23,7 +23,18 @@ Status: accepted 2026-11-26 (user decision: a tester that checks one change befo
 6. **When it needs the user.** It returns `blocked: <need>` and the role settles it. For a value the recipe names, it may ask through the host's secret prompt with file delivery.
 7. **A fixed last line.** `Tester: <n> pass, <n> fail, <n> not-run`, copied unchanged into the role's report. A `fail` the role finds wrong is written as `disputed` and goes to the user with the media; the role does not settle it, and it never records `none` on a branch whose last tester run had a `fail`.
 8. **The removal rule, fixed now.** Count after 20 tester runs or on 2026-12-24, whichever comes first. Keep the agent when at least 3 runs reported a defect that led to a code change before the PR, and fewer than 1 in 4 `fail` verdicts were disputed. Otherwise remove the agent, its gate and the tester skill, and return the step to the roles.
-9. **Left out.** Test cases kept between runs for a whole feature, exploratory testing, a tester for devops promotes, a `fail` status in the evidence report, a question tool for the tester.
+9. **Left out.** Test cases kept between runs for a whole feature, exploratory testing, a tester for devops promotes, a question tool for the tester. A `fail` status in the evidence report was left out too, until the amendment below.
+
+## Amended 2026-11-27, before release
+
+Two measured passes came before any release: 36 runs on small pages with known answers, then 12 runs that replayed three past defect and fix pairs of a real admin app, with the grading rules written first. The second pass had no false alarm in 12 runs, wrote its checks before any code in 12 of 12 and changed nothing under test. It also caught a defect the spec states in 0 of 2 runs, and raised a two-readings question in 2 of 4. The maintainer chose to fix what those runs showed and to reverse one line of decision 9.
+
+10. **A line of the spec cannot vanish.** Every criterion and spec line the caller sends ends in `checks.md` as a check, under `Unclear`, or under `Not checked` with the reason. The role passes a spec line word for word, compares `checks.md` with what it passed, and names an uncovered line first. In the replay the spec line was dropped once, named but not driven once, and left undone twice, and nothing showed it.
+11. **The tester makes the state a check needs.** A check that needs a state the app does not show at first gets that state made through the app (more rows per page, a smaller window, a filter, another record) before it becomes `not-run`, and `not-run` says what was tried. In the replay a table of ten rows never scrolled in the window given, and no run made it scroll.
+12. **Every option of a control is driven.** In the replay a run that tried only the option whose result is the same under both readings saw nothing to ask about.
+13. **The evidence report has a `fail` status.** A failed check needs what was seen and its media like a `seen` one, is shown ahead of the other groups, and the build writes no app-run record while an item is `fail`. This reverses "left out" in decision 9 and moves decision 5 from an instruction to the build tool. In 11 of 11 replay runs with a `fail`, the failed check sat in the file as `seen` and the verdict lived only in the report's prose.
+
+Not changed: a command another gate refuses (6 of 12 replay runs had one, and each agent rewrote it) is counted again in real use.
 
 ## Consequences
 

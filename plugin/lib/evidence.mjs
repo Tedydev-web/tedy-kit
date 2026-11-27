@@ -10,7 +10,7 @@ import { chatLanguage, fill, labels } from "./labels.mjs";
 const MEDIA_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4" };
 export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 const NARROW_PX = 520;
-const STATUSES = ["seen", "not-run"];
+const STATUSES = ["seen", "fail", "not-run"];
 const TOP_KEYS = ["title", "lang", "facts", "setup", "items"];
 const FACT_KEYS = ["name", "value", "url"];
 const ITEM_KEYS = ["title", "where", "link", "steps", "expected", "status", "seen", "derived", "reason", "media"];
@@ -80,10 +80,10 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
     url(item.link, `${here}.link`);
     text(item.expected, `${here}.expected`);
     for (const [step, value] of rows(item.steps, `${here}.steps`, "text")) text(value, `${here}.steps[${step}]`);
-    if (!STATUSES.includes(item.status)) found.push(`${here}.status: must be "seen" or "not-run"`);
-    if (item.status === "seen") {
+    if (!STATUSES.includes(item.status)) found.push(`${here}.status: must be "seen", "fail" or "not-run"`);
+    if (item.status === "seen" || item.status === "fail") {
       text(item.seen, `${here}.seen`);
-      if (!list(item.media).length) found.push(`${here}.media: an item marked "seen" needs at least one screenshot or video`);
+      if (!list(item.media).length) found.push(`${here}.media: an item marked "${item.status}" needs at least one screenshot or video`);
       for (const key of ["derived", "reason"]) if (item[key] !== undefined) found.push(`${here}.${key}: belongs to a "not-run" item`);
     }
     if (item.status === "not-run") {
@@ -127,11 +127,11 @@ code{background:#f3f4f6;padding:1px 4px;border-radius:4px;font-size:13px}
 .facts div{border:1px solid #e5e7eb;border-radius:8px;padding:8px 12px}.facts b{display:block;font-size:12px;color:#6b7280;font-weight:600}
 .sum{width:100%;border-collapse:collapse;margin:8px 0 20px}.sum td,.sum th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
 .card{border:1px solid #e5e7eb;border-left:4px solid #16a34a;border-radius:10px;padding:14px 18px;margin:16px 0}
-.card.not-run{border-left-color:#d97706}
+.card.not-run{border-left-color:#d97706}.card.fail{border-left-color:#dc2626}
 .card header{display:flex;gap:12px;align-items:baseline;justify-content:space-between}
 h3{margin:0 0 4px}h4{margin:10px 0 2px;font-size:13px;color:#4b5563}.where{margin:0 0 4px;color:#4b5563;font-size:13px}
 .chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
-.chip.seen{background:#dcfce7;color:#166534}.chip.not-run{background:#fef3c7;color:#92400e}
+.chip.seen{background:#dcfce7;color:#166534}.chip.not-run{background:#fef3c7;color:#92400e}.chip.fail{background:#fee2e2;color:#991b1b}
 .card table{border-collapse:collapse;width:100%;margin:8px 0}.card th{width:130px;text-align:left;vertical-align:top;color:#4b5563;font-weight:600}
 .card td,.card th{border-top:1px solid #f0f0f0;padding:6px 8px}
 .media{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
@@ -148,8 +148,10 @@ export function render(manifest, dir, lang) {
   const text = labels(lang);
   const items = manifest.items.map((item, at) => ({ ...item, number: at + 1 }));
   const ran = items.filter((item) => item.status === "seen");
+  const failed = items.filter((item) => item.status === "fail");
   const notRun = items.filter((item) => item.status === "not-run");
-  const chip = (item) => `<span class="chip ${item.status}">${escape(text[item.status === "seen" ? "report.ran" : "report.notRun"])}</span>`;
+  const CHIPS = { seen: "report.ran", fail: "report.failed", "not-run": "report.notRun" };
+  const chip = (item) => `<span class="chip ${item.status}">${escape(text[CHIPS[item.status]])}</span>`;
   const figure = (item, media, at) => {
     const path = mediaPath(dir, media.file);
     const type = MEDIA_TYPES[extname(path).toLowerCase()];
@@ -170,7 +172,7 @@ export function render(manifest, dir, lang) {
   ${list(item.steps).length ? `<h4>${escape(text["report.steps"])}</h4><ol>${item.steps.map((step) => `<li>${inline(step)}</li>`).join("")}</ol>` : ""}
   <table>
     <tr><th>${escape(text["report.expected"])}</th><td>${inline(item.expected)}</td></tr>
-    ${item.status === "seen" ? `<tr><th>${escape(text["report.seen"])}</th><td>${inline(item.seen)}</td></tr>` : ""}
+    ${item.status !== "not-run" ? `<tr><th>${escape(text["report.seen"])}</th><td>${inline(item.seen)}</td></tr>` : ""}
     ${item.status === "not-run" && item.derived ? `<tr><th>${escape(text["report.derived"])}</th><td>${inline(item.derived)}</td></tr>` : ""}
     ${item.status === "not-run" ? `<tr><th>${escape(text["report.reason"])}</th><td>${inline(item.reason)}</td></tr>` : ""}
   </table>
@@ -178,7 +180,7 @@ export function render(manifest, dir, lang) {
 </section>`;
   const row = (item) => `<tr><td>${item.number}</td><td><a href="#item-${item.number}">${inline(item.title)}</a></td><td>${item.where ? `<code>${escape(item.where)}</code>` : ""}</td><td>${chip(item)}</td><td>${list(item.media).length}</td></tr>`;
   const fact = ({ name, value, url }) => `<div><b>${escape(name)}</b>${url ? `<a href="${escape(url)}">${inline(value)}</a>` : inline(value)}</div>`;
-  const result = fill(text["report.result"], { count: items.length, ran: ran.length, notRun: notRun.length });
+  const result = fill(text["report.result"], { count: items.length, ran: ran.length, notRun: notRun.length }) + (failed.length ? fill(text["report.resultFailed"], { failed: failed.length }) : "");
   return `<!doctype html><html lang="${escape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(manifest.title)}</title>
 <style>
 ${STYLE}
@@ -187,6 +189,7 @@ ${STYLE}
 <div class="facts">${list(manifest.facts).map(fact).join("")}<div><b>${escape(text["report.resultName"])}</b>${escape(result)}</div></div>
 <table class="sum"><tr><th>#</th><th>${escape(text["report.item"])}</th><th>${escape(text["report.where"])}</th><th>${escape(text["report.status"])}</th><th>${escape(text["report.media"])}</th></tr>${items.map(row).join("")}</table>
 ${list(manifest.setup).length ? `<h2>${escape(text["report.setup"])}</h2><ol>${manifest.setup.map((step) => `<li>${inline(step)}</li>`).join("")}</ol>` : ""}
+${failed.length ? `<h2>${escape(fill(text["report.groupFailed"], { count: failed.length }))}</h2>${failed.map(card).join("")}` : ""}
 ${ran.length ? `<h2>${escape(fill(text["report.groupRan"], { count: ran.length }))}</h2>${ran.map(card).join("")}` : ""}
 ${notRun.length ? `<h2>${escape(fill(text["report.groupNotRun"], { count: notRun.length }))}</h2><p>${escape(text["report.notRunNote"])}</p>${notRun.map(card).join("")}` : ""}
 </body></html>
@@ -225,7 +228,9 @@ function main(args) {
     return 1;
   }
   const ran = manifest.items.filter((item) => item.status === "seen").length;
-  const counts = `${manifest.items.length} item(s), ${ran} seen, ${manifest.items.length - ran} not run`;
+  const failed = manifest.items.filter((item) => item.status === "fail").length;
+  const notRun = manifest.items.length - ran - failed;
+  const counts = `${manifest.items.length} item(s), ${ran} seen, ${notRun} not run${failed ? `, ${failed} failed` : ""}`;
   if (command === "check") {
     process.stdout.write(`evidence: ok, ${counts}\n`);
     return 0;
@@ -235,7 +240,11 @@ function main(args) {
   writeFileSync(out, html);
   process.stdout.write(`evidence: wrote ${out} (${Math.round(html.length / 1024)} KB), ${counts}\n`);
   if (command !== "build" || flags.repo === undefined) return 0;
-  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun: manifest.items.length - ran, report: out });
+  if (failed) {
+    process.stdout.write(`evidence: no app-run record written: ${failed} item(s) failed, so the fix gets its own run\n`);
+    return 0;
+  }
+  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun, report: out });
   if (!key) noRecord(flags.repo);
   else process.stdout.write(`evidence: recorded for ${key.branch}@${key.sha.slice(0, 8)}\n`);
   return key ? 0 : 1;

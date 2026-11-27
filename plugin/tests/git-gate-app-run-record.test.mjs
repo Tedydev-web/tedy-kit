@@ -113,3 +113,19 @@ test("evidence.mjs build --repo records how many items were seen", () => {
   assert.deepEqual([record.outcome, record.seen, record.notRun, record.report], ["seen", 1, 1, join(folder, "evidence.html")]);
   assert.equal(run(["build", join(folder, "evidence.json"), "--lang", "en", "--repo", root]).status, 1);
 });
+
+test("evidence.mjs build --repo writes no record while an item failed, and says so", () => {
+  const { root, worktree } = repo();
+  const state = join(root, "cli-state");
+  const folder = join(root, "evidence");
+  mkdirSync(folder);
+  writeFileSync(join(folder, "shot.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0x86, 0, 0, 3, 0x4c]));
+  const item = (status) => ({ title: "Save", expected: "A toast", status, seen: "No toast", media: [{ file: "shot.png" }] });
+  writeFileSync(join(folder, "evidence.json"), JSON.stringify({ title: "Run", items: [item("seen"), item("fail")] }));
+  const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
+  const built = run(["build", join(folder, "evidence.json"), "--lang", "en", "--repo", worktree]);
+  assert.equal(built.status, 0, built.stderr);
+  assert.match(built.stdout, /2 item\(s\), 1 seen, 0 not run, 1 failed/);
+  assert.match(built.stdout, /no app-run record written: 1 item\(s\) failed/);
+  assert.equal(appRunFor(worktree, appRunsDir(state)), null);
+});
