@@ -31,6 +31,14 @@ function mediaPath(dir, file) {
   return inside === "" || inside.startsWith(`..${sep}`) || inside === ".." ? null : path;
 }
 
+export function specLines(dir) {
+  const spec = resolve(dir, "spec.md");
+  if (!existsSync(spec)) return null;
+  const ids = [...new Set((readFileSync(spec, "utf8").match(/^\s*(?:[-*]\s*)?S\d+\b/gm) ?? []).map((line) => line.replace(/^[\s*-]*/, "")))];
+  const checks = existsSync(resolve(dir, "checks.md")) ? readFileSync(resolve(dir, "checks.md"), "utf8") : "";
+  return { ids, missing: ids.filter((id) => !new RegExp(`\\b${id}\\b`).test(checks)) };
+}
+
 export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
   if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) return ["the manifest is not a JSON object"];
   const found = [];
@@ -103,6 +111,9 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
     }
   }
   if (bytes > maxBytes) found.push(`media: ${(bytes / 1024 / 1024).toFixed(1)} MB in total, above the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit; cut a video or drop a file`);
+  const spec = specLines(dir);
+  if (spec && spec.ids.length === 0) found.push("spec.md: holds no numbered line (S1, S2, …), so nothing can be checked against checks.md");
+  for (const id of spec?.missing ?? []) found.push(`spec.md: ${id} is not in checks.md; add it beside the check that covers it, under Unclear, or under Not checked with the reason`);
   return found;
 }
 
@@ -230,7 +241,9 @@ function main(args) {
   const ran = manifest.items.filter((item) => item.status === "seen").length;
   const failed = manifest.items.filter((item) => item.status === "fail").length;
   const notRun = manifest.items.length - ran - failed;
-  const counts = `${manifest.items.length} item(s), ${ran} seen, ${notRun} not run${failed ? `, ${failed} failed` : ""}`;
+  const videos = manifest.items.filter((item) => (item.media ?? []).some((entry) => MEDIA_TYPES[extname(entry.file).toLowerCase()]?.startsWith("video/"))).length;
+  const spec = specLines(dirname(path));
+  const counts = `${manifest.items.length} item(s), ${ran} seen, ${notRun} not run${failed ? `, ${failed} failed` : ""}, ${videos} with video${spec ? `, ${spec.ids.length} of ${spec.ids.length} spec lines in checks.md` : ""}`;
   if (command === "check") {
     process.stdout.write(`evidence: ok, ${counts}\n`);
     return 0;

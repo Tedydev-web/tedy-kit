@@ -144,3 +144,33 @@ test("a failed item needs what was seen and its media, and is shown as failed ah
   assert.match(render(manifest([failed]), dir, "vi"), /Rớt trên app \(1\)/);
   assert.doesNotMatch(render(manifest(), dir, "en"), /failed/i);
 });
+
+test("a spec.md beside the manifest makes every numbered line owe a place in checks.md", () => {
+  const dir = folder();
+  const lines = () => problems(manifest(), dir).join("\n");
+  assert.equal(lines(), "");
+  writeFileSync(join(dir, "spec.md"), "S1 The form saves\n- S2 The header stays in view\nS10 The counter resets\n");
+  assert.match(lines(), /spec\.md: S1 is not in checks\.md/);
+  assert.match(lines(), /add it beside the check that covers it, under Unclear, or under Not checked with the reason/);
+  writeFileSync(join(dir, "checks.md"), "1. Save keeps the form open [S1]\n2. Counter [S10]\n");
+  assert.doesNotMatch(lines(), /S1 is not|S10 is not/);
+  assert.match(lines(), /spec\.md: S2 is not in checks\.md/);
+  writeFileSync(join(dir, "checks.md"), "1. Save [S1]\n2. Counter [S10]\n\n## Not checked\n- S2: the table never scrolled\n");
+  assert.equal(lines(), "");
+  writeFileSync(join(dir, "spec.md"), "The form saves\n");
+  assert.match(lines(), /spec\.md: holds no numbered line/);
+});
+
+test("check and build say how many items carry a video and how many spec lines came back", () => {
+  const dir = folder();
+  const file = join(dir, "evidence.json");
+  writeFileSync(file, JSON.stringify(manifest([seen({ media: [{ file: "shots/flow.webm" }, { file: "shots/phone.png" }] }), seen(), notRun()])));
+  assert.match(run(["check", file]).stdout, /3 item\(s\), 2 seen, 1 not run, 1 with video\n/);
+  writeFileSync(join(dir, "spec.md"), "S1 a\nS2 b\n");
+  writeFileSync(join(dir, "checks.md"), "1. a [S1]\n2. b [S2]\n");
+  assert.match(run(["check", file]).stdout, /1 with video, 2 of 2 spec lines in checks\.md\n/);
+  writeFileSync(join(dir, "checks.md"), "1. a [S1]\n");
+  const refused = run(["build", file, "--lang", "en"]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /spec\.md: S2 is not in checks\.md/);
+});
