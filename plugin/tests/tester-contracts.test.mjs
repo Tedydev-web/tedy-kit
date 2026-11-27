@@ -147,6 +147,7 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
   for (const line of ["A `fail` carries at least one mark on a screenshot of the page", "refuses a `fail` without a mark and a mark that reaches outside its screenshot", '"marks": [{ "x": 0, "y": 64, "width": 1440, "height": 48, "label": "<what is wrong at this spot>" }]']) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);
   assert.ok(read("agents/test-runner.md").includes("every `fail` with a mark on its screenshot at the spot that is wrong"));
   assert.ok(read("agents/test-runner.md").includes("Write `evidence.json` in the report language, the labels of marks included"));
+  assert.ok(read("skills/dev/references/running-the-app.md").includes("the report language (the map's `language.pr_review`) and `<plugin>`."));
   for (const line of ["every `seen` and `fail` item has them, whatever its media says", "It refuses a `seen` or `fail` item without media or without steps"]) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);
   assert.ok(read("skills/dev/references/running-the-app.md").includes("is in the report language, the one `--lang` names; words quoted from the app stay as the app shows them"));
   assert.doesNotMatch(page, /__step|note of each step|highlight <ref>/);
