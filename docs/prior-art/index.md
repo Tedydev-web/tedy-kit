@@ -14,12 +14,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - governance: 19 entries
 - guardrails: 30 entries
 - infra: 5 entries
-- platform: 15 entries
+- platform: 16 entries
 - product-pm: 7 entries
-- qa: 15 entries
+- qa: 16 entries
 - release: 7 entries
 - research: 1 entry
-- security: 13 entries
+- security: 14 entries
 - testing: 15 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -1075,6 +1075,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [vercel-labs/agent-browser](vercel-labs-agent-browser.md): an agent drives a web app through a browser CLI and you decide how it signs in, where its screenshots and videos land, and what counts as proof of a defect
+  - A secret typed as a command argument sits in the process list while the command runs; the tool's vault takes it from standard input and signs in by name
+  - One browser session per task, named on every command
+  - A defect a user reaches by acting needs a video, a defect visible at rest needs one screenshot
+  - A contact sheet is a still summary of a video with the changed region outlined
+  - Read the console after acting on a screen
+  - Local finding, not in the guide
+  - Not taken as a default
 - [yonatangross/orchestkit](orchestkit.md): a model switch in the middle of a session would re-cache a large context
   - A mid-session switch on a warm large context is a counted cost, 113 switches in one month on one machine, 102 of them above 100k tokens, about 592 USD of estimated cache writes (Q4, S32)
   - A hook on the switch does not replace a static check on skill front matter (Q4, S32)
@@ -1189,6 +1197,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - When failure output is cut to fit, keep the first failure markers, not only the tail
   - A fresh-context reviewer may lack what the writer prepared, so report a missing setup as a fixable finding, not a blocker
   - The worker drafts thread replies
+- [vercel-labs/agent-browser](vercel-labs-agent-browser.md): an agent drives a web app through a browser CLI and you decide how it signs in, where its screenshots and videos land, and what counts as proof of a defect
+  - A secret typed as a command argument sits in the process list while the command runs; the tool's vault takes it from standard input and signs in by name
+  - One browser session per task, named on every command
+  - A defect a user reaches by acting needs a video, a defect visible at rest needs one screenshot
+  - A contact sheet is a still summary of a video with the changed region outlined
+  - Read the console after acting on a screen
+  - Local finding, not in the guide
+  - Not taken as a default
 
 ## release: versioning, changelogs, distribution and published docs
 
@@ -1358,6 +1374,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [vercel-labs/agent-browser](vercel-labs-agent-browser.md): an agent drives a web app through a browser CLI and you decide how it signs in, where its screenshots and videos land, and what counts as proof of a defect
+  - A secret typed as a command argument sits in the process list while the command runs; the tool's vault takes it from standard input and signs in by name
+  - One browser session per task, named on every command
+  - A defect a user reaches by acting needs a video, a defect visible at rest needs one screenshot
+  - A contact sheet is a still summary of a video with the changed region outlined
+  - Read the console after acting on a screen
+  - Local finding, not in the guide
+  - Not taken as a default
 
 ## testing: test-first work, verification and tests that can fail
 

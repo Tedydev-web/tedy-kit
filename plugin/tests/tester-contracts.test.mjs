@@ -36,6 +36,10 @@ test("the tester takes its checks from the task and the spec before the diff, ne
     "is driven on each option before its check gets a verdict",
     "what you tried to reach it",
     "`Not checked:` (may be empty)",
+    "the build refuses an id that `checks.md` lacks",
+    "read `<plugin>/skills/dev/references/browser-driver.md` before the first browser command",
+    "A video is cited through its contact sheet",
+    "You never save, show, list or delete one",
     "No secret value appears in your output",
     "is read only through `node <plugin>/scripts/verify-secret.mjs run",
     "A value that failed once is never tried again",
@@ -71,6 +75,10 @@ test("dev, review-pr and reconcile hand the app run to the tester, pass it nothi
     "A run in which a check failed leaves no record: the build writes none while an item is `fail`",
     "a spec line you pass as text goes word for word, never as a summary",
     "is named first in the role's report as not covered",
+    "one requirement per id",
+    "Write the numbered list to `spec.md` in the evidence folder before the spawn",
+    "every `fail` gets a video",
+    "It prints how many items carry a video",
   ]) assert.ok(run.includes(phrase), phrase);
   assert.match(read("skills/review-pr/references/checkout.md"), /driven through the recipe on this head by the `tedy:test-runner` agent/);
   assert.match(read("shared/reconcile-flow.md"), /have the `tedy:test-runner` agent run it on `origin\/<integration branch>`/);
@@ -100,4 +108,26 @@ test("the tester skill is a role the user calls: it changes nothing, hands the r
 test("the README names the tester role, both subagents, the agent's gate and the removal rule", () => {
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
   for (const phrase of ["| `/tedy:tester <task \\| branch \\| commit>` |", "A skill starts two subagents and no other", "| Tester leaves the code under test alone | always on |", "The nine PreToolUse gates", "counted after 20 runs or on 2026-12-24"]) assert.ok(readme.includes(phrase), phrase);
+});
+
+test("the browser driver page keeps a run to its own session, absolute paths, a video with a contact sheet for an action and a sign-in by name", () => {
+  const page = read("skills/dev/references/browser-driver.md");
+  for (const line of [
+    "run `agent-browser skills get core` once before the first browser command",
+    "One session per run, named on every command",
+    "Never use the unnamed default session",
+    "Every `screenshot` and `record start` path is absolute and inside the evidence folder",
+    "A relative path is written where the session was first started",
+    "and every `fail` gets a video of that check alone",
+    "--cursor --contact-sheet",
+    "You cannot play a video. Open the contact sheet with Read",
+    "A state at rest (a label, a column, a layout) gets one screenshot",
+    "auth login <sign-in name>",
+    "Never pass a secret as an argument",
+    "Never run `auth save`, `auth show`, `auth list` or `auth delete`",
+    "--password-stdin < <file>",
+    "Start recording after sign-in",
+    "Leave them unless the recipe names them",
+  ]) assert.ok(page.includes(line), line);
+  assert.match(read("skills/dev/references/running-the-app.md"), /`browser-driver\.md` beside this file says how/);
 });

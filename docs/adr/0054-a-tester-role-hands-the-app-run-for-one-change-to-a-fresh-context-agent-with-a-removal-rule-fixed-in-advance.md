@@ -36,6 +36,18 @@ Two measured passes came before any release: 36 runs on small pages with known a
 
 Not changed: a command another gate refuses (6 of 12 replay runs had one, and each agent rewrote it) is counted again in real use.
 
+## Amended 2026-11-27, after the reruns
+
+Five reruns on the same three pairs followed decisions 10 to 13 (the sixth, a control, was cut by the cost stop). Their numbers are tuned on that set: the wording was written from it. Decision 13 held: 6 of 6 failed checks were stored as `fail`, and the 3 runs that had one left no app-run record. Decision 11 held once in two tries: the spec-stated defect was caught in 1 of 2 runs, by a tester that made the table scroll, and the miss was named as not checked. Decision 10 did not hold as wording: the spec line was in the check list in 2 of 5 runs, and the role noticed its absence in none of the other 3. Decision 12 did not hold either: one run skipped an option, and the two-readings question was raised in 0 of 2. No run recorded a video (0 of 17 across both passes), although the run reference already asked for one per flow, and six screenshots landed outside their evidence folder. The maintainer then chose to keep `agent-browser` as the browser driver, to use what its own guide offers, and to fold a mechanical step for spec lines into the same change.
+
+14. **Spec lines carry numbers, and the build counts them.** The role numbers every criterion and spec line it passes (`S1`, `S2`, …), one requirement per id, so a line that lists several becomes several, and writes the list to `spec.md` in the evidence folder. `evidence.mjs` refuses to build or check while an id of `spec.md` is missing from `checks.md`. This replaces the comparison by reading in decision 10, which no role carried out when it mattered. Splitting a line is still the role's judgement; what the tool adds is that a number, once given, cannot be lost without a refusal.
+15. **A browser driver page.** `plugin/skills/dev/references/browser-driver.md` binds a run that drives `agent-browser`: its guide is read from the tool, one named session per run, absolute paths inside the evidence folder, the limits the recipe names at session start, the console read after each screen. The kit names this one driver because the recipes in use name it; a recipe with another driver is unaffected.
+16. **An action is proved by a video, and the agent reads its contact sheet.** A check that takes an action and every `fail` gets a video of that check alone, recorded with a pointer and a contact sheet; a state at rest gets a screenshot. The agent opens the sheet, since it cannot play the video. `evidence.mjs` prints how many items carry a video, so the rate is counted and not asserted. Nothing refuses a `fail` without a video: a wrong label needs none.
+17. **A sign-in saved in the driver is used by name.** The maintainer chose that a browser sign-in may be kept in the driver's own vault, saved once from a file through standard input, and used by the tester as `auth login <name>`, so the value reaches neither a command line nor the agent. The tester never saves, shows, lists or deletes one. This adds a second home for one kind of value beside the personal store of ADR 0053, which stays the way a recipe's helper gets a value as a file. Tried with a dummy value: the vault file is mode 600 and holds no plain text, and its key sits beside it.
+18. **Left out.** The driver's accessibility audit, web vitals, live dashboard and screenshot diffs stay off unless a recipe names them: they add checks the task did not ask for, and the measured false alarm count is zero. No gate reads the driver's `auth` commands. A video records whatever the screen shows, real data of a shared backend and the account's name included, and the report's secret filter reads text only: an evidence report with video stays on the machine until the user sends it.
+
+Not changed: refused commands (3 of 5 reruns had one) are still counted in real use.
+
 ## Consequences
 
 - The gate does not stop a shell command that rewrites a file: `sed -i`, a redirect, a script. Decision 4 notices a change to a tracked or untracked file afterwards; it does not notice a change to an ignored file or to anything outside the worktree.
@@ -87,5 +99,13 @@ Not changed: a command another gate refuses (6 of 12 replay runs had one, and ea
   - plugin/gates/reviewer-gate.mjs:19 "input.agent_type === REVIEWER"
   - Lesson: the kit already holds one subagent to a rule by its agent type, in a PreToolUse hook that fails closed.
   - Taken: the same hook shape for the tester, reusing the reviewer's reading of `git` and `gh` commands. Not taken: the reviewer's allow-list of programs, because a recipe's commands are not known in advance.
+- vercel-labs/agent-browser (Apache-2.0, studied 2026-11-27, via github)
+  - card: vercel-labs-agent-browser
+  - https://github.com/vercel-labs/agent-browser/blob/d52a5e90c372ec4710c69adc3837ac14bbd852aa/skill-data/core/SKILL.md#L168 "Credentials passed as arguments can leak through shell history and process lists."
+  - https://github.com/vercel-labs/agent-browser/blob/d52a5e90c372ec4710c69adc3837ac14bbd852aa/skill-data/dogfood/SKILL.md#L196 "Interactive bugs need video and step-by-step screenshots."
+  - https://github.com/vercel-labs/agent-browser/blob/d52a5e90c372ec4710c69adc3837ac14bbd852aa/skill-data/core/references/video-recording.md#L103 "Pass `--contact-sheet` to create a timestamped summary with highlighted changes."
+  - https://github.com/vercel-labs/agent-browser/blob/d52a5e90c372ec4710c69adc3837ac14bbd852aa/skill-data/core/SKILL.md#L21 "The default unnamed session is one browser shared with every other agent on the machine"
+  - Lesson: the driver's own guide answers what 17 measured runs ran into: a secret in the process list, one shared session, screenshots where an action needed a video.
+  - Taken: sign-in by name from the vault, one named session per run, a video with a contact sheet for a check that takes an action, the console read after each screen. Not taken: its audits and dashboard as defaults, and its rule never to read the app's source, since the tester reads the diff for routes after its checks are written.
 
 position: none (no position page covers who runs the app)
