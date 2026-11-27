@@ -144,6 +144,7 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
       else {
         bytes += statSync(path).size;
         if (media.marks === undefined) continue;
+        if (item.status !== "fail") found.push(`${where}.marks: a mark points at what is wrong, so only a "fail" item carries one`);
         const size = isContactSheet(path) ? null : pngSize(path);
         if (!size) found.push(`${where}.marks: a mark goes on a PNG screenshot of the page, never on a video, a contact sheet or another image type`);
         for (const [mark, value] of rows(media.marks, `${where}.marks`)) {

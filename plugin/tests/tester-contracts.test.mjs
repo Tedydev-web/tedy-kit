@@ -130,6 +130,7 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "not what you clicked",
     "mark the place where it should be",
     "The build refuses a `fail` without a mark",
+    "Mark nothing else: no step, no control you clicked, no check that passed",
     "says what to watch for and at which second",
     "--cursor --contact-sheet",
     "You cannot play a video. Open the contact sheet with Read",

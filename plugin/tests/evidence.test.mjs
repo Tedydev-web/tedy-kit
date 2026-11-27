@@ -220,7 +220,7 @@ test("a fail points at what is wrong: a mark on a screenshot, drawn by the repor
   const mark = (extra = {}) => ({ x: 39, y: 211, width: 78, height: 42, label: "shows 4 of 4; spec: no count", ...extra });
   assert.match(lines([{ file: "shots/phone.png" }]), /items\[0\]\.media: a "fail" needs a mark on a screenshot that points at what is wrong/);
   assert.equal(lines([{ file: "shots/phone.png", marks: [mark()] }]), "");
-  assert.equal(problems(manifest([seen({ media: [{ file: "shots/phone.png", marks: [mark()] }] })]), dir).join("\n"), "");
+  assert.match(problems(manifest([seen({ media: [{ file: "shots/phone.png", marks: [mark()] }] })]), dir).join("\n"), /items\[0\]\.media\[0\]\.marks: a mark points at what is wrong, so only a "fail" item carries one/);
   assert.match(lines([{ file: "shots/phone.png", marks: [mark({ x: 380 })] }]), /marks\[0\]: reaches outside the screenshot \(390×844 px\)/);
   assert.match(lines([{ file: "shots/phone.png", marks: [mark({ width: 0 })] }]), /marks\[0\]: x, y, width and height are numbers of pixels/);
   assert.match(lines([{ file: "shots/phone.png", marks: [mark({ label: " " })] }]), /marks\[0\]\.label/);
