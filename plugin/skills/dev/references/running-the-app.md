@@ -17,9 +17,10 @@ The main checkout is the parent of the printed `.git` folder. The recipe is `<ma
 Dev, the tester skill, review-pr and reconcile hand the run to the `tedy:test-runner` agent, spawned in the foreground: it starts from the task and the spec in a context that never saw how the change was built. Devops runs the steps below itself, and so does any role on a host with no agent tool.
 
 - Spawn it only when the main checkout has a recipe and the change has a runtime surface. The no-surface record and "Without a recipe" stay with the role.
-- Pass: `role`, the main checkout, the worktree, its commit SHA and base SHA, the work item's text and acceptance criteria, the PRD locators and Figma nodes of the screens it touches, the evidence folder (`plans/reports/<report name>-evidence/` beside the role's report: the agent can write files only in a folder whose name ends in `-evidence`), the report language and `<plugin>`. Pass nothing about how the change was built: no plan, no summary of the diff, no list of what you already checked. Give it no instruction on how to build the report either: the agent adds `--repo` itself for role `dev` or `tester` when no check failed, and that record is how the run counts.
+- Pass: `role`, the main checkout, the worktree, its commit SHA and base SHA, the work item's text and acceptance criteria, the PRD locators and Figma nodes of the screens it touches (a spec line you pass as text goes word for word, never as a summary), the evidence folder (`plans/reports/<report name>-evidence/` beside the role's report: the agent can write files only in a folder whose name ends in `-evidence`), the report language and `<plugin>`. Pass nothing about how the change was built: no plan, no summary of the diff, no list of what you already checked. Give it no instruction on how to build the report either: the agent adds `--repo` itself for role `dev` or `tester`, and that record is how the run counts.
 - Before the spawn and after its report, run `git -C <worktree> status --porcelain` and `git -C <worktree> rev-parse HEAD`, and check that the recipe's ports are free afterwards. A difference outside the evidence folder means the tester changed the code under test: discard its report, restore the worktree and tell the user.
 - Its last line is `Tester: <n> pass, <n> fail, <n> not-run` or `Tester: blocked: <need>`. Copy that line into the role's report unchanged, beside the evidence path.
+- When it returns, open `checks.md` in the evidence folder and compare it with what you passed: a criterion or spec line that has no check, no `Unclear` entry and no `Not checked` line is named first in the role's report as not covered.
 - An entry under `Unclear:` is an open question, not a pass: name it first in the role's report and reply, and never sum the run up as all pass while one stands.
 - A verdict is a claim about what was seen. Open the evidence report and look at the media of every `fail` before acting on it; a `fail` you find wrong is written in the report as `disputed`, with what the media shows, and goes to the user with that media: the role that built or read the code does not settle it.
 - `blocked`: settle what it names with the user, then spawn a fresh tester.
@@ -53,20 +54,21 @@ A run that produced a screenshot or a recording ends as one HTML file that opens
      "setup": ["<how the app was started and signed in, no secret>"],
      "items": [
        { "title": "…", "where": "<path:line>", "link": "https://…", "steps": ["…"], "expected": "…", "status": "seen", "seen": "<what the media shows>", "media": [{ "file": "after-save.png", "caption": "…" }] },
+       { "title": "…", "expected": "…", "status": "fail", "seen": "<what the media shows instead>", "media": [{ "file": "header-gone.png" }] },
        { "title": "…", "expected": "…", "status": "not-run", "derived": "<what reading the code suggests>", "reason": "<what stopped the run>" }
      ]
    }
    ```
 
-   `seen` is only for what the listed media shows. A flow the run did not reach is `not-run` with its reason; the page marks it as derived from code, and media on it as context. Text is plain, with backticks around code.
-4. Build: `node <plugin>/scripts/evidence.mjs build <folder>/evidence.json --lang <the map's language.pr_review>` writes `evidence.html` beside it (`check` validates only). It refuses a `seen` item without media, a `not-run` item without a reason, a missing file, text shaped like a secret (32 or more hex characters in a row count, so write a commit id or a transaction hash in its short form; a 40-character `0x` address is allowed) and media above 25 MB in total, where a shorter video is the fix. Correct the list and build again; never edit the HTML.
+   `seen` is only for what the listed media shows, and `fail` for media that shows something other than `expected`. A flow the run did not reach is `not-run` with its reason; the page marks it as derived from code, and media on it as context. Text is plain, with backticks around code.
+4. Build: `node <plugin>/scripts/evidence.mjs build <folder>/evidence.json --lang <the map's language.pr_review>` writes `evidence.html` beside it (`check` validates only). It refuses a `seen` or `fail` item without media, a `not-run` item without a reason, a missing file, text shaped like a secret (32 or more hex characters in a row count, so write a commit id or a transaction hash in its short form; a 40-character `0x` address is allowed) and media above 25 MB in total, where a shorter video is the fix. Correct the list and build again; never edit the HTML.
 5. Open the HTML and look at it, then give its path in the report and the reply. Sending it to anyone is the user's step.
 
 ## The app-run record
 
 Dev leaves one record per branch, so that opening the PR can tell whether the app run happened:
 
-- A run with evidence: add `--repo <worktree>` to the build command. It records the branch, its commit, how many items were seen and the report's path. A run in which a check failed is built without `--repo`.
+- A run with evidence: add `--repo <worktree>` to the build command. It records the branch, its commit, how many items were seen and the report's path. A run in which a check failed leaves no record: the build writes none while an item is `fail`, and says so.
 - No run (no runtime surface, or a run that could not reach the flow): `node <plugin>/scripts/evidence.mjs none --repo <worktree> --reason "<what stopped it>"`.
 
 `gh pr create` in a repository with a recipe asks the user when the branch has no record on a commit under HEAD. A commit made after the run keeps the record; an amended or rebased branch needs a new one. The record says that a run or a reason was written down, not that the flow passed: the evidence path, or `none: <reason>`, still goes in the dev report. When the user declines that prompt, run the app or record the reason, then open the PR again. A repository without a recipe is not asked. The check is on the PR, not on the role: any role that opens a PR from a branch in such a repository, a devops draft PR for one, records `none` with its reason first.

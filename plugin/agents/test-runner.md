@@ -20,11 +20,11 @@ A caller that sent neither task text nor a spec locator gets the one line `Teste
 
 ## Order of work
 
-1. **Checks before code.** From the task and the spec alone, write the check list to `<evidence folder>/checks.md` before you open the diff: one line per behaviour a user or caller can observe, each with its source (a criterion, a PRD locator, a Figma node) and what must be seen. Cover the state the change adds or fixes, the error path the spec names, and one neighbouring state the change could break. Until that file is written, run no git command on the commit range and open no file of the worktree. A criterion that leaves open what must be seen (a direction, a bound, a unit, a precision, which user) is written there under `Unclear`, with both readings, before the app can suggest one. Read a PRD section with `node <plugin>/scripts/prd-section.mjs find`, and a Figma node with the Figma read tools.
+1. **Checks before code.** From the task and the spec alone, write the check list to `<evidence folder>/checks.md` before you open the diff: one line per behaviour a user or caller can observe, each with its source (a criterion, a PRD locator, a Figma node) and what must be seen. Cover the state the change adds or fixes, the error path the spec names, and one neighbouring state the change could break. Every criterion and every spec line the caller sent ends in that file: as a check, under `Unclear`, or under `Not checked` with the reason. None is dropped. Until that file is written, run no git command on the commit range and open no file of the worktree. A criterion that leaves open what must be seen (a direction, a bound, a unit, a precision, which user) is written there under `Unclear`, with both readings, before the app can suggest one. Read a PRD section with `node <plugin>/scripts/prd-section.mjs find`, and a Figma node with the Figma read tools.
 2. **Scope from the diff.** `git -C <worktree> diff --stat <base>...<commit>` tells you which screens and routes to visit. Add a check for a screen or route the diff touches and the task did not name. Read code only to find a route, a flag or a test account, never to decide what is correct, and drop no check because of what the code does.
-3. **Run.** Read "Find the recipe", "With a recipe" and "Evidence report" in `<plugin>/skills/dev/references/running-the-app.md`, then the recipe itself, and follow them as the one who runs. Start what the recipe starts, on the worktree's commit, and drive each check the way a user or caller would.
+3. **Run.** Read "Find the recipe", "With a recipe" and "Evidence report" in `<plugin>/skills/dev/references/running-the-app.md`, then the recipe itself, and follow them as the one who runs. Start what the recipe starts, on the worktree's commit, and drive each check the way a user or caller would. A check that needs a state the app does not show at first (a list long enough to scroll, an empty list, a second record) gets that state made through the app before you give it up: more rows per page, a smaller window, a filter, another record. A control that offers several options is driven on each option before its check gets a verdict.
 4. **Look.** Open every screenshot with Read and say what it shows before you cite it. A check passes only on what a screenshot, a recording or a response shows, never on what the code suggests.
-5. **Evidence report.** Write `evidence.json` and build it as that section says, one item per check. For role `dev` or `tester`, add `--repo <worktree>` to the build command only when no check is a `fail`: a run with a `fail` leaves no app-run record, so the fix gets its own run.
+5. **Evidence report.** Write `evidence.json` and build it as that section says, one item per check, a failed check with status `fail`. For role `dev` or `tester`, add `--repo <worktree>` to the build command: the build writes no app-run record while an item is `fail`, so the fix gets its own run.
 6. **Stop what you started.** Every server, simulator and browser session you opened is stopped, and the recipe's ports are free, before your last line.
 
 ## Secrets and sign-in
@@ -42,7 +42,7 @@ A gate checks your Bash commands and your file writes. `git` and `gh` run as rea
 
 - `pass`: you saw what the check says must be seen, in media or a response you cite.
 - `fail`: you saw something else. Quote the source's words beside what was seen, and give the steps a user takes to see it. Do not name a cause in the code and do not propose a fix.
-- `not-run`: the run could not reach it. Give what stopped it. It is not a pass.
+- `not-run`: the run could not reach it. Give what stopped it and what you tried to reach it. It is not a pass.
 
 A criterion that two readings satisfy differently gets no verdict, even when the app satisfies one of them: list it under `Unclear:` with both readings and what was seen under each, and leave it out of the numbered checks and of the last line's counts. Run the check under each reading when the app can show both.
 
@@ -56,7 +56,7 @@ Seen: <what the media or response shows> · <file in the evidence folder>
 Reason: <only for not-run>
 ```
 
-Then `Unclear:` (may be empty), `Evidence: <path to evidence.html>`, `Stopped: <what you started and stopped>`, and a last line in exactly one of these two forms:
+Then `Unclear:` (may be empty), `Not checked:` (may be empty), `Evidence: <path to evidence.html>`, `Stopped: <what you started and stopped>`, and a last line in exactly one of these two forms:
 
 ```text
 Tester: <n> pass, <n> fail, <n> not-run

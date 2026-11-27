@@ -29,7 +29,13 @@ test("the tester takes its checks from the task and the spec before the diff, ne
     "before the app can suggest one",
     "never to decide what is correct",
     "Open every screenshot with Read",
-    "For role `dev` or `tester`, add `--repo <worktree>` to the build command only when no check is a `fail`",
+    "For role `dev` or `tester`, add `--repo <worktree>` to the build command: the build writes no app-run record while an item is `fail`",
+    "Every criterion and every spec line the caller sent ends in that file",
+    "None is dropped",
+    "gets that state made through the app before you give it up",
+    "is driven on each option before its check gets a verdict",
+    "what you tried to reach it",
+    "`Not checked:` (may be empty)",
     "No secret value appears in your output",
     "is read only through `node <plugin>/scripts/verify-secret.mjs run",
     "A value that failed once is never tried again",
@@ -62,7 +68,9 @@ test("dev, review-pr and reconcile hand the app run to the tester, pass it nothi
     "never records `none` on a branch whose last tester run had a `fail`",
     "A second run with a `fail` ends the loop",
     "A run with a `fail` leaves no app-run record",
-    "A run in which a check failed is built without `--repo`",
+    "A run in which a check failed leaves no record: the build writes none while an item is `fail`",
+    "a spec line you pass as text goes word for word, never as a summary",
+    "is named first in the role's report as not covered",
   ]) assert.ok(run.includes(phrase), phrase);
   assert.match(read("skills/review-pr/references/checkout.md"), /driven through the recipe on this head by the `tedy:test-runner` agent/);
   assert.match(read("shared/reconcile-flow.md"), /have the `tedy:test-runner` agent run it on `origin\/<integration branch>`/);
