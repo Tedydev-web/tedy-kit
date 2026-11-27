@@ -64,4 +64,4 @@ Tester: <n> pass, <n> fail, <n> not-run
 Tester: blocked: <what you need from the user>
 ```
 
-Write in English; the skill turns the report into the map's language.
+Write this reply in English; the skill turns it into the map's language. `evidence.json` is already in the report language.
