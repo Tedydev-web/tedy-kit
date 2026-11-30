@@ -125,12 +125,20 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "A relative path is written where the session was first started",
     "Record only what a still cannot show",
     "or you delete it before the build",
-    "A `fail` points at what is wrong",
-    "(never `--full`), then, with no scroll in between,",
+    "A mark points at what is wrong in a `fail`, and it is optional",
+    "leave it out when the picture already makes the defect plain",
+    "(never `--full`) with no scroll in between",
+    "an `eval` that returns the element's `getBoundingClientRect()`",
+    "No read, no mark: never write numbers estimated from the picture",
     "not what you clicked",
     "mark the place where it should be",
-    "The build refuses a `fail` without a mark",
+    "The report draws the box just outside those numbers",
+    "The build refuses a mark that reaches outside the picture, a mark on a contact sheet and a mark on an item that did not fail",
     "Mark nothing else: no step, no control you clicked, no check that passed",
+    "Look at each mark once as the report draws it",
+    "a session with that limit refuses a file URL",
+    "document.querySelectorAll('label.marked')[<n>].scrollIntoView()",
+    "or the mark removed; then build again",
     "says what to watch for and at which second",
     "--cursor --contact-sheet",
     "You cannot play a video. Open the contact sheet with Read",
@@ -144,8 +152,10 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "Leave them unless the recipe names them",
   ]) assert.ok(page.includes(line), line);
   assert.match(read("skills/dev/references/running-the-app.md"), /`browser-driver\.md` beside this file says how/);
-  for (const line of ["A `fail` carries at least one mark on a screenshot of the page", "refuses a `fail` without a mark and a mark that reaches outside its screenshot", '"marks": [{ "x": 0, "y": 64, "width": 1440, "height": 48, "label": "<what is wrong at this spot>" }]']) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);
-  assert.ok(read("agents/test-runner.md").includes("every `fail` with a mark on its screenshot at the spot that is wrong"));
+  for (const line of ["A `fail` may carry a mark on a screenshot of the page", "read from the page at the scroll position of the capture, never estimated from the picture", "refuses a mark that reaches outside its screenshot, a mark on a contact sheet and a mark on an item that did not fail", "Where an item carries a mark, look at the mark as the page draws it", '"marks": [{ "x": 0, "y": 64, "width": 1440, "height": 48, "label": "<what is wrong at this spot>" }]']) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);
+  assert.doesNotMatch(read("skills/dev/references/running-the-app.md") + page + read("agents/test-runner.md"), /`fail` without a mark|carries at least one mark|every `fail` with a mark/);
+  assert.ok(read("agents/test-runner.md").includes("a mark on a `fail` only where it shows the spot better than the bare picture, from numbers read off the page"));
+  assert.ok(read("agents/test-runner.md").includes("When an item carries a mark, look at it once as the built report draws it"));
   assert.ok(read("agents/test-runner.md").includes("Write `evidence.json` in the report language, the labels of marks included"));
   assert.ok(read("skills/dev/references/running-the-app.md").includes("the report language (the map's `language.pr_review`) and `<plugin>`."));
   for (const line of ["every `seen` and `fail` item has them, whatever its media says", "It refuses a `seen` or `fail` item without media or without steps"]) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);

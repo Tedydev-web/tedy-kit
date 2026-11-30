@@ -157,8 +157,6 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
         }
       }
     }
-    if (item.status === "fail" && list(item.media).length && !list(item.media).some((media) => list(media?.marks).length))
-      found.push(`${here}.media: a "fail" needs a mark on a screenshot that points at what is wrong: "marks": [{ "x", "y", "width", "height", "label" }] in the screenshot's pixels; for something missing, mark the place where it should be`);
   }
   if (bytes > maxBytes) found.push(`media: ${(bytes / 1024 / 1024).toFixed(1)} MB in total, above the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit; cut a video or drop a file`);
   const cited = new Set(list(manifest.items).flatMap((item) => list(item?.media).map((media) => mediaPath(dir, media?.file))));
@@ -207,7 +205,7 @@ img{object-fit:contain;cursor:zoom-in}
 label.marked{display:block;position:relative;max-width:var(--fit);line-height:0}
 label.marked img{display:block;box-sizing:border-box;width:100%;max-height:none}
 input:checked+label.marked{max-width:var(--full)}
-.mark{position:absolute;box-sizing:border-box;border:2px solid #dc2626;border-radius:3px;box-shadow:0 0 0 1px #fff}
+.mark{position:absolute;box-sizing:content-box;margin:-5px;padding:3px;border:2px solid #dc2626;border-radius:5px;box-shadow:0 0 0 1px #fff}
 .mark b,.note b{min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
 .mark b{position:absolute;left:100%;bottom:100%;margin:0 0 -4px -4px;box-shadow:0 0 0 1px #fff}
 .mark.low b{bottom:auto;top:100%;margin:-4px 0 0 -4px}.mark.edge b{left:auto;right:100%;margin-left:0;margin-right:-4px}

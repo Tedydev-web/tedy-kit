@@ -213,12 +213,12 @@ test("a recorded video is used or gone, and says what to watch", () => {
   assert.doesNotMatch(lines([seen({ media: [{ file: "shots/flow.webm", caption: "The toast appears at 0:02" }] }), notRun()]), /demo\.webm/);
 });
 
-test("a fail points at what is wrong: a mark on a screenshot, drawn by the report", () => {
+test("a fail may point at what is wrong: a mark on a screenshot, drawn by the report just outside its numbers", () => {
   const dir = folder();
   const fail = (media) => seen({ status: "fail", title: "Count under All time", media });
   const lines = (media) => problems(manifest([fail(media)]), dir).join("\n");
   const mark = (extra = {}) => ({ x: 39, y: 211, width: 78, height: 42, label: "shows 4 of 4; spec: no count", ...extra });
-  assert.match(lines([{ file: "shots/phone.png" }]), /items\[0\]\.media: a "fail" needs a mark on a screenshot that points at what is wrong/);
+  assert.equal(lines([{ file: "shots/phone.png" }]), "");
   assert.equal(lines([{ file: "shots/phone.png", marks: [mark()] }]), "");
   assert.match(problems(manifest([seen({ media: [{ file: "shots/phone.png", marks: [mark()] }] })]), dir).join("\n"), /items\[0\]\.media\[0\]\.marks: a mark points at what is wrong, so only a "fail" item carries one/);
   assert.match(lines([{ file: "shots/phone.png", marks: [mark({ x: 380 })] }]), /marks\[0\]: reaches outside the screenshot \(390×844 px\)/);
@@ -229,7 +229,6 @@ test("a fail points at what is wrong: a mark on a screenshot, drawn by the repor
   assert.equal(lines([{ file: "shots/phone.png", marks: [mark({ x: 311.6, y: 801.5, width: 78.9, height: 42.9 })] }]), "");
   copyFileSync(join(dir, "shots/desktop.png"), join(dir, "shots/flow.contact-sheet.png"));
   assert.match(lines([{ file: "shots/flow.contact-sheet.png", marks: [mark()] }]), /marks: a mark goes on a PNG screenshot of the page, never on a video, a contact sheet/);
-  assert.match(lines([{ file: "shots/phone.png" }, { file: "shots/flow.contact-sheet.png" }]), /a "fail" needs a mark/);
   const html = render(manifest([fail([{ file: "shots/phone.png", caption: "Stamps tab", marks: [mark(), mark({ x: 0, y: 4, width: 390, height: 20, label: "second place" }), mark({ x: 300, label: "a <b> & more" })] }])]), dir, "en");
   assert.match(html, /<span class="mark" style="left:10%;top:25%;width:20%;height:4\.98%"><b>1<\/b><\/span>/);
   assert.match(html, /<figcaption><span class="note"><b>1<\/b>shows 4 of 4; spec: no count<\/span><span class="note"><b>2<\/b>second place<\/span><span class="note"><b>3<\/b>a &lt;b&gt; &amp; more<\/span>Stamps tab/);
@@ -237,6 +236,7 @@ test("a fail points at what is wrong: a mark on a screenshot, drawn by the repor
   assert.match(html, /<span class="mark edge" style="left:76\.92%;top:25%;width:20%;height:4\.98%"><b>3<\/b><\/span>/);
   assert.equal(html.split('<span class="mark').length - 1, 3);
   assert.match(html, /<label for="m1-1" class="marked" style="--fit:240px;--full:390px">/);
+  assert.match(html, /\.mark\{position:absolute;box-sizing:content-box;margin:-5px;padding:3px;border:2px solid #dc2626;/);
   assert.doesNotMatch(render(manifest(), dir, "en"), /<span class="mark|class="marked"/);
 });
 
