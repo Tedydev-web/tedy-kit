@@ -15,7 +15,10 @@ const PIN = ["48", "15"].join("");
 const ENTRY = "verify/app/pin";
 const KEY = "AB".repeat(20);
 const SUBKEY = "CD".repeat(20);
-const secretKey = (fingerprint, subkey) => `sec:u:4096:1:${fingerprint.slice(-16)}:1700000000:::u:::scESC:::+:::23::0:\nfpr:::::::::${fingerprint}:\nuid:u::::1700000000::${"0".repeat(40)}::me::::::::::0:\nssb:u:4096:1:${subkey.slice(-16)}:1700000000::::::e:::+:::23:\nfpr:::::::::${subkey}:\n`;
+const TEAM_KEY = "EF".repeat(20);
+const KEY_NAME = "personal-verify";
+const KNOWN_KEYS = JSON.stringify({ me: { fingerprint: KEY, uid: KEY_NAME }, team: { fingerprint: TEAM_KEY, uid: "team devops" } });
+const secretKey = (fingerprint, subkey, { uid = KEY_NAME, validity = "u", caps = "scESC" } = {}) => `sec:${validity}:4096:1:${fingerprint.slice(-16)}:1700000000:::u:::${caps}:::+:::23::0:\nfpr:::::::::${fingerprint}:\nuid:u::::1700000000::${"0".repeat(40)}::${uid}::::::::::0:\nssb:u:4096:1:${subkey.slice(-16)}:1700000000::::::e:::+:::23:\nfpr:::::::::${subkey}:\n`;
 const ONE_KEY = secretKey(KEY, SUBKEY);
 
 function workspace({ store = true } = {}) {
@@ -45,13 +48,14 @@ function workspace({ store = true } = {}) {
   const log = join(root, "fake.jsonl");
   const helper = join(root, "helper.mjs");
   writeFileSync(helper, 'import { readFileSync, statSync } from "node:fs";\nconst file = process.env.PIN_FILE;\nprocess.stdout.write(`value=${readFileSync(file, "utf8")} path=${file} mode=${(statSync(file).mode & 0o777).toString(8)} store=${process.env.PASSWORD_STORE_DIR ?? "unset"}\\n`);\nprocess.stderr.write(`again ${readFileSync(file, "utf8")}\\n`);\nprocess.exit(7);\n');
-  const base = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state, FAKE_LOG: log, FAKE_SECRET: PIN, FAKE_GPG: ONE_KEY, PASSWORD_STORE_DIR: team };
+  const base = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state, FAKE_LOG: log, FAKE_SECRET: PIN, FAKE_GPG: ONE_KEY, FAKE_GPG_KEYS: KNOWN_KEYS, PASSWORD_STORE_DIR: team };
   const run = (args = ["run", "--file", `PIN_FILE=${ENTRY}`, "--", process.execPath, helper], extra = {}) => {
     const result = spawnSync(process.execPath, [SCRIPT, ...args], { env: { ...base, ...extra }, encoding: "utf8", timeout: 30_000 });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   };
-  const passCalls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
-  return { root, home, personal, team, state, helper, run, passCalls };
+  const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
+  const passCalls = () => calls().filter((call) => call.bin === "pass");
+  return { root, home, personal, team, state, helper, run, calls, passCalls };
 }
 
 test("the entry reaches the child as a 0600 file under the guarded folder, masked in its output and removed afterwards", () => {
@@ -137,7 +141,7 @@ test("a missing store, a missing entry, a locked store and an empty entry all ex
   assert.equal(missing.status, 3);
   assert.match(missing.stderr, /has no entry verify\/app\/other/);
 
-  const locked = run(undefined, { FAKE_EXIT: "2" });
+  const locked = run(undefined, { FAKE_EXIT_PASS: "2" });
   assert.equal(locked.status, 3);
   assert.match(locked.stderr, /could not read verify\/app\/pin \(exit 2\); the store may be locked/);
   assert.ok(!locked.stderr.includes(PIN) && !locked.stdout.includes(PIN));
@@ -168,14 +172,14 @@ const valueFile = (root, text = `${VALUE}\n`) => {
 const quiet = (result) => [KEY, SUBKEY, PIN, VALUE].every((secret) => !result.stdout.includes(secret) && !result.stderr.includes(secret));
 
 test("init makes the store only where nothing exists, for the one secret key, and prints neither the key nor what pass says", () => {
-  const { home, personal, run, passCalls } = workspace({ store: false });
+  const { home, personal, run, calls, passCalls } = workspace({ store: false });
   const made = run(["init"]);
   assert.equal(made.status, 0, made.stderr);
   assert.equal(made.stdout, `created ${storePath(home)}\n`);
   assert.equal(made.stderr, "");
   assert.ok(quiet(made), "init printed a key or pass's output");
-  assert.deepEqual(passCalls().map((call) => [call.bin, call.args, call.env.PASSWORD_STORE_DIR]), [
-    ["gpg", ["--batch", "--list-secret-keys", "--with-colons"], undefined],
+  assert.deepEqual(calls().map((call) => [call.bin, call.args, call.env.PASSWORD_STORE_DIR]), [
+    ["gpg", ["--batch", "--with-colons", "--list-secret-keys"], undefined],
     ["pass", ["init", KEY], storePath(home)],
   ]);
   assert.ok(existsSync(join(personal, ".gpg-id")));
@@ -184,7 +188,7 @@ test("init makes the store only where nothing exists, for the one secret key, an
   assert.equal(again.status, 2);
   assert.match(again.stderr, /already exists; init never touches an existing path/);
   assert.equal(run(["init", "elsewhere"]).status, 2);
-  assert.equal(passCalls().length, 2);
+  assert.equal(passCalls().length, 1);
 });
 
 test("init refuses several keys, no key, a path that exists, a shared or published place and an unreadable infra.json before pass runs", () => {
@@ -198,8 +202,11 @@ test("init refuses several keys, no key, a path that exists, a shared or publish
     assert.deepEqual(each.passCalls().filter((call) => call.bin === "pass"), [], `${expected}`);
     assert.ok(!existsSync(join(each.personal, ".gpg-id")), `${expected}`);
   };
-  refused(/gpg lists 2 secret keys, and init needs exactly one/, { extra: { FAKE_GPG: ONE_KEY + secretKey("EF".repeat(20), "0A".repeat(20)) } });
-  refused(/gpg lists 0 secret keys, and init needs exactly one/, { extra: { FAKE_GPG: "" } });
+  const other = "0A".repeat(20);
+  refused(/gpg lists 2 secret keys named personal-verify, and init needs exactly one$/m, { extra: { FAKE_GPG: ONE_KEY + secretKey("9A".repeat(20), other) } });
+  refused(/gpg lists 0 secret keys named personal-verify, and init needs exactly one\. Make one with `gpg --quick-generate-key personal-verify default default never`/, { extra: { FAKE_GPG: "" } });
+  for (const uid of ["team devops", "personal-verify-old", "my personal-verify", `personal-verify <${["me", "example.invalid"].join("@")}>`]) refused(/gpg lists 0 secret keys named personal-verify/, { extra: { FAKE_GPG: secretKey(TEAM_KEY, other, { uid }) } });
+  for (const broken of [{ validity: "e" }, { validity: "r" }, { caps: "scSC" }, { caps: "scESCD" }]) refused(/the key named personal-verify is expired, revoked, disabled or cannot encrypt/, { extra: { FAKE_GPG: secretKey(KEY, SUBKEY, broken) } });
   refused(/gpg could not list the secret keys \(exit 2\)/, { extra: { FAKE_EXIT_GPG: "2" }, status: 1 });
   refused(/already exists; init never touches an existing path/, { prepare: ({ root, personal }) => symlinkSync(join(root, "nowhere"), personal) });
   refused(/would be, hold or sit inside the shared pass store/, {
@@ -264,4 +271,33 @@ test("set refuses an entry outside verify/, an entry that exists, a path that le
   refused(/is not a pass store/, { store: false, status: 3 });
   refused(/is, holds or sits inside the shared pass store/, { store: false, prepare: ({ team, personal }) => symlinkSync(team, personal) });
   refused(/could not write verify\/app\/token \(exit 1\)/, { status: 1, extra: { FAKE_EXIT_PASS: "1" } });
+});
+
+test("init takes the key named personal-verify among several secret keys and never the other one", () => {
+  const { home, run, calls, passCalls } = workspace({ store: false });
+  const made = run(["init"], { FAKE_GPG: secretKey(TEAM_KEY, "0A".repeat(20), { uid: "team devops" }) + ONE_KEY });
+  assert.equal(made.status, 0, made.stderr);
+  assert.ok(![KEY, TEAM_KEY].some((key) => made.stdout.includes(key) || made.stderr.includes(key)));
+  assert.deepEqual(passCalls().map((call) => [call.args, call.env.PASSWORD_STORE_DIR]), [[["init", KEY], storePath(home)]]);
+  assert.deepEqual(calls().filter((call) => call.bin === "gpg").map((call) => call.args), [["--batch", "--with-colons", "--list-secret-keys"]]);
+});
+
+test("a personal store on a key with another name, or on a key gpg does not know, is refused by run and set before pass runs", () => {
+  for (const [prepare, expected] of [
+    [({ personal }) => writeFileSync(join(personal, ".gpg-id"), "team\n"), /is encrypted to a key that is not named personal-verify, so it may be a key other people hold\. Remove that folder, then run init/],
+    [({ personal }) => writeFileSync(join(personal, ".gpg-id"), "me\nteam\n"), /is encrypted to a key that is not named personal-verify/],
+    [({ personal }) => writeFileSync(join(personal, "verify/app/.gpg-id"), "team\n"), /is encrypted to a key that is not named personal-verify/],
+    [({ personal }) => writeFileSync(join(personal, ".gpg-id"), "stranger\n"), /names a key gpg does not know/],
+  ]) {
+    const each = workspace();
+    prepare(each);
+    for (const result of [each.run(), each.run(["set", NEW_ENTRY, "--from", valueFile(each.root)])]) {
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, expected);
+      assert.equal(result.stdout, "");
+      assert.ok(quiet(result) && !result.stderr.includes(TEAM_KEY));
+    }
+    assert.deepEqual(each.passCalls(), []);
+    assert.deepEqual(each.calls().map((call) => call.args.slice(0, 4)), Array(2).fill(["--batch", "--with-colons", "--list-keys", "--"]));
+  }
 });

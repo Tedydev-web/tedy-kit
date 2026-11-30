@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { readInfra } from "./deploy-inventory.mjs";
@@ -14,6 +14,7 @@ import { stateDir } from "./state-dir.mjs";
 
 export const USAGE = "usage: verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>\n       verify-secret.mjs init\n       verify-secret.mjs set verify/<entry> --from <file>";
 export const PERSONAL_STORE = ".password-store-personal";
+export const KEY_NAME = "personal-verify";
 export const UNREADABLE = 3;
 const REFUSED = 2;
 const FAILED = 1;
@@ -65,12 +66,34 @@ function sharedOrPublished(root, store, repository, env, [shares, sits]) {
   return null;
 }
 
+function gpgKeys(kind, ids, env) {
+  const listed = spawnSync("gpg", ["--batch", "--with-colons", kind === "sec" ? "--list-secret-keys" : "--list-keys", ...(ids ? ["--", ...ids] : [])], { encoding: "utf8", env: withoutStoreVariables(env), timeout: READ_TIMEOUT_MS });
+  if (listed.error || listed.status === null) return { status: 127, keys: [] };
+  const keys = [];
+  for (const record of listed.stdout.split("\n").map((line) => line.split(":"))) {
+    const key = keys.at(-1);
+    if (record[0] === kind) keys.push({ fingerprint: "", named: false, usable: !/[eridn]/.test(record[1] ?? "") && (record[11] ?? "").includes("E") && !(record[11] ?? "").includes("D") });
+    else if (key && record[0] === "fpr" && !key.fingerprint) key.fingerprint = record[9] ?? "";
+    else if (key && record[0] === "uid" && record[1] !== "r" && record[9] === KEY_NAME) key.named = true;
+  }
+  return { status: listed.status, keys: keys.filter((key) => FINGERPRINT.test(key.fingerprint)) };
+}
+
+function keyIds(store) {
+  const files = readdirSync(store, { recursive: true }).filter((name) => basename(name) === ".gpg-id");
+  return [...new Set(files.flatMap((file) => readFileSync(join(store, file), "utf8").split(/\r?\n/).map((id) => id.trim()).filter(Boolean)))];
+}
+
 export function personalStore(env) {
   const root = join(homedir(), PERSONAL_STORE);
   if (!existsSync(join(root, ".gpg-id"))) return { code: UNREADABLE, problem: `${root} is not a pass store. Create it with \`node <plugin>/scripts/verify-secret.mjs init\`` };
   const store = real(root);
   const problem = sharedOrPublished(root, store, store, env, IS);
-  return problem ? { code: REFUSED, problem } : { store };
+  if (problem) return { code: REFUSED, problem };
+  const own = gpgKeys("pub", keyIds(store), env);
+  if (own.status !== 0 || !own.keys.length) return { code: REFUSED, problem: `${root} names a key gpg does not know` };
+  if (!own.keys.every((key) => key.named)) return { code: REFUSED, problem: `${root} is encrypted to a key that is not named ${KEY_NAME}, so it may be a key other people hold. Remove that folder, then run init` };
+  return { store };
 }
 
 async function init(args, env, write, stop) {
@@ -79,12 +102,12 @@ async function init(args, env, write, stop) {
   if (present(root)) return stop(REFUSED, `${root} already exists; init never touches an existing path`);
   const problem = sharedOrPublished(root, root, dirname(root), env, WOULD);
   if (problem) return stop(REFUSED, problem);
-  const listed = await execute("gpg", ["--batch", "--list-secret-keys", "--with-colons"], { env: withoutStoreVariables(env), timeoutMs: READ_TIMEOUT_MS });
-  if (listed.status !== 0) return stop(FAILED, `gpg could not list the secret keys (exit ${listed.status})`);
-  const records = listed.stdout.split("\n").map((line) => line.split(":"));
-  const keys = records.flatMap((record, index) => (record[0] === "sec" ? [records.slice(index + 1).find((next) => next[0] === "fpr")?.[9]] : [])).filter((key) => FINGERPRINT.test(key ?? ""));
-  if (keys.length !== 1) return stop(REFUSED, `gpg lists ${keys.length} secret keys, and init needs exactly one`);
-  const made = await execute("pass", ["init", keys[0]], { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: root }, timeoutMs: READ_TIMEOUT_MS });
+  const secret = gpgKeys("sec", null, env);
+  if (secret.status !== 0) return stop(FAILED, `gpg could not list the secret keys (exit ${secret.status})`);
+  const keys = secret.keys.filter((key) => key.named);
+  if (keys.length !== 1) return stop(REFUSED, `gpg lists ${keys.length} secret keys named ${KEY_NAME}, and init needs exactly one${keys.length ? "" : `. Make one with \`gpg --quick-generate-key ${KEY_NAME} default default never\`, under a passphrase nobody else has`}`);
+  if (!keys[0].usable) return stop(REFUSED, `the key named ${KEY_NAME} is expired, revoked, disabled or cannot encrypt`);
+  const made = await execute("pass", ["init", keys[0].fingerprint], { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: root }, timeoutMs: READ_TIMEOUT_MS });
   if (made.status !== 0 || !existsSync(join(root, ".gpg-id"))) return stop(FAILED, `pass could not create the store (exit ${made.status})`);
   write(`created ${root}\n`);
   return 0;

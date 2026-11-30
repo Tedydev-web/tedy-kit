@@ -64,7 +64,12 @@ if (bin === "aws") {
   }
   if (args[0] !== "insert") out(`${env.FAKE_SECRET ?? "DB_PASSWORD=fake-s3cr3t-value\nTOKEN=fake-token-789"}\n`);
 } else if (bin === "gpg") {
-  out(env.FAKE_GPG ?? "");
+  if (args.includes("--list-keys")) {
+    const known = JSON.parse(env.FAKE_GPG_KEYS ?? "{}");
+    const ids = args.slice(args.indexOf("--") + 1);
+    for (const id of ids) if (known[id]) out(`pub:u:4096:1:${known[id].fingerprint.slice(-16)}:1700000000:::u:::scESC:\nfpr:::::::::${known[id].fingerprint}:\nuid:u::::1700000000::${"0".repeat(40)}::${known[id].uid}::::::::::0:\n`);
+    if (exitCode === 0 && ids.some((id) => !known[id])) process.exit(2);
+  } else out(env.FAKE_GPG ?? "");
 } else if (bin === "ssh") {
   out(`ssh ${value("-p") ?? ""} ${args.join(" ")}\n`);
 }
