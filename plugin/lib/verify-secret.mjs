@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { readInfra } from "./deploy-inventory.mjs";
@@ -12,12 +12,16 @@ import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-export const USAGE = "usage: verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>";
+export const USAGE = "usage: verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>\n       verify-secret.mjs init\n       verify-secret.mjs set verify/<entry> --from <file>";
 export const PERSONAL_STORE = ".password-store-personal";
 export const UNREADABLE = 3;
 const REFUSED = 2;
+const FAILED = 1;
 const ENTRY = /^verify(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/;
 const NAME = /^[A-Z][A-Z0-9_]*_FILE$/;
+const FINGERPRINT = /^[0-9A-F]{40,64}$/;
+const IS = ["is, holds or sits", "is"];
+const WOULD = ["would be, hold or sit", "would be"];
 const READ_TIMEOUT_MS = 60_000;
 const RUN_TIMEOUT_MS = 10 * 60 * 1000;
 const STALE_MS = 15 * 60 * 1000;
@@ -30,6 +34,8 @@ const real = (path) => {
   }
 };
 const within = (dir, path) => path === dir || path.startsWith(dir + sep);
+const present = (path) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+const notAnEntry = (entry, verb) => `${entry} is not an entry this command ${verb}: only entries under verify/, with no segment that starts with a dot or a dash`;
 const withoutStoreVariables = (env) => Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("PASSWORD_STORE_")));
 
 export function parseArgs(args) {
@@ -42,24 +48,72 @@ export function parseArgs(args) {
     const [name, entry, extra] = flags[index + 1].split("=");
     if (flags[index] !== "--file" || !entry || extra !== undefined) return { error: USAGE };
     if (!NAME.test(name)) return { error: `${name} is not a variable name this command sets: use capitals, digits and underscores, ending in _FILE` };
-    if (!ENTRY.test(entry)) return { error: `${entry} is not an entry this command reads: only entries under verify/, with no segment that starts with a dot or a dash` };
+    if (!ENTRY.test(entry)) return { error: notAnEntry(entry, "reads") };
     if (files.some((file) => file.name === name)) return { error: `${name} is named twice` };
     files.push({ name, entry });
   }
   return { files, argv: args.slice(split + 1) };
 }
 
+function sharedOrPublished(root, store, repository, env, [shares, sits]) {
+  const { infra, error } = readInfra(profileDir(env));
+  if (error) return `infra.json could not be read, so the shared pass store is unknown (${error})`;
+  const shared = [join(homedir(), ".password-store"), ...(typeof infra?.pass?.root === "string" ? [expandHome(infra.pass.root)] : [])].map(real);
+  if (shared.some((dir) => within(dir, store) || within(store, dir))) return `${root} ${shares} inside the shared pass store`;
+  const remotes = spawnSync("git", ["-C", repository, "remote"], { encoding: "utf8" });
+  if (remotes.status === 0 && remotes.stdout.trim()) return `${root} ${sits} in a git repository with a remote, so its entries can be published`;
+  return null;
+}
+
 export function personalStore(env) {
   const root = join(homedir(), PERSONAL_STORE);
-  if (!existsSync(join(root, ".gpg-id"))) return { code: UNREADABLE, problem: `${root} is not a pass store. The user creates it with \`PASSWORD_STORE_DIR=${root} pass init <their key>\`` };
+  if (!existsSync(join(root, ".gpg-id"))) return { code: UNREADABLE, problem: `${root} is not a pass store. Create it with \`node <plugin>/scripts/verify-secret.mjs init\`` };
   const store = real(root);
-  const { infra, error } = readInfra(profileDir(env));
-  if (error) return { code: REFUSED, problem: `infra.json could not be read, so the shared pass store is unknown (${error})` };
-  const shared = [join(homedir(), ".password-store"), ...(typeof infra?.pass?.root === "string" ? [expandHome(infra.pass.root)] : [])].map(real);
-  if (shared.some((dir) => within(dir, store) || within(store, dir))) return { code: REFUSED, problem: `${root} is, holds or sits inside the shared pass store` };
-  const remotes = spawnSync("git", ["-C", store, "remote"], { encoding: "utf8" });
-  if (remotes.status === 0 && remotes.stdout.trim()) return { code: REFUSED, problem: `${root} is in a git repository with a remote, so its entries can be published` };
-  return { store };
+  const problem = sharedOrPublished(root, store, store, env, IS);
+  return problem ? { code: REFUSED, problem } : { store };
+}
+
+async function init(args, env, write, stop) {
+  if (args.length) return stop(REFUSED, USAGE);
+  const root = join(real(homedir()), PERSONAL_STORE);
+  if (present(root)) return stop(REFUSED, `${root} already exists; init never touches an existing path`);
+  const problem = sharedOrPublished(root, root, dirname(root), env, WOULD);
+  if (problem) return stop(REFUSED, problem);
+  const listed = await execute("gpg", ["--batch", "--list-secret-keys", "--with-colons"], { env: withoutStoreVariables(env), timeoutMs: READ_TIMEOUT_MS });
+  if (listed.status !== 0) return stop(FAILED, `gpg could not list the secret keys (exit ${listed.status})`);
+  const records = listed.stdout.split("\n").map((line) => line.split(":"));
+  const keys = records.flatMap((record, index) => (record[0] === "sec" ? [records.slice(index + 1).find((next) => next[0] === "fpr")?.[9]] : [])).filter((key) => FINGERPRINT.test(key ?? ""));
+  if (keys.length !== 1) return stop(REFUSED, `gpg lists ${keys.length} secret keys, and init needs exactly one`);
+  const made = await execute("pass", ["init", keys[0]], { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: root }, timeoutMs: READ_TIMEOUT_MS });
+  if (made.status !== 0 || !existsSync(join(root, ".gpg-id"))) return stop(FAILED, `pass could not create the store (exit ${made.status})`);
+  write(`created ${root}\n`);
+  return 0;
+}
+
+async function set(args, env, write, stop) {
+  const [entry, flag, from, extra] = args;
+  if (!entry || flag !== "--from" || !from || extra !== undefined) return stop(REFUSED, USAGE);
+  if (!ENTRY.test(entry)) return stop(REFUSED, notAnEntry(entry, "writes"));
+  const found = personalStore(env);
+  if (found.problem) return stop(found.code, found.problem);
+  const file = join(found.store, `${entry}.gpg`);
+  if (present(file)) return stop(REFUSED, `the personal store already has an entry ${entry}; set never overwrites`);
+  let parent = dirname(file);
+  while (!present(parent)) parent = dirname(parent);
+  if (!within(found.store, real(parent))) return stop(REFUSED, `${entry} resolves outside the personal store`);
+  let text;
+  try {
+    text = readFileSync(from, "utf8");
+  } catch (error) {
+    return stop(REFUSED, `the value file could not be read (${error.code})`);
+  }
+  const value = text.replace(/\r?\n$/, "");
+  if (!value) return stop(REFUSED, "the value file is empty");
+  if (/[\r\n]/.test(value)) return stop(REFUSED, "the value file holds more than one line");
+  const wrote = await execute("pass", ["insert", "-m", entry], { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: found.store }, input: `${value}\n`, timeoutMs: READ_TIMEOUT_MS });
+  if (wrote.status !== 0) return stop(FAILED, `could not write ${entry} (exit ${wrote.status})`);
+  write(`wrote ${entry}\n`);
+  return 0;
 }
 
 export async function main(args, { env = process.env, write = (text) => process.stdout.write(text), warn = (text) => process.stderr.write(text) } = {}) {
@@ -67,6 +121,8 @@ export async function main(args, { env = process.env, write = (text) => process.
     warn(`verify-secret: ${problem}\n`);
     return code;
   };
+  if (args[0] === "init") return init(args.slice(1), env, write, stop);
+  if (args[0] === "set") return set(args.slice(1), env, write, stop);
   const parsed = parseArgs(args);
   if (parsed.error) return stop(REFUSED, parsed.error);
   const found = personalStore(env);

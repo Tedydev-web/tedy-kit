@@ -1,5 +1,5 @@
-import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 const bin = basename(process.argv[1]);
 const args = process.argv.slice(2);
@@ -13,6 +13,7 @@ const stdin = (() => {
 })();
 const kept = ["AWS_PROFILE", "AWS_REGION", "DOCKER_HOST", "JENKINS_URL", "JENKINS_CREDENTIALS_FILE", "PASSWORD_STORE_DIR", "AWS_ACCESS_KEY_ID", "KUBECONFIG"];
 appendFileSync(env.FAKE_LOG, `${JSON.stringify({ bin, args, env: Object.fromEntries(kept.filter((key) => key in env).map((key) => [key, env[key]])), stdin })}\n`);
+const exitCode = Number(env[`FAKE_EXIT_${bin.toUpperCase()}`] ?? env.FAKE_EXIT ?? 0);
 const out = (text) => process.stdout.write(text);
 const has = (...words) => words.every((word) => args.includes(word));
 const value = (flag) => args.find((word) => word.startsWith(`${flag}=`))?.slice(flag.length + 1) ?? args[args.indexOf(flag) + 1];
@@ -57,8 +58,14 @@ if (bin === "aws") {
   if (args.includes("config")) out(`services:\n  api:\n    image: shop/api:${env.FAKE_TAG ?? "latest"}\n`);
   else out(`docker ${args.join(" ")}\n`);
 } else if (bin === "pass") {
+  if (args[0] === "init" && exitCode === 0) {
+    mkdirSync(env.PASSWORD_STORE_DIR, { recursive: true });
+    writeFileSync(join(env.PASSWORD_STORE_DIR, ".gpg-id"), `${args[1]}\n`);
+  }
   if (args[0] !== "insert") out(`${env.FAKE_SECRET ?? "DB_PASSWORD=fake-s3cr3t-value\nTOKEN=fake-token-789"}\n`);
+} else if (bin === "gpg") {
+  out(env.FAKE_GPG ?? "");
 } else if (bin === "ssh") {
   out(`ssh ${value("-p") ?? ""} ${args.join(" ")}\n`);
 }
-process.exit(Number(env.FAKE_EXIT ?? 0));
+process.exit(exitCode);

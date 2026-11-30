@@ -13,13 +13,19 @@ const SCRIPT = join(HERE, "../scripts/verify-secret.mjs");
 const FAKE = join(HERE, "fake-infra-bin-for-tests.mjs");
 const PIN = ["48", "15"].join("");
 const ENTRY = "verify/app/pin";
+const KEY = "AB".repeat(20);
+const SUBKEY = "CD".repeat(20);
+const secretKey = (fingerprint, subkey) => `sec:u:4096:1:${fingerprint.slice(-16)}:1700000000:::u:::scESC:::+:::23::0:\nfpr:::::::::${fingerprint}:\nuid:u::::1700000000::${"0".repeat(40)}::me::::::::::0:\nssb:u:4096:1:${subkey.slice(-16)}:1700000000::::::e:::+:::23:\nfpr:::::::::${subkey}:\n`;
+const ONE_KEY = secretKey(KEY, SUBKEY);
 
 function workspace({ store = true } = {}) {
   const root = tempDir("tedy-verify-secret-");
   const bin = join(root, "bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "pass"), `#!/usr/bin/env node\nimport(${JSON.stringify(FAKE)});\n`);
-  chmodSync(join(bin, "pass"), 0o755);
+  for (const program of ["pass", "gpg"]) {
+    writeFileSync(join(bin, program), `#!/usr/bin/env node\nimport(${JSON.stringify(FAKE)});\n`);
+    chmodSync(join(bin, program), 0o755);
+  }
   const home = join(root, "home");
   const personal = join(home, ".password-store-personal");
   const team = join(root, "team");
@@ -39,7 +45,7 @@ function workspace({ store = true } = {}) {
   const log = join(root, "fake.jsonl");
   const helper = join(root, "helper.mjs");
   writeFileSync(helper, 'import { readFileSync, statSync } from "node:fs";\nconst file = process.env.PIN_FILE;\nprocess.stdout.write(`value=${readFileSync(file, "utf8")} path=${file} mode=${(statSync(file).mode & 0o777).toString(8)} store=${process.env.PASSWORD_STORE_DIR ?? "unset"}\\n`);\nprocess.stderr.write(`again ${readFileSync(file, "utf8")}\\n`);\nprocess.exit(7);\n');
-  const base = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state, FAKE_LOG: log, FAKE_SECRET: PIN, PASSWORD_STORE_DIR: team };
+  const base = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state, FAKE_LOG: log, FAKE_SECRET: PIN, FAKE_GPG: ONE_KEY, PASSWORD_STORE_DIR: team };
   const run = (args = ["run", "--file", `PIN_FILE=${ENTRY}`, "--", process.execPath, helper], extra = {}) => {
     const result = spawnSync(process.execPath, [SCRIPT, ...args], { env: { ...base, ...extra }, encoding: "utf8", timeout: 30_000 });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -124,7 +130,7 @@ test("a missing store, a missing entry, a locked store and an empty entry all ex
   const none = workspace({ store: false });
   const absent = none.run();
   assert.equal(absent.status, 3);
-  assert.match(absent.stderr, /is not a pass store/);
+  assert.match(absent.stderr, /is not a pass store\. Create it with `node <plugin>\/scripts\/verify-secret\.mjs init`/);
 
   const { helper, run } = workspace();
   const missing = run(["run", "--file", "PIN_FILE=verify/app/other", "--", process.execPath, helper]);
@@ -149,4 +155,113 @@ test("an unreadable infra.json refuses, because the shared store is then unknown
   assert.equal(result.status, 2);
   assert.match(result.stderr, /infra\.json could not be read/);
   assert.deepEqual(passCalls(), []);
+});
+
+const VALUE = ["73", "09", "21"].join("");
+const NEW_ENTRY = "verify/app/token";
+const storePath = (home) => join(realpathSync(home), ".password-store-personal");
+const valueFile = (root, text = `${VALUE}\n`) => {
+  const file = join(root, "value");
+  writeFileSync(file, text, { mode: 0o600 });
+  return file;
+};
+const quiet = (result) => [KEY, SUBKEY, PIN, VALUE].every((secret) => !result.stdout.includes(secret) && !result.stderr.includes(secret));
+
+test("init makes the store only where nothing exists, for the one secret key, and prints neither the key nor what pass says", () => {
+  const { home, personal, run, passCalls } = workspace({ store: false });
+  const made = run(["init"]);
+  assert.equal(made.status, 0, made.stderr);
+  assert.equal(made.stdout, `created ${storePath(home)}\n`);
+  assert.equal(made.stderr, "");
+  assert.ok(quiet(made), "init printed a key or pass's output");
+  assert.deepEqual(passCalls().map((call) => [call.bin, call.args, call.env.PASSWORD_STORE_DIR]), [
+    ["gpg", ["--batch", "--list-secret-keys", "--with-colons"], undefined],
+    ["pass", ["init", KEY], storePath(home)],
+  ]);
+  assert.ok(existsSync(join(personal, ".gpg-id")));
+
+  const again = run(["init"]);
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /already exists; init never touches an existing path/);
+  assert.equal(run(["init", "elsewhere"]).status, 2);
+  assert.equal(passCalls().length, 2);
+});
+
+test("init refuses several keys, no key, a path that exists, a shared or published place and an unreadable infra.json before pass runs", () => {
+  const refused = (expected, { extra = {}, prepare = () => {}, status = 2 } = {}) => {
+    const each = workspace({ store: false });
+    prepare(each);
+    const result = each.run(["init"], extra);
+    assert.equal(result.status, status, `${expected}: ${result.stderr}`);
+    assert.match(result.stderr, expected);
+    assert.ok(quiet(result), `${expected} printed a key`);
+    assert.deepEqual(each.passCalls().filter((call) => call.bin === "pass"), [], `${expected}`);
+    assert.ok(!existsSync(join(each.personal, ".gpg-id")), `${expected}`);
+  };
+  refused(/gpg lists 2 secret keys, and init needs exactly one/, { extra: { FAKE_GPG: ONE_KEY + secretKey("EF".repeat(20), "0A".repeat(20)) } });
+  refused(/gpg lists 0 secret keys, and init needs exactly one/, { extra: { FAKE_GPG: "" } });
+  refused(/gpg could not list the secret keys \(exit 2\)/, { extra: { FAKE_EXIT_GPG: "2" }, status: 1 });
+  refused(/already exists; init never touches an existing path/, { prepare: ({ root, personal }) => symlinkSync(join(root, "nowhere"), personal) });
+  refused(/would be, hold or sit inside the shared pass store/, {
+    prepare: ({ root, home }) => {
+      const inventory = infraInventory();
+      inventory.infra.pass.root = home;
+      writeInfraProfile(join(root, "profile"), inventory);
+    },
+  });
+  refused(/git repository with a remote/, {
+    prepare: ({ home }) => {
+      execFileSync("git", ["init", "-q", home]);
+      execFileSync("git", ["-C", home, "remote", "add", "origin", "https://example.invalid/home.git"]);
+    },
+  });
+  refused(/infra\.json could not be read/, { prepare: ({ root }) => writeFileSync(join(root, "profile/infra.json"), "{") });
+
+  const failing = workspace({ store: false });
+  const failed = failing.run(["init"], { FAKE_EXIT_PASS: "1" });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /pass could not create the store \(exit 1\)/);
+  assert.ok(quiet(failed));
+});
+
+test("set writes one line from a file to a new entry under verify/, on pass's stdin and never as an argument", () => {
+  const { root, personal, run, passCalls } = workspace();
+  const result = run(["set", NEW_ENTRY, "--from", valueFile(root)]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `wrote ${NEW_ENTRY}\n`);
+  assert.equal(result.stderr, "");
+  const calls = passCalls();
+  assert.deepEqual(calls.map((call) => [call.bin, call.args, call.env.PASSWORD_STORE_DIR, call.stdin]), [["pass", ["insert", "-m", NEW_ENTRY], realpathSync(personal), `${VALUE}\n`]]);
+  assert.ok(!calls[0].args.join(" ").includes(VALUE));
+});
+
+test("set refuses an entry outside verify/, an entry that exists, a path that leaves the store, a value that is not one line and a store run would refuse", () => {
+  const refused = (expected, { args, text, prepare = () => {}, store = true, status = 2, extra = {} } = {}) => {
+    const each = workspace({ store });
+    prepare(each);
+    const result = each.run(args ?? ["set", NEW_ENTRY, "--from", text === null ? join(each.root, "absent") : valueFile(each.root, text)], extra);
+    assert.equal(result.status, status, `${expected}: ${result.stderr}`);
+    assert.match(result.stderr, expected);
+    assert.equal(result.stdout, "");
+    assert.ok(quiet(result), `${expected} printed the value`);
+    if (!extra.FAKE_EXIT_PASS) assert.deepEqual(each.passCalls(), [], `${expected}`);
+  };
+  const from = join(tempDir("tedy-verify-value-"), "value");
+  writeFileSync(from, `${VALUE}\n`, { mode: 0o600 });
+  refused(/only entries under verify\//, { args: ["set", "projects/app/env", "--from", from] });
+  refused(/only entries under verify\//, { args: ["set", "verify/../app/pin", "--from", from] });
+  refused(/usage:/, { args: ["set", NEW_ENTRY] });
+  refused(/usage:/, { args: ["set", NEW_ENTRY, "--file", from] });
+  refused(/usage:/, { args: ["set", NEW_ENTRY, "--from", from, "more"] });
+  refused(/already has an entry verify\/app\/pin; set never overwrites/, { args: ["set", ENTRY, "--from", from] });
+  refused(/resolves outside the personal store/, {
+    args: ["set", "verify/out/new", "--from", from],
+    prepare: ({ team, personal }) => symlinkSync(join(team, "verify/app"), join(personal, "verify/out")),
+  });
+  refused(/the value file could not be read/, { text: null });
+  refused(/the value file is empty/, { text: "\n" });
+  refused(/the value file holds more than one line/, { text: `${VALUE}\n${VALUE}\n` });
+  refused(/is not a pass store/, { store: false, status: 3 });
+  refused(/is, holds or sits inside the shared pass store/, { store: false, prepare: ({ team, personal }) => symlinkSync(team, personal) });
+  refused(/could not write verify\/app\/token \(exit 1\)/, { status: 1, extra: { FAKE_EXIT_PASS: "1" } });
 });

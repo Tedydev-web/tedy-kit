@@ -1,6 +1,6 @@
 # 0053: A verify recipe reads its secrets from a personal pass store through one command
 
-Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync
+Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync; amended 2026-11-30 (user decision: the kit's command creates the store and writes an entry, so the user runs no `pass` command), which reverses the first form of decision 1, the last sentence of decision 2 and "No write path" in decision 6
 
 ## Context
 
@@ -12,17 +12,21 @@ Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN 
 
 ## Decision
 
-1. **One personal store at a fixed path.** `~/.password-store-personal`, created by the user with `PASSWORD_STORE_DIR=<that path> pass init <their key>`. The path is a constant, because a setting could be pointed elsewhere from a session.
-2. **One command reads it.** `verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>` reads each entry with `pass show` under that store, writes each value to a 0600 file under `<state>/infra-secrets/`, gives the child the file's path in the named variable, removes the files when the child ends, and masks each value and its base64 and URL-encoded forms in the child's output. The kit writes nothing to the store.
+1. **One personal store at a fixed path.** `~/.password-store-personal`. The path is a constant, because a setting could be pointed elsewhere from a session. First form, 2026-11-26: created by the user with `PASSWORD_STORE_DIR=<that path> pass init <their key>`. Since 2026-11-30 `verify-secret.mjs init` creates it: only when nothing exists at the path, not even a link that points nowhere; never where the store would be, hold or sit inside the shared store, or in a git repository with a remote, or while `infra.json` cannot be read; for the one secret key gpg lists, and refused when gpg lists none or several; with `pass init <that key's fingerprint>` under that path. It prints its own line only, never the key or what `pass` says.
+2. **One command reads it.** `verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>` reads each entry with `pass show` under that store, writes each value to a 0600 file under `<state>/infra-secrets/`, gives the child the file's path in the named variable, removes the files when the child ends, and masks each value and its base64 and URL-encoded forms in the child's output. First form: the kit writes nothing to the store. Since 2026-11-30 it writes only through decisions 1 and 7.
 3. **Refusals, exit 2.** An entry outside `verify/` or with a segment that starts with a dot or a dash; a variable name that does not end in `_FILE`; a store that is, holds or sits inside the store `infra.json` names or the default `~/.password-store`; a store inside a git repository with a remote; an entry file that resolves outside the store; an `infra.json` that cannot be read.
 4. **Unreadable, exit 3.** A missing store, a missing entry, a `pass show` that fails or passes 60 seconds, an empty entry. The recipe then asks the user as before.
 5. **The infra gate is unchanged.** Every direct `pass` command stays refused, and the files sit in the folder where the secret-files gate already refuses Bash, Monitor, Read, Grep and context-mode calls. `pass` runs without the caller's `PASSWORD_STORE_*` variables, and the child gets none of them.
-6. **Left out.** No write path, no audit line, no approval per read, no binding of an entry to one helper.
+6. **Left out.** No audit line, no approval per read or per write, no binding of an entry to one helper, no overwrite, no delete, no listing of entries. First form: no write path at all.
+7. **One command writes a new entry (2026-11-30).** `verify-secret.mjs set verify/<entry> --from <file>` takes one line from the file and gives it to `pass insert -m` on standard input, never as an argument. It refuses an entry outside `verify/`, an entry that exists, a path that resolves outside the store, a file that is empty or holds more than one line, and every store `run` refuses. It prints `wrote verify/<entry>` and nothing `pass` says. A missing store exits 3; a `pass` or gpg that fails exits 1.
 
 ## Consequences
 
 - While the user's gpg key is unlocked, any session on the machine can obtain a `verify/` value without the user acting. The user accepted this for a development account.
 - The child can be any program, and one that transforms a value before printing it defeats the masking. The command stops an accident, not a hostile session.
+- Since 2026-11-30 any session can create the store and add `verify/` entries without the user acting. It cannot change or remove one through this command.
+- `set --from` copies one line of any file the session can name into a store that a child of `run` can read. What keeps a secret file out is the gates on the path in the command, not this command.
+- `init` picks the key by count. A machine with two secret keys gets a refusal, and the user creates the store by hand.
 - The shared store is kept out by path checks. Nothing stops the user from encrypting the personal store to a key other people hold.
 - A value shorter than 4 characters is not masked.
 - A run killed before its cleanup leaves its files until a later run sweeps folders older than 15 minutes. The cleanup on SIGTERM and SIGINT has no test.
@@ -45,7 +49,7 @@ Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN 
   - `man pass` (pass 1.7.4) "Overrides the default password storage directory."
   - `man pass` (pass 1.7.4) "If the specified gpg-id is different from the key used in any existing files, these files will be reencrypted to use the new id."
   - Lesson: `PASSWORD_STORE_DIR` selects a second store, and an `init` that lands in the wrong store re-encrypts it.
-  - Taken: a second store selected by that variable, set by the command itself on every read; the user's setup commands carry the variable on every line.
+  - Taken: a second store selected by that variable, set by the command itself on every read, on `init` and on `insert`; `init` runs only where no store exists, so it re-encrypts nothing.
 - tedy-kit infra gate (MIT, studied 2026-11-26, via local)
   - plugin/gates/infra-gate.mjs:20 "the runner reads a pass entry itself only for a secret sync the map pairs with it, and writes one only through pass insert -m"
   - Lesson: the kit already lets a session use a pass value only through a program that reads it itself and never prints it.
