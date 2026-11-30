@@ -31,7 +31,7 @@ Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN 
 - A value shorter than 4 characters is not masked.
 - A run killed before its cleanup leaves its files until a later run sweeps folders older than 15 minutes. The cleanup on SIGTERM and SIGINT has no test.
 - The path is fixed, so a user who wants the store elsewhere cannot have it.
-- The tests run against a stand-in for `pass`. Whether a passphrase prompt reaches the user's screen from a session is not shown; a store that stays locked exits 3 after at most 60 seconds.
+- The tests run against a stand-in for `pass`. On the maintainer's machine (2026-11-30) `init` created the store and `set` wrote an entry with the real `pass`, and a second `set` of that entry was refused. The read of that entry exited 3 in under a second while the desktop was locked: gpg's passphrase window fell back to a terminal, which a session does not have (`Inappropriate ioctl for device`), with and without the desktop's display named in the environment. So a locked key reads only while the user sits at an unlocked screen. A read with the screen unlocked is not yet shown; a store that stays locked exits 3 after at most 60 seconds.
 
 ## Prior art
 
