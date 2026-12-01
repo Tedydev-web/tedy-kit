@@ -280,8 +280,7 @@ test("rules a model reads as absolute name their exceptions: sources per finding
   const dirs = ["skills", "shared"].map((dir) => new URL(`../${dir}/`, import.meta.url));
   const files = dirs.flatMap((dir) => readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".md")).map((name) => new URL(name, dir)));
   for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), /80-character summary|never asked again|One source is never enough|never have to type a command or compose an answer/, file.pathname);
-  assert.match(read("skills/reconcile/SKILL.md"), /`next\.stop` with a summary of at least 80 characters/);
-  for (const name of ["dev", "review-pr", "pm", "devops"]) assert.match(read(`skills/${name}/SKILL.md`), /[Aa]s `decision-points\.md` says for the approval mode/, name);
+  for (const name of ["dev", "review-pr", "pm", "devops", "reconcile"]) assert.match(read(`skills/${name}/SKILL.md`), /[Aa]s `decision-points\.md` says for the approval mode/, name);
   assert.match(read("shared/decision-points.md"), /`next\.stop`: end the turn with a summary of at least 80 characters/);
   assert.match(read("skills/review-pr/SKILL.md"), /^3\. Read the code before judging it\. Compare each finding against every source that decides it\. A spec, copy or flow finding is checked against the PRD, Figma, backend, contract and demo the map lists, and is concluded only after all of them\. A logic or safety bug is checked against the code paths it touches\.$/m);
   const askAgain = /Do not ask again for a link or id the map holds\. Ask only when reading it fails or the user wants it changed, through "Filling a gap mid-task" in `[^`]*setup-flow\.md` or `\/tedy:setup update`\./;
