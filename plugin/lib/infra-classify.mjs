@@ -34,6 +34,7 @@ const SSH_VALUE = new Set([..."bcDEeFIiJLlmOopQRSWwB"]);
 const SSH_FORWARDS = ["L", "R", "D", "W", "w"];
 const SSH_COMMAND_OPTION = /^(?:RemoteCommand|ProxyCommand|LocalCommand|PermitLocalCommand|KnownHostsCommand)\b/i;
 export const MAX_SSH_DEPTH = 3;
+export const UNREADABLE_WHY = "the gate cannot read it";
 const LOWER_TIERS = new Set(["dev", "staging"]);
 const CLOUDFLARE_API = "https://api.cloudflare.com";
 
@@ -173,7 +174,7 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
   for (const { text, piped, changesDir, comment } of parts) {
     if (changesDir) continue;
     if (!comment && unreadable(text, piped)) {
-      findings.push({ tool: "shell", cls: "X", why: "the gate cannot read it", segment: text, tier: "implicit" });
+      findings.push({ tool: "shell", cls: "X", why: UNREADABLE_WHY, segment: text, tier: "implicit" });
       continue;
     }
     const all = tokenize(text);

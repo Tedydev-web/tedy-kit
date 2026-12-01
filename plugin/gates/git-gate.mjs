@@ -104,6 +104,8 @@ const DASHED_GIT = /^git-(push|send-pack|subtree|config|remote)$/;
 const CONFIG_VALUE_OPTIONS = new Set(["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"]);
 const CONFIG_READ = /^(?:--get(?:-all|-regexp|-urlmatch)?|-l|--list)$/;
 const CONFIG_WRITE = /^(?:--add|--unset(?:-all)?|--replace-all)$/;
+const GITHUB_PATH = /(^|[\s'"`(=,/])\.github(?=[/'"`\s),]|$)/gi;
+const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(GITHUB_PATH, "$1"));
 const CONFIG_SUBCOMMANDS = new Set(["get", "set", "unset", "list", "edit", "rename-section", "remove-section"]);
 const REMOTE_MIRROR = /^--mi(?:r(?:r(?:or?)?)?)?(?:=|$)/;
 const REMOTE_PUSH_URL = /^--p(?:u(?:sh?)?)?$/;
@@ -248,6 +250,19 @@ function configWrites(words) {
   return write || (!read && value !== undefined);
 }
 
+function configReads(words) {
+  const positionals = [];
+  let read = false;
+  for (let at = 0; at < words.length; at += 1) {
+    if (CONFIG_VALUE_OPTIONS.has(words[at])) at += 1;
+    else if (CONFIG_READ.test(words[at])) read = true;
+    else if (CONFIG_WRITE.test(words[at]) || /^(?:-e|--edit|--rename-section|--remove-section)$/.test(words[at])) return false;
+    else if (!words[at].startsWith("-")) positionals.push(words[at]);
+  }
+  if (CONFIG_SUBCOMMANDS.has(positionals[0])) return positionals[0] === "get" || positionals[0] === "list";
+  return read || positionals.length <= 1;
+}
+
 function remoteRedirects(words) {
   const action = words.find((word) => !word.startsWith("-"));
   if (["add", "set-url", "set-branches", "rename"].includes(action) && words.some((word) => REMOTE_MIRROR.test(word))) return true;
@@ -263,7 +278,7 @@ export function unreadable(segment, piped = false) {
   const program = basename(word);
   if (/\$'[^']*\\/.test(segment)) return true;
   const raw = tokenize(segment);
-  if (raw.some((token, index) => RUNNERS.has(basename(token)) && raw.slice(index + 1).some((arg) => /\s/.test(arg) && /\bgh\b|github/i.test(arg)))) return true;
+  if (raw.some((token, index) => RUNNERS.has(basename(token)) && raw.slice(index + 1).some((arg) => /\s/.test(arg) && githubInCode(arg)))) return true;
   const carries = (token) => token.split(/\s+/).some((part) => ["git", "gh"].includes(basename(part)) || SHELLS.has(basename(part)) || INTERPRETER.test(basename(part)));
   if (LOCAL_RUNNERS.has(program) && (program !== "find" || args.some((arg) => FIND_EXEC.test(arg))) && args.some(carries)) return true;
   if (raw.some((token, index) => basename(token) === "flock" && raw.slice(index + 1).some((arg) => arg === "-c" || /^--command(=|$)/.test(arg)))) return true;
@@ -272,12 +287,12 @@ export function unreadable(segment, piped = false) {
   if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped)) return true;
   const variable = INTERPRETER.test(program) ? variableScriptArguments(program, args) : null;
   if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return true;
-  if (INTERPRETER.test(program)) return args.some((arg) => /^(-[a-zA-Z]*[ce][a-zA-Z]*|--eval|--print)$/.test(arg)) && /\bgh\b|github/i.test(segment);
+  if (INTERPRETER.test(program)) return args.some((arg) => /^(-[a-zA-Z]*[ce][a-zA-Z]*|--eval|--print)$/.test(arg)) && githubInCode(segment);
   if (program === "git") {
     const { config, configEnv, index } = gitOptions(args, "/");
     if (NOT_LITERAL.test(args[index] ?? "")) return true;
     if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return true;
-    if (args[index] === "config" && args.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg))) return true;
+    if (args[index] === "config" && args.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(args.slice(index + 1))) return true;
   }
   return false;
 }

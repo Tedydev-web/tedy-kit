@@ -30,6 +30,15 @@ test("failure class: hook input the gate cannot read asks", () => {
   assert.equal(output.permissionDecision, "ask");
 });
 
+test("a command refused only because no gate can read it is refused here too but logged once, by the git gate", () => {
+  const { output, log } = hook({ tool_name: "Bash", tool_input: { command: 'eval "aws s3 ls"' }, cwd: "/" });
+  assert.equal(output.permissionDecision, "deny");
+  assert.deepEqual(log.filter((row) => row.hook === "infra-gate"), []);
+  const mixed = hook({ tool_name: "Bash", tool_input: { command: "aws s3 rb s3://b --force; eval ls" }, cwd: "/" });
+  assert.equal(mixed.output.permissionDecision, "deny");
+  assert.equal(mixed.log.filter((row) => row.hook === "infra-gate").length, 1);
+});
+
 test("failure class: a parse failure or nesting too deep is refused as unreadable", () => {
   const inventory = infraInventory();
   const deep = `aws s3 ls ${"$(".repeat(21)}x${")".repeat(21)}`;

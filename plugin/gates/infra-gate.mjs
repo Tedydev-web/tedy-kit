@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deny, ask, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { classifyArgv, classifyCommand, loadInventory, MEANING } from "../lib/infra-classify.mjs";
+import { classifyArgv, classifyCommand, loadInventory, MEANING, UNREADABLE_WHY } from "../lib/infra-classify.mjs";
 import { resolveEnvironment } from "../lib/infra-run-env.mjs";
 import { readRecord } from "../lib/infra-run-preview.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
@@ -153,8 +153,9 @@ export function run() {
       const command = item.tool_input?.command ?? "";
       const verdict = evaluate(command, item.cwd ?? process.cwd(), inventory, { fromContext, input });
       if (!verdict) continue;
-      logGate({ hook: "infra-gate", decision: verdict.allow ? "allow" : verdict.ask ? "ask" : "deny", class: verdict.cls, tool, command: verdict.findings?.some((finding) => finding.secretInArgv) ? "(withheld: the command holds a secret value)" : command.slice(0, 200), cwd: item.cwd, ...(inventory.error && { inventory: inventory.error }), ...(verdict.reason && { reason: verdict.reason }) });
       verdicts.push(verdict);
+      if (verdict.cls === "X" && verdict.findings?.length && verdict.findings.every((finding) => finding.why === UNREADABLE_WHY)) continue;
+      logGate({ hook: "infra-gate", decision: verdict.allow ? "allow" : verdict.ask ? "ask" : "deny", class: verdict.cls, tool, command: verdict.findings?.some((finding) => finding.secretInArgv) ? "(withheld: the command holds a secret value)" : command.slice(0, 200), cwd: item.cwd, ...(inventory.error && { inventory: inventory.error }), ...(verdict.reason && { reason: verdict.reason }) });
     }
     const result = strictest(verdicts.filter((verdict) => !verdict.allow));
     if (result?.ask) ask(result.reason);

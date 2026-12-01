@@ -54,6 +54,12 @@
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/review-run-gate.mjs\"", "timeout": 30, "onFailure": "block" }
         ]
+      },
+      {
+        "matcher": "^mcp__.+__\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*$",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/host-write-gate.mjs\"", "timeout": 15, "onFailure": "block" }
+        ]
       }
     ],
     "PostToolUse": [
