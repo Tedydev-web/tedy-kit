@@ -29,7 +29,7 @@ node <plugin>/scripts/prd-section.mjs find <doc> <tab> "UC_SW_08 BR3"
 - `mcp__figma__get_metadata` with the file key and node id gives structure and layer names; `mcp__figma__get_screenshot` gives the visual; `mcp__figma__get_design_context` only when exact copy, spacing or tokens matter, because its output is large. Where Figma comes from the official plugin and not a server added by hand, the same three tools are named `mcp__plugin_figma_figma__get_metadata`, `mcp__plugin_figma_figma__get_screenshot` and `mcp__plugin_figma_figma__get_design_context`; use whichever form the session lists.
 - A URL `node-id=3846-8503` is node `3846:8503` for the MCP tools. Anything a person reads (PR comments, Doc or Figma comments, tracker tasks, reports) cites the frame as its link, `https://www.figma.com/design/<file>/<file-name>?node-id=3846-8503&m=dev`, plus the label visible on screen; a bare node id is not searchable in Figma (user rule, 2026-10-07).
 - HTTP 429 carries `Retry-After`; the client waits up to 60 s and fails at once on a longer wait. Report the limit instead of looping.
-- When Figma is newer than the PRD, Figma wins on visuals and copy unless the map's `truth_overrides` say otherwise; the PRD keeps logic. A conflict either way is a mismatch to raise.
+- PRD against Figma is never settled by which is newer: both sides go in the table, quoted, with any `truth_overrides` that applies, and the user picks (`reconcile-flow.md`).
 
 ## Sibling repositories (backend, contract, admin)
 
