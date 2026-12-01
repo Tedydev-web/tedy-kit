@@ -1,6 +1,6 @@
 # 0055: Dev settles a PLAUSIBLE reviewer finding by one check and shows an open finding by its consequence, with a removal rule fixed in advance
 
-Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower-label finding before the PR and to show an open one by what the app's user sees); reverses the user's answer of 2026-11-27 to keep four lower-label findings in the report only, given to a question that called them smaller; not released as written: the replay of 2026-12-01 failed the first condition of decision 6 (decisions 12 to 15); second version accepted 2026-12-01 (user decision: settle the stated failure, with the link as the start), its rerun passed decision 18 on 2026-12-01 (decisions 16 to 22); release waits on the maintainer
+Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower-label finding before the PR and to show an open one by what the app's user sees); reverses the user's answer of 2026-11-27 to keep four lower-label findings in the report only, given to a question that called them smaller; not released as written: the replay of 2026-12-01 failed the first condition of decision 6 (decisions 12 to 15); second version accepted 2026-12-01 (user decision: settle the stated failure, with the link as the start), its rerun passed decision 18 on 2026-12-01 (decisions 16 to 22); released 2026-12-01 in v0.36.0
 
 ## Context
 
