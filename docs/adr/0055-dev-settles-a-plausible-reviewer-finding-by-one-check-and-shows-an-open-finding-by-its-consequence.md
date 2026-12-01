@@ -27,6 +27,12 @@ Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower
 7. **Removal rule in use, fixed now.** Count the `Outcome:` lines in the dev reports written after the release, after the first 20 lines or on 2026-12-29, whichever comes first; with fewer than 5 lines on that date, count once more on 2027-01-26. Keep the step when all three hold: at least 1 line in 5 is `real` and was followed by a fix or a user decision before the PR; `cannot settle` and `pre-existing` together are at most half of the lines; at most 1 `not real` line was later contradicted by a review, a bug report or a later reviewer pass. Otherwise step 7 goes back to listing PLAUSIBLE findings and the reference keeps only decision 4, which this count does not measure.
 8. **Left out.** No change to the lens threshold, no extra reviewer passes, no step that lists scenarios at build (a second test of that step is pending), no change to how the reviewer labels.
 
+## Amended 2026-12-01, before the replay ran
+
+9. **The replay set.** Eleven recorded passes holding 28 PLAUSIBLE findings: the 17 that matched a known defect, and the 11 unjudged ones that share a pass with them or sit in the first pass of each arm on the third change. One agent run per pass, on the reviewer's model.
+10. **A fourth condition, against a check that agrees with everything.** Before the replay the rater judged the 11 unjudged findings by reading the code: 5 hold, 4 need something outside the code (the backend's answer, the chain's behaviour), and 2 are not real, one of those with less confidence (a stale value that lives for one render). The rule is not released as written when the replay gives `real` to both. Two findings are a thin base, and the count is reported with that said.
+11. **What the model choice does to the conditions.** A dev session runs on a stronger model than the reviewer's. The three conditions on outcomes are therefore measured on a floor, and the cost condition compares a settle run with a reviewer pass on the same model.
+
 ## Consequences
 
 - The step costs the dev session a reading for each PLAUSIBLE finding: 40 of the 53 findings in the measured passes, a little over 2 per pass. What one costs is measured by the replay, not known today.
