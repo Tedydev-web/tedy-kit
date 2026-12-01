@@ -52,7 +52,7 @@ export const commentLink = (doc, id) => `https://docs.google.com/document/d/${do
 
 const done = (item, doc, text) =>
   item.posted
-    ? `<label class=d><input type=checkbox checked disabled> ${escape(fill(text["doc.postedAt"], { at: item.posted.at }))} · <a href="${escape(commentLink(doc, item.posted.id))}">${escape(fill(text["doc.openComment"], { id: item.posted.id }))}</a></label>`
+    ? `<label class=d><input type=checkbox checked disabled> ${escape(fill(text["doc.postedAt"], { at: item.posted.at }))}${item.posted.id ? ` · <a href="${escape(commentLink(doc, item.posted.id))}">${escape(fill(text["doc.openComment"], { id: item.posted.id }))}</a>` : ""}</label>`
     : `<label class=d><input type=checkbox> ${escape(text["doc.done"])}</label>`;
 
 function card(item, number, doc, text) {
@@ -91,6 +91,24 @@ ${sections}
 }
 
 export const pendingItems = (items) => items.filter((item) => !item.posted);
+
+export async function postPending({ google, todo, ranges, recorded, save, say = console.log }) {
+  for (const [index, item] of todo.entries()) {
+    const sent = () => {
+      recorded();
+      item.posted = { id: null, at: new Date().toISOString(), readBack: false };
+      save();
+    };
+    try {
+      item.posted = { id: await insertAnchored(google, ranges[index], item.comment.trim(), sent), at: item.posted?.at ?? new Date().toISOString() };
+    } catch (error) {
+      if (item.posted) throw new Error(`${placeOf(item)} was posted but not read back (${error.message}); it is marked posted so it is not sent twice: find it in the Doc`);
+      throw error;
+    }
+    save();
+    say(`posted ${item.posted.id} · ${placeOf(item)}`);
+  }
+}
 
 export function docOf(map) {
   if (!map.prd?.doc) throw new Error("the project map has no PRD Google Doc (prd.doc), so there is no Doc to comment on; raise the question in a tracker comment or a PR comment instead");
@@ -134,13 +152,7 @@ async function post(itemsFile, flags) {
       const checkedAt = new Date().toLocaleString(labels(lang)["doc.locale"], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       writeFileSync(flags.html, renderFile({ title: data.title, doc, items: data.items, checkedAt, lang }));
     };
-    for (const [index, item] of todo.entries()) {
-      const body = item.comment.trim();
-      const id = await insertAnchored(google, ranges[index], body, recorded);
-      item.posted = { id, at: new Date().toISOString() };
-      save();
-      console.log(`posted ${id} · ${placeOf(item)}`);
-    }
+    await postPending({ google, todo, ranges, recorded, save });
     console.log(`posted and read back ${todo.length}/${todo.length}; ${flags.html} updated`);
     return 0;
   });

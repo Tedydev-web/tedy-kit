@@ -37,6 +37,16 @@ test("a failure says whether anything was written: nothing before the first writ
   assert.deepEqual(failing.writes, []);
 });
 
+test("a read that cannot reach GitHub says so and tells the session to stop instead of running the write again", () => {
+  for (const fail of ['Post "https://api.github.com/graphql": dial tcp 140.82.0.1:443: connect: connection timed out\n', "error connecting to api.github.com\n", 'Get "https://api.github.com/user": net/http: TLS handshake timeout\n']) {
+    const result = runWithFakeGh(GITHUB_WRITE, ["reply", "701", "5", "--body", "Fixed.", "--repo", "o/r"], { fixture: { fail } });
+    assert.equal(result.status, 1, result.out);
+    assert.match(result.out, /^github-write: GitHub could not be reached, so nothing was written\. Stop and tell the user; run this again only once `gh api user -q \.login` answers\.$/m, fail);
+    assert.doesNotMatch(result.out, /^github-write: nothing was written$/m, fail);
+    assert.deepEqual(result.writes, [], fail);
+  }
+});
+
 test("every github-write write that has a target repository names it with --repo, so the prompt shows it; a dry run does not need it", () => {
   for (const args of [["post", "d.md"], ["edit", "5", "--body-file", "b.md"], ["reply", "701", "5", "--body-file", "b.md"], ["pr-body", "3", "--body-file", "b.md"]]) {
     const result = runWithFakeGh(GITHUB_WRITE, args, { fixture: { repo: "o/r" } });

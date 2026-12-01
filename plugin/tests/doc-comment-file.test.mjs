@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkItems, commentLink, docOf, pendingItems, renderFile } from "../lib/doc-comment-file.mjs";
+import { checkItems, commentLink, docOf, pendingItems, postPending, renderFile } from "../lib/doc-comment-file.mjs";
 import { anchorComment, insertAnchored } from "../lib/gdoc-comments.mjs";
 import { quoteCount } from "../lib/prd-section.mjs";
 
@@ -89,6 +89,27 @@ test("an anchored Doc comment refuses before any request or approval when the ca
   await assert.rejects(anchorComment(google, "t.1", "Crypto", "Ví nào trả a?", () => (approved = true)), /afterWrite/);
   assert.deepEqual(requests, []);
   assert.equal(approved, false);
+});
+
+test("a Doc comment whose write went out is saved as posted before the read-back, so a failed read-back never posts it twice", async () => {
+  const saved = [];
+  const google = {
+    doc: "D",
+    request: async (url) => {
+      if (url.includes(":batchUpdate")) return {};
+      throw new Error("GET /drive/v3/files/D/comments timed out after 30 s");
+    },
+  };
+  const items = [item({ where: "A1" }), item({ where: "A2" })];
+  const range = { tabId: "t.9", startIndex: 1, endIndex: 5 };
+  await assert.rejects(postPending({ google, todo: items, ranges: [range, range], recorded: () => {}, save: () => saved.push(JSON.stringify(items)), say: () => {} }), /timed out/);
+  assert.equal(items[0].posted.id, null);
+  assert.equal(items[0].posted.readBack, false);
+  assert.equal(items[1].posted, undefined);
+  assert.ok(saved.length >= 1 && JSON.parse(saved.at(-1))[0].posted.readBack === false);
+  assert.deepEqual(pendingItems(items), [items[1]]);
+  const html = renderFile({ title: "t", doc: "D", checkedAt: "15/10 12:30", items, lang: "en" });
+  assert.doesNotMatch(html, /disco=null/);
 });
 
 test("a project whose map has no PRD Google Doc is told so before any Doc comment is checked or posted", () => {

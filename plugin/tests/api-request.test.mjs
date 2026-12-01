@@ -64,6 +64,11 @@ test("redact masks a URL password and the common vendor key shapes", () => {
     "0x key": ["cast send --private-key 0x" + "ab12".repeat(16) + " to", "ab12".repeat(16)],
     "hex after an underscore": ["id key_" + "cd34".repeat(8) + " used", "cd34".repeat(8)],
     "bare hex": ["digest " + "ef56".repeat(8), "ef56".repeat(8)],
+    "github fine-grained": ["token github" + "_pat_" + "Zq9X".repeat(6) + "_" + "Wy7Zq".repeat(12), "Wy7Zq".repeat(12)],
+    "google refresh": ["refresh 1/" + "/" + "0gZqW-x".repeat(9), "0gZqW-x".repeat(9)],
+    "google client secret": ["secret GOC" + "SPX-" + "Zq9X".repeat(7), "Zq9X".repeat(7)],
+    "figma oauth": ["bearer fig" + "u_" + "Zq9X".repeat(10), "Zq9X".repeat(10)],
+    "figma oauth refresh": ["refresh fig" + "ur_" + "Zq9X".repeat(10), "Zq9X".repeat(10)],
   };
   for (const [name, [text, secret]] of Object.entries(shapes)) assert.ok(!redact(text).includes(secret), name);
   assert.equal(redact("git push https://github.com/o/r.git main"), "git push https://github.com/o/r.git main");
@@ -81,6 +86,21 @@ test("a failed request carries its HTTP status, whether it was a quota 403, and 
   const calls = stubFetch([429]);
   await assert.rejects(requestJson("https://api.figma.example/v1/files/F/nodes", { retry429: false, wait: noWait }), (error) => error.status === 429 && error.retryAfter === null);
   assert.equal(calls.length, 1);
+});
+
+test("a Retry-After longer than a minute is not waited out: the request fails at once and names the wait", async () => {
+  const waits = [];
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response('{"message":"slow down"}', { status: 429, headers: { "retry-after": "86400" } });
+  };
+  await assert.rejects(requestJson("https://api.example.com/comments", { method: "POST", body: { message: "x" }, wait: async (s) => waits.push(s) }), (error) => error.status === 429 && error.retryAfter === 86400 && /asks to wait 86400 s, longer than 60 s; nothing more was sent/.test(error.message));
+  assert.deepEqual(waits, []);
+  assert.equal(calls, 1);
+  globalThis.fetch = async () => (calls++ === 1 ? new Response("{}", { status: 429, headers: { "retry-after": "60" } }) : new Response('{"id":"1"}', { status: 200 }));
+  assert.deepEqual(await requestJson("https://api.example.com/a", { wait: async (s) => waits.push(s) }), { id: "1" });
+  assert.deepEqual(waits, [60]);
 });
 
 test("a request that takes longer than its timeout fails with a clear message", async () => {

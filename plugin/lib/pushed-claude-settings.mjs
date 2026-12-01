@@ -3,7 +3,6 @@ import { secretShaped } from "./public-scan.mjs";
 
 const LOCAL_SETTINGS = ":(glob,icase)**/.claude/settings.local.json";
 const SETTINGS = ":(glob,icase)**/.claude/settings*.json";
-const MORE_SECRET_SHAPES = /\bgithub_pat_\w{20,}|\bxox[abposr]-[\w-]{10,}/;
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 const MAX_PATCH = 64 * 1024 * 1024;
 const PATCH = ["log", "-p", "-U0", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
@@ -48,7 +47,7 @@ export function secretLines(patch) {
       inHunk = true;
       number = Number(/\+(\d+)/.exec(line)?.[1] ?? 0);
     } else if (inHunk && file && line.startsWith("+")) {
-      if (secretShaped(line.slice(1)) || MORE_SECRET_SHAPES.test(line)) found.push({ file, line: number, commit });
+      if (secretShaped(line.slice(1))) found.push({ file, line: number, commit });
       number += 1;
     }
   }

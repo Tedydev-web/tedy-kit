@@ -18,6 +18,10 @@ const originPullHead = (pr) => {
     return "";
   }
 };
+if (fx.fail) {
+  process.stderr.write(fx.fail);
+  process.exit(1);
+}
 if (has("graphql")) out(fx.graphql ?? {});
 else if (args[0] === "repo" && args[1] === "view") out(fx.repo ?? "o/r");
 else if (args[0] === "pr" && args[1] === "diff") out(fx.diff ?? "");

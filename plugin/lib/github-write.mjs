@@ -344,6 +344,8 @@ function prBody(number, flags) {
   });
 }
 
+const UNREACHABLE = /dial tcp|error connecting to|connection (?:timed out|refused|reset)|i\/o timeout|TLS handshake timeout|no such host|could not resolve host|network is unreachable/i;
+
 const USAGE = `usage:
   github-write.mjs post <draft.md> [--repo <owner/repo>] [--dry-run]
   github-write.mjs edit <comment-id> --body-file <file> [--repo <owner/repo>]
@@ -377,7 +379,7 @@ export function run() {
     (error) => {
       logGate({ hook: "github-write", decision: "failed", sent, error: error.message });
       console.error(`github-write: ${error.message}`);
-      console.error(sent ? "github-write: a write was sent before this failed; check on GitHub what it changed before running this again" : "github-write: nothing was written");
+      console.error(sent ? "github-write: a write was sent before this failed; check on GitHub what it changed before running this again" : UNREACHABLE.test(error.message) ? "github-write: GitHub could not be reached, so nothing was written. Stop and tell the user; run this again only once `gh api user -q .login` answers." : "github-write: nothing was written");
       process.exit(1);
     },
   );
