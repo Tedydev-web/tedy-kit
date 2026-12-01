@@ -387,7 +387,12 @@ test("dev settles each PLAUSIBLE reviewer finding by one check with a countable 
   const settling = read("skills/dev/references/settling-findings.md");
   assert.match(settling, /^2\. Under the finding in the dev report, add one line: `Outcome: real \| not real \| cannot settle \| pre-existing · <what you read or ran: path:line, or the command and its output line>`\.$/m);
   for (const phrase of [
-    "Check that link yourself, once",
+    "Settle the failure, once. The link is where the check starts, not the thing you settle",
+    "Then follow the stated failure to its effect: what the app's user sees, loses or cannot do, or what is stored or sent wrongly, and for how long",
+    "The line names the effect and how long it lasts and, when the link broke, which part is left",
+    "no part of the stated failure reaches an effect",
+    "the state lasts one render and nothing reads it",
+    "says where it looked: the search and the folders it covered go in the line",
     "A belief about how the app is used (one tab, one account, a fast backend) is not a reading",
     "Name what it is",
     "`git blame` shows its line comes from a commit outside this branch",

@@ -25,7 +25,7 @@ Verify a claim from a review, a bot or a PR body, then accept it or refute it wi
 _Avoid_: dismiss, push back, argue
 
 **Settle**:
-Check, once, the one link a reviewer's PLAUSIBLE finding could not check, and write its outcome (`real`, `not real`, `cannot settle` or `pre-existing`) with what was read or run.
+Decide, once, whether the failure a reviewer's PLAUSIBLE finding states reaches an effect, starting at the one link the reviewer could not check, and write the outcome (`real`, `not real`, `cannot settle` or `pre-existing`) with what was read or run.
 _Avoid_: triage, downgrade, accept, defer
 
 **Open finding**:
