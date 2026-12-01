@@ -4,7 +4,7 @@ For a review pasted by the user or posted on their PR by a bot, Gemini or a coll
 
 1. **Claims.** Number every claim and quote it in one line. A paragraph that bundles several assertions becomes several claims.
 2. **Verify each claim** against the code at the PR head (`git fetch -q origin +pull/<n>/head:refs/pr/<n>` when it is a PR, checked against its `headRefOid`) and the sources that decide it: the PRD through `prd-section.mjs find`, the backend on its integration branch, the repository's own patterns a few files away, installed dependencies. Run a check when one settles it (a test, a grep, a typecheck). Before a verdict, run `review-calibration.mjs match` as `<plugin>/shared/standing-decisions.md` says: `--source` with the PRD locator or Figma node the claim rests on, or `--base`/`--head` on the PR's diff for a claim about code. A `live:` decision or dismissal settles the claim; cite it as the evidence and do not ask it again.
-3. **Independent opinion.** Spawn the `tedy:reviewer` agent with the lens the review leans on (`bugs`, `spec` or `standards`) on the same diff, in the foreground. Its findings that the external review missed are listed separately.
+3. **Independent opinion.** Spawn the `tedy:reviewer` agent with the lens the review leans on (`bugs`, `spec` or `standards`) on the same diff, in the foreground, its prompt and reply per `<plugin>/shared/reviewer-reply.md`. Its findings that the external review missed are listed separately.
 4. **Table**, in the chat language, one row per claim, with the column words of the label keys `rebut.claim`, `rebut.verdict`, `rebut.evidence` and `rebut.proposal`:
 
    | # | rebut.claim | rebut.verdict | rebut.evidence | rebut.proposal |
