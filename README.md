@@ -6,9 +6,10 @@ The plugin holds no personal or project data. Everything that belongs to one use
 
 ## Requirements
 
-- Claude Code with plugin support.
-- Node.js 24 or later, `git`, and the GitHub CLI `gh` logged in.
+- Claude Code 2.1.323 or later (`plugin.json` sets that floor).
+- Node.js 24 or later, `git` 2.35 or later (a PR review checks out a per-worktree sparse tree), and the GitHub CLI `gh` logged in.
 - Optional, per channel: an OpenProject API token in `~/.config/op/config.json`, a Figma token in `~/.config/figma/token`, and an `rclone` remote named `gdrive` for Google Doc comments. Tokens are read at run time and never printed.
+- Optional, per feature: `gpg` and `pass` for a verify recipe that keeps a secret between sessions (`verify-secret.mjs`), and whatever browser driver a repository's verify recipe names for an app run.
 
 ## Install
 
