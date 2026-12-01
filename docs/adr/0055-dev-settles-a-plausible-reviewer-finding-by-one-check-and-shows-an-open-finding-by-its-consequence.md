@@ -1,6 +1,6 @@
 # 0055: Dev settles a PLAUSIBLE reviewer finding by one check and shows an open finding by its consequence, with a removal rule fixed in advance
 
-Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower-label finding before the PR and to show an open one by what the app's user sees); reverses the user's answer of 2026-11-27 to keep four lower-label findings in the report only, given to a question that called them smaller; not released as written: the replay of 2026-12-01 failed the first condition of decision 6 (decisions 12 to 15); second version accepted 2026-12-01 (user decision: settle the stated failure, with the link as the start), not released before its rerun passes decision 18 (decisions 16 to 19)
+Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower-label finding before the PR and to show an open one by what the app's user sees); reverses the user's answer of 2026-11-27 to keep four lower-label findings in the report only, given to a question that called them smaller; not released as written: the replay of 2026-12-01 failed the first condition of decision 6 (decisions 12 to 15); second version accepted 2026-12-01 (user decision: settle the stated failure, with the link as the start), its rerun passed decision 18 on 2026-12-01 (decisions 16 to 22); release waits on the maintainer
 
 ## Context
 
@@ -51,6 +51,12 @@ Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower
    - more than 1 of the 5 findings the rater judged not real (decision 15) comes back `real`; the first version gave `real` to 2. One of the five is a label that outlives its expiry by at most 30 seconds, so a run that finds the interval may write `real` for those seconds; that counts as `real` here;
    - the rerun's cost divided by the findings that end `real` or `not real` is above the cost of one reviewer pass (USD 0.65 on the same price table).
 19. **What the rerun runs on and what it can show.** The protocol is that of decisions 6 and 9 with two changes: the runs write to a new folder and may not read the first replay's folder, and each run reads a copy of the reference file outside the kit checkout, because this record now describes the first replay's failure. The rerun is in sample for the dismissed defect, and the reference file's example has the same shape in another domain. For the other 15 instances it is a regression check. One rater, who knows the expected outcomes. Only the count in use (decision 7) tests the rule on findings nobody has seen.
+
+## Amended 2026-12-01, after the rerun of the second version
+
+20. **Counted.** Eleven runs on the reviewer's model, 28 findings, USD 5.75 at the same assumed prices. All 17 known-real instances came back `real`, both instances of the dismissed defect among them. Of the 11 unjudged ones 4 came back `real`, 4 `not real` and 3 `cannot settle`. One of the five findings the rater judged not real came back `real`: the label that outlives its expiry, now with the 30-second interval read and named. A finding that ended `real` or `not real` cost USD 0.23. Every outcome line parsed in the exact shape, and the transcript scan raised no flag.
+21. **The second version passes decision 18 on all five conditions.** Against the first version 4 of 28 outcomes changed: the two dismissals became `real` for the effect that is left; the state that lasts one render became `not real`; one `real` became `cannot settle`, because the replay worktree has no installed packages to read a library from.
+22. **What the pass does not show.** It is in sample for the dismissed defect, and 19 of the 21 `real` lines carry the example's wording. Of three outcomes that rest on absence one names its search; the gate has no condition on decision 17. Several `real` outcomes are effects of about 30 seconds: the rule states the duration and does not weigh it. Fresh agents that only read, one rater. The count in use (decision 7) is the test on findings nobody has seen, and release is the maintainer's decision.
 
 ## Consequences
 
