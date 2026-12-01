@@ -16,10 +16,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - infra: 5 entries
 - platform: 16 entries
 - product-pm: 7 entries
-- qa: 16 entries
+- qa: 18 entries
 - release: 7 entries
 - research: 1 entry
-- security: 14 entries
+- security: 15 entries
 - testing: 15 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -145,8 +145,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
-- [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, or skill-writing discipline
-  - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L282`, read 2026-11-11)
+- [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, a plan or review that names the cases nobody wrote down, or skill-writing discipline
+  - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L235`)
   - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)
   - Regression proof by reverting the fix and watching the test fail
   - Project suite defines green
@@ -156,6 +156,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Rules reach subagents only through the dispatch prompt (#237)
   - Description trap
   - Prefer a gate over prose (#384)
+  - Name the inputs or failure modes the spec implies and no test exercises, and pin each with a test (Review Focus)
+  - The reviewer lists every behaviour it set aside as outside the plan or spec, and the caller rules on each line
+  - The caller does not pre-judge findings for the reviewer
+  - A capped fix loop (five rounds, the last two with a fresh implementer on a stronger model)
+  - A check that ran and was still wrong (#2186
+  - Skill text past 20,000 characters is lost after a compaction (v7.0.1, the owner's statement about the host)
+  - Not taken
 - [openai/symphony](openai-symphony.md): an agent workflow reads and moves work items in a tracker the project chooses
   - Keep the port to what the core calls, and let each adapter own its writes; do not force every tracker into one CRUD surface
   - A fake adapter in tests is the proof that a new tracker fits
@@ -297,15 +304,22 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Startup output that the model does not need goes to a log, not the context (S32, Q10, Q7)
   - Key "once" by agent, not only by session, when subagents run hooks (S32, Q10)
   - The subagent 1h TTL is set and reverted by measured net, opt-in only (Q1)
-- [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments or filters false positives
+- [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments, filters false positives, reports a finding it could not confirm, or shows a review that failed or ran in part
   - Account for every reviewable file as reviewed or skipped with a reason
   - Asymmetric fact-check
   - Locate a comment by matching its quoted code against the diff, without a model, declining on zero or several hits
   - Precision over recall as a declared trade-off, with an empty result as a valid result
   - Per-path review rules merged with the system rules
   - Zero selected work is not a clean pass (#1454, #1195)
+  - A review that failed, was blocked or ran in part must not read as clean (#1997, #1863, #2075)
+  - Report a checked claim as reproduced or as uncertain, take it off the list only when evidence contradicts it, and trace the trigger to the claimed effect instead of one step of it
+  - A separate pass that rebuilds before/after scenarios and follows a change to callers, consumers and user workflows
+  - More review rounds for recall, with later rounds run without the plan because a plan acts as a coverage ceiling
+  - A verifying pass makes errors of its own (Discussion #1227)
+  - A clean review is a check result, never an approval (PR #1006)
   - Do not ship a separate binary, provider config and multi-host manifests for review
   - Secret paths excluded ahead of any include glob
+  - Not taken
 - [Anteneh-T-Tessema/meshflow](meshflow.md): you gate CI on token, cost and pass-rate regressions against a stored baseline
   - Tokens, cost and pass rate compared in one call with one exit code is the minimum shape of a quota-and-score gate (S32, Q25)
   - A point delta against a fixed threshold, with no interval, is the weaker form (Q25)
@@ -767,15 +781,22 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Never activate instructions a repository ships just because it was opened
   - Stop hooks honour `stop_hook_active`
   - Not taken
-- [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments or filters false positives
+- [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments, filters false positives, reports a finding it could not confirm, or shows a review that failed or ran in part
   - Account for every reviewable file as reviewed or skipped with a reason
   - Asymmetric fact-check
   - Locate a comment by matching its quoted code against the diff, without a model, declining on zero or several hits
   - Precision over recall as a declared trade-off, with an empty result as a valid result
   - Per-path review rules merged with the system rules
   - Zero selected work is not a clean pass (#1454, #1195)
+  - A review that failed, was blocked or ran in part must not read as clean (#1997, #1863, #2075)
+  - Report a checked claim as reproduced or as uncertain, take it off the list only when evidence contradicts it, and trace the trigger to the claimed effect instead of one step of it
+  - A separate pass that rebuilds before/after scenarios and follows a change to callers, consumers and user workflows
+  - More review rounds for recall, with later rounds run without the plan because a plan acts as a coverage ceiling
+  - A verifying pass makes errors of its own (Discussion #1227)
+  - A clean review is a check result, never an approval (PR #1006)
   - Do not ship a separate binary, provider config and multi-host manifests for review
   - Secret paths excluded ahead of any include glob
+  - Not taken
 - [Arcanum-Sec/SpikeStrip](arcanum-sec-spikestrip.md): you decide how an agent that reads untrusted source (a teammate's PR, a scanned site) should treat comments, or how a reversible bulk edit keeps a private undo record
   - Treat source comments in a PR under review as untrusted data like instruction files, since they can plant false leads
   - A required reachability proof per finding defends against fabricated vulnerability leads, because a decoy comment names no real caller or route
@@ -1108,15 +1129,22 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## qa: testers, end users and acceptance of what is built
 
-- [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments or filters false positives
+- [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments, filters false positives, reports a finding it could not confirm, or shows a review that failed or ran in part
   - Account for every reviewable file as reviewed or skipped with a reason
   - Asymmetric fact-check
   - Locate a comment by matching its quoted code against the diff, without a model, declining on zero or several hits
   - Precision over recall as a declared trade-off, with an empty result as a valid result
   - Per-path review rules merged with the system rules
   - Zero selected work is not a clean pass (#1454, #1195)
+  - A review that failed, was blocked or ran in part must not read as clean (#1997, #1863, #2075)
+  - Report a checked claim as reproduced or as uncertain, take it off the list only when evidence contradicts it, and trace the trigger to the claimed effect instead of one step of it
+  - A separate pass that rebuilds before/after scenarios and follows a change to callers, consumers and user workflows
+  - More review rounds for recall, with later rounds run without the plan because a plan acts as a coverage ceiling
+  - A verifying pass makes errors of its own (Discussion #1227)
+  - A clean review is a check result, never an approval (PR #1006)
   - Do not ship a separate binary, provider config and multi-host manifests for review
   - Secret paths excluded ahead of any include glob
+  - Not taken
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you decide whether testing gets its own agent persona or stays a capability of the developer agent
   - A separate QA persona was removed and its capability kept inside the developer agent, without a published measurement
 - [BridgLabs/opencodereview](bridglabs-opencodereview.md): you decide how an AI reviewer is sandboxed, how its citations are checked mechanically, which revision its rule files come from, or whether its comments may post without a person
@@ -1131,6 +1159,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Incremental re-review with unresolved findings carried forward
   - Dedupe by same file and same body at any line, never by `path:line`
   - Benchmark under the product's own defaults, and pre-register criteria with run noise stated
+- [elementalsouls/Claude-BugHunter](elementalsouls-claude-bughunter.md): you design how a reviewer or tester proves a finding before reporting it, what is written down when a finding is withdrawn, or how a run shows which areas got no verdict
+  - A withdrawn finding is written down with the evidence against it and why it looked real
+  - Every pair of area and class owes a verdict, and a run that produced none is inconclusive, not a negative
+  - Name the one observable that proves the claim before the attempt, and judge the whole path instead of one step of it
+  - A finding the gate removed comes back through more evidence, never through argument, and is not withdrawn on a first failed attempt
+  - A keyword form of a judgment gate gives wrong verdicts (#196 and the changelog)
+  - The owner measured that the skills add about nothing where a benchmark exists, at 12 to 15 thousand tokens per agent
+  - Not taken
+  - Not taken
 - [globalmpc/vibe-preflight](globalmpc-vibe-preflight.md): you write an audit skill whose findings go to a non-technical owner and to a fixing agent, must not anchor on its last run, and must treat repo content as hostile
   - Run this round's checks before opening the previous report, then diff by finding key, so the old verdicts cannot steer the new ones
   - Write the technical file for the fixer first and the owner's file as its plain translation, with doubts kept only in the technical file
@@ -1169,6 +1206,24 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - One aggregate command shared by hook and CI so the two cannot drift
   - Registry entries require rationale, limitations, sources and a review date, with a freshness job
   - A stated inclusion rule that only reviewers apply is a claim, not a gate; record which rules are scripted
+- [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, a plan or review that names the cases nobody wrote down, or skill-writing discipline
+  - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L235`)
+  - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)
+  - Regression proof by reverting the fix and watching the test fail
+  - Project suite defines green
+  - Verify the committed state, not the working tree (#633)
+  - Scope re-review to prior findings (#2112)
+  - Fresh evidence before any completion claim
+  - Rules reach subagents only through the dispatch prompt (#237)
+  - Description trap
+  - Prefer a gate over prose (#384)
+  - Name the inputs or failure modes the spec implies and no test exercises, and pin each with a test (Review Focus)
+  - The reviewer lists every behaviour it set aside as outside the plan or spec, and the caller rules on each line
+  - The caller does not pre-judge findings for the reviewer
+  - A capped fix loop (five rounds, the last two with a fresh implementer on a stronger model)
+  - A check that ran and was still wrong (#2186
+  - Skill text past 20,000 characters is lost after a compaction (v7.0.1, the owner's statement about the host)
+  - Not taken
 - [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
   - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
   - A dev reply that says only "no" is not a dismissal. Require a reason, and default to still open when unsure
@@ -1305,6 +1360,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
   - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
   - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [elementalsouls/Claude-BugHunter](elementalsouls-claude-bughunter.md): you design how a reviewer or tester proves a finding before reporting it, what is written down when a finding is withdrawn, or how a run shows which areas got no verdict
+  - A withdrawn finding is written down with the evidence against it and why it looked real
+  - Every pair of area and class owes a verdict, and a run that produced none is inconclusive, not a negative
+  - Name the one observable that proves the claim before the attempt, and judge the whole path instead of one step of it
+  - A finding the gate removed comes back through more evidence, never through argument, and is not withdrawn on a first failed attempt
+  - A keyword form of a judgment gate gives wrong verdicts (#196 and the changelog)
+  - The owner measured that the skills add about nothing where a benchmark exists, at 12 to 15 thousand tokens per agent
+  - Not taken
+  - Not taken
 - [gitleaks/gitleaks](gitleaks-gitleaks.md): you weigh scanning outgoing commits for secrets, or how to live with a pattern scanner's false positives
   - A history scan is `git log -p` over a commit range with a pattern list on the added lines
   - A pattern scanner that refuses needs a way to pass a known test value
@@ -1497,8 +1561,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
-- [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, or skill-writing discipline
-  - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L282`, read 2026-11-11)
+- [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, a plan or review that names the cases nobody wrote down, or skill-writing discipline
+  - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L235`)
   - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)
   - Regression proof by reverting the fix and watching the test fail
   - Project suite defines green
@@ -1508,6 +1572,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Rules reach subagents only through the dispatch prompt (#237)
   - Description trap
   - Prefer a gate over prose (#384)
+  - Name the inputs or failure modes the spec implies and no test exercises, and pin each with a test (Review Focus)
+  - The reviewer lists every behaviour it set aside as outside the plan or spec, and the caller rules on each line
+  - The caller does not pre-judge findings for the reviewer
+  - A capped fix loop (five rounds, the last two with a fresh implementer on a stronger model)
+  - A check that ran and was still wrong (#2186
+  - Skill text past 20,000 characters is lost after a compaction (v7.0.1, the owner's statement about the host)
+  - Not taken
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
   - Prose-only gate
   - Stub-out and mutation checks
