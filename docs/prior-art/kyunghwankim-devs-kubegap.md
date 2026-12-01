@@ -35,7 +35,7 @@ Agent Skill (SKILL.md) plus Python CLI `scripts/kubegap`, 21 collectors and a la
 
 ## Lessons
 - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory": touches plugin/lib/source-pins.mjs:133 (a draft with no pinned sources is refused) and plugin/lib/draft-lint.mjs:287; overlap for PRD and Figma links, gap for other URLs in drafts; cost low.
-- Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline: touches plugin/skills/dev/SKILL.md:41 (the dev report, including verify output counts, is written by the agent); gap for agent-written counts; cost medium.
+- Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline: touches plugin/skills/dev/SKILL.md:40 (the dev report, including verify output counts, is written by the agent); gap for agent-written counts; cost medium.
 - Read-only is stronger as a gate than as a skill rule: touches plugin/gates/infra-gate.mjs and plugin/lib/infra-classify.mjs:13-20 (kit classifies and gates kubectl and others by hook); overlap, the kit is stronger; cost low.
 - Test a check's own suggested fix: if applying the suggestion does not clear the finding, the check is wrong: touches plugin/skills/devops/references/assess-method.md:15 (each finding cites evidence); gap; cost low.
 - Register and glossary lint on generated prose (Korean hapnida, avoided terms): touches plugin/lib/draft-lint.mjs (kit lints drafts; its register rules were not read); overlap assumed; cost low.

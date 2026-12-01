@@ -36,4 +36,4 @@ One marketplace with per-person stacks (ronny, jiachen, req-tpm, youfang). The s
 - Cap re-review loops deterministically and hand the PR to a person after three blocking rounds: touches plugin/skills/dev/SKILL.md:36 (two fix rounds for verify failures, none for reviewer rounds); gap for reviewer rounds; cost low.
 - Merge findings from different lenses that hit the same path, line and symbol, keeping the most severe and best evidenced: touches plugin/skills/review-pr/SKILL.md:34 (pass 1 lists findings per lens with no merge rule); gap; cost low.
 - Mark a finding first reported on lines a lens already reviewed as found late, a per-lens yield signal: touches plugin/lib/lens-yield.mjs:99; overlap (kit measures lens yield from posted drafts, not from re-review timing); cost medium.
-- Give an independent reviewer only diff, requirement and test output: touches plugin/skills/dev/SKILL.md:40; overlap (kit passes task and acceptance criteria, not the conversation); cost low.
+- Give an independent reviewer only diff, requirement and test output: touches plugin/skills/dev/SKILL.md:39; overlap (kit passes task and acceptance criteria, not the conversation); cost low.

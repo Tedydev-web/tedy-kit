@@ -35,6 +35,6 @@ TypeScript CLI plus Claude Code / Codex hooks and git hooks. Screen row mostly h
 
 ## Lessons
 - Link a commit to its request with a git-hook-written trailer, not an agent-remembered rule, so it survives rebase and clone: touches plugin/skills/dev/SKILL.md:35 (commit message per commit-pr.md) and docs/prior-art/procedure.md:189 (kit already uses `ADR:` / `Prior-art:` trailers, checked by npm test); overlap in the trailer idea, gap for a request-to-commit link in client repos; cost medium.
-- "Considered and rejected" options are part of the record and surface per line on demand: touches plugin/skills/dev/SKILL.md:41 (report Deviations) and docs/adr/0007-considered-and-rejected.md; overlap (kit records rejections in ADRs and reports, not reachable from a code line); cost medium.
+- "Considered and rejected" options are part of the record and surface per line on demand: touches plugin/skills/dev/SKILL.md:40 (report Deviations) and docs/adr/0007-considered-and-rejected.md; overlap (kit records rejections in ADRs and reports, not reachable from a code line); cost medium.
 - Redact before writing and keep raw conversations local by default; only a marker file is committed: touches plugin/lib/public-scan.mjs (kit scans before publishing); overlap; cost low.
 - Do not ship this kind of trailer into client repos without the user's yes: the kit's commit style is the user's (plugin/skills/dev/SKILL.md:14 puts the why in the commit message), so a `Thought:` trailer is a style change; cost low.

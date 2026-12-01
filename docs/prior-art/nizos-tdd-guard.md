@@ -47,10 +47,10 @@ use-when: you want a hook that blocks an agent from skipping tests or over-imple
 
 ## Lessons
 - One failing test per acceptance item before the first source edit, failing on an assertion rather than an import: touches plugin/skills/dev/SKILL.md:35; gap (no Red step between Branch and Build); low cost, the user's tests stay local and untracked, no committed tests or CI needed.
-- Changing what an assertion checks is a behaviour change: touches plugin/agents/reviewer.md:31 and plugin/skills/dev/SKILL.md:37-38; gap (local tests are outside every diff the reviewer reads, so weakening a test to pass is invisible); low cost, record test files changed after the Red run in the dev report.
-- A run that reports no tests is not green; a missing result looks like a pass or a block depending on the gate: touches plugin/skills/dev/SKILL.md:37 and plugin/shared/source-access.md:51; gap; low cost, require a non-zero test count in the verify output.
-- Gates keyed on Edit and Write tool names are bypassed through shell edits and git resets: touches plugin/skills/dev/SKILL.md:18 and :37; overlap (the kit checks the commit, not the tool call); none.
-- Test output from before the change is not evidence for it: touches plugin/skills/dev/SKILL.md:18 and :37; overlap (verify runs on the commit with a clean tree); none.
+- Changing what an assertion checks is a behaviour change: touches plugin/agents/reviewer.md:31 and plugin/shared/scripted-checks.md:16 and plugin/shared/scripted-checks.md:16; gap (local tests are outside every diff the reviewer reads, so weakening a test to pass is invisible); low cost, record test files changed after the Red run in the dev report.
+- A run that reports no tests is not green; a missing result looks like a pass or a block depending on the gate: touches plugin/shared/scripted-checks.md:16 and plugin/shared/source-access.md:51; gap; low cost, require a non-zero test count in the verify output.
+- Gates keyed on Edit and Write tool names are bypassed through shell edits and git resets: touches plugin/skills/dev/SKILL.md:18 and :36; overlap (the kit checks the commit, not the tool call); none.
+- Test output from before the change is not evidence for it: touches plugin/skills/dev/SKILL.md:18 and :36; overlap (verify runs on the commit with a clean tree); none.
 - Over-implementation is untested features, methods or error handling: touches plugin/agents/reviewer.md:25; overlap with the spec lens need check; none.
-- A guard that errors fails closed and says why: touches plugin/skills/dev/SKILL.md:38 and :52; partial (Done needs all three lenses returned, but a lens ending BLOCKED has no stated handling); low cost.
+- A guard that errors fails closed and says why: touches plugin/skills/dev/SKILL.md:37 and :51; partial (Done needs all three lenses returned, but a lens ending BLOCKED has no stated handling); low cost.
 - Strict test-first needs carve-outs or it loops: style, markup and config files, debug scripts, and tests written at behaviour altitude: touches plugin/skills/dev/SKILL.md:35; gap if the Red step lands without them; low cost.

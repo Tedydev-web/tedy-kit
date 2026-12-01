@@ -30,7 +30,7 @@ A Rust engine builds typed graphs out of Step, Choice, Par, Loop and Map nodes. 
   - Broke: a verifier treated a missing dependency, which the worker had cached in its own home, as an environment blocker and ended a repairable run. Fixed: guidance tells workers to put tools in shared paths, and tells verifiers to return installable gaps as rejected feedback, keeping "blocked" for external limits.
 
 ## Lessons
-- Put the order (build, both reviews accepted, delivery, CI) in an engine or gate, not prose, so no agent can skip a step: touches plugin/skills/dev/SKILL.md:40 and plugin/hooks/hooks.json (no hook checks that a reviewer ran before `git push`); gap; cost high.
+- Put the order (build, both reviews accepted, delivery, CI) in an engine or gate, not prose, so no agent can skip a step: touches plugin/skills/dev/SKILL.md:39 and plugin/hooks/hooks.json (no hook checks that a reviewer ran before `git push`); gap; cost high.
 - Cap the repair loop and fail with a named reason: touches plugin/skills/dev/SKILL.md:36 (at most two fix rounds, then stop with the last failing output); overlap; cost low.
 - When failure output is cut to fit, keep the first failure markers, not only the tail: touches plugin/skills/dev/SKILL.md:36 ("show the user the last failing output"); gap, a "last output" rule can hide the first error; cost low.
 - A fresh-context reviewer may lack what the writer prepared, so report a missing setup as a fixable finding, not a blocker: touches plugin/agents/reviewer.md:31 (a check you could not run makes the finding PLAUSIBLE); overlap; cost low.
