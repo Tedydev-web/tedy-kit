@@ -24,6 +24,14 @@ _Avoid_: suggestion, tip, recommendation
 Verify a claim from a review, a bot or a PR body, then accept it or refute it with evidence.
 _Avoid_: dismiss, push back, argue
 
+**Settle**:
+Check, once, the one link a reviewer's PLAUSIBLE finding could not check, and write its outcome (`real`, `not real`, `cannot settle` or `pre-existing`) with what was read or run.
+_Avoid_: triage, downgrade, accept, defer
+
+**Open finding**:
+A reviewer finding that reaches the PR unfixed. It is shown to a person by what the app's user sees, when, and why it is still open, never by its label.
+_Avoid_: minor finding, known issue, nit
+
 **Raise**:
 Surface a conflict between sources in the same turn, quoting both sides, so the user picks one.
 _Avoid_: flag, escalate, mention

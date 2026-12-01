@@ -374,3 +374,26 @@ test("the Docker host reference checks a copy-everything Dockerfile for its igno
   assert.match(host, /^- https:\/\/docs\.docker\.com\/build\/concepts\/context\/ /m);
   assert.match(host, /^- https:\/\/docs\.docker\.com\/engine\/logging\/configure\/ /m);
 });
+
+test("dev settles each PLAUSIBLE reviewer finding by one check with a countable outcome line, and an open finding reaches the user by what the app's user sees, never by its label", () => {
+  const dev = read("skills/dev/SKILL.md");
+  const step = (n) => dev.slice(dev.indexOf("## Task procedure")).split("\n").find((line) => line.startsWith(`${n}. `)) ?? "";
+  assert.match(step(7), /settle each PLAUSIBLE one per `references\/settling-findings\.md`/);
+  assert.doesNotMatch(step(7), /list PLAUSIBLE ones in the report/);
+  assert.doesNotMatch(step(8), /PLAUSIBLE/);
+  assert.match(step(8), /the next task, or an open finding\.$/);
+  assert.match(dev.slice(dev.indexOf("## Done")), /its findings are fixed or settled/);
+  assert.match(read("agents/reviewer.md"), /^Unchecked link: <only for PLAUSIBLE>$/m);
+  const settling = read("skills/dev/references/settling-findings.md");
+  assert.match(settling, /^2\. Under the finding in the dev report, add one line: `Outcome: real \| not real \| cannot settle \| pre-existing · <what you read or ran: path:line, or the command and its output line>`\.$/m);
+  for (const phrase of [
+    "Check that link yourself, once",
+    "A belief about how the app is used (one tab, one account, a fast backend) is not a reading",
+    "Name what it is",
+    "`git blame` shows its line comes from a commit outside this branch",
+    "no second reviewer run and no new lens",
+    "what the app's user sees, when it happens, and why it is still open",
+    "Leave the label and any ranking word (minor, smaller, edge case, unlikely) out of those lines",
+  ]) assert.ok(settling.includes(phrase), phrase);
+  assert.doesNotMatch(read("skills/review-pr/SKILL.md"), /settling-findings/);
+});
