@@ -67,14 +67,26 @@ test("the entry reaches the child as a 0600 file under the guarded folder, maske
   utimesSync(join(secrets, "verify-old"), hourAgo, hourAgo);
   utimesSync(join(secrets, "run-other"), hourAgo, hourAgo);
   const result = run();
-  assert.equal(result.status, 7);
+  assert.equal(result.status, 1);
   assert.ok(!result.stdout.includes(PIN) && !result.stderr.includes(PIN), "the value is printed");
   assert.match(result.stdout, /^value=\*\*\* path=(\S+) mode=600 store=unset\n$/);
-  assert.equal(result.stderr, "again ***\n");
+  assert.equal(result.stderr, "again ***\nverify-secret: the helper exited 7\n");
   const path = result.stdout.match(/path=(\S+)/)[1];
   assert.ok(path.startsWith(`${secrets}/verify-`) && path.endsWith("/PIN_FILE"), path);
   assert.deepEqual(readdirSync(secrets), ["run-other"]);
   assert.deepEqual(passCalls().map((call) => [call.args, call.env.PASSWORD_STORE_DIR]), [[["show", ENTRY], realpathSync(personal)]]);
+});
+
+test("a helper that fails gives exit 1 and names its own code, so its exit 2 or 3 never reads as a refused or locked store", () => {
+  const { helper, run } = workspace();
+  for (const code of [2, 3]) {
+    writeFileSync(helper, `process.exit(${code});\n`);
+    const result = run();
+    assert.equal(result.status, 1, `helper exit ${code}`);
+    assert.equal(result.stderr, `verify-secret: the helper exited ${code}\n`);
+  }
+  writeFileSync(helper, 'process.stdout.write("done\\n");\n');
+  assert.deepEqual(run(), { status: 0, stdout: "done\n", stderr: "" });
 });
 
 test("a name or an entry outside the narrow form is refused before pass runs", () => {

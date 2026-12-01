@@ -189,7 +189,7 @@ export async function main(args, { env = process.env, write = (text) => process.
   const scrub = redactor(values);
   write(scrub(result.stdout));
   if (result.stderr) warn(scrub(result.stderr));
-  return result.status;
+  return result.status === 0 ? 0 : stop(FAILED, `the helper exited ${result.status}`);
 }
 
 export function run() {
