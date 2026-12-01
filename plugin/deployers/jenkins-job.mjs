@@ -2,7 +2,7 @@ import { infraEntry, isObject, listOr, objectOr, refName } from "../lib/deploy-t
 import { httpRequest, positionals } from "../lib/infra-classify-tools.mjs";
 import { expandHome } from "../lib/shell-segments.mjs";
 import { SECTION } from "./jenkins-job-meta.mjs";
-import { jenkinsClient } from "./jenkins-rest-client.mjs";
+import { jenkinsClient, jobName } from "./jenkins-rest-client.mjs";
 
 const CLI_VALUE_FLAGS = new Set(["-s", "-auth", "-i", "-user", "-logger", "-bearer"]);
 const CLI = new Map([
@@ -39,7 +39,7 @@ export function cliWords(args) {
 
 function targetForJob(inventory, job) {
   for (const map of listOr(inventory?.maps).filter(isObject)) {
-    const target = listOr(map.deploy?.targets).find((candidate) => isObject(candidate) && candidate.job !== undefined && candidate.job === job);
+    const target = listOr(map.deploy?.targets).find((candidate) => isObject(candidate) && candidate.job !== undefined && job !== undefined && jobName(candidate.job) === jobName(job));
     if (target) return { map, target };
   }
   return null;

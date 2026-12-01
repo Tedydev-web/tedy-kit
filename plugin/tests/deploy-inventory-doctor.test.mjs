@@ -94,6 +94,21 @@ test("map doctor warns while a resolved tier is lower than the last one it accep
   assert.equal(JSON.parse(readFileSync(record, "utf8"))["environment prod"], "dev");
 });
 
+test("two project maps with one name fail map doctor and leave the infra inventory unread, so no environment resolves to either", async () => {
+  const ws = workspace();
+  writeProfile(ws);
+  const twin = { ...BASE, paths: [join(ws.root, "elsewhere")], deploy: DEPLOY };
+  writeFileSync(join(ws.profile, "projects", "shop-old.json"), `${JSON.stringify(twin, null, 2)}\n`);
+  const out = cli(MAP_CLI, ["doctor", ws.root], ws);
+  assert.equal(out.status, 1, out.stdout);
+  assert.match(out.stdout, new RegExp(`^fail map name: 2 project maps are named ${BASE.name} \\(shop-old\\.json, shop\\.json\\); rename one, since <map>/<environment> and the tiers read the map by name$`, "m"), out.stdout);
+  const { loadInventory } = await import("../lib/infra-classify.mjs");
+  const { resolveEnvironment } = await import("../lib/infra-run-env.mjs");
+  const inventory = loadInventory(ws.profile);
+  assert.match(inventory.error ?? "", new RegExp(`2 project maps are named ${BASE.name}`));
+  assert.match(resolveEnvironment(inventory, `${BASE.name}/dev`).refusal, /the inventory could not be read \(2 project maps are named/);
+});
+
 test("map doctor lists infra entries no map uses", () => {
   const ws = workspace();
   const infra = { ...clone(INFRA), pass: { root: ws.pass }, ssh: { ...INFRA.ssh, "old-box": { tier: "prod" } } };

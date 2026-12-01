@@ -7,6 +7,7 @@ import { packOwning, packSyncReadbacks } from "./deployers.mjs";
 import { awsWords, RUNNER_SECRET_DIR } from "./infra-classify-aws.mjs";
 import { classifyArgv, loadInventory, MEANING } from "./infra-classify.mjs";
 import { childEnv, conflict, resolveEnvironment } from "./infra-run-env.mjs";
+import { windowRefusal } from "./deploy-windows.mjs";
 import { pinCheck, preflight, previewHash, readRecord, shownArgv, writeRecord } from "./infra-run-preview.mjs";
 import { dropInput, namesChange, namesDrift, newInputFile, passInsert, readInput } from "./infra-run-secret-set.mjs";
 import { projectSecrets, redactor, SECRET_VALUE_READS, secretFor, withFlag } from "./infra-run-secrets.mjs";
@@ -107,6 +108,13 @@ export async function main(args, { env = process.env, write = (text) => process.
   const cls = found.cls === "M" && context.tier === "prod" ? "P" : found.cls;
   const pinned = cls === "P" || cls === "D";
   if (verb === "read" && cls !== "R0" && cls !== "R1") return refuse(`read runs only R0 and R1 commands, and this is ${cls} (${found.why}); use preview, then run`);
+  if (verb !== "read" && cls !== "R0" && cls !== "R1") {
+    if (context.environment.approval === "user") return refuse(`${context.spec} is approval: user, so only the user starts a write there; ask the user to run it in their own terminal: ${shownArgv(argv)}`);
+    const closed = windowRefusal(context.environment, { spec: context.spec, timezone: context.map.deploy?.timezone });
+    if (closed) return refuse(closed);
+    const target = found.deploy ? context.targets.find((entry) => entry.target.name === found.deployTarget?.target)?.target : null;
+    if (context.tier === "prod" && target?.confirm_param && !argv.some((word) => word.includes(`${target.confirm_param}=`))) return refuse(`a prod deploy of ${target.name} must set the job parameter ${target.confirm_param}`);
+  }
   if (verb !== "read" && found.deploy && !sha) return refuse("a deploy needs --sha <40-hex> naming the commit it ships, on preview and on run");
   if (verb === "run" && pinned && !parsed.preview) return refuse(`a ${cls} run needs --preview <hash> from \`node ${RUNNER} preview ${context.spec}${sha ? ` --sha ${sha}` : ""} -- ${shownArgv(argv)}\`, quoted to the user first`);
   const secret = secretFor(context, argv);

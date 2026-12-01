@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { redact } from "./api-request.mjs";
 import { expandHome } from "./shell-segments.mjs";
+import { sharedNames } from "./project-map-files.mjs";
 import { check, toJsonSchema } from "./project-map-schema.mjs";
 import { INFRA_SCHEMA, INFRA_SCHEMA_REF } from "./deploy-schema.mjs";
 import { infraEntry, isObject, listOr, objectOr, RANK, refName, resolvedTiers, tierDowngrades, tierValue } from "./deploy-tiers.mjs";
@@ -152,6 +153,8 @@ export function deployDoctor({ file, map }, { maps, profile, state }) {
   const count = (value, word) => `${value.length} ${word}${value.length === 1 ? "" : "s"}`;
   if (!gaps.length) results.push({ check: "deploy", status: "ok", detail: `${count(Object.keys(objectOr(map.deploy.environments)), "environment")}, ${count(listOr(map.deploy.targets), "target")}, ${count(listOr(map.deploy.secrets), "secret pair")}; infra.json resolves every reference` });
   const others = maps.map((entry) => entry.map);
+  const shared = sharedNames(maps.filter((entry) => entry.map?.name === map.name));
+  if (shared.length) results.push({ check: "map name", status: "fail", detail: `${shared[0]}; rename one, since <map>/<environment> and the tiers read the map by name` });
   const unused = unusedInfra(others, infra);
   if (unused.length) results.push({ check: "infra unused", status: "warn", detail: `${unused.join(", ")}; no map refers to ${unused.length === 1 ? "it" : "them"}` });
   const tiers = tierRecord(file, map, { maps: others, infra }, gaps.every((gap) => gap.ready !== false), state);

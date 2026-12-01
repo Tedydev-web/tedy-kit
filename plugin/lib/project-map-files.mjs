@@ -46,6 +46,15 @@ export function loadMaps(dir = PROJECTS_DIR) {
   });
 }
 
+export function sharedNames(entries) {
+  const files = new Map();
+  for (const entry of entries) {
+    const name = entry.map?.name;
+    if (typeof name === "string") files.set(name, [...(files.get(name) ?? []), basename(entry.file)]);
+  }
+  return [...files].filter(([, named]) => named.length > 1).map(([name, named]) => `${named.length} project maps are named ${name} (${named.sort().join(", ")})`);
+}
+
 export function migrateMap(name, dir = PROJECTS_DIR) {
   if (!/^[A-Za-z0-9][\w.-]*$/.test(name)) throw new Error(`"${name}" is not a valid map name`);
   const source = join(dir, `${name}.md`);

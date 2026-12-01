@@ -54,7 +54,9 @@ export function readCredentials(file) {
   return values.user && values.token ? values : { failure: `${file} has an empty ${values.user ? "token" : "user"} cell` };
 }
 
-export const jobPath = (job) => String(job).split("/").filter(Boolean).map((part) => `/job/${encodeURIComponent(part)}`).join("");
+export const jobName = (job) => String(job).split("/").filter(Boolean).join("/");
+
+export const jobPath = (job) => jobName(job).split("/").filter(Boolean).map((part) => `/job/${encodeURIComponent(part)}`).join("");
 
 const escapeXml = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const unescapeXml = (text) => String(text).replace(/&(lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));|&amp;/gi, (entity, name, decimal, hex) => (entity === "&amp;" ? "&" : decimal ? String.fromCodePoint(Number(decimal)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : { lt: "<", gt: ">", quot: '"', apos: "'" }[name.toLowerCase()]));

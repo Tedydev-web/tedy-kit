@@ -303,7 +303,7 @@ test("an amplify-pointer deploy triggers its Jenkins job and shows the Amplify l
     const head = git("-C", "fe", "rev-parse", "HEAD");
     inventory.maps[0].paths = [ws.root];
     writeInfraProfile(ws.profile, inventory);
-    const build = (sha) => ["--", "jenkins", "build", "Shop/web-promote", "-p", "PROMOTE_TO=prod", "-p", `SHA=${sha}`];
+    const build = (sha) => ["--", "jenkins", "build", "Shop/web-promote", "-p", "PROMOTE_TO=prod", "-p", `SHA=${sha}`, "-p", "CONFIRM_PROD=yes"];
     const preview = await ws.runLater(["preview", "shop/prod", "--sha", head, ...build(head)]);
     assert.equal(preview.status, 0, preview.stderr);
     assert.match(preview.stdout, /^environment: shop\/prod \(tier prod\)$/m);
@@ -318,7 +318,7 @@ test("an amplify-pointer deploy triggers its Jenkins job and shows the Amplify l
     for (const call of calls.filter((entry) => entry.bin === "aws")) assert.deepEqual([call.args.slice(0, 2), call.env.AWS_PROFILE], [["amplify", "list-jobs"], "shop_aws"]);
     assert.deepEqual(calls.filter((entry) => entry.bin === "jenkins"), []);
     const posts = jenkins.requests.filter((request) => request.method === "POST");
-    assert.deepEqual(posts.map((request) => [request.path, Object.fromEntries(new URLSearchParams(request.body))]), [["/job/Shop/job/web-promote/buildWithParameters", { PROMOTE_TO: "prod", SHA: head }]]);
+    assert.deepEqual(posts.map((request) => [request.path, Object.fromEntries(new URLSearchParams(request.body))]), [["/job/Shop/job/web-promote/buildWithParameters", { PROMOTE_TO: "prod", SHA: head, CONFIRM_PROD: "yes" }]]);
     const raw = ["--", "aws", "amplify", "start-job", "--app-id", "d000example", "--branch-name", "deploy/prod", "--job-type", "RELEASE"];
     const rawHash = ws.previewOf(await ws.runLater(["preview", "shop/prod", "--sha", head, ...raw]));
     assert.match((await ws.runLater(["run", "shop/prod", "--sha", head, "--preview", rawHash, ...raw])).stderr, /matches no target in the map's deploy block, so the runner cannot pin its SHA/);
@@ -477,4 +477,38 @@ test("a command killed at the time limit exits 124 and says its effect is unknow
   const result = await execute("sleep", ["5"], { env: process.env, timeoutMs: 200 });
   assert.equal(result.status, 124);
   assert.match(result.stderr, /killed because 200 ms passed; what it changed is unknown: inspect the target read-only before running it again/);
+});
+
+test("an environment the user runs alone, a frozen one and one outside its hours refuse every write before anything runs, and reads still run", () => {
+  const cases = [
+    [{ approval: "user" }, /^refused: shop\/dev is approval: user, so only the user starts a write there; ask the user to run it in their own terminal: terraform apply; nothing ran$/m],
+    [{ freeze: [{ from: "2000-01-01", to: "2999-12-31", reason: "test" }] }, /^refused: shop\/dev is frozen from 2000-01-01 to 2999-12-31 \(test\); no write starts there now; nothing ran$/m],
+    [{ allowed_hours: ["Mon-Sun 00:00-00:00"] }, /^refused: shop\/dev takes writes only in Mon-Sun 00:00-00:00 \(Asia\/Saigon\); it is \w{3} \d\d:\d\d there; nothing ran$/m],
+  ];
+  for (const [fields, refusal] of cases) {
+    const inventory = infraInventory();
+    Object.assign(inventory.maps[0].deploy.environments.dev, fields);
+    const ws = workspace({ inventory });
+    const preview = ws.run(["preview", "shop/dev", "--", "terraform", "apply"]);
+    assert.equal(preview.status, 3, preview.stderr);
+    assert.match(preview.stderr, refusal);
+    assert.deepEqual(ws.calls(), []);
+    assert.equal(ws.run(["read", "shop/dev", "--", "aws", "secretsmanager", "get-secret-value", "--secret-id", "shop/db"]).status, 0, JSON.stringify(fields));
+  }
+});
+
+test("a prod deploy that does not set the target's confirm parameter is refused before its preview", async () => {
+  const jenkins = await startFakeJenkins({ builds: PROMOTE_BUILDS, queueWaits: 0 });
+  try {
+    const inventory = infraInventory();
+    const ws = workspace({ inventory, jenkins });
+    const target = inventory.maps[0].deploy.targets.find((candidate) => candidate.job === "Shop/api-promote");
+    const prodValue = Object.entries(target.envs).find(([, env]) => env === "prod")[0];
+    const result = await ws.runLater(["preview", "shop/prod", "--sha", SHA, "--", "jenkins", "build", "Shop/api-promote", "-p", `${target.env_param}=${prodValue}`, "-p", `${target.sha_param}=0123456`]);
+    assert.equal(result.status, 3, result.stderr);
+    assert.match(result.stderr, new RegExp(`^refused: a prod deploy of ${target.name} must set the job parameter ${target.confirm_param}; nothing ran$`, "m"));
+    assert.deepEqual(jenkins.requests, []);
+  } finally {
+    await jenkins.close();
+  }
 });

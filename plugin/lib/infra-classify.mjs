@@ -7,7 +7,7 @@ import { classifyCompose, classifyDocker, classifyKubectl } from "./infra-classi
 import { classifyAnsible, classifyCopy, classifyGpg, classifyHttp, classifyPass, classifyRemote, classifyTerraform, writeRedirect } from "./infra-classify-tools.mjs";
 import { packAwsOperations, packClassifiers, packPrograms } from "./deployers.mjs";
 import { profileDir } from "./profile.mjs";
-import { loadMaps } from "./project-map-files.mjs";
+import { loadMaps, sharedNames } from "./project-map-files.mjs";
 import { tokenize, walkCommands } from "./shell-segments.mjs";
 
 export const CLASSES = Object.freeze(["R0", "R1", "M", "P", "D", "X"]);
@@ -39,9 +39,11 @@ const CLOUDFLARE_API = "https://api.cloudflare.com";
 
 export function loadInventory(profile = profileDir()) {
   try {
-    const maps = loadMaps(join(profile, "projects")).map((entry) => entry.map);
+    const entries = loadMaps(join(profile, "projects"));
+    const shared = sharedNames(entries);
+    if (shared.length) return { maps: [], infra: null, error: shared.join("; ") };
     const { infra, error } = readInfra(profile);
-    return error ? { maps: [], infra: null, error } : { maps, infra };
+    return error ? { maps: [], infra: null, error } : { maps: entries.map((entry) => entry.map), infra };
   } catch (error) {
     return { maps: [], infra: null, error: error.message };
   }

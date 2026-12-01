@@ -24,6 +24,16 @@ test("each pack's trigger classifies back to a deploy of the same target, enviro
   }
 });
 
+test("a Jenkins job named with a doubled, leading or trailing slash is still the deploy job the client reaches", () => {
+  const inventory = infraInventory();
+  const target = inventory.maps[0].deploy.targets.find((candidate) => candidate.job === "Shop/api-promote");
+  for (const job of ["Shop/api-promote/", "/Shop/api-promote", "Shop//api-promote"]) {
+    const found = classifyArgv(["jenkins", "build", job, "-p", `${target.env_param}=dev`, "-p", `${target.sha_param}=${SHA}`], inventory);
+    assert.equal(found.deploy, true, job);
+    assert.equal(found.deployTarget?.target, target.name, job);
+  }
+});
+
 test("the profile guard loads no infra runner, classifier or pack", () => {
   const guard = readFileSync(new URL("../gates/profile-guard-gate.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(guard, /from "[^"]*(?:infra-run|infra-classify|deployers)[^"]*"/);

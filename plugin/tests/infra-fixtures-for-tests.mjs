@@ -5,6 +5,8 @@ import { BASE, DEPLOY, INFRA, clone } from "./deploy-inventory-fixtures-for-test
 export function infraInventory() {
   const deploy = clone(DEPLOY);
   deploy.environments.dev.aws = "infra:dev_aws";
+  delete deploy.environments.prod.allowed_hours;
+  delete deploy.environments.prod.freeze;
   const infra = clone(INFRA);
   infra.aws.dev_aws = { account_id: "210987654321", region: "ap-southeast-1" };
   return { maps: [{ ...clone(BASE), deploy }], infra };
