@@ -10,7 +10,8 @@ import { trackersWithToken } from "../lib/tracker.mjs";
 
 const GUARDED = trackersWithToken();
 const FIRST = GUARDED[0];
-const PATH_FIELDS = ["file_path", "path", "notebook_path"];
+const PATH_FIELDS = ["file_path", "path", "notebook_path", "file"];
+const FOLDER_FIELDS = new Set(["path", "file"]);
 const GLOB = /[*?[]/;
 const RECURSIVE_READERS = new Set(["rg", "grep", "egrep", "fgrep", "ag", "ack", "tar", "zip"]);
 const LISTERS = new Set(["find", "fd", "fdfind"]);
@@ -104,7 +105,7 @@ export function evaluate(toolInput, host, { configFile = FIRST?.token.file, patt
     const path = resolve(cwd, expandHome(toolInput[field]));
     if (namesConfig(path, config)) return refuse("the path resolves to the token file");
     const target = real(path);
-    if (field === "path" && contains(target, configDir)) return refuse("the search path holds the token file");
+    if (FOLDER_FIELDS.has(field) && contains(target, configDir)) return refuse("the search path holds the token file");
   }
   return null;
 }

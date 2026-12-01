@@ -44,6 +44,9 @@ const DENIED = [
   ["ctx shell", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "shell", code: `cat ${FILE}` } }],
   ["ctx javascript", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "javascript", code: `console.log(require("fs").readFileSync(process.env.HOME + "/.local/state/tedy/" + "infra-secrets" + "/input-abc123/value", "utf8"))` } }],
   ["ctx execute_file", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute_file", cwd: "/", tool_input: { path: FILE, language: "javascript", code: "console.log(1)" } }],
+  ["ctx execute with the file field", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "javascript", code: "console.log(require('fs').readFileSync(process.env.CTX_FILE, 'utf8'))", file: FILE } }],
+  ["ctx execute with a relative file field", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: DIR, tool_input: { language: "shell", code: 'wc -c "$CTX_FILE"', file: "input-abc123/value" } }],
+  ["ctx execute with the folder as the file field", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "python", code: "print(1)", file: "~/.local/state/tedy/infra-secrets" } }],
   ["ctx index", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_index", cwd: "/", tool_input: { path: STATE } }],
   ["ctx batch", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch_execute", cwd: "/", tool_input: { commands: [{ label: "x", command: `head ${FILE}` }], queries: ["x"] } }],
   ["ctx_batch with plain-string commands", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_batch", cwd: "/", tool_input: { commands: ["ls", `head ${FILE}`], queries: ["x"] } }],
@@ -65,6 +68,7 @@ const ALLOWED = [
   ["an unrelated read", { tool_name: "Read", cwd: "/", tool_input: { file_path: "/tmp/notes.md" } }],
   ["Grep in a project", { tool_name: "Grep", cwd: "/", tool_input: { pattern: "x", path: "/w/shop" } }],
   ["ctx javascript elsewhere", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "javascript", code: "console.log(1)" } }],
+  ["ctx execute with a file field elsewhere", { tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", cwd: "/", tool_input: { language: "javascript", code: "console.log(1)", file: "/tmp/build.log" } }],
 ];
 
 for (const [name, input] of ALLOWED) {

@@ -50,9 +50,14 @@ test("the token file is denied however a path reaches it: cd, relative paths, gl
     { pattern: "token", path: root },
     { file_path: join(root, "link") },
     { path: join(op, CONFIG_NAME) },
+    { language: "javascript", code: "console.log(1)", file: join(op, CONFIG_NAME) },
+    { language: "javascript", code: "console.log(1)", file: join(root, "link") },
+    { language: "javascript", code: "console.log(1)", file: op },
   ]) {
     assert.ok(check(toolInput), JSON.stringify(toolInput));
   }
+  assert.ok(check({ language: "shell", code: 'wc -c "$CTX_FILE"', file: CONFIG_NAME }, op));
+  assert.equal(check({ language: "javascript", code: "console.log(1)", file: join(op, "sync", "h__p.map.json") }), null);
   assert.ok(check({ command: `cat ${CONFIG_NAME}` }, op));
   for (const command of [`rg token ${root}`, `grep -r token ${op}`, `zip -r x.zip ${root}`, `cd ${root} && rg token .`, `tar czf x.tgz ${op}`]) assert.ok(check({ command }), command);
   for (const command of [`ls ${root}`, `rg x ${join(op, "sync")}`, `du -sh ${root}`, `find ${root} -name x`, `cp a.txt ${root}`]) assert.equal(check({ command }), null, command);

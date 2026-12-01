@@ -11,7 +11,7 @@ import { stateDir } from "../lib/state-dir.mjs";
 export const REASON = "tedy infra secrets gate: the files under <state>/infra-secrets/ hold secret values the user typed in their own editor, or the runner wrote for one run; only infra-run.mjs reads them. Pass the input file to the runner as `--input <file>` and nothing else: never read, copy, list the content of or search that folder.";
 const NAMED = /infra-secrets[\\/]+[^\s'"`]/;
 const CTX = /^mcp__.*__ctx_/;
-const PATH_FIELDS = ["file_path", "path", "notebook_path"];
+const PATH_FIELDS = ["file_path", "path", "notebook_path", "file"];
 const RECURSIVE_READERS = new Set(["rg", "grep", "egrep", "fgrep", "ag", "ack", "tar", "zip", "cp", "rsync", "scp", "duplicity", "restic", "borg"]);
 const LISTERS = new Set(["find", "fd", "fdfind"]);
 const EXEC_FLAG = /^(?:-exec|-execdir|-ok|-okdir|-x|--exec|-X|--exec-batch)$/;
