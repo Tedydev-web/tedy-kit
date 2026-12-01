@@ -10,6 +10,11 @@ const PASS_READS = verbs("ls list find search version help");
 const PASS_WRITES = verbs("insert add edit generate mv rename cp copy init");
 const PASS_DELETES = verbs("rm remove delete");
 const PASS_GIT_READS = verbs("log status diff show");
+const GPG_SECRET = verbs("--decrypt --decrypt-files --export-secret-keys --export-secret-subkeys --export-secret-ssh-key --show-session-key");
+const GPG_KEY_WORK = verbs("--generate-key --gen-key --full-generate-key --full-gen-key --quick-generate-key --quick-gen-key --quick-add-key --quick-addkey --quick-add-uid --quick-adduid --quick-add-adsk --quick-revoke-uid --quick-revuid --quick-revoke-sig --quick-set-expire --quick-set-primary-uid --quick-set-ownertrust --quick-update-pref --quick-sign-key --quick-lsign-key --sign-key --lsign-key --edit-key --delete-keys --delete-secret-keys --delete-secret-and-public-keys --change-passphrase --passwd --generate-revocation --gen-revoke --generate-designated-revocation --desig-revoke --import-ownertrust --tofu-policy --send-keys --edit-card --card-edit --change-pin");
+const GPG_PLAIN = verbs("--version --help --warranty --dump-options --dump-option-table --list-keys --list-key --list-public-keys --list-secret-keys --list-signatures --list-sigs --list-sig --check-signatures --check-sigs --check-sig --fingerprint --list-packets --list-trustdb --show-keys --show-key --locate-keys --locate-external-keys --verify --verify-files --dearmor --enarmor --import --fast-import --export --export-ssh-key --export-ownertrust --receive-keys --recv-keys --refresh-keys --search-keys --fetch-keys --encrypt --encrypt-files --symmetric --sign --clear-sign --clearsign --detach-sign --store --print-md --print-mds --print-dane-records --gen-random --gen-prime --card-status --list-config --list-gcrypt-config --gpgconf-list --gpgconf-test --update-trustdb --check-trustdb --rebuild-keydb-caches");
+const GPG_PLAIN_LETTERS = new Set([..."escbkKh"]);
+const GPG_VALUE_LETTERS = new Set([..."orRuzNfF"]);
 const CURL_DATA = /^(?:-d|--data|--data-raw|--data-binary|--data-urlencode|--data-ascii|--json|-F|--form|--form-string|-T|--upload-file)(?:=|$)/;
 const CURL_AUTH = /^(?:-u|--user|-b|--cookie|-n|--netrc|--netrc-file|--netrc-optional|-K|--config|-E|--cert|--oauth2-bearer)(?:=|$)/;
 const WGET_DATA = /^--(?:post-data|post-file|body-data|body-file)(?:=|$)/;
@@ -87,6 +92,30 @@ export function classifyPass(args) {
   if (PASS_DELETES.has(verb)) return verdict("D", `pass ${verb} deletes entries`);
   if (PASS_WRITES.has(verb)) return verdict("P", `pass ${verb} changes the store`);
   return verdict("R1", verb === "grep" ? "pass grep searches decrypted values" : "pass show prints a secret value");
+}
+
+const abbreviates = (word, names) => [...names].some((name) => name.startsWith(word));
+
+function gpgLetters(word) {
+  const letters = [];
+  for (const letter of word.slice(1)) {
+    if (GPG_VALUE_LETTERS.has(letter)) break;
+    letters.push(letter);
+  }
+  return letters;
+}
+
+export function classifyGpg(args) {
+  const verdict = (cls, why) => ({ tool: "gpg", target: { kind: "local" }, cls, why, refused: true });
+  const end = args.indexOf("--");
+  const options = (end < 0 ? args : args.slice(0, end)).filter((word) => /^-./.test(word));
+  const long = options.filter((word) => word.startsWith("--")).map((word) => word.split("=")[0]);
+  const letters = options.filter((word) => !word.startsWith("--")).flatMap(gpgLetters);
+  const risky = long.filter((word) => !GPG_PLAIN.has(word));
+  if (letters.includes("d") || risky.some((word) => abbreviates(word, GPG_SECRET))) return verdict("R1", "gpg decrypts a file or exports a secret key, which prints a secret; a verify recipe reads its value through `verify-secret.mjs run`");
+  if (risky.some((word) => abbreviates(word, GPG_KEY_WORK))) return verdict("P", "gpg makes, changes, deletes or publishes a key; key work happens in the user's own terminal");
+  if (long.some((word) => abbreviates(word, GPG_PLAIN)) || letters.some((letter) => GPG_PLAIN_LETTERS.has(letter))) return null;
+  return verdict("R1", "gpg names no command, so it decrypts when the data is encrypted; name the command, and a verify recipe reads its value through `verify-secret.mjs run`");
 }
 
 export function httpRequest(program, args) {

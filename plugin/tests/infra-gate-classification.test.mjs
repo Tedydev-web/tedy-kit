@@ -239,6 +239,73 @@ const ROWS = {
     ["pass -c projects/shop-api/.env.dev.pass", REFUSED],
     ["pass otp mfa/aws", REFUSED],
   ],
+  gpg: [
+    ["gpg --list-keys", null],
+    ["gpg --batch --with-colons --list-secret-keys", null],
+    ["gpg -K", null],
+    ["gpg --verify release.sig release.tgz", null],
+    ["gpg --dearmor -o /tmp/key.gpg", null],
+    ["gpg --import /tmp/key.asc", null],
+    ["gpg --export -a someone", null],
+    ["gpg --recv-keys 0xABCDEF", null],
+    ["gpg -e -r someone notes.txt", null],
+    ["gpg -ser someone notes.txt", null],
+    ["gpg --detach-sign -o x.sig x.tgz", null],
+    ["find . -name '*.sig' -exec gpg --verify {} ;", null],
+    ["find / -name gpg -type f", null],
+    ["find . -name '*.md' -exec grep -l gpg {} ;", null],
+    ["gpg --show-keys /tmp/key.asc", null],
+    ["gpg --list-packets /tmp/key.asc", null],
+    ["command -v gpg", null],
+    ["command -V gpg2", null],
+    ["builtin command -pv gpg", null],
+    ["command -v gpg >/dev/null && echo found", null],
+    ["if command -v gpg >/dev/null; then echo found; fi", null],
+    ["timeout 5 command -v gpg", null],
+    ["node plugin/scripts/verify-secret.mjs init", null],
+    ["node plugin/scripts/verify-secret.mjs set verify/pin --from /tmp/pin.txt", null],
+    ["node plugin/scripts/verify-secret.mjs run --file PIN_FILE=verify/pin -- node helper.mjs", null],
+    ["env -u command -v gpg -d store/entry.gpg", REFUSED],
+    ["time -o command -v gpg -d store/entry.gpg", REFUSED],
+    ["strace -o command -v gpg store/entry.gpg", REFUSED],
+    ["xargs -I command -v gpg -d store/entry.gpg", REFUSED],
+    ["command -v gpg && gpg -d store/entry.gpg", REFUSED],
+    ["command gpg -d store/entry.gpg", REFUSED],
+    ["command -p gpg store/entry.gpg", REFUSED],
+    ["command env -v gpg -d store/entry.gpg", REFUSED],
+    ["env -v gpg -d store/entry.gpg", REFUSED],
+    ["find store -name '*.gpg' -execdir gpg -d {} ;", REFUSED],
+    ["unbuffer gpg -d store/entry.gpg", REFUSED],
+    ["gpg --show-session-key --list-packets store/entry.gpg", REFUSED],
+    ["gpg --with-fingerprint /tmp/key.asc", REFUSED],
+    ["gpg --export-secret-ssh-key personal-verify", REFUSED],
+    ["gpg --send-keys 0xABCDEF", REFUSED],
+    ["gpg --tofu-policy bad 0xABCDEF", REFUSED],
+    ["gpg --quick-add-key 0xABCDEF", REFUSED],
+    ["gpg -d store/entry.gpg", REFUSED],
+    ["gpg --decrypt store/entry.gpg", REFUSED],
+    ["gpg2 -qd store/entry.gpg", REFUSED],
+    ["gpg --batch --quiet --decr store/entry.gpg", REFUSED],
+    ["gpg --decrypt-files store/a.gpg store/b.gpg", REFUSED],
+    ["gpg store/entry.gpg", REFUSED],
+    ["gpg --batch --yes -o /tmp/out store/entry.gpg", REFUSED],
+    ["gpg --list-keys --decrypt store/entry.gpg", REFUSED],
+    ["cat store/entry.gpg | gpg -d", REFUSED],
+    ["timeout 5 gpg -d store/entry.gpg", REFUSED],
+    ["echo store/entry.gpg | xargs gpg -d", REFUSED],
+    ["env GNUPGHOME=/tmp/g gpg -d store/entry.gpg", REFUSED],
+    ["/usr/bin/gpg -d store/entry.gpg", REFUSED],
+    ["bash -c 'gpg -d store/entry.gpg'", REFUSED],
+    ["find store -name '*.gpg' -exec gpg -d {} ;", REFUSED],
+    ["gpg --export-secret-keys -a", REFUSED],
+    ["gpg --export-secret-subkeys", REFUSED],
+    ["gpg --batch --passphrase '' --quick-generate-key personal-verify", REFUSED],
+    ["gpg --full-generate-key", REFUSED],
+    ["gpg --delete-secret-keys personal-verify", REFUSED],
+    ["gpg --delete-keys personal-verify", REFUSED],
+    ["gpg --edit-key personal-verify", REFUSED],
+    ["gpg --passwd personal-verify", REFUSED],
+  ],
   "curl and wget": [
     ["curl https://example.org/api", null],
     ["wget https://example.org/file.tgz", null],
@@ -304,6 +371,15 @@ test("a raw pass insert names the runner input form, and a raw pass git push nam
   assert.match(insert.reason, /fills? (?:it|the file) in (?:their|your) own editor/);
   const push = evaluate("pass git push", "/", inventory);
   assert.match(push.reason, /run `git -C <pass store> push` as a plain command of its own; git-gate asks the user for it/);
+});
+
+test("a gpg refusal names the route that is left: verify-secret.mjs run for a value, the user's own terminal for key work, a named command for the bare form", () => {
+  const reason = (command) => evaluate(command, "/", inventory).reason;
+  assert.match(reason("gpg -d store/entry.gpg"), /prints a secret.*verify-secret\.mjs run/);
+  assert.match(reason("gpg --export-secret-keys"), /prints a secret.*verify-secret\.mjs run/);
+  assert.match(reason("gpg --delete-secret-keys personal-verify"), /makes, changes, deletes or publishes a key.*the user's own terminal/);
+  assert.match(reason("gpg store/entry.gpg"), /names no command.*decrypts.*name the command/);
+  for (const command of ["gpg -d store/entry.gpg", "gpg --edit-key personal-verify", "gpg store/entry.gpg"]) assert.doesNotMatch(reason(command), /infra-run\.mjs (?:read|run|preview)/, command);
 });
 
 test("pass:<entry> is accepted only on ssm put-parameter --value, the one flag the runner substitutes", () => {

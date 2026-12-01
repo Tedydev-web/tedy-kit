@@ -105,7 +105,7 @@ async function init(args, env, write, stop) {
   const secret = gpgKeys("sec", null, env);
   if (secret.status !== 0) return stop(FAILED, `gpg could not list the secret keys (exit ${secret.status})`);
   const keys = secret.keys.filter((key) => key.named);
-  if (keys.length !== 1) return stop(REFUSED, `gpg lists ${keys.length} secret keys named ${KEY_NAME}, and init needs exactly one${keys.length ? "" : `. Make one with \`gpg --quick-generate-key ${KEY_NAME} default default never\`, under a passphrase nobody else has`}`);
+  if (keys.length !== 1) return stop(REFUSED, `gpg lists ${keys.length} secret keys named ${KEY_NAME}, and init needs exactly one${keys.length ? "" : `. Make one in your own terminal with \`gpg --quick-generate-key ${KEY_NAME} default default never\`, under a passphrase nobody else has`}`);
   if (!keys[0].usable) return stop(REFUSED, `the key named ${KEY_NAME} is expired, revoked, disabled or cannot encrypt`);
   const made = await execute("pass", ["init", keys[0].fingerprint], { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: root }, timeoutMs: READ_TIMEOUT_MS });
   if (made.status !== 0 || !existsSync(join(root, ".gpg-id"))) return stop(FAILED, `pass could not create the store (exit ${made.status})`);

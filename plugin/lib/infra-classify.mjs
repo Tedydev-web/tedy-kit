@@ -4,7 +4,7 @@ import { readInfra } from "./deploy-inventory.mjs";
 import { tierOf } from "./deploy-tiers.mjs";
 import { classifyAws } from "./infra-classify-aws.mjs";
 import { classifyCompose, classifyDocker, classifyKubectl } from "./infra-classify-containers.mjs";
-import { classifyAnsible, classifyCopy, classifyHttp, classifyPass, classifyRemote, classifyTerraform, writeRedirect } from "./infra-classify-tools.mjs";
+import { classifyAnsible, classifyCopy, classifyGpg, classifyHttp, classifyPass, classifyRemote, classifyTerraform, writeRedirect } from "./infra-classify-tools.mjs";
 import { packAwsOperations, packClassifiers, packPrograms } from "./deployers.mjs";
 import { profileDir } from "./profile.mjs";
 import { loadMaps } from "./project-map-files.mjs";
@@ -25,6 +25,10 @@ export const worse = (a, b) => (!a || rank(b.cls) > rank(a.cls) ? b : a);
 const ANSIBLE = ["ansible", "ansible-playbook", "ansible-vault", "ansible-inventory", "ansible-galaxy", "ansible-doc", "ansible-config", "ansible-pull", "ansible-lint"];
 export const INFRA_PROGRAMS = new Set(["aws", "ssh", "scp", "rsync", "docker", "docker-compose", "kubectl", "terraform", "pass", "curl", "wget", ...ANSIBLE, ...packPrograms()]);
 const RUNNERS = new Set(["find", "parallel", "watch", "script", "busybox", "su", "runuser", "sg", "tmux", "screen", "expect", "unbuffer", "at", "batch", "chroot", "systemd-run", "nsenter", "unshare", "firejail", "bwrap"]);
+const GPG = new Set(["gpg", "gpg2"]);
+const RUN_END = new Set([";", "+"]);
+const FIND_RUNS = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const LOOKUP_FLAG = /^-[a-zA-Z]*[vV]/;
 const ENV_ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/;
 const SSH_VALUE = new Set([..."bcDEeFIiJLlmOopQRSWwB"]);
 const SSH_FORWARDS = ["L", "R", "D", "W", "w"];
@@ -92,12 +96,31 @@ function classifySsh(args, context) {
   return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, unchecked: top.unchecked, deploy: inner.worst.deploy, inner: inner.findings });
 }
 
+const looksUp = (wrappers) =>
+  wrappers.some((word, at) => {
+    if (basename(word) !== "command" || (wrappers[at - 1] ?? "").startsWith("-")) return false;
+    const end = wrappers.findIndex((later, index) => index > at && !later.startsWith("-"));
+    return wrappers.slice(at + 1, end < 0 ? wrappers.length : end).some((flag) => LOOKUP_FLAG.test(flag));
+  });
+
+function gpgRuns(program, args) {
+  if (GPG.has(program)) return [args];
+  if (!RUNNERS.has(program)) return [];
+  return args.flatMap((word, at) => {
+    if (!GPG.has(basename(word)) || (program === "find" && !FIND_RUNS.has(args[at - 1]))) return [];
+    const end = args.findIndex((later, index) => index > at && RUN_END.has(later));
+    return [args.slice(at + 1, end < 0 ? args.length : end)];
+  });
+}
+
 function classifyWords(program, args, context, env) {
   const hostTarget = context.host ? { kind: "host", name: context.host } : null;
   for (const classify of packClassifiers()) {
     const found = classify(program, args, { inventory: context.inventory, host: context.host });
     if (found) return found;
   }
+  const gpg = context.lookup ? null : gpgRuns(program, args).map(classifyGpg).find(Boolean);
+  if (gpg) return hostTarget ? { ...gpg, target: hostTarget } : gpg;
   if (program === "aws") {
     const found = classifyAws(args, packAwsOperations());
     if (Object.keys(env).some((name) => /^AWS_(?:ENDPOINT_URL|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)/.test(name))) return { ...found, cls: "P", why: "aws with an endpoint or credentials set in the command line", refused: true };
@@ -154,7 +177,7 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
     const all = tokenize(text);
     const { tokens } = strippedWords(text);
     const env = Object.fromEntries(all.slice(0, all.length - tokens.length).flatMap((token) => [token.match(ENV_ASSIGNMENT)].filter(Boolean).map((match) => [match[1], match[2]])));
-    const classified = tokens.length ? classifyWords(basename(tokens[0]), tokens.slice(1), { inventory, host, depth, word: tokens[0] }, env) : null;
+    const classified = tokens.length ? classifyWords(basename(tokens[0]), tokens.slice(1), { inventory, host, depth, word: tokens[0], lookup: looksUp(all.slice(0, all.length - tokens.length)) }, env) : null;
     const written = host ? writeRedirect(all) : null;
     const found = written ? { ...(classified ?? { tool: basename(tokens[0] ?? "shell") }), target: { kind: "host", name: host }, cls: classified && rank(classified.cls) > rank("M") ? classified.cls : "M", why: classified?.refused ? classified.why : `a redirect on ${host} writes ${written}`, hostEdit: true } : classified;
     if (found) findings.push(settle({ ...found, segment: text, argv: [basename(tokens[0] ?? ""), ...tokens.slice(1)] }, inventory));

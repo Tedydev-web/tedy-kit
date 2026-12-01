@@ -204,7 +204,7 @@ test("init refuses several keys, no key, a path that exists, a shared or publish
   };
   const other = "0A".repeat(20);
   refused(/gpg lists 2 secret keys named personal-verify, and init needs exactly one$/m, { extra: { FAKE_GPG: ONE_KEY + secretKey("9A".repeat(20), other) } });
-  refused(/gpg lists 0 secret keys named personal-verify, and init needs exactly one\. Make one with `gpg --quick-generate-key personal-verify default default never`/, { extra: { FAKE_GPG: "" } });
+  refused(/gpg lists 0 secret keys named personal-verify, and init needs exactly one\. Make one in your own terminal with `gpg --quick-generate-key personal-verify default default never`/, { extra: { FAKE_GPG: "" } });
   for (const uid of ["team devops", "personal-verify-old", "my personal-verify", `personal-verify <${["me", "example.invalid"].join("@")}>`]) refused(/gpg lists 0 secret keys named personal-verify/, { extra: { FAKE_GPG: secretKey(TEAM_KEY, other, { uid }) } });
   for (const broken of [{ validity: "e" }, { validity: "r" }, { caps: "scSC" }, { caps: "scESCD" }]) refused(/the key named personal-verify is expired, revoked, disabled or cannot encrypt/, { extra: { FAKE_GPG: secretKey(KEY, SUBKEY, broken) } });
   refused(/gpg could not list the secret keys \(exit 2\)/, { extra: { FAKE_EXIT_GPG: "2" }, status: 1 });

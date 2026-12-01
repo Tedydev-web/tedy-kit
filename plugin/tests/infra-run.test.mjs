@@ -81,6 +81,24 @@ test("read refuses anything but R0 and R1, and nothing runs", () => {
   assert.equal(ws.audit()[0].decision, "refused");
 });
 
+test("gpg that decrypts, exports a secret key or changes a key is refused by the runner too, on read and on run, and nothing runs", () => {
+  const ws = workspace();
+  const rows = [
+    ["read", ["gpg", "-d", "store/entry.gpg"], /prints a secret/],
+    ["read", ["gpg", "--export-secret-keys"], /prints a secret/],
+    ["read", ["gpg", "store/entry.gpg"], /names no command/],
+    ["run", ["gpg", "--delete-secret-keys", "personal-verify"], /makes, changes, deletes or publishes a key/],
+    ["run", ["gpg", "--batch", "--quick-generate-key", "personal-verify"], /makes, changes, deletes or publishes a key/],
+  ];
+  for (const [verb, argv, why] of rows) {
+    const result = ws.run([verb, "shop/dev", "--", ...argv]);
+    assert.equal(result.status, 3, argv.join(" "));
+    assert.match(result.stderr, /^refused: gpg .*; nothing ran$/m, argv.join(" "));
+    assert.match(result.stderr, why, argv.join(" "));
+  }
+  assert.deepEqual(ws.calls(), []);
+});
+
 test("a target that conflicts with the environment, or one the runner cannot pin, is refused before anything runs", () => {
   const ws = workspace();
   const cases = [
