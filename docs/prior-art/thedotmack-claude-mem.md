@@ -152,7 +152,7 @@ Skills and markdown (Q7)
 - https://github.com/thedotmack/claude-mem/blob/e22c58353b950b15e6e16d98719801224840f046/docs/CHANGELOG.md#L1987 "It fails open: a slow or missing worker never blocks a Read."
 
 ## Lessons
-- Redact the secret shapes the kit misses before they reach the gate log: touches plugin/lib/api-request.mjs:12-16; gap; low cost. Taken in 5f193b1.
+- Redact the secret shapes the kit misses before they reach the gate log: touches plugin/lib/api-request.mjs:13-16; gap; low cost. Taken in 5f193b1.
 - Bound the whole SessionStart field, notices and separators included: touches plugin/lib/session-hooks.mjs:173; gap, small; low cost.
 - Enforce test isolation at the runner, not by convention: touches package.json:9 and plugin/tests/test-isolation.mjs:6-15; gap, enforcement only; low cost.
 - Carry "what was tried and why it failed" across compaction or a fresh session: touches plugin/lib/session-hooks.mjs:118 and the role skills; gap; medium cost (needs an eval).
