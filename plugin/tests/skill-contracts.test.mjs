@@ -268,7 +268,7 @@ test("dev and review-pr size their reviewer lenses by one threshold, dev caps it
   const dev = read("skills/dev/SKILL.md");
   const step = (n) => dev.slice(dev.indexOf("## Task procedure")).split("\n").find((line) => line.startsWith(`${n}. `)) ?? "";
   assert.match(step(7), /lens threshold in `\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/review-pr\/references\/stack-checks\.md`/);
-  assert.match(step(7), /lenses `bugs`, `spec` and `standards` when the diff crosses/);
+  assert.match(step(7), /lenses `bugs`, `spec` and `standards`, and `infra` where it says, when the diff crosses/);
   assert.match(step(7), /otherwise lens `bugs` alone/);
   assert.match(step(6), /at most two fix rounds/);
   assert.match(step(6), /stop and show the user the last failing output/);
