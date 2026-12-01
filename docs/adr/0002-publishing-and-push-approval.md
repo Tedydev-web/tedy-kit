@@ -1,6 +1,6 @@
 # 0002: Publishing, pushing and asking go through the user
 
-Status: accepted (2026-10-07 to 2026-10-08, recorded 2026-10-17)
+Status: accepted (2026-10-07 to 2026-10-08, recorded 2026-10-17). Amended by [ADR 0035](0035-approval-modes-and-one-approval-per-action.md).
 
 ## Context
 - Text posted under the user's name was read as theirs; they answer for every word.

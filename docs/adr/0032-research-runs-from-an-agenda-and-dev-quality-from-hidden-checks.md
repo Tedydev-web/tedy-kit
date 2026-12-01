@@ -18,7 +18,7 @@ Status: accepted 2026-11-18. The user decided the direction, the scope and the r
 
 ## Eval isolation result
 
-The dev eval launched `claude -p` through `plugin/skills/dev/evals/harness/arm-launch.mjs`, removed in v0.14.1 and kept at tag `archive/dev-eval-v1` (see "Dev eval result" below). `isolation-smoke.mjs` probed three flag sets on Claude Code 2.1.326 with `claude-opus-5-5`, with every launch given a fake `HOME`, an env allowlist and the `containedSettings` JSON.
+The dev eval launched `claude -p` through `plugin/skills/dev/evals/harness/arm-launch.mjs`, removed in v0.14.1 and kept at tag `archive/dev-eval-v1` (see "Dev eval result" below), then restored in the plugin on 2026-11-19 for the process eval below. `isolation-smoke.mjs` probed three flag sets on Claude Code 2.1.326 with `claude-opus-5-5`, with every launch given a fake `HOME`, an env allowlist and the `containedSettings` JSON.
 
 - `--safe-mode` (S1) fails. With the fake `HOME` the tedy plugin is registered but brings no skills, no agents and no hooks: its run wrote no gate log at all.
 - `--bare` (S2) fails. The tedy skills load but no `tedy:reviewer` agent and no hooks, and most output tokens went to `claude-opus-4-8` instead of the pinned `claude-opus-5-5`.
@@ -60,7 +60,7 @@ A fixture profile needs a `rules.md` in the fake `HOME`, or the tedy gates defau
 - Tasks: six real merged fixes from two client repositories, run on `claude-opus-5-5`. Three had prompts that state the rule. Three had symptom-only prompts, touched 2 to 4 source files, and had hidden tests with low name coupling. Each was checked before any run: its suite passed 3 of 3 times on the base, its hidden tests failed on the base, and both passed once the real fix was applied.
 - Outcome: the no-plugin arm passed 30 of 30 runs (Wilson 95% interval 0.89-1.0), so no task discriminates and the kill criterion above is met. `tedy:dev` outcome quality is recorded as unmeasured.
 - Observed, not measured: with `/tedy:dev` in the prompt, the agent ran tests before its first source edit in 3 of 3 runs, against 3 of 30 for no-plugin, at about three times the cost and two to three times the time. With a plain prompt the skill was never chosen (0 of 6). Both are agenda rows. A new test of them needs its own kill criterion fixed before it runs.
-- 41 runs cost USD 22.81 against the USD 60 ceiling. The harness is kept at tag `archive/dev-eval-v1` and removed from the plugin. The client task tarballs were deleted, and only parsed reports stay in the state dir.
+- 41 runs cost USD 22.81 against the USD 60 ceiling. The harness is kept at tag `archive/dev-eval-v1`; it was removed from the plugin, then restored on 2026-11-19 for the process eval below. The client task tarballs were deleted, and only parsed reports stay in the state dir.
 
 ## Process eval, fixed before it runs (2026-11-19)
 

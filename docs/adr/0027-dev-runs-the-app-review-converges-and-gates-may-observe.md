@@ -1,6 +1,6 @@
 # 0027: Dev runs the app, re-review converges, PRs say how they were verified, calibration fires on the diff, and new gates may observe
 
-Status: accepted 2026-11-17 (user decision); amends the verify step of [ADR 0010](0010-dev-red-step-and-honest-green.md) for flaky tests, the PR body of [ADR 0004](0004-pull-requests-follow-work-packages.md), and the gate config of [ADR 0002](0002-publishing-and-push-approval.md).
+Status: accepted 2026-11-17 (user decision); amends the verify step of [ADR 0010](0010-dev-red-step-and-honest-green.md) for flaky tests, the PR body of [ADR 0004](0004-pull-requests-follow-work-packages.md), and the gate config of [ADR 0002](0002-publishing-and-push-approval.md). Amended by [ADR 0031](0031-settled-decisions-join-the-calibration-ledger-and-reopen-when-their-source-changes.md). Extended by [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md). Superseded in part by [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md).
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 0028: Lint rules read the map, the release tag leaves the profile, a missing profile is announced, and map paths may start at home
 
-Status: accepted 2026-11-17 (user decision); amends the profile location of [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md) ("The profile stays where it is": the lookup now also honors `XDG_CONFIG_HOME`, and the release tag moves out) and extends the map-driven PRD format of [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md) to the PR comment header.
+Status: accepted 2026-11-17 (user decision); amends the profile location of [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md) ("The profile stays where it is": the lookup now also honors `XDG_CONFIG_HOME`, and the release tag moves out) and extends the map-driven PRD format of [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md) to the PR comment header. Amended by [ADR 0030](0030-every-role-reads-project-specifics-from-the-map.md).
 
 ## Context
 

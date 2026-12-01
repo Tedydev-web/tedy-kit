@@ -1,6 +1,6 @@
 # 0004: Every pull request follows one work package
 
-Status: accepted (2026-10-08 to 2026-10-14, recorded 2026-10-17); status and assignee moves are superseded by 0012
+Status: accepted (2026-10-08 to 2026-10-14, recorded 2026-10-17); status and assignee moves are superseded by 0012. Amended by [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md) and [ADR 0025](0025-the-tracker-is-a-port-and-openproject-a-pack.md).
 
 ## Context
 - 2026-10-08: another tracker skill drafted work packages with function and file names, no estimates, and backend tasks nobody asked for.

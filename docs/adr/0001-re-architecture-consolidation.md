@@ -1,6 +1,6 @@
 # 0001: One engine repository, a private profile, a pinned release
 
-Status: accepted (2026-10-17)
+Status: accepted (2026-10-17). Amended by [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md).
 
 ## Context
 - The kit mixed the engine (scripts, skills, hooks) with one person's rules, project maps and style overrides in the same repository, so the engine could not be shared and a personal edit could break every session.
