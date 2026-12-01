@@ -717,7 +717,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       const refusal = workPackageCheck(action.args, action.dir, "create");
       if (refusal) return refusal;
       const recipe = verifyRecipe(action.dir);
-      if (recipe && !appRunFor(action.dir, appRuns)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and this branch has no app-run record on a commit under HEAD. Run the app as the dev skill's references/running-the-app.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
+      if (recipe && !appRunFor(action.dir, appRuns)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and this branch has no app-run record on a commit under HEAD. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
       continue;
     }
     if (action.kind === "github-write" && action.pr && action.verbs.length === 1 && action.verbs[0] === "edit") {

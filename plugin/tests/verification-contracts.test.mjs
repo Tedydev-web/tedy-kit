@@ -10,9 +10,9 @@ const devStep = (n) => {
 };
 
 test("dev runs the affected flow through the repository's own verify recipe, found from the main checkout, and records evidence or none with a reason", () => {
-  assert.match(devStep(6), /`references\/running-the-app\.md`/);
-  assert.ok(existsSync(new URL("../skills/dev/references/running-the-app.md", import.meta.url)));
-  const run = read("skills/dev/references/running-the-app.md");
+  assert.match(devStep(6), /`\$\{CLAUDE_PLUGIN_ROOT\}\/shared\/app-run\.md`/);
+  assert.ok(existsSync(new URL("../shared/app-run.md", import.meta.url)));
+  const run = read("shared/app-run.md");
   for (const phrase of [
     "<main checkout>/.claude/skills/verify/SKILL.md",
     "git -C <worktree> rev-parse --path-format=absolute --git-common-dir",
@@ -30,7 +30,7 @@ test("dev runs the affected flow through the repository's own verify recipe, fou
 });
 
 test("an app run ends in an evidence report and a record for the branch, and review recommends the app run when the diff changes code the app runs", () => {
-  const run = read("skills/dev/references/running-the-app.md");
+  const run = read("shared/app-run.md");
   for (const phrase of [
     "`<plugin>/scripts/evidence.mjs` builds it",
     "never into `/tmp`",
@@ -104,6 +104,18 @@ test("dev proposes property tests only where the repository already installs a l
   assert.ok(read("skills/dev/references/opening-the-pr.md").includes("(`flaky-and-property-tests.md`)"));
   assert.doesNotMatch(read("skills/dev/references/opening-the-pr.md"), /--body ""/);
   assert.match(read("shared/tracker-contract.md"), /takes only a body that starts with an unedited header for the work item it already points to/);
+});
+
+test("the scripted checks have one owner page that dev and review-pr point to instead of restating the list", () => {
+  const checks = read("shared/scripted-checks.md");
+  for (const phrase of ["typecheck, lint and test scripts from `package.json`", "format script in check mode", "`verify_gotchas`", "A test run meant to cover the change that executed 0 tests, or skipped a test in a file the change touched, is not green", "`/tedy:dev`", "`/tedy:review-pr`"]) assert.ok(checks.includes(phrase), phrase);
+  assert.match(devStep(6), /`\$\{CLAUDE_PLUGIN_ROOT\}\/shared\/scripted-checks\.md`/);
+  assert.doesNotMatch(read("skills/dev/SKILL.md"), /format script in check mode|executed 0 tests/);
+  const checkout = read("skills/review-pr/references/checkout.md");
+  const runLine = (key) => checkout.split("\n").find((line) => line.includes(`- \`${key}\`:`)) ?? "";
+  for (const key of ["run.lint", "run.all"]) assert.match(runLine(key), /`<plugin>\/shared\/scripted-checks\.md`/, key);
+  assert.match(runLine("run.all"), /format check/);
+  assert.match(checkout, /3\. Run only what the answer allows from `<plugin>\/shared\/scripted-checks\.md`/);
 });
 
 test("dev's verify step requires the untracked red test to pass after the fix, or to be fixed or deleted and reported", () => {

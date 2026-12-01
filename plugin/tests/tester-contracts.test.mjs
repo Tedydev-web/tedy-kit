@@ -37,7 +37,7 @@ test("the tester takes its checks from the task and the spec before the diff, ne
     "what you tried to reach it",
     "`Not checked:` (may be empty)",
     "the build refuses an id that `checks.md` lacks",
-    "read `<plugin>/skills/dev/references/browser-driver.md` before the first browser command",
+    "read `<plugin>/shared/browser-driver.md` before the first browser command",
     "every video you record cited with a caption or deleted",
     "A video goes into the item's media as its own file, after its contact sheet",
     "You never save, show, list or delete one",
@@ -55,7 +55,7 @@ test("the tester takes its checks from the task and the spec before the diff, ne
 });
 
 test("dev, review-pr and reconcile hand the app run to the tester, pass it nothing about how the change was built, and check the worktree around it", () => {
-  const run = read("skills/dev/references/running-the-app.md");
+  const run = read("shared/app-run.md");
   for (const phrase of [
     "Dev, the tester skill, review-pr and reconcile hand the run to the `tedy:test-runner` agent, spawned in the foreground",
     "Devops runs the steps below itself, and so does any role on a host with no agent tool",
@@ -114,7 +114,7 @@ test("the README names the tester role, both subagents, the agent's gate and the
 });
 
 test("the browser driver page keeps a run to its own session, absolute paths, a video with a contact sheet for an action and a sign-in by name", () => {
-  const page = read("skills/dev/references/browser-driver.md");
+  const page = read("shared/browser-driver.md");
   for (const line of [
     "run `agent-browser skills get core` once before the first browser command",
     "One session per run, named on every command",
@@ -151,14 +151,14 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "Start recording after sign-in",
     "Leave them unless the recipe names them",
   ]) assert.ok(page.includes(line), line);
-  assert.match(read("skills/dev/references/running-the-app.md"), /`browser-driver\.md` beside this file says how/);
-  for (const line of ["A `fail` may carry a mark on a screenshot of the page", "read from the page at the scroll position of the capture, never estimated from the picture", "refuses a mark that reaches outside its screenshot, a mark on a contact sheet and a mark on an item that did not fail", "Where an item carries a mark, look at the mark as the page draws it", '"marks": [{ "x": 0, "y": 64, "width": 1440, "height": 48, "label": "<what is wrong at this spot>" }]']) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);
-  assert.doesNotMatch(read("skills/dev/references/running-the-app.md") + page + read("agents/test-runner.md"), /`fail` without a mark|carries at least one mark|every `fail` with a mark/);
+  assert.match(read("shared/app-run.md"), /`browser-driver\.md` beside this file says how/);
+  for (const line of ["A `fail` may carry a mark on a screenshot of the page", "read from the page at the scroll position of the capture, never estimated from the picture", "refuses a mark that reaches outside its screenshot, a mark on a contact sheet and a mark on an item that did not fail", "Where an item carries a mark, look at the mark as the page draws it", '"marks": [{ "x": 0, "y": 64, "width": 1440, "height": 48, "label": "<what is wrong at this spot>" }]']) assert.ok(read("shared/app-run.md").includes(line), line);
+  assert.doesNotMatch(read("shared/app-run.md") + page + read("agents/test-runner.md"), /`fail` without a mark|carries at least one mark|every `fail` with a mark/);
   assert.ok(read("agents/test-runner.md").includes("a mark on a `fail` only where it shows the spot better than the bare picture, from numbers read off the page"));
   assert.ok(read("agents/test-runner.md").includes("When an item carries a mark, look at it once as the built report draws it"));
   assert.ok(read("agents/test-runner.md").includes("Write `evidence.json` in the report language, the labels of marks included"));
-  assert.ok(read("skills/dev/references/running-the-app.md").includes("the report language (the map's `language.pr_review`) and `<plugin>`."));
-  for (const line of ["every `seen` and `fail` item has them, whatever its media says", "It refuses a `seen` or `fail` item without media or without steps"]) assert.ok(read("skills/dev/references/running-the-app.md").includes(line), line);
-  assert.ok(read("skills/dev/references/running-the-app.md").includes("is in the report language, the one `--lang` names; words quoted from the app stay as the app shows them"));
+  assert.ok(read("shared/app-run.md").includes("the report language (the map's `language.pr_review`) and `<plugin>`."));
+  for (const line of ["every `seen` and `fail` item has them, whatever its media says", "It refuses a `seen` or `fail` item without media or without steps"]) assert.ok(read("shared/app-run.md").includes(line), line);
+  assert.ok(read("shared/app-run.md").includes("is in the report language, the one `--lang` names; words quoted from the app stay as the app shows them"));
   assert.doesNotMatch(page, /__step|note of each step|highlight <ref>/);
 });

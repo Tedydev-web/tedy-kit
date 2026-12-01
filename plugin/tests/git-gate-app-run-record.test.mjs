@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { evaluate } from "../gates/git-gate.mjs";
-import { appRunFor, appRunsDir, recordAppRun } from "../lib/app-run-record.mjs";
+import { appRunFor, appRunsDir, recordAppRun, verifyRecipe } from "../lib/app-run-record.mjs";
 import { ALL_GATES_ON } from "../lib/hook-io.mjs";
 import { commitFile, git } from "./git-sibling-for-tests.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -32,6 +32,18 @@ function repo({ recipe = true } = {}) {
   const create = (dir) => evaluate(`gh pr create --draft --body-file ${join(root, "body.md")}`, dir, { gates, projectsDir: projects, appRuns: runs });
   return { root, main, worktree, runs, create };
 }
+
+test("a recipe recorded by the host's run-skill generator counts as the verify recipe when there is no verify skill", () => {
+  const { main, worktree, create } = repo({ recipe: false });
+  assert.equal(verifyRecipe(worktree), null);
+  mkdirSync(join(main, ".claude/skills/run-web"), { recursive: true });
+  writeFileSync(join(main, ".claude/skills/run-web/SKILL.md"), "# Run web\n");
+  assert.equal(verifyRecipe(worktree), join(main, ".claude/skills/run-web/SKILL.md"));
+  assert.equal(create(worktree).ask, true);
+  mkdirSync(join(main, ".claude/skills/verify"), { recursive: true });
+  writeFileSync(join(main, ".claude/skills/verify/SKILL.md"), "# Verify\n");
+  assert.equal(verifyRecipe(worktree), join(main, ".claude/skills/verify/SKILL.md"));
+});
 
 test("opening a PR in a repository with a verify recipe asks the user when the branch has no app-run record", () => {
   const { worktree, create } = repo();

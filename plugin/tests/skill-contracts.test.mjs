@@ -129,7 +129,7 @@ test("review asks before any script runs PR code, names the execution surface, a
   const step = review.slice(review.indexOf("3. **Checkout and verify.**"), review.indexOf("4. **Read.**"));
   for (const phrase of ["`references/checkout.md`", "`run.header`", "a new head asks again"]) assert.ok(step.includes(phrase), phrase);
   const checkout = read("skills/review-pr/references/checkout.md");
-  for (const phrase of ["pr-execution-surface.mjs origin/<baseRefName> refs/pr/<n>", "header `run.header`", "full head sha", "running any project script (tests, typecheck, lint) executes code from this PR", "only what the kit can see, not a complete list", "Recommended unless the review needs a local run", "`run.lint`", "`run.all`", "`run.none`", "gh pr checks <n>", "never `npm install`", "ask again", "verify_gotchas", "verify not run", "<state>/review-runs/", "decision-points.md"]) assert.ok(checkout.includes(phrase), phrase);
+  for (const phrase of ["pr-execution-surface.mjs origin/<baseRefName> refs/pr/<n>", "header `run.header`", "full head sha", "running any project script (tests, typecheck, lint, format) executes code from this PR", "only what the kit can see, not a complete list", "Recommended unless the review needs a local run", "`run.lint`", "`run.all`", "`run.none`", "gh pr checks <n>", "never `npm install`", "ask again", "verify_gotchas", "verify not run", "<state>/review-runs/", "decision-points.md"]) assert.ok(checkout.includes(phrase), phrase);
   for (const claim of [/run no file/, /Recommended while/, /surface is unchanged/]) assert.doesNotMatch(checkout + step, claim);
   assert.ok(script("pr-execution-surface"));
 });
@@ -230,10 +230,11 @@ test("a project without a PRD or Figma still reconciles and reviews: the truth l
   assert.match(reconcile, /Without a PRD, items come from the work item's checklist and acceptance criteria/);
   assert.match(reconcile, /fills its column with `match\.nosource` and never stops the run/);
   assert.match(read("shared/source-access.md"), /an accepted decision binds, a proposed one is a claim to raise/);
-  assert.match(read("skills/review-pr/SKILL.md"), /^5\. \*\*Compare\.\*\* .*the `prd\.files` line.*the Figma node when the map has one/m);
+  assert.match(read("skills/review-pr/SKILL.md"), /^5\. \*\*Compare\.\*\* .*steps 3 and 4 of `\$\{CLAUDE_PLUGIN_ROOT\}\/shared\/reconcile-flow\.md`.*`truth_overrides`.*no `figma-read changes`/m);
   const spec = read("agents/reviewer.md").split("\n").find((line) => line.startsWith("- **spec**"));
   assert.match(spec, /`prd\.files`/);
   assert.match(spec, /a missing source is never a finding by itself/);
+  assert.match(spec, /steps 3 and 4 of `<plugin>\/shared\/reconcile-flow\.md`.*`truth_overrides`.*Never `git fetch`, run `figma-read changes` or run the app/);
   assert.match(read("shared/setup-flow.md"), /A field set to `false` is not a gap/);
 });
 

@@ -40,7 +40,7 @@ Every write is one preview and one approval. Quote the preview's environment, ti
 1. Read the draft. It names the environment, the target, the SHA and the rollback. Run `go-no-go` again; a no-go stops here with its evidence.
 2. Quote the draft's preview as above, or take and quote a new one if the plan changed. Then `run <map>/<env> --preview <hash> --sha <sha> -- <trigger>`.
 3. Every promote is followed by a smoke check: the environment's URLs in the map's `deploy.health`, the live SHA read again with `status`, which must equal the promoted SHA, and the checks the standards note lists. A failed check stops the work: report it and propose the rollback as a preview, never run it unasked.
-4. Then the app flow the promoted change affects, through the frontend repository's verify recipe against this environment, as `${CLAUDE_PLUGIN_ROOT}/skills/dev/references/running-the-app.md` (Other roles) says. Its result goes into the report's Verify section with the path of the evidence report (same file, Evidence report), or `none: <reason>`.
+4. Then the app flow the promoted change affects, through the frontend repository's verify recipe against this environment, as `${CLAUDE_PLUGIN_ROOT}/shared/app-run.md` (Other roles) says. Its result goes into the report's Verify section with the path of the evidence report (same file, Evidence report), or `none: <reason>`.
 
 ### Secret set
 

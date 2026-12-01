@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { STATE_DIR } from "./state-dir.mjs";
 
@@ -19,8 +19,11 @@ const commonDir = (dir) => git(dir, ["rev-parse", "--path-format=absolute", "--g
 export function verifyRecipe(dir) {
   const common = commonDir(dir);
   if (!common) return null;
-  const recipe = resolve(common, "..", ".claude/skills/verify/SKILL.md");
-  return existsSync(recipe) ? recipe : null;
+  const skills = resolve(common, "..", ".claude/skills");
+  const verify = join(skills, "verify/SKILL.md");
+  if (existsSync(verify)) return verify;
+  const run = existsSync(skills) ? readdirSync(skills).filter((name) => name.startsWith("run-")).sort().map((name) => join(skills, name, "SKILL.md")).find(existsSync) : undefined;
+  return run ?? null;
 }
 
 function branchKey(dir) {

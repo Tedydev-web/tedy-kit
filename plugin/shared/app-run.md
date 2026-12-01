@@ -10,7 +10,7 @@ The recipe belongs to the repository being changed, not the folder the session s
 git -C <worktree> rev-parse --path-format=absolute --git-common-dir
 ```
 
-The main checkout is the parent of the printed `.git` folder. The recipe is `<main checkout>/.claude/skills/verify/SKILL.md`, the same file Claude Code's own `verify` skill records.
+The main checkout is the parent of the printed `.git` folder. The recipe is `<main checkout>/.claude/skills/verify/SKILL.md`, the same file Claude Code's own `verify` skill records. Without it, the first `<main checkout>/.claude/skills/run-<name>/SKILL.md` by name, which Claude Code's `run-skill-generator` records, is the recipe.
 
 ## Who runs it
 

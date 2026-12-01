@@ -14,4 +14,4 @@ The body is written for the reviewer, short enough to read before the diff:
 2. Two to four sentences, after a blank line, on what the change does and why, in the reviewer's terms: what moved, what stays the same, and a decision the reviewer may question. No command output, counts or baselines.
 3. A notes heading (`Needs attention`, or its `language.pr_body` form such as `Cần chú ý`) only when there is something a reviewer or the merger must act on, one line each: a flow not run in the app or on a device, a known gap or shortcoming, an env name an environment's store needs before the merge, a decision taken without a source.
 
-Nothing else goes in the body. The typecheck, lint and test commands with their counts, the app run (`running-the-app.md`), flaky or deleted tests (`flaky-and-property-tests.md`) and every `none: <reason>` stay in the dev report of step 8.
+Nothing else goes in the body. The typecheck, lint and test commands with their counts, the app run (`<plugin>/shared/app-run.md`), flaky or deleted tests (`flaky-and-property-tests.md`) and every `none: <reason>` stay in the dev report of step 8.
