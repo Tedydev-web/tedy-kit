@@ -216,3 +216,19 @@ Each guide covers Messages API code; Claude Code makes the API calls for the kit
 - [ ] Sampling: "Remove `temperature`, `top_p`, and `top_k` from your requests."
 - [ ] Prefill: "If your requests end `messages` with an assistant turn for the model to continue, end them with a user turn instead."
 - [ ] Refusals: "Claude Haiku 5.5 runs safety classifiers that can decline a request, and it has no server-side fallback"
+
+## Host behaviours the gates rely on (checked 2026-12-01)
+
+The generated block above was taken at Claude Code 2.1.314, and the script that wrote it is no longer in the repository, so it was not rerun. The maintainer's machine runs 2.1.333. These are the host behaviours every gate depends on, each read again on the hooks page on 2026-12-01; read them again after an upgrade.
+
+- A gate row that fails or times out blocks the call only because each row sets `onFailure: "block"`.
+  - https://code.claude.com/docs/en/hooks "A policy hook with a wrong path or a crashing script then lets everything through."
+  - https://code.claude.com/docs/en/hooks "Requires Claude Code v2.1.295 or later."
+- A matcher with any character beyond letters, digits, `_`, `-`, spaces, `,` and `|` is an unanchored regular expression, so the kit anchors its own with `^` and `$`.
+  - https://code.claude.com/docs/en/hooks "JavaScript regular expression, unanchored"
+- MCP tools are matched by name, which is how the context-mode rows and the host write row reach them.
+  - https://code.claude.com/docs/en/hooks "MCP tools follow the naming pattern"
+- The reviewer and tester gates know their agent from `agent_type` in the tool call's input.
+  - https://code.claude.com/docs/en/hooks "`agent_id` and `agent_type` tell your script which agent a hook fired in"
+- A gate answers with `permissionDecision`.
+  - https://code.claude.com/docs/en/hooks "permissionDecision (allow/deny/ask/defer)"
