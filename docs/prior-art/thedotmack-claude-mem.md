@@ -156,8 +156,8 @@ Skills and markdown (Q7)
 - Bound the whole SessionStart field, notices and separators included: touches plugin/lib/session-hooks.mjs:173; gap, small; low cost.
 - Enforce test isolation at the runner, not by convention: touches package.json:9 and plugin/tests/test-isolation.mjs:6-15; gap, enforcement only; low cost.
 - Carry "what was tried and why it failed" across compaction or a fresh session: touches plugin/lib/session-hooks.mjs:118 and the role skills; gap; medium cost (needs an eval).
-- Measure the resume cache-prefix claim before touching the deliberate `resume` trigger: touches plugin/hooks/hooks.json:69; open question; medium cost (measurement).
-- Re-inject on `/clear`: touches plugin/hooks/hooks.json:69 and 75; gap, theoretical; low cost, user decision.
+- Measure the resume cache-prefix claim before touching the deliberate `resume` trigger: touches plugin/hooks/hooks.json:75; open question; medium cost (measurement).
+- Re-inject on `/clear`: touches plugin/hooks/hooks.json:75 and 75; gap, theoretical; low cost, user decision.
 - Fail-open session hooks that never exit 2: plugin/lib/session-hooks.mjs:52-58, 116-122 and 169-177; overlap; none.
 - Per-prompt injection stays off: plugin/hooks/hooks.json has no UserPromptSubmit entry; overlap with ADR 0014; none.
 - Not taken: The worker plus observer-LLM capture architecture: the private note's cost and ops record (#3497, #2336, #3012) stands, and this read adds #3857 (a version-mismatch kill loop), #701 (orphaned processes) and #380 (a worker that would not start). The kit has no background service, by design.
