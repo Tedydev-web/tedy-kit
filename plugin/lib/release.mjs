@@ -13,6 +13,14 @@ import { loadDenylist, scanTree } from "./public-scan.mjs";
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+function tryGit(dir, ...args) {
+  try {
+    return git(dir, ...args);
+  } catch {
+    return null;
+  }
+}
+
 function tagCommit(repo, tag) {
   try {
     return git(repo, "rev-parse", `${tag}^{commit}`);
@@ -71,7 +79,7 @@ function publicScanProblems(repo, denylist) {
   return problems;
 }
 
-export function releaseProblems(repo, tag, release = releaseDir(), { denylist = join(profileDir(), "public-denylist.txt") } = {}) {
+export function releaseProblems(repo, tag, release = releaseDir(), { denylist = join(profileDir(), "public-denylist.txt"), fetch = true } = {}) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) return [`${tag ?? "no tag"} is not a vX.Y.Z tag`];
   const problems = [];
   const branch = git(repo, "branch", "--show-current");
@@ -82,6 +90,12 @@ export function releaseProblems(repo, tag, release = releaseDir(), { denylist = 
   const tagged = tagCommit(repo, tag);
   if (tagged && tagged !== git(repo, "rev-parse", "HEAD")) problems.push(`${tag} already points at another commit`);
   if (resolve(release) === resolve(repo)) problems.push("this is the release worktree; release from the development clone");
+  else if (existsSync(join(release, ".git")) && tryGit(release, "status", "--porcelain")) problems.push(`the release worktree ${release} has local changes, so it would keep running old code after the push; clean it first`);
+  if (tryGit(repo, "remote", "get-url", "origin") !== null) {
+    if (fetch && tryGit(repo, "fetch", "--quiet", "origin", "main") === null) problems.push("git fetch origin main failed, so whether main fast-forwards origin is unknown");
+    const remote = tryGit(repo, "rev-parse", "--verify", "--quiet", "origin/main");
+    if (remote && tryGit(repo, "merge-base", "--is-ancestor", remote, "HEAD") === null) problems.push("main does not fast-forward origin/main; pull or rebase first");
+  }
   problems.push(...publicScanProblems(repo, denylist));
   return problems;
 }
@@ -101,7 +115,12 @@ function quiet(command, args, cwd) {
   }
 }
 
-export function release(tag, { repo = REPO, live = releaseDir(), state = stateDir() } = {}) {
+function smokeChecks(dir) {
+  step("smoke npm test", () => quiet("npm", ["test"], dir));
+  step("smoke plugin validate", () => quiet("claude", ["plugin", "validate", "plugin"], dir));
+}
+
+export function release(tag, { repo = REPO, live = releaseDir(), state = stateDir(), smoke: checks = smokeChecks } = {}) {
   const smoke = mkdtempSync(join(tmpdir(), "tedy-release-smoke-"));
   const notesFile = `${smoke}-notes.txt`;
   const done = [];
@@ -110,6 +129,8 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
       step(`bump to ${tag.slice(1)}`, () => bumpVersion(repo, tag));
       done.push("bumped and committed");
     }
+    step("smoke worktree", () => git(repo, "worktree", "add", "--detach", smoke, "HEAD"));
+    checks(smoke);
     if (!tagCommit(repo, tag)) {
       const notes = releaseNotes(repo, tag);
       const warning = semverWarning(notes.previous, tag, notes.level);
@@ -118,22 +139,19 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
       step(`tag ${tag} with notes since ${notes.previous ?? "the first commit"}`, () => git(repo, "tag", "-a", tag, "-F", notesFile));
     }
     done.push("tagged");
-    step("smoke worktree", () => git(repo, "worktree", "add", "--detach", smoke, tag));
-    step("smoke npm test", () => quiet("npm", ["test"], smoke));
-    step("smoke plugin validate", () => quiet("claude", ["plugin", "validate", "plugin"], smoke));
     step("push main", () => git(repo, "push", "origin", "main"));
     done.push("pushed main");
     step(`push ${tag}`, () => git(repo, "push", "origin", tag));
     done.push(`pushed ${tag}`);
-    step("release-tag", () => {
-      mkdirSync(state, { recursive: true });
-      writeFileSync(join(state, "release-tag"), `${tag}\n`);
-    });
     step(`live root at ${tag}`, () => {
       git(live, "fetch", "--quiet", "--tags", "origin");
       git(live, "checkout", "--quiet", "--detach", tag);
     });
     done.push("live root moved");
+    step("release-tag", () => {
+      mkdirSync(state, { recursive: true });
+      writeFileSync(join(state, "release-tag"), `${tag}\n`);
+    });
     return 0;
   } catch (error) {
     process.stdout.write(`failed\nrelease: ${error.message}\nrelease: done before the failure: ${done.join(", ") || "nothing"}\n`);

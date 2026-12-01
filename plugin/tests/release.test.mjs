@@ -2,9 +2,9 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bumpVersion, rollback } from "../lib/release.mjs";
+import { bumpVersion, release, releaseProblems, rollback } from "../lib/release.mjs";
 import { releaseNotes, semverWarning } from "../lib/release-notes.mjs";
 import { evaluate as guard } from "../gates/profile-guard-gate.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -71,4 +71,60 @@ test("the profile guard asks for a rollback with its own reason, naming the live
   const reason = guard({ tool_name: "Bash", tool_input: { command: "node plugin/scripts/release.mjs --rollback v0.17.0" }, cwd: "/w/tedy-kit" });
   assert.match(String(reason), /moves the release worktree the live plugin runs from back to an earlier tag/);
   assert.doesNotMatch(String(reason), /pushes/);
+});
+
+function published() {
+  const { repo, git } = kitRepo();
+  const origin = join(tempDir("tedy-release-origin-"), "origin.git");
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
+  git("remote", "add", "origin", origin);
+  git("push", "-q", "origin", "main", "v1.2.3");
+  const live = join(tempDir("tedy-release-live-"), "live");
+  execFileSync("git", ["clone", "-q", origin, live]);
+  execFileSync("git", ["-C", live, "checkout", "-q", "--detach", "v1.2.3"]);
+  git("commit", "-q", "--allow-empty", "-m", "feat: next");
+  const remote = (ref) => execFileSync("git", ["-C", origin, "rev-parse", "--verify", "--quiet", ref], { encoding: "utf8" }).trim();
+  const at = (dir) => execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  return { repo, git, origin, live, remote, at, state: tempDir("tedy-release-state-") };
+}
+
+const tagged = (git, tag) => git("tag", "--list", tag) === tag;
+
+test("a release whose smoke run fails makes no tag, pushes nothing and leaves the live root where it was", () => {
+  const { repo, git, live, remote, at, state } = published();
+  const before = remote("main");
+  const code = release("v1.3.0", { repo, live, state, smoke: () => { throw new Error("npm test failed"); } });
+  assert.equal(code, 1);
+  assert.equal(tagged(git, "v1.3.0"), false);
+  assert.equal(remote("main"), before);
+  assert.equal(at(live), git("rev-parse", "v1.2.3^{commit}"));
+  assert.equal(existsSync(join(state, "release-tag")), false);
+});
+
+test("a release runs the smoke check on the commit it tags, then pushes main and the tag, moves the live root and records the tag last", () => {
+  const { repo, git, live, remote, at, state } = published();
+  const smoked = [];
+  const code = release("v1.3.0", { repo, live, state, smoke: (dir) => smoked.push(at(dir)) });
+  assert.equal(code, 0);
+  assert.deepEqual(smoked, [git("rev-parse", "HEAD")]);
+  assert.equal(git("rev-parse", "v1.3.0^{commit}"), git("rev-parse", "HEAD"));
+  assert.equal(remote("main"), git("rev-parse", "HEAD"));
+  assert.equal(remote("v1.3.0^{commit}"), git("rev-parse", "HEAD"));
+  assert.equal(at(live), git("rev-parse", "HEAD"));
+  assert.equal(readFileSync(join(state, "release-tag"), "utf8"), "v1.3.0\n");
+});
+
+test("the release check refuses a live root with local changes and a main that does not fast-forward origin", () => {
+  const { repo, origin, live } = published();
+  const scan = { denylist: join(tempDir("tedy-release-deny-"), "public-denylist.txt") };
+  writeFileSync(scan.denylist, "");
+  assert.deepEqual(releaseProblems(repo, "v1.3.0", live, scan), []);
+  writeFileSync(join(live, "README.md"), "edited by hand\n");
+  assert.match(releaseProblems(repo, "v1.3.0", live, scan).join("\n"), /the release worktree .* has local changes, so it would keep running old code after the push/);
+  execFileSync("git", ["-C", live, "checkout", "-q", "--", "README.md"]);
+  const other = join(tempDir("tedy-release-other-"), "other");
+  execFileSync("git", ["clone", "-q", origin, other]);
+  execFileSync("git", ["-C", other, ...IDENTITY, "commit", "-q", "--allow-empty", "-m", "fix: elsewhere"]);
+  execFileSync("git", ["-C", other, "push", "-q", "origin", "main"]);
+  assert.match(releaseProblems(repo, "v1.3.0", live, scan).join("\n"), /main does not fast-forward origin\/main; pull or rebase first/);
 });
