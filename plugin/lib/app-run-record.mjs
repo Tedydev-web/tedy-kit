@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { STATE_DIR } from "./state-dir.mjs";
 
@@ -39,6 +39,17 @@ export function recordAppRun(dir, fields, { runs = appRunsDir(), now = Date.now(
   writeFileSync(`${file}.tmp`, `${JSON.stringify({ created: now, branch: key.branch, sha: key.sha, ...fields })}\n`, { mode: 0o600 });
   renameSync(`${file}.tmp`, file);
   return key;
+}
+
+export function clearAppRun(dir, runs = appRunsDir()) {
+  const key = branchKey(dir);
+  if (!key || !existsSync(join(runs, key.file))) return null;
+  rmSync(join(runs, key.file), { force: true });
+  return key;
+}
+
+export function commitWithoutBranch(dir) {
+  return git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"]) ? null : git(dir, ["rev-parse", "HEAD"]);
 }
 
 export function appRunFor(dir, runs = appRunsDir()) {

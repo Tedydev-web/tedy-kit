@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -128,4 +128,48 @@ test("evidence.mjs build --repo writes no record while an item failed, and says 
   assert.match(built.stdout, /2 item\(s\), 1 seen, 0 not run, 1 failed/);
   assert.match(built.stdout, /no app-run record written: 1 item\(s\) failed/);
   assert.equal(appRunFor(worktree, appRunsDir(state)), null);
+});
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0x86, 0, 0, 3, 0x4c]);
+
+function manifest(root, status) {
+  const folder = join(root, `evidence-${status}`);
+  mkdirSync(folder);
+  writeFileSync(join(folder, "shot.png"), PNG);
+  writeFileSync(join(folder, "evidence.json"), JSON.stringify({ title: "Run", items: [{ title: "Save", steps: ["Press Save"], expected: "A toast", status, seen: "What the screen showed", media: [{ file: "shot.png" }] }] }));
+  return join(folder, "evidence.json");
+}
+
+test("a run with a failed item removes the branch's earlier record, so opening the PR asks again until a run passes", () => {
+  const { root, worktree, runs, create } = repo();
+  const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: join(root, "state") } });
+  recordAppRun(worktree, { outcome: "seen", seen: 1, notRun: 0 }, { runs });
+  commitFile(worktree, "src/b.ts", "export const b = 2;\n");
+  assert.equal(create(worktree).allow, true);
+  const failing = run(["build", manifest(root, "fail"), "--lang", "en", "--repo", worktree]);
+  assert.equal(failing.status, 0, failing.stderr);
+  assert.match(failing.stdout, /no app-run record written: 1 item\(s\) failed, so the fix gets its own run; the earlier record for fix\/a is removed/);
+  assert.equal(create(worktree).ask, true);
+  commitFile(worktree, "src/c.ts", "export const c = 3;\n");
+  assert.equal(create(worktree).ask, true);
+  const passing = run(["build", manifest(root, "seen"), "--lang", "en", "--repo", worktree]);
+  assert.equal(passing.status, 0, passing.stderr);
+  assert.equal(create(worktree).allow, true);
+});
+
+test("a checkout at a commit with no branch keeps no record, and build and none say so without failing", () => {
+  const { root, main } = repo();
+  const state = join(root, "state");
+  const detached = join(root, "wt-commit");
+  git(main, "worktree", "add", "-q", "--detach", detached, "fix/a");
+  const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
+  for (const args of [
+    ["build", manifest(root, "seen"), "--lang", "en", "--repo", detached],
+    ["none", "--repo", detached, "--reason", "types only"],
+  ]) {
+    const result = run(args);
+    assert.equal(result.status, 0, `${args[0]}: ${result.stderr}`);
+    assert.match(result.stdout, /no app-run record kept: \S+ is at commit [0-9a-f]{8} with no branch; the record of a branch that holds this commit is left as it is/, args[0]);
+  }
+  assert.equal(existsSync(appRunsDir(state)), false);
 });
