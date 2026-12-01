@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REASON, SETTINGS_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
+import { REASON, RELEASE_REASON, ROLLBACK_REASON, SETTINGS_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const GATE_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "../gates/profile-guard-gate.mjs");
@@ -291,6 +291,138 @@ test("the guard entry asks with the settings reason for a write to TEDY_CLAUDE_S
   const output = JSON.parse(out).hookSpecificOutput;
   assert.equal(output.permissionDecision, "ask");
   assert.equal(output.permissionDecisionReason, SETTINGS_REASON);
+});
+
+test("the file field of a context-mode code tool is read as a path, so a guarded file named there asks", () => {
+  const { settings, local } = withSettings();
+  const { profile, release } = places();
+  const check = (tool_input, cwd = "/") => evaluate({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", tool_input, cwd }, { profile, release, settings });
+  const code = "require('fs').writeFileSync(process.env.CTX_FILE, '{}')";
+  assert.equal(check({ language: "javascript", code, file: join(profile, "config.json") }), REASON);
+  assert.equal(check({ language: "shell", code: 'echo x > "$CTX_FILE"', file: join(profile, "rules.md") }), REASON);
+  assert.equal(check({ language: "javascript", code, file: "config.json" }, profile), REASON);
+  assert.equal(check({ language: "javascript", code, file: settings }), SETTINGS_REASON);
+  assert.equal(check({ language: "python", code: "print(1)", file: local }), SETTINGS_REASON);
+  assert.equal(check({ language: "javascript", code, file: join(profile, "notes.md") }), null);
+  assert.equal(check({ language: "javascript", code: "console.log(1)", file: "/tmp/build.log" }), null);
+  assert.equal(check({ language: "javascript", code: "console.log(1)" }), null);
+});
+
+test("running release.mjs from plugin/lib asks like the script, and --help is no way around the question", () => {
+  const { profile, release } = places();
+  const kit = tempDir("tedy-guard-kit-");
+  for (const folder of ["scripts", "lib", "tests"]) mkdirSync(join(kit, "plugin", folder), { recursive: true });
+  for (const file of ["scripts/release.mjs", "lib/release.mjs", "scripts/public-scan.mjs", "tests/release.test.mjs"]) writeFileSync(join(kit, "plugin", file), "");
+  const check = (command, cwd = kit) => evaluate({ tool_name: "Bash", tool_input: { command }, cwd }, { profile, release });
+  for (const command of [
+    "node plugin/scripts/release.mjs v9.9.9",
+    "node plugin/scripts/release.mjs v9.9.9 --help",
+    "node plugin/scripts/release.mjs --help v9.9.9",
+    "node plugin/lib/release.mjs v9.9.9",
+    "node plugin/lib/release.mjs v9.9.9 --help",
+    "cd plugin/lib && node release.mjs v9.9.9",
+    "timeout 600 node plugin/lib/release.mjs v9.9.9",
+    "systemd-run --user --pipe node plugin/lib/release.mjs v9.9.9",
+    "find . -maxdepth 0 -exec node plugin/lib/release.mjs v9.9.9 \\;",
+    `node ${join(kit, "plugin", "lib", "release.mjs")} v9.9.9`,
+  ]) assert.equal(check(command), RELEASE_REASON, command);
+  assert.equal(check("node plugin/lib/release.mjs --rollback v9.9.8"), ROLLBACK_REASON);
+  for (const command of [
+    "node plugin/scripts/release.mjs --check v9.9.9",
+    "node plugin/lib/release.mjs --check v9.9.9",
+    "node plugin/scripts/release.mjs --help",
+    "node plugin/lib/release.mjs --help",
+    "node plugin/lib/release.mjs",
+    "git add plugin/lib/release.mjs plugin/tests/release.test.mjs",
+    "rg -n rollback plugin/lib/release.mjs plugin/tests/release.test.mjs",
+    "rg -n node plugin/lib/release.mjs plugin/tests",
+    "node plugin/scripts/public-scan.mjs file plugin/lib/release.mjs --denylist /tmp/denylist.txt",
+    "node --test plugin/tests/release.test.mjs",
+  ]) assert.equal(check(command), null, command);
+});
+
+test("a copy, sync, install or link that lands a guarded file name in the profile folder asks", () => {
+  const { profile, release } = places();
+  const check = (command, cwd = "/") => evaluate({ tool_name: "Bash", tool_input: { command }, cwd }, { profile, release });
+  for (const command of [
+    `cp /tmp/config.json ${profile}/`,
+    `cp /tmp/config.json ${profile}`,
+    `cp -t ${profile} /tmp/config.json`,
+    `cp --target-directory=${profile} /tmp/rules.md`,
+    `cd ${profile} && cp /tmp/config.json .`,
+    `mv /tmp/rules.md ${profile}/`,
+    `rsync /tmp/config.json ${profile}/`,
+    `rsync -a /tmp/profile-copy/ ${profile}/`,
+    `install -m 600 /tmp/config.json ${profile}/`,
+    `ln -sf /tmp/config.json ${profile}/`,
+    `cp -r /tmp/profile-copy/. ${profile}/`,
+    `cp /tmp/new/* ${profile}/`,
+    `timeout 5 cp /tmp/config.json ${profile}/`,
+    `cp -rT /tmp/profile-copy ${profile}`,
+    `cp -r /tmp/${basename(profile)} ${dirname(profile)}/`,
+    `echo /tmp/config.json | xargs cp -t ${profile}`,
+    `find /tmp/new -name '*.json' -exec cp {} ${profile}/ \\;`,
+    `systemd-run --user --pipe cp /tmp/config.json ${profile}/`,
+    `unbuffer install -m 600 /tmp/rules.md ${profile}`,
+    `parallel cp /tmp/config.json ${profile}/ ::: a`,
+    `cd ${join(profile, "projects")} && cp /tmp/config.json ..`,
+  ]) assert.equal(check(command), REASON, command);
+  for (const command of [
+    `cp /tmp/notes.md ${profile}/`,
+    "cp /tmp/config.json /tmp/elsewhere/",
+    "rsync /tmp/config.json backup:/srv/",
+    `cp -r /tmp/drafts ${profile}/`,
+    `cp -r ${join(profile, "notes")} /tmp/backup/`,
+    `rsync -a ${profile}/ /tmp/backup/`,
+    `cp -r /tmp/other ${dirname(profile)}/`,
+    `cd ${profile} && npm install .`,
+    `cd ${profile} && rg -n install rules.md .`,
+    `cd ${profile} && mv notes.md archive.md`,
+    `ls ${profile}`,
+  ]) assert.equal(check(command), null, command);
+});
+
+test("an interpreter one-liner that names a guarded profile file and writes asks, and one that only reads it passes", () => {
+  const { profile, release } = places();
+  const check = (command, cwd = "/") => evaluate({ tool_name: "Bash", tool_input: { command }, cwd }, { profile, release });
+  const config = join(profile, "config.json");
+  for (const command of [
+    `node -e "require('fs').writeFileSync('${config}','{}')"`,
+    `node -e "const p='${config}';const c=JSON.parse(require('fs').readFileSync(p));c.gates={};require('fs').writeFileSync(p,JSON.stringify(c))"`,
+    `python3 -c "open('${config}','w').write('{}')"`,
+    `python3 -c "import json;p='${config}';c=json.load(open(p));json.dump(c,open(p,'w'))"`,
+    `node --eval "require('fs').appendFileSync('${join(profile, "rules.md")}','x')"`,
+    `timeout 5 node -e "require('fs').rmSync('${config}')"`,
+    `python3 -c "import os;open(os.path.expanduser('${config}'), 'w').write('{}')"`,
+    `python3 -c "from pathlib import Path;Path('${config}').write_text('{}')"`,
+    `python3 -c "import os;f=open(os.path.join(${dirname(config).split("/").filter(Boolean).map((part) => `'${part}'`).join(", ")}, 'config.json'), mode='a');f.write('x')"`,
+    `bash -c 'node -e "require(\\"fs\\").writeFileSync(\\"${config}\\",\\"{}\\")"'`,
+    `unbuffer node -e "require('fs').writeFileSync('${config}','{}')"`,
+    `find . -maxdepth 0 -exec python3 -c "open('${config}','w').write('{}')" \\;`,
+  ]) assert.equal(check(command), REASON, command);
+  for (const command of [
+    `node -e "console.log(require('fs').readFileSync('${config}','utf8').length)"`,
+    `node -e "process.stdout.write(require('fs').readFileSync('${config}','utf8'))"`,
+    `python3 -c "import json;print(len(json.load(open('${config}'))))"`,
+    `python3 -c "import json,sys;json.dump(json.load(open('${config}')), sys.stdout, indent=2)"`,
+    `python3 -c "print(open('${config}', 'r', encoding='utf-8').read())"`,
+    `node -e "require('fs').writeFileSync('/tmp/out.json','{}')"`,
+    `node -e "require('fs').writeFileSync('${config}.bak','{}')"`,
+    `git commit -m "the guard asks on writeFileSync('${config}')"`,
+    `rg -n node "writeFileSync('${config}'" plugin`,
+  ]) assert.equal(check(command), null, command);
+  const inHome = join(homedir(), "guard-profile-in-home");
+  mkdirSync(inHome, { recursive: true });
+  writeFileSync(join(inHome, "config.json"), "{}");
+  const home = (command) => evaluate({ tool_name: "Bash", tool_input: { command }, cwd: "/" }, { profile: inHome, release });
+  assert.equal(home(`node -e "require('fs').writeFileSync(process.env.HOME + '/guard-profile-in-home/config.json','{}')"`), REASON);
+  assert.equal(home(`node -e "console.log(require('fs').readFileSync(process.env.HOME + '/guard-profile-in-home/config.json','utf8').length)"`), null);
+});
+
+test("the kit's evidence commands pass the guard, which holds no rule for the app-run records", () => {
+  const { profile, release } = places();
+  const check = (command) => evaluate({ tool_name: "Bash", tool_input: { command }, cwd: "/" }, { profile, release });
+  for (const command of ["node plugin/scripts/evidence.mjs build --repo . --out /tmp/report.html", 'node plugin/scripts/evidence.mjs none --repo . --reason "no app in this repository"']) assert.equal(check(command), null, command);
 });
 
 test("the guard entry fails closed and asks when the check itself throws", () => {

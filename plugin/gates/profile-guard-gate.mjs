@@ -8,7 +8,7 @@ import { profileDir } from "../lib/profile-config.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { inProjects, isTierFile, tierEditCheck, valueAt } from "../lib/deploy-tier-edits.mjs";
 import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";
-import { INTERPRETER, SHELLS, scriptOperand } from "../lib/shell-program-arguments.mjs";
+import { INTERPRETER, SHELLS, scriptOperand, withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import { bashInputs, commandTokens } from "./git-gate.mjs";
 import { expandHome, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 
@@ -31,6 +31,14 @@ const NAMES_TIER_FILES = /\binfra\.json\b|deploy-tiers/;
 const OUTPUT_REDIRECT = /^\d*(?:&>>?|>>?\|?)/;
 const KIT_ROOT = real(fileURLToPath(new URL("..", import.meta.url)));
 const READERS = new Set(["cat", "head", "tail", "wc", "jq", "rg", "grep", "diff", "cmp", "stat", "ls", "file", "sha256sum", "md5sum", "dirname", "basename", "realpath"]);
+const COPIERS = new Set(["cp", "mv", "rsync", "install", "ln"]);
+const TARGET_FLAG = /^(?:-[a-zA-Z]*t|--target-directory)$/;
+const TARGET_VALUE = /^--target-directory=/;
+const NO_TARGET_FLAG = /^(?:-[a-zA-Z]*T[a-zA-Z]*|--no-target-directory)$/;
+const UNKNOWN_LEAF = /[*?[{$]/;
+const RUN_END = new Set([";", "+", ":::", "::::"]);
+const WRITE_CALL = /\b(?:writeFile|writeTextFile|appendFile|copyFile|rename|unlink|truncate|rm|cp)(?:Sync)?\s*\(|\b(?:createWriteStream|write_text|write_bytes|file_put_contents)\s*\(|(?:\b|_)dump\s*\((?![^;\n]{0,200}sys\.stdout)|\b(?:shutil\.(?:copy\w*|move|rmtree)|os\.(?:replace|remove))\s*\(|\bopen(?:Sync)?\s*\([^;\n]{0,300}?,\s*(?:mode\s*=\s*)?['"][rbt]*[wax+][rwaxbt+]*['"]\s*[,)]|(?<!stdout|stderr|stdout\.buffer|stderr\.buffer)\.write\s*\(/;
+const NAME_GAP = "[\\s'\"`,/+()]{1,12}";
 
 export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
 
@@ -44,6 +52,7 @@ export const RELEASE_REASON =
   "tedy gate: this releases the kit: tags, pushes main and the tag, and moves the release worktree the live plugin runs from. This prompt is the user's one approval for the release; allow it only if the user asked to release this tag.";
 
 const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
+const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
 
 export const SETTINGS_REASON =
   "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the ask rules every kit publish prompts through. Allow it only if the user asked for this exact change in this turn; a kit ask rule removed here stops that prompt.";
@@ -92,6 +101,59 @@ function spellings(token) {
   const value = path.indexOf("=");
   return (value > 0 ? [path, path.slice(value + 1)] : [path]).map((form) => form.replace(HOME_VARIABLE, "~"));
 }
+
+const interpreterRuns = (tokens) => tokens.flatMap((token, at) => (INTERPRETER.test(basename(token)) ? [{ program: basename(token), args: tokens.slice(at + 1) }] : []));
+
+function releaseArguments(dir, tokens, reads) {
+  const named = tokens.findIndex((token) => RELEASE_SCRIPT.test(resolve(dir, expandHome(token))));
+  if (named !== -1) return tokens.slice(named + 1);
+  if (reads) return [];
+  for (const { program, args } of interpreterRuns(tokens)) {
+    const { script, index } = scriptOperand(program, args);
+    if (script !== undefined && RELEASE_LIB.test(resolve(dir, expandHome(script)))) return args.slice(index + 1);
+  }
+  return [];
+}
+
+function copyLandsGuardedName(dir, program, words, profile) {
+  const args = withoutRedirects(words);
+  const operands = [];
+  let target = null;
+  for (let at = 0; at < args.length; at += 1) {
+    if (program !== "rsync" && TARGET_FLAG.test(args[at])) target = args[++at] ?? "";
+    else if (TARGET_VALUE.test(args[at])) target = args[at].replace(TARGET_VALUE, "");
+    else if (!args[at].startsWith("-")) operands.push(args[at]);
+  }
+  const destination = target ?? operands.at(-1);
+  if (destination === undefined) return false;
+  const sources = target === null ? operands.slice(0, -1) : operands;
+  const lands = spellings(destination).map((form) => real(resolve(dir, expandHome(form))));
+  if (lands.includes(dirname(profile))) return sources.some((source) => basename(source) === basename(profile));
+  if (!lands.includes(profile)) return false;
+  if ((target !== null && !sources.length) || (program !== "rsync" && args.some((arg) => NO_TARGET_FLAG.test(arg)))) return true;
+  return sources.some((source) => {
+    const leaf = basename(source);
+    return GUARDED_FILES.includes(leaf) || UNKNOWN_LEAF.test(leaf) || leaf === "." || (program === "rsync" && source.endsWith("/"));
+  });
+}
+
+const landsGuardedName = (dir, tokens, profile) =>
+  tokens.some((token, at) => {
+    if (!COPIERS.has(basename(token))) return false;
+    const end = tokens.findIndex((later, index) => index > at && RUN_END.has(later));
+    return copyLandsGuardedName(dir, basename(token), tokens.slice(at + 1, end < 0 ? tokens.length : end), profile);
+  });
+
+function guardedPatterns(profile) {
+  const home = homedir();
+  const paths = new Set(GUARDED_FILES.flatMap((name) => [join(profile, name), real(join(profile, name))]));
+  return [...paths].map((path) => {
+    const parts = (inside(home, path) ? path.slice(home.length + 1) : path.slice(1)).split(sep);
+    return new RegExp(`(?<![\\w.-])${parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(NAME_GAP)}(?![\\w.-])`);
+  });
+}
+
+const writesInline = (tokens, patterns) => interpreterRuns(tokens).some(({ args }) => args.some((arg) => patterns.some((pattern) => pattern.test(arg)) && WRITE_CALL.test(arg)));
 
 function namesInCode(dir, command, named, trusted = () => false) {
   const [program, ...args] = command;
@@ -222,28 +284,34 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     return tierEdit(input, realFile(resolve(cwd, expandHome(path))), places);
   }
   const code = input.tool_input?.code;
+  if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && typeof input.tool_input?.file === "string") {
+    const target = real(resolve(cwd, expandHome(input.tool_input.file)));
+    if (guarded.has(target)) return REASON;
+    if (files.has(target)) return SETTINGS_REASON;
+  }
   if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && input.tool_input?.language !== "shell" && typeof code === "string") {
     if (NAMES_SETTINGS.test(code) || [...files].some((file) => code.includes(file))) return SETTINGS_REASON;
     if (NAMES_TIER_FILES.test(code) || code.includes(join(profile, "projects"))) return UNDIFFABLE_TIER_REASON;
   }
   let settingsChange = false;
   let tierChange = null;
+  const patterns = guardedPatterns(profile);
   for (const item of bashInputs(input).inputs ?? []) {
     if (item.tool_name !== "Bash" || typeof item.tool_input?.command !== "string") continue;
     for (const { text, dir, changesDir } of walkCommands(item.tool_input.command, item.cwd ?? cwd).parts) {
       if (changesDir) continue;
       const tokens = tokenize(text);
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
-      const script = tokens.findIndex((token) => RELEASE_SCRIPT.test(resolve(dir, expandHome(token))));
-      const args = script === -1 ? [] : tokens.slice(script + 1);
+      const command = commandTokens(text);
+      const reads = readsOnly(dir, command, GIT_READS);
+      const args = releaseArguments(dir, tokens, reads);
       if (args.includes("--rollback")) return ROLLBACK_REASON;
-      if (args.length && !args.includes("--check") && !args.includes("--help")) return RELEASE_REASON;
+      if (args.length && !args.includes("--check") && args.join(" ") !== "--help") return RELEASE_REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(places.profile, tokens.slice(at + 2, at + 5)))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
-      const command = commandTokens(text);
-      const reads = readsOnly(dir, command, GIT_READS);
       if (tokens.some((token, at) => (!reads || writtenAt(tokens, at)) && spellings(token).some((form) => guarded.has(real(resolve(dir, expandHome(form))))))) return REASON;
+      if (!reads && (landsGuardedName(dir, tokens, places.profile) || writesInline(tokens, patterns))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, command, files);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, command, places));
     }
