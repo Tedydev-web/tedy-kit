@@ -36,6 +36,6 @@ Star check: the stargazer list could not be read with this token (REST 404, Grap
 
 ## Lessons
 - A risky-action list given to the model as an instruction leaks (2 of 15 runs even with the list), so irreversible steps need an enforced gate: touches docs/adr/0022-one-approval-per-publish-at-the-command-prompt.md:13; overlap (kit publishes only through the native permission prompt and PreToolUse gates in plugin/hooks/hooks.json); cost low.
-- Split capability: the agent that decides runs read-only and asks, and a fixed command performs the irreversible step after the answer: touches plugin/shared/decision-points.md:16; overlap (publish-batch.mjs is the only writer); cost low.
+- Split capability: the agent that decides runs read-only and asks, and a fixed command performs the irreversible step after the answer: touches plugin/shared/decision-points.md:17; overlap (publish-batch.mjs is the only writer); cost low.
 - Card-and-resume waiting for a human is the design the kit tried and removed, because subagents cannot ask and the user lost sight of the work: touches docs/adr/0023-roles-run-inline-and-the-job-layer-is-removed.md:9; overlap (rejected); cost high to revisit.
 - Resuming a long session for a check that finds nothing still re-reads the full history; probe with a cheap script and start fresh from a state file: touches docs/prior-art/private/notes/resume-same-subagent-for-fix-rounds.md:1; gap (the note covers fix rounds within TTL, not idle rechecks); cost low.
