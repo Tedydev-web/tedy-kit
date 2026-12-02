@@ -111,6 +111,9 @@ test("the scripted checks have one owner page that dev and review-pr point to in
   for (const phrase of ["typecheck, lint and test scripts from `package.json`", "format script in check mode", "`verify_gotchas`", "A test run meant to cover the change that executed 0 tests, or skipped a test in a file the change touched, is not green", "`/tedy:dev`", "`/tedy:review-pr`"]) assert.ok(checks.includes(phrase), phrase);
   assert.match(devStep(6), /`\$\{CLAUDE_PLUGIN_ROOT\}\/shared\/scripted-checks\.md`/);
   assert.doesNotMatch(read("skills/dev/SKILL.md"), /format script in check mode|executed 0 tests/);
+  for (const phrase of ["`node <plugin>/scripts/weakened-tests.mjs --base origin/<integration branch>`", "not green unless the commit message or the dev report names that file and why", "The step 7 reviewer gets the list with each reason (`<plugin>/shared/reviewer-reply.md`)"]) assert.ok(checks.includes(phrase), phrase);
+  assert.match(devStep(7), /the weakened-tests list/);
+  assert.ok(read("shared/reviewer-reply.md").includes("the lens reports a listed file whose reason is missing or does not hold as a finding"));
   const checkout = read("skills/review-pr/references/checkout.md");
   const runLine = (key) => checkout.split("\n").find((line) => line.includes(`- \`${key}\`:`)) ?? "";
   for (const key of ["run.lint", "run.all"]) assert.match(runLine(key), /`<plugin>\/shared\/scripted-checks\.md`/, key);

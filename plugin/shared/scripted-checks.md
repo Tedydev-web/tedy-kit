@@ -15,4 +15,6 @@ The one list of project scripts that check code, and the rule that says when a r
 
 A test run meant to cover the change that executed 0 tests, or skipped a test in a file the change touched, is not green.
 
+`/tedy:dev` also runs `node <plugin>/scripts/weakened-tests.mjs --base origin/<integration branch>` in its worktree. It lists each committed test file the branch deleted, moved out of the test paths, left with fewer `expect`/`assert` calls, or gave a new `.skip`, `.only` or `.todo`. Each listed file is not green unless the commit message or the dev report names that file and why, such as a test removed with the code it covered, merged into another file, or a flaky test removed under `<plugin>/skills/dev/references/flaky-and-property-tests.md`; a file listed by mistake is restored in a new commit. The step 7 reviewer gets the list with each reason (`<plugin>/shared/reviewer-reply.md`). Exit 2 means the check did not run: say so, do not count it as green.
+
 The app itself is not on this list: `<plugin>/shared/app-run.md` owns running it.
