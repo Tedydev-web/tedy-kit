@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { evaluate } from "../gates/infra-gate.mjs";
 import { KIT_INFRA_ASK_RULES } from "../lib/publish-approval-settings.mjs";
@@ -56,6 +56,16 @@ test("only reply text written after the preview counts, never thinking or a tool
   assert.match(setup({ replies: [[-1000, text(QUOTED)]] }).check().reason, /infra-quote/);
   assert.match(setup({ replies: [[1000, [{ type: "thinking", thinking: QUOTED }]]] }).check().reason, /infra-quote/);
   assert.match(setup({ replies: [[1000, [{ type: "tool_use", name: "Bash", input: { command: QUOTED } }]]] }).check().reason, /infra-quote/);
+});
+
+test("a preview shown through the host's send_to_user tool counts once the call returned", () => {
+  const shownThrough = (failed) => {
+    const run = setup({ replies: [[1000, [{ type: "tool_use", id: "s1", name: "mcp__t3-code__send_to_user", input: { message: QUOTED } }]]] });
+    appendFileSync(run.transcript, `${JSON.stringify({ type: "user", timestamp: new Date(PREVIEWED + 1100).toISOString(), message: { content: [{ type: "tool_result", tool_use_id: "s1", content: failed ? "refused" : "Shown to the user.", ...(failed ? { is_error: true } : {}) }] } })}\n`);
+    return run.check();
+  };
+  assert.equal(shownThrough(false), null);
+  assert.match(shownThrough(true).reason, /infra-quote/);
 });
 
 test("a deploy also needs the live, to-deploy and branch-head SHAs in the reply", () => {

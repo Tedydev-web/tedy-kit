@@ -56,12 +56,17 @@ export function publishes(command, cwd, read) {
   return found;
 }
 
+const SHOW_TOOL = "mcp__t3-code__send_to_user";
+
 export function shownSince(entries, sinceMs) {
+  const recent = entries.filter((entry) => Date.parse(entry.timestamp ?? "") >= sinceMs);
+  const results = recent.flatMap((entry) => (entry.type === "user" && Array.isArray(entry.message?.content) ? entry.message.content : [])).filter((block) => block?.type === "tool_result");
+  const returned = new Set(results.filter((block) => !block.is_error).map((block) => block.tool_use_id));
   return normalise(
-    entries
-      .filter((entry) => entry.type === "assistant" && Date.parse(entry.timestamp ?? "") >= sinceMs)
+    recent
+      .filter((entry) => entry.type === "assistant")
       .flatMap((entry) => entry.message?.content ?? [])
-      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .flatMap((block) => (block.type === "text" ? [block.text] : block.type === "tool_use" && block.name === SHOW_TOOL && returned.has(block.id) && typeof block.input?.message === "string" ? [block.input.message] : []))
       .join("\n"),
   );
 }
@@ -97,7 +102,7 @@ const differs = ({ label, expected, chat }) =>
     : `${label} goes on ${JSON.stringify(expected)} ${chat ? `where the chat has ${JSON.stringify(chat)}` : "where the chat ends"}`;
 
 export const reasonFor = (missing, details = []) =>
-  `tedy gate (publishQuote): refused, nothing was written. The user has not seen the exact text being published under their name since its last change; missing from the chat: ${missing.join(", ")}. Only a text block of the reply counts as shown; thinking, AskUserQuestion and every tool's input do not. Show in the reply where it goes and the whole body verbatim, with the lint's warning: lines, then run the command; its permission prompt is the approval.${details.length ? ` First difference: ${details.map(differs).join("; ")}.` : ""}`;
+  `tedy gate (publishQuote): refused, nothing was written. The user has not seen the exact text being published under their name since its last change; missing from the chat: ${missing.join(", ")}. Only a text block of the reply, or the message of a send_to_user call that returned without an error, counts as shown; thinking, AskUserQuestion and every other tool's input do not. Show where it goes and the whole body verbatim, with the lint's warning: lines, in the reply or through send_to_user where the host shows text before a tool call only as a summary, then run the command in the same turn; its permission prompt is the approval, so never ask the user to type a word to publish.${details.length ? ` First difference: ${details.map(differs).join("; ")}.` : ""}`;
 
 export function transcriptSince(path, sinceMs) {
   let size = 0;

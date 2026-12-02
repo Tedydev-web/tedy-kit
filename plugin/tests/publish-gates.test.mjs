@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { evaluate } from "../gates/git-gate.mjs";
 import { prBodyRefusal } from "../lib/github-write.mjs";
@@ -155,6 +155,23 @@ test("only reply text counts as shown, never an AskUserQuestion string, and the 
   assert.equal(unshown(found, [ask({ preview: draft })], mtime).length, 2);
   const written = block({ type: "tool_use", name: "Write", input: { file_path: file, content: draft } });
   assert.equal(unshown(found, [written, ask({})], mtime).length, 2);
+});
+
+test("a body shown through the host's send_to_user tool counts once the call returned without an error", () => {
+  const file = "/w/review-735-line-comments.md";
+  const found = publishes(`node /k/github-write.mjs post ${file}`, "/", () => draft);
+  const mtime = () => 1_000;
+  const shown = "**1.** `src/a.ts:10`\nc check lại chỗ này giúp e nha\n\n**2.** `src/b.ts:4`\nđoạn này thiếu case rỗng";
+  const send = (id, name = "mcp__t3-code__send_to_user") => ({ type: "assistant", timestamp: at(2_000), message: { content: [{ type: "tool_use", id, name, input: { message: shown } }] } });
+  const result = (id, failed) => ({ type: "user", timestamp: at(2_100), message: { content: [{ type: "tool_result", tool_use_id: id, content: failed ? "the host refused the message" : "Shown to the user.", ...(failed ? { is_error: true } : {}) }] } });
+  assert.deepEqual(unshown(found, [send("s1"), result("s1", false)], mtime), []);
+  assert.equal(unshown(found, [send("s2"), result("s2", true)], mtime).length, 2);
+  assert.equal(unshown(found, [send("s3")], mtime).length, 2);
+  assert.equal(unshown(found, [send("s4", "mcp__other__send_to_user"), result("s4", false)], mtime).length, 2);
+  assert.equal(unshown(found, [{ ...send("s5"), timestamp: at(500) }, result("s5", false)], mtime).length, 2);
+  assert.ok(reasonFor(["comment 1"]).includes("send_to_user"));
+  const points = readFileSync(new URL("../shared/decision-points.md", import.meta.url), "utf8");
+  for (const phrase of ["through `send_to_user` instead", "each body whole in one call of at most 4,000 characters", "Never end the turn to ask the user to type a word to publish"]) assert.ok(points.includes(phrase), phrase);
 });
 
 test("the quote check asks when there is no transcript path to confirm what the user saw", () => {

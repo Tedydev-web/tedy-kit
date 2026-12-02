@@ -40,4 +40,4 @@ Before reading any code, PRD or Figma for the review (SKILL step 3), run `node <
 
 Each refused run ends with `refused by github-write` or `refused by pins: nothing was written`, and the gate log keeps the reason.
 
-Every new post (after a reword, a trim, a `refused` post, a `publishQuote` denial, or the user saying they edited the file themselves) re-reads the file, lints it, reruns the dry run, shows it again and runs the command again in the same turn, the show in a message before the command's (`shared/decision-points.md`). The publish-quote gate counts only reply text blocks; thinking, AskUserQuestion and other tools' input are never shown to the user.
+Every new post (after a reword, a trim, a `refused` post, a `publishQuote` denial, or the user saying they edited the file themselves) re-reads the file, lints it, reruns the dry run, shows it again and runs the command again in the same turn, the show in a message before the command's (`shared/decision-points.md`). The publish-quote gate counts reply text blocks and `send_to_user` messages that returned; thinking, AskUserQuestion and other tools' input are never shown to the user.

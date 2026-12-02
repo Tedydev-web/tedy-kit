@@ -33,7 +33,7 @@ A gate or runner refusal names what to do instead; do that, or tell the user. A 
 
 ## Writes
 
-Every write is one preview and one approval. Quote the preview's environment, tier, argv, preview hash and SHAs verbatim in a reply text block; the infra gate refuses the run until that block exists. Then, in a later message, send the `run --preview <hash>` command; its permission prompt is the one approval. A changed plan, SHA or argv is a new preview, quoted again. The run's environment must be the one the plan was approved for.
+Every write is one preview and one approval. Quote the preview's environment, tier, argv, preview hash and SHAs verbatim in a reply text block, or through `send_to_user` where the host shows text before a tool call only as a summary (`<plugin>/shared/decision-points.md`); the infra gate refuses the run until that show exists. Then, in a later message, send the `run --preview <hash>` command; its permission prompt is the one approval. A changed plan, SHA or argv is a new preview, quoted again. The run's environment must be the one the plan was approved for.
 
 ### Promote
 
