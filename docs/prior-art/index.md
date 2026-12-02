@@ -4,15 +4,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 31 entries
+- agent-skills: 33 entries
 - ai-models: 3 entries
 - backend: 2 entries
 - blockchain: 1 entry
 - cost: 24 entries
 - evals: 24 entries
 - frontend: 1 entry
-- governance: 19 entries
-- guardrails: 30 entries
+- governance: 20 entries
+- guardrails: 31 entries
 - infra: 5 entries
 - platform: 16 entries
 - product-pm: 7 entries
@@ -20,7 +20,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - release: 7 entries
 - research: 1 entry
 - security: 15 entries
-- testing: 15 entries
+- testing: 16 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -49,6 +49,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you decide whether testing gets its own agent persona or stays a capability of the developer agent
   - A separate QA persona was removed and its capability kept inside the developer agent, without a published measurement
+- [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
+  - Put a spawned role's rules in its agent definition, not in hook text or the parent's prose (#264, worker.md line 4)
+  - Keep one table that pairs each rule with what enforces it, and prove a new check fails on a past mistake (correct lines 26 and 30)
+  - Check docs claims against the tree (#704, technical-writing line 70)
+  - Take design rationale from commits and PR discussions (why line 9)
+  - Not taken
+  - Not taken
 - [edonadei/caliper](edonadei-caliper.md): you evaluate whether a skill activates and earns its context: k runs, an ablated control, and assertions on which skill should win a prompt
   - Headline the raw single-run success rate, not pass@k, which shows a 1-in-3 skill as about 70%
   - An eval earns its keep only if the ablated control fails tasks the full run passes and the full run still fails sometimes
@@ -120,6 +127,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Hold commands that destroy local work, not only pushes
   - Parse every skill's frontmatter under strict YAML rules in CI (#1455)
   - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
+  - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
 - [MiniMax-AI/mcode-stack](minimax-ai-mcode-stack.md): Tuning how review findings are allowed to block (evidence ladder, refuting verifier, round cap) or writing a checklist skill about subagent splits, long commands or per-turn context.
@@ -199,6 +207,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A learning-only commit must touch only knowledge paths, else the run fails
 - [SonarSource/SonarJS](sonarsource-sonarjs.md): you require every PR or commit to name its ticket and need a written form for the change that has none
   - A ticket-less change is written as an explicit word in the place the ticket key goes, so a reader and a check can tell a deliberate choice from a forgotten link
+- [sybil-solutions/skill-distill](sybil-solutions-skill-distill.md): you turn a good agent session into a reusable skill or reference page, or prove an eval's checks before grading runs with them
+  - Prove an eval's checks on the reference solution before grading any run with them (SKILL.md line 69)
+  - A run's own final message is not evidence of a pass (SKILL.md line 141)
+  - Not taken
+  - Not taken
+  - Not taken
 - [the-open-engine/zeroshot](the-open-engine-zeroshot.md): deciding whether the build-review-deliver order should be enforced by a graph engine rather than by skill prose
   - Put the order (build, both reviews accepted, delivery, CI) in an engine or gate, not prose, so no agent can skip a step
   - Cap the repair loop and fail with a named reason
@@ -638,6 +652,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generated output records the template version it came from, and an upgrade compares, re-vendors, re-verifies and rolls back on a failed verify (S1, S2)
   - A rule enforced only by review was broken by the maintainer's own PR (S23, S12)
   - Static checks are not evidence a script works; a behavioral suite that drives the real scripts found a bug on its first run (S8)
+- [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
+  - Put a spawned role's rules in its agent definition, not in hook text or the parent's prose (#264, worker.md line 4)
+  - Keep one table that pairs each rule with what enforces it, and prove a new check fails on a past mistake (correct lines 26 and 30)
+  - Check docs claims against the tree (#704, technical-writing line 70)
+  - Take design rationale from commits and PR discussions (why line 9)
+  - Not taken
+  - Not taken
 - [didi/helixharness](didi-helixharness.md): designing a propose-apply-archive flow where review scope is sealed by hash, knowledge writes need an exact user-confirmed path list, and harness changes are benchmarked before a human adopts them
   - Seal the reviewed scope as a content hash and refuse the finishing step if any non-authorized file changed after review
   - Knowledge or rule updates go through an exact path allow-list authorized after the user's yes, and refusing them does not block the main work
@@ -700,6 +721,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Hold commands that destroy local work, not only pushes
   - Parse every skill's frontmatter under strict YAML rules in CI (#1455)
   - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
+  - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
 - [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
@@ -847,6 +869,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface, silent skip and retries
 - [cleartax/jira-lint](cleartax-jira-lint.md): you lint PRs for a Jira key and decide which PRs are exempt
   - Exemption by branch pattern or author is a repository-wide rule, so a single PR cannot record why it has no ticket
+- [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
+  - Put a spawned role's rules in its agent definition, not in hook text or the parent's prose (#264, worker.md line 4)
+  - Keep one table that pairs each rule with what enforces it, and prove a new check fails on a past mistake (correct lines 26 and 30)
+  - Check docs claims against the tree (#704, technical-writing line 70)
+  - Take design rationale from commits and PR discussions (why line 9)
+  - Not taken
+  - Not taken
 - [dshakes/compass](compass.md): you set up hooks, a guardrail policy and a spend gate for Claude Code
   - Each guardrail rule is ablated against a labelled corpus and classed load-bearing, unmeasured, broken or inconclusive; CI fails on any broken rule or on unmeasured rules above a floor of 0, an unparseable ablation is inconclusive rather than a finding, and nothing is deleted automatically (S31, S10)
   - CI runs the MCP pin check and the doctor (also run in CI) runs the vendor manifest drift check (S12, S15, S5)
@@ -1540,6 +1569,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Hold commands that destroy local work, not only pushes
   - Parse every skill's frontmatter under strict YAML rules in CI (#1455)
   - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
+  - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
 - [nizos/tdd-guard](nizos-tdd-guard.md): you want a hook that blocks an agent from skipping tests or over-implementing
@@ -1578,6 +1608,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A capped fix loop (five rounds, the last two with a fresh implementer on a stronger model)
   - A check that ran and was still wrong (#2186
   - Skill text past 20,000 characters is lost after a compaction (v7.0.1, the owner's statement about the host)
+  - Not taken
+- [sybil-solutions/skill-distill](sybil-solutions-skill-distill.md): you turn a good agent session into a reusable skill or reference page, or prove an eval's checks before grading runs with them
+  - Prove an eval's checks on the reference solution before grading any run with them (SKILL.md line 69)
+  - A run's own final message is not evidence of a pass (SKILL.md line 141)
+  - Not taken
+  - Not taken
   - Not taken
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
   - Prose-only gate
