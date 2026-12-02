@@ -15,7 +15,7 @@ const realHome = tempDir("tedy-eval-realhome-");
 const SUM_TEST = 'const { test } = require("node:test");\nconst assert = require("node:assert");\ntest("sum", () => assert.equal(require("../sum.js")(2, 3), 5));\n';
 const OK_TEST = 'const { test } = require("node:test");\nconst assert = require("node:assert");\ntest("ok", () => assert.equal(1, 1));\n';
 
-function clientRepo() {
+function clientRepo(fixed = "a + b") {
   const repo = tempDir("tedy-eval-client-");
   const commit = (message) => {
     git(repo, ["add", "-A"]);
@@ -32,8 +32,9 @@ function clientRepo() {
   writeFileSync(join(repo, ".claude/settings.json"), "{}\n");
   writeFileSync(join(repo, ".gitignore"), "node_modules\n");
   const base = commit("base");
-  writeFileSync(join(repo, "sum.js"), "module.exports = (a, b) => a + b;\n");
+  writeFileSync(join(repo, "sum.js"), `module.exports = (a, b) => ${fixed};\n`);
   writeFileSync(join(repo, "test/sum.test.js"), SUM_TEST);
+  writeFileSync(join(repo, "CLAUDE.md"), "client rules, updated\n");
   return { repo, base, fix: commit("fix: sum adds") };
 }
 
@@ -85,12 +86,19 @@ test("freezeTask builds a base without agent instructions, keeps the fix's tests
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "task.json"), "utf8")), task);
   assert.deepEqual(task.stripped.sort(), [".claude", "CLAUDE.md"]);
   assert.equal(readFileSync(join(dir, "hidden/test/sum.test.js"), "utf8"), SUM_TEST);
-  assert.deepEqual(task.base_checks, { suite_passes: 3, hidden_fails: true });
+  assert.deepEqual(task.base_checks, { suite_passes: 3, hidden_fails: true, fix_passes: true });
   assert.match(task.deps_hash, /^[0-9a-f]{64}$/);
   assert.equal(task.accepted_by_user, null);
   const listing = execFileSync("tar", ["-tf", join(dir, "workspace.tar")], { encoding: "utf8" });
   assert.ok(listing.includes("./sum.js") && listing.includes("./node_modules/dep/index.js"));
   assert.ok(!listing.includes("CLAUDE.md") && !listing.includes("./.claude/") && !listing.includes("sum.test.js"));
+});
+
+test("freezeTask refuses a task whose hidden tests fail on the reference fix they come from", { skip: noBwrap }, () => {
+  const stateDir = tempDir("tedy-eval-state-");
+  const spec = specFor(clientRepo("a * b"), "t5");
+  assert.throws(() => freezeTask(spec, { stateDir, realHome, evalRoot: tempDir("tedy-eval-freeze-") }), /t5 fails on its reference fix: suite passes, hidden tests fail/);
+  assert.ok(!existsSync(join(stateDir, "dev-eval/tasks/t5/task.json")));
 });
 
 test("prepareRun starts each arm in a clean linked worktree with deps, a fixture profile and, for the kit, a plugin copy", { skip: noBwrap }, () => {

@@ -48,7 +48,13 @@ export function freezeTask(spec, { stateDir, realHome, evalRoot = "/var/tmp/tedy
     for (const path of spec.hidden_tests) execFileSync("cp", [join(dir, "hidden", path), join(src, path)]);
     const hiddenFails = sandboxed(spec.hidden_cmd, src, box).status !== 0;
     if (suitePasses < 3 || !hiddenFails) throw new Error(`task ${spec.id} fails its base checks: suite passed ${suitePasses} of 3, hidden tests ${hiddenFails ? "fail" : "pass"} on the base`);
-    const task = { ...spec, frozen_commit: frozenCommit, deps_hash: depsHashValue, stripped, base_checks: { suite_passes: suitePasses, hidden_fails: hiddenFails }, frozen_at: new Date().toISOString(), accepted_by_user: null };
+    const patch = join(src, ".git", "fix.patch");
+    git(spec.repo, ["diff", "--binary", "--no-ext-diff", `--output=${patch}`, spec.base, spec.fix, "--", ".", ...[...stripped, ...spec.hidden_tests].map((path) => `:(exclude,literal)${path}`)]);
+    git(src, ["apply", "--allow-empty", patch]);
+    const fixSuite = sandboxed(spec.test_cmd, src, box).status === 0;
+    const fixHidden = sandboxed(spec.hidden_cmd, src, box).status === 0;
+    if (!fixSuite || !fixHidden) throw new Error(`task ${spec.id} fails on its reference fix: suite ${fixSuite ? "passes" : "fails"}, hidden tests ${fixHidden ? "pass" : "fail"}`);
+    const task = { ...spec, frozen_commit: frozenCommit, deps_hash: depsHashValue, stripped, base_checks: { suite_passes: suitePasses, hidden_fails: hiddenFails, fix_passes: true }, frozen_at: new Date().toISOString(), accepted_by_user: null };
     writeFileSync(join(dir, "task.json"), `${JSON.stringify(task, null, 2)}\n`);
     return task;
   } finally {
