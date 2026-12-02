@@ -24,7 +24,7 @@ One 12,823-character SKILL.md plus `distill.py`, published 2026-11-21 in two com
   - note: no `examples/` folder on any branch, tag or release at the pin
 
 ## Lessons
-- Prove an eval's checks on the reference solution before grading any run with them (SKILL.md line 69): touches `plugin/skills/dev/evals/harness/task-freeze.mjs:49`, which proves the hidden tests fail on the task base but never runs them against the reference fix commit they are copied from; gap; cost low.
+- Prove an eval's checks on the reference solution before grading any run with them (SKILL.md line 69): `plugin/skills/dev/evals/harness/task-freeze.mjs:56` refuses a task unless its suite and hidden tests pass once the reference fix is applied to the frozen base; taken: before, only a one-off script outside the harness had checked this, for the tasks frozen so far; cost low.
 - A run's own final message is not evidence of a pass (SKILL.md line 141): overlap with `plugin/skills/dev/evals/harness/task-grade.mjs:64`, which copies the hidden tests into the run's worktree and grades by running them, not by reading the agent's reply; no change.
 - Not taken: the tool. It has no redaction, runs the student with every permission skipped, and builds a report meant for publishing; the kit's transcripts hold client data.
 - Not taken: shortening a long prompt with it, since the student receives the prompt verbatim plus the skill.
