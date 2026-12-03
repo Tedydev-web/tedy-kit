@@ -55,5 +55,5 @@ ECC (formerly `affaan-m/everything-claude-code`, which GitHub now redirects here
 - Keep `hooks.json` to keys the loader accepts and test that, because a shape the loader rejects unloads every hook at once (#1454): touches `plugin/tests/hooks.test.mjs:12`, which requires `onFailure` on every gate; the kit relies on ADR 0001 line 14 that Claude Code accepts `onFailure`, which this study did not re-check; gap; cost low (a test against the documented key list).
 - Keep the SessionStart path free of process spawns, or budget them: overlap with `plugin/lib/pending.mjs:105-112` (git calls skipped once the session-start time budget runs out); no change.
 - Never activate instructions a repository ships just because it was opened: overlap with `plugin/agents/reviewer.md:9` (PR text is data) and the kit's rules living in the user profile rather than the repo; no change.
-- Stop hooks honour `stop_hook_active`: overlap with `plugin/lib/session-hooks.mjs:56`; no change.
+- Stop hooks honour `stop_hook_active`: overlap with `plugin/lib/session-hooks.mjs:65`; no change.
 - Not taken: "MUST BE USED" descriptions on dozens of agents and a pasted prompt-defense block in each of 71 agents spend context on every turn; the kit keeps one reviewer agent (`plugin/agents/reviewer.md:3`) with a one-line data rule.

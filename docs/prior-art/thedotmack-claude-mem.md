@@ -153,19 +153,19 @@ Skills and markdown (Q7)
 
 ## Lessons
 - Redact the secret shapes the kit misses before they reach the gate log: touches plugin/lib/api-request.mjs:13-16; gap; low cost. Taken in 5f193b1.
-- Bound the whole SessionStart field, notices and separators included: touches plugin/lib/session-hooks.mjs:173; gap, small; low cost.
+- Bound the whole SessionStart field, notices and separators included: touches plugin/lib/session-hooks.mjs:182; gap, small; low cost.
 - Enforce test isolation at the runner, not by convention: touches package.json:9 and plugin/tests/test-isolation.mjs:6-15; gap, enforcement only; low cost.
-- Carry "what was tried and why it failed" across compaction or a fresh session: touches plugin/lib/session-hooks.mjs:118 and the role skills; gap; medium cost (needs an eval).
+- Carry "what was tried and why it failed" across compaction or a fresh session: touches plugin/lib/session-hooks.mjs:127 and the role skills; gap; medium cost (needs an eval).
 - Measure the resume cache-prefix claim before touching the deliberate `resume` trigger: touches plugin/hooks/hooks.json:75; open question; medium cost (measurement).
 - Re-inject on `/clear`: touches plugin/hooks/hooks.json:75 and 75; gap, theoretical; low cost, user decision.
-- Fail-open session hooks that never exit 2: plugin/lib/session-hooks.mjs:52-58, 116-122 and 169-177; overlap; none.
+- Fail-open session hooks that never exit 2: plugin/lib/session-hooks.mjs:61-58, 116-122 and 169-177; overlap; none.
 - Per-prompt injection stays off: plugin/hooks/hooks.json has no UserPromptSubmit entry; overlap with ADR 0014; none.
 - Not taken: The worker plus observer-LLM capture architecture: the private note's cost and ops record (#3497, #2336, #3012) stands, and this read adds #3857 (a version-mismatch kill loop), #701 (orphaned processes) and #380 (a worker that would not start). The kit has no background service, by design.
 - Not taken: A PreToolUse gate that denies whole-file Reads when memory exists (`CLAUDE_MEM_FILE_READ_GATE_ENABLED` defaults to true): a third-party plugin overriding the host's tool permission. Record it as a confound: a kit reviewer's Read can be denied wherever claude-mem is installed.
 - Not taken: Async hooks: every kit hook either gates (it must be sync to block) or returns model context, so none can go async. The context-returning hooks are push-report (plugin/lib/push-report.mjs:90), the Stop nudge and both SessionStart hooks.
 - Not taken: An env kill switch for the tool hooks (#3106): kit gates fail closed by design (`onFailure: "block"`), and a switch would bypass them. The kit already has a scoped `infra-off` kill file for its runner (plugin/lib/state-dir.mjs:10).
 - Not taken: A no-op envelope for strict host validators (hook-command.ts:44-58): the kit targets Claude Code only.
-- Not taken: Bundle-version guards (#3857): the kit ships plain `.mjs` with no build step. Its reload hint on the hooks.json mtime (plugin/lib/session-hooks.mjs:109-112) already covers stale hooks.
+- Not taken: Bundle-version guards (#3857): the kit ships plain `.mjs` with no build step. Its reload hint on the hooks.json mtime (plugin/lib/session-hooks.mjs:118-112) already covers stale hooks.
 - Not taken: Windows spawn hardening (cygpath, windowsHide, 1.5x timeouts): I am assuming the kit does not target Windows today. If it ever does, #2869 and #681 are the checklist.
 - Not taken: Stripping its own injected tags before storage: the kit stores no transcript content except a redacted 120-char tail in the Stop nudge log, so there is no loop to break.
 - Not taken: The `HANDOFF.md` file convention itself: the kit's drafts live in `plans/drafts/` (rule 20). Only the section wording is worth taking (lesson 4).
