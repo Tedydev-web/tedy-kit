@@ -23,6 +23,16 @@ Status: accepted 2026-12-02 (user decisions: "Gate tính send_to_user", then the
 - The gate trusts T3's tool name and its result, not what the screen drew. A host that names a show tool differently is not covered until it is added.
 - The hooks docs say the transcript may lag the conversation. A show made in the same turn can, rarely, be missing when the gate reads; the refusal then names it, and running the command again is the fix.
 
+## Amended 2026-12-03, after the first T3 publish
+
+The first tracker publish in T3 after the release did not hold. Two turns ended after the preview with a request to type "ok", once after `publish-batch.mjs --summary` and once after the tracker preview alone; the publish ran only after the user typed it in a third turn. Neither turn called `send_to_user` or AskUserQuestion, and the new start date and a source mismatch were asked in prose. The rule in `decision-points.md` never reached the model: it read that page in pieces after the output was cut, and no line of the transcript holds the rule. The Stop nudge that turns a prose question into AskUserQuestion skipped every session that was not the CLI, so it passed 583 of 606 stops in the gate log, all from T3. Replayed through the new decision on transcripts since 2026-11-15, 42 of 5,956 T3 turns previewed a kit write and ended without running it, and 20 of them were followed by a typed go.
+
+1. **A turn that previews a kit write and ends without running it is nudged.** The Stop hook compares the last preview (`openproject.mjs preview`, `github-write.mjs … --dry-run`, `publish-batch.mjs … --summary`) with the last publish attempt (`publish-batch.mjs … --shows|--moves`, `openproject.mjs apply`, a `github-write.mjs` write) in the turn, in Bash and in context-mode shell code. A later preview gets additional context: ask an open decision with AskUserQuestion, show each item (through `send_to_user` in T3), run `--summary`, then its `--shows`; end as it is only for a draft-only request, a hold, or a question this turn left unanswered. An attempted publish counts, so a "No" at the prompt is not nudged, and an AskUserQuestion after the preview does not excuse the unrun publish.
+2. **The prose-question nudge runs in T3 Code too** (user decision 2026-12-03, "Bật cho T3"). Other non-CLI entrypoints stay skipped, since nobody answers a headless run. Replayed, it would have fired on 449 of the 5,956 T3 turns, against 309 of 6,004 CLI turns where it already runs.
+3. **The pages name it where the model reads them.** The pm publish step asks open decisions first and shows through `send_to_user`; review-pr's names `send_to_user`; the pm row and the tracker style row that read as "the user says to create" now say the command's prompt is the approval.
+
+Consequences: the nudge is additional context, not a block, and `stop_hook_active` keeps it to once per stop. A T3 delegate child is likely to carry the same entrypoint, which the hook input cannot tell apart (not checked), so a child that ends on a prose question may be nudged too; delegates do not publish, so the publish check does not reach them.
+
 ## Prior art
 
 - Claude Code documentation, Hooks reference (public docs, studied 2026-12-02, via web)
