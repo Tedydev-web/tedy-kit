@@ -17,7 +17,7 @@ These options came up while building the kit. Each was tried or measured, and th
 | Blind LLM-judge acceptance | Circular (the judge reads the same style docs), underpowered at 6 pairs, self-preference bias; the edit rate on real approvals replaces it. Fact graders with a no-plugin arm are a different thing, allowed by 0009 |
 | Recall ≥ 90% routing target | The skill listing is over budget and is not re-injected after compaction; manual invocation plus routing lines is the path |
 | `CLAUDE_CODE_THRIFTY_SONIC=0` | Undocumented internal flag; the report after each push covers Bash-side writes |
-| `skillOverrides` for `mattpocock-skills:code-review` | Plugin skills ignore `skillOverrides`; the plugin stays enabled by the user's choice |
+| `skillOverrides` for `mattpocock-skills:code-review` | Plugin skills ignore `skillOverrides`; the plugin stays enabled by the user's choice (amended 2026-12-03: the user uninstalled the plugin, so no override is needed and none is set) |
 | Footer disclosing AI-drafted review comments | User's decision on 2026-10-07: no disclosure |
 
 ## What it avoids
