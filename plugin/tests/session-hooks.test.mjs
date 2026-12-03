@@ -59,6 +59,53 @@ test("skips non-interactive sessions", () => {
   assert.equal(decideNudge(entries, false).nudge, false);
 });
 
+const t3 = (entry) => ({ ...entry, entrypoint: "t3-code" });
+const bash = (command) => use("Bash", { command });
+const PREVIEW_CMD = "node /p/plugin/scripts/openproject.mjs preview plans/drafts/x-tasks.json --pinned-at plans/reports/pm-x.md 2>&1";
+const SUMMARY_CMD = "node /p/plugin/scripts/publish-batch.mjs plans/drafts/x-batch.json --summary 2>&1 | tail -5";
+const SHOWS_CMD = 'node /p/plugin/scripts/publish-batch.mjs plans/drafts/x-batch.json --shows "Đăng 1 mục dưới tên anh: 1) OP apply 1 task"';
+
+test("T3 Code sessions get the prose-question nudge too", () => {
+  const entries = [prompt("x"), say("Anh muốn em làm tiếp không?")].map(t3);
+  assert.deepEqual([decideNudge(entries, false).nudge, decideNudge(entries, false).why], [true, "prose-question"]);
+});
+
+test("a turn that previewed a tracker write and ended waiting for a typed ok is told to ask, show and run the publish", () => {
+  const entries = [prompt("chỉ cần 1 task thôi"), bash(PREVIEW_CMD), result("create task-x | lint clean"), bash("node /p/plugin/scripts/task-lint.mjs plans/drafts/x-tasks.json"), result("clean"), say("Em đã gộp thành 1 task, chưa tạo, chờ anh \"ok\" để đăng.")].map(t3);
+  const decision = decideNudge(entries, false);
+  assert.deepEqual([decision.nudge, decision.why], [true, "unpublished-preview"]);
+  assert.match(decision.text, /AskUserQuestion/);
+  assert.match(decision.text, /send_to_user/);
+  assert.match(decision.text, /--shows/);
+});
+
+test("a turn that ran the batch summary and stopped is nudged, even with a decision asked in prose mid-reply", () => {
+  const entries = [prompt("lên task"), bash(PREVIEW_CMD), result("ok"), bash(SUMMARY_CMD), result("Đăng 3 mục dưới tên anh"), say("Đợi anh duyệt. Ngày bắt đầu em đề xuất 03/12, anh muốn ngày khác thì bảo.\n\n1. Story\n2. Task")].map(t3);
+  assert.equal(decideNudge(entries, false).why, "unpublished-preview");
+});
+
+test("an AskUserQuestion answered after the preview does not excuse an unrun publish", () => {
+  const entries = [prompt("lên task"), bash(SUMMARY_CMD), result("ok"), use("AskUserQuestion", { questions: [] }), result("03/12"), say("Đã cập nhật ngày bắt đầu.")].map(t3);
+  assert.equal(decideNudge(entries, false).why, "unpublished-preview");
+});
+
+test("a publish that ran, even one the user refused at its prompt, ends the turn without a publish nudge", () => {
+  const entries = [prompt("lên task"), bash(PREVIEW_CMD), result("ok"), bash(SUMMARY_CMD), result("ok"), bash(SHOWS_CMD), result("The user doesn't want to proceed with this tool use."), say("Anh đã chặn lệnh đăng; em giữ bản nháp.")].map(t3);
+  assert.equal(decideNudge(entries, false).nudge, false);
+});
+
+test("a review dry run counts as a preview, the real post as the publish, and shell code run through context-mode is read too", () => {
+  const dry = bash("node /p/plugin/scripts/github-write.mjs post plans/drafts/review-1.md --dry-run --repo o/r");
+  assert.equal(decideNudge([prompt("x"), dry, result("ok"), say("Đã kiểm bản nháp.")], false).why, "unpublished-preview");
+  const post = bash("node /p/plugin/scripts/github-write.mjs post plans/drafts/review-1.md --repo o/r");
+  assert.equal(decideNudge([prompt("x"), dry, result("ok"), post, result("posted"), say("Đã đăng.")], false).nudge, false);
+  const commentPreview = bash("node /p/plugin/scripts/openproject.mjs comment 123 --body-file plans/drafts/c.md");
+  assert.equal(decideNudge([prompt("x"), commentPreview, result("ok"), say("Xong.")], false).why, "unpublished-preview");
+  assert.equal(decideNudge([prompt("x"), commentPreview, result("ok"), bash("node /p/plugin/scripts/openproject.mjs comment 123 --body-file plans/drafts/c.md --apply"), result("ok"), say("Đã đăng.")], false).nudge, false);
+  const viaCtx = use("mcp__plugin_context-mode_context-mode__ctx_execute", { language: "shell", code: PREVIEW_CMD });
+  assert.equal(decideNudge([prompt("x"), viaCtx, result("ok"), say("Xong preview.")], false).why, "unpublished-preview");
+});
+
 test("only the current turn counts", () => {
   const entries = [prompt("a"), use("AskUserQuestion"), say("ok"), prompt("b"), say("Anh muốn em làm tiếp không?")];
   assert.equal(decideNudge(entries, false).nudge, true);

@@ -6,12 +6,18 @@ import { currentTurn, logGate, readHookInput, readTranscriptTail, toolUses } fro
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
+import { trackerWriters } from "./tracker.mjs";
 
 export const PROSE_QUESTION = /(\?\s*$)|(anh (muốn|chọn|có muốn|thấy sao|quyết)|em (làm|tiếp tục|tiến hành)[^.]{0,40}(không|ko)\b|được không|nhé\?)/i;
 
 const HOOKS_FILE = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
 
 const NUDGE = "The last reply ended with a prose question. If it asks the user for a decision, call AskUserQuestion now with options drawn from what you found, the recommended option first. If it was not a decision, end the turn as it is.";
+const PUBLISH_NUDGE = "This turn previewed a kit write and is ending without running it. The user approves a publish at the command's permission prompt, never by typing a word in chat. If a decision is still open, such as a new story's start date or a source mismatch, ask it now with AskUserQuestion, the recommended option first. Then show each item's full text (through send_to_user in T3 Code), run publish-batch.mjs <batch.json> --summary, and in a later message run the --shows command it printed. End the turn as it is only if the user asked for a draft only or to hold the publish, or a question this turn went unanswered.";
+const NUDGE_HOSTS = new Set(["cli", "t3-code"]);
+const TRACKER_CLIS = trackerWriters().map((adapter) => adapter.cli.replace(/\./g, "\\.")).join("|");
+const PREVIEW = new RegExp(`\\b(${TRACKER_CLIS})\\s+(preview|comment|comment-edit)\\b(?![^\\n]*--apply)|\\bgithub-write\\.mjs\\b[^\\n]*--dry-run\\b|\\bpublish-batch\\.mjs\\b[^\\n]*--summary\\b`);
+const PUBLISH = new RegExp(`\\bpublish-batch\\.mjs\\b[^\\n]*--(shows|moves)\\b|\\b(${TRACKER_CLIS})\\s+(apply\\b|[^\\n]*--apply\\b)|\\bgithub-write\\.mjs\\s+(post|reply|edit|pr-body)\\b(?![^\\n]*--dry-run)`);
 
 function visibleTail(text) {
   const withoutCode = text.replace(/```[\s\S]*?```/g, "");
@@ -33,11 +39,14 @@ export function decideNudge(entries, stopHookActive, lastMessage) {
   if (stopHookActive) return { nudge: false, why: "stop-hook-active" };
   const turn = currentTurn(entries);
   const entrypoint = [...turn].reverse().find((entry) => entry.entrypoint)?.entrypoint;
-  if (entrypoint && entrypoint !== "cli") return { nudge: false, why: `entrypoint-${entrypoint}` };
-  if (toolUses(turn).some((use) => use.name === "AskUserQuestion")) return { nudge: false, why: "asked" };
+  if (entrypoint && !NUDGE_HOSTS.has(entrypoint)) return { nudge: false, why: `entrypoint-${entrypoint}` };
+  const uses = toolUses(turn);
+  const commands = uses.map((use) => String(use.input?.command ?? use.input?.code ?? ""));
+  if (commands.findLastIndex((command) => PREVIEW.test(command)) > commands.findLastIndex((command) => PUBLISH.test(command))) return { nudge: true, why: "unpublished-preview", text: PUBLISH_NUDGE };
+  if (uses.some((use) => use.name === "AskUserQuestion")) return { nudge: false, why: "asked" };
   const tail = visibleTail(lastMessage ?? lastAssistantText(turn));
   if (!tail) return { nudge: false, why: "no-text" };
-  return PROSE_QUESTION.test(tail) ? { nudge: true, why: "prose-question", tail: tail.slice(-120) } : { nudge: false, why: "no-question" };
+  return PROSE_QUESTION.test(tail) ? { nudge: true, why: "prose-question", tail: tail.slice(-120), text: NUDGE } : { nudge: false, why: "no-question" };
 }
 
 export function activeRole(entries) {
@@ -52,7 +61,7 @@ function runDecisionNudge() {
   try {
     const decision = decideNudge(readTranscriptTail(input.transcript_path), input.stop_hook_active === true, input.last_assistant_message);
     logGate({ hook: "decision-nudge", decision: decision.nudge ? "nudge" : "pass", why: decision.why, tail: decision.tail, session: input.session_id });
-    if (decision.nudge) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: NUDGE } }));
+    if (decision.nudge) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: decision.text } }));
   } catch (error) {
     logGate({ hook: "decision-nudge", decision: "pass-on-error", error: error.message });
   }
