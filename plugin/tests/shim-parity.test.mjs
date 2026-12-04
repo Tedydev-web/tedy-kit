@@ -1,16 +1,17 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
-const GATES = ["context-firewall-gate", "git-gate", "no-comments-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate", "host-write-gate"];
-const HOOKS = ["antigravity-hook", "gate-dispatch", "push-report", "review-run-approval", "session-hooks"];
-const CLIS = ["antigravity-build", "approval-load", "compat-check", "doc-comment-file", "draft-lint", "dual-host-smoke", "evidence", "figma-comments", "figma-read", "gdoc-comments", "github-write", "infra-run", "kit-digest", "labels", "lens-yield", "merged-sweep", "op-status", "openproject", "outbox", "github-issues", "pending", "prd-section", "prior-art-index", "prior-art-sweep", "pr-env-names", "pr-execution-surface", "prior-art-verify", "profile", "project-map", "project-state", "public-scan", "publish-batch", "release", "research-repeat-count", "review-calibration", "review-worktree", "task-lint", "undo", "weakened-tests", "verify-secret"];
+const MANIFEST = JSON.parse(readFileSync(new URL("../../kit.manifest.json", import.meta.url), "utf8"));
+const GATES = MANIFEST.gates.filter((g) => g.shimmed).map((g) => g.id);
+const HOOKS = MANIFEST.hooks.map((h) => h.id);
+const CLIS = MANIFEST.clis.map((c) => c.id);
 
 const NO_FAILURE_PATH = ["labels"];
 
@@ -39,9 +40,13 @@ const run = (dir, name, args, input = "") => {
   const frames = (text) => text.replaceAll(state, "<state>").replace(/^ {4}at .*\n/gm, "");
   return { status, stdout: frames(stdout), stderr: frames(stderr) };
 };
-const home_ = (name) => (GATES.includes(name) || name === "publish-quote-gate" ? "gates" : "lib");
-const MODULE_AT = { openproject: ["trackers/openproject", "cli"], "github-issues": ["trackers/github", "cli"] };
-const module_ = (name) => MODULE_AT[name] ?? [home_(name), name];
+const MODULE_BY_ID = Object.fromEntries(
+  [...MANIFEST.gates.filter((g) => g.shimmed), ...MANIFEST.hooks, ...MANIFEST.clis].map((item) => {
+    const rel = item.module.replace(/^plugin\//, "");
+    return [item.id, [dirname(rel), basename(rel, ".mjs")]];
+  }),
+);
+const module_ = (name) => MODULE_BY_ID[name];
 
 test("every shim in scripts/ names a module that exists, and every guarded module has a shim", () => {
   const shims = readdirSync(join(PLUGIN, "scripts")).map((file) => file.replace(/\.mjs$/, "")).sort();

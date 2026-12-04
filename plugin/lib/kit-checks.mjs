@@ -5,7 +5,7 @@ import { findComments } from "./comment-scan.mjs";
 
 const RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 const LINK = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
-const PATH_SPAN = /`((?:(?:plugin|docs|scripts)\/[\w./-]+?|README\.md|CLAUDE\.md|GLOSSARY\.md|SECURITY\.md))(?::(\d+)(?:-(\d+))?)?`/g;
+const PATH_SPAN = /`((?:(?:plugin|docs|scripts)\/[\w./-]+?|README\.md|AGENTS\.md|CLAUDE\.md|GLOSSARY\.md|SECURITY\.md|kit\.manifest\.json))(?::(\d+)(?:-(\d+))?)?`/g;
 const FENCE = /^\s*(?:```|~~~)/;
 const MANIFEST = "plugin/.claude-plugin/plugin.json";
 const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/;
@@ -72,7 +72,8 @@ export function docReferenceErrors({ files, read, exists, ignored = () => false 
 
 export function kitDocFiles(repo) {
   const card = (file) => CARD.test(readFileSync(join(repo, file), "utf8"));
-  const files = git(repo, "ls-files", "README.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", "docs", "plugin").split("\n")
+  const rootFiles = ["README.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md"].filter((f) => existsSync(join(repo, f)));
+  const files = git(repo, "ls-files", ...rootFiles, "docs", "plugin").split("\n")
     .filter((file) => file.endsWith(".md") && !file.startsWith("docs/adr/") && !file.startsWith("docs/prior-art/sweeps/") && !card(file));
   const isFile = (path) => existsSync(join(repo, path)) && statSync(join(repo, path)).isFile();
   const ignored = (path) => {
@@ -96,8 +97,8 @@ export function kitRetiredNames(repo) {
   const present = new Set(now.map((file) => basename(file)));
   const deleted = git(repo, "log", "--diff-filter=D", "--name-only", "--format=", "--", "plugin").split("\n").filter(Boolean).map((file) => basename(file));
   const retired = [...new Set(deleted)].filter((name) => !present.has(name) && /\.(?:mjs|md|json|sh|py)$/.test(name) && !/^(?:SKILL|README)\.md$/.test(name)).sort();
-  const rootDocs = new Set(["README.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", ".claude-plugin/marketplace.json"]);
-  const scanned = now.filter((file) => (file.startsWith("plugin/") || rootDocs.has(file)) && /\.(?:mjs|md|json|sh|py)$/.test(file))
+  const rootDocs = new Set(["README.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", "kit.manifest.json", ".claude-plugin/marketplace.json"]);
+  const scanned = now.filter((file) => (file.startsWith("plugin/") || file.startsWith("docs/specs/") || file.startsWith("scripts/") || rootDocs.has(file)) && /\.(?:mjs|md|json|sh|py)$/.test(file))
     .map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") }));
   return { retired, scanned };
 }

@@ -10,7 +10,10 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const PLUGIN_SRC = fileURLToPath(new URL("../", import.meta.url));
 const BUILD_CLI = join(PLUGIN_SRC, "scripts", "antigravity-build.mjs");
-const EXPECTED_SKILLS = ["tedy-dev", "tedy-devops", "tedy-pending", "tedy-pm", "tedy-reconcile", "tedy-review-pr", "tedy-setup", "tedy-tester"];
+const MANIFEST = JSON.parse(readFileSync(new URL("../../kit.manifest.json", import.meta.url), "utf8"));
+const SKILL_IDS = MANIFEST.skills.map((s) => s.id).sort();
+const EXPECTED_SKILLS = SKILL_IDS.map((id) => `tedy-${id}`);
+const SKILL_ALT = SKILL_IDS.join("|");
 
 function walkMarkdown(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -75,10 +78,9 @@ test("antigravity-build compiles a complete, self-contained Antigravity plugin b
   assert.match(reviewer, /\nmainAgent: false\n/);
   assert.match(reviewer, /\nmodel: inherit\n/);
   assert.match(reviewer, /\n  - read_file\n/);
-  assert.match(reviewer, /\n  - grep_search\n/);
-  assert.match(reviewer, /\n  - find_by_name\n/);
-  assert.match(reviewer, /\n  - list_dir\n/);
-  assert.match(reviewer, /\n  - call_mcp_tool\n/);
+  assert.match(reviewer, /\n  - run_command\n/);
+  assert.match(reviewer, /\n  - manage_task\n/);
+  assert.doesNotMatch(reviewer, /call_mcp_tool|grep_search|find_by_name|list_dir/);
   assert.match(reviewer, /send_message/);
 
   const runner = readFileSync(join(target, "agents", "tedy-test-runner.md"), "utf8");
@@ -92,9 +94,9 @@ test("antigravity-build compiles a complete, self-contained Antigravity plugin b
     const text = readFileSync(mdFile, "utf8");
     assert.ok(!text.includes("${CLAUDE_PLUGIN_ROOT}"), `unreplaced CLAUDE_PLUGIN_ROOT in ${mdFile}`);
     assert.ok(!/\/tedy:[a-z*-]/.test(text), `unreplaced /tedy: slash command in ${mdFile}`);
-    assert.ok(!/\btedy:(?:dev|review-pr|pm|devops|reconcile|tester|setup|pending|reviewer|test-runner)\b/.test(text), `unreplaced tedy: role ref in ${mdFile}`);
+    assert.ok(!new RegExp(`\\btedy:(?:${SKILL_ALT}|reviewer|test-runner)\\b`).test(text), `unreplaced tedy: role ref in ${mdFile}`);
     assert.ok(!/\bAskUserQuestion\b/.test(text), `unreplaced AskUserQuestion in ${mdFile}`);
-    assert.ok(!/skills\/(?:dev|review-pr|pm|devops|reconcile|tester|setup|pending)\//.test(text), `unprefixed skill path in ${mdFile}`);
+    assert.ok(!new RegExp(`skills/(?:${SKILL_ALT})/`).test(text), `unprefixed skill path in ${mdFile}`);
     assert.ok(!text.includes("in the foreground"), `unrewritten foreground spawn phrase in ${mdFile}`);
   }
 

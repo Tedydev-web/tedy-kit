@@ -9,6 +9,9 @@ import { languageReminder } from "../lib/session-hooks.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
 const PLUGIN_ROOT = new URL("../", import.meta.url).pathname.replace(/\/$/, "");
+const MANIFEST = JSON.parse(readFileSync(new URL("../../kit.manifest.json", import.meta.url), "utf8"));
+const SKILL_ALT = MANIFEST.skills.map((s) => s.id).join("|");
+const AGENT_ALT = MANIFEST.agents.map((a) => a.id).join("|");
 
 function walkMarkdownFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -27,20 +30,20 @@ const AGY_FORBIDDEN_PATTERNS = [
   { name: "Claude Skill tool invocation prose", re: /through the Skill tool/ },
   { name: "Claude Agent subagent_type parameter", re: /\bsubagent_type\b/ },
   { name: "Claude colon-prefixed skill slash syntax", re: /\/tedy:[a-z*]/ },
-  { name: "Claude colon-prefixed role or agent identifier", re: /\btedy:(?:dev|devops|pending|pm|reconcile|review-pr|setup|tester|reviewer|test-runner)\b/ },
+  { name: "Claude colon-prefixed role or agent identifier", re: new RegExp(`\\btedy:(?:${SKILL_ALT}|${AGENT_ALT})\\b`) },
   { name: "unexpanded ${CLAUDE_PLUGIN_ROOT}", re: /\$\{CLAUDE_PLUGIN_ROOT\}/ },
   { name: "Claude Bash background option prose", re: /Bash tool's background option/ },
   { name: "Claude-only tool names", re: /\b(?:TodoWrite|NotebookEdit|MultiEdit|WebFetch|WebSearch)\b/ },
   { name: "Claude /reload-plugins command", re: /\/reload-plugins\b/ },
   { name: "Claude foreground Agent spawn prose", re: /spawn [^\n]* in the foreground|spawned in the foreground/ },
-  { name: "unmapped skills/<role>/ path without tedy- prefix", re: /skills\/(?:dev|devops|pending|pm|reconcile|review-pr|setup|tester)\// },
+  { name: "unmapped skills/<role>/ path without tedy- prefix", re: new RegExp(`skills/(?:${SKILL_ALT})/`) },
 ];
 
 const CLAUDE_FORBIDDEN_IN_SKILLS_AND_AGENTS = [
   { name: "Antigravity invoke_subagent tool in Claude skills/agents", re: /\binvoke_subagent\b/ },
   { name: "Antigravity ask_question tool in Claude skills/agents", re: /\bask_question\b/ },
   { name: "Antigravity run_command flags in Claude skills/agents", re: /\b(?:WaitMsBeforeAsync|IsDaemon)\b/ },
-  { name: "Antigravity hyphen-prefixed skill slash syntax in Claude skills/agents", re: /\/tedy-(?:dev|devops|pending|pm|reconcile|review-pr|setup|tester)\b/ },
+  { name: "Antigravity hyphen-prefixed skill slash syntax in Claude skills/agents", re: new RegExp(`/tedy-(?:${SKILL_ALT})\\b`) },
 ];
 
 test("compiled Antigravity bundle and compiled rules contain zero leaked Claude-exclusive syntax", () => {

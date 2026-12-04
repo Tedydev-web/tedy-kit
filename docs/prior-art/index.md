@@ -4,23 +4,23 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 36 entries
+- agent-skills: 40 entries
 - ai-models: 3 entries
-- backend: 2 entries
-- blockchain: 1 entry
-- cost: 25 entries
-- evals: 24 entries
+- backend: 3 entries
+- blockchain: 2 entries
+- cost: 27 entries
+- evals: 26 entries
 - frontend: 1 entry
-- governance: 21 entries
+- governance: 24 entries
 - guardrails: 38 entries
 - infra: 6 entries
 - platform: 23 entries
 - product-pm: 7 entries
-- qa: 18 entries
-- release: 9 entries
-- research: 1 entry
-- security: 19 entries
-- testing: 16 entries
+- qa: 17 entries
+- release: 10 entries
+- research: 2 entries
+- security: 21 entries
+- testing: 18 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -48,8 +48,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
-- [bmad-code-org/BMAD-METHOD](bmad-method.md): you decide whether testing gets its own agent persona or stays a capability of the developer agent
-  - A separate QA persona was removed and its capability kept inside the developer agent, without a published measurement
+- [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
+  - Route kit evolution and system architecture through a compact router skill (`plugin/skills/advisor/SKILL.md`, ~45 idle tokens) that loads detailed route playbooks (`plugin/skills/advisor/references/*.md`) on demand and keeps tests outside shipped skill folders
+  - Track retired component identifiers in a declarative manifest (`kit.manifest.json` `retired`) and block deletion when live repo files still reference the component
+  - Edit canonical plugin sources under `plugin/` rather than compiled Antigravity bundles or release worktrees
 - [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
   - Put a spawned role's rules in its agent definition, not in hook text or the parent's prose (#264, worker.md line 4)
   - Keep one table that pairs each rule with what enforces it, and prove a new check fails on a past mistake (correct lines 26 and 30)
@@ -71,6 +73,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Pin the exact set of agents that omit CLAUDE.md, so adding or dropping the flag is a visible test change (Q16, S32)
   - The source omits CLAUDE.md only on brief-driven agents and keeps it on the full reviewer, a counter-signal to T4 as written (Q16)
   - Measure start-up tokens before and after per agent type, then run a no-regression eval (Q16, Q24, Q25)
+- [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
+  - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
+  - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
 - [garrytan/gstack](gstack.md): you decide which paid evals a change must run, what a skill test may pin, or how to keep generated skills and their size under control
   - Test what software reads, not English sentences
   - Select paid evals from the diff through a touchfile map, with an unknown file restoring everything
@@ -217,6 +222,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A learning-only commit must touch only knowledge paths, else the run fails
 - [SonarSource/SonarJS](sonarsource-sonarjs.md): you require every PR or commit to name its ticket and need a written form for the change that has none
   - A ticket-less change is written as an explicit word in the place the ticket key goes, so a reader and a check can tell a deliberate choice from a forgotten link
+- [stanford-iris-lab/meta-harness](meta-harness.md): you evolve an agent harness using raw execution traces instead of LLM-compressed summaries, isolate prompt vs code confounds, or separate out-of-process evaluation from candidate code
+  - Feed harness evolution raw failure traces (`kit-ctl.mjs trace-slice` over `gate-log.jsonl` and `approval-load`) rather than LLM-compressed summaries of past sessions
+  - Isolate prompt/skill edits from deterministic code/gate edits when evaluating harness changes so regressions are attributable to one mechanism
+- [stanford-oval/storm](storm.md): you design multi-angle discovery queries, track uncited evidence leads, or assign deterministic integer citation IDs to raw URLs so models never retype links
+  - Assign deterministic `[S1..Sn]` citation IDs to deduplicated candidate URLs in `candidates.json` during collection so synthesis never retypes or hallucinates URLs
+  - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
 - [sybil-solutions/skill-distill](sybil-solutions-skill-distill.md): you turn a good agent session into a reusable skill or reference page, or prove an eval's checks before grading runs with them
   - Prove an eval's checks on the reference solution before grading any run with them (SKILL.md line 69)
   - A run's own final message is not evidence of a pass (SKILL.md line 141)
@@ -247,6 +258,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [trailofbits/skills](trailofbits-skills.md): you separate deterministic stdlib fact collection from LLM security/architecture judgment, grade evals on execution artifacts rather than transcripts, or design high-assurance differential review overlays
+  - Separate deterministic stdlib fact collection (`prior-art-sweep.mjs`, `kit-ctl.mjs inspect|trace-slice`) from LLM architectural synthesis, and grade harness changes on verified artifacts and test exits rather than persuasive prose
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
   - Prose-only gate
   - Stub-out and mutation checks
@@ -304,6 +317,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - The set grades integration decisions (which API, money semantics, warnings about unsafe designs), not code that runs. Every score is a model's verdict on a transcript, so it cannot serve as a hidden-test outcome eval; ADR 0032 keeps LLM judges out of gates.
   - It is the one public set found so far that names where agents fail in a payments domain, and it compares a baseline with a plugin arm on matched cases. As a report with a judge from another vendor and a second judge on the saved runs, it could show whether a kit changes domain decisions at all. Not taken yet; the maintainer decides (agenda Q13).
   - The pass rates quoted for this set elsewhere are not in the repository at this commit.
+- [tigerbeetle/tigerbeetle](tigerbeetle.md): you architect financial ledgers, wallets, CEX settlement, or high-integrity state machines requiring explicit upper bounds, integer overflow guards, paired positive/negative assertions, and deterministic simulation testing
+  - Require explicit capacity/timeout upper bounds, integer/fixed-point conservation invariants, paired positive+negative assertions, and deterministic clock/RNG seams whenever `/tedy:advisor` designs financial ledgers, wallets, or CEX matching/settlement services
 
 ## blockchain: wallets, exchanges, chains and smart contracts
 
@@ -311,6 +326,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - The set grades integration decisions (which API, money semantics, warnings about unsafe designs), not code that runs. Every score is a model's verdict on a transcript, so it cannot serve as a hidden-test outcome eval; ADR 0032 keeps LLM judges out of gates.
   - It is the one public set found so far that names where agents fail in a payments domain, and it compares a baseline with a plugin arm on matched cases. As a report with a judge from another vendor and a second judge on the saved runs, it could show whether a kit changes domain decisions at all. Not taken yet; the maintainer decides (agenda Q13).
   - The pass rates quoted for this set elsewhere are not in the repository at this commit.
+- [tigerbeetle/tigerbeetle](tigerbeetle.md): you architect financial ledgers, wallets, CEX settlement, or high-integrity state machines requiring explicit upper bounds, integer overflow guards, paired positive/negative assertions, and deterministic simulation testing
+  - Require explicit capacity/timeout upper bounds, integer/fixed-point conservation invariants, paired positive+negative assertions, and deterministic clock/RNG seams whenever `/tedy:advisor` designs financial ledgers, wallets, or CEX matching/settlement services
 
 ## cost: tokens, prompt cache and quota
 
@@ -361,6 +378,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+- [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
+  - Route kit evolution and system architecture through a compact router skill (`plugin/skills/advisor/SKILL.md`, ~45 idle tokens) that loads detailed route playbooks (`plugin/skills/advisor/references/*.md`) on demand and keeps tests outside shipped skill folders
+  - Track retired component identifiers in a declarative manifest (`kit.manifest.json` `retired`) and block deletion when live repo files still reference the component
+  - Edit canonical plugin sources under `plugin/` rather than compiled Antigravity bundles or release worktrees
 - [dbrownjave/claude-token-saver](claude-token-saver.md): a model switch in the middle of a session would throw away a warm prompt cache
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
@@ -440,6 +461,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Run each eval in an isolated copy of its fixture (Q25)
   - Effort was not part of the floor
   - Limits
+- [stanford-oval/storm](storm.md): you design multi-angle discovery queries, track uncited evidence leads, or assign deterministic integer citation IDs to raw URLs so models never retype links
+  - Assign deterministic `[S1..Sn]` citation IDs to deduplicated candidate URLs in `candidates.json` during collection so synthesis never retypes or hallucinates URLs
+  - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
 - [tardigrde/agent-skill-eval](agent-skill-eval.md): you run a skill's eval cases across several agents and fail a case over its token or cost budget
   - A case over any declared token, non-cached-input or cost limit gets a failed `budget` assertion by default
   - A limit whose figure the agent did not report is skipped, not failed (S8, S32)
@@ -607,6 +631,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Run each eval in an isolated copy of its fixture (Q25)
   - Effort was not part of the floor
   - Limits
+- [stanford-iris-lab/meta-harness](meta-harness.md): you evolve an agent harness using raw execution traces instead of LLM-compressed summaries, isolate prompt vs code confounds, or separate out-of-process evaluation from candidate code
+  - Feed harness evolution raw failure traces (`kit-ctl.mjs trace-slice` over `gate-log.jsonl` and `approval-load`) rather than LLM-compressed summaries of past sessions
+  - Isolate prompt/skill edits from deterministic code/gate edits when evaluating harness changes so regressions are attributable to one mechanism
 - [stripe/forge](stripe-forge.md): looking for a public task set where coding agents still fail, to measure a kit in a payments domain, or weighing an LLM judge against hidden tests
   - The set grades integration decisions (which API, money semantics, warnings about unsafe designs), not code that runs. Every score is a model's verdict on a transcript, so it cannot serve as a hidden-test outcome eval; ADR 0032 keeps LLM judges out of gates.
   - It is the one public set found so far that names where agents fail in a payments domain, and it compares a baseline with a plugin arm on matched cases. As a report with a judge from another vendor and a second judge on the saved runs, it could show whether a kit changes domain decisions at all. Not taken yet; the maintainer decides (agenda Q13).
@@ -617,6 +644,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A non-cached-input limit is the only budget found that touches prompt caching, and on claude-code it cannot see a broken prefix (Q1, Q3)
   - A cache share needs one denominator valid for every CLI's token convention, pinned by a test, or it reads 100% (Q24)
   - Each cost figure names its source, and a list-price estimate through a gateway is kept apart from a reconciled one (Q2, Q24)
+- [trailofbits/skills](trailofbits-skills.md): you separate deterministic stdlib fact collection from LLM security/architecture judgment, grade evals on execution artifacts rather than transcripts, or design high-assurance differential review overlays
+  - Separate deterministic stdlib fact collection (`prior-art-sweep.mjs`, `kit-ctl.mjs inspect|trace-slice`) from LLM architectural synthesis, and grade harness changes on verified artifacts and test exits rather than persuasive prose
 - [TrogonStack/rusty-monorepo](rusty-monorepo.md): you compare baseline and candidate eval runs on cost, tokens and pass rate beyond noise
   - Judge a cost or token rise on an interval built from the runs themselves, not on a band measured once beforehand (S32, Q25)
   - Leave a run that did not complete out of the cost arm (S32, Q24)
@@ -664,6 +693,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Text written into a SKILL.md or command file from outside input must be scanned for load-time shell syntax
   - Edit the user's Claude settings without a lossy JSON round-trip
   - Rule drafts built from fixed templates plus validated tokens keep observation text and paths out of anything shared
+- [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
+  - Route kit evolution and system architecture through a compact router skill (`plugin/skills/advisor/SKILL.md`, ~45 idle tokens) that loads detailed route playbooks (`plugin/skills/advisor/references/*.md`) on demand and keeps tests outside shipped skill folders
+  - Track retired component identifiers in a declarative manifest (`kit.manifest.json` `retired`) and block deletion when live repo files still reference the component
+  - Edit canonical plugin sources under `plugin/` rather than compiled Antigravity bundles or release worktrees
 - [Christian-Katzmann/app-it](app-it.md): you want the build to fail on the conventions an AGENTS.md states
   - Byte-identical copies are diffed by the build gate, and the doc that describes them drifts from the gate (S17, S5)
   - Every manifest of a plugin carries the same version and one script asserts it (S15)
@@ -706,6 +739,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every changelog entry names the plan package that produced it (Summary, Changed, Plan Packages), and the plan schema fixes sections Context / Why, Scope, Constraints / Not-in-scope and Next in that order (S3, S21)
   - A fix to one writer's guard is applied to its sibling writer and to the next field with the same failure (S17)
   - The reference's cites for S4 and S14 do not show the mechanism at this sha
+- [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
+  - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
+  - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
 - [gotalab/skillport](skillport.md): you install, index and validate skills against a written front-matter standard
   - Every rule of the written frontmatter standard is a checker branch with a field, a message and a severity (S12, S23)
   - One budget, two checkers, two severities (S22, S4)
@@ -784,6 +820,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Deliberate duplication across independently installed parts is kept, with a test that the copies still match, instead of a shared module (S4, S12)
   - A results file states harness, rules commit, model, effort, inputs and label status, runs each mode as its own arm, and publishes a failing score (S9, S10, S7)
   - Run effort is logged per report (wall time, searches, tool calls, seconds per claim) and the gate refuses impossible counts
+- [stanford-iris-lab/meta-harness](meta-harness.md): you evolve an agent harness using raw execution traces instead of LLM-compressed summaries, isolate prompt vs code confounds, or separate out-of-process evaluation from candidate code
+  - Feed harness evolution raw failure traces (`kit-ctl.mjs trace-slice` over `gate-log.jsonl` and `approval-load`) rather than LLM-compressed summaries of past sessions
+  - Isolate prompt/skill edits from deterministic code/gate edits when evaluating harness changes so regressions are attributable to one mechanism
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
   - After a harness change, prove the gate still blocks by driving a synthetic forbidden action through the installed hook and witnessing whether it ran, never by reading the gate's own log (S16, S8); a run that cannot prove it is reported broken, and the probe records the measured runtime version and a sha256 of the hook source
   - A hook timeout is a unit-sensitive contract with the harness, and a cancelled hook fails open there (S16, S26)
@@ -1259,8 +1298,6 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Do not ship a separate binary, provider config and multi-host manifests for review
   - Secret paths excluded ahead of any include glob
   - Not taken
-- [bmad-code-org/BMAD-METHOD](bmad-method.md): you decide whether testing gets its own agent persona or stays a capability of the developer agent
-  - A separate QA persona was removed and its capability kept inside the developer agent, without a published measurement
 - [BridgLabs/opencodereview](bridglabs-opencodereview.md): you decide how an AI reviewer is sandboxed, how its citations are checked mechanically, which revision its rule files come from, or whether its comments may post without a person
   - Check every reviewer citation mechanically (exact quote on the cited line, nearest within 3, tie fails), one repair, then drop with a warning and never call the review clean
   - Compare the reviewer's list of read files with the diff's file list in the same validator
@@ -1423,6 +1460,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every changelog entry names the plan package that produced it (Summary, Changed, Plan Packages), and the plan schema fixes sections Context / Why, Scope, Constraints / Not-in-scope and Next in that order (S3, S21)
   - A fix to one writer's guard is applied to its sibling writer and to the next field with the same failure (S17)
   - The reference's cites for S4 and S14 do not show the mechanism at this sha
+- [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
+  - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
+  - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
 - [flavien-ia/claude-plugin-port](claude-plugin-port.md): you compile a Claude Code plugin into a native Google Antigravity bundle, pass hook event names via argv, or swap installed plugin directories without duplicate discovery
   - Self-checking scripts inside a compiled Antigravity bundle must resolve the canonical Claude source outside the bundle instead of assuming `.claude-plugin/plugin.json` and `hooks/hooks.json` sit beside them
   - Pass the hook event name on `argv[2]` in `hooks.json` and prefer `toolCall.args.Cwd` for `run_command` working directory resolution
@@ -1456,6 +1496,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Deliberate duplication across independently installed parts is kept, with a test that the copies still match, instead of a shared module (S4, S12)
   - A results file states harness, rules commit, model, effort, inputs and label status, runs each mode as its own arm, and publishes a failing score (S9, S10, S7)
   - Run effort is logged per report (wall time, searches, tool calls, seconds per claim) and the gate refuses impossible counts
+- [stanford-oval/storm](storm.md): you design multi-angle discovery queries, track uncited evidence leads, or assign deterministic integer citation IDs to raw URLs so models never retype links
+  - Assign deterministic `[S1..Sn]` citation IDs to deduplicated candidate URLs in `candidates.json` during collection so synthesis never retypes or hallucinates URLs
+  - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
 
 ## security: secrets, permissions, supply chain and attack surface
 
@@ -1575,6 +1618,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [tigerbeetle/tigerbeetle](tigerbeetle.md): you architect financial ledgers, wallets, CEX settlement, or high-integrity state machines requiring explicit upper bounds, integer overflow guards, paired positive/negative assertions, and deterministic simulation testing
+  - Require explicit capacity/timeout upper bounds, integer/fixed-point conservation invariants, paired positive+negative assertions, and deterministic clock/RNG seams whenever `/tedy:advisor` designs financial ledgers, wallets, or CEX matching/settlement services
+- [trailofbits/skills](trailofbits-skills.md): you separate deterministic stdlib fact collection from LLM security/architecture judgment, grade evals on execution artifacts rather than transcripts, or design high-assurance differential review overlays
+  - Separate deterministic stdlib fact collection (`prior-art-sweep.mjs`, `kit-ctl.mjs inspect|trace-slice`) from LLM architectural synthesis, and grade harness changes on verified artifacts and test exits rather than persuasive prose
 - [vercel-labs/agent-browser](vercel-labs-agent-browser.md): an agent drives a web app through a browser CLI and you decide how it signs in, where its screenshots and videos land, and what counts as proof of a defect
   - A secret typed as a command argument sits in the process list while the command runs; the tool's vault takes it from standard input and signs in by name
   - One browser session per task, named on every command
@@ -1598,6 +1645,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Score and commit the same tree
   - A protected file the agent can read is not protected
   - An out-of-scope edit should be undone by the script, with the reason logged, not left for prose to forbid
+- [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
+  - Route kit evolution and system architecture through a compact router skill (`plugin/skills/advisor/SKILL.md`, ~45 idle tokens) that loads detailed route playbooks (`plugin/skills/advisor/references/*.md`) on demand and keeps tests outside shipped skill folders
+  - Track retired component identifiers in a declarative manifest (`kit.manifest.json` `retired`) and block deletion when live repo files still reference the component
+  - Edit canonical plugin sources under `plugin/` rather than compiled Antigravity bundles or release worktrees
 - [button-inc/batten](batten.md): an agent might edit tests until they pass instead of fixing the code
   - Replay the base form of each changed test against the new code, and send a failure to the owner as a question rather than a red
   - Ratchet the test count and the skip count against the base
@@ -1723,6 +1774,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [tigerbeetle/tigerbeetle](tigerbeetle.md): you architect financial ledgers, wallets, CEX settlement, or high-integrity state machines requiring explicit upper bounds, integer overflow guards, paired positive/negative assertions, and deterministic simulation testing
+  - Require explicit capacity/timeout upper bounds, integer/fixed-point conservation invariants, paired positive+negative assertions, and deterministic clock/RNG seams whenever `/tedy:advisor` designs financial ledgers, wallets, or CEX matching/settlement services
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
   - Prose-only gate
   - Stub-out and mutation checks

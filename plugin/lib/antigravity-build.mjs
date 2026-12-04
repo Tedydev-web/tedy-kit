@@ -7,9 +7,18 @@ import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
 const DEFAULT_SOURCE = fileURLToPath(new URL("../", import.meta.url));
-const ROLES = ["dev", "devops", "pending", "pm", "reconcile", "review-pr", "setup", "tester"];
-const ROLE_ALT = ROLES.join("|");
+const FALLBACK_ROLES = ["advisor", "dev", "devops", "pending", "pm", "reconcile", "review-pr", "setup", "tester"];
 const COPY_CODE_DIRS = ["gates", "lib", "scripts", "deployers"];
+
+function discoverRoles(sourceDir = DEFAULT_SOURCE) {
+  const skillsRoot = join(sourceDir, "skills");
+  if (!existsSync(skillsRoot)) return FALLBACK_ROLES;
+  const found = readdirSync(skillsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(skillsRoot, entry.name, "SKILL.md")))
+    .map((entry) => (entry.name.startsWith("tedy-") ? entry.name.slice(5) : entry.name))
+    .sort();
+  return found.length ? found : FALLBACK_ROLES;
+}
 
 const LOGO_SVG = [
   '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">',
@@ -32,18 +41,20 @@ function splitFrontmatter(text) {
   return match ? { front: match[1], body: match[2] } : { front: null, body: text };
 }
 
-export function rewriteMarkdownBody(text, targetDir) {
+export function rewriteMarkdownBody(text, targetDir, roles = discoverRoles()) {
+  const roleAlt = roles.join("|");
+  const roleExamples = roles.map((r) => `\`tedy-${r}\``).join(", ");
   return text
     .replaceAll("${CLAUDE_PLUGIN_ROOT}", targetDir)
-    .replace(new RegExp(`skills/(${ROLE_ALT})/`, "g"), "skills/tedy-$1/")
+    .replace(new RegExp(`skills/(${roleAlt})/`, "g"), "skills/tedy-$1/")
     .replaceAll("/tedy:*", "/tedy-*")
-    .replace(new RegExp(`/tedy:(${ROLE_ALT})\\b`, "g"), "/tedy-$1")
-    .replace(new RegExp(`\\btedy:(${ROLE_ALT})\\b`, "g"), "tedy-$1")
+    .replace(new RegExp(`/tedy:(${roleAlt})\\b`, "g"), "/tedy-$1")
+    .replace(new RegExp(`\\btedy:(${roleAlt})\\b`, "g"), "tedy-$1")
     .replaceAll("tedy:reviewer", "tedy-reviewer")
     .replaceAll("tedy:test-runner", "tedy-test-runner")
     .replace(
       /through the Skill tool \([^)]+\)/g,
-      `by reading \`${targetDir}/skills/<skill>/SKILL.md\` with \`read_file\` (\`tedy-dev\`, \`tedy-reconcile\`, \`tedy-setup\`, \`tedy-pending\`, \`tedy-pm\`, \`tedy-review-pr\`, \`tedy-tester\`, \`tedy-devops\`)`,
+      `by reading \`${targetDir}/skills/<skill>/SKILL.md\` with \`read_file\` (${roleExamples})`,
     )
     .replace(
       /spawn (the )?`(tedy-reviewer|tedy-test-runner)`( agent)? in the foreground/g,
@@ -107,17 +118,18 @@ export function compileRulesForAgy(text, pluginTarget = "~/.gemini/config/plugin
   return rewriteMarkdownBody(String(text ?? ""), pluginTarget);
 }
 
-function compileSkillFile(text, targetDir, role) {
+function compileSkillFile(text, targetDir, role, roles = discoverRoles()) {
+  const roleAlt = roles.join("|");
   const { front, body } = splitFrontmatter(text);
   const nextFront = front
     ? front
         .replace(new RegExp(`^name:\\s*${role}\\s*$`, "m"), `name: tedy-${role}`)
         .replace(/^argument-hint:.*\n?/gm, "")
         .replaceAll("/tedy:*", "/tedy-*")
-        .replace(new RegExp(`/tedy:(${ROLE_ALT})\\b`, "g"), "/tedy-$1")
+        .replace(new RegExp(`/tedy:(${roleAlt})\\b`, "g"), "/tedy-$1")
         .trimEnd()
     : null;
-  const nextBody = rewriteMarkdownBody(body, targetDir);
+  const nextBody = rewriteMarkdownBody(body, targetDir, roles);
   return nextFront ? `---\n${nextFront}\n---\n${nextBody}` : nextBody;
 }
 
@@ -128,7 +140,7 @@ function compileAgentFile(text, targetDir, kind) {
   const isReviewer = kind === "reviewer";
   const name = isReviewer ? "tedy-reviewer" : "tedy-test-runner";
   const tools = isReviewer
-    ? ["read_file", "grep_search", "find_by_name", "list_dir", "call_mcp_tool", "run_command", "manage_task", "send_message"]
+    ? ["read_file", "run_command", "manage_task", "send_message"]
     : ["read_file", "write_file", "edit_file", "run_command", "manage_task", "send_message"];
   const yaml = [
     "---",
@@ -147,7 +159,7 @@ function compileAgentFile(text, targetDir, kind) {
   return `${yaml}\n${nextBody}`;
 }
 
-function collectDirFiles(srcRoot, relPrefix, files, { transformMd, targetDir, skipNames = new Set(), executable = false } = {}) {
+function collectDirFiles(srcRoot, relPrefix, files, { transformMd, targetDir, roles, skipNames = new Set(), executable = false } = {}) {
   const current = relPrefix ? join(srcRoot, relPrefix) : srcRoot;
   if (!existsSync(current)) return;
   for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -155,11 +167,11 @@ function collectDirFiles(srcRoot, relPrefix, files, { transformMd, targetDir, sk
     const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
     const abs = join(srcRoot, rel);
     if (entry.isDirectory()) {
-      collectDirFiles(srcRoot, rel, files, { transformMd, targetDir, skipNames, executable });
+      collectDirFiles(srcRoot, rel, files, { transformMd, targetDir, roles, skipNames, executable });
     } else if (entry.isFile()) {
       const raw = readFileSync(abs);
       if (transformMd && entry.name.endsWith(".md")) {
-        files.set(rel, { content: Buffer.from(rewriteMarkdownBody(raw.toString("utf8"), targetDir), "utf8"), mode: 0o644 });
+        files.set(rel, { content: Buffer.from(rewriteMarkdownBody(raw.toString("utf8"), targetDir, roles), "utf8"), mode: 0o644 });
       } else {
         files.set(rel, { content: raw, mode: executable && entry.name.endsWith(".mjs") ? 0o755 : 0o644 });
       }
@@ -199,22 +211,23 @@ export function buildBundleMap(sourceDir, targetDir) {
   };
   files.set("hooks.json", { content: Buffer.from(`${JSON.stringify(hooksJson, null, 2)}\n`, "utf8"), mode: 0o644 });
 
+  const roles = discoverRoles(src);
   for (const dir of COPY_CODE_DIRS) {
-    collectDirFiles(src, dir, files, { transformMd: dir === "deployers", targetDir: dst, executable: dir === "scripts" });
+    collectDirFiles(src, dir, files, { transformMd: dir === "deployers", targetDir: dst, roles, executable: dir === "scripts" });
   }
-  collectDirFiles(src, "trackers", files, { transformMd: true, targetDir: dst });
-  collectDirFiles(src, "shared", files, { transformMd: true, targetDir: dst });
+  collectDirFiles(src, "trackers", files, { transformMd: true, targetDir: dst, roles });
+  collectDirFiles(src, "shared", files, { transformMd: true, targetDir: dst, roles });
 
-  for (const role of ROLES) {
+  for (const role of roles) {
     const roleSrc = join(src, "skills", role);
     const subFiles = new Map();
-    collectDirFiles(roleSrc, "", subFiles, { transformMd: false, targetDir: dst, skipNames: new Set(["evals"]) });
+    collectDirFiles(roleSrc, "", subFiles, { transformMd: false, targetDir: dst, roles, skipNames: new Set(["evals"]) });
     for (const [subRel, item] of subFiles.entries()) {
       const outRel = `skills/tedy-${role}/${subRel}`;
       if (subRel === "SKILL.md") {
-        files.set(outRel, { content: Buffer.from(compileSkillFile(item.content.toString("utf8"), dst, role), "utf8"), mode: 0o644 });
+        files.set(outRel, { content: Buffer.from(compileSkillFile(item.content.toString("utf8"), dst, role, roles), "utf8"), mode: 0o644 });
       } else if (subRel.endsWith(".md")) {
-        files.set(outRel, { content: Buffer.from(rewriteMarkdownBody(item.content.toString("utf8"), dst), "utf8"), mode: 0o644 });
+        files.set(outRel, { content: Buffer.from(rewriteMarkdownBody(item.content.toString("utf8"), dst, roles), "utf8"), mode: 0o644 });
       } else {
         files.set(outRel, item);
       }

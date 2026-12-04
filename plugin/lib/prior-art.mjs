@@ -44,7 +44,7 @@ function outsideFences(text) {
   });
 }
 
-const SWEEP_RECEIPT = /^sweep-receipt: sha256:[0-9a-f]{16,64} \(([a-z0-9-]+(?:, [a-z0-9-]+)+), (\d+) hits\)$/;
+const SWEEP_RECEIPT = /^sweep-receipt: sha256:[0-9a-f]{16,64} \(([a-z0-9_:-]+(?:, [a-z0-9_:-]+)+), (\d+) hits\)$/;
 const DECISION_PLUGIN_PATH = /`(plugin\/[A-Za-z0-9_./-]+\.(?:mjs|cjs|js|json|md|sh))(?::\d+(?:-\d+)?)?`/g;
 
 function namedSection(text, heading) {
@@ -147,18 +147,31 @@ export function checkAdrText(text, { cardExists, positionRequired = false, posit
   ];
 }
 
+function receiptErrors(section) {
+  const line = section.find((entry) => entry.trim().startsWith("sweep-receipt:"));
+  if (!line) return { hasReceipt: false, errors: [] };
+  const match = line.trim().match(SWEEP_RECEIPT);
+  if (!match) return { hasReceipt: false, errors: [`malformed sweep-receipt line: ${line.trim()}`] };
+  const tokens = match[1].split(", ").map((t) => t.trim());
+  const healthy = tokens.filter((t) => !t.includes(":"));
+  if (healthy.length < 2) {
+    return { hasReceipt: true, errors: [`sweep-receipt has only ${healthy.length} healthy channel(s) (${tokens.join(", ")}); at least 2 must succeed`] };
+  }
+  return { hasReceipt: true, errors: [] };
+}
+
 function sourcesErrors(section, cardExists, sweepRequired = false) {
-  const hasReceipt = section.some((line) => SWEEP_RECEIPT.test(line.trim()));
+  const { hasReceipt, errors: receiptErrs } = receiptErrors(section);
   const none = section.find((line) => line.startsWith("no prior art: "));
   if (none) {
-    const errs = queryLineErrors("no prior art", none.slice(14), "one");
+    const errs = [...queryLineErrors("no prior art", none.slice(14), "one"), ...receiptErrs];
     if (sweepRequired && !hasReceipt) {
       errs.push('from ADR 0066 on, a "no prior art:" line requires a "sweep-receipt: sha256:<hash> (<channels>, <n> hits)" line from prior-art-sweep.mjs');
     }
     return errs;
   }
   const sources = [];
-  const errors = [];
+  const errors = [...receiptErrs];
   for (const line of section) {
     if (line.startsWith("- ")) {
       const header = line.match(SOURCE);

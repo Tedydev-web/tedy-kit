@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MORE, waitingText } from "./pending.mjs";
@@ -50,14 +50,29 @@ export function decideNudge(entries, stopHookActive, lastMessage) {
   return PROSE_QUESTION.test(tail) ? { nudge: true, why: "prose-question", tail: tail.slice(-120), text: NUDGE } : { nudge: false, why: "no-question" };
 }
 
-const AGY_SKILL_PATH = /[\\/]skills[\\/](?:tedy-)?(dev|devops|pending|pm|reconcile|review-pr|setup|tester)[\\/]SKILL\.md$/;
+function discoverKnownRoles() {
+  try {
+    const skillsDir = fileURLToPath(new URL("../skills", import.meta.url));
+    if (!existsSync(skillsDir)) return null;
+    return new Set(
+      readdirSync(skillsDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(skillsDir, entry.name, "SKILL.md")))
+        .map((entry) => entry.name.replace(/^tedy-/, "")),
+    );
+  } catch {
+    return null;
+  }
+}
+
+const KNOWN_ROLES = discoverKnownRoles();
+const AGY_SKILL_PATH = /[\\/]skills[\\/](?:tedy-)?([a-z][a-z0-9-]*)[\\/]SKILL\.md$/;
 
 export function activeRole(entries) {
   const roles = toolUses(entries).flatMap((use) => {
     if (use.name === "Skill" && typeof use.input?.skill === "string" && use.input.skill.startsWith("tedy:")) return [use.input.skill];
     if (use.name === "Read" && typeof use.input?.file_path === "string") {
       const match = AGY_SKILL_PATH.exec(use.input.file_path);
-      if (match) return [`tedy:${match[1]}`];
+      if (match && (!KNOWN_ROLES || KNOWN_ROLES.has(match[1]))) return [`tedy:${match[1]}`];
     }
     return [];
   });

@@ -50,14 +50,54 @@ export function parseNote({ slug, text, place }) {
 }
 
 export const TIERS = ["officially-documented", "community-validated", "owner-implemented", "technically-verified", "theoretical-recommendation", "unverified-experimental"];
+export const DOMAIN_TTL_DAYS = {
+  "ai-models": 45,
+  platform: 45,
+  cost: 45,
+  "agent-skills": 90,
+  guardrails: 90,
+  evals: 90,
+  research: 90,
+};
+
+export function domainTtlDays(domains = []) {
+  if (!domains.length) return 180;
+  return Math.min(...domains.map((d) => DOMAIN_TTL_DAYS[d] ?? 180));
+}
+
 const rank = (entry) => {
   const at = TIERS.indexOf(entry.kind === "card" ? "owner-implemented" : entry.tier);
   return (at < 0 ? TIERS.length : at) * 2 + (entry.kind === "card" || entry.verified === "yes" ? 0 : 1);
 };
 
-export function staleEntries(entries, today, days = 180) {
-  const limit = Date.parse(today) - days * 86400000;
-  return entries.filter((entry) => entry.kind === "note" && Date.parse(entry.read) < limit);
+export function staleEntries(entries, today, days) {
+  const nowMs = Date.parse(today);
+  return entries.filter((entry) => {
+    if (entry.kind !== "note") return false;
+    const ttl = days ?? domainTtlDays(entry.domains);
+    return Date.parse(entry.read) < nowMs - ttl * 86400000;
+  });
+}
+
+export function volatileStaleEntries(repo, entries, today) {
+  const nowMs = Date.parse(today);
+  const out = [];
+  for (const entry of entries) {
+    let dateStr = entry.kind === "note" ? entry.read : undefined;
+    if (entry.kind === "card") {
+      const cardPath = join(repo, "docs/prior-art", `${entry.slug}.md`);
+      if (existsSync(cardPath)) {
+        dateStr = split(readFileSync(cardPath, "utf8")).field("studied");
+      }
+    }
+    if (!DATE.test(dateStr ?? "")) continue;
+    const ttlDays = domainTtlDays(entry.domains);
+    const ageDays = Math.floor((nowMs - Date.parse(dateStr)) / 86400000);
+    if (ageDays > ttlDays) {
+      out.push({ slug: entry.slug, kind: entry.kind, date: dateStr, ttlDays, ageDays });
+    }
+  }
+  return out.sort((a, b) => b.ageDays - b.ttlDays - (a.ageDays - a.ttlDays));
 }
 
 export function entryErrors(entries) {
@@ -200,8 +240,12 @@ export function run(argv = process.argv.slice(2), repo = fileURLToPath(new URL("
     console.log(`${command === "write" ? "wrote" : "stale"}: ${file.startsWith(repo) ? file.slice(repo.length) : file}`);
   }
   console.log(`${publicEntries.length} public entries, ${allEntries.length - publicEntries.length} private notes`);
-  const due = staleEntries(allEntries, new Date().toISOString().slice(0, 10));
-  if (due.length) console.log(`re-sweep due: ${due.length} notes were read more than 180 days ago (${due.slice(0, 5).map((entry) => entry.slug).join(", ")}${due.length > 5 ? ", ..." : ""})`);
+  const due = volatileStaleEntries(repo, allEntries, new Date().toISOString().slice(0, 10));
+  if (due.length) {
+    console.log(
+      `re-sweep due: ${due.length} entries past domain TTL (${due.slice(0, 5).map((entry) => `${entry.slug}[${entry.ageDays}d>${entry.ttlDays}d]`).join(", ")}${due.length > 5 ? ", ..." : ""})`,
+    );
+  }
   if (stale) process.exit(1);
 }
 
