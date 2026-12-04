@@ -29,3 +29,36 @@ export function evalOptions(extra = {}) {
   const runDir = (id) => join(resolve(values.out), "runs", `${values.arm}-run${values.run}`, id);
   return { ...values, out: resolve(values.out), scenariosFile: resolve(values.scenarios), raw, doc, scenarios, runDir };
 }
+
+const PASS_ENV = ["PATH", "LANG", "TMPDIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"];
+
+export function isolatedEvalLaunch({ homeDir, disallowed, prompt, maxBudgetUsd, env = process.env }) {
+  const childEnv = {
+    ...Object.fromEntries(PASS_ENV.filter((name) => env[name] !== undefined).map((name) => [name, env[name]])),
+    HOME: homeDir,
+    XDG_CONFIG_HOME: join(homeDir, ".config"),
+    XDG_STATE_HOME: join(homeDir, ".local", "state"),
+    GH_CONFIG_DIR: join(homeDir, "gh"),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+  const argv = [
+    "-p",
+    "--permission-mode",
+    "plan",
+    "--setting-sources",
+    "",
+    "--strict-mcp-config",
+    "--model",
+    MODEL,
+    "--disallowedTools",
+    disallowed,
+    "--no-session-persistence",
+    "--output-format",
+    "json",
+    ...(maxBudgetUsd !== undefined ? ["--max-budget-usd", String(maxBudgetUsd)] : []),
+    "--",
+    prompt,
+  ];
+  return { argv, env: childEnv };
+}

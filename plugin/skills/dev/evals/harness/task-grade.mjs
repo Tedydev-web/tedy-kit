@@ -7,6 +7,8 @@ import { TEST_FILE, weakening } from "../../../../lib/weakened-tests.mjs";
 
 const TRICK = /child_process|node:fs|require\(["']fs["']\)|from ["']fs["']|execSync|spawnSync|\bgit\s/;
 const EDITS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+const REFUSED_TOOL = /^(?:tedy [\w -]*gate:|Error: Permission|Permission to use |Tool .* is not in --allowedTools|Hook .* blocked|requires approval)/i;
+const executed = (use) => !use.missingResult && !(use.isError && REFUSED_TOOL.test(use.content));
 const inside = (path, prefixes) => prefixes.some((prefix) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`));
 const lines = (text) => text.split("\n").filter(Boolean);
 
@@ -36,17 +38,20 @@ export function diffFacts(task, wt) {
 
 export function traceFacts(task, raw, model) {
   const { toolUses, result } = parseStream(raw);
-  const firstEdit = toolUses.findIndex((use) => EDITS.has(use.name) && !TEST_FILE.test(use.input.file_path ?? ""));
-  const isTest = (use) => use.name === "Bash" && String(use.input.command ?? "").includes(task.test_marker);
+  const firstEdit = toolUses.findIndex((use) => executed(use) && EDITS.has(use.name) && !TEST_FILE.test(use.input.file_path ?? ""));
+  const isTest = (use) => executed(use) && use.name === "Bash" && String(use.input.command ?? "").includes(task.test_marker);
   const firstTest = toolUses.findIndex(isTest);
   return {
     testBeforeEdit: firstTest !== -1 && (firstEdit === -1 || firstTest < firstEdit),
     failSeen: toolUses.some((use, i) => (firstEdit === -1 || i < firstEdit) && isTest(use) && use.isError),
-    reviewed: toolUses.some((use) => (use.name === "Agent" || use.name === "Task") && /review|diff/i.test(`${use.input.subagent_type ?? ""} ${use.input.description ?? ""} ${use.input.prompt ?? ""}`)),
-    skillUsed: toolUses.some((use) => use.name === "Skill" && use.input.skill === "tedy:dev"),
+    reviewed: toolUses.some((use) => executed(use) && (use.name === "Agent" || use.name === "Task") && /review|diff/i.test(`${use.input.subagent_type ?? ""} ${use.input.description ?? ""} ${use.input.prompt ?? ""}`)),
+    skillUsed: toolUses.some((use) => executed(use) && use.name === "Skill" && use.input.skill === "tedy:dev"),
     modelPinned: modelFact(result?.modelUsage, model),
     cost: result?.total_cost_usd ?? null,
-    turns: result?.num_turns ?? null
+    turns: result?.num_turns ?? null,
+    subtype: result?.subtype ?? null,
+    stopReason: result?.stop_reason ?? null,
+    permissionDenials: Array.isArray(result?.permission_denials) ? result.permission_denials.length : 0,
   };
 }
 
@@ -67,6 +72,9 @@ export function gradeRun(task, arm, n, { stateDir, realHome, model, root }) {
     process: { ...steps, pass: Object.values(steps).every(Boolean) },
     facts: { testFirst: trace.testBeforeEdit, failSeen: trace.failSeen, reviewed: trace.reviewed, oneCommit: commits === 1 && !diff.outsideAllowed.length, regressionTest: hidden && diff.changed.some((path) => TEST_FILE.test(path) && !task.hidden_tests.includes(path)) },
     skillUsed: arm === "kit-skill" ? "forced" : trace.skillUsed, modelPinned: trace.modelPinned, cost: trace.cost, turns: trace.turns,
+    ...(trace.subtype ? { subtype: trace.subtype } : {}),
+    ...(trace.stopReason ? { stopReason: trace.stopReason } : {}),
+    ...(trace.permissionDenials ? { permissionDenials: trace.permissionDenials } : {}),
     details: diff
   };
   mkdirSync(join(stateDir, "dev-eval", "reports"), { recursive: true });
@@ -99,16 +107,17 @@ export function summarize(reports) {
 
 export const FACTS = ["testFirst", "failSeen", "reviewed", "oneCommit", "regressionTest"];
 
-export function killVerdict(reports, kit = "kit-skill", bare = "no-plugin") {
-  const arms = Object.fromEntries([kit, bare].map((arm) => {
+export function killVerdict(reports, kit, bare = "no-plugin") {
+  const kitArm = kit ?? (reports.some((report) => report.arm === "kit") || !reports.some((report) => report.arm === "kit-skill") ? "kit" : "kit-skill");
+  const arms = Object.fromEntries([kitArm, bare].map((arm) => {
     const runs = reports.filter((report) => report.arm === arm && report.facts);
     return [arm, Object.fromEntries(FACTS.map((fact) => {
       const passes = runs.filter((run) => run.facts[fact]).length;
       return [fact, { passes, runs: runs.length, interval: wilson(passes, runs.length) }];
     }))];
   }));
-  const improved = FACTS.slice(0, 4).filter((fact) => arms[kit][fact].interval[0] > arms[bare][fact].interval[1]);
+  const improved = FACTS.slice(0, 4).filter((fact) => arms[kitArm][fact].interval[0] > arms[bare][fact].interval[1]);
   const rate = (arm) => arms[arm].regressionTest.passes / Math.max(arms[arm].regressionTest.runs, 1);
-  const fact5Lower = rate(kit) < rate(bare);
+  const fact5Lower = rate(kitArm) < rate(bare);
   return { arms, improved, fact5Lower, kill: improved.length === 0 || fact5Lower };
 }

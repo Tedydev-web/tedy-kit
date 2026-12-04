@@ -1,4 +1,5 @@
 import { MODEL } from "./eval-options.mjs";
+import { applyOverrides } from "./judge-reply.mjs";
 
 export function failureKind(exit, parsed) {
   if (!parsed || !parsed.modelUsage?.[MODEL]) return "infra";
@@ -6,7 +7,7 @@ export function failureKind(exit, parsed) {
   return exit !== 0 ? "infra" : null;
 }
 
-export function tallyByMode(doc, results) {
+export function tallyByMode(doc, results, overrides = []) {
   const kindOf = new Map();
   for (const s of doc.scenarios) {
     for (const b of s.behaviors) kindOf.set(b.id, { type: "behavior", kind: b.kind });
@@ -24,7 +25,7 @@ export function tallyByMode(doc, results) {
       for (const b of s.behaviors) { if (b.kind === "house") mode.strict_house_total += 1; else mode.strict_behaviors_total += 1; }
       return { id: r.id, mode: s.mode, tooling_failure: true, failure_kind, run: r.meta, judge_failure: r.judge_failure ?? null };
     }
-    const items = r.items.map((i) => ({ ...i, ...kindOf.get(i.id) }));
+    const items = applyOverrides(r.items, overrides).map((i) => ({ ...i, ...kindOf.get(i.id) }));
     for (const i of items) {
       if (i.type === "behavior" && i.kind === "house") { mode.house_total += 1; mode.strict_house_total += 1; if (i.pass) mode.house_pass += 1; }
       else if (i.type === "behavior") { mode.behaviors_total += 1; mode.strict_behaviors_total += 1; if (i.pass) mode.behaviors_pass += 1; }
@@ -32,5 +33,5 @@ export function tallyByMode(doc, results) {
     }
     return { id: r.id, mode: s.mode, run: { cost_usd: r.meta.cost_usd, turns: r.meta.turns, seconds: r.meta.seconds, models: r.meta.models }, judge_cost_usd: r.judge_cost_usd, items };
   });
-  return { byMode, graded };
+  return { byMode, graded, partial: results.length < doc.scenarios.length };
 }

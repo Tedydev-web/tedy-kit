@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { MODEL, evalOptions } from "./eval-options.mjs";
+import { MODEL, evalOptions, isolatedEvalLaunch } from "./eval-options.mjs";
 import { judgePrompt, parseJudgeReply, rubricIds } from "./judge-reply.mjs";
 import { tallyByMode } from "./score-results.mjs";
 
@@ -10,20 +10,33 @@ const opts = evalOptions({ report: { type: "string" } });
 if (!opts.report) throw new Error("--report <file> is required");
 const JUDGE_DISALLOWED = "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Read,Glob,Grep,Agent";
 const judgeCwd = join(opts.out, "judge-cwd");
+const judgeHome = join(opts.out, "judge-home");
 mkdirSync(judgeCwd, { recursive: true });
+mkdirSync(judgeHome, { recursive: true, mode: 0o700 });
 
 function judge(s) {
   const base = opts.runDir(s.id);
-  const meta = JSON.parse(readFileSync(join(base, "meta.json"), "utf8"));
+  if (!existsSync(join(base, "meta.json"))) return Promise.resolve({ id: s.id, meta: { tooling_failure: true, failure_kind: "infra" }, tooling_failure: true });
+  let meta;
+  try {
+    meta = JSON.parse(readFileSync(join(base, "meta.json"), "utf8"));
+  } catch {
+    return Promise.resolve({ id: s.id, meta: { tooling_failure: true, failure_kind: "infra" }, tooling_failure: true });
+  }
   if (meta.tooling_failure || !existsSync(join(base, "answer.md"))) return Promise.resolve({ id: s.id, meta, tooling_failure: true });
   const answer = readFileSync(join(base, "answer.md"), "utf8");
-  const args = ["-p", "--safe-mode", "--model", MODEL, "--disallowedTools", JUDGE_DISALLOWED, "--no-session-persistence", "--output-format", "json", judgePrompt(s, answer)];
+  const { argv: args, env } = isolatedEvalLaunch({ homeDir: judgeHome, disallowed: JUDGE_DISALLOWED, prompt: judgePrompt(s, answer) });
   return new Promise((done) => {
-    const child = spawn("claude", args, { cwd: judgeCwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("claude", args, { cwd: judgeCwd, env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
+    let err = "";
     child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { err += d; });
+    const timer = setTimeout(() => child.kill("SIGTERM"), 10 * 60 * 1000);
     child.on("close", (code) => {
+      clearTimeout(timer);
       writeFileSync(join(base, "judge.json"), out);
+      if (err) writeFileSync(join(base, "judge-err.txt"), err);
       const reply = parseJudgeReply(out, rubricIds(s));
       if (reply.error) console.error(`${s.id}: ${reply.error}, see ${join(base, "judge.json")}`);
       done({ id: s.id, meta, judge_exit: code, judge_cost_usd: reply.costUsd, judge_failure: Boolean(reply.error), items: reply.items });
@@ -42,7 +55,7 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: 4 }, worker));
 
-const { byMode, graded } = tallyByMode(opts.doc, results);
+const { byMode, graded, partial } = tallyByMode(opts.doc, results);
 const spend = {
   answer_runs: graded.length,
   answer_cost_usd: Number(graded.reduce((n, g) => n + (g.run?.cost_usd ?? 0), 0).toFixed(4)),
@@ -56,10 +69,11 @@ const report = {
   date: new Date().toISOString().slice(0, 10),
   scenarios_file: basename(opts.scenariosFile),
   scenarios_sha256_first16: createHash("sha256").update(opts.raw).digest("hex").slice(0, 16),
-  answer_command: `claude -p --safe-mode --model ${MODEL} --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch --no-session-persistence --output-format json --max-budget-usd 4 <prompt>, run in a fresh temp dir holding only the scenario's context files` + (opts.arm === "baseline" ? "" : " plus references/*.md") + (opts.arm === "with-references-and-note" ? " and profile/devops-standards.md" : ""),
-  judge_command: `claude -p --safe-mode --model ${MODEL} --disallowedTools ${JUDGE_DISALLOWED} --no-session-persistence --output-format json <rubric plus answer>`,
+  answer_command: `claude -p --permission-mode plan --setting-sources "" --strict-mcp-config --model ${MODEL} --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Agent --no-session-persistence --output-format json --max-budget-usd 4 -- <prompt>, run under an isolated HOME in a fresh temp dir holding only the scenario's context files` + (opts.arm === "baseline" ? "" : " plus references/*.md") + (opts.arm === "with-references-and-note" ? " and profile/devops-standards.md" : ""),
+  judge_command: `claude -p --permission-mode plan --setting-sources "" --strict-mcp-config --model ${MODEL} --disallowedTools ${JUDGE_DISALLOWED} --no-session-persistence --output-format json -- <rubric plus answer>`,
   claude_code_version: version.status === 0 ? version.stdout.trim() : "unknown",
   runs_per_cell: 1,
+  ...(partial ? { partial: true } : {}),
   by_mode: byMode,
   spend,
   audit_overrides: [],

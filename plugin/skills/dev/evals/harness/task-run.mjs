@@ -5,7 +5,8 @@ import { containedLaunch } from "./arm-launch.mjs";
 import { SANDBOX_MASKS, git } from "./eval-sandbox.mjs";
 import { parseStream } from "./smoke-facts.mjs";
 
-export const CLAUDE_BIN = join(process.env.HOME ?? "", ".local", "bin", "claude");
+const localClaude = join(process.env.HOME ?? "", ".local", "bin", "claude");
+export const CLAUDE_BIN = existsSync(localClaude) ? localClaude : "claude";
 const TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Skill", "Agent", "TodoWrite"];
 const ledger = (stateDir) => join(stateDir, "dev-eval", "ledger.jsonl");
 

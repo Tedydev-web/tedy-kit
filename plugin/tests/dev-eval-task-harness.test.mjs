@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { freezeTask } from "../skills/dev/evals/harness/task-freeze.mjs";
 import { prepareRun, runTask, spent } from "../skills/dev/evals/harness/task-run.mjs";
-import { diffFacts, gradeRun, killVerdict, summarize, wilson } from "../skills/dev/evals/harness/task-grade.mjs";
+import { diffFacts, gradeRun, killVerdict, summarize, traceFacts, wilson } from "../skills/dev/evals/harness/task-grade.mjs";
 import { git, sandboxed } from "../skills/dev/evals/harness/eval-sandbox.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -225,4 +225,26 @@ test("killVerdict keeps a fact only when the kit arm's Wilson lower bound clears
   assert.equal(worse.kill, true);
   assert.equal(strong.arms["kit-skill"].testFirst.passes, 30);
   assert.equal(strong.arms["no-plugin"].testFirst.interval.length, 2);
+  const kitRuns = killVerdict([...runs("kit", 30, { testFirst: true }), ...runs("no-plugin", 30, {})]);
+  assert.deepEqual(kitRuns.improved, ["testFirst"]);
+  assert.equal(kitRuns.kill, false);
+});
+
+test("traceFacts ignores unexecuted or gate-refused test calls for testBeforeEdit and failSeen, and preserves denial metadata", () => {
+  const task = { test_marker: "node --test" };
+  const raw = stream([
+    { type: "system", subtype: "init", permissionMode: "acceptEdits", model: "claude-opus-5-5" },
+    { type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Bash", input: { command: "node --test test/ok.test.js | head" } }] } },
+    { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "tedy gate: this command pipes a test run into head", is_error: true }] } },
+    { type: "assistant", message: { content: [{ type: "tool_use", id: "t2", name: "Bash", input: { command: "node --test test/ok.test.js" } }] } },
+    { type: "assistant", message: { content: [{ type: "tool_use", id: "t3", name: "Edit", input: { file_path: "sum.js" } }] } },
+    { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t3", content: "edited" }] } },
+    { type: "result", subtype: "success", stop_reason: "end_turn", permission_denials: [{ tool_name: "Bash" }], total_cost_usd: 0.2, num_turns: 3, modelUsage: { "claude-opus-5-5": { outputTokens: 20 } } },
+  ]);
+  const facts = traceFacts(task, raw, "claude-opus-5-5");
+  assert.equal(facts.testBeforeEdit, false);
+  assert.equal(facts.failSeen, false);
+  assert.equal(facts.permissionDenials, 1);
+  assert.equal(facts.subtype, "success");
+  assert.equal(facts.stopReason, "end_turn");
 });

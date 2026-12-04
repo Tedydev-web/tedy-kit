@@ -12,7 +12,7 @@ export function parseStream(raw) {
   }
   return {
     init: events.find((event) => event.type === "system" && event.subtype === "init") ?? null,
-    toolUses: toolUses.map((use) => ({ ...use, ...(results.get(use.id) ?? { content: "", isError: true }) })),
+    toolUses: toolUses.map((use) => ({ ...use, ...(results.get(use.id) ?? { content: "", isError: true, missingResult: true }) })),
     result: events.findLast((event) => event.type === "result") ?? null
   };
 }

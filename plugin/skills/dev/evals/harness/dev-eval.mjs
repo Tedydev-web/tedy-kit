@@ -24,7 +24,7 @@ export function run(argv = process.argv.slice(2)) {
   }
   if (command === "report") {
     const dir = join(STATE_DIR, "dev-eval", "reports");
-    const reports = existsSync(dir) ? readdirSync(dir).map((file) => JSON.parse(readFileSync(join(dir, file), "utf8"))) : [];
+    const reports = existsSync(dir) ? readdirSync(dir).filter((file) => file.endsWith(".json")).map((file) => JSON.parse(readFileSync(join(dir, file), "utf8"))) : [];
     return console.log(JSON.stringify({ cells: summarize(reports), verdict: killVerdict(reports) }, null, 2));
   }
   console.error(USAGE);
