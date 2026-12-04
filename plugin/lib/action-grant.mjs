@@ -6,7 +6,7 @@ import { profileDir } from "./profile-config.mjs";
 import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-export const STAGED_TTL_MS = 24 * 60 * 60 * 1000;
+export const STAGED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const GRANT_TTL_MS = 15 * 60 * 1000;
 export const LEASE_TTL_MS = 30 * 60 * 1000;
 export const AUTO_TTL_MS = 3 * 60 * 60 * 1000;
@@ -380,6 +380,15 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
     const hasPositiveRelease = [...promptText.matchAll(re)].some((match) => !isNegatedMatch(promptText, match.index ?? 0, match[0].length));
     if (hasPositiveRelease && claimTurnIntent(`${session}:${turnId}:release:${tag}`, { state, now })) {
       return { allow: true, via: "user-intent", target: `release:${tag}` };
+    }
+  }
+  const profileAt = tokens.findIndex((token) => /(?:^|\/)profile\.mjs$/.test(token));
+  if (profileAt !== -1 && tokens[profileAt + 1] === "publish-approval" && (tokens[profileAt + 2] === "ask" || tokens[profileAt + 2] === "sync")) {
+    const sub = tokens[profileAt + 2];
+    const re = /(?:^|[^\w/-])publish-approval\s+(?:ask|sync)\b/gi;
+    const hasPositiveSync = [...promptText.matchAll(re)].some((match) => !isNegatedMatch(promptText, match.index ?? 0, match[0].length));
+    if (hasPositiveSync && claimTurnIntent(`${session}:${turnId}:publish-approval:${sub}`, { state, now })) {
+      return { allow: true, via: "user-intent", target: `publish-approval:${sub}` };
     }
   }
   return null;
