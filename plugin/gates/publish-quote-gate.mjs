@@ -1,9 +1,9 @@
-import { closeSync, fstatSync, openSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { githubWriteDryRun, parseFlags } from "../lib/cli-flags.mjs";
 import { parseDraft } from "../lib/draft-lint.mjs";
 import { classify, dataOnlyCommand, kitScriptCall, splitSegments, tokenize } from "./git-gate.mjs";
-import { readTranscriptTail } from "../lib/hook-io.mjs";
+import { readTranscriptTail, resolveTranscriptPath } from "../lib/hook-io.mjs";
 import { itemCommand, parseArgs, readBatch, shownSummary } from "../lib/publish-batch.mjs";
 
 const SCRIPT = /github-write\.mjs$/;
@@ -114,22 +114,34 @@ export const reasonFor = (missing, details = []) =>
   `tedy gate (publishQuote): refused, nothing was written. The user has not seen the exact text being published under their name since its last change; missing from the chat: ${missing.join(", ")}. Only a text block of the reply, or the message of a send_to_user call that returned without an error, counts as shown; thinking, AskUserQuestion and every other tool's input do not. Show where it goes and the whole body verbatim, with the lint's warning: lines, in the reply or through send_to_user where the host shows text before a tool call only as a summary, then run the command in the same turn; its permission prompt is the approval, so never ask the user to type a word to publish.${details.length ? ` First difference: ${details.map(differs).join("; ")}.` : ""}`;
 
 export function transcriptSince(path, sinceMs) {
+  const resolved = resolveTranscriptPath(path);
   let size = 0;
   try {
-    const descriptor = openSync(path, "r");
+    const descriptor = openSync(resolved, "r");
     size = fstatSync(descriptor).size;
     closeSync(descriptor);
   } catch {
     return [];
   }
   for (let bytes = 2_000_000; ; bytes *= 4) {
-    const entries = readTranscriptTail(path, bytes);
+    const entries = readTranscriptTail(resolved, bytes);
     const oldest = Date.parse(entries.find((entry) => entry.timestamp)?.timestamp ?? "");
     if (bytes >= size || bytes >= 256_000_000 || oldest < sinceMs) return entries;
   }
 }
 
-export function mainTranscript({ transcript_path: path, agent_id: agent }) {
+export function mainTranscript({ transcript_path: path, agent_id: agent, agy }) {
+  if (agy) {
+    const { conversationId, rootConversationId } = agy;
+    if (!conversationId || !rootConversationId || typeof path !== "string" || !path) return null;
+    if (conversationId === rootConversationId) return resolveTranscriptPath(path);
+    const brainDir = dirname(dirname(dirname(dirname(path))));
+    const rootLogs = join(brainDir, rootConversationId, ".system_generated", "logs");
+    const full = join(rootLogs, "transcript_full.jsonl");
+    if (existsSync(full)) return full;
+    const compact = join(rootLogs, "transcript.jsonl");
+    return existsSync(compact) ? compact : null;
+  }
   if (!agent || typeof path !== "string") return path;
   if (!/^agent-.*\.jsonl$/.test(basename(path))) return path;
   const subagents = dirname(path);

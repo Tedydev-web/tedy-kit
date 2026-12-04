@@ -1,0 +1,339 @@
+import "./test-isolation.mjs";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { readTranscriptTail } from "../lib/hook-io.mjs";
+import { mainTranscript, shownSince } from "../gates/publish-quote-gate.mjs";
+import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
+
+const HOOK = new URL("../scripts/antigravity-hook.mjs", import.meta.url).pathname;
+
+function git(cwd, ...args) {
+  return execFileSync("git", ["-C", cwd, "-c", "commit.gpgsign=false", ...args], {
+    encoding: "utf8",
+    env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@e", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@e" },
+  }).trim();
+}
+
+function runHook(payload, { profile, state, cwd } = {}) {
+  const res = spawnSync(process.execPath, [HOOK], {
+    cwd: cwd ?? tempDir("tedy-agy-hook-cwd-"),
+    input: typeof payload === "string" ? payload : JSON.stringify(payload),
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      TEDY_PROFILE_DIR: profile ?? profileWith({ gates: { noComments: true, draftPrOnly: true, ghWrites: true, publishQuote: true } }),
+      TEDY_STATE_DIR: state ?? tempDir("tedy-agy-hook-state-"),
+    },
+  });
+  return { status: res.status, raw: res.stdout, out: res.stdout ? JSON.parse(res.stdout) : null, stderr: res.stderr };
+}
+
+test("readTranscriptTail prefers transcript_full.jsonl and normalizes Antigravity rows without thinking text", () => {
+  const logs = join(tempDir("tedy-agy-logs-"), "brain", "conv-main", ".system_generated", "logs");
+  mkdirSync(logs, { recursive: true });
+  const compact = join(logs, "transcript.jsonl");
+  const full = join(logs, "transcript_full.jsonl");
+  writeFileSync(compact, `${JSON.stringify({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", status: "DONE", created_at: "2026-12-04T08:00:00Z", content: "post draft" })}\n`);
+  writeFileSync(
+    full,
+    [
+      { step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", status: "DONE", created_at: "2026-12-04T08:00:00Z", content: "post draft" },
+      {
+        step_index: 1,
+        source: "MODEL",
+        type: "PLANNER_RESPONSE",
+        status: "DONE",
+        created_at: "2026-12-04T08:00:05Z",
+        thinking: "SECRET_THINKING_ONLY",
+        content: "VISIBLE_REPLY_BODY",
+        tool_calls: [
+          { name: "mcp_t3-code_send_to_user", args: { message: "SHOWN_VIA_SEND_TO_USER" } },
+          { name: "mcp_t3-code_tool_call", args: { name: "send_to_user", arguments: { message: "SHOWN_VIA_DEFERRED_SEND" } } },
+          { name: "mcp_t3-code_send_to_user", args: { message: "FAILED_SEND_BODY" } },
+        ],
+      },
+      { step_index: 2, source: "MODEL", type: "GENERIC", status: "DONE", created_at: "2026-12-04T08:00:06Z", content: "ok" },
+      { step_index: 3, source: "MODEL", type: "GENERIC", status: "DONE", created_at: "2026-12-04T08:00:06Z", content: "ok" },
+      { step_index: 4, source: "MODEL", type: "GENERIC", status: "ERROR", created_at: "2026-12-04T08:00:06Z", content: "failed" },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join("\n") + "\n",
+  );
+  const entries = readTranscriptTail(compact);
+  const shown = shownSince(entries, Date.parse("2026-12-04T08:00:01Z"));
+  assert.ok(shown.includes("VISIBLE_REPLY_BODY"));
+  assert.ok(shown.includes("SHOWN_VIA_SEND_TO_USER"));
+  assert.ok(shown.includes("SHOWN_VIA_DEFERRED_SEND"));
+  assert.ok(!shown.includes("SECRET_THINKING_ONLY"));
+  assert.ok(!shown.includes("FAILED_SEND_BODY"));
+
+  const subLogs = join(logs, "..", "..", "..", "conv-sub", ".system_generated", "logs");
+  mkdirSync(subLogs, { recursive: true });
+  const subCompact = join(subLogs, "transcript.jsonl");
+  writeFileSync(subCompact, "");
+  assert.equal(mainTranscript({ transcript_path: subCompact, agy: { conversationId: "conv-sub", rootConversationId: "conv-main" } }), full);
+  assert.equal(mainTranscript({ transcript_path: subCompact, agy: { conversationId: "conv-sub", rootConversationId: "missing-root" } }), null);
+});
+
+test("PreToolUse denies comments on write_file (including Append) and edit_file (single and Edits[]), and allows clean edits", () => {
+  const dir = tempDir("tedy-agy-edit-");
+  const file = join(dir, "app.ts");
+  writeFileSync(file, "export const a = 1;\n");
+
+  const deniedWrite = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: dir,
+    toolCall: { id: "t1", name: "write_file", args: { Path: file, Content: "// comment\nexport const b = 2;\n", Append: true } },
+  });
+  assert.equal(deniedWrite.status, 0);
+  assert.equal(deniedWrite.out.decision, "deny");
+  assert.match(deniedWrite.out.reason, /adds comments/);
+
+  const deniedMulti = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: dir,
+    toolCall: { id: "t2", name: "edit_file", args: { Path: file, Edits: [{ Target: "const a = 1;", Replacement: "const a = 2; // inline" }] } },
+  });
+  assert.equal(deniedMulti.out.decision, "deny");
+
+  const cleanEdit = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: dir,
+    toolCall: { id: "t3", name: "edit_file", args: { Path: file, Target: "const a = 1;", Replacement: "const a = 2;" } },
+  });
+  assert.deepEqual(cleanEdit.out, { decision: "allow" });
+});
+
+test("PreToolUse maps git-gate, host-write-gate (lazy and eager MCP), infra-secrets-gate, and fails closed on bad stdin", () => {
+  const repo = tempDir("tedy-agy-git-");
+  git(repo, "init", "-q", "-b", "main");
+  writeFileSync(join(repo, "a.txt"), "1\n");
+  git(repo, "add", "a.txt");
+  git(repo, "commit", "-q", "-m", "init");
+  git(repo, "checkout", "-q", "-b", "feat/x");
+
+  const nonDraftPr = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "t1", name: "run_command", args: { CommandLine: "gh pr create --title x --body y" } },
+  });
+  assert.equal(nonDraftPr.out.decision, "deny");
+
+  const forcePush = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "t2", name: "run_command", args: { CommandLine: "git push --force origin feat/x" } },
+  });
+  assert.equal(forcePush.out.decision, "force_ask");
+
+  const lazyHostWrite = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "t3", name: "call_mcp_tool", args: { ServerName: "t3-code", ToolName: "pull_request_merge", Arguments: { number: 1 } } },
+  });
+  assert.equal(lazyHostWrite.out.decision, "deny");
+
+  const eagerDeferredWrite = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "t4", name: "mcp_t3-code_tool_call", args: { name: "pull_request_create", arguments: {} } },
+  });
+  assert.equal(eagerDeferredWrite.out.decision, "deny");
+
+  const eagerRead = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "t5", name: "mcp_t3-code_link_pull_request", args: { url: "https://github.com/o/r/pull/1" } },
+  });
+  assert.deepEqual(eagerRead.out, { decision: "allow" });
+
+  const state = tempDir("tedy-agy-secrets-state-");
+  const secretFile = join(state, "infra-secrets", "secret.json");
+  mkdirSync(join(state, "infra-secrets"), { recursive: true });
+  writeFileSync(secretFile, "{\"secret\":\"1\"}\n");
+  const secretRead = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: repo,
+      toolCall: { id: "t6", name: "read_file", args: { Path: secretFile } },
+    },
+    { state },
+  );
+  assert.equal(secretRead.out.decision, "deny");
+
+  const badJson = runHook("not-valid-json");
+  assert.equal(badJson.status, 0);
+  assert.equal(badJson.out.decision, "deny");
+});
+
+test("PostToolUse on invoke_subagent and parent transcript fallback enforce reviewer and test-runner subagent gates", () => {
+  const state = tempDir("tedy-agy-sub-state-");
+  const dir = tempDir("tedy-agy-sub-ws-");
+
+  const postSpawn = runHook(
+    {
+      hookEventName: "PostToolUse",
+      conversationId: "root-1",
+      rootConversationId: "root-1",
+      cwd: dir,
+      toolCall: { id: "s1", name: "invoke_subagent", args: { TypeName: "tedy-reviewer", Role: "Spec Reviewer", Prompt: "check" } },
+      result: 'Created the following subagent:\n{\n  "conversationId": "sub-rev-1"\n}\n',
+      error: "",
+    },
+    { state },
+  );
+  assert.deepEqual(postSpawn.out, {});
+
+  const revWrite = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "sub-rev-1",
+      rootConversationId: "root-1",
+      cwd: dir,
+      toolCall: { id: "s2", name: "write_file", args: { Path: join(dir, "x.txt"), Content: "hi" } },
+    },
+    { state },
+  );
+  assert.equal(revWrite.out.decision, "deny");
+  assert.match(revWrite.out.reason, /reviewer is read-only/);
+
+  const revMutateCmd = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "sub-rev-1",
+      rootConversationId: "root-1",
+      cwd: dir,
+      toolCall: { id: "s3", name: "run_command", args: { CommandLine: "npm install" } },
+    },
+    { state },
+  );
+  assert.equal(revMutateCmd.out.decision, "deny");
+
+  const revReadCmd = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "sub-rev-1",
+      rootConversationId: "root-1",
+      cwd: dir,
+      toolCall: { id: "s4", name: "run_command", args: { CommandLine: "git status -s" } },
+    },
+    { state },
+  );
+  assert.deepEqual(revReadCmd.out, { decision: "allow" });
+
+  const brain = join(tempDir("tedy-agy-brain-"), "brain");
+  const rootLogs = join(brain, "root-2", ".system_generated", "logs");
+  const subLogs = join(brain, "sub-tester-2", ".system_generated", "logs");
+  mkdirSync(rootLogs, { recursive: true });
+  mkdirSync(subLogs, { recursive: true });
+  writeFileSync(
+    join(rootLogs, "transcript_full.jsonl"),
+    [
+      { step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", status: "DONE", created_at: "2026-12-04T08:00:00Z", tool_calls: [{ name: "invoke_subagent", args: { TypeName: "tedy-test-runner", Role: "Tester", Prompt: "run" } }] },
+      { step_index: 2, source: "MODEL", type: "GENERIC", status: "DONE", created_at: "2026-12-04T08:00:01Z", content: '{"conversationId": "sub-tester-2"}' },
+    ]
+      .map((r) => JSON.stringify(r))
+      .join("\n") + "\n",
+  );
+  const subTx = join(subLogs, "transcript.jsonl");
+  writeFileSync(subTx, "");
+
+  const testerOutside = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "sub-tester-2",
+    rootConversationId: "root-2",
+    transcriptPath: subTx,
+    cwd: dir,
+    toolCall: { id: "t1", name: "write_file", args: { Path: join(dir, "src", "app.ts"), Content: "export const x = 1;\n" } },
+  });
+  assert.equal(testerOutside.out.decision, "deny");
+
+  const testerInside = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "sub-tester-2",
+    rootConversationId: "root-2",
+    transcriptPath: subTx,
+    cwd: dir,
+    toolCall: { id: "t2", name: "write_file", args: { Path: join(dir, "app-evidence", "report.md"), Content: "ok\n" } },
+  });
+  assert.deepEqual(testerInside.out, { decision: "allow" });
+});
+
+test("SessionStart, PostToolUse push-report overwriteResult, and Stop decision-nudge respect Antigravity lifecycle rules", () => {
+  const profile = profileWith({ language: { chat: "vi" }, gates: { approvals: "strict" } });
+  const repo = tempDir("tedy-agy-lifecycle-");
+  git(repo, "init", "-q", "-b", "main");
+  writeFileSync(join(repo, "f.ts"), "export const v = 1;\n");
+  git(repo, "add", "f.ts");
+  git(repo, "commit", "-q", "-m", "init");
+
+  const startMain = runHook({ hookEventName: "SessionStart", conversationId: "m1", rootConversationId: "m1", cwd: repo }, { profile });
+  assert.ok(Array.isArray(startMain.out.injectSteps));
+  assert.match(startMain.out.injectSteps[0].systemMessage.systemMessage, /ask_question/);
+
+  const startSub = runHook({ hookEventName: "SessionStart", conversationId: "s1", rootConversationId: "m1", cwd: repo }, { profile });
+  assert.deepEqual(startSub.out, {});
+
+  writeFileSync(join(repo, "f.ts"), "export const v = 2;\n");
+  const postPush = runHook(
+    {
+      hookEventName: "PostToolUse",
+      conversationId: "m1",
+      rootConversationId: "m1",
+      cwd: repo,
+      toolCall: { id: "p1", name: "run_command", args: { CommandLine: "git push origin main" } },
+      result: "Everything up-to-date",
+      error: "",
+    },
+    { profile },
+  );
+  assert.match(postPush.out.overwriteResult, /Everything up-to-date/);
+  assert.match(postPush.out.overwriteResult, /Tracked files were left uncommitted/);
+
+  const logs = join(tempDir("tedy-agy-stop-"), "logs");
+  mkdirSync(logs, { recursive: true });
+  const tx = join(logs, "transcript_full.jsonl");
+  writeFileSync(
+    tx,
+    [
+      { step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", status: "DONE", created_at: "2026-12-04T08:00:00Z", content: "lam gi tiep" },
+      { step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", status: "DONE", created_at: "2026-12-04T08:00:02Z", content: "Anh muốn chọn phương án nào?" },
+    ]
+      .map((r) => JSON.stringify(r))
+      .join("\n") + "\n",
+  );
+
+  const stopBusy = runHook({ hookEventName: "Stop", conversationId: "m1", rootConversationId: "m1", fullyIdle: false, continuationActive: false, terminationReason: "NO_TOOL_CALL", transcriptPath: tx, cwd: repo }, { profile });
+  assert.deepEqual(stopBusy.out, { decision: "allow" });
+
+  const stopSub = runHook({ hookEventName: "Stop", conversationId: "s1", rootConversationId: "m1", fullyIdle: true, continuationActive: false, terminationReason: "NO_TOOL_CALL", transcriptPath: tx, cwd: repo }, { profile });
+  assert.deepEqual(stopSub.out, { decision: "allow" });
+
+  const stopNudge = runHook({ hookEventName: "Stop", conversationId: "m1", rootConversationId: "m1", fullyIdle: true, continuationActive: false, terminationReason: "NO_TOOL_CALL", transcriptPath: tx, cwd: repo }, { profile });
+  assert.equal(stopNudge.out.decision, "continue");
+  assert.match(stopNudge.out.reason, /ask_question/);
+
+  const stopContinued = runHook({ hookEventName: "Stop", conversationId: "m1", rootConversationId: "m1", fullyIdle: true, continuationActive: true, terminationReason: "NO_TOOL_CALL", transcriptPath: tx, cwd: repo }, { profile });
+  assert.deepEqual(stopContinued.out, { decision: "allow" });
+});
