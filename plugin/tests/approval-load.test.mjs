@@ -40,3 +40,30 @@ test("approval load also counts the asks in the older gate log", () => {
   assert.deepEqual(Object.keys(load.days), ["2026-11-19", "2026-11-20"]);
   assert.deepEqual(load.byHook, { "git-gate": 2 });
 });
+
+test("approval load counts Antigravity held-one-way asks, ask_question calls, and T3/AGY user prompts while skipping subagents and compactions", () => {
+  const state = tempDir("tedy-load-agy-state-");
+  writeFileSync(join(state, "gate-log.jsonl"), line({ at: "2026-12-04T08:00:00Z", hook: "git-gate", decision: "held-one-way" }));
+  const brain = join(tempDir("tedy-load-agy-brain-"), "brain");
+  mkdirSync(join(brain, "main-1", ".system_generated", "logs"), { recursive: true });
+  mkdirSync(join(brain, "main-1", ".system_generated", "subagents"), { recursive: true });
+  writeFileSync(join(brain, "main-1", ".system_generated", "subagents", "sub-1.json"), "{}");
+  mkdirSync(join(brain, "sub-1", ".system_generated", "logs"), { recursive: true });
+
+  writeFileSync(
+    join(brain, "main-1", ".system_generated", "logs", "transcript.jsonl"),
+    [
+      line({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: "2026-12-04T08:01:00Z", content: "<USER_REQUEST><t3_code_instructions>mode</t3_code_instructions><user_request>kiểm tra PR</user_request></USER_REQUEST>" }),
+      line({ step_index: 1, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: "2026-12-04T08:02:00Z", content: "<CONTEXT_SUMMARY>compacted</CONTEXT_SUMMARY>" }),
+      line({ step_index: 2, source: "MODEL", type: "PLANNER_RESPONSE", created_at: "2026-12-04T08:03:00Z", tool_calls: [{ name: "ask_question", args: { questions: [{ question: "Q1?", options: ["A", "B"] }, { question: "Q2?", options: ["C", "D"] }] } }] }),
+    ].join("\n") + "\n",
+  );
+  writeFileSync(
+    join(brain, "sub-1", ".system_generated", "logs", "transcript.jsonl"),
+    line({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: "2026-12-04T08:04:00Z", content: "subagent delegated prompt" }) + "\n",
+  );
+
+  const load = approvalLoad({ state, projects: tempDir("tedy-load-empty-claude-"), agyBrains: [brain], since: "2026-12-01" });
+  assert.deepEqual(load.days, { "2026-12-04": { hookAsks: 1, questions: 1, asked: 2, prompts: 1 } });
+  assert.deepEqual(load.byHook, { "git-gate": 1 });
+});

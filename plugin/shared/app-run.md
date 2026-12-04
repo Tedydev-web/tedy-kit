@@ -10,7 +10,7 @@ The recipe belongs to the repository being changed, not the folder the session s
 git -C <worktree> rev-parse --path-format=absolute --git-common-dir
 ```
 
-The main checkout is the parent of the printed `.git` folder. The recipe is `<main checkout>/.claude/skills/verify/SKILL.md`, the same file Claude Code's own `verify` skill records. Without it, the first `<main checkout>/.claude/skills/run-<name>/SKILL.md` by name, which Claude Code's `run-skill-generator` records, is the recipe.
+The main checkout is the parent of the printed `.git` folder. The recipe is `<main checkout>/.claude/skills/verify/SKILL.md` (the file Claude Code's `verify` skill records) or `<main checkout>/.agents/skills/verify/SKILL.md` (Antigravity's workspace skills folder). Without either, the first `<main checkout>/.claude/skills/run-<name>/SKILL.md` or `<main checkout>/.agents/skills/run-<name>/SKILL.md` by name is the recipe.
 
 ## Who runs it
 
@@ -81,7 +81,7 @@ Dev leaves one record per branch, so that opening the PR can tell whether the ap
 Ask once with `AskUserQuestion`: write a recipe now (recommended when the repository has a runtime surface), or go on without one. On a yes:
 
 - Write it in the main checkout, never in a worktree, since the worktree is removed with its files once the PR is open.
-- Keep it untracked: add `.claude/skills/verify/` to `<main checkout>/.git/info/exclude`, so step 5's `git status --porcelain` stays clean and nothing reaches the team's repository. Committing it is the team's decision, not dev's.
+- Keep it untracked: add `.claude/skills/verify/` (or `.agents/skills/verify/` on Antigravity) to `<main checkout>/.git/info/exclude`, so step 5's `git status --porcelain` stays clean and nothing reaches the team's repository. Committing it is the team's decision, not dev's.
 - Write how to install, start, reach and stop the app, and how to sign in when the flows need it. Read secrets from the environment by name; never put a token, password or signing secret in the recipe.
 - Then run it as above.
 

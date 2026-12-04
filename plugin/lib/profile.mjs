@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { checkAntigravityPlugin, geminiMdInlinedInfo, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
+import { checkAntigravityPlugin, compileRulesForAgy, geminiMdInlinedInfo, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, RETIRED_ASK_RULES, grantDenyRules, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
@@ -251,8 +251,19 @@ function agyGeminiMdCheck(gemini, profile) {
   if (!info.exists) return [false, `missing ${file}; run profile.mjs antigravity-sync`];
   if (info.missing.length) return [false, `missing import target(s) in ${file}: ${info.missing.join(", ")}`];
   const rulesPath = resolve(join(profile, "rules.md"));
-  if (existsSync(rulesPath) && !info.imports.some((imp) => resolve(imp.path) === rulesPath)) {
-    return [false, `${file} does not import ${rulesPath}; run profile.mjs antigravity-sync`];
+  const compiledRulesPath = resolve(join(gemini, "tedy-rules.agy.md"));
+  if (existsSync(rulesPath)) {
+    const importsRules = info.imports.some((imp) => resolve(imp.path) === compiledRulesPath || resolve(imp.path) === rulesPath);
+    if (!importsRules) return [false, `${file} does not import ${compiledRulesPath}; run profile.mjs antigravity-sync`];
+    if (info.imports.some((imp) => resolve(imp.path) === compiledRulesPath) && existsSync(compiledRulesPath)) {
+      const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
+      const home = homedir();
+      const portableTarget = pluginTarget.startsWith(`${home}/`) ? `~${pluginTarget.slice(home.length)}` : pluginTarget;
+      const expected = compileRulesForAgy(readFileSync(rulesPath, "utf8"), portableTarget);
+      if (readFileSync(compiledRulesPath, "utf8") !== expected) {
+        return [false, `${compiledRulesPath} is out of sync with ${rulesPath}; run profile.mjs antigravity-sync`];
+      }
+    }
   }
   if (info.bytes > AGY_RULES_CAP) return [false, `${info.bytes} bytes inlined, over ${AGY_RULES_CAP}`];
   return [true, `${info.imports.length} import(s), ${info.bytes} bytes`];

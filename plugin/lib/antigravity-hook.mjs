@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -12,7 +13,7 @@ import { loadConfig } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { pushFailed, pushFindings, pushTargets, reportText } from "./push-report.mjs";
 import { recordRunApprovals } from "./review-run-approval.mjs";
-import { BLOCK_CAP, agendaNotice, approvalNotice, configWarning, decideNudge, languageReminder, waitingNotice } from "./session-hooks.mjs";
+import { BLOCK_CAP, activeRole, agendaNotice, approvalNotice, configWarning, decideNudge, languageReminder, waitingNotice } from "./session-hooks.mjs";
 
 const ROLE_MAP = new Map([
   ["reviewer", "tedy:reviewer"],
@@ -29,6 +30,7 @@ const FIGMA_READ_TOOLS = new Set(["get_metadata", "get_screenshot", "get_design_
 const SPAWN_TOOLS = new Set(["invoke_subagent", "define_subagent", "swarm", "run_workflow"]);
 
 const subagentsDir = (state = STATE_DIR) => join(state, "agy-subagents");
+const compactionsDir = (state = STATE_DIR) => join(state, "agy-compactions");
 const isSubagent = (raw) =>
   Boolean(
     raw?.conversationId &&
@@ -403,13 +405,55 @@ function handleSessionStart(raw) {
     const agenda = agendaNotice(cwd);
     let lang = "";
     try {
-      lang = languageReminder(loadConfig().language.chat);
+      lang = languageReminder(loadConfig().language.chat, "agy");
     } catch {}
     const parts = [configWarning(), approvalNotice(), agenda, resolved && waitingNotice(resolved.map, BLOCK_CAP - agenda.length), lang].filter(Boolean).map(rewriteForAgy);
     if (!parts.length) return {};
     return { injectSteps: [{ systemMessage: { systemMessage: parts.join("\n\n") } }] };
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "skip-on-error", session: raw?.conversationId, error: error.message });
+    return {};
+  }
+}
+
+function handlePreInvocation(raw) {
+  if (isSubagent(raw)) return {};
+  const lastInput = String(raw?.lastUserInput ?? "");
+  if (!lastInput.includes("<CONTEXT_SUMMARY>")) return {};
+  const convId = String(raw?.conversationId ?? "").replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 96);
+  if (!convId) return {};
+  try {
+    const summarySlice = lastInput.slice(0, 2048);
+    const digest = createHash("sha256").update(`${convId}:${summarySlice}`).digest("hex").slice(0, 16);
+    const dir = compactionsDir();
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    chmodSync(dir, 0o700);
+    const stateFile = join(dir, `${convId}.json`);
+    if (existsSync(stateFile)) {
+      try {
+        const prev = JSON.parse(readFileSync(stateFile, "utf8"));
+        if (prev?.digest === digest) return {};
+      } catch {}
+    }
+    const tmp = `${stateFile}.tmp-${process.pid}`;
+    writeFileSync(tmp, `${JSON.stringify({ digest, at: Date.now() })}\n`, { mode: 0o600 });
+    renameSync(tmp, stateFile);
+
+    const lines = [];
+    const role = activeRole(readTranscriptTail(raw?.transcriptPath, 4_000_000));
+    if (role) {
+      const agyRole = role.replace("tedy:", "tedy-");
+      lines.push(`Active role before compaction: /${agyRole}. Read ${PLUGIN_ROOT}/skills/${agyRole}/SKILL.md again before the next step of the same kind so its iron laws stay loaded.`);
+    }
+    try {
+      lines.push(languageReminder(loadConfig().language.chat, "agy"));
+    } catch {}
+    const text = lines.filter(Boolean).map(rewriteForAgy).join("\n\n");
+    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", role: role ?? null, session: raw?.conversationId });
+    if (!text) return {};
+    return { injectSteps: [{ systemMessage: { systemMessage: text } }] };
+  } catch (error) {
+    logGate({ hook: "role-reminder", decision: "skip-on-error", session: raw?.conversationId, error: error.message });
     return {};
   }
 }
@@ -454,6 +498,7 @@ export async function dispatchAntigravityHook(rawText, eventArg = "") {
     if (event === "PreToolUse") return await handlePreToolUse(raw);
     if (event === "PostToolUse") return handlePostToolUse(raw);
     if (event === "SessionStart") return handleSessionStart(raw);
+    if (event === "PreInvocation") return handlePreInvocation(raw);
     if (event === "Stop") return handleStop(raw);
     return {};
   } catch (error) {

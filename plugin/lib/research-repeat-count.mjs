@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, listAgyTranscriptFiles } from "./agy-transcripts.mjs";
 import { stub } from "./pending.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
@@ -25,6 +26,10 @@ const parsed = (line) => {
 const entries = (jsonl) => jsonl.split("\n").map(parsed).filter(Boolean);
 
 function promptOf(entry) {
+  if (entry.type === "USER_INPUT" && entry.source === "USER_EXPLICIT" && typeof entry.created_at === "string") {
+    const agyText = extractAgyUserPrompt(entry.content);
+    return agyText && !AGENT_TEXT.test(agyText.trimStart()) ? { text: agyText, at: entry.created_at } : null;
+  }
   if (entry.type !== "user" || entry.isMeta || entry.isSidechain || entry.isCompactSummary || entry.isVisibleInTranscriptOnly || !TYPED_ENTRYPOINTS.has(entry.entrypoint)) return null;
   const content = entry.message?.content;
   const whole = typeof content === "string" ? content : Array.isArray(content) && !content.some((part) => part.type === "tool_result") ? content.filter((part) => part.type === "text").map((part) => part.text).join("\n") : "";
@@ -33,7 +38,9 @@ function promptOf(entry) {
   return text.trim() && !text.trimStart().startsWith("<") && !AGENT_TEXT.test(text.trimStart()) ? { text: text.trim(), at: entry.timestamp } : null;
 }
 
-const readsAgendaEntry = (entry) => Array.isArray(entry.message?.content) && entry.message.content.some((part) => part.type === "tool_use" && JSON.stringify(part.input ?? {}).includes("prior-art/private/agenda.md"));
+const readsAgendaEntry = (entry) =>
+  (Array.isArray(entry.message?.content) && entry.message.content.some((part) => part.type === "tool_use" && JSON.stringify(part.input ?? {}).includes("prior-art/private/agenda.md"))) ||
+  (entry.type === "PLANNER_RESPONSE" && Array.isArray(entry.tool_calls) && JSON.stringify(entry.tool_calls).includes("prior-art/private/agenda.md"));
 
 export const typedPrompts = (jsonl) => entries(jsonl).map(promptOf).filter(Boolean);
 
@@ -55,10 +62,15 @@ export async function* transcriptLines(file) {
 export async function scanTranscript(file) {
   const facts = { cwd: undefined, prompts: [], readAgenda: false };
   const attachmentReads = new Set();
+  const isCompactAgy = file.endsWith("/transcript.jsonl");
   for await (const line of transcriptLines(file)) {
     const entry = parsed(line);
     if (!entry) continue;
     if (facts.cwd === undefined && typeof entry.cwd === "string") facts.cwd = entry.cwd;
+    if (!facts.cwd && (entry.type === "USER_INPUT" || entry.type === "PLANNER_RESPONSE")) {
+      const agyCwd = inferAgyCwdFromEntry(entry, isCompactAgy);
+      if (agyCwd) facts.cwd = agyCwd;
+    }
     const prompt = promptOf(entry);
     if (prompt) facts.prompts.push(prompt);
     if (!facts.readAgenda && readsAgendaEntry(entry)) facts.readAgenda = true;
@@ -120,7 +132,14 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     return 2;
   }
   const kit = resolveMap(repo)?.map.name;
-  const d = { projectsRoot: join(homedir(), ".claude", "projects"), logFile: join(STATE_DIR, "research-repeat.jsonl"), now: () => Date.now(), ...deps };
+  const hasExplicitProjects = Object.prototype.hasOwnProperty.call(deps, "projectsRoot");
+  const d = {
+    projectsRoot: join(homedir(), ".claude", "projects"),
+    agyBrains: hasExplicitProjects ? [] : defaultAgyBrainDirs(),
+    logFile: join(STATE_DIR, "research-repeat.jsonl"),
+    now: () => Date.now(),
+    ...deps,
+  };
   const now = d.now();
   const since = now - WEEK_MS;
   const agenda = join(repo, "docs/prior-art/private/agenda.md");
@@ -136,6 +155,13 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
       if (owner && owner !== kit) continue;
       scans.push({ prompts: scan.prompts.filter((prompt) => Date.parse(prompt.at) >= since && Date.parse(prompt.at) <= now), readAgenda: scan.readAgenda });
     }
+  }
+  for (const { file, isSubagent } of listAgyTranscriptFiles(d.agyBrains, since)) {
+    if (isSubagent) continue;
+    const scan = await scanTranscript(file);
+    const owner = scan.cwd && resolveMap(scan.cwd)?.map.name;
+    if (owner && owner !== kit) continue;
+    scans.push({ prompts: scan.prompts.filter((prompt) => Date.parse(prompt.at) >= since && Date.parse(prompt.at) <= now), readAgenda: scan.readAgenda });
   }
   const previous = existsSync(d.logFile) ? readFileSync(d.logFile, "utf8").trim().split("\n").filter(Boolean).map((entry) => JSON.parse(entry)) : [];
   const rows = existsSync(agenda) ? agendaRows(readFileSync(agenda, "utf8")) : [];

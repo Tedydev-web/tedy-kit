@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statS
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, listAgyTranscriptFiles } from "./agy-transcripts.mjs";
 import { draftFiles, repoDirs, stub } from "./pending.mjs";
 import { loadMaps } from "./project-map-files.mjs";
 import { resolveMap } from "./project-map.mjs";
@@ -76,11 +77,14 @@ export function earlierWork(prompts, since, owner) {
   return { counts, total: samples.length, samples };
 }
 
-export async function transcriptEntries(since, root = join(homedir(), ".claude", "projects")) {
+export async function transcriptEntries(since, root, agyBrains) {
+  const defaultClaudeRoot = join(homedir(), ".claude", "projects");
+  const claudeRoot = root ?? defaultClaudeRoot;
+  const effectiveAgyBrains = agyBrains ?? (root === undefined ? defaultAgyBrainDirs() : []);
   const items = [];
   const prompts = [];
   let skipped = 0;
-  for (const file of existsSync(root) ? listing(root) : []) {
+  for (const file of existsSync(claudeRoot) ? listing(claudeRoot) : []) {
     if (statSync(file).mtimeMs < since) continue;
     for await (const line of transcriptLines(file)) {
       const usage = line.includes('"usage"');
@@ -94,6 +98,36 @@ export async function transcriptEntries(since, root = join(homedir(), ".claude",
       }
       if (entry.type === "assistant" && entry.message?.id && entry.message.usage) items.push({ id: entry.message.id, at: entry.timestamp, cwd: entry.cwd ?? "", usage: entry.message.usage });
       if (entry.type === "user") for (const prompt of typedPrompts(line)) prompts.push({ at: prompt.at, cwd: entry.cwd ?? "", text: prompt.text });
+    }
+  }
+  for (const { file, convId, compact, isSubagent } of listAgyTranscriptFiles(effectiveAgyBrains, since)) {
+    let sessionCwd = "";
+    for await (const line of transcriptLines(file)) {
+      if (!line.includes('"created_at"')) continue;
+      let entry;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const inferred = inferAgyCwdFromEntry(entry, compact);
+      if (inferred) sessionCwd = inferred;
+      if (!isSubagent && entry.type === "USER_INPUT" && entry.source === "USER_EXPLICIT") {
+        const text = extractAgyUserPrompt(entry.content);
+        if (text && typeof entry.created_at === "string") prompts.push({ at: entry.created_at, cwd: sessionCwd, text });
+      } else if (entry.type === "PLANNER_RESPONSE" && typeof entry.created_at === "string" && (typeof entry.input_tokens === "number" || typeof entry.output_tokens === "number")) {
+        items.push({
+          id: `agy:${convId}:${entry.step_index ?? entry.created_at}`,
+          at: entry.created_at,
+          cwd: sessionCwd,
+          usage: {
+            input_tokens: entry.input_tokens ?? 0,
+            cache_creation_input_tokens: 0,
+            cache_read_input_tokens: entry.cache_read_tokens ?? 0,
+            output_tokens: entry.output_tokens ?? 0,
+          },
+        });
+      }
     }
   }
   return { items, prompts, skipped };

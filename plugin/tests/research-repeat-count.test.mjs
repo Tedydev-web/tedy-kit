@@ -177,3 +177,41 @@ test("run leaves out sessions whose cwd a client map covers, and writes no stub 
   assert.equal(existsSync(join(repo, "plans/drafts")), false);
   assert.equal(await check(["--repo", repo, "--since", "18/11"], deps), 2);
 });
+
+test("check scans Antigravity brain transcripts for research prompts and read_file agenda hits while skipping subagents", async () => {
+  const repo = tempDir("tedy-repeat-agy-repo-");
+  mkdirSync(join(repo, "docs/prior-art/private"), { recursive: true });
+  const agenda = join(repo, "docs/prior-art/private/agenda.md");
+  writeFileSync(agenda, "| id | question | asked | surface | status | tier | answer | next | keywords |\n|---|---|---|---|---|---|---|---|---|\n| Q44 | q | 261204 | s | answered | technically-verified | notes/x.md | release | antigravity, hooks |\n");
+  const projectsDir = join(process.env.TEDY_PROFILE_DIR, "projects");
+  mkdirSync(projectsDir, { recursive: true });
+  writeFileSync(join(projectsDir, "agy-kit.json"), JSON.stringify({ name: "agy-kit", paths: [repo], repos: [{ path: ".", role: "plugin" }], language: { pr_review: "en" }, tracker: false }));
+
+  const brain = join(tempDir("tedy-repeat-agy-brain-"), "brain");
+  mkdirSync(join(brain, "hit-session", ".system_generated", "logs"), { recursive: true });
+  mkdirSync(join(brain, "hit-session", ".system_generated", "subagents"), { recursive: true });
+  writeFileSync(join(brain, "hit-session", ".system_generated", "subagents", "sub-research.json"), "{}");
+  mkdirSync(join(brain, "sub-research", ".system_generated", "logs"), { recursive: true });
+  mkdirSync(join(brain, "miss-session", ".system_generated", "logs"), { recursive: true });
+
+  writeFileSync(
+    join(brain, "hit-session", ".system_generated", "logs", "transcript.jsonl"),
+    [
+      line({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: "2026-11-17T01:00:00.000Z", content: `Command Working Directory: ${repo}\n<user_request>nghiên cứu antigravity hooks</user_request>` }),
+      line({ step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", created_at: "2026-11-17T01:01:00.000Z", tool_calls: [{ name: "read_file", args: { Path: agenda } }] }),
+    ].join("\n") + "\n",
+  );
+  writeFileSync(
+    join(brain, "miss-session", ".system_generated", "logs", "transcript.jsonl"),
+    line({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: "2026-11-17T02:00:00.000Z", content: `Command Working Directory: ${repo}\n<user_request>tìm hiểu cộng đồng mở</user_request>` }) + "\n",
+  );
+  writeFileSync(
+    join(brain, "sub-research", ".system_generated", "logs", "transcript.jsonl"),
+    line({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: "2026-11-17T03:00:00.000Z", content: "research subagent prompt without reading agenda" }) + "\n",
+  );
+
+  const log = join(tempDir("tedy-repeat-agy-state-"), "research-repeat.jsonl");
+  assert.equal(await check(["--repo", repo], { projectsRoot: tempDir("tedy-repeat-empty-claude-"), agyBrains: [brain], logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") }), 0);
+  const last = JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1));
+  assert.deepEqual(last, { week: "2026-11-18", v: 2, research: 2, misses: 1, reasks: 1, sessions: 2, answered: ["Q44"] });
+});

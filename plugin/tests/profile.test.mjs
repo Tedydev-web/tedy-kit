@@ -272,7 +272,10 @@ test("antigravity-sync populates ~/.gemini, GEMINI.md and T3 provider symlinks, 
   mkdirSync(join(home, ".agents"), { recursive: true });
   writeFileSync(join(home, ".agents", "shared-core.md"), "# Shared core\n");
   mkdirSync(join(t3, "prov-abc", "config"), { recursive: true });
-  const dir = profileWith({ "config.json": "{}", "rules.md": "# Personal rules\n" });
+  const dir = profileWith({
+    "config.json": "{}",
+    "rules.md": "# Personal rules\nUse AskUserQuestion and /tedy:review-pr or /tedy:pm.\n",
+  });
 
   const env = doctorEnv({
     HOME: home,
@@ -285,13 +288,23 @@ test("antigravity-sync populates ~/.gemini, GEMINI.md and T3 provider symlinks, 
   const sync = spawnSync(process.execPath, [SCRIPT, "antigravity-sync"], { encoding: "utf8", env });
   assert.equal(sync.status, 0, sync.stderr);
   assert.match(readFileSync(join(gemini, "GEMINI.md"), "utf8"), /@\[shared-core\]\(/);
-  assert.match(readFileSync(join(gemini, "GEMINI.md"), "utf8"), /@\[tedy-rules\]\(/);
+  assert.match(readFileSync(join(gemini, "GEMINI.md"), "utf8"), /@\[tedy-rules\]\(.*tedy-rules\.agy\.md\)/);
+  const compiledRules = readFileSync(join(gemini, "tedy-rules.agy.md"), "utf8");
+  assert.match(compiledRules, /ask_question/);
+  assert.match(compiledRules, /\/tedy-review-pr/);
+  assert.doesNotMatch(compiledRules, /AskUserQuestion|\/tedy:review-pr/);
 
   const ok = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env });
   assert.equal(ok.status, 0, ok.stdout);
   for (const name of ["agy-version", "agy-plugin", "agy-gemini-md", "agy-t3-links", "agy-settings-guard"]) {
     assert.match(ok.stdout, new RegExp(`^ok ${name}: `, "m"), `${name}\n${ok.stdout}`);
   }
+
+  writeFileSync(join(dir, "rules.md"), "# Personal rules\nUpdated rule for /tedy:dev.\n");
+  const staleRules = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env });
+  assert.equal(staleRules.status, 1);
+  assert.match(staleRules.stdout, /^fail agy-gemini-md: .*out of sync/m);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "antigravity-sync"], { encoding: "utf8", env }).status, 0);
 
   const oldVer = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: { ...env, TEDY_AGY_VERSION: "1.5.13" } });
   assert.equal(oldVer.status, 1);

@@ -61,11 +61,50 @@ export function rewriteMarkdownBody(text, targetDir) {
       "spawn the agent in the foreground,",
       "spawn the agent via `invoke_subagent` (ending the turn to wait for its `send_message` report before continuing),",
     )
+    .replaceAll(
+      "start a server with the Bash tool's background option, not with `&`",
+      "start a server with `run_command` (`IsDaemon: true` or `WaitMsBeforeAsync: 500`), not with `&`",
+    )
+    .replaceAll("Open every screenshot with Read", "Open every screenshot with `read_file`")
+    .replaceAll("with Write (", "with `write_file` (")
+    .replaceAll("Write and Edit work only", "`write_file` and `edit_file` work only")
+    .replaceAll("the variable is not set in Bash.", "the variable is not set in `run_command`.")
+    .replaceAll("as a plain Bash command", "as a plain `run_command` call")
+    .replaceAll("every Bash command you run", "every `run_command` call you run")
+    .replaceAll("your Bash commands and your file writes", "your `run_command` calls and your file writes")
+    .replaceAll("hooks and Bash both see it", "hooks and `run_command` both see it")
+    .replaceAll("in Bash or context-mode shell", "in `run_command` or context-mode shell")
+    .replaceAll(
+      "(options from findings, recommended first, each with its consequence)",
+      "(plain-string `options` array from findings, `(Recommended) ` first; state consequences in `question` or the analysis above)",
+    )
+    .replaceAll(
+      "options drawn from what you found, the recommended option first, each option stating its consequence.",
+      "plain-string `options` drawn from what you found, `(Recommended) ` first, stating consequences in `question` or the analysis above.",
+    )
+    .replaceAll(
+      "No question before a command whose own prompt approves it (push, merge, publish, release.mjs);",
+      "One-way doors (publish, merge, ready, release.mjs) use one `ask_question` carrying `[AP-<8hex>]`, never raw shell prompts;",
+    )
+    .replaceAll(
+      "each approved at its publish prompt,",
+      "running via `--moves` in standard/light mode or `[AP-<8hex>]` in strict mode,",
+    )
+    .replaceAll(
+      "at the command prompt after the text is quoted",
+      "through one `[AP-<8hex>]` `ask_question` card after the text is quoted",
+    )
+    .replaceAll("run /reload-plugins in this session", "run `profile.mjs antigravity-sync`")
+    .replaceAll("/reload-plugins", "profile.mjs antigravity-sync")
     .replaceAll("One `AskUserQuestion` call per topic, 1–4 questions per call, 2–4 options per question, header at most 12 characters.", "One `ask_question` call per topic (`questions: [{ question, options, is_multi_select }]`), 1–4 questions per call, 2–4 plain-string options per question.")
     .replaceAll("The recommended option comes first with `(Recommended)` in its label. Every option description states its consequence: what happens next and what it costs.", "The recommended option comes first prefixed with `(Recommended) ` in its option string; state consequences in the reply analysis or `question` text.")
     .replaceAll("`multiSelect: true`", "`is_multi_select: true`")
     .replaceAll("Options, the recommended one first with ` (Recommended)` after its label:", "Options (`options` string array in `ask_question`), the recommended one first prefixed with `(Recommended) ` and using the exact label strings from `labels.mjs` without extra description text appended to the option strings (put changed-test counts and surface details in `question`):")
     .replaceAll("AskUserQuestion", "ask_question");
+}
+
+export function compileRulesForAgy(text, pluginTarget = "~/.gemini/config/plugins/tedy") {
+  return rewriteMarkdownBody(String(text ?? ""), pluginTarget);
 }
 
 function compileSkillFile(text, targetDir, role) {
@@ -152,6 +191,7 @@ export function buildBundleMap(sourceDir, targetDir) {
     "tedy-gates": {
       enabled: true,
       SessionStart: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs SessionStart", timeout: 15 }],
+      PreInvocation: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PreInvocation", timeout: 10 }],
       PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PreToolUse", timeout: 60 }] }],
       PostToolUse: [{ matcher: "run_command|invoke_subagent|ask_question", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PostToolUse", timeout: 15 }] }],
       Stop: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs Stop", timeout: 15 }],
@@ -371,6 +411,13 @@ export function syncAntigravity({
 
   const geminiMd = join(gDir, "GEMINI.md");
   const rulesFile = join(profile, "rules.md");
+  const compiledRulesFile = join(gDir, "tedy-rules.agy.md");
+  mkdirSync(gDir, { recursive: true });
+  if (existsSync(rulesFile)) {
+    writeFileSync(compiledRulesFile, compileRulesForAgy(readFileSync(rulesFile, "utf8"), toPortableHomePath(pluginTarget)), "utf8");
+  } else if (existsSync(compiledRulesFile)) {
+    rmSync(compiledRulesFile, { force: true });
+  }
   const existingLines = existsSync(geminiMd)
     ? readFileSync(geminiMd, "utf8")
         .split("\n")
@@ -378,9 +425,8 @@ export function syncAntigravity({
     : [];
   const managedLines = [];
   if (existsSync(sharedCoreFile)) managedLines.push(`@[shared-core](${toPortableHomePath(sharedCoreFile)})`);
-  if (existsSync(rulesFile)) managedLines.push(`@[tedy-rules](${toPortableHomePath(rulesFile)})`);
+  if (existsSync(compiledRulesFile)) managedLines.push(`@[tedy-rules](${toPortableHomePath(compiledRulesFile)})`);
   const nextGeminiMd = `${[...managedLines, ...existingLines].join("\n")}\n`;
-  mkdirSync(gDir, { recursive: true });
   writeFileSync(geminiMd, nextGeminiMd, "utf8");
   const info = geminiMdInlinedInfo(geminiMd);
   if (info.bytes > GEMINI_CAP_BYTES) {

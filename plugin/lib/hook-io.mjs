@@ -199,6 +199,9 @@ function normalizeAgyTranscriptCall(callItem, stepIndex, index, compact = false)
   const id = `agy_${stepIndex ?? 0}_${index}`;
   if (rawName === "ask_question") return { type: "tool_use", id, name: "AskUserQuestion", input: args };
   if (rawName === "run_command") return { type: "tool_use", id, name: "Bash", input: { command: String(args.CommandLine ?? "") } };
+  if (rawName === "read_file" || rawName === "view_file") {
+    return { type: "tool_use", id, name: "Read", input: { file_path: String(args.Path ?? args.AbsolutePath ?? args.TargetFile ?? "") } };
+  }
   if (rawName === "call_mcp_tool") {
     return {
       type: "tool_use",
