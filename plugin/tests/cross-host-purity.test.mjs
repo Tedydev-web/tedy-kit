@@ -26,8 +26,8 @@ const AGY_FORBIDDEN_PATTERNS = [
   { name: "Claude AskUserQuestion multiSelect field", re: /`multiSelect:\s*true`/ },
   { name: "Claude Skill tool invocation prose", re: /through the Skill tool/ },
   { name: "Claude Agent subagent_type parameter", re: /\bsubagent_type\b/ },
-  { name: "Claude /tedy:role slash syntax", re: /\/tedy:[a-z*]/ },
-  { name: "Claude tedy:role or tedy:agent identifier", re: /\btedy:(?:dev|devops|pending|pm|reconcile|review-pr|setup|tester|reviewer|test-runner)\b/ },
+  { name: "Claude colon-prefixed skill slash syntax", re: /\/tedy:[a-z*]/ },
+  { name: "Claude colon-prefixed role or agent identifier", re: /\btedy:(?:dev|devops|pending|pm|reconcile|review-pr|setup|tester|reviewer|test-runner)\b/ },
   { name: "unexpanded ${CLAUDE_PLUGIN_ROOT}", re: /\$\{CLAUDE_PLUGIN_ROOT\}/ },
   { name: "Claude Bash background option prose", re: /Bash tool's background option/ },
   { name: "Claude-only tool names", re: /\b(?:TodoWrite|NotebookEdit|MultiEdit|WebFetch|WebSearch)\b/ },
@@ -40,7 +40,7 @@ const CLAUDE_FORBIDDEN_IN_SKILLS_AND_AGENTS = [
   { name: "Antigravity invoke_subagent tool in Claude skills/agents", re: /\binvoke_subagent\b/ },
   { name: "Antigravity ask_question tool in Claude skills/agents", re: /\bask_question\b/ },
   { name: "Antigravity run_command flags in Claude skills/agents", re: /\b(?:WaitMsBeforeAsync|IsDaemon)\b/ },
-  { name: "Antigravity /tedy-role slash syntax in Claude skills/agents", re: /\/tedy-(?:dev|devops|pending|pm|reconcile|review-pr|setup|tester)\b/ },
+  { name: "Antigravity hyphen-prefixed skill slash syntax in Claude skills/agents", re: /\/tedy-(?:dev|devops|pending|pm|reconcile|review-pr|setup|tester)\b/ },
 ];
 
 test("compiled Antigravity bundle and compiled rules contain zero leaked Claude-exclusive syntax", () => {
