@@ -344,10 +344,6 @@ function* walk(split, cwd) {
   }
 }
 
-export function* walkParts(command, cwd, unwrap = true) {
-  yield* walk(splitParts(command, unwrap), cwd);
-}
-
 export function walkCommands(command, cwd) {
   const top = scan(command, true);
   const parts = [...walk(top.parts, cwd)];

@@ -176,7 +176,7 @@ function profileWithCalibration() {
   return { profile, repo, file: join(profile, "projects", "w", "review-calibration.md") };
 }
 
-const cli = (args, { profile, repo }) => spawnSync("node", [SCRIPT, ...args], { cwd: repo, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+const cli = (args, { profile, repo }) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
 
 test("the command finds the calibration next to the map of the current repository and match never writes it", () => {
   const world = profileWithCalibration();

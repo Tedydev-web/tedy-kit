@@ -279,7 +279,7 @@ test("only the command word starts interpreter code, and an operand that is not 
 test("the guard entry asks through the hook output", () => {
   const { profile, release } = places();
   const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: join(profile, "config.json"), content: "{}" }, cwd: "/" });
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_STATE_DIR: tempDir("tedy-state-") } });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_STATE_DIR: tempDir("tedy-state-") } });
   assert.equal(JSON.parse(out).hookSpecificOutput.permissionDecision, "ask");
 });
 
@@ -287,7 +287,7 @@ test("the guard entry asks with the settings reason for a write to TEDY_CLAUDE_S
   const { profile, release } = places();
   const settings = join(tempDir("tedy-guard-claude-"), "settings.json");
   const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: `sed -i s/ask/allow/ ${settings}` }, cwd: "/" });
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_CLAUDE_SETTINGS: settings, TEDY_STATE_DIR: tempDir("tedy-state-") } });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_CLAUDE_SETTINGS: settings, TEDY_STATE_DIR: tempDir("tedy-state-") } });
   const output = JSON.parse(out).hookSpecificOutput;
   assert.equal(output.permissionDecision, "ask");
   assert.equal(output.permissionDecisionReason, SETTINGS_REASON);
@@ -431,7 +431,7 @@ test("the guard entry fails closed and asks when the check itself throws", () =>
   const { profile, release } = places();
   const stateDir = tempDir("tedy-state-");
   const input = JSON.stringify({ tool_name: "Edit", tool_input: { file_path: "x" }, cwd: 123 });
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_STATE_DIR: stateDir } });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_RELEASE_DIR: release, TEDY_STATE_DIR: stateDir } });
   assert.equal(JSON.parse(out).hookSpecificOutput.permissionDecision, "ask");
   const log = readFileSync(join(stateDir, "gate-log.jsonl"), "utf8");
   assert.match(log, /"decision":"ask-on-error"/);

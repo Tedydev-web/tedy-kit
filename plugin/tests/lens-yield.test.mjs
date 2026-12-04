@@ -69,7 +69,7 @@ test("the devops infra lens is read and counted like the other lenses", () => {
 
 test("the report command prints one line per lens and reads nothing from GitHub", () => {
   const { projects, drafts, replies } = world();
-  const result = spawnSync("node", [SCRIPT, "report", "--projects", projects, "--drafts", drafts, "--replies", replies], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [SCRIPT, "report", "--projects", projects, "--drafts", drafts, "--replies", replies], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^joined 1 of 2 PR review runs to a posted draft; 3 draft comments, 1 matched by no lens$/m);
   assert.match(result.stdout, /^spec +runs 1 +confirmed 2 +plausible 0 +reached 2 +unique 1 +replies fixed 1$/m);

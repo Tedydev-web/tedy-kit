@@ -11,7 +11,7 @@ const GATE = join(dirname(fileURLToPath(import.meta.url)), "../gates/git-gate.mj
 
 function runGate(command, env = {}) {
   const input = JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: "/tmp" });
-  return spawnSync("node", [GATE], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), ...env } });
+  return spawnSync(process.execPath, [GATE], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), ...env } });
 }
 
 const PUBLISH_SAMPLES = [

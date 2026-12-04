@@ -50,7 +50,7 @@ function mapped(calibration) {
     mkdirSync(join(profile, "projects", "w"));
     writeFileSync(file, calibration);
   }
-  const cli = (args, cwd = repo) => spawnSync("node", [SCRIPT, "record", ...args], { cwd, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  const cli = (args, cwd = repo) => spawnSync(process.execPath, [SCRIPT, "record", ...args], { cwd, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
   return { profile, repo, file, cli };
 }
 

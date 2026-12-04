@@ -48,13 +48,13 @@ test("the command finds the map from the working directory and keeps state out o
   mkdirSync(join(profile, "projects"));
   writeFileSync(join(profile, "projects", "alpha.md"), mapFile({ name: "alpha", paths: [work] }));
   const env = { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state };
-  const run = (...args) => spawnSync("node", [SCRIPT, ...args], { encoding: "utf8", env, cwd: work });
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", env, cwd: work });
   assert.equal(run("get", "last_reply_check").stdout, "");
   assert.equal(run("set", "last_reply_check", "2026-10-08T08:10:00Z").status, 0);
   assert.equal(run("get", "last_reply_check").stdout, "2026-10-08T08:10:00Z\n");
   assert.deepEqual(JSON.parse(readFileSync(join(state, "projects", "alpha.json"), "utf8")), { last_reply_check: "2026-10-08T08:10:00Z" });
-  const outside = spawnSync("node", [SCRIPT, "get", "last_reply_check"], { encoding: "utf8", env, cwd: state });
+  const outside = spawnSync(process.execPath, [SCRIPT, "get", "last_reply_check"], { encoding: "utf8", env, cwd: state });
   assert.equal(outside.status, 1);
   assert.match(outside.stderr, /no project map covers/);
-  assert.equal(spawnSync("node", [SCRIPT, "get", "last_reply_check", "--map", "alpha"], { encoding: "utf8", env, cwd: state }).status, 0);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "get", "last_reply_check", "--map", "alpha"], { encoding: "utf8", env, cwd: state }).status, 0);
 });

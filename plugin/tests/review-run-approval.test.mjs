@@ -55,7 +55,7 @@ test("no run approval is recorded for run nothing, a typed answer, a note, a tim
 test("the AskUserQuestion hook records a run approval in the default ask mode, under the state folder", () => {
   const state = tempDir("tedy-review-run-state-");
   const profile = profileWith({ language: { chat: "en" } });
-  const hook = spawnSync("node", [HOOK], { input: JSON.stringify(hookInput([question()], { [TEXT]: EN["run.all"] })), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state, TEDY_PROFILE_DIR: profile } });
+  const hook = spawnSync(process.execPath, [HOOK], { input: JSON.stringify(hookInput([question()], { [TEXT]: EN["run.all"] })), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state, TEDY_PROFILE_DIR: profile } });
   assert.equal(hook.status, 0, hook.stderr);
   assert.ok(hasRunApproval(SHA, runApprovalsDir(state)));
   assert.match(readFileSync(join(state, "gate-log.jsonl"), "utf8"), /"hook":"review-run-approval","decision":"approved","heads":\["0123456789abcdef0123456789abcdef01234567"\]/);

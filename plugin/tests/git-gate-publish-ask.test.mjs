@@ -17,7 +17,7 @@ function gate(command, { mode, rules = [], tool = "Bash", toolInput = { command 
   writeFileSync(join(dir, "t.jsonl"), "");
   const input = JSON.stringify({ tool_name: tool, tool_input: toolInput, cwd: dir, transcript_path: join(dir, "t.jsonl") });
   const env = { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profileWith({ gates: mode ? { publishApproval: mode } : {}, language: { chat: "vi" } }) };
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env });
   return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 
@@ -39,7 +39,7 @@ test("an uncovered kit publish asks and a covered one passes to the ask rule, al
 test("context-mode code in a non-shell language that names a kit writer and a publish verb is denied, with the plain Bash route in the reason", () => {
   const tool = "mcp__plugin_context-mode_context-mode__ctx_execute";
   for (const [language, code] of [
-    ["javascript", 'require("node:child_process").execFileSync("node", ["/k/scripts/github-write.mjs", "post", "d.md", "--repo", "o/r"]);'],
+    ["javascript", 'require("node:child_process").execFileSync(process.execPath, ["/k/scripts/github-write.mjs", "post", "d.md", "--repo", "o/r"]);'],
     ["python", 'import subprocess\nsubprocess.run(["node", "/k/scripts/openproject.mjs", "set", "12", "--status", "X", "--apply", "--lock", "1"])'],
     ["typescript", 'Bun.spawn(["node", "/k/plugin/scripts/figma-comments.mjs", "reply", "1", "--body-file", "b.md"]);'],
   ]) {

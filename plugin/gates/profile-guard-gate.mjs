@@ -110,6 +110,7 @@ function spellings(token) {
 const interpreterRuns = (tokens) => tokens.flatMap((token, at) => (INTERPRETER.test(basename(token)) ? [{ program: basename(token), args: tokens.slice(at + 1) }] : []));
 
 function releaseArguments(dir, tokens, reads) {
+  if (!tokens.some((token) => token.includes("release.mjs"))) return [];
   const named = tokens.findIndex((token) => RELEASE_SCRIPT.test(resolve(dir, expandHome(token))));
   if (named !== -1) return tokens.slice(named + 1);
   if (reads) return [];
@@ -158,7 +159,10 @@ function guardedPatterns(profile) {
   });
 }
 
-const writesInline = (tokens, patterns) => interpreterRuns(tokens).some(({ args }) => args.some((arg) => patterns.some((pattern) => pattern.test(arg)) && WRITE_CALL.test(arg)));
+const writesInline = (tokens, patterns) => {
+  const first = tokens.findIndex((token) => INTERPRETER.test(basename(token)));
+  return first !== -1 && tokens.slice(first + 1).some((arg) => patterns.some((pattern) => pattern.test(arg)) && WRITE_CALL.test(arg));
+};
 
 const openReadsOnly = (inner) => {
   const comma = inner.indexOf(",");

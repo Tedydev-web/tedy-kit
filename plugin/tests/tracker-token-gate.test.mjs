@@ -94,7 +94,7 @@ test("the shared sidecar and ordinary paths stay readable", () => {
 
 test("the gate entry denies a Bash command that names the token file on its own", () => {
   const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: "cat ~/.con" + "fig/op/" + CONFIG_NAME }, cwd: "/tmp" });
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-") } });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-") } });
   assert.equal(JSON.parse(out).hookSpecificOutput.permissionDecision, "deny");
 });
 
@@ -103,7 +103,7 @@ test("the gate entry refuses the call when its own check throws", () => {
   mkdirSync(join(home, ".con" + "fig", "op"), { recursive: true });
   writeFileSync(join(home, ".con" + "fig", "op", CONFIG_NAME), "{}");
   const input = JSON.stringify({ tool_name: "Read", tool_input: { file_path: "x" }, cwd: 123 });
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, HOME: home, TEDY_STATE_DIR: tempDir("tedy-state-") } });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, HOME: home, TEDY_STATE_DIR: tempDir("tedy-state-") } });
   assert.equal(JSON.parse(out).hookSpecificOutput.permissionDecision, "deny");
 });
 

@@ -143,14 +143,14 @@ test("profile doctor lists each override's base without failing, and pin works o
   mkdirSync(join(dir, "style"));
   writeFileSync(join(dir, "style", "pr-comment.md"), "mine\n");
   const env = { ...process.env, TEDY_PROFILE_DIR: dir, TEDY_CLAUDE_VERSION: "2.1.400" };
-  const doctor = () => spawnSync("node", [PROFILE_SCRIPT, "doctor"], { encoding: "utf8", env });
+  const doctor = () => spawnSync(process.execPath, [PROFILE_SCRIPT, "doctor"], { encoding: "utf8", env });
   assert.match(doctor().stdout, /^warn override style\/pr-comment\.md: no base recorded; run `profile\.mjs pin style\/pr-comment\.md` after checking it$/m);
-  const pin = spawnSync("node", [PROFILE_SCRIPT, "pin", "style/pr-comment.md"], { encoding: "utf8", env });
+  const pin = spawnSync(process.execPath, [PROFILE_SCRIPT, "pin", "style/pr-comment.md"], { encoding: "utf8", env });
   assert.equal(pin.status, 0, pin.stderr);
   assert.match(pin.stdout, /^pinned style\/pr-comment\.md to the kit file /m);
   assert.ok(existsSync(join(dir, "overrides.json")));
   assert.match(doctor().stdout, /^ok override style\/pr-comment\.md: unchanged since its base/m);
-  const refused = spawnSync("node", [PROFILE_SCRIPT, "rebase", "style/none.md"], { encoding: "utf8", env });
+  const refused = spawnSync(process.execPath, [PROFILE_SCRIPT, "rebase", "style/none.md"], { encoding: "utf8", env });
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /style\/none\.md is not an override/);
 });

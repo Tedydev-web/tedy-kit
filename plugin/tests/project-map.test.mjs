@@ -83,9 +83,9 @@ test("checkRepos reports a missing directory and a missing integration branch", 
 test("maps are read from the profile's projects folder, and a miss names that folder", () => {
   const profile = tempDir("tedy-maps-profile-");
   const env = { ...process.env, TEDY_PROFILE_DIR: profile };
-  const printed = spawnSync("node", ["--input-type=module", "-e", "import { PROJECTS_DIR } from '../lib/project-map.mjs'; console.log(PROJECTS_DIR);"], { encoding: "utf8", env, cwd: new URL(".", import.meta.url).pathname });
+  const printed = spawnSync(process.execPath, ["--input-type=module", "-e", "import { PROJECTS_DIR } from '../lib/project-map.mjs'; console.log(PROJECTS_DIR);"], { encoding: "utf8", env, cwd: new URL(".", import.meta.url).pathname });
   assert.equal(printed.stdout.trim(), join(profile, "projects"));
-  const missing = spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, "resolve", "/elsewhere"], { encoding: "utf8", env });
+  const missing = spawnSync(process.execPath, [new URL("../lib/project-map.mjs", import.meta.url).pathname, "resolve", "/elsewhere"], { encoding: "utf8", env });
   assert.equal(missing.status, 1);
   assert.equal(missing.stdout.trim(), `no project map in ${join(profile, "projects")} covers /elsewhere; run /tedy:setup`);
 });
@@ -114,7 +114,7 @@ test("doctor names the sessions and jobs keys an older kit used as ignored in on
     const profile = tempDir("tedy-maps-doctor-profile-");
     mkdirSync(join(profile, "projects"));
     writeFileSync(join(profile, "projects", "shop.md"), mapFile({ name: "shop", paths: [root], repos: [{ path: "fe", role: "FE", branch: "main" }], language: { pr_review: "en" }, prd: { doc: "d" }, figma: { file: "f" }, ...extra }));
-    return spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, "doctor", root], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile, NODE_OPTIONS: `--import=${offline}` } });
+    return spawnSync(process.execPath, [new URL("../lib/project-map.mjs", import.meta.url).pathname, "doctor", root], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile, NODE_OPTIONS: `--import=${offline}` } });
   };
   const legacy = doctor({ sessions: [{ name: "PM - Shop", role: "pm" }], jobs: true });
   assert.equal(legacy.status, 0, legacy.stdout);

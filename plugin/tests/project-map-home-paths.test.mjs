@@ -78,9 +78,9 @@ test("explain and doctor show the expanded path", () => {
   const bin = tempDir("tedy-home-bin-");
   writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home, TEDY_PROFILE_DIR: profile };
-  const explain = spawnSync("node", [CLI, "explain", "paths"], { cwd: root, encoding: "utf8", env });
+  const explain = spawnSync(process.execPath, [CLI, "explain", "paths"], { cwd: root, encoding: "utf8", env });
   assert.equal(explain.status, 0, explain.stderr);
   assert.match(explain.stdout, new RegExp(`= \\["${root}"\\]`));
-  const doctor = spawnSync("node", [CLI, "doctor", root], { encoding: "utf8", env });
+  const doctor = spawnSync(process.execPath, [CLI, "doctor", root], { encoding: "utf8", env });
   assert.match(doctor.stdout, new RegExp(`fail repo missing \\(FE\\): ${join(root, "missing")} does not exist`));
 });

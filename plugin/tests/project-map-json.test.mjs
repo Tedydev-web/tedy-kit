@@ -36,7 +36,7 @@ function profileWith(files) {
 }
 
 const cli = (args, profile, { bin, cwd } = {}) =>
-  spawnSync("node", [SCRIPT, ...args], { encoding: "utf8", cwd, env: { ...process.env, PATH: bin ? `${bin}:${process.env.PATH}` : process.env.PATH, TEDY_PROFILE_DIR: profile } });
+  spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", cwd, env: { ...process.env, PATH: bin ? `${bin}:${process.env.PATH}` : process.env.PATH, TEDY_PROFILE_DIR: profile } });
 
 test("the shipped JSON Schema is generated from the schema object doctor checks, so the two cannot drift", () => {
   assert.equal(readFileSync(SHIPPED, "utf8"), `${JSON.stringify(jsonSchema(), null, 2)}\n`, "regenerate it: node plugin/scripts/project-map.mjs schema, written to plugin/shared/project-map.schema.json");
@@ -145,6 +145,6 @@ test("migrate writes <name>.json from the .md with $schema, version and the pros
 
 test("profile doctor counts JSON maps and legacy .md maps without a JSON twin", () => {
   const profile = profileWith({ "a.json": "{}", "b.md": "x", "c.json": "{}", "c.md": "x", [SCHEMA_FILE]: "{}" });
-  const doctor = spawnSync("node", [PROFILE_SCRIPT, "doctor"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_VERSION: "2.1.400" } });
+  const doctor = spawnSync(process.execPath, [PROFILE_SCRIPT, "doctor"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_VERSION: "2.1.400" } });
   assert.match(doctor.stdout, /^projects: 3 maps \(1 legacy \.md\)$/m);
 });

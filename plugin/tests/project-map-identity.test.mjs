@@ -63,7 +63,7 @@ function cli(args, map, cwd) {
   const profile = tempDir("tedy-explain-profile-");
   mkdirSync(join(profile, "projects"));
   writeFileSync(join(profile, "projects", "shop.md"), mapFile(map));
-  return spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, ...args], { encoding: "utf8", cwd, env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  return spawnSync(process.execPath, [new URL("../lib/project-map.mjs", import.meta.url).pathname, ...args], { encoding: "utf8", cwd, env: { ...process.env, TEDY_PROFILE_DIR: profile } });
 }
 
 test("explain prints each key with its one-line meaning and its value, and one key on request", () => {
@@ -142,7 +142,7 @@ test("prd-section reads the map's prd.heading before it fetches, and a bad patte
   const profile = tempDir("tedy-prd-cli-profile-");
   mkdirSync(join(profile, "projects"));
   writeFileSync(join(profile, "projects", "shop.md"), mapFile({ name: "shop", paths: [root], repos: [], language: { pr_review: "en" }, prd: { doc: "d", heading: "^(UC" } }));
-  const run = spawnSync("node", [new URL("../lib/prd-section.mjs", import.meta.url).pathname, "find", "d", "t", "UC_SW_01"], { encoding: "utf8", cwd: root, env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  const run = spawnSync(process.execPath, [new URL("../lib/prd-section.mjs", import.meta.url).pathname, "find", "d", "t", "UC_SW_01"], { encoding: "utf8", cwd: root, env: { ...process.env, TEDY_PROFILE_DIR: profile } });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /^prd-section: prd\.heading "\^\(UC" is not a valid regular expression/m);
 });

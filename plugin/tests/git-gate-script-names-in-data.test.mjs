@@ -24,7 +24,7 @@ function decision(command, mode, tool = "Bash") {
   const toolInput = tool === "Bash" ? { command } : { language: "shell", code: command };
   const input = JSON.stringify({ tool_name: tool, tool_input: toolInput, cwd: dir, transcript_path: join(dir, "t.jsonl") });
   const env = { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profileWith({ gates: { publishApproval: mode }, language: { chat: "vi" } }) };
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env });
   return out ? JSON.parse(out).hookSpecificOutput.permissionDecision : "allow";
 }
 
@@ -119,7 +119,7 @@ test("data handed to a shell, eval, source, an interpreter or xargs is still ref
     [`echo '${REPLY}' | bash`, "deny", "deny"],
     [`printf '%s\\n' '${REPLY}' | node`, "deny", "deny"],
     [`eval '${REPLY}'`, "deny", "deny"],
-    [`node -e 'require("node:child_process").execFileSync("node", ["/k/scripts/github-write.mjs", "reply", "1", "2"])'`, "deny", "deny"],
+    [`node -e 'require("node:child_process").execFileSync(process.execPath, ["/k/scripts/github-write.mjs", "reply", "1", "2"])'`, "deny", "deny"],
     [`printf '%s\\n' '${REPLY}' > /tmp/p.sh && source /tmp/p.sh`, "deny", "deny"],
     [`printf '%s\\n' '${REPLY}' | xargs -I{} sh -c '{}'`, "deny", "deny"],
     [`bash -c '${REPLY}'`, "ask", "allow"],

@@ -81,9 +81,9 @@ test("the command exits 1 when a link is broken, 0 when every checked link holds
   const dir = tempDir("tedy-verify-");
   const file = join(dir, "card.md");
   writeFileSync(file, "  - https://www.reddit.com/r/x/comments/a/b/ \"q\"\n");
-  const ok = spawnSync("node", [SCRIPT, file], { encoding: "utf8" });
+  const ok = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(ok.stdout, `${file}:1 unchecked https://www.reddit.com/r/x/comments/a/b/\n`);
-  assert.equal(spawnSync("node", [SCRIPT, join(dir, "absent.md")], { encoding: "utf8" }).status, 2);
-  assert.equal(spawnSync("node", [SCRIPT], { encoding: "utf8" }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, join(dir, "absent.md")], { encoding: "utf8" }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: "utf8" }).status, 2);
 });

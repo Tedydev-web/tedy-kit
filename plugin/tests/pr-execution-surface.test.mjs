@@ -162,12 +162,12 @@ test("a package.json that is not valid JSON at the head is listed as changed scr
 
 test("the command prints the surface from the repository it runs in, and fails loudly on an unknown ref", () => {
   const dir = reviewRepo((repo) => commitFile(repo, "src/a.ts", "export const a = 4;\n"));
-  const ok = spawnSync("node", [SCRIPT, "main", "pr"], { cwd: dir, encoding: "utf8" });
+  const ok = spawnSync(process.execPath, [SCRIPT, "main", "pr"], { cwd: dir, encoding: "utf8" });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /^execution surface of pr \([0-9a-f]{7}\) against main \(merge base [0-9a-f]{7}\), 1 changed file\n/);
-  const missing = spawnSync("node", [SCRIPT, "main", "refs/pr/99"], { cwd: dir, encoding: "utf8" });
+  const missing = spawnSync(process.execPath, [SCRIPT, "main", "refs/pr/99"], { cwd: dir, encoding: "utf8" });
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /pr-execution-surface: refs\/pr\/99 is not a commit/);
-  const usage = spawnSync("node", [SCRIPT, "main"], { cwd: dir, encoding: "utf8" });
+  const usage = spawnSync(process.execPath, [SCRIPT, "main"], { cwd: dir, encoding: "utf8" });
   assert.equal(usage.status, 2);
 });

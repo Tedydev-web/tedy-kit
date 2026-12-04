@@ -29,6 +29,6 @@ Not archived. 28 prose SKILL.md files plus one PR-watch script; no hook or scrip
 
 ## Lessons
 - After two failed fixes, write the one assumption they shared and test it with the cheapest yes/no probe before any third attempt: touches plugin/skills/dev/SKILL.md:36 (at most two fix rounds, then stop and show the output) and KB note on competing hypotheses (index line 31); overlap on the cap, gap on the assumption probe; cost low.
-- A reviewer that times out or errors is not an approval: touches plugin/skills/dev/SKILL.md:56 (Done requires every spawned lens to have returned); overlap; cost low.
+- A reviewer that times out or errors is not an approval: touches plugin/skills/dev/SKILL.md:55 (Done requires every spawned lens to have returned); overlap; cost low.
 - An item still disputed after two exchanges goes to the user with both sides in two or three lines each, instead of another round: touches KB note cap-agent-review-rounds-review-new-diff-only (index line 209) and plugin/skills/review-pr/SKILL.md:39 (re-review then next step); overlap on the cap, gap on the dispute rule; cost low.
 - A per-run decision ledger whose rows carry an openable pointer (sha, file:line, command) and which stops the run after three rows of no progress: touches docs/adr/0031-settled-decisions-join-the-calibration-ledger-and-reopen-when-their-source-changes.md (cross-session ledger, not per-run); gap; cost low.

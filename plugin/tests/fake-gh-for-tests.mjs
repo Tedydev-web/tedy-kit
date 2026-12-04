@@ -50,7 +50,7 @@ export function runWithFakeGh(script, args, { fixture = {}, cwd, stateDir = temp
   writeFileSync(fxFile, JSON.stringify(fixture));
   const log = join(tempDir("tedy-ghlog-"), "log");
   writeFileSync(log, "");
-  const res = spawnSync("node", [script, ...args], {
+  const res = spawnSync(process.execPath, [script, ...args], {
     cwd: dir,
     encoding: "utf8",
     env: {

@@ -117,15 +117,15 @@ test("history mode finds a blob removed from HEAD, the author email of a commit 
 test("the command prints only locations and rule names, exits 1 on hits and 0 when clean", () => {
   const dirty = treeWith({ "a.env": `TOKEN=${TOKEN}\nacmecorp\n` });
   const file = denylistFile(["acmecorp"]);
-  const result = spawnSync("node", [SCRIPT, "tree", dirty, "--denylist", file], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [SCRIPT, "tree", dirty, "--denylist", file], { encoding: "utf8" });
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "a.env:1 secret\na.env:2 denylist#1\n");
   assert.ok(!`${result.stdout}${result.stderr}`.includes(TOKEN));
   assert.ok(!`${result.stdout}${result.stderr}`.includes("acmecorp"));
-  const clean = spawnSync("node", [SCRIPT, "tree", treeWith({ "a.md": "clean\n" })], { encoding: "utf8" });
+  const clean = spawnSync(process.execPath, [SCRIPT, "tree", treeWith({ "a.md": "clean\n" })], { encoding: "utf8" });
   assert.equal(clean.status, 0);
   assert.equal(clean.stdout, "");
-  assert.equal(spawnSync("node", [SCRIPT, "nope"], { encoding: "utf8" }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "nope"], { encoding: "utf8" }).status, 2);
 });
 
 test("the scanner and its tests pass their own scan", () => {
@@ -136,13 +136,13 @@ test("file mode scans exactly the named file even inside a gitignored folder, wh
   const repo = treeWith({ ".gitignore": "reports/\n", "reports/learn.leaving.md": "Promote: acmecorp rule\n" });
   git(repo, "init", "-q");
   const file = denylistFile(["acmecorp"]);
-  const tree = spawnSync("node", [SCRIPT, "tree", repo, "--denylist", file], { encoding: "utf8" });
+  const tree = spawnSync(process.execPath, [SCRIPT, "tree", repo, "--denylist", file], { encoding: "utf8" });
   assert.equal(tree.status, 0);
-  const scanned = spawnSync("node", [SCRIPT, "file", join(repo, "reports", "learn.leaving.md"), "--denylist", file], { encoding: "utf8" });
+  const scanned = spawnSync(process.execPath, [SCRIPT, "file", join(repo, "reports", "learn.leaving.md"), "--denylist", file], { encoding: "utf8" });
   assert.equal(scanned.status, 1);
   assert.equal(scanned.stdout, `${join(repo, "reports", "learn.leaving.md")}:1 denylist#1\n`);
-  assert.equal(spawnSync("node", [SCRIPT, "file", join(repo, "missing.md")], { encoding: "utf8" }).status, 2);
-  const noDenylist = spawnSync("node", [SCRIPT, "file", join(repo, "reports", "learn.leaving.md"), "--denylist", join(repo, "absent.txt")], { encoding: "utf8" });
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "file", join(repo, "missing.md")], { encoding: "utf8" }).status, 2);
+  const noDenylist = spawnSync(process.execPath, [SCRIPT, "file", join(repo, "reports", "learn.leaving.md"), "--denylist", join(repo, "absent.txt")], { encoding: "utf8" });
   assert.equal(noDenylist.status, 2);
   assert.match(noDenylist.stderr, /^public-scan: /);
 });

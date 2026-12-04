@@ -93,7 +93,7 @@ const sweepRun = async (args, ghExit) => {
   writeFileSync(join(profile, "projects", "shop.md"), `# map\n\n\`\`\`json\n${JSON.stringify({ name: "shop", paths: [repo], repos: [{ path: ".", role: "FE" }], tracker: { type: "openproject", merge_status: { Task: "Merged" } } })}\n\`\`\`\n`);
   writeFileSync(join(bin, "gh"), `#!/bin/sh\n${ghExit ? 'echo "gh: not logged in" >&2; exit 1' : "echo '[]'"}\n`);
   chmodSync(join(bin, "gh"), 0o755);
-  const out = spawnSync("node", [new URL("../scripts/merged-sweep.mjs", import.meta.url).pathname, ...args], { cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state } });
+  const out = spawnSync(process.execPath, [new URL("../scripts/merged-sweep.mjs", import.meta.url).pathname, ...args], { cwd: repo, encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state } });
   return { out, mark: readSince("shop", state) };
 };
 
@@ -197,7 +197,7 @@ test("a sweep writes one ready batch under plans/drafts with an item per update,
     const [, script, batch] = command.split(" ");
     assert.match(script, /\/scripts\/publish-batch\.mjs$/);
     assert.equal(batch, drafts[0]);
-    const summary = execFileSync("node", [script, batch, "--summary"], { cwd: world.repo, env: world.env, encoding: "utf8" });
+    const summary = execFileSync(process.execPath, [script, batch, "--summary"], { cwd: world.repo, env: world.env, encoding: "utf8" });
     assert.match(summary, /OP #21 set status=Closed; 2\) OP #22 set status=Closed/);
     assert.doesNotMatch(out, /^card: /m);
     assert.deepEqual(await world.files("reports"), []);

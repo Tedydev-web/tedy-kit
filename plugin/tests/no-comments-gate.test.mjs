@@ -45,7 +45,7 @@ test("MultiEdit is checked edit by edit", () => {
 test("the hook blocks a commented edit only when the profile turns noComments on", () => {
   const file = join(tempDir("tedy-edit-"), "a.ts");
   const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: file, content: "// why\nexport const a = 1;\n" } });
-  const run = (profile) => spawnSync("node", [new URL("../gates/no-comments-gate.mjs", import.meta.url).pathname], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: tempDir("tedy-edit-state-") } });
+  const run = (profile) => spawnSync(process.execPath, [new URL("../gates/no-comments-gate.mjs", import.meta.url).pathname], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: tempDir("tedy-edit-state-") } });
   assert.equal(run(profileWith({ gates: { noComments: false } })).stdout, "");
   assert.match(run(profileWith({ gates: { noComments: true } })).stdout, /"permissionDecision":"deny"/);
   assert.match(run(profileWith("{ broken")).stdout, /"permissionDecision":"deny"/);
