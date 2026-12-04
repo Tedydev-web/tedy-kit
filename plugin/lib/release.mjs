@@ -63,8 +63,9 @@ export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateD
 
 const KNOWN_HITS = "docs/public-scan-known.txt";
 
-function publicScanProblems(repo, denylist) {
-  if (!existsSync(denylist)) return [`no public-scan denylist at ${denylist}`];
+function publicScanProblems(repo, denylist, { allowMissingDenylist = false } = {}) {
+  if (!existsSync(denylist) && !allowMissingDenylist) return [`no public-scan denylist at ${denylist}`];
+  const terms = existsSync(denylist) ? loadDenylist(denylist) : [];
   const problems = [];
   const known = new Map();
   const knownFile = join(repo, KNOWN_HITS);
@@ -76,7 +77,7 @@ function publicScanProblems(repo, denylist) {
     else problems.push(`${KNOWN_HITS}:${index + 1} is not "<path> <rule> <count>"`);
   });
   const found = new Map();
-  for (const { label, rule } of scanTree(repo, loadDenylist(denylist))) found.set(`${label} ${rule}`, (found.get(`${label} ${rule}`) ?? 0) + 1);
+  for (const { label, rule } of scanTree(repo, terms)) found.set(`${label} ${rule}`, (found.get(`${label} ${rule}`) ?? 0) + 1);
   for (const [key, count] of found) {
     const listed = known.get(key) ?? 0;
     if (count > listed) problems.push(`public-scan finds ${key} ${count} time(s), ${KNOWN_HITS} lists ${listed}`);
@@ -84,7 +85,7 @@ function publicScanProblems(repo, denylist) {
   return problems;
 }
 
-export function releaseProblems(repo, tag, release = releaseDir(), { denylist = join(profileDir(), "public-denylist.txt"), fetch = true } = {}) {
+export function releaseProblems(repo, tag, release = releaseDir(), { denylist = join(profileDir(), "public-denylist.txt"), fetch = true, allowMissingDenylist = false } = {}) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) return [`${tag ?? "no tag"} is not a vX.Y.Z tag`];
   const problems = [];
   const branch = git(repo, "branch", "--show-current");
@@ -101,7 +102,7 @@ export function releaseProblems(repo, tag, release = releaseDir(), { denylist = 
     const remote = tryGit(repo, "rev-parse", "--verify", "--quiet", "origin/main");
     if (remote && tryGit(repo, "merge-base", "--is-ancestor", remote, "HEAD") === null) problems.push("main does not fast-forward origin/main; pull or rebase first");
   }
-  problems.push(...publicScanProblems(repo, denylist));
+  problems.push(...publicScanProblems(repo, denylist, { allowMissingDenylist }));
   return problems;
 }
 
@@ -197,8 +198,20 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
 
 export function run() {
   const args = process.argv.slice(2);
+  if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
+    process.stdout.write("usage: release.mjs [--check] [--no-denylist] [--rollback] <vX.Y.Z>\n");
+    return exitAfterOutput(0);
+  }
+  const knownFlags = new Set(["--check", "--no-denylist", "--rollback"]);
+  const flags = args.filter((arg) => arg.startsWith("-"));
+  const positionals = args.filter((arg) => !arg.startsWith("-"));
+  if (flags.some((f) => !knownFlags.has(f)) || positionals.length > 1) {
+    process.stderr.write("usage: release.mjs [--check] [--no-denylist] [--rollback] <vX.Y.Z>\n");
+    return exitAfterOutput(2);
+  }
   const check = args.includes("--check");
-  const tag = args.find((arg) => !arg.startsWith("--"));
+  const allowMissingDenylist = args.includes("--no-denylist");
+  const tag = positionals[0];
   if (args.includes("--rollback")) {
     try {
       rollback(tag ?? "");
@@ -209,7 +222,7 @@ export function run() {
       return exitAfterOutput(1);
     }
   }
-  const problems = releaseProblems(REPO, tag);
+  const problems = releaseProblems(REPO, tag, releaseDir(), { allowMissingDenylist });
   if (problems.length) {
     process.stdout.write(`release: not ready for ${tag ?? "a tag"}:\n${problems.map((problem) => `- ${problem}`).join("\n")}\n`);
     return exitAfterOutput(2);

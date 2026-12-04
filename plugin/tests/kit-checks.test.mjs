@@ -172,10 +172,11 @@ test("a slash reference to a skill the plugin does not have fails", () => {
 });
 
 test("the kit's skills and agent use only front matter keys Claude Code reads, differ in their descriptions, and are named correctly wherever the plugin refers to them", () => {
+  const manifest = JSON.parse(readFileSync(join(REPO, "kit.manifest.json"), "utf8"));
   const skills = kitSkills(REPO);
-  assert.equal(skills.length, 8);
+  assert.equal(skills.length, manifest.skills.length);
   assert.deepEqual(frontMatterKeyErrors(skills, SKILL_KEYS), []);
-  assert.deepEqual(kitAgents(REPO).map((agent) => agent.name), ["reviewer", "test-runner"]);
+  assert.deepEqual(kitAgents(REPO).map((agent) => agent.name), manifest.agents.map((a) => a.id).sort());
   assert.deepEqual(frontMatterKeyErrors(kitAgents(REPO), AGENT_KEYS), []);
   assert.deepEqual(similarDescriptionErrors(skills), []);
   assert.deepEqual(skillReferenceErrors({ names: skills.map((skill) => skill.name), scanned: kitRetiredNames(REPO).scanned }), []);

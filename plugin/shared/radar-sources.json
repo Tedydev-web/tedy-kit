@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "domains": {
+    "agent-harnesses": {
+      "summary": "Coding agent runtimes, hooks, skills, context compaction, and cross-host compilers",
+      "repos": [
+        "anthropics/claude-code",
+        "anthropics/claude-agent-sdk-python",
+        "stanford-iris-lab/meta-harness",
+        "Fission-AI/OpenSpec",
+        "EveryInc/compound-engineering-plugin",
+        "michael-denyer/pstack-claude",
+        "bmad-code-org/BMAD-METHOD",
+        "garrytan/gstack",
+        "lopopolo/harness-engineering",
+        "china-qijizhifeng/agentic-harness-engineering",
+        "ghostty-org/ghostty"
+      ],
+      "feeds": [
+        "https://claude.dev/llms.txt",
+        "https://code.claude.com/docs/llms.txt",
+        "https://simonwillison.net/atom/everything/",
+        "https://lucumr.pocoo.org/feed.atom",
+        "https://mitchellh.com/feed.xml",
+        "https://ampcode.com/news.rss",
+        "https://registerspill.thorstenball.com/feed",
+        "https://borischerny.com/feed.xml"
+      ],
+      "arxiv": ["cs.SE", "cs.AI", "cs.MA"],
+      "subreddits": ["ClaudeCode", "ClaudeAI", "ExperiencedDevs", "LLMDevs"],
+      "hnQueries": ["\"coding agent\" harness", "\"CLAUDE.md\" OR \"AGENTS.md\""],
+      "voices": ["@ClaudeDevs", "@bcherny", "@simonw", "@mitsuhiko", "@mitchellh", "@thorstenball", "@dexhorthy"]
+    },
+    "llm-evals": {
+      "summary": "Fact-graded ablations, differential execution grading, multi-agent debate failure modes, and model routing",
+      "repos": [
+        "trailofbits/skills",
+        "stanford-oval/storm",
+        "stanfordnlp/dspy",
+        "UKGovernmentBEIS/inspect_ai",
+        "promptfoo/promptfoo"
+      ],
+      "feeds": [
+        "https://hamel.dev/index.xml",
+        "https://eugeneyan.com/rss.xml",
+        "https://lilianweng.github.io/index.xml",
+        "https://www.strangeloopcanon.com/feed",
+        "https://magazine.sebastianraschka.com/feed",
+        "https://www.latent.space/feed"
+      ],
+      "arxiv": ["cs.CL", "cs.LG", "stat.ML"],
+      "subreddits": ["LLMDevs", "LocalLLaMA", "MachineLearning"],
+      "hnQueries": ["evals LLM judge", "multi-agent sycophancy debate"],
+      "voices": ["@HamelHusain", "@eugeneyan", "@sh_reya", "@rasbt", "@rohitkrishnan"]
+    },
+    "security-web3-fintech": {
+      "summary": "Financial ledgers, CEX/DEX matching engines, wallets, payment switches, fuzzing, and security auditing",
+      "repos": [
+        "tigerbeetle/tigerbeetle",
+        "trailofbits/skills",
+        "nautechsystems/nautilus_trader",
+        "juspay/hyperswitch",
+        "foundry-rs/foundry",
+        "OpenZeppelin/openzeppelin-contracts",
+        "crytic/slither",
+        "crytic/echidna"
+      ],
+      "feeds": [
+        "https://blog.trailofbits.com/feed/",
+        "https://tigerbeetle.com/blog/atom.xml",
+        "https://portswigger.net/research/rss",
+        "https://googleprojectzero.blogspot.com/feeds/posts/default",
+        "https://security.googleblog.com/feeds/posts/default"
+      ],
+      "arxiv": ["cs.CR", "q-fin.TR", "cs.LO"],
+      "subreddits": ["netsec", "ethdev", "algotrading", "rust"],
+      "hnQueries": ["TigerStyle OR TigerBeetle", "\"double-entry\" ledger invariant"],
+      "voices": ["@trailofbits", "@dguido", "@TigerBeetleDB", "@jepsen_io", "@matklad"]
+    },
+    "distributed-systems-infra": {
+      "summary": "Deterministic simulation testing, consensus, failover, container/cloud operations, and SRE postmortems",
+      "repos": [
+        "apple/foundationdb",
+        "madsim-rs/madsim",
+        "jepsen-io/jepsen",
+        "oxidecomputer/omicron",
+        "tokio-rs/turmoil"
+      ],
+      "feeds": [
+        "https://brooker.co.za/blog/rss.xml",
+        "https://aphyr.com/posts.atom",
+        "https://danluu.com/atom.xml",
+        "https://matklad.github.io/feed.xml",
+        "https://fly.io/blog/feed.xml",
+        "https://blog.cloudflare.com/rss/"
+      ],
+      "arxiv": ["cs.DC", "cs.OS", "cs.DB", "cs.NI"],
+      "subreddits": ["distributed", "sre", "devops", "PostgreSQL"],
+      "hnQueries": ["\"deterministic simulation\"", "postmortem consensus failover"],
+      "voices": ["@JoranDirkGreef", "@MarcJBrooker", "@aphyr", "@danluu", "@b0rk", "@bcantrill"]
+    },
+    "frontend-ux": {
+      "summary": "Accessible component primitives, fluid motion physics, design systems, and zero-slop UI engineering",
+      "repos": [
+        "radix-ui/primitives",
+        "emilkowalski/vaul",
+        "emilkowalski/sonner",
+        "shadcn-ui/ui",
+        "TanStack/query",
+        "adobe/react-spectrum"
+      ],
+      "feeds": [
+        "https://ishadeed.com/feed.xml",
+        "https://overreacted.io/rss.xml",
+        "https://joshwcomeau.com/rss.xml",
+        "https://jakearchibald.com/posts.rss",
+        "https://tkdodo.eu/blog/rss.xml",
+        "https://web.dev/feed.xml",
+        "https://piccalil.li/feed.xml"
+      ],
+      "arxiv": ["cs.HC"],
+      "subreddits": ["reactjs", "webdev", "Frontend", "UI_Design"],
+      "hnQueries": ["\"view transitions\" OR \"design system\" accessibility"],
+      "voices": ["@emilkowalski_", "@raunofreiberg", "@shadeed9", "@joshwcomeau", "@jaffathecake", "@TkDodo"]
+    }
+  }
+}

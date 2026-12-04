@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "tedy",
+  "hosts": {
+    "claude": {
+      "manifest": "plugin/.claude-plugin/plugin.json",
+      "hooks": "plugin/hooks/hooks.json",
+      "minVersion": "2.1.302",
+      "skillPrefix": "/tedy:",
+      "questionTool": "AskUserQuestion"
+    },
+    "antigravity": {
+      "builder": "plugin/lib/antigravity-build.mjs",
+      "dispatcher": "plugin/lib/antigravity-hook.mjs",
+      "minVersion": "1.5.23",
+      "skillPrefix": "/tedy-",
+      "questionTool": "ask_question"
+    }
+  },
+  "skills": [
+    { "id": "advisor", "kind": "utility", "path": "plugin/skills/advisor/SKILL.md", "capChars": 9000 },
+    { "id": "dev", "kind": "role", "path": "plugin/skills/dev/SKILL.md", "capChars": 9000 },
+    { "id": "devops", "kind": "role", "path": "plugin/skills/devops/SKILL.md", "capChars": 9000 },
+    { "id": "pending", "kind": "utility", "path": "plugin/skills/pending/SKILL.md", "capChars": 9000 },
+    { "id": "pm", "kind": "role", "path": "plugin/skills/pm/SKILL.md", "capChars": 9000 },
+    { "id": "reconcile", "kind": "utility", "path": "plugin/skills/reconcile/SKILL.md", "capChars": 9000 },
+    { "id": "review-pr", "kind": "role", "path": "plugin/skills/review-pr/SKILL.md", "capChars": 9000 },
+    { "id": "setup", "kind": "utility", "path": "plugin/skills/setup/SKILL.md", "capChars": 9000 },
+    { "id": "tester", "kind": "role", "path": "plugin/skills/tester/SKILL.md", "capChars": 9000 }
+  ],
+  "agents": [
+    { "id": "reviewer", "path": "plugin/agents/reviewer.md", "gate": "reviewer-gate" },
+    { "id": "test-runner", "path": "plugin/agents/test-runner.md", "gate": "tester-gate" }
+  ],
+  "gates": [
+    { "id": "no-comments-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/no-comments-gate.mjs" },
+    { "id": "context-firewall-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/context-firewall-gate.mjs" },
+    { "id": "git-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/git-gate.mjs" },
+    { "id": "infra-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/infra-gate.mjs" },
+    { "id": "profile-guard-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/profile-guard-gate.mjs" },
+    { "id": "tracker-token-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/tracker-token-gate.mjs" },
+    { "id": "infra-secrets-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/infra-secrets-gate.mjs" },
+    { "id": "reviewer-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/reviewer-gate.mjs" },
+    { "id": "tester-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/tester-gate.mjs" },
+    { "id": "review-run-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/review-run-gate.mjs" },
+    { "id": "host-write-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/host-write-gate.mjs" },
+    { "id": "publish-quote-gate", "dispatched": false, "shimmed": false, "module": "plugin/gates/publish-quote-gate.mjs" }
+  ],
+  "hooks": [
+    { "id": "antigravity-hook", "module": "plugin/lib/antigravity-hook.mjs" },
+    { "id": "gate-dispatch", "module": "plugin/lib/gate-dispatch.mjs" },
+    { "id": "push-report", "module": "plugin/lib/push-report.mjs" },
+    { "id": "review-run-approval", "module": "plugin/lib/review-run-approval.mjs" },
+    { "id": "session-hooks", "module": "plugin/lib/session-hooks.mjs" }
+  ],
+  "clis": [
+    { "id": "antigravity-build", "module": "plugin/lib/antigravity-build.mjs" },
+    { "id": "approval-load", "module": "plugin/lib/approval-load.mjs" },
+    { "id": "compat-check", "module": "plugin/lib/compat-check.mjs" },
+    { "id": "doc-comment-file", "module": "plugin/lib/doc-comment-file.mjs" },
+    { "id": "draft-lint", "module": "plugin/lib/draft-lint.mjs" },
+    { "id": "dual-host-smoke", "module": "plugin/lib/dual-host-smoke.mjs" },
+    { "id": "evidence", "module": "plugin/lib/evidence.mjs" },
+    { "id": "figma-comments", "module": "plugin/lib/figma-comments.mjs" },
+    { "id": "figma-read", "module": "plugin/lib/figma-read.mjs" },
+    { "id": "gdoc-comments", "module": "plugin/lib/gdoc-comments.mjs" },
+    { "id": "github-issues", "module": "plugin/trackers/github/cli.mjs" },
+    { "id": "github-write", "module": "plugin/lib/github-write.mjs" },
+    { "id": "infra-run", "module": "plugin/lib/infra-run.mjs" },
+    { "id": "kit-ctl", "module": "plugin/lib/kit-ctl.mjs" },
+    { "id": "kit-digest", "module": "plugin/lib/kit-digest.mjs" },
+    { "id": "labels", "module": "plugin/lib/labels.mjs" },
+    { "id": "lens-yield", "module": "plugin/lib/lens-yield.mjs" },
+    { "id": "merged-sweep", "module": "plugin/lib/merged-sweep.mjs" },
+    { "id": "op-status", "module": "plugin/lib/op-status.mjs" },
+    { "id": "openproject", "module": "plugin/trackers/openproject/cli.mjs" },
+    { "id": "outbox", "module": "plugin/lib/outbox.mjs" },
+    { "id": "pending", "module": "plugin/lib/pending.mjs" },
+    { "id": "pr-env-names", "module": "plugin/lib/pr-env-names.mjs" },
+    { "id": "pr-execution-surface", "module": "plugin/lib/pr-execution-surface.mjs" },
+    { "id": "prd-section", "module": "plugin/lib/prd-section.mjs" },
+    { "id": "prior-art-index", "module": "plugin/lib/prior-art-index.mjs" },
+    { "id": "prior-art-sweep", "module": "plugin/lib/prior-art-sweep.mjs" },
+    { "id": "prior-art-verify", "module": "plugin/lib/prior-art-verify.mjs" },
+    { "id": "profile", "module": "plugin/lib/profile.mjs" },
+    { "id": "project-map", "module": "plugin/lib/project-map.mjs" },
+    { "id": "project-state", "module": "plugin/lib/project-state.mjs" },
+    { "id": "public-scan", "module": "plugin/lib/public-scan.mjs" },
+    { "id": "publish-batch", "module": "plugin/lib/publish-batch.mjs" },
+    { "id": "release", "module": "plugin/lib/release.mjs" },
+    { "id": "research-repeat-count", "module": "plugin/lib/research-repeat-count.mjs" },
+    { "id": "review-calibration", "module": "plugin/lib/review-calibration.mjs" },
+    { "id": "review-worktree", "module": "plugin/lib/review-worktree.mjs" },
+    { "id": "task-lint", "module": "plugin/lib/task-lint.mjs" },
+    { "id": "undo", "module": "plugin/lib/undo.mjs" },
+    { "id": "verify-secret", "module": "plugin/lib/verify-secret.mjs" },
+    { "id": "weakened-tests", "module": "plugin/lib/weakened-tests.mjs" }
+  ],
+  "trackers": ["github", "none", "openproject"],
+  "deployers": ["amplify-pointer", "jenkins-promote"],
+  "radar": "plugin/shared/radar-sources.json",
+  "specs": [
+    "docs/specs/gates.md",
+    "docs/specs/approvals.md",
+    "docs/specs/cross-host.md",
+    "docs/specs/roles.md",
+    "docs/specs/extensibility.md",
+    "docs/specs/research-governance.md"
+  ],
+  "maintainer": {
+    "instructions": ["AGENTS.md", "CLAUDE.md"],
+    "advisorSkill": "plugin/skills/advisor/SKILL.md",
+    "cli": "scripts/kit-ctl.mjs"
+  },
+  "retired": []
+}

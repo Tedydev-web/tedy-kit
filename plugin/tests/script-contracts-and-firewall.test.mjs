@@ -5,12 +5,14 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { evaluate as firewallEvaluate } from "../gates/context-firewall-gate.mjs";
+import { evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
 import { approvalLoad } from "../lib/approval-load.mjs";
 import { matchesScriptContract } from "../lib/script-contracts.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const MAP_SCRIPT = new URL("../scripts/project-map.mjs", import.meta.url).pathname;
 const SCRIPTS_DIR = new URL("../scripts", import.meta.url).pathname;
+const KIT_CTL = new URL("../../scripts/kit-ctl.mjs", import.meta.url).pathname;
 
 test("project-map.mjs get reads nested object and array fields by map name or resolved cwd", () => {
   const profile = tempDir("tedy-map-get-profile-");
@@ -45,12 +47,36 @@ test("script-contracts auto-allows canonical read, preview, dry-run, and moves c
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/infra-run.mjs read demo/dev -- docker ps`), true);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --summary`), true);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --moves "summary"`), true);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/prior-art-sweep.mjs --list-domains`), true);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} inspect --topic approval`), true);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} trace-slice --days 3`), true);
 
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/github-write.mjs post draft.md --repo o/r`), false);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/prior-art-sweep.mjs --topic agent`), false);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} inspect --repo /tmp/other`), false);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} scaffold cli foo`), false);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --shows "summary"`), false);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/infra-run.mjs run demo/dev -- docker restart x`), false);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/project-map.mjs get alpha > /etc/passwd`), false);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/project-map.mjs get alpha <>/tmp/rw`), false);
+  assert.equal(matchesScriptContract(`cd . > /tmp/victim && node ${SCRIPTS_DIR}/labels.mjs`), false);
+  assert.equal(matchesScriptContract(`cd . > /tmp/victim`), false);
+  assert.equal(matchesScriptContract(`cd .`), false);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/labels.mjs | cd .`), false);
+  assert.equal(matchesScriptContract(`/tmp/evil/node ${SCRIPTS_DIR}/labels.mjs`), false);
   assert.equal(matchesScriptContract(`node /tmp/untrusted/project-map.mjs get alpha`), false);
+
+  const repoDir = new URL("../..", import.meta.url).pathname;
+  for (const topic of ["infra.json", "deploy-tiers", ".claude/settings.json", ".gemini/GEMINI.md"]) {
+    assert.equal(
+      profileGuardEvaluate({
+        tool_name: "Bash",
+        cwd: repoDir,
+        tool_input: { command: `node ${KIT_CTL} inspect --topic ${topic}` },
+      }),
+      null,
+    );
+  }
 });
 
 test("context-firewall denies unbounded Read and cat/tail dumps over threshold while allowing bounded reads and pipes", () => {

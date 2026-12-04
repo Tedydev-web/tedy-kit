@@ -9,6 +9,7 @@ const HOME_PATH = /\/(?:home|Users)\/[A-Za-z0-9._-]+\//;
 const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const LONG_HEX = /\b[A-Fa-f0-9]{32,}\b/g;
 const PINNED_GITHUB_SHA = /(github\.com\/[\w.-]+\/[\w.-]+\/(?:blob|tree|commit)\/)[0-9a-f]{40}(?![0-9A-Fa-f])/g;
+const SWEEP_RECEIPT_SHA = /^(sweep-receipt: sha256:)[0-9a-f]{16,64}(?=\s+\()/gm;
 const TOKEN_SHAPE = new RegExp(SECRET_SHAPE.source);
 const QUOTED_SECRET = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)["']?\s*[:=]\s*["'][^"'\s$<>{}]{8,}["']/i;
 const KEY_MATERIAL = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}/;
@@ -35,13 +36,13 @@ function emailHit(line) {
   return false;
 }
 
-export const secretShaped = (line) => TOKEN_SHAPE.test(line.replace(PINNED_GITHUB_SHA, "$1").replace(LONG_HEX, "")) || QUOTED_SECRET.test(line) || KEY_MATERIAL.test(line);
+export const secretShaped = (line) => TOKEN_SHAPE.test(line.replace(PINNED_GITHUB_SHA, "$1").replace(SWEEP_RECEIPT_SHA, "$1").replace(LONG_HEX, "")) || QUOTED_SECRET.test(line) || KEY_MATERIAL.test(line);
 
 function lineRules(line, denylist) {
   const rules = [];
   if (HOME_PATH.test(line)) rules.push("home-path");
   if (emailHit(line)) rules.push("email");
-  const unpinned = line.replace(PINNED_GITHUB_SHA, "$1");
+  const unpinned = line.replace(PINNED_GITHUB_SHA, "$1").replace(SWEEP_RECEIPT_SHA, "$1");
   const withoutHex = unpinned.replace(LONG_HEX, "");
   if (secretShaped(line)) rules.push("secret");
   if (withoutHex !== unpinned) rules.push("long-hex");
