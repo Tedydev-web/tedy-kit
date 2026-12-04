@@ -686,3 +686,93 @@ test("hardened cross-surface parity: compact double-encoded transcripts, O(1) su
   assert.equal(manyHugeDeny.out.decision, "deny");
   assert.match(manyHugeDeny.out.reason, /context-firewall/);
 });
+
+test("PreInvocation recovers active role from SKILL.md read_file once per <CONTEXT_SUMMARY> compaction and stays silent otherwise", () => {
+  const profile = profileWith({ language: { chat: "vi" } });
+  const state = tempDir("tedy-agy-preinv-state-");
+  const logs = join(tempDir("tedy-agy-preinv-logs-"), "brain", "conv-comp-1", ".system_generated", "logs");
+  mkdirSync(logs, { recursive: true });
+  const tx = join(logs, "transcript.jsonl");
+  writeFileSync(
+    tx,
+    [
+      { step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", status: "DONE", created_at: "2026-12-04T10:00:00Z", content: "review PR" },
+      {
+        step_index: 1,
+        source: "MODEL",
+        type: "PLANNER_RESPONSE",
+        status: "DONE",
+        created_at: "2026-12-04T10:00:02Z",
+        tool_calls: [{ name: "read_file", args: { Path: "/opt/gemini/config/plugins/tedy/skills/tedy-review-pr/SKILL.md" } }],
+      },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join("\n") + "\n",
+  );
+
+  const normalTurn = runHook(
+    {
+      hookEventName: "PreInvocation",
+      conversationId: "conv-comp-1",
+      rootConversationId: "conv-comp-1",
+      transcriptPath: tx,
+      lastUserInput: "tiếp tục kiểm tra PR",
+    },
+    { profile, state },
+  );
+  assert.deepEqual(normalTurn.out, {});
+
+  const subCompaction = runHook(
+    {
+      hookEventName: "PreInvocation",
+      conversationId: "sub-comp-1",
+      rootConversationId: "conv-comp-1",
+      transcriptPath: tx,
+      lastUserInput: "<CONTEXT_SUMMARY>\nSummary v1\n</CONTEXT_SUMMARY>",
+    },
+    { profile, state },
+  );
+  assert.deepEqual(subCompaction.out, {});
+
+  const firstCompaction = runHook(
+    {
+      hookEventName: "PreInvocation",
+      conversationId: "conv-comp-1",
+      rootConversationId: "conv-comp-1",
+      transcriptPath: tx,
+      lastUserInput: "<CONTEXT_SUMMARY>\nSummary v1\n</CONTEXT_SUMMARY>",
+    },
+    { profile, state },
+  );
+  assert.ok(Array.isArray(firstCompaction.out.injectSteps));
+  const msg = firstCompaction.out.injectSteps[0].systemMessage.systemMessage;
+  assert.match(msg, /Active role before compaction: \/tedy-review-pr/);
+  assert.match(msg, /skills\/tedy-review-pr\/SKILL\.md/);
+  assert.match(msg, /ask_question/);
+  assert.match(msg, /options/);
+  assert.doesNotMatch(msg, /AskUserQuestion|\/tedy:review-pr|option labels and descriptions/);
+
+  const duplicateCompaction = runHook(
+    {
+      hookEventName: "PreInvocation",
+      conversationId: "conv-comp-1",
+      rootConversationId: "conv-comp-1",
+      transcriptPath: tx,
+      lastUserInput: "<CONTEXT_SUMMARY>\nSummary v1\n</CONTEXT_SUMMARY>",
+    },
+    { profile, state },
+  );
+  assert.deepEqual(duplicateCompaction.out, {});
+
+  const secondCompaction = runHook(
+    {
+      hookEventName: "PreInvocation",
+      conversationId: "conv-comp-1",
+      rootConversationId: "conv-comp-1",
+      transcriptPath: tx,
+      lastUserInput: "<CONTEXT_SUMMARY>\nSummary v2 later\n</CONTEXT_SUMMARY>",
+    },
+    { profile, state },
+  );
+  assert.ok(Array.isArray(secondCompaction.out.injectSteps));
+});

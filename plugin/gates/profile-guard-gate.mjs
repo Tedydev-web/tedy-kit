@@ -25,7 +25,7 @@ const RG_PREPROCESSOR = /^--(?:pre|hostname-bin)(?:=|$)/;
 const GIT_WRITES_OR_RUNS = /^(?:--output(?:=|$)|--ext-diff$|-O|--open-files-in-pager(?:=|$))/;
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
 const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
-const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|keybindings\.json|GEMINI\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:antigravity-cli|hooks|plugins|rules|skills|agents)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)|(?:\.agents?|_agents?)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|(?:hooks|plugins)\b)|\.antigravity-plugin\b/;
+const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|keybindings\.json|GEMINI\.md|tedy-rules\.agy\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:antigravity-cli|hooks|plugins|rules|skills|agents)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)|(?:\.agents?|_agents?)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|(?:hooks|plugins)\b)|\.antigravity-plugin\b/;
 const WORKSPACE_AGY_EXEC = /(?:^|[\\/])(?:\.agents?|_agents?)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|(?:hooks|plugins)(?:[\\/]|$))|(?:^|[\\/])\.antigravity-plugin(?:[\\/]|$)/i;
 const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
 const HOME_VARIABLE = /^\$(?:\{HOME\}|HOME(?![A-Za-z0-9_]))/;
@@ -314,6 +314,7 @@ function agySettingsPlaces(gemini, t3Providers) {
       join(g, "settings.json"),
       join(g, "settings.local.json"),
       join(g, "GEMINI.md"),
+      join(g, "tedy-rules.agy.md"),
       join(g, "AGENTS.md"),
       join(g, "antigravity", "settings.json"),
       join(g, "antigravity", "settings.local.json"),

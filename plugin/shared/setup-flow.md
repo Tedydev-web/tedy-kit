@@ -21,10 +21,10 @@ Every run starts with `node <plugin>/scripts/profile.mjs doctor`. When its first
    - `conventions.draftPrOnly`: pull requests open as drafts.
    - `conventions.none`: neither.
 3. `node <plugin>/scripts/profile.mjs init` followed by each chosen key (`noComments`, `draftPrOnly`), with `TEDY_PROFILE_DIR=<folder>` in front for another folder. It creates `config.json` with `ghWrites` and `publishQuote` on plus the chosen keys, `rules.md` from the template and `projects/`, and never overwrites a file.
-4. When no line of `~/.claude/CLAUDE.md` imports the profile's `rules.md` (any `@` path that resolves to it, `~` included), ask one `AskUserQuestion` before touching it; on approval back it up and append `@<profile>/rules.md`, so the rules load in every new session.
+4. When `~/.claude` exists and no line of `~/.claude/CLAUDE.md` imports the profile's `rules.md` (any `@` path that resolves to it, `~` included), ask one `AskUserQuestion` before touching it; on approval back it up and append `@<profile>/rules.md`, so the rules load in every new session. When `~/.gemini` exists and `agy-gemini-md` or `agy-plugin` is flagged by `doctor`, offer `node <plugin>/scripts/profile.mjs antigravity-sync` in the same step so `~/.gemini/GEMINI.md` and the Antigravity bundle stay aligned.
 5. Quote the `profile.mjs doctor` output and say that any gate can be switched in `config.json` (`<plugin>/shared/profile-layout.md`). Then continue with the bare run or the update.
 
-Any other `fail` line in the `profile.mjs doctor` output (`release-worktree`, `rules-size`, `claude-md-imports`, `claude-version`, `publish-ask-rules`, `settings-guard`, `config`): quote it, then one `AskUserQuestion` whether to fix it now or continue with it open. A `warn override` line, `infra.json` and the public-scan denylist are covered in `<plugin>/shared/setup-advanced.md`; read it only for such a line or when the user asks.
+Any other `fail` line in the `profile.mjs doctor` output (`release-worktree`, `rules-size`, `claude-md-imports`, `claude-version`, `retired-ask-rules`, `settings-guard`, `agy-plugin`, `agy-gemini-md`, `agy-t3-links`, `agy-settings-guard`, `config`): quote it, then one `AskUserQuestion` whether to fix it now or continue with it open. A `warn override` line, `infra.json` and the public-scan denylist are covered in `<plugin>/shared/setup-advanced.md`; read it only for such a line or when the user asks.
 
 ## Bare run: `/tedy:setup`
 

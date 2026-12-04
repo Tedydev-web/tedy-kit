@@ -197,3 +197,33 @@ test("check needs --repo and a map that covers it", async () => {
   assert.equal(await check([], {}), 2);
   await assert.rejects(check(["--repo", tempDir("tedy-digest-none-")], setup().deps), /no project map/);
 });
+
+test("transcriptEntries aggregates Antigravity token spend (including subagents) and user earlier-work prompts (excluding subagents)", async () => {
+  const claudeRoot = tempDir("tedy-digest-empty-claude-");
+  const brain = join(tempDir("tedy-digest-agy-brain-"), "brain");
+  mkdirSync(join(brain, "main-conv", ".system_generated", "logs"), { recursive: true });
+  mkdirSync(join(brain, "main-conv", ".system_generated", "subagents"), { recursive: true });
+  writeFileSync(join(brain, "main-conv", ".system_generated", "subagents", "sub-conv.json"), "{}");
+  mkdirSync(join(brain, "sub-conv", ".system_generated", "logs"), { recursive: true });
+
+  const at = "2026-11-20T00:00:00Z";
+  writeFileSync(
+    join(brain, "main-conv", ".system_generated", "logs", "transcript.jsonl"),
+    [
+      JSON.stringify({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: at, content: "Command Working Directory: /w/shop\n<user_request>viết mail giống lần trước</user_request>" }),
+      JSON.stringify({ step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", created_at: at, input_tokens: 120, cache_read_tokens: 400, output_tokens: 55 }),
+    ].join("\n") + "\n",
+  );
+  writeFileSync(
+    join(brain, "sub-conv", ".system_generated", "logs", "transcript.jsonl"),
+    [
+      JSON.stringify({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: at, content: "giống lần trước subagent prompt" }),
+      JSON.stringify({ step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", created_at: at, input_tokens: 30, cache_read_tokens: 0, output_tokens: 15, tool_calls: [{ name: "read_file", args: { Path: "/w/shop/src/index.ts" } }] }),
+    ].join("\n") + "\n",
+  );
+
+  const result = await transcriptEntries(SINCE, claudeRoot, [brain]);
+  assert.deepEqual(result.prompts, [{ at, cwd: "/w/shop", text: "viết mail giống lần trước" }]);
+  const spend = spendBy(result.items, SINCE, (cwd) => (cwd.startsWith("/w/shop") ? "shop" : null));
+  assert.deepEqual(spend, { shop: { calls: 2, input: 150, cacheRead: 400, output: 70 } });
+});

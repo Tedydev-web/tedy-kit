@@ -2,6 +2,7 @@ import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { defaultAgyBrainDirs, extractAgyUserPrompt, listAgyTranscriptFiles, unwrapAgyArg } from "./agy-transcripts.mjs";
 import { stateDir } from "./state-dir.mjs";
 import { gateSwitches } from "./hook-io.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -52,7 +53,14 @@ function forEachJsonLine(file, visit, chunkSize = 1 << 20) {
   }
 }
 
-export function approvalLoad({ state = stateDir(), projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects"), since } = {}) {
+export function approvalLoad(opts = {}) {
+  const hasExplicitProjects = Object.prototype.hasOwnProperty.call(opts, "projects");
+  const {
+    state = stateDir(),
+    projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects"),
+    agyBrains = hasExplicitProjects ? [] : defaultAgyBrainDirs(),
+    since,
+  } = opts;
   const days = {};
   const byHook = {};
   const day = (at) => (days[at.slice(0, 10)] ??= { hookAsks: 0, questions: 0, asked: 0, prompts: 0 });
@@ -78,13 +86,40 @@ export function approvalLoad({ state = stateDir(), projects = join(process.env.C
       }
     });
   }
+  const sinceMs = Date.parse(since);
+  for (const { file, convId, compact, isSubagent } of listAgyTranscriptFiles(agyBrains, Number.isNaN(sinceMs) ? 0 : sinceMs)) {
+    forEachJsonLine(file, (text) => {
+      if (!text.includes('"created_at"')) return;
+      const entry = parse(text);
+      const at = entry?.created_at;
+      if (typeof at !== "string" || at < since) return;
+      if (!isSubagent && entry.type === "USER_INPUT" && entry.source === "USER_EXPLICIT" && extractAgyUserPrompt(entry.content)) {
+        const pKey = `agy-p:${convId}:${entry.step_index ?? at}`;
+        if (!seen.has(pKey)) {
+          seen.add(pKey);
+          day(at).prompts += 1;
+        }
+      }
+      if (entry.type === "PLANNER_RESPONSE" && Array.isArray(entry.tool_calls)) {
+        entry.tool_calls.forEach((call, idx) => {
+          if (call?.name !== "ask_question") return;
+          const qKey = `agy-q:${convId}:${entry.step_index ?? 0}:${idx}`;
+          if (seen.has(qKey)) return;
+          seen.add(qKey);
+          const args = compact ? unwrapAgyArg(call.args ?? {}) : (call.args ?? {});
+          day(at).questions += 1;
+          day(at).asked += Array.isArray(args?.questions) ? args.questions.length : 1;
+        });
+      }
+    });
+  }
   return { since, days: Object.fromEntries(Object.entries(days).sort()), byHook };
 }
 
 export function formatLoad({ since, days, byHook }) {
   const rows = Object.entries(days).map(([date, row]) => `| ${date} | ${row.hookAsks} | ${row.questions} | ${row.asked} | ${row.prompts} |`);
   const hooks = Object.entries(byHook).sort((a, b) => b[1] - a[1]).map(([hook, count]) => `${hook} ${count}`).join(", ");
-  return [`Approval load since ${since} (hook asks from the gate log; AskUserQuestion calls and questions, and typed prompts, from Claude Code transcripts)`, "", "| day | hook asks | AskUserQuestion calls | questions | typed prompts |", "|---|---|---|---|---|", ...rows, "", `hook asks by gate: ${hooks || "none"}`].join("\n");
+  return [`Approval load since ${since} (hook asks from the gate log; question calls, questions and typed prompts from Claude Code and Antigravity transcripts)`, "", "| day | hook asks | AskUserQuestion calls | questions | typed prompts |", "|---|---|---|---|---|", ...rows, "", `hook asks by gate: ${hooks || "none"}`].join("\n");
 }
 
 export function run() {

@@ -15,6 +15,7 @@ const SUBCOMMAND_ALLOW = {
   "infra-run.mjs": new Set(["read", "preview"]),
   "outbox.mjs": new Set(["summary", "list", "stage", "clear"]),
   "undo.mjs": new Set(["list"]),
+  "dual-host-smoke.mjs": new Set(["check"]),
 };
 
 const ALWAYS_ALLOW_SCRIPTS = new Set(["approval-load.mjs", "pr-execution-surface.mjs", "labels.mjs"]);

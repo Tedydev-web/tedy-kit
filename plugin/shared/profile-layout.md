@@ -17,7 +17,7 @@ The engine (this plugin) holds no personal or project data. Everything that belo
 ```
 <profile>/
   config.json            gate switches and chat language; optional, defaults below
-  rules.md               always-on rules, imported from ~/.claude/CLAUDE.md
+  rules.md               always-on rules, imported from ~/.claude/CLAUDE.md and compiled to ~/.gemini/tedy-rules.agy.md by profile.mjs antigravity-sync
   style/<name>.md        overrides plugin/shared/style/<name>.md
   overrides.json         the kit file each override was last checked against; profile.mjs pin and rebase write it
   projects/<name>.json   project maps (fields in plugin/shared/project-map-schema.md); a legacy <name>.md is read until migrated
@@ -42,7 +42,7 @@ Runtime state (gate log, draft snapshots, last check times) lives in `TEDY_STATE
 | `gates.roleGate` | boolean | none | Obsolete (ADR 0023): the role gate is removed with the job layer. The key loads and is ignored |
 | `gates.publishQuote` | boolean | `false` | Refuse a `github-write.mjs` post, reply or edit until the exact body was quoted to the user after its last change |
 | `gates.ghWrites` | boolean | `false` | Block direct `gh` writes (close, edit, comment, API POST) so everything published to GitHub goes through `github-write.mjs` after the user approves the draft |
-| `gates.publishApproval` | `"ask"` or `"answer"` | none | Obsolete (ADR 0022): a publish is approved once, at the `permissions.ask` prompt. Either value loads and is read as ask; `profile.mjs doctor` prints one obsolete line for `"answer"`, and `profile.mjs publish-approval ask` drops the key, restores the kit's 28 publish ask rules and 2 infra runner ask rules in `~/.claude/settings.json` and removes the retired deny rule on the approval tickets |
+| `gates.publishApproval` | `"ask"` or `"answer"` | none | Obsolete (ADR 0022, ADR 0067): one-way doors are held by `gate-dispatch.mjs` with `[AP-<8hex>]` grants. `profile.mjs doctor` prints one obsolete line for `"answer"`, and `profile.mjs publish-approval ask` drops the key, removes the 31 retired Bash ask rules and installs the 3 `<state>/grants/**` deny rules in `~/.claude/settings.json` |
 | `gates.pushExempt` | string[] | `[]` | Repositories whose pushes to an integration branch need no prompt; `~/` expands to the home directory |
 | `gates.approvals` | `"strict"`, `"standard"` or `"light"` | `"standard"` | How often skills stop for the user; `decision-points.md` (Approval modes) says what each changes. `light` also lets a batch that only sets tracker status or assignee run with no prompt. An unreadable config counts as `strict` (ADR 0035) |
 | `language.chat` | string | `"en"` | Language of replies, of question labels and of the questions the agent writes itself, and of the comment rules in a directory no project map covers. When it is not `en`, the session hook restates it after a compaction |
@@ -50,10 +50,10 @@ Runtime state (gate log, draft snapshots, last check times) lives in `TEDY_STATE
 The defaults apply when no profile exists. `profile.mjs init [noComments] [draftPrOnly]` writes a `config.json` with `ghWrites` and `publishQuote` on, plus each team convention named on the command line.
 
 Gates that protect every user stay on regardless of the config:
-- a prompt before a push to an integration branch, before a push that rewrites history, and before `gh pr merge`, `gh pr ready` or the equivalent `gh api` calls;
+- an `[AP-<8hex>]` hold before a push to an integration branch, before a push that rewrites history, and before `gh pr merge`, `gh pr ready` or the equivalent `gh api` calls (unless explicitly authorized by user turn intent);
 - in a project whose map has a `tracker`, a refusal of `gh pr create` whose body carries neither the tracker's reference nor its no-item first line;
-- a prompt before a `node <script>` publish that no `permissions.ask` rule covers, or whose form the rules do not match;
-- the tracker token, profile guard, reviewer, tester, review-run, infra, infra-secrets and host-write gates.
+- an `[AP-<8hex>]` hold before a one-way `publish-batch.mjs --shows` or `infra-run.mjs run`, and a direct refusal of wrapped or unreadable publish commands;
+- the context-firewall, tracker token, profile guard, reviewer, tester, review-run, infra, infra-secrets and host-write gates.
 
 A profile directory that has `rules.md` but no `config.json` turns every personal gate on.
 

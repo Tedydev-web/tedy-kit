@@ -50,10 +50,17 @@ export function decideNudge(entries, stopHookActive, lastMessage) {
   return PROSE_QUESTION.test(tail) ? { nudge: true, why: "prose-question", tail: tail.slice(-120), text: NUDGE } : { nudge: false, why: "no-question" };
 }
 
+const AGY_SKILL_PATH = /[\\/]skills[\\/](?:tedy-)?(dev|devops|pending|pm|reconcile|review-pr|setup|tester)[\\/]SKILL\.md$/;
+
 export function activeRole(entries) {
-  const roles = toolUses(entries)
-    .filter((use) => use.name === "Skill" && typeof use.input?.skill === "string" && use.input.skill.startsWith("tedy:"))
-    .map((use) => use.input.skill);
+  const roles = toolUses(entries).flatMap((use) => {
+    if (use.name === "Skill" && typeof use.input?.skill === "string" && use.input.skill.startsWith("tedy:")) return [use.input.skill];
+    if (use.name === "Read" && typeof use.input?.file_path === "string") {
+      const match = AGY_SKILL_PATH.exec(use.input.file_path);
+      if (match) return [`tedy:${match[1]}`];
+    }
+    return [];
+  });
   return roles.length ? roles[roles.length - 1] : null;
 }
 
@@ -121,7 +128,13 @@ export function reloadHint(path, changedMs) {
   return `This session last loaded the tedy hooks before hooks.json changed at ${new Date(changedMs).toISOString()}, so newer gates do not run here yet. Tell the user in this reply to run /reload-plugins in this session.`;
 }
 
-export const languageReminder = (language) => (language === "en" ? "" : `Chat language: ${language}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.`);
+export const languageReminder = (language, host = "claude") => {
+  if (language === "en") return "";
+  if (host === "agy") {
+    return `Chat language: ${language}. Write replies and every field of an ask_question call (question text and each plain-string entry in options) in it.`;
+  }
+  return `Chat language: ${language}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.`;
+};
 
 function runRoleReminder() {
   const input = readHookInput();
