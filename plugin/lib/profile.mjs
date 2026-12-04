@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkAntigravityPlugin, geminiMdInlinedInfo, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
-import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
+import { CLAUDE_SETTINGS, RETIRED_ASK_RULES, grantDenyRules, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { hostTools } from "./host-tools-check.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
@@ -135,28 +135,36 @@ function shipCommand(versionDetail, file, env) {
   return [true, "the built-in /ship and /steward are on", `warn ship-command: their own commit, push and pull request do not pass through the kit's gates, by the Claude Code docs; to turn both off, ${fix}${unread}`];
 }
 
-function publishAskRules(file) {
+function retiredAskCheck(file) {
   let ask;
   try {
     ({ ask } = readSettings(file));
   } catch (error) {
     return [false, `${error.message}; run profile.mjs publish-approval ask`];
   }
-  const present = KIT_PUBLISH_ASK_RULES.filter((rule) => ask.includes(rule)).length;
-  const count = `${present}/${KIT_PUBLISH_ASK_RULES.length} in ${file}`;
-  return present === KIT_PUBLISH_ASK_RULES.length ? [true, count] : [false, `${count}, so a kit publish may not prompt; run profile.mjs publish-approval ask`];
+  const lingering = RETIRED_ASK_RULES.filter((rule) => ask.includes(rule));
+  return lingering.length
+    ? [false, `${lingering.length} retired kit Bash ask rule(s) in ${file}, which force raw shell prompts; run profile.mjs publish-approval ask`]
+    : [true, `0 retired kit ask rules in ${file}`];
 }
 
-function infraAskRules(file) {
-  let ask;
+function grantGuardRulesCheck(file, env) {
+  let deny;
   try {
-    ({ ask } = readSettings(file));
+    ({ deny } = readSettings(file));
   } catch (error) {
     return [false, `${error.message}; run profile.mjs publish-approval ask`];
   }
-  const missing = KIT_INFRA_ASK_RULES.filter((rule) => !ask.includes(rule));
-  const count = `${KIT_INFRA_ASK_RULES.length - missing.length}/${KIT_INFRA_ASK_RULES.length} in ${file}`;
-  return missing.length ? [false, `${count}, missing ${missing.join(", ")}, so an infra-run.mjs run or read may not prompt (the infra gate still asks); run profile.mjs publish-approval ask`] : [true, count];
+  const required = grantDenyRules(stateDir(env));
+  const missing = required.filter((rule) => {
+    const verb = rule.slice(0, rule.indexOf("("));
+    const anyGrants = new RegExp(`^${verb}\\([^)]*\\/grants\\/\\*\\*\\)$`);
+    return !deny.includes(rule) && !deny.some((item) => anyGrants.test(item));
+  });
+  const count = `${required.length - missing.length}/${required.length} in ${file}`;
+  return missing.length
+    ? [true, `${count} (profile-guard-gate enforces <state>/grants/)`, `warn grant-guard-rules: missing ${missing.join(", ")}; run profile.mjs publish-approval ask`]
+    : [true, count];
 }
 
 function settingsGuard(file, env = process.env) {
@@ -166,13 +174,13 @@ function settingsGuard(file, env = process.env) {
   if (hooksFile) {
     let entry;
     try {
-      entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("profile-guard-gate.mjs")));
+      entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("gate-dispatch.mjs") || hook.command.includes("profile-guard-gate.mjs")));
     } catch (error) {
       return [false, `${hooksFile}: ${error.message}`];
     }
     const matcher = entry ? new RegExp(entry.matcher) : null;
     const unmatched = ["Edit", "Write", "Bash"].filter((tool) => !matcher?.test(tool));
-    if (unmatched.length) return [false, `profile-guard-gate is not registered for ${unmatched.join(", ")} in ${hooksFile}`];
+    if (unmatched.length) return [false, `gate-dispatch is not registered for ${unmatched.join(", ")} in ${hooksFile}`];
   } else {
     const agyHooks = fileURLToPath(new URL("../hooks.json", import.meta.url));
     try {
@@ -183,24 +191,24 @@ function settingsGuard(file, env = process.env) {
       return [false, `${agyHooks}: ${error.message}`];
     }
   }
-  const gate = fileURLToPath(new URL("../gates/profile-guard-gate.mjs", import.meta.url));
+  const gate = fileURLToPath(new URL("../lib/gate-dispatch.mjs", import.meta.url));
   const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-guard-"));
-  const asks = (path) => {
+  const holds = (path) => {
     const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: path }, cwd: "/" });
     const out = execFileSync(process.execPath, [gate], { input, encoding: "utf8", env: { ...process.env, TEDY_CLAUDE_SETTINGS: file, TEDY_STATE_DIR: scratch } });
     const output = out ? JSON.parse(out).hookSpecificOutput : null;
-    return output?.permissionDecision === "ask" && output.permissionDecisionReason.includes("Claude Code's user settings");
+    return output?.permissionDecision === "deny" && output.permissionDecisionReason.includes("Claude Code's user settings");
   };
   let missed;
   try {
-    missed = [file, join(dirname(file), "settings.local.json")].filter((path) => !asks(path));
+    missed = [file, join(dirname(file), "settings.local.json")].filter((path) => !holds(path));
   } catch (error) {
-    return [false, `profile-guard-gate could not be run: ${error.message}`];
+    return [false, `gate-dispatch could not be run: ${error.message}`];
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  if (missed.length) return [false, `profile-guard-gate does not ask before an edit to ${missed.join(" or ")}`];
-  return [true, `profile-guard-gate asks before an edit to ${file} and the settings.local.json beside it`];
+  if (missed.length) return [false, `profile-guard-gate does not hold an edit to ${missed.join(" or ")}`];
+  return [true, `profile-guard-gate holds an edit to ${file} and the settings.local.json beside it`];
 }
 
 function agyVersion(env) {
@@ -275,27 +283,33 @@ function agyT3LinksCheck(gemini, t3Providers) {
 }
 
 function agySettingsGuardCheck(gemini, t3Providers) {
-  const gate = fileURLToPath(new URL("../gates/profile-guard-gate.mjs", import.meta.url));
+  const hook = fileURLToPath(new URL("../lib/antigravity-hook.mjs", import.meta.url));
   const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-agy-guard-"));
-  const asks = (path) => {
-    const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: path }, cwd: "/" });
-    const out = execFileSync(process.execPath, [gate], {
+  const holds = (path) => {
+    const input = JSON.stringify({
+      hookEventName: "PreToolUse",
+      conversationId: "doc-check",
+      rootConversationId: "doc-check",
+      cwd: "/",
+      toolCall: { id: "t1", name: "write_file", args: { Path: path, Content: "{}" } },
+    });
+    const out = execFileSync(process.execPath, [hook, "PreToolUse"], {
       input,
       encoding: "utf8",
       env: { ...process.env, TEDY_GEMINI_DIR: gemini, TEDY_T3_PROVIDERS_DIR: t3Providers, TEDY_STATE_DIR: scratch },
     });
-    const output = out ? JSON.parse(out).hookSpecificOutput : null;
-    return output?.permissionDecision === "ask" && output.permissionDecisionReason.includes("Antigravity's user settings");
+    const output = out ? JSON.parse(out) : null;
+    return output?.decision === "deny" && String(output.reason ?? "").includes("Antigravity's user settings");
   };
   let missed;
   try {
-    missed = [join(gemini, "settings.json"), join(gemini, "antigravity-cli", "settings.json"), join(gemini, "config", "hooks.json")].filter((path) => !asks(path));
+    missed = [join(gemini, "settings.json"), join(gemini, "antigravity-cli", "settings.json"), join(gemini, "config", "hooks.json")].filter((path) => !holds(path));
   } catch (error) {
-    return [false, `profile-guard-gate could not check Antigravity paths: ${error.message}`];
+    return [false, `antigravity-hook could not check Antigravity paths: ${error.message}`];
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  return missed.length ? [false, `profile-guard-gate does not ask before an edit to ${missed.join(" or ")}`] : [true, `profile-guard-gate asks before an edit to ${gemini}/settings.json, antigravity-cli/settings.json and config/hooks.json`];
+  return missed.length ? [false, `profile-guard-gate does not hold an edit to ${missed.join(" or ")}`] : [true, `profile-guard-gate holds an edit to ${gemini}/settings.json, antigravity-cli/settings.json and config/hooks.json`];
 }
 
 function releaseWorktree(dir, env) {
@@ -346,8 +360,8 @@ function doctor(dir, env = process.env) {
   check("claude-md-imports", claudeMdImports(env));
   const version = claudeVersion(env);
   check("claude-version", version);
-  check("publish-ask-rules", publishAskRules(CLAUDE_SETTINGS));
-  check("runner-ask-rules", infraAskRules(CLAUDE_SETTINGS));
+  check("retired-ask-rules", retiredAskCheck(CLAUDE_SETTINGS));
+  check("grant-guard-rules", grantGuardRulesCheck(CLAUDE_SETTINGS, env));
   check("settings-guard", settingsGuard(CLAUDE_SETTINGS, env));
   const ship = shipCommand(version[1], CLAUDE_SETTINGS, env);
   if (ship) check("ship-command", ship);
@@ -404,29 +418,29 @@ function infraLines(dir, lines, check) {
   else lines.push(`ok infra schema copy: ${copy} matches the kit's`);
 }
 
-const OBSOLETE_ANSWER = 'obsolete: gates.publishApproval "answer" is read as ask, because a publish is approved once, at the command prompt (ADR 0022); run profile.mjs publish-approval ask to drop it, restore the kit publish ask rules and remove the retired deny rules';
+const OBSOLETE_ANSWER = 'obsolete: gates.publishApproval "answer" is obsolete under ADR 0067; run profile.mjs publish-approval ask to drop it, remove retired kit ask and deny rules, and install grant-guard deny rules';
 
 function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   const file = join(dir, "config.json");
   const current = readSettings(settingsFile);
-  const retired = retiredDenyRules().filter((rule) => current.deny.includes(rule)).length;
+  const state = stateDir();
+  const retiredDeny = retiredDenyRules(state).filter((rule) => current.deny.includes(rule)).length;
+  const retiredAsk = RETIRED_ASK_RULES.filter((rule) => current.ask.includes(rule)).length;
+  const requiredGrantDeny = grantDenyRules(state);
+  const grantPresent = requiredGrantDeny.filter((rule) => current.deny.includes(rule)).length;
   if (!restore) {
-    const present = KIT_PUBLISH_ASK_RULES.filter((rule) => current.ask.includes(rule)).length;
-    const infra = KIT_INFRA_ASK_RULES.filter((rule) => current.ask.includes(rule)).length;
-    process.stdout.write(`publish approval: one prompt per publish, from the kit publish ask rules\nkit publish ask rules in ${settingsFile}: ${present}/${KIT_PUBLISH_ASK_RULES.length}\nretired deny rules in ${settingsFile}: ${retired}\nkit infra ask rules in ${settingsFile}: ${infra}/${KIT_INFRA_ASK_RULES.length}\n`);
+    process.stdout.write(`publish approval: one-way doors held by gate-dispatch with [AP-<8hex>] grants (ADR 0067)\nretired kit ask rules in ${settingsFile}: ${retiredAsk}\ngrant guard deny rules in ${settingsFile}: ${grantPresent}/${requiredGrantDeny.length}\nretired deny rules in ${settingsFile}: ${retiredDeny}\n`);
     return 0;
   }
   if (!existsSync(file)) throw new Error(`${file} is missing; run profile.mjs init first`);
   loadConfig(dir);
   const raw = JSON.parse(readFileSync(file, "utf8"));
-  const next = plannedPermissions(current);
+  const next = plannedPermissions(current, state);
   const lines = [];
-  const missing = (rules) => rules.filter((rule) => !current.ask.includes(rule)).length;
-  if (unchanged(current, next)) lines.push(`${settingsFile}: every kit publish and infra ask rule is present and no retired deny rule is left, not written`);
+  if (unchanged(current, next)) lines.push(`${settingsFile}: grant guard deny rules are present and no retired kit ask or deny rule is left, not written`);
   else {
-    const [publish, infra] = [missing(KIT_PUBLISH_ASK_RULES), missing(KIT_INFRA_ASK_RULES)];
-    const { backup, removed } = writePermissions(settingsFile, current, next);
-    lines.push(`${settingsFile}: restored ${publish} kit publish ask rules, removed ${removed} retired rules, restored ${infra} kit infra ask rules; backup ${backup}`);
+    const { backup, removed, added } = writePermissions(settingsFile, current, next);
+    lines.push(`${settingsFile}: installed ${added} grant guard deny rules, removed ${removed} retired rules; backup ${backup}`);
   }
   if (raw.gates && "publishApproval" in raw.gates) {
     const { publishApproval: dropped, ...gates } = raw.gates;
@@ -437,7 +451,7 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   return 0;
 }
 
-const USAGE = "usage: profile.mjs <show|set <setting> <value>|path <relative-path>|doctor|antigravity-sync|init [noComments] [draftPrOnly]|publish-approval [ask]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
+const USAGE = "usage: profile.mjs <show|set <setting> <value>|path <relative-path>|doctor|antigravity-sync|init [noComments] [draftPrOnly]|publish-approval [ask|sync]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
 
 export function rebaseReport(result) {
   if (result.status === "current") return `${result.rel}: no kit commit since its base; nothing to rebase`;
@@ -491,12 +505,12 @@ function main([command, arg, ...rest]) {
     }
   }
   if (command === "publish-approval" && arg === "answer" && !rest.length) {
-    process.stderr.write(`publish-approval answer is gone: a publish is approved once, at the command prompt (ADR 0022); nothing was written. Run profile.mjs publish-approval ask to restore the kit publish ask rules.\n`);
+    process.stderr.write(`publish-approval answer is gone (ADR 0022, ADR 0067); nothing was written. Run profile.mjs publish-approval ask to sync grant-guard deny rules and remove retired kit ask rules.\n`);
     return 2;
   }
-  if (command === "publish-approval" && !rest.length && (arg === undefined || arg === "ask")) {
+  if (command === "publish-approval" && !rest.length && (arg === undefined || arg === "ask" || arg === "sync")) {
     try {
-      return publishApproval(dir, arg === "ask");
+      return publishApproval(dir, arg === "ask" || arg === "sync");
     } catch (error) {
       process.stderr.write(`${error.message}\n`);
       return 1;

@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STATE_DIR, logGate, readHookInput } from "./hook-io.mjs";
+import { recordActionGrants } from "./action-grant.mjs";
 import { chatLanguage, labels } from "./labels.mjs";
 
 export const runApprovalsDir = (state = STATE_DIR) => join(state, "review-runs");
@@ -104,6 +105,8 @@ export function run() {
   try {
     const heads = recordRunApprovals(input);
     if (heads.length) logGate({ hook: "review-run-approval", decision: "approved", heads, tool_use_id: input.tool_use_id });
+    const grants = recordActionGrants(input);
+    if (grants.length) logGate({ hook: "action-grant", decision: "approved", grants, tool_use_id: input.tool_use_id });
   } catch (error) {
     logGate({ hook: "review-run-approval", decision: "record-failed", error: error.message });
   }

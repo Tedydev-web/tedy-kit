@@ -1,0 +1,655 @@
+import { createHash } from "node:crypto";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { isUserPrompt, readTranscriptTail } from "./hook-io.mjs";
+import { profileDir } from "./profile-config.mjs";
+import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
+import { stateDir } from "./state-dir.mjs";
+
+export const GRANT_TTL_MS = 15 * 60 * 1000;
+export const LEASE_TTL_MS = 30 * 60 * 1000;
+export const AUTO_TTL_MS = 3 * 60 * 60 * 1000;
+
+const TOKEN_RE = /\[AP-([0-9a-f]{8})\]/g;
+const REJECT_OPTION = /\b(?:hold|cancel|reject|skip|edit|reword|trim|drop|abort|no)\b|(?:hoãn|hủy|dừng|sửa|cắt bớt|không\b|chưa chạy)/i;
+const LEASE_OPTION = /(?:30\s*(?:phút|min)|lease|phiên này|this session)/i;
+const AUTONOMOUS_ON = /\b(?:don'?t stop|going to bed|run until done|be fully autonomous|--autonomous)\b|(?:đừng dừng|chạy thẳng không dừng|chạy hết đến cuối)/i;
+const AUTONOMOUS_OFF = /\b(?:stop autonomous|no autonomous)\b|(?:dừng chạy thẳng|tắt chạy thẳng)/i;
+const VALUE_FILE_FLAGS = new Set(["--body-file", "-F", "--input", "--file"]);
+const GH_PR_VALUE_FLAGS = new Set(["--repo", "-R", "--body", "-b", "--body-file", "-F", "--subject", "-t", "--author-email", "-A", "--match-head-commit"]);
+const NEGATED_BEFORE_ACTION = /(?:^|[^\p{L}\p{N}_])(?:do\s+not|don'?t|never|not|no|stop|hold|wait|without|skip|không|ko|đừng|chưa|khoan|hoãn|dừng)(?:$|[^\p{L}\p{N}_])/iu;
+const NEGATED_AFTER_ACTION = /^\s*(?:thì\s+)?(?:khoan|đừng|hoãn|dừng|chưa|không\s+(?:làm|chạy|merge|gộp|push|release|phát hành)|do\s+not|don'?t|hold|wait|stop|not\s+yet)(?:$|[^\p{L}\p{N}_])/iu;
+
+export const grantsDir = (state = stateDir()) => join(state, "grants");
+export const stagedDir = (state = stateDir()) => join(grantsDir(state), "staged");
+export const outboxDir = (state = stateDir()) => join(grantsDir(state), "outbox");
+export const intentsDir = (state = stateDir()) => join(grantsDir(state), "turn-intents");
+
+const sha256 = (value) => createHash("sha256").update(value).digest("hex");
+const stripRecommended = (label) => String(label ?? "").replace(/^\(Recommended\)\s+|\s+\(Recommended\)$/g, "").trim();
+
+function ensurePrivateDir(dir) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
+}
+
+function writeAtomicJson(file, payload) {
+  const tmp = `${file}.tmp-${process.pid}-${Math.random().toString(16).slice(2, 8)}`;
+  writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
+  renameSync(tmp, file);
+}
+
+export function rootSession(input) {
+  const raw = input?.agy?.rootConversationId || input?.session_id || "default";
+  return String(raw).replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 96) || "default";
+}
+
+function hashFileIfPresent(path) {
+  try {
+    if (!statSync(path).isFile()) return null;
+    return sha256(readFileSync(path));
+  } catch {
+    return null;
+  }
+}
+
+function collectBatchFileHashes(batchPath, baseDir) {
+  const hashes = {};
+  const batchHash = hashFileIfPresent(batchPath);
+  if (!batchHash) return hashes;
+  hashes[batchPath] = batchHash;
+  try {
+    const parsed = JSON.parse(readFileSync(batchPath, "utf8"));
+    for (const item of Array.isArray(parsed?.items) ? parsed.items : []) {
+      if (!Array.isArray(item)) continue;
+      for (let index = 2; index < item.length; index += 1) {
+        const word = String(item[index]);
+        if (VALUE_FILE_FLAGS.has(word) && item[index + 1]) {
+          const filePath = resolve(baseDir, expandHome(String(item[index + 1])));
+          const digest = hashFileIfPresent(filePath);
+          if (digest) hashes[filePath] = digest;
+          index += 1;
+          continue;
+        }
+        if (!word.startsWith("-")) {
+          const candidate = resolve(baseDir, expandHome(word));
+          const digest = hashFileIfPresent(candidate);
+          if (digest) hashes[candidate] = digest;
+        }
+      }
+    }
+  } catch {}
+  return hashes;
+}
+
+function readPreviewRecord(state, hash) {
+  if (!hash || !/^[0-9a-f]{16}$/.test(hash)) return null;
+  try {
+    return JSON.parse(readFileSync(join(state, "infra-previews", `${hash}.json`), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function commandFileHashes(commandText, cwd, state) {
+  const hashes = {};
+  const { parts } = walkCommands(commandText, cwd);
+  for (const { text, dir } of parts) {
+    const tokens = tokenize(text);
+    const publishBatchAt = tokens.findIndex((token) => /(?:^|\/)publish-batch\.mjs$/.test(token));
+    if (publishBatchAt !== -1 && tokens[publishBatchAt + 1] && !tokens[publishBatchAt + 1].startsWith("-")) {
+      const batchFile = resolve(dir, expandHome(tokens[publishBatchAt + 1]));
+      Object.assign(hashes, collectBatchFileHashes(batchFile, dir));
+    }
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      if (VALUE_FILE_FLAGS.has(token) && tokens[index + 1]) {
+        const filePath = resolve(dir, expandHome(tokens[index + 1]));
+        const digest = hashFileIfPresent(filePath);
+        if (digest) hashes[filePath] = digest;
+        index += 1;
+        continue;
+      }
+      if (token === "--preview" && tokens[index + 1]) {
+        const record = readPreviewRecord(state, tokens[index + 1]);
+        if (record) hashes[`preview:${tokens[index + 1]}`] = sha256(JSON.stringify(record));
+        index += 1;
+        continue;
+      }
+      if (!token.startsWith("-") && /\.(?:md|json|txt)$/i.test(token)) {
+        const candidate = resolve(dir, expandHome(token));
+        const digest = hashFileIfPresent(candidate);
+        if (digest) hashes[candidate] = digest;
+      }
+    }
+  }
+  return Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+export function actionFingerprint(input, { state = stateDir() } = {}) {
+  const tool = String(input?.tool_name ?? "unknown");
+  const cwd = resolve(input?.cwd ?? process.cwd());
+  const toolInput = input?.tool_input ?? {};
+  if (tool === "Bash" || tool === "Monitor" || ( /^mcp__.+__ctx_(?:execute|execute_file)$/.test(tool) && toolInput.language === "shell")) {
+    const command = String(toolInput.command ?? toolInput.code ?? "").trim();
+    const files = commandFileHashes(command, cwd, state);
+    const canonical = JSON.stringify({ kind: "shell", cwd, command, files });
+    const fingerprint = sha256(canonical);
+    return { fingerprint, token: fingerprint.slice(0, 8), kind: "shell", command, cwd };
+  }
+  if (["Edit", "Write", "MultiEdit", "NotebookEdit"].includes(tool)) {
+    const rawPath = String(toolInput.file_path ?? toolInput.notebook_path ?? "");
+    const target = rawPath ? resolve(cwd, expandHome(rawPath)) : "";
+    const canonical = JSON.stringify({ kind: "edit", tool, target, input: toolInput });
+    const fingerprint = sha256(canonical);
+    return { fingerprint, token: fingerprint.slice(0, 8), kind: "edit", target, cwd };
+  }
+  const canonical = JSON.stringify({ kind: "tool", tool, cwd, input: toolInput });
+  const fingerprint = sha256(canonical);
+  return { fingerprint, token: fingerprint.slice(0, 8), kind: "tool", cwd };
+}
+
+function repoFromTokens(tokens) {
+  for (let index = 0; index < tokens.length; index += 1) {
+    if ((tokens[index] === "--repo" || tokens[index] === "-R") && tokens[index + 1]) return tokens[index + 1];
+    if (tokens[index].startsWith("--repo=")) return tokens[index].slice(7);
+    if (tokens[index].startsWith("-R") && tokens[index].length > 2) return tokens[index].slice(2);
+  }
+  return "";
+}
+
+function firstGhPrPositional(tokens, startIndex) {
+  for (let index = startIndex; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (GH_PR_VALUE_FLAGS.has(token)) {
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("-")) continue;
+    return token;
+  }
+  return "";
+}
+
+function isNegatedMatch(text, matchIndex, matchLength) {
+  const clauseStart = Math.max(
+    text.lastIndexOf("\n", matchIndex - 1),
+    text.lastIndexOf(".", matchIndex - 1),
+    text.lastIndexOf("!", matchIndex - 1),
+    text.lastIndexOf("?", matchIndex - 1),
+    text.lastIndexOf(";", matchIndex - 1),
+  ) + 1;
+  let clauseEnd = text.length;
+  for (const sep of ["\n", ".", "!", "?", ";"]) {
+    const idx = text.indexOf(sep, matchIndex + matchLength);
+    if (idx !== -1 && idx < clauseEnd) clauseEnd = idx;
+  }
+  const before = text.slice(Math.max(clauseStart, matchIndex - 48), matchIndex);
+  if (NEGATED_BEFORE_ACTION.test(before)) return true;
+  const after = text.slice(matchIndex + matchLength, Math.min(clauseEnd, matchIndex + matchLength + 32));
+  return NEGATED_AFTER_ACTION.test(after);
+}
+
+export function describeOneWayDoor(input, reason, { state = stateDir(), profile = profileDir() } = {}) {
+  const cleanReason = String(reason ?? "").replace(/\s+/g, " ").trim();
+  const tool = String(input?.tool_name ?? "");
+  const command = String(input?.tool_input?.command ?? input?.tool_input?.code ?? "").trim();
+  if (tool === "Bash" || tool === "Monitor" || command) {
+    const { parts } = walkCommands(command, input?.cwd ?? process.cwd());
+    if (parts.length === 1) {
+      const tokens = tokenize(parts[0].text);
+      const ghAt = tokens.findIndex((token) => basename(token) === "gh");
+      if (ghAt !== -1 && tokens[ghAt + 1] === "pr" && (tokens[ghAt + 2] === "merge" || tokens[ghAt + 2] === "ready")) {
+        const verb = tokens[ghAt + 2];
+        const pr = firstGhPrPositional(tokens, ghAt + 3) || "?";
+        const repo = repoFromTokens(tokens);
+        const method = tokens.find((token) => token === "--squash" || token === "--merge" || token === "--rebase") ?? "";
+        const target = `${repo ? `${repo}#` : "#"}${pr}`;
+        const summary = verb === "merge" ? `Merge PR ${target}${method ? ` (${method.slice(2)})` : ""}` : `Mark PR ${target} ready for review`;
+        return { summary, blastRadius: "Door: one-way · Updates shared pull-request state", leaseEligible: false, leaseScope: null };
+      }
+      const runnerAt = tokens.findIndex((token) => /(?:^|\/)infra-run\.mjs$/.test(token));
+      if (runnerAt !== -1 && tokens[runnerAt + 1] === "run" && tokens[runnerAt + 2]) {
+        const spec = tokens[runnerAt + 2];
+        const previewIdx = tokens.indexOf("--preview");
+        const previewHash = previewIdx !== -1 ? tokens[previewIdx + 1] : null;
+        const record = readPreviewRecord(state, previewHash);
+        let tier = record?.tier ?? null;
+        if (!tier) {
+          try {
+            const [mapName, envName] = String(spec).split("/");
+            if (mapName && envName && !/[/\\]/.test(mapName)) {
+              const map = JSON.parse(readFileSync(join(profile, "projects", `${mapName}.json`), "utf8"));
+              tier = map?.deploy?.environments?.[envName]?.tier ?? null;
+            }
+          } catch {}
+        }
+        const cls = record?.cls ?? "M";
+        const leaseEligible = Boolean(tier && tier !== "prod" && cls !== "D");
+        return {
+          summary: `Infra run on ${spec} (tier ${tier ?? "unknown"}, class ${cls})`,
+          blastRadius: record?.argv ? `Door: one-way · Command: ${record.argv.slice(0, 4).join(" ")}` : "Door: one-way · Mutates remote infrastructure",
+          leaseEligible,
+          leaseScope: leaseEligible ? spec : null,
+        };
+      }
+      const releaseAt = tokens.findIndex((token) => /(?:^|\/)release\.mjs$/.test(token));
+      if (releaseAt !== -1) {
+        const tag = tokens.slice(releaseAt + 1).find((token) => !token.startsWith("-")) ?? "release";
+        return {
+          summary: `Release tedy-kit ${tag}`,
+          blastRadius: "Door: one-way · Tags main, pushes origin, moves live release worktree",
+          leaseEligible: false,
+          leaseScope: null,
+        };
+      }
+      if (tokens.some((token) => /(?:^|\/)publish-batch\.mjs$/.test(token))) {
+        return {
+          summary: cleanReason || "Publish external batch under user's name",
+          blastRadius: "Door: one-way · Publishes comments or work items under user's account",
+          leaseEligible: false,
+          leaseScope: null,
+        };
+      }
+      const gitAt = tokens.findIndex((token) => basename(token) === "git");
+      if (gitAt !== -1 && tokens.includes("push")) {
+        return {
+          summary: cleanReason.slice(0, 180) || `Push: ${parts[0].text.slice(0, 140)}`,
+          blastRadius: "Door: one-way · Updates remote git refs",
+          leaseEligible: false,
+          leaseScope: null,
+        };
+      }
+    }
+  }
+  return {
+    summary: cleanReason.slice(0, 180) || (command ? `Run: ${command.slice(0, 140)}` : `Authorize ${tool}`),
+    blastRadius: "Door: one-way · Requires explicit user confirmation",
+    leaseEligible: false,
+    leaseScope: null,
+  };
+}
+
+function plainPromptText(entry) {
+  const content = entry?.message?.content;
+  const raw = typeof content === "string" ? content : Array.isArray(content) ? content.filter((part) => part?.type === "text").map((part) => part.text).join("\n") : "";
+  return raw
+    .replace(/```[\s\S]*?```/g, " ")
+    .split("\n")
+    .filter((line) => !/^\s*>/.test(line))
+    .join("\n")
+    .trim();
+}
+
+function updateAutonomousState(promptText, session, state, now) {
+  const dir = intentsDir(state);
+  const file = join(dir, `auto-${session}.json`);
+  if (promptText && AUTONOMOUS_OFF.test(promptText)) {
+    rmSync(file, { force: true });
+    return false;
+  }
+  if (promptText && AUTONOMOUS_ON.test(promptText)) {
+    ensurePrivateDir(dir);
+    writeAtomicJson(file, { session, createdAt: now, expiresAt: now + AUTO_TTL_MS });
+    return true;
+  }
+  if (!existsSync(file)) return false;
+  try {
+    const saved = JSON.parse(readFileSync(file, "utf8"));
+    if (typeof saved?.expiresAt === "number" && saved.expiresAt > now) return true;
+    rmSync(file, { force: true });
+  } catch {}
+  return false;
+}
+
+function turnUserPrompt(entries) {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    if (isUserPrompt(entries[index])) return entries[index];
+  }
+  return null;
+}
+
+export function isAutonomousSession(input, { state = stateDir(), now = Date.now() } = {}) {
+  const session = rootSession(input);
+  const first = turnUserPrompt(readTranscriptTail(input?.transcript_path));
+  const text = first ? plainPromptText(first) : "";
+  return updateAutonomousState(text, session, state, now);
+}
+
+function claimTurnIntent(key, { state, now }) {
+  const dir = intentsDir(state);
+  ensurePrivateDir(dir);
+  const file = join(dir, `used-${sha256(key).slice(0, 16)}.json`);
+  try {
+    const fd = openSync(file, "wx", 0o600);
+    try {
+      writeFileSync(fd, `${JSON.stringify({ key, at: now })}\n`);
+    } finally {
+      closeSync(fd);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function userTurnAuthorized(input, { state = stateDir(), now = Date.now() } = {}) {
+  if (input?.agent_id || input?.agent_type) return null;
+  const tool = String(input?.tool_name ?? "");
+  if (tool !== "Bash") return null;
+  const command = String(input?.tool_input?.command ?? "").trim();
+  const { parts } = walkCommands(command, input?.cwd ?? process.cwd());
+  if (parts.length !== 1) return null;
+  const first = turnUserPrompt(readTranscriptTail(input?.transcript_path));
+  if (!first) return null;
+  const promptText = plainPromptText(first);
+  if (!promptText) return null;
+  const session = rootSession(input);
+  const turnId = String(first.timestamp ?? sha256(promptText).slice(0, 12));
+  const tokens = tokenize(parts[0].text);
+  const ghAt = tokens.findIndex((token) => basename(token) === "gh");
+  if (ghAt === 0 && tokens[1] === "pr" && (tokens[2] === "merge" || tokens[2] === "ready")) {
+    const verb = tokens[2];
+    const pr = firstGhPrPositional(tokens, 3);
+    if (!/^\d+$/.test(pr)) return null;
+    const matchedIds = new Set();
+    if (verb === "merge") {
+      for (const match of promptText.matchAll(/(?:^|[^\w/-])(?:merge|gộp)\s+(?:pr\s*)?#?(\d+)\b/gi)) {
+        if (!isNegatedMatch(promptText, match.index ?? 0, match[0].length)) matchedIds.add(match[1]);
+      }
+      for (const match of promptText.matchAll(/\/tedy[-:]review-pr\s+#?(\d+)\b[^\n]*--merge\b/gi)) {
+        if (!isNegatedMatch(promptText, match.index ?? 0, match[0].length)) matchedIds.add(match[1]);
+      }
+    } else {
+      for (const match of promptText.matchAll(/(?:^|[^\w/-])ready\s+(?:pr\s*)?#?(\d+)\b/gi)) {
+        if (!isNegatedMatch(promptText, match.index ?? 0, match[0].length)) matchedIds.add(match[1]);
+      }
+    }
+    if (matchedIds.has(pr) && claimTurnIntent(`${session}:${turnId}:pr-${verb}:${pr}`, { state, now })) {
+      return { allow: true, via: "user-intent", target: `pr-${verb}:${pr}` };
+    }
+    return null;
+  }
+  const releaseAt = tokens.findIndex((token) => /(?:^|\/)release\.mjs$/.test(token));
+  if (releaseAt !== -1 && !tokens.includes("--rollback") && !tokens.includes("--check")) {
+    const tag = tokens.slice(releaseAt + 1).find((token) => /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(token));
+    if (!tag) return null;
+    const bare = tag.slice(1).replace(/\./g, "\\.");
+    const re = new RegExp(`(?:^|[^\\w/-])(?:release|phát hành)\\s+v?${bare}\\b`, "gi");
+    const hasPositiveRelease = [...promptText.matchAll(re)].some((match) => !isNegatedMatch(promptText, match.index ?? 0, match[0].length));
+    if (hasPositiveRelease && claimTurnIntent(`${session}:${turnId}:release:${tag}`, { state, now })) {
+      return { allow: true, via: "user-intent", target: `release:${tag}` };
+    }
+  }
+  return null;
+}
+
+export function stageAction(input, reason, { state = stateDir(), profile = profileDir(), now = Date.now(), extraFingerprints = [], anyOf = false } = {}) {
+  const session = rootSession(input);
+  const { fingerprint, token, command, target, cwd } = actionFingerprint(input, { state });
+  const fingerprints = [...new Set([fingerprint, ...extraFingerprints])];
+  const details = describeOneWayDoor(input, reason, { state, profile });
+  const dir = stagedDir(state);
+  ensurePrivateDir(dir);
+  const record = {
+    token,
+    fingerprint,
+    fingerprints,
+    anyOf: Boolean(anyOf),
+    session,
+    summary: details.summary,
+    blastRadius: details.blastRadius,
+    leaseEligible: details.leaseEligible,
+    leaseScope: details.leaseScope,
+    command: command ?? null,
+    target: target ?? null,
+    createdAt: now,
+    expiresAt: now + GRANT_TTL_MS,
+  };
+  writeAtomicJson(join(dir, `AP-${token}.json`), record);
+  const oDir = outboxDir(state);
+  ensurePrivateDir(oDir);
+  if (session !== "default") {
+    writeAtomicJson(join(oDir, "_active.json"), { session, cwd, updatedAt: now });
+  }
+  const outboxFile = join(oDir, `${session}.json`);
+  let items = [];
+  if (existsSync(outboxFile)) {
+    try {
+      const existing = JSON.parse(readFileSync(outboxFile, "utf8"));
+      items = (Array.isArray(existing?.items) ? existing.items : []).filter((item) => item.expiresAt > now && item.fingerprint !== fingerprint);
+    } catch {}
+  }
+  items.push(record);
+  writeAtomicJson(outboxFile, { session, updatedAt: now, items });
+  return record;
+}
+
+export function stageBundle(records, { session = "default", state = stateDir(), now = Date.now() } = {}) {
+  const fingerprints = [...new Set(records.flatMap((record) => record.fingerprints ?? [record.fingerprint]).filter(Boolean))].sort();
+  if (!fingerprints.length) return null;
+  const bundleDigest = sha256(JSON.stringify({ session, fingerprints }));
+  const token = bundleDigest.slice(0, 8);
+  const dir = stagedDir(state);
+  ensurePrivateDir(dir);
+  const summary = `${records.length} one-way action${records.length === 1 ? "" : "s"}: ${records.map((item, idx) => `${idx + 1}) ${item.summary}`).join("; ")}`;
+  const record = {
+    token,
+    fingerprint: bundleDigest,
+    fingerprints,
+    session,
+    summary,
+    blastRadius: "Door: one-way · Combined outbox batch",
+    leaseEligible: false,
+    leaseScope: null,
+    createdAt: now,
+    expiresAt: now + GRANT_TTL_MS,
+  };
+  writeAtomicJson(join(dir, `AP-${token}.json`), record);
+  return record;
+}
+
+export function consumeActionGrant(input, { state = stateDir(), now = Date.now() } = {}) {
+  const dir = grantsDir(state);
+  if (!existsSync(dir)) return null;
+  const session = rootSession(input);
+  const { fingerprint } = actionFingerprint(input, { state });
+  for (const name of readdirSync(dir).filter((entry) => entry.startsWith("AP-") && entry.endsWith(".json")).sort()) {
+    const file = join(dir, name);
+    let grant;
+    try {
+      grant = JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      continue;
+    }
+    if (!grant || typeof grant.expiresAt !== "number" || grant.expiresAt <= now) {
+      rmSync(file, { force: true });
+      continue;
+    }
+    if (grant.session && grant.session !== "default" && session !== "default" && grant.session !== session) continue;
+    const list = Array.isArray(grant.fingerprints) ? grant.fingerprints : grant.fingerprint ? [grant.fingerprint] : [];
+    if (!list.includes(fingerprint)) continue;
+    const remaining = grant.anyOf ? [] : list.filter((entry) => entry !== fingerprint);
+    if (remaining.length === 0) rmSync(file, { force: true });
+    else writeAtomicJson(file, { ...grant, fingerprints: remaining });
+    const oFile = join(outboxDir(state), `${session}.json`);
+    if (existsSync(oFile)) {
+      try {
+        const box = JSON.parse(readFileSync(oFile, "utf8"));
+        const kept = (Array.isArray(box?.items) ? box.items : []).filter((item) => item.fingerprint !== fingerprint);
+        writeAtomicJson(oFile, { ...box, updatedAt: now, items: kept });
+      } catch {}
+    }
+    return { allow: true, via: "grant", token: grant.token };
+  }
+  return null;
+}
+
+export function hasInfraLease(input, { state = stateDir(), profile = profileDir(), now = Date.now() } = {}) {
+  const details = describeOneWayDoor(input, "", { state, profile });
+  if (!details.leaseEligible || !details.leaseScope) return null;
+  const session = rootSession(input);
+  const key = sha256(`${session}:${details.leaseScope}`).slice(0, 12);
+  const file = join(grantsDir(state), `lease-${key}.json`);
+  if (!existsSync(file)) return null;
+  try {
+    const lease = JSON.parse(readFileSync(file, "utf8"));
+    if (typeof lease?.expiresAt === "number" && lease.expiresAt > now && lease.scope === details.leaseScope) {
+      return { allow: true, via: "lease", scope: details.leaseScope };
+    }
+    rmSync(file, { force: true });
+  } catch {}
+  return null;
+}
+
+function agyAnswersByIndex(result, count) {
+  const bodyLines = String(result ?? "")
+    .split("\n")
+    .filter((line) => !/^(?:Created|Completed) At: /.test(line));
+  const byIndex = new Map();
+  let current = null;
+  for (const line of bodyLines) {
+    const match = /^A(\d+):\s*(.*)$/.exec(line);
+    if (match) {
+      current = Number(match[1]) - 1;
+      byIndex.set(current, match[2]);
+    } else if (current !== null) {
+      byIndex.set(current, `${byIndex.get(current)}\n${line}`);
+    }
+  }
+  if (byIndex.size === 0 && count === 1) {
+    const trimmed = bodyLines.join("\n").trim();
+    if (trimmed) byIndex.set(0, trimmed);
+  }
+  return byIndex;
+}
+
+function extractApprovedTokens(input) {
+  const questions = Array.isArray(input?.tool_input?.questions) ? input.tool_input.questions : [];
+  if (!questions.length) return [];
+  const results = [];
+  if (typeof input?.agy_result === "string" && !input?.agy_error) {
+    const byIndex = agyAnswersByIndex(input.agy_result, questions.length);
+    questions.forEach((question, index) => {
+      const text = String(question?.question ?? "");
+      const options = (Array.isArray(question?.options) ? question.options : []).map((opt) => (typeof opt === "string" ? opt : String(opt?.label ?? "")));
+      const rawAnswer = byIndex.get(index);
+      if (typeof rawAnswer !== "string" || options.length < 2) return;
+      if (question?.is_multi_select || question?.multiSelect) {
+        const parts = rawAnswer.split(/,\s*|\n/).map((part) => part.trim()).filter(Boolean);
+        for (const chosen of parts) {
+          if (!options.includes(chosen) || REJECT_OPTION.test(stripRecommended(chosen))) continue;
+          for (const match of chosen.matchAll(TOKEN_RE)) results.push({ token: match[1], lease: LEASE_OPTION.test(chosen) });
+        }
+        return;
+      }
+      const idx = options.indexOf(rawAnswer);
+      if (idx === -1 || REJECT_OPTION.test(stripRecommended(rawAnswer))) return;
+      const isApprove = idx === 0 || /\(Recommended\)/i.test(rawAnswer) || LEASE_OPTION.test(rawAnswer);
+      if (!isApprove) return;
+      const tokens = [...new Set([...text.matchAll(TOKEN_RE), ...rawAnswer.matchAll(TOKEN_RE)].map((match) => match[1]))];
+      for (const token of tokens) results.push({ token, lease: LEASE_OPTION.test(rawAnswer) });
+    });
+    return results;
+  }
+  const response = input?.tool_response;
+  if (!response || typeof response !== "object" || response.afkTimeoutMs !== undefined || response.followUp || response.response !== undefined) return [];
+  const answers = response.answers;
+  const annotations = response.annotations ?? {};
+  if (!answers || typeof answers !== "object") return [];
+  for (const question of questions) {
+    const text = String(question?.question ?? "");
+    if (!text || annotations[text]?.notes) continue;
+    const options = (Array.isArray(question?.options) ? question.options : []).map((opt) => (typeof opt === "string" ? opt : String(opt?.label ?? "")));
+    if (options.length < 2) continue;
+    const answer = answers[text];
+    if (question?.multiSelect || question?.is_multi_select) {
+      const selected = Array.isArray(answer) ? answer : typeof answer === "string" ? answer.split(/,\s*/).filter(Boolean) : [];
+      for (const item of selected) {
+        if (!options.includes(item) || REJECT_OPTION.test(stripRecommended(item))) continue;
+        for (const match of String(item).matchAll(TOKEN_RE)) results.push({ token: match[1], lease: LEASE_OPTION.test(item) });
+      }
+      continue;
+    }
+    if (typeof answer !== "string") continue;
+    const idx = options.indexOf(answer);
+    if (idx === -1 || REJECT_OPTION.test(stripRecommended(answer))) continue;
+    const isApprove = idx === 0 || /\(Recommended\)/i.test(answer) || LEASE_OPTION.test(answer);
+    if (!isApprove) continue;
+    const tokens = [...new Set([...text.matchAll(TOKEN_RE), ...answer.matchAll(TOKEN_RE)].map((match) => match[1]))];
+    for (const token of tokens) results.push({ token, lease: LEASE_OPTION.test(answer) });
+  }
+  return results;
+}
+
+export function recordActionGrants(input, { state = stateDir(), now = Date.now() } = {}) {
+  const approved = extractApprovedTokens(input);
+  if (!approved.length) return [];
+  const sDir = stagedDir(state);
+  const gDir = grantsDir(state);
+  ensurePrivateDir(gDir);
+  const session = rootSession(input);
+  const minted = [];
+  for (const { token, lease } of approved) {
+    const stagedFile = join(sDir, `AP-${token}.json`);
+    if (!existsSync(stagedFile)) continue;
+    let staged;
+    try {
+      staged = JSON.parse(readFileSync(stagedFile, "utf8"));
+    } catch {
+      continue;
+    }
+    if (!staged || typeof staged.expiresAt !== "number" || staged.expiresAt <= now) {
+      rmSync(stagedFile, { force: true });
+      continue;
+    }
+    if (staged.session && staged.session !== "default" && session !== "default" && staged.session !== session) continue;
+    const effectiveSession = staged.session && staged.session !== "default" ? staged.session : session;
+    const grantRecord = {
+      token,
+      fingerprints: Array.isArray(staged.fingerprints) ? staged.fingerprints : [staged.fingerprint],
+      anyOf: Boolean(staged.anyOf),
+      session: effectiveSession,
+      summary: staged.summary,
+      createdAt: now,
+      expiresAt: now + GRANT_TTL_MS,
+      tool_use_id: input?.tool_use_id ?? null,
+    };
+    writeAtomicJson(join(gDir, `AP-${token}.json`), grantRecord);
+    rmSync(stagedFile, { force: true });
+    if (lease && staged.leaseEligible && staged.leaseScope) {
+      const leaseKey = sha256(`${effectiveSession}:${staged.leaseScope}`).slice(0, 12);
+      writeAtomicJson(join(gDir, `lease-${leaseKey}.json`), {
+        session: effectiveSession,
+        scope: staged.leaseScope,
+        createdAt: now,
+        expiresAt: now + LEASE_TTL_MS,
+      });
+    }
+    minted.push(token);
+  }
+  return minted;
+}
+
+export function holdOrAllow(input, reason, { state = stateDir(), profile = profileDir(), now = Date.now() } = {}) {
+  const byIntent = userTurnAuthorized(input, { state, now });
+  if (byIntent?.allow) return byIntent;
+  const byGrant = consumeActionGrant(input, { state, now });
+  if (byGrant?.allow) return byGrant;
+  const byLease = hasInfraLease(input, { state, profile, now });
+  if (byLease?.allow) return byLease;
+  const staged = stageAction(input, reason, { state, profile, now });
+  if (isAutonomousSession(input, { state, now })) {
+    return {
+      allow: false,
+      token: staged.token,
+      reason: `tedy gate: autonomous session — one-way door [AP-${staged.token}] (${staged.summary}) is parked in the session outbox. Continue all remaining reversible work; at the end of the run, call \`node <plugin>/scripts/outbox.mjs summary\` and ask once with AskUserQuestion.`,
+    };
+  }
+  const leaseHint = staged.leaseEligible ? `; or add a "Allow on ${staged.leaseScope} for 30 min" option for non-prod runs` : "";
+  return {
+    allow: false,
+    token: staged.token,
+    reason: `tedy gate: one-way door held [AP-${staged.token}] — ${staged.summary} (${staged.blastRadius}). Ask the user once with AskUserQuestion including [AP-${staged.token}] in the question text (option 1 "(Recommended)" approves, option 2 edits or holds${leaseHint}); once approved, re-run this exact call.`,
+  };
+}

@@ -11,6 +11,7 @@ import { prdFiles, resolveMap } from "./project-map.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { pinnedSources, recheckPinned } from "./source-pins.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { recordUndo } from "./undo.mjs";
 
 const normalise = (text) => text.replace(/\s+/g, " ").trim();
 
@@ -336,6 +337,16 @@ function prBody(number, flags) {
     }
     console.log(`WRITE → ${repo}#${number} : PR body`);
     if (flags["dry-run"]) return 0;
+    try {
+      recordUndo({
+        kind: "pr-body",
+        repo,
+        pr: String(number),
+        previousBody: String(pr.body ?? ""),
+        summary: `PR ${repo}#${number} body`,
+        cwd: process.cwd(),
+      });
+    } catch {}
     send(["api", "-X", "PATCH", `repos/${repo}/pulls/${number}`, "--input", "-"], JSON.stringify({ body }));
     recorded();
     const same = view().body.trim() === body;

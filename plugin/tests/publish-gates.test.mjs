@@ -179,11 +179,11 @@ test("a body shown through the host's send_to_user tool counts once the call ret
   for (const phrase of ["through `send_to_user` instead", "each body whole in one call of at most 4,000 characters", "Never end the turn to ask the user to type a word to publish"]) assert.ok(points.includes(phrase), phrase);
 });
 
-test("the quote check asks when there is no transcript path to confirm what the user saw", () => {
+test("the quote check refuses when there is no transcript path to confirm what the user saw", () => {
   const input = { tool_name: "Bash", tool_input: { command: 'node /k/github-write.mjs reply 1 2 --body "Fixed it."' }, cwd: "/w" };
   const result = check(input);
-  assert.equal(result.ask, true);
-  assert.match(result.reason, /cannot read this session's transcript/);
+  assert.equal(result.ask, false);
+  assert.match(result.reason, /transcript could not be read/);
 });
 
 test("a subagent's publish is checked against the main session's transcript, so a body quoted only in the subagent's own transcript does not pass", () => {
@@ -208,8 +208,8 @@ test("a subagent's publish is checked against the main session's transcript, so 
   const stray = join(root, "agent-a1job.jsonl");
   writeFileSync(stray, `${shown}\n`);
   const unknown = check(input(stray));
-  assert.equal(unknown?.ask, true);
-  assert.match(unknown.reason, /cannot read this session's transcript/);
+  assert.equal(unknown?.ask, false);
+  assert.match(unknown.reason, /transcript could not be read/);
 });
 
 test("a refusal names where each missing body first differs from the chat, quoting only the body and the chat", () => {

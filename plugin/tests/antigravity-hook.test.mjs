@@ -139,7 +139,9 @@ test("PreToolUse maps git-gate, host-write-gate (lazy and eager MCP), infra-secr
     cwd: repo,
     toolCall: { id: "t2", name: "run_command", args: { CommandLine: "git push --force origin feat/x" } },
   });
-  assert.equal(forcePush.out.decision, "force_ask");
+  assert.equal(forcePush.out.decision, "deny");
+  assert.match(forcePush.out.reason, /\[AP-[0-9a-f]{8}\]/);
+  assert.match(forcePush.out.reason, /ask_question/);
 
   const lazyHostWrite = runHook({
     hookEventName: "PreToolUse",
@@ -340,7 +342,7 @@ test("SessionStart, PostToolUse push-report overwriteResult, and Stop decision-n
   assert.deepEqual(stopContinued.out, { decision: "allow" });
 });
 
-test("Antigravity PreToolUse prompts with force_ask on clean pushes, draft PRs, quoted publishes and infra-run even when CLAUDE_SETTINGS covers them, and PostToolUse ask_question unlocks review-run-gate", () => {
+test("Antigravity PreToolUse allows clean pushes, draft PRs and infra-run read, holds one-way doors until ask_question grants [AP-<8hex>], and unlocks review-run-gate", () => {
   const root = tempDir("tedy-agy-host-ask-");
   const remote = join(root, "remote.git");
   const repo = join(root, "work");
@@ -361,7 +363,7 @@ test("Antigravity PreToolUse prompts with force_ask on clean pushes, draft PRs, 
     cwd: repo,
     toolCall: { id: "p1", name: "run_command", args: { CommandLine: "git push -u origin feat/clean" } },
   });
-  assert.equal(cleanPush.out.decision, "force_ask");
+  assert.deepEqual(cleanPush.out, { decision: "allow" });
 
   const dryPush = runHook({
     hookEventName: "PreToolUse",
@@ -379,7 +381,7 @@ test("Antigravity PreToolUse prompts with force_ask on clean pushes, draft PRs, 
     cwd: repo,
     toolCall: { id: "p3", name: "run_command", args: { CommandLine: "gh pr create --draft --title x --body 'OP#none: chore'" } },
   });
-  assert.equal(draftPr.out.decision, "force_ask");
+  assert.deepEqual(draftPr.out, { decision: "allow" });
 
   const head = git(repo, "rev-parse", "HEAD");
   git(repo, "update-ref", "refs/pr/9", head);
@@ -437,21 +439,69 @@ test("Antigravity PreToolUse prompts with force_ask on clean pushes, draft PRs, 
   );
   assert.deepEqual(allowedTest.out, { decision: "allow" });
 
-  const claudeSettings = join(root, "claude-settings.json");
-  writeFileSync(claudeSettings, JSON.stringify({ permissions: { ask: ["Bash(*infra-run.mjs* run *)", "Bash(*infra-run.mjs* read *)"] } }));
-  const infraRead = spawnSync(process.execPath, [HOOK], {
-    cwd: repo,
-    input: JSON.stringify({
+  const infraRead = runHook(
+    {
       hookEventName: "PreToolUse",
       conversationId: "c1",
       rootConversationId: "c1",
       cwd: repo,
       toolCall: { id: "i1", name: "run_command", args: { CommandLine: "node /k/plugin/scripts/infra-run.mjs read shop/dev -- aws s3 ls" } },
-    }),
-    encoding: "utf8",
-    env: { ...process.env, TEDY_CLAUDE_SETTINGS: claudeSettings, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state },
-  });
-  assert.equal(JSON.parse(infraRead.stdout).decision, "force_ask");
+    },
+    { state, profile },
+  );
+  assert.deepEqual(infraRead.out, { decision: "allow" });
+
+  const mainPushCmd = "git push origin main";
+  const heldMainPush = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: repo,
+      toolCall: { id: "m1", name: "run_command", args: { CommandLine: mainPushCmd } },
+    },
+    { state, profile },
+  );
+  assert.equal(heldMainPush.out.decision, "deny");
+  const token = /\[AP-([0-9a-f]{8})\]/.exec(heldMainPush.out.reason)?.[1];
+  assert.ok(token, heldMainPush.out.reason);
+
+  runHook(
+    {
+      hookEventName: "PostToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: repo,
+      toolCall: {
+        id: "q2",
+        name: "ask_question",
+        args: {
+          questions: [
+            {
+              question: `Push to main [AP-${token}]?`,
+              is_multi_select: false,
+              options: [`(Recommended) Approve [AP-${token}]`, "Hold"],
+            },
+          ],
+        },
+      },
+      result: `Created At: 2026-12-04T15:01:00+07:00\nA1: (Recommended) Approve [AP-${token}]`,
+      error: "",
+    },
+    { state, profile },
+  );
+
+  const allowedMainPush = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: repo,
+      toolCall: { id: "m2", name: "run_command", args: { CommandLine: mainPushCmd } },
+    },
+    { state, profile },
+  );
+  assert.deepEqual(allowedMainPush.out, { decision: "allow" });
 });
 
 test("hardened cross-surface parity: compact double-encoded transcripts, O(1) subagent descriptors, Desktop IDE tools, file:// URIs, executionNum Stop guard, BOM/argv[2] fail-closed, and bundled review-run-gate", () => {
@@ -614,4 +664,25 @@ test("hardened cross-surface parity: compact double-encoded transcripts, O(1) su
   assert.match(bundledReviewDeny.out.reason, /skills\/tedy-review-pr\/references\/checkout\.md/);
   assert.match(bundledReviewDeny.out.reason, /ask_question/);
   assert.doesNotMatch(bundledReviewDeny.out.reason, /AskUserQuestion|\/tedy:review-pr/);
+
+  const hugeFile = join(dir, "huge-ide.log");
+  writeFileSync(hugeFile, Buffer.alloc(2 * 1024 * 1024 + 128, 0x62));
+  const boundedView = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "m1",
+    rootConversationId: "m1",
+    cwd: dir,
+    toolCall: { id: "vf1", name: "view_file", args: { AbsolutePath: hugeFile, StartLine: 1, EndLine: 50 } },
+  });
+  assert.deepEqual(boundedView.out, { decision: "allow" });
+
+  const manyHugeDeny = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "m1",
+    rootConversationId: "m1",
+    cwd: dir,
+    toolCall: { id: "rmf1", name: "read_many_files", args: { Paths: [join(dir, "ide.ts"), hugeFile] } },
+  });
+  assert.equal(manyHugeDeny.out.decision, "deny");
+  assert.match(manyHugeDeny.out.reason, /context-firewall/);
 });

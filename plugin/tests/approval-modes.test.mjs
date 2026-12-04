@@ -48,8 +48,9 @@ test("SessionStart names the approval mode only when it is not the default", () 
   assert.match(approvalNotice(profileWith({ gates: { approvals: "nope" } })), /^tedy approval mode: strict/);
 });
 
-test("a batch is moves only when every item sets just status or assignee on one tracker item, with --apply", () => {
+test("a batch is moves only when every item sets just status or assignee on one tracker item or updates a PR body", () => {
   assert.equal(movesOnly([MOVE, ["openproject.mjs", "set", "1", "--status", "Merged", "--apply"]]), true);
+  assert.equal(movesOnly([MOVE, ["github-write.mjs", "pr-body", "12", "--body-file", "b.md", "--repo", "o/r"]]), true);
   assert.equal(movesOnly([MOVE, COMMENT]), false);
   assert.equal(movesOnly([["openproject.mjs", "set", "1", "--subject", "x", "--apply"]]), false);
   assert.equal(movesOnly([["openproject.mjs", "set", "1", "--status", "Merged", "--estimate", "4", "--apply"]]), false);
@@ -59,16 +60,16 @@ test("a batch is moves only when every item sets just status or assignee on one 
   assert.equal(movesOnly([]), false);
 });
 
-test("--moves runs a moves-only batch with no prompt in light, and is refused in any other mode or for any other item", () => {
+test("--moves runs a moves-only batch with no prompt in standard and light, and is refused in strict or for any other item", () => {
   const dir = batchIn([MOVE]);
   const summary = batchSummary(readBatch(join(dir, "batch.json")), dir, "vi");
   const command = `node /k/plugin/scripts/publish-batch.mjs batch.json --moves "${summary}"`;
-  assert.equal(gate(command, dir, "light"), null);
-  for (const mode of [undefined, "standard", "strict"]) {
-    const denied = gate(command, dir, mode);
-    assert.equal(denied.permissionDecision, "deny", String(mode));
-    assert.match(denied.permissionDecisionReason, /--moves runs without a prompt only when gates\.approvals is "light"/);
+  for (const mode of [undefined, "standard", "light"]) {
+    assert.equal(gate(command, dir, mode), null, String(mode));
   }
+  const strictDenied = gate(command, dir, "strict");
+  assert.equal(strictDenied.permissionDecision, "deny");
+  assert.match(strictDenied.permissionDecisionReason, /--moves runs without a prompt only when gates\.approvals is "standard" or "light"/);
   const wrong = gate(`node /k/plugin/scripts/publish-batch.mjs batch.json --moves "${summary.replace("Closed", "Open")}"`, dir, "light");
   assert.equal(wrong.permissionDecision, "deny");
   const mixed = batchIn([MOVE, COMMENT]);
@@ -77,14 +78,15 @@ test("--moves runs a moves-only batch with no prompt in light, and is refused in
   assert.equal(gate(`node /k/plugin/scripts/publish-batch.mjs batch.json --shows "${mixedSummary}"`, mixed, "light").permissionDecision, "ask");
 });
 
-test("publish-batch --summary prints the --moves form only for a moves-only batch in light", () => {
+test("publish-batch --summary prints the --moves form for a moves-only batch in standard and light, and --shows in strict", () => {
   const run = (dir, approvals) => execFileSync(process.execPath, [BATCH_ENTRY, "batch.json", "--summary"], { cwd: dir, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" }, gates: { approvals } }) } });
   assert.match(run(batchIn([MOVE]), "light"), /batch\.json --moves "/);
-  assert.match(run(batchIn([MOVE]), "standard"), /batch\.json --shows "/);
+  assert.match(run(batchIn([MOVE]), "standard"), /batch\.json --moves "/);
+  assert.match(run(batchIn([MOVE]), "strict"), /batch\.json --shows "/);
   assert.match(run(batchIn([MOVE, COMMENT]), "light"), /batch\.json --shows "/);
   let refused = "";
   try {
-    execFileSync(process.execPath, [BATCH_ENTRY, "batch.json", "--moves", "x"], { cwd: batchIn([MOVE]), encoding: "utf8", stdio: "pipe", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ gates: { approvals: "standard" } }) } });
+    execFileSync(process.execPath, [BATCH_ENTRY, "batch.json", "--moves", "x"], { cwd: batchIn([MOVE]), encoding: "utf8", stdio: "pipe", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ gates: { approvals: "strict" } }) } });
   } catch (error) {
     refused = String(error.stdout) + String(error.stderr);
   }

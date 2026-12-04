@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseDraft } from "./draft-lint.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
+import { actionFingerprint, stageAction } from "./action-grant.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { gateSwitches } from "./hook-io.mjs";
 
@@ -140,6 +141,10 @@ const MOVE_FIELDS = new Set(["status", "assignee"]);
 
 function isMove(item) {
   const [script, verb, ...rest] = item;
+  if (script === "github-write.mjs" && verb === "pr-body") {
+    const { positional, flags } = parseArgs(rest);
+    return positional.length === 1 && !flags["dry-run"] && (typeof flags["body-file"] === "string" || typeof flags.body === "string");
+  }
   if (verb !== "set" || !trackerWriters().some((adapter) => adapter.cli === script)) return false;
   const { positional, flags } = parseArgs(rest);
   const fields = Object.keys(flags).filter((key) => !["apply", "lock"].includes(key));
@@ -149,8 +154,8 @@ function isMove(item) {
 export const movesOnly = (items) => items.length > 0 && items.every(isMove);
 
 export const SHOWS_REFUSAL = "--shows is not this batch's summary; run publish-batch.mjs <batch.json> --summary and pass the line it prints, unchanged, as --shows";
-export const MOVES_REFUSAL = '--moves runs without a prompt only when gates.approvals is "light" and every item sets only the status or assignee of one tracker item; pass the --summary line as --shows instead';
-export const movesAllowed = (items, approvals) => approvals === "light" && movesOnly(items);
+export const MOVES_REFUSAL = '--moves runs without a prompt only when gates.approvals is "standard" or "light" and every item sets only the status or assignee of one tracker item or updates a PR body; pass the --summary line as --shows instead';
+export const movesAllowed = (items, approvals) => approvals !== "strict" && movesOnly(items);
 
 export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = process.stdout } = {}) {
   if (shows !== summary) {
@@ -191,7 +196,22 @@ export function run() {
   const summary = batchSummary(items, process.cwd());
   const light = movesAllowed(items, gateSwitches().approvals);
   if (flags.summary) {
-    process.stdout.write(`${summary}\n\nnode ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(positional[0])} ${light ? "--moves" : "--shows"} "${summary}"\n`);
+    const printedCmd = `node ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(positional[0])} ${light ? "--moves" : "--shows"} "${summary}"`;
+    let tokenLine = "";
+    if (!light) {
+      try {
+        const cwd = process.cwd();
+        const absCmd = `node ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(file)} --shows "${summary}"`;
+        const extra = absCmd !== printedCmd ? [actionFingerprint({ cwd, tool_name: "Bash", tool_input: { command: absCmd } }).fingerprint] : [];
+        const staged = stageAction(
+          { session_id: process.env.TEDY_SESSION_ID || "default", cwd, tool_name: "Bash", tool_input: { command: printedCmd } },
+          summary,
+          { extraFingerprints: extra, anyOf: true },
+        );
+        tokenLine = `\nApproval token: [AP-${staged.token}]\n`;
+      } catch {}
+    }
+    process.stdout.write(`${summary}\n\n${printedCmd}\n${tokenLine}`);
     process.exit(0);
   }
   if (moves !== null && !light) {

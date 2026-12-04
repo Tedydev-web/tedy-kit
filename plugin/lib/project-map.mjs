@@ -254,7 +254,43 @@ const shown = (value) => {
 };
 
 function valueAt(map, path) {
-  return path.split(".").reduce((value, key) => (value && typeof value === "object" && !Array.isArray(value) ? value[key] : undefined), map);
+  return path.split(".").reduce((value, key) => {
+    if (value === null || value === undefined || typeof value !== "object") return undefined;
+    if (Array.isArray(value)) return /^\d+$/.test(key) ? value[Number(key)] : undefined;
+    return Object.hasOwn(value, key) ? value[key] : undefined;
+  }, map);
+}
+
+export function getMapField(args, { dir = PROJECTS_DIR, cwd = process.cwd() } = {}) {
+  const flags = new Set(args.filter((arg) => arg.startsWith("--")));
+  const positional = args.filter((arg) => !arg.startsWith("--"));
+  let targetMap = null;
+  let keyPath = null;
+  if (positional.length === 0 || positional[0] === ".") {
+    const resolved = resolveMap(cwd, dir);
+    if (!resolved) return { code: 1, error: `no project map in ${dir} covers ${cwd}; run /tedy:setup` };
+    targetMap = resolved.map;
+    keyPath = positional[1] ?? null;
+  } else {
+    const byName = loadMaps(dir).find((entry) => basename(entry.file, ".json") === positional[0] || entry.map?.name === positional[0]);
+    if (byName) {
+      targetMap = byName.map;
+      keyPath = positional[1] ?? null;
+    } else if (positional.length === 1) {
+      const resolved = resolveMap(cwd, dir);
+      if (!resolved) return { code: 1, error: `no project map "${positional[0]}" in ${dir} and none covers ${cwd}` };
+      targetMap = resolved.map;
+      keyPath = positional[0];
+    } else {
+      return { code: 1, error: `no project map "${positional[0]}" in ${dir}` };
+    }
+  }
+  const value = keyPath ? valueAt(targetMap, keyPath) : targetMap;
+  if (value === undefined) return { code: 1, error: `key "${keyPath}" is not set in project map "${targetMap.name ?? "?"}"` };
+  if (flags.has("--raw") && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
+    return { code: 0, output: String(value) };
+  }
+  return { code: 0, output: JSON.stringify(value, null, 2) };
 }
 
 function explain(key) {
@@ -285,6 +321,12 @@ function explain(key) {
 }
 
 async function main([command, argument, ...rest]) {
+  if (command === "get") {
+    const result = getMapField([argument, ...rest].filter((item) => item !== undefined));
+    if (result.code !== 0) console.error(result.error);
+    else console.log(result.output);
+    return result.code;
+  }
   if (command === "explain") return explain(argument);
   if (command === "set") {
     const file = join(PROJECTS_DIR, `${argument}.json`);
@@ -349,7 +391,7 @@ async function main([command, argument, ...rest]) {
     console.log(`required: ${gaps.required.join(", ") || "none"}\noptional: ${gaps.optional.join(", ") || "none"}`);
     return gaps.required.length ? 1 : 0;
   }
-  console.error("usage: project-map.mjs doctor|resolve|missing|discover [cwd] | explain [key] | set <map name> <dotted.key> <value> | migrate <name> | init-schema | schema [infra]");
+  console.error("usage: project-map.mjs get [map|.] [dotted.key] [--raw] | doctor|resolve|missing|discover [cwd] | explain [key] | set <map name> <dotted.key> <value> | migrate <name> | init-schema | schema [infra]");
   return 2;
 }
 

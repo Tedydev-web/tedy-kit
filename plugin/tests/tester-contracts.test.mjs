@@ -110,7 +110,7 @@ test("the tester skill is a role the user calls: it changes nothing, hands the r
 
 test("the README names the tester role, both subagents, the agent's gate and the removal rule", () => {
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  for (const phrase of ["| `/tedy:tester <task \\| branch \\| commit>` |", "A skill starts two subagents and no other", "| Tester leaves the code under test alone | always on |", "The ten PreToolUse gates", "counted after 20 runs or on 2026-12-24"]) assert.ok(readme.includes(phrase), phrase);
+  for (const phrase of ["| `/tedy:tester <task \\| branch \\| commit>` |", "A skill starts two subagents and no other", "| Tester leaves the code under test alone | always on |", "The eleven PreToolUse gates", "counted after 20 runs or on 2026-12-24"]) assert.ok(readme.includes(phrase), phrase);
 });
 
 test("the browser driver page keeps a run to its own session, absolute paths, a video with a contact sheet for an action and a sign-in by name", () => {

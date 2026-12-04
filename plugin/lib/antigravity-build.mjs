@@ -152,7 +152,7 @@ export function buildBundleMap(sourceDir, targetDir) {
     "tedy-gates": {
       enabled: true,
       SessionStart: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs SessionStart", timeout: 15 }],
-      PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PreToolUse", timeout: 30 }] }],
+      PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PreToolUse", timeout: 60 }] }],
       PostToolUse: [{ matcher: "run_command|invoke_subagent|ask_question", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PostToolUse", timeout: 15 }] }],
       Stop: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs Stop", timeout: 15 }],
     },

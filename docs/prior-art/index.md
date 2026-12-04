@@ -12,14 +12,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 24 entries
 - frontend: 1 entry
 - governance: 21 entries
-- guardrails: 35 entries
-- infra: 5 entries
-- platform: 22 entries
+- guardrails: 38 entries
+- infra: 6 entries
+- platform: 23 entries
 - product-pm: 7 entries
 - qa: 18 entries
 - release: 9 entries
 - research: 1 entry
-- security: 17 entries
+- security: 19 entries
 - testing: 16 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -135,7 +135,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
-- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+- [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
+  - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Not taken
@@ -405,7 +406,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Journal every settings write and undo per key only while the key still holds the value this change wrote, so a later change wins
   - Price a setting from the user's own transcripts offline and label it an upper bound, because a replay cannot see re-reads after a summary
   - Free context by eliding stale tool outputs (a file re-read or edited later) at the compaction point only, never on a turn of its own, so the prompt cache is rebuilt rarely
-- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+- [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
+  - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Not taken
@@ -742,7 +744,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
-- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+- [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
+  - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Not taken
@@ -814,6 +817,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## guardrails: gates and hooks that stop unsafe agent actions
 
+- [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
+  - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
 - [affaan-m/ECC](affaan-m-ecc.md): you design a PreToolUse guard that must fail closed, or measure whether a gate changes outcomes at all
   - An eval where every arm passes measures nothing; prove the task can fail before trusting the result
   - Add a placebo arm that applies the same interruption with generic content, so an effect is attributed to what the kit says and not to stopping the agent (lines 16-18)
@@ -983,6 +988,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Edits may restore only values that already exist in the target file, so the agent can never introduce real data into source or fixtures
   - Stable pseudonyms (HMAC with a local key) keep prompt-cache prefixes byte-stable across turns, where random masks would break the cache
   - Byte-dump commands (`xxd`, `od`, `base64`, `cat -v`) are blocked because they bypass pseudonymisation
+- [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
+  - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
+  - Set `model
+  - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Not taken
 - [mokevnin/dev-quality-gates](mokevnin-dev-quality-gates.md): choosing lint, format, security or dependency gates for a project an agent works in, and proving each one can fail before trusting it
   - A check never seen failing is not known to work; introduce a real violation, see non-zero, revert
   - One aggregate command shared by hook and CI so the two cannot drift
@@ -1014,6 +1024,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+- [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
+  - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
 - [orwa-mahmoud/nightshift](orwa-mahmoud-nightshift.md): designing an unattended or long agent run that must not stop early, must park owner decisions instead of asking, and must leave a per-item receipt
   - A Stop hook that blocks until a file-backed checklist is empty and its evidence files exist (STOP file and deadline the only other releases; unreadable list counts as open) turns "Done" into a check
   - Stall guard keeps blocking by default; only an owner-edited, hook-guarded rule may auto-release
@@ -1056,6 +1068,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## infra: servers, CI/CD, containers, networking and high availability
 
+- [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
+  - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
 - [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
   - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
@@ -1138,7 +1152,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Split capability
   - Card-and-resume waiting for a human is the design the kit tried and removed, because subagents cannot ask and the user lost sight of the work
   - Resuming a long session for a check that finds nothing still re-reads the full history; probe with a cheap script and start fresh from a state file
-- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+- [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
+  - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Not taken
@@ -1151,6 +1166,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Another plugin's text in every subagent is outside the kit's artifacts (Q16)
 - [nodejs/node](nodejs-node.md): a script reads JSON Lines files, such as agent transcripts, line by line
   - The pattern goes on to name U+2028 and U+2029. `JSON.stringify` leaves both unescaped inside a string, so readline cuts a JSON Lines record in two wherever a value holds one, and both halves fail to parse
+- [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
+  - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
 - [orchidautomation/pluxx](pluxx.md): one plugin source must build for Claude Code, Codex, Cursor and other hosts
   - A proof receipt marked current must match the package version, come from a commit reachable from the branch, pass every command, and for environment tiers be under 30 days old; CI runs this on every push and the release chain runs it first (S1, S2, S13)
   - The waiver is too cheap
@@ -1442,6 +1459,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## security: secrets, permissions, supply chain and attack surface
 
+- [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
+  - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
 - [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
   - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9)
   - The combined always-on figure is computed but never fails, and its 400-line threshold is the tool's own guess (S32, Q7)
@@ -1529,6 +1548,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+- [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
+  - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
 - [rolodato/dotenv-safe](rolodato-dotenv-safe.md): a check must tell whether an environment holds every env name the code needs
   - The committed example is the contract of names an environment must hold, checked by name and never by value.
 - [rudderlabs/devbox](rudderlabs-devbox.md): keeping real credentials out of an agent's reach, or landing agent-written learnings through normal code review

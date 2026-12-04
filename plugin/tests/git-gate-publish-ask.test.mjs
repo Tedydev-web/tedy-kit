@@ -21,17 +21,18 @@ function gate(command, { mode, rules = [], tool = "Bash", toolInput = { command 
   return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 
-test("the kit keeps exactly 28 publish ask rules, the one approval of every kit publish", () => {
-  assert.equal(KIT_PUBLISH_ASK_RULES.length, 28);
+test("kit publish ask rules in settings.json are retired under ADR 0067", () => {
+  assert.equal(KIT_PUBLISH_ASK_RULES.length, 0);
 });
 
-test("an uncovered kit publish asks and a covered one passes to the ask rule, also for a profile that still says answer", () => {
+test("git-gate marks every one-way kit publish as ask directly without consulting settings.json, while dry-run and reversible pr-body pass", () => {
   for (const mode of ["ask", "answer", null]) {
-    assert.equal(gate("node /k/github-write.mjs post d.md", { mode, rules: KIT_PUBLISH_ASK_RULES }), null, String(mode));
-    const uncovered = gate("node /k/github-write.mjs post d.md", { mode });
-    assert.equal(uncovered?.permissionDecision, "ask", String(mode));
-    assert.match(uncovered.permissionDecisionReason, /no permission rule covers/);
-    assert.equal(gate("timeout 60 node /k/github-write.mjs post d.md", { mode, rules: KIT_PUBLISH_ASK_RULES })?.permissionDecision, "ask", String(mode));
+    assert.equal(gate("node /k/github-write.mjs post d.md --dry-run", { mode }), null, String(mode));
+    assert.equal(gate("node /k/github-write.mjs pr-body 12 --body-file b.md --repo o/r", { mode })?.permissionDecision, undefined, String(mode));
+    const post = gate("node /k/github-write.mjs post d.md", { mode });
+    assert.equal(post?.permissionDecision, "ask", String(mode));
+    assert.match(post.permissionDecisionReason, /approve to publish/);
+    assert.equal(gate("timeout 60 node /k/github-write.mjs post d.md", { mode })?.permissionDecision, "ask", String(mode));
     assert.equal(gate("node /k/openproject.mjs comment 5 --apply --body-file c.md", { mode })?.permissionDecision, "ask", String(mode));
   }
 });

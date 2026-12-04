@@ -34,14 +34,15 @@ function assertAdapter(adapter) {
   assert.equal(typeof adapter.runtime, "function", `${adapter.type}: runtime`);
 }
 
-test("a pack with only apply verbs, or none at all, still builds the approval tables and ask rules", () => {
+test("a pack with only apply verbs, or none at all, still builds the approval tables and retired ask rules", () => {
   const applyOnly = { ...fakeTracker, type: "applyonly", cli: "apply-only.mjs", writeVerbs: Object.freeze([]), applyVerbs: Object.freeze(["move"]) };
-  const { write, apply, ask } = publishTables({ ...TRACKERS, applyonly: applyOnly, fake: fakeTracker });
+  const { write, apply, ask, legacyPublishAsk } = publishTables({ ...TRACKERS, applyonly: applyOnly, fake: fakeTracker });
   assert.equal(write["apply-only.mjs"], undefined);
   assert.deepEqual(apply["apply-only.mjs"], ["move"]);
-  assert.ok(ask.includes("Bash(*apply-only.mjs*move*--apply*)"));
-  assert.ok(ask.includes("Bash(*fake-tracker.mjs*create*)"));
-  assert.deepEqual(publishTables({}).ask.filter((rule) => /openproject/.test(rule)), []);
+  assert.deepEqual(ask, []);
+  assert.ok(legacyPublishAsk.includes("Bash(*apply-only.mjs*move*--apply*)"));
+  assert.ok(legacyPublishAsk.includes("Bash(*fake-tracker.mjs*create*)"));
+  assert.deepEqual(publishTables({}).legacyPublishAsk.filter((rule) => /openproject/.test(rule)), []);
 });
 
 test("every registered adapter, the none adapter and a fake one meet the port's data contract", () => {

@@ -26,7 +26,7 @@ export async function withHookCapture(input, fn) {
   }
 }
 
-export function readHookInput({ askOnFailure = false } = {}) {
+export function readHookInput({ askOnFailure = false, denyOnFailure = false } = {}) {
   if (activeCapture) {
     const input = activeCapture.input;
     call = Object.fromEntries(Object.entries({ session: input?.session_id, tool: input?.tool_name, cwd: input?.cwd }).filter(([, value]) => typeof value === "string"));
@@ -38,6 +38,10 @@ export function readHookInput({ askOnFailure = false } = {}) {
     return input;
   } catch {
     logGate({ hook: basename(process.argv[1] ?? "", ".mjs"), decision: "hook-input-unreadable" });
+    if (denyOnFailure) {
+      deny("tedy gate: could not read this tool call, so it is refused.");
+      process.exit(0);
+    }
     if (askOnFailure) {
       ask("tedy gate: could not read this tool call, so it was not checked. Allow it only if the user asked for it.");
       process.exit(0);
@@ -107,6 +111,14 @@ export function gateSwitches() {
     logGate({ hook: "profile-config", decision: "invalid-gates-on", error: error.message });
     return ALL_GATES_ON;
   }
+}
+
+export function allow() {
+  if (activeCapture) {
+    activeCapture.decisions.push({ kind: "allow" });
+    return;
+  }
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } }));
 }
 
 export function deny(reason) {

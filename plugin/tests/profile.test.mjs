@@ -6,18 +6,18 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_CONFIG, initProfile, loadConfig, overrides, profileDir, resolveShared } from "../lib/profile.mjs";
-import { KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES } from "../lib/publish-approval-settings.mjs";
+import { RETIRED_ASK_RULES, grantDenyRules } from "../lib/publish-approval-settings.mjs";
 import { stateDir } from "../lib/state-dir.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SCRIPT = new URL("../lib/profile.mjs", import.meta.url).pathname;
 const SHARED = new URL("../shared/", import.meta.url).pathname;
-const settingsWith = (ask) => {
+const settingsWith = (ask = [], deny = grantDenyRules()) => {
   const file = join(tempDir("tedy-doctor-settings-"), "settings.json");
-  writeFileSync(file, JSON.stringify({ permissions: { ask } }));
+  writeFileSync(file, JSON.stringify({ permissions: { ask, deny } }));
   return file;
 };
-const FULL_SETTINGS = settingsWith([...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES]);
+const FULL_SETTINGS = settingsWith();
 const doctorEnv = (extra) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.302", TEDY_CLAUDE_SETTINGS: FULL_SETTINGS, ...extra });
 const runDoctor = (extra) => spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: doctorEnv(extra) });
 
@@ -142,32 +142,33 @@ test("doctor reports the profile, config, rules, overrides and maps, and exits 1
   assert.match(invalid.stdout, /^fail config: invalid: .*gates\.ghWrites must be a boolean/m);
 });
 
-test("doctor counts the kit's 28 publish ask rules in the settings and fails under 28, naming publish-approval ask", () => {
+test("doctor verifies zero retired kit ask rules and reports grant-guard deny rules", () => {
   const dir = profileWith({ "config.json": "{}", "rules.md": "r\n" });
   const full = runDoctor({ TEDY_PROFILE_DIR: dir });
   assert.equal(full.status, 0, full.stdout);
-  assert.match(full.stdout, /^ok publish-ask-rules: 28\/28 in .*settings\.json$/m);
-  const short = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_CLAUDE_SETTINGS: settingsWith(KIT_PUBLISH_ASK_RULES.slice(2)) });
-  assert.equal(short.status, 1, short.stdout);
-  assert.match(short.stdout, /^fail publish-ask-rules: 26\/28 in .*settings\.json, so a kit publish may not prompt; run profile\.mjs publish-approval ask$/m);
+  assert.match(full.stdout, /^ok retired-ask-rules: 0 retired kit ask rules in .*settings\.json$/m);
+  assert.match(full.stdout, /^ok grant-guard-rules: 3\/3 in .*settings\.json$/m);
+  const stale = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_CLAUDE_SETTINGS: settingsWith(RETIRED_ASK_RULES.slice(0, 2)) });
+  assert.equal(stale.status, 1, stale.stdout);
+  assert.match(stale.stdout, /^fail retired-ask-rules: 2 retired kit Bash ask rule\(s\) in .*settings\.json, which force raw shell prompts; run profile\.mjs publish-approval ask$/m);
   const missing = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_CLAUDE_SETTINGS: "/nonexistent/settings.json" });
   assert.equal(missing.status, 1);
-  assert.match(missing.stdout, /^fail publish-ask-rules: \/nonexistent\/settings\.json: not readable as JSON .*; run profile\.mjs publish-approval ask$/m);
+  assert.match(missing.stdout, /^fail retired-ask-rules: \/nonexistent\/settings\.json: not readable as JSON .*; run profile\.mjs publish-approval ask$/m);
 });
 
-test("doctor names the settings guard, which asks before an edit to the user settings and the settings.local.json beside it", () => {
+test("doctor names the settings guard, which holds an edit to the user settings and the settings.local.json beside it", () => {
   const dir = profileWith({ "config.json": "{}", "rules.md": "r\n" });
   const run = runDoctor({ TEDY_PROFILE_DIR: dir });
   assert.equal(run.status, 0, run.stdout);
   const file = FULL_SETTINGS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  assert.match(run.stdout, new RegExp(`^ok settings-guard: profile-guard-gate asks before an edit to ${file} and the settings\\.local\\.json beside it$`, "m"));
+  assert.match(run.stdout, new RegExp(`^ok settings-guard: profile-guard-gate holds an edit to ${file} and the settings\\.local\\.json beside it$`, "m"));
 });
 
 test("doctor prints one obsolete line, and still passes, for a config that says publishApproval answer", () => {
   const answer = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": JSON.stringify({ gates: { publishApproval: "answer" } }), "rules.md": "r\n" }) });
   assert.equal(answer.status, 0, answer.stdout);
   assert.equal(answer.stdout.match(/^obsolete: .*$/gm).length, 1);
-  assert.match(answer.stdout, /^obsolete: gates\.publishApproval "answer" is read as ask, because a publish is approved once, at the command prompt \(ADR 0022\); run profile\.mjs publish-approval ask/m);
+  assert.match(answer.stdout, /^obsolete: gates\.publishApproval "answer" is obsolete under ADR 0067; run profile\.mjs publish-approval ask/m);
   const ask = runDoctor({ TEDY_PROFILE_DIR: profileWith({ "config.json": JSON.stringify({ gates: { publishApproval: "ask" } }), "rules.md": "r\n" }) });
   assert.doesNotMatch(ask.stdout, /obsolete/);
 });

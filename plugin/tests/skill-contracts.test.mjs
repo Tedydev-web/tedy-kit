@@ -18,11 +18,11 @@ test("every numbered list in a skill's sections starts at 1 and runs on without 
   }
 });
 
-test("no skill or shared procedure promises an approval menu, because a publish is approved once at the command prompt after the text is quoted", () => {
+test("no skill or shared procedure promises an approval menu, and one-way publishes use [AP-<8hex>] action grants after the text is quoted", () => {
   const dirs = ["skills", "shared", "trackers"].map((dir) => new URL(`../${dir}/`, import.meta.url));
   const files = dirs.flatMap((dir) => readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".md")).map((name) => new URL(name, dir)));
   for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), /approval menu|publish option/i, file.pathname);
-  for (const name of ["review-pr", "pm"]) assert.match(read(`skills/${name}/SKILL.md`), /^1\. .*approves? .*once, at the command prompt/m, name);
+  for (const name of ["review-pr", "pm"]) assert.match(read(`skills/${name}/SKILL.md`), /^1\. .*approves? .*once.*`\[AP-<8hex>\]`/m, name);
 });
 
 test("every kit write of a turn goes out as one publish-batch run whose command carries its summary, so any client's prompt shows what is published", () => {
@@ -81,15 +81,15 @@ test("the review asks to run PR code with a direct AskUserQuestion on the run he
   for (const phrase of ["one `AskUserQuestion`, header `run.header`", "full head sha", "`run.none`", "`run.lint`", "`run.all`", "(`review-run-approval`) records an approving answer", "verify not run: awaiting the run question"]) assert.ok(checkout.includes(phrase), phrase);
 });
 
-test("every kit write a skill runs is approved at its own permission prompt after the reply quoted it, never by a menu answer", () => {
+test("every kit write a skill runs uses --moves for reversible moves or [AP-<8hex>] for one-way writes after the reply quoted it", () => {
   const flow = read("shared/status-flow.md");
   assert.doesNotMatch(flow, /ride in the|yes there approves/);
-  assert.match(flow, /show its preview line as the item \(`<plugin>\/shared\/decision-points\.md`\), then run the same command with `--apply --lock <n>` through `publish-batch\.mjs`; its permission prompt is the approval/);
+  assert.match(flow, /show its preview line as the item \(`<plugin>\/shared\/decision-points\.md`\), then run the same command with `--apply --lock <n>` through `publish-batch\.mjs` \(`--moves` in `standard` or `light` mode with no prompt; `--shows` with `\[AP-<8hex>\]` in `strict` mode/);
   const merge = read("skills/review-pr/references/status-after-merge.md");
   assert.doesNotMatch(merge, /approved those lines/);
-  assert.doesNotMatch(merge, /AskUserQuestion`?, header|merge\.yes|asks once more/);
+  assert.doesNotMatch(merge, /merge\.yes|asks once more/);
   assert.match(merge, /as a command of its own: one PR per command, with no `cd`, loop or other command in it/);
-  assert.match(merge, /that prompt \(git-gate's ask\) is the one approval/);
+  assert.match(merge, /\[AP-<8hex>\]/);
   assert.match(merge, /as one `publish-batch\.mjs` run[\s\S]*?never `set --apply` on its own/);
   assert.match(merge, /nothing is reported as merged or moved before its command has run/);
   const menu = /`(?:approve|post)\.[a-zA-Z]+`/;
@@ -159,11 +159,11 @@ test("the standards lens reads the repository's rule files from the PR base, nev
 });
 
 test("every publish shows where each item goes and its full text, with the lint's warning lines and without the command, pinned or notice lines", () => {
-  const publishing = read("shared/decision-points.md").match(/^- Publishing is never asked with `AskUserQuestion`\..*$/m)?.[0] ?? "";
-  for (const phrase of ["`PR #965 · 3 comments (head 788ac98f)`", "`` **1.** `path:line` ``", "full text verbatim", "the lint's `warning:` lines", "Leave out the command line, the `pinned:` and `notice:` lines and any job or card path", "the permission prompt shows the command"]) assert.ok(publishing.includes(phrase), phrase);
+  const publishing = read("shared/decision-points.md").match(/^- One-way external writes use a single `AskUserQuestion` action grant `\[AP-<8hex>\]`.*$/m)?.[0] ?? "";
+  for (const phrase of ["`PR #965 · 3 comments (head 788ac98f)`", "`` **1.** `path:line` ``", "full text verbatim", "the lint's `warning:` lines", "Leave out the command line, the `pinned:` and `notice:` lines and any job or card path", "`[AP-<8hex>]`"]) assert.ok(publishing.includes(phrase), phrase);
   const review = read("skills/review-pr/SKILL.md");
   const approval = review.slice(review.indexOf("10. **Approval.**"), review.indexOf("12. **Next step.**"));
-  for (const phrase of ["verbatim", "decision-points.md", "permission prompt"]) assert.ok(approval.includes(phrase), `review-pr steps 10 and 11: ${phrase}`);
+  for (const phrase of ["verbatim", "decision-points.md", "[AP-<8hex>]"]) assert.ok(approval.includes(phrase), `review-pr steps 10 and 11: ${phrase}`);
   for (const path of ["skills/review-pr/references/draft-format.md", "skills/review-pr/references/follow-up.md", "skills/dev/references/rebut.md", "skills/dev/references/pr-body-refresh.md", "skills/pm/SKILL.md", "skills/pm/references/comment-channels.md", "trackers/openproject/reference.md", "shared/status-flow.md"]) assert.ok(read(path).includes("decision-points.md"), path);
   const old = /fenced block|`pinned:`, `warning:` and `notice:` lines|on a line of its own|quote both/;
   const dirs = ["skills", "shared", "trackers"].map((dir) => new URL(`../${dir}/`, import.meta.url));
@@ -171,7 +171,7 @@ test("every publish shows where each item goes and its full text, with the lint'
 });
 
 test("a review post runs its dry run and fixes every refusal before the show, and the show pastes each body exactly as in the draft", () => {
-  const publishing = read("shared/decision-points.md").match(/^- Publishing is never asked with `AskUserQuestion`\..*$/m)?.[0] ?? "";
+  const publishing = read("shared/decision-points.md").match(/^- One-way external writes use a single `AskUserQuestion` action grant `\[AP-<8hex>\]`.*$/m)?.[0] ?? "";
   for (const phrase of ["`github-write.mjs post <draft> --dry-run --repo <owner/repo>`", "fix every refusal it prints before the show", "`reply` and `edit` take no `--dry-run`", "approves no publish", "exactly as in the draft", "with no added blockquote level or other wrapping", "```` ```text ```` fence"]) assert.ok(publishing.includes(phrase), phrase);
   assert.ok(publishing.indexOf("--dry-run --repo") < publishing.indexOf("Then show in the reply's own text"), "the dry run comes before the show");
   const review = read("skills/review-pr/SKILL.md");
@@ -205,8 +205,8 @@ test("a publishQuote or github-write refusal is fixed, shown and rerun in the sa
   const rules = read("shared/decision-points.md");
   const refused = rules.match(/^- When a kit write is refused, .*$/m)?.[0] ?? "";
   for (const phrase of ["On a `publishQuote` or `github-write` refusal", "in the same turn", "Text shown earlier in the same turn counts", "while its draft or body file is unchanged", "show every body of the file again, not only the fixed one", "run the `--shows` command that `--summary` printed", "only when the fix changes what a comment means"]) assert.ok(refused.includes(phrase), phrase);
-  const publishing = rules.match(/^- Publishing is never asked with `AskUserQuestion`\..*$/m)?.[0] ?? "";
-  for (const phrase of ["in a message that ends with the `publish-batch.mjs <batch.json> --summary` call", "in a later message of the same turn", "may not be on disk yet"]) assert.ok(publishing.includes(phrase), phrase);
+  const publishing = rules.match(/^- One-way external writes use a single `AskUserQuestion` action grant `\[AP-<8hex>\]`.*$/m)?.[0] ?? "";
+  for (const phrase of ["in a message that ends with `publish-batch.mjs <batch.json> --summary`", "in a later message of the same turn", "may not be on disk yet"]) assert.ok(publishing.includes(phrase), phrase);
   assert.doesNotMatch(publishing, /Run that command in the same turn\./);
   const batch = rules.match(/^- Every kit write goes out through `publish-batch\.mjs`.*$/m)?.[0] ?? "";
   assert.ok(batch.includes("in the message that runs `--summary`, then, in a later message,"), "the batch bullet keeps the show and the --shows run apart");

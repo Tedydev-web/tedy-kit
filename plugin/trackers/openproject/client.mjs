@@ -157,7 +157,7 @@ export function setPayload(lockVersion, { status, assignee, priority, estimate, 
   }
   const links = {};
   if (status) links.status = { href: byName(refs.statuses, status, "status") };
-  if (assignee) links.assignee = { href: matchName(refs.assignees, assignee).href };
+  if (assignee) links.assignee = assignee === "none" ? { href: null } : { href: matchName(refs.assignees, assignee).href };
   if (priority) links.priority = { href: byName(refs.priorities, priority, "priority") };
   if (!Object.keys(links).length && estimate === undefined && start === undefined && due === undefined) throw new Error("nothing to set; pass --status, --assignee, --priority, --estimate, --start or --due");
   const payload = { lockVersion };

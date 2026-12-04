@@ -57,8 +57,8 @@ export function hostTools(env = process.env, hooksFile = KIT_HOOKS) {
     }
   } else {
     try {
-      const entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("/git-gate.mjs")));
-      if (!entry) return [false, `git-gate is not registered in ${hooksFile}`];
+      const entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("/gate-dispatch.mjs") || hook.command.includes("/git-gate.mjs")));
+      if (!entry) return [false, `gate-dispatch is not registered in ${hooksFile}`];
       matcher = new RegExp(entry.matcher);
     } catch (error) {
       return [false, `${hooksFile}: ${error.message}`];
