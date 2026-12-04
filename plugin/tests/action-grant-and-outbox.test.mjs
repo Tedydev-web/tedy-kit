@@ -410,16 +410,26 @@ test("outbox summary resolves the active session without --session or TEDY_SESSI
   const delayedState = tempDir("tedy-delayed-answer-");
   const delayedInput = { session_id: "s-dinner", cwd, tool_name: "Bash", tool_input: { command: "gh pr merge 77 --repo org/repo --squash" } };
   const heldBeforeDinner = holdOrAllow(delayedInput, "merge", { state: delayedState, now: 1_000 });
-  const twoHoursLater = 1_000 + 2 * 60 * 60 * 1000;
+  const twoDaysLater = 1_000 + 48 * 60 * 60 * 1000;
   const qDelayed = `Duyệt merge #77? [AP-${heldBeforeDinner.token}]`;
-  const mintedAfterDinner = recordActionGrants(
+  const mintedAfterWeekend = recordActionGrants(
     {
       session_id: "s-dinner",
       tool_input: { questions: [{ question: qDelayed, options: [{ label: "(Recommended) Merge" }, { label: "Hoãn" }] }] },
       tool_response: { answers: { [qDelayed]: "(Recommended) Merge" } },
     },
-    { state: delayedState, now: twoHoursLater },
+    { state: delayedState, now: twoDaysLater },
   );
-  assert.deepEqual(mintedAfterDinner, [heldBeforeDinner.token]);
-  assert.equal(holdOrAllow(delayedInput, "merge", { state: delayedState, now: twoHoursLater + 5_000 }).allow, true);
+  assert.deepEqual(mintedAfterWeekend, [heldBeforeDinner.token]);
+  assert.equal(holdOrAllow(delayedInput, "merge", { state: delayedState, now: twoDaysLater + 5_000 }).allow, true);
+
+  const syncTx = join(cwd, "sync-intent.jsonl");
+  writeFileSync(syncTx, `${JSON.stringify({ type: "user", timestamp: "2026-12-04T12:00:00Z", message: { content: "publish-approval ask" } })}\n`);
+  const syncAllowed = holdOrAllow(
+    { session_id: "s-sync", transcript_path: syncTx, cwd, tool_name: "Bash", tool_input: { command: "node /k/plugin/scripts/profile.mjs publish-approval ask" } },
+    "profile",
+    { state: delayedState },
+  );
+  assert.equal(syncAllowed.allow, true);
+  assert.equal(syncAllowed.via, "user-intent");
 });
