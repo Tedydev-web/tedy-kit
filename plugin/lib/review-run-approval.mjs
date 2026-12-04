@@ -7,6 +7,7 @@ import { chatLanguage, labels } from "./labels.mjs";
 export const runApprovalsDir = (state = STATE_DIR) => join(state, "review-runs");
 const HEAD_SHA = /(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/g;
 const RUN_SCOPES = { "run.lint": "lint", "run.all": "all", "run.app": "app" };
+const stripRecommended = (label) => String(label).replace(/^\(Recommended\)\s+|\s+\(Recommended\)$/g, "");
 
 function answered(input) {
   const questions = Array.isArray(input?.tool_input?.questions) ? input.tool_input.questions : [];
@@ -24,13 +25,59 @@ function answered(input) {
   });
 }
 
+function agyAnswersByIndex(result, count) {
+  const bodyLines = String(result)
+    .split("\n")
+    .filter((line) => !/^(?:Created|Completed) At: /.test(line));
+  const byIndex = new Map();
+  let current = null;
+  for (const line of bodyLines) {
+    const match = /^A(\d+):\s*(.*)$/.exec(line);
+    if (match) {
+      current = Number(match[1]) - 1;
+      byIndex.set(current, match[2]);
+    } else if (current !== null) {
+      byIndex.set(current, `${byIndex.get(current)}\n${line}`);
+    }
+  }
+  if (byIndex.size === 0 && count === 1) {
+    const trimmed = bodyLines.join("\n").trim();
+    if (trimmed) byIndex.set(0, trimmed);
+  }
+  return byIndex;
+}
+
+function agyRunApprovals(input, names) {
+  if (input?.agy_error || typeof input?.agy_result !== "string") return [];
+  const questions = Array.isArray(input?.tool_input?.questions) ? input.tool_input.questions : [];
+  if (!questions.length) return [];
+  const byIndex = agyAnswersByIndex(input.agy_result, questions.length);
+  const allowed = new Set([names["run.lint"], names["run.all"], names["run.app"], names["run.none"]]);
+  const approving = new Set([names["run.lint"], names["run.all"], names["run.app"]]);
+  return questions.flatMap((question, index) => {
+    const text = question?.question;
+    const options = Array.isArray(question?.options) ? question.options : [];
+    if (typeof text !== "string" || question.is_multi_select || question.multiSelect || options.length < 2 || !options.every((opt) => typeof opt === "string")) return [];
+    const stripped = options.map(stripRecommended);
+    if (!stripped.every((opt) => allowed.has(opt)) || !stripped.includes(names["run.none"]) || !stripped.some((opt) => approving.has(opt))) return [];
+    const answer = byIndex.get(index);
+    if (typeof answer !== "string" || options.filter((opt) => opt === answer).length !== 1) return [];
+    const clean = stripRecommended(answer);
+    const key = Object.keys(RUN_SCOPES).find((name) => names[name] === clean);
+    const shas = [...new Set(text.match(HEAD_SHA) ?? [])];
+    return key && shas.length === 1 ? [{ sha: shas[0], scope: RUN_SCOPES[key] }] : [];
+  });
+}
+
 function runApprovals(input, lang) {
+  const names = labels(lang ?? chatLanguage());
+  const agy = agyRunApprovals(input, names);
+  if (agy.length) return agy;
   const found = answered(input);
   if (!found.length) return [];
-  const names = labels(lang ?? chatLanguage());
   return found.flatMap(({ question, text, answer }) => {
     if (question.header !== names["run.header"] || typeof answer !== "string") return [];
-    const key = Object.keys(RUN_SCOPES).find((name) => names[name] === answer.replace(/ \(Recommended\)$/, ""));
+    const key = Object.keys(RUN_SCOPES).find((name) => names[name] === stripRecommended(answer));
     const shas = [...new Set(text.match(HEAD_SHA) ?? [])];
     return key && shas.length === 1 ? [{ sha: shas[0], scope: RUN_SCOPES[key] }] : [];
   });

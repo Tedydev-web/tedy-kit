@@ -46,7 +46,7 @@ const refused = (result, path) => {
 };
 
 test("a push whose commits add or change a settings.local.json at any depth is refused, naming the file", () => {
-  for (const path of [".claude/settings.local.json", "apps/web/.claude/settings.local.json"]) {
+  for (const path of [".claude/settings.local.json", "apps/web/.claude/settings.local.json", ".gemini/settings.local.json", "apps/web/.gemini/settings.local.json"]) {
     const { work, commit } = workRepo();
     commit(path, '{ "permissions": { "allow": ["Bash(npm test)"] } }\n');
     for (const command of ["git push", "git push -u origin feat", "git push origin HEAD:feat"]) refused(evaluate(command, work), path);
@@ -71,7 +71,7 @@ test("a push that only deletes a pushed settings.local.json, or touches no setti
 
 test("a secret-looking value added to a .claude/settings*.json is refused, naming the file and never the value", () => {
   for (const [shape, secret] of Object.entries(SECRETS)) {
-    for (const path of [".claude/settings.json", "pkg/.claude/settings.team.json"]) {
+    for (const path of [".claude/settings.json", "pkg/.claude/settings.team.json", ".gemini/settings.json", ".agents/mcp_config.json"]) {
       const { work, commit } = workRepo();
       commit(path, `{ "permissions": { "allow": ["Bash(curl -H 'x: ${secret}' https://api.example.com)"] } }\n`);
       const result = evaluate("git push", work);

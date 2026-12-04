@@ -43,6 +43,11 @@ test("a recipe recorded by the host's run-skill generator counts as the verify r
   mkdirSync(join(main, ".claude/skills/verify"), { recursive: true });
   writeFileSync(join(main, ".claude/skills/verify/SKILL.md"), "# Verify\n");
   assert.equal(verifyRecipe(worktree), join(main, ".claude/skills/verify/SKILL.md"));
+
+  const agyOnly = repo({ recipe: false });
+  mkdirSync(join(agyOnly.main, ".agents/skills/verify"), { recursive: true });
+  writeFileSync(join(agyOnly.main, ".agents/skills/verify/SKILL.md"), "# Verify AGY\n");
+  assert.equal(verifyRecipe(agyOnly.worktree), join(agyOnly.main, ".agents/skills/verify/SKILL.md"));
 });
 
 test("opening a PR in a repository with a verify recipe asks the user when the branch has no app-run record", () => {

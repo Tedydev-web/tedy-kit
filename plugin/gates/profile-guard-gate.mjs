@@ -25,6 +25,7 @@ const RG_PREPROCESSOR = /^--(?:pre|hostname-bin)(?:=|$)/;
 const GIT_WRITES_OR_RUNS = /^(?:--output(?:=|$)|--ext-diff$|-O|--open-files-in-pager(?:=|$))/;
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
 const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
+const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|GEMINI\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:hooks|plugins|rules)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)/;
 const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
 const HOME_VARIABLE = /^\$(?:\{HOME\}|HOME(?![A-Za-z0-9_]))/;
 const NAMES_TIER_FILES = /\binfra\.json\b|deploy-tiers/;
@@ -46,6 +47,8 @@ const ALLOWED_KW = new Set(["encoding", "errors", "mode"]);
 const NAME_GAP = "[\\s'\"`,/+()]{1,12}";
 
 export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
+export const geminiDir = (env = process.env) => env.TEDY_GEMINI_DIR || join(homedir(), ".gemini");
+export const t3ProvidersDir = (env = process.env) => env.TEDY_T3_PROVIDERS_DIR || join(homedir(), ".t3", "userdata", "providers", "antigravity");
 
 export const REASON =
   "tedy gate: this changes the profile config or rules, or moves the release worktree the live plugin runs from. Allow it only if the user asked for this exact change in this turn.";
@@ -61,6 +64,9 @@ const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
 
 export const SETTINGS_REASON =
   "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the ask rules every kit publish prompts through. Allow it only if the user asked for this exact change in this turn; a kit ask rule removed here stops that prompt.";
+
+export const AGY_SETTINGS_REASON =
+  "tedy gate: this changes Antigravity's user settings, rules or installed plugin config (~/.gemini or ~/.t3/userdata/providers/antigravity), which control the permission mode, hooks and rules the kit enforces. Allow it only if the user asked for this exact change in this turn.";
 
 export const UNDIFFABLE_TIER_REASON =
   "tedy gate: this changes infra.json or a project map in a form the gate cannot diff for a lowered deploy tier. Allow it only if the user asked for this exact change in this turn; an Edit, MultiEdit or Write is diffed instead of asked.";
@@ -281,6 +287,62 @@ function changesSettings(dir, tokens, command, files) {
   return namesInCode(dir, command, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)));
 }
 
+function agySettingsPlaces(gemini, t3Providers) {
+  const geminiRoots = [...new Set([gemini, real(gemini), realFile(gemini)])];
+  const t3Roots = [...new Set([t3Providers, real(t3Providers), realFile(t3Providers)])];
+  const exact = new Set(
+    geminiRoots.flatMap((g) => [
+      join(g, "settings.json"),
+      join(g, "settings.local.json"),
+      join(g, "GEMINI.md"),
+      join(g, "AGENTS.md"),
+      join(g, "antigravity", "settings.json"),
+      join(g, "antigravity", "GEMINI.md"),
+      join(g, "antigravity-acp", "settings.json"),
+      join(g, "config", "config.json"),
+      join(g, "config", "hooks.json"),
+      join(g, "config", "mcp_config.json"),
+      join(g, "config", "plugins.json"),
+      join(g, "config", "skills.json"),
+      join(g, "config", "AGENTS.md"),
+      join(g, "config", "GEMINI.md"),
+    ]),
+  );
+  const subtrees = geminiRoots.flatMap((g) => [join(g, "antigravity", "rules"), join(g, "config", "hooks"), join(g, "config", "plugins"), join(g, "config", "rules")]);
+  const parents = new Set([...geminiRoots, ...geminiRoots.map((g) => join(g, "config")), ...geminiRoots.map((g) => join(g, "antigravity")), ...t3Roots]);
+  return { exact, subtrees, parents, t3Roots };
+}
+
+function isAgyTarget(target, agy, { deleting = false } = {}) {
+  if (agy.exact.has(target)) return true;
+  if (agy.subtrees.some((sub) => inside(sub, target))) return true;
+  if (deleting && agy.parents.has(target)) return true;
+  for (const root of agy.t3Roots) {
+    if (!inside(root, target) || target === root) continue;
+    const rel = target.slice(root.length + 1).split(sep);
+    if (rel[1] === "config") return true;
+    if (rel.length === 2 && (rel[1] === "GEMINI.md" || rel[1] === "AGENTS.md" || rel[1] === "settings.json" || rel[1] === "settings.local.json")) return true;
+    if (rel.length === 3 && rel[1] === "antigravity-acp" && (rel[2] === "settings.json" || rel[2] === "settings.local.json")) return true;
+  }
+  return false;
+}
+
+const agyCodeMentions = (text, agy) => NAMES_AGY_SETTINGS.test(text) || [...agy.exact, ...agy.subtrees].some((item) => text.includes(item));
+
+function changesAgySettings(dir, tokens, command, agy) {
+  const reads = readsOnly(dir, command, GIT_READS);
+  const changed = (at) => !reads || writtenAt(tokens, at);
+  const deleting = DELETERS.has(basename(command[0] ?? ""));
+  const candidateLists = tokens.map((token) =>
+    spellings(token).flatMap((form) => {
+      const resolved = resolve(dir, expandHome(form));
+      return [resolved, real(resolved), realFile(resolved)];
+    }),
+  );
+  if (candidateLists.some((candidates, at) => changed(at) && candidates.some((target) => isAgyTarget(target, agy, { deleting })))) return true;
+  return namesInCode(dir, command, (text) => agyCodeMentions(text, agy), (path) => inside(KIT_ROOT, path));
+}
+
 const realFile = (path) => join(real(dirname(path)), basename(path));
 
 const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
@@ -345,20 +407,22 @@ function changesTrackerValue(profile, name, key, value) {
 const WEAKENING_SET = (profile, [name = "", key = "", value = ""]) =>
   /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value)) || changesTrackerValue(profile, name, key, value);
 
-export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir() } = {}) {
+export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir() } = {}) {
   const cwd = input.cwd ?? process.cwd();
   const guarded = new Set(GUARDED_FILES.flatMap((name) => [real(join(profile, name)), realFile(join(profile, name))]));
   const settingsFiles = [settings, join(dirname(settings), "settings.local.json")];
   const files = new Set([...settingsFiles, ...settingsFiles.map(real), ...settingsFiles.map(realFile)]);
+  const agy = agySettingsPlaces(gemini, t3Providers);
   const releaseRoot = real(release);
   const places = { profile: real(profile), records: real(join(state, "deploy-tiers")), killSwitch: realFile(join(state, KILL_FILE)) };
   if (EDIT_TOOLS.has(input.tool_name)) {
     const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
     if (typeof path !== "string") return null;
     const resolved = resolve(cwd, expandHome(path));
-    const targets = [real(resolved), realFile(resolved)];
+    const targets = [resolved, real(resolved), realFile(resolved)];
     if (targets.some((target) => guarded.has(target))) return REASON;
     if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
+    if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
     return tierEdit(input, realFile(resolved), places);
   }
   const code = input.tool_input?.code;
@@ -366,16 +430,19 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     for (const raw of [input.tool_input?.file, input.tool_input?.path]) {
       if (typeof raw !== "string") continue;
       const resolved = resolve(cwd, expandHome(raw));
-      const targets = [real(resolved), realFile(resolved)];
+      const targets = [resolved, real(resolved), realFile(resolved)];
       if (targets.some((target) => guarded.has(target))) return REASON;
       if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
+      if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
     }
   }
   if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && input.tool_input?.language !== "shell" && typeof code === "string") {
     if (codeChanges(code, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)))) return SETTINGS_REASON;
+    if (codeChanges(code, (text) => agyCodeMentions(text, agy))) return AGY_SETTINGS_REASON;
     if (codeChanges(code, (text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects")))) return UNDIFFABLE_TIER_REASON;
   }
   let settingsChange = false;
+  let agySettingsChange = false;
   let tierChange = null;
   const patterns = guardedPatterns(profile);
   for (const item of bashInputs(input).inputs ?? []) {
@@ -390,7 +457,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (args.includes("--rollback")) return ROLLBACK_REASON;
       if (args.length && !args.includes("--check") && args.join(" ") !== "--help") return RELEASE_REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
-      if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
+      if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && (tokens[at + 1] === "set" || tokens[at + 1] === "antigravity-sync"))) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(places.profile, tokens.slice(at + 2, at + 5)))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
       if (tokens.some((token, at) => (!reads || writtenAt(tokens, at)) && spellings(token).some((form) => {
         const resolved = resolve(dir, expandHome(form));
@@ -398,10 +465,11 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       }))) return REASON;
       if (!reads && (landsGuardedName(dir, tokens, places.profile) || writesInline(tokens, patterns))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, command, files);
+      agySettingsChange ||= changesAgySettings(dir, tokens, command, agy);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, command, places));
     }
   }
-  return settingsChange ? SETTINGS_REASON : tierChange;
+  return settingsChange ? SETTINGS_REASON : agySettingsChange ? AGY_SETTINGS_REASON : tierChange;
 }
 
 export function run() {

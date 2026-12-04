@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { secretShaped } from "./public-scan.mjs";
 
-const LOCAL_SETTINGS = ":(glob,icase)**/.claude/settings.local.json";
-const SETTINGS = ":(glob,icase)**/.claude/settings*.json";
+const LOCAL_SETTINGS = [":(glob,icase)**/.claude/settings.local.json", ":(glob,icase)**/.gemini/settings.local.json"];
+const SETTINGS = [":(glob,icase)**/.claude/settings*.json", ":(glob,icase)**/.gemini/settings*.json", ":(glob,icase)**/.agents/mcp_config.json"];
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 const MAX_PATCH = 64 * 1024 * 1024;
 const PATCH = ["log", "-p", "-U0", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
@@ -56,11 +56,11 @@ export function secretLines(patch) {
 
 export function pushedSettingsLeak(args, dir) {
   const range = pushedRange(args, dir);
-  const local = tryGit(dir, ["log", "--format=", "--name-only", "--no-renames", "--diff-filter=d", ...range, "--", LOCAL_SETTINGS])?.split("\n").find(Boolean);
-  if (local) return `tedy gate: this push is refused because its commits add or change \`${local}\`. Rule: a .claude/settings.local.json holds one person's permissions, which can carry tokens, and never goes to a remote. Remove it from the unpushed commits (\`git rm --cached\`, add it to .gitignore, then amend or rebase), and push again.`;
-  const patch = tryGit(dir, [...PATCH, ...range, "--", SETTINGS]);
+  const local = tryGit(dir, ["log", "--format=", "--name-only", "--no-renames", "--diff-filter=d", ...range, "--", ...LOCAL_SETTINGS])?.split("\n").find(Boolean);
+  if (local) return `tedy gate: this push is refused because its commits add or change \`${local}\`. Rule: a settings.local.json holds one person's permissions, which can carry tokens, and never goes to a remote. Remove it from the unpushed commits (\`git rm --cached\`, add it to .gitignore, then amend or rebase), and push again.`;
+  const patch = tryGit(dir, [...PATCH, ...range, "--", ...SETTINGS]);
   const file = patch ? secretLines(patch)[0]?.file : null;
-  if (file) return `tedy gate: this push is refused because its commits add a secret-looking value to \`${file}\`. Rule: no token, key or password goes into a .claude/settings*.json. Move the value to an environment variable or the user's own settings, remove it from the unpushed commits (amend or rebase), and push again; rotate it if it ever left this machine.`;
+  if (file) return `tedy gate: this push is refused because its commits add a secret-looking value to \`${file}\`. Rule: no token, key or password goes into a host settings or MCP config file. Move the value to an environment variable or the user's own settings, remove it from the unpushed commits (amend or rebase), and push again; rotate it if it ever left this machine.`;
   return null;
 }
 

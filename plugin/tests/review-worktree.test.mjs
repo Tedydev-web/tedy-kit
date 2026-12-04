@@ -10,8 +10,22 @@ import { commitFile, git } from "./git-sibling-for-tests.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/review-worktree.mjs", import.meta.url));
-const LEFT_OUT = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "pkg/AGENTS.md", "pkg/deep/CLAUDE.md", ".claude/skills/x/SKILL.md", ".claude/settings.json", "pkg/.claude/rules/r.md"];
-const KEPT = ["package.json", "src/a.ts", "pkg/index.ts", "docs/CLAUDE.md.txt", "claude/notes.md", "pkg/deep/b.ts"];
+const LEFT_OUT = [
+  "CLAUDE.md",
+  "CLAUDE.local.md",
+  "AGENTS.md",
+  "GEMINI.md",
+  "pkg/AGENTS.md",
+  "pkg/GEMINI.md",
+  "pkg/deep/CLAUDE.md",
+  ".claude/skills/x/SKILL.md",
+  ".claude/settings.json",
+  ".gemini/settings.json",
+  ".agents/hooks.json",
+  "pkg/.claude/rules/r.md",
+  "pkg/.agents/skills/s/SKILL.md",
+];
+const KEPT = ["package.json", "src/a.ts", "pkg/index.ts", "docs/CLAUDE.md.txt", "claude/notes.md", "gemini/notes.md", "pkg/deep/b.ts"];
 
 function prRepo() {
   const repo = tempDir("tedy-review-worktree-");

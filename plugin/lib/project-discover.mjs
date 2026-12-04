@@ -19,7 +19,7 @@ const STACK_MARKERS = [
   ["pubspec.yaml", "flutter"],
 ];
 const INTEGRATION_CANDIDATES = ["dev", "develop", "staging"];
-const SKIP_DIRS = new Set(["node_modules", "worktrees", ".worktrees", ".git", "dist", "build", ".claude"]);
+const SKIP_DIRS = new Set(["node_modules", "worktrees", ".worktrees", ".git", "dist", "build", ".claude", ".gemini", ".agents"]);
 const MAX_SCANNED_FILES = 300;
 const MAX_FILE_BYTES = 512 * 1024;
 
@@ -116,7 +116,7 @@ export function discover(root, { mergedBases = githubMergedBases, memoryDir = jo
   const repoDirs = children.filter((dir) => statSync(dir).isDirectory() && isRepository(dir));
   const repos = (repoDirs.length ? repoDirs : isRepository(root) ? [root] : []).map((dir) => describeRepo(root, dir, mergedBases));
   const instructionDirs = [root, ...repoDirs];
-  const instructions = instructionDirs.flatMap((dir) => ["AGENTS.md", "CLAUDE.md"].map((name) => join(dir, name))).filter(existsSync);
+  const instructions = instructionDirs.flatMap((dir) => ["AGENTS.md", "CLAUDE.md", "GEMINI.md"].map((name) => join(dir, name))).filter(existsSync);
   const readmes = instructionDirs.map((dir) => join(dir, "README.md")).filter(existsSync);
   const docs = markdownFiles(join(root, "docs"));
   const prdFiles = docs.filter((path) => /\/prd\/|product requirements/i.test(relative(root, path))).map((path) => relative(root, path));

@@ -520,7 +520,7 @@ function ownedGhWrite(segment, dir, projectsDir, trackers) {
   return owners.includes(tracker) ? { deny: tracker.rawWriteReason } : null;
 }
 
-export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, trackers, appRuns } = {}) {
+export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, hostAsk = false, trackers, appRuns } = {}) {
   if (command.length > MAX_COMMAND) return { allow: false, reason: `tedy gate: this command is longer than ${MAX_COMMAND} characters, too long to check. ${REWRITE}` };
   let asked = null;
   let rewrite = null;
@@ -534,8 +534,14 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   };
   const hidden = hiddenPublish(command);
   if (hidden) askFor(`tedy gate: this publishes through a kit script in a form the permission rules do not match (\`${hidden.slice(0, 120)}\`). Allow it only if the user approved this exact publish; otherwise run it as a plain \`node <script> …\` command.`);
-  const uncovered = settingsFile ? uncoveredPublish(command, settingsFile) : null;
-  if (uncovered) askFor(uncovered);
+  if (hostAsk) {
+    for (const segment of publishingSegments(command)) {
+      if (!BATCH_SCRIPT.test(segment)) askFor(`tedy gate: approve to publish (\`${segment.slice(0, 120)}\`).`);
+    }
+  } else {
+    const uncovered = settingsFile ? uncoveredPublish(command, settingsFile) : null;
+    if (uncovered) askFor(uncovered);
+  }
   const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
   if (tooDeep) rewriteFor(`tedy gate: this command nests command substitutions too deeply to check. ${REWRITE}`);
   if (unclosed) rewriteFor(`tedy gate: a quote, a substitution or an expansion in this command never closes, or the gate cannot tell how the shell reads part of it (a \`#\` or a \`<<\` inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair), so the gate cannot tell where the commands after it start. ${REWRITE}`);
@@ -545,7 +551,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     if (!comment && unreadable(segment, piped)) rewriteFor(UNREADABLE_REASON);
     const call = BATCH_SCRIPT.test(segment) ? kitScriptCall(segment) : null;
     if (call?.words[0] === "publish-batch.mjs") {
-      const batch = batchVerdict(call.words.slice(1), dir, { gates, projectsDir, settingsFile });
+      const batch = batchVerdict(call.words.slice(1), dir, { gates, projectsDir, settingsFile, hostAsk });
       if (batch.allow) continue;
       if (!batch.ask) return batch;
       asked = { allow: false, ask: true, reason: asked ? `${batch.reason}\n${asked.reason}` : batch.reason };
@@ -564,6 +570,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (store) askFor(store);
       const secrets = pushedSecrets(action.args, action.dir);
       if (secrets) asked = { allow: false, ask: true, reason: asked ? `${secrets}\n${asked.reason}` : secrets };
+      if (hostAsk && !action.args.some((arg) => arg === "-n" || arg === "--dry-run")) askFor(`tedy gate: approve to push (\`${segment.slice(0, 120)}\`).`);
       continue;
     }
     const workPackageCheck = (args, dir, verb) => {
@@ -598,6 +605,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (refusal) return refusal;
       const recipe = verifyRecipe(action.dir);
       if (recipe && !appRunFor(action.dir, appRuns)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and this branch has no app-run record on a commit under HEAD. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
+      if (hostAsk) askFor(`tedy gate: approve to open draft PR (\`${segment.slice(0, 120)}\`).`);
       continue;
     }
     if (action.kind === "github-write" && action.pr && action.verbs.includes("edit")) {
@@ -701,7 +709,7 @@ export function bashInputs(input) {
   const own = tool === "execute_file" ? undefined : toolInput.cwd;
   if (own !== undefined && typeof own !== "string") return { malformed: "`cwd` is not a string" };
   if (own !== undefined && !isAbsolute(own)) return { malformed: "`cwd` is relative, and context-mode resolves it against its own install directory, which the gate cannot see; pass an absolute `cwd`" };
-  const cwd = own ?? process.env.CLAUDE_PROJECT_DIR ?? input.cwd;
+  const cwd = own ?? process.env.CLAUDE_PROJECT_DIR ?? input.agy?.workspacePaths?.[0] ?? input.cwd;
   const shell = (command) => ({ ...input, tool_name: "Bash", cwd, tool_input: { command } });
   if (tool === "batch_execute" || tool === "batch") {
     const commands = batchCommands(toolInput.commands);
@@ -718,7 +726,7 @@ function judge(input, tool) {
   const command = input.tool_input?.command ?? "";
   const gates = gateSwitches();
   try {
-    let result = CTX_TOOL.test(tool) && publishingSegments(command).length ? { allow: false, reason: CTX_PUBLISH_REASON } : evaluate(command, input.cwd ?? process.cwd(), { gates, settingsFile: CLAUDE_SETTINGS });
+    let result = CTX_TOOL.test(tool) && publishingSegments(command).length ? { allow: false, reason: CTX_PUBLISH_REASON } : evaluate(command, input.cwd ?? process.cwd(), { gates, settingsFile: CLAUDE_SETTINGS, hostAsk: Boolean(input.agy) });
     if (result.allow || result.ask) {
       const token = trackerToken(input.tool_input, input.cwd ?? process.cwd());
       if (token) result = { allow: false, reason: token };

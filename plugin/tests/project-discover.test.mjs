@@ -51,6 +51,9 @@ test("discover lists repositories, instruction files, PRD markdown and links wit
   execFileSync("git", ["-C", fe, "push", "-q", "origin", "main", "main:dev"], { stdio: "ignore" });
   execFileSync("git", ["-C", fe, "fetch", "-q", "origin"]);
   writeFileSync(join(root, "AGENTS.md"), "Design: https://www.figma.com/design/AbC123/X?node-id=1-2\n");
+  writeFileSync(join(root, "GEMINI.md"), "# Gemini instructions\n");
+  mkdirSync(join(root, ".agents", "skills"), { recursive: true });
+  writeFileSync(join(root, ".agents", "skills", "ignored.md"), "# Ignored\n");
   mkdirSync(join(root, "docs", "prd"), { recursive: true });
   writeFileSync(join(root, "docs", "prd", "spec.md"), "# Spec\n");
   const found = discover(root, { mergedBases: () => [], memoryDir: join(root, "no-memory") });
@@ -59,7 +62,7 @@ test("discover lists repositories, instruction files, PRD markdown and links wit
   assert.deepEqual(found.repos[0].stack, ["node"]);
   assert.deepEqual(found.repos[0].verify, ["typecheck"]);
   assert.equal(found.repos[0].integration.branch, "dev");
-  assert.deepEqual(found.instructions, ["AGENTS.md"]);
+  assert.deepEqual(found.instructions, ["AGENTS.md", "GEMINI.md"]);
   assert.deepEqual(found.prdFiles, ["docs/prd/spec.md"]);
   assert.deepEqual(found.links.figma, [{ file: "AbC123", node: "1:2", sources: ["AGENTS.md"] }]);
   assert.deepEqual(found.specDirs, []);

@@ -60,3 +60,46 @@ test("the AskUserQuestion hook records a run approval in the default ask mode, u
   assert.ok(hasRunApproval(SHA, runApprovalsDir(state)));
   assert.match(readFileSync(join(state, "gate-log.jsonl"), "utf8"), /"hook":"review-run-approval","decision":"approved","heads":\["0123456789abcdef0123456789abcdef01234567"\]/);
 });
+
+test("Antigravity ask_question approvals record the head sha and scope for (Recommended)-prefixed options and reject none, Other text, multi-select, errors and open option lists", () => {
+  const agyQuestion = (extra = {}) => ({
+    question: TEXT,
+    is_multi_select: false,
+    options: [`(Recommended) ${EN["run.lint"]}`, EN["run.all"], EN["run.none"]],
+    ...extra,
+  });
+  const agyInput = (questions, agy_result, extra = {}) => ({
+    session_id: "c1",
+    tool_use_id: "t1",
+    tool_input: { questions },
+    agy_result,
+    ...extra,
+  });
+
+  const lint = record(agyInput([agyQuestion()], `Created At: 2026-12-04T14:41:06+07:00\nCompleted At: 2026-12-04T14:42:36+07:00\nA1: (Recommended) ${EN["run.lint"]}`));
+  assert.deepEqual(lint.heads, [SHA]);
+  assert.equal(JSON.parse(readFileSync(join(lint.dir, `${SHA}.json`), "utf8")).scope, "lint");
+
+  const multiQ = record(
+    agyInput(
+      [{ question: "Unrelated question?", is_multi_select: false, options: ["Yes", "No"] }, agyQuestion({ options: [`(Recommended) ${EN["run.none"]}`, EN["run.lint"], EN["run.all"], EN["run.app"]] })],
+      `Created At: 2026-12-04T14:41:06+07:00\nA1: Yes\nA2: ${EN["run.app"]}`,
+    ),
+  );
+  assert.deepEqual(multiQ.heads, [SHA]);
+  assert.equal(JSON.parse(readFileSync(join(multiQ.dir, `${SHA}.json`), "utf8")).scope, "app");
+
+  for (const [name, input] of [
+    ["none", agyInput([agyQuestion()], `A1: ${EN["run.none"]}`)],
+    ["other typed", agyInput([agyQuestion()], "A1: run lint please")],
+    ["error", agyInput([agyQuestion()], `A1: ${EN["run.all"]}`, { agy_error: "cancelled" })],
+    ["multi-select", agyInput([agyQuestion({ is_multi_select: true })], `A1: ${EN["run.all"]}`)],
+    ["two shas", agyInput([agyQuestion({ question: `heads ${SHA} and ${OTHER}` })], `A1: ${EN["run.all"]}`)],
+    ["extra arbitrary option", agyInput([agyQuestion({ options: [EN["run.all"], EN["run.none"], "Something else"] })], `A1: ${EN["run.all"]}`)],
+    ["missing run.none", agyInput([agyQuestion({ options: [EN["run.lint"], EN["run.all"]] })], `A1: ${EN["run.all"]}`)],
+  ]) {
+    const { dir, heads } = record(input);
+    assert.deepEqual(heads, [], name);
+    assert.ok(!existsSync(dir) || readdirSync(dir).length === 0, name);
+  }
+});
