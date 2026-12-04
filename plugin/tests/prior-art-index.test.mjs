@@ -86,6 +86,11 @@ test("the agenda is a capped table whose rows carry a status, a tier, an answer 
   assert.deepEqual(agendaErrors(HEADER + open("Q01", "261120") + answered, "2026-11-18"), { errors: [], open: 1, due: 0 });
   assert.equal(agendaErrors(HEADER + open("Q01", "261118"), "2026-11-18").due, 1);
   assert.equal(agendaErrors(HEADER + open("Q01", "release"), "2026-11-18").due, 0);
+  const settledPast = HEADER
+    + row(["Q05", "q", "261101", "ADR 0010", "answered", "technically-verified", "notes/a.md", "261101", "a, b"])
+    + row(["Q06", "q", "261101", "ADR 0011", "rejected", "owner-implemented", "notes/b.md", "261101", "c, d"])
+    + row(["Q07", "q", "261101", "ADR 0009", "parked", "owner-implemented", "procedure.md", "261101", "e, f"]);
+  assert.deepEqual(agendaErrors(settledPast, "2026-11-18"), { errors: [], open: 0, due: 1 });
   const broken = HEADER
     + row(["Q02", "q", "261116", "s", "maybe", "-", "-", "261120", "a, b"])
     + row(["Q03", "q", "261116", "s", "answered", "vibes", "-", "261120", "a, b"])
