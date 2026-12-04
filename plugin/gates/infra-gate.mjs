@@ -110,10 +110,14 @@ function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input,
       continue;
     }
     if (call.verb === "preview" || call.verb === "input") continue;
-    rules ??= loadAskRules(settingsFile);
-    if (rules === null) verdicts.push({ allow: false, ask: true, reason: "tedy infra gate: could not read the ask rules, so this infra-run.mjs call would run with no prompt; allow it only if the user asked for this exact command." });
     const quoted = quoteVerdict(call, { state, input });
     if (quoted) verdicts.push(quoted);
+    if (input?.agy) {
+      verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: approve to ${call.verb} (\`${text.slice(0, 120)}\`).` });
+      continue;
+    }
+    rules ??= loadAskRules(settingsFile);
+    if (rules === null) verdicts.push({ allow: false, ask: true, reason: "tedy infra gate: could not read the ask rules, so this infra-run.mjs call would run with no prompt; allow it only if the user asked for this exact command." });
     if (rules === null) continue;
     if (!rules.some((glob) => globMatches(glob, text))) verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: no permission rule covers this infra-run.mjs call (\`${text.slice(0, 120)}\`); allow it only if the user asked for this exact command, then run profile.mjs publish-approval ask.` });
   }

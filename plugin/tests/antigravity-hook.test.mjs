@@ -337,3 +337,117 @@ test("SessionStart, PostToolUse push-report overwriteResult, and Stop decision-n
   const stopContinued = runHook({ hookEventName: "Stop", conversationId: "m1", rootConversationId: "m1", fullyIdle: true, continuationActive: true, terminationReason: "NO_TOOL_CALL", transcriptPath: tx, cwd: repo }, { profile });
   assert.deepEqual(stopContinued.out, { decision: "allow" });
 });
+
+test("Antigravity PreToolUse prompts with force_ask on clean pushes, draft PRs, quoted publishes and infra-run even when CLAUDE_SETTINGS covers them, and PostToolUse ask_question unlocks review-run-gate", () => {
+  const root = tempDir("tedy-agy-host-ask-");
+  const remote = join(root, "remote.git");
+  const repo = join(root, "work");
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
+  execFileSync("git", ["clone", "-q", remote, repo], { stdio: "ignore" });
+  writeFileSync(join(repo, "a.txt"), "1\n");
+  git(repo, "add", "a.txt");
+  git(repo, "commit", "-q", "-m", "init");
+  git(repo, "push", "-q", "-u", "origin", "main");
+  git(repo, "checkout", "-q", "-b", "feat/clean");
+  writeFileSync(join(repo, "a.txt"), "2\n");
+  git(repo, "commit", "-q", "-am", "feat");
+
+  const cleanPush = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "p1", name: "run_command", args: { CommandLine: "git push -u origin feat/clean" } },
+  });
+  assert.equal(cleanPush.out.decision, "force_ask");
+
+  const dryPush = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "p2", name: "run_command", args: { CommandLine: "git push --dry-run origin feat/clean" } },
+  });
+  assert.deepEqual(dryPush.out, { decision: "allow" });
+
+  const draftPr = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "c1",
+    rootConversationId: "c1",
+    cwd: repo,
+    toolCall: { id: "p3", name: "run_command", args: { CommandLine: "gh pr create --draft --title x --body 'OP#none: chore'" } },
+  });
+  assert.equal(draftPr.out.decision, "force_ask");
+
+  const head = git(repo, "rev-parse", "HEAD");
+  git(repo, "update-ref", "refs/pr/9", head);
+  const wt = join(repo, ".worktrees", "pr-9");
+  git(repo, "worktree", "add", "-q", "--detach", wt, head);
+  const state = tempDir("tedy-agy-rr-state-");
+  const profile = profileWith({ language: { chat: "en" } });
+
+  const blockedTest = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: wt,
+      toolCall: { id: "r1", name: "run_command", args: { CommandLine: "npm test" } },
+    },
+    { state, profile },
+  );
+  assert.equal(blockedTest.out.decision, "deny");
+
+  runHook(
+    {
+      hookEventName: "PostToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: wt,
+      toolCall: {
+        id: "q1",
+        name: "ask_question",
+        args: {
+          questions: [
+            {
+              question: `PR #9 head ${head}: run what?`,
+              is_multi_select: false,
+              options: ["(Recommended) Typecheck and lint only", "Typecheck, lint, format check and tests", "Run nothing"],
+            },
+          ],
+        },
+      },
+      result: "Created At: 2026-12-04T15:00:00+07:00\nA1: Typecheck, lint, format check and tests",
+      error: "",
+    },
+    { state, profile },
+  );
+
+  const allowedTest = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: wt,
+      toolCall: { id: "r2", name: "run_command", args: { CommandLine: "npm test" } },
+    },
+    { state, profile },
+  );
+  assert.deepEqual(allowedTest.out, { decision: "allow" });
+
+  const claudeSettings = join(root, "claude-settings.json");
+  writeFileSync(claudeSettings, JSON.stringify({ permissions: { ask: ["Bash(*infra-run.mjs* run *)", "Bash(*infra-run.mjs* read *)"] } }));
+  const infraRead = spawnSync(process.execPath, [HOOK], {
+    cwd: repo,
+    input: JSON.stringify({
+      hookEventName: "PreToolUse",
+      conversationId: "c1",
+      rootConversationId: "c1",
+      cwd: repo,
+      toolCall: { id: "i1", name: "run_command", args: { CommandLine: "node /k/plugin/scripts/infra-run.mjs read shop/dev -- aws s3 ls" } },
+    }),
+    encoding: "utf8",
+    env: { ...process.env, TEDY_CLAUDE_SETTINGS: claudeSettings, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state },
+  });
+  assert.equal(JSON.parse(infraRead.stdout).decision, "force_ask");
+});

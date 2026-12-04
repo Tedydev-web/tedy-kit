@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REASON, RELEASE_REASON, ROLLBACK_REASON, SETTINGS_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
+import { AGY_SETTINGS_REASON, REASON, RELEASE_REASON, ROLLBACK_REASON, SETTINGS_REASON, evaluate } from "../gates/profile-guard-gate.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const GATE_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "../gates/profile-guard-gate.mjs");
@@ -466,4 +466,47 @@ test("pure interpreter and context-mode reads of user settings pass without aski
     writeFileSync(script, `cat ${settings}\n`);
     assert.equal(check("Bash", { command: command.startsWith("bash -c") ? `bash ${script}` : command }), SETTINGS_REASON, command);
   }
+});
+
+test("writes to Antigravity user settings, rules, hooks, plugins and T3 provider config ask, while reads, brain artifacts and repo-local files pass", () => {
+  const { profile, release } = places();
+  const root = tempDir("tedy-guard-agy-");
+  const gemini = join(root, ".gemini");
+  const t3 = join(root, "t3", "providers", "antigravity");
+  mkdirSync(join(gemini, "config", "plugins", "tedy"), { recursive: true });
+  mkdirSync(join(gemini, "antigravity", "rules"), { recursive: true });
+  mkdirSync(join(gemini, "antigravity", "brain", "conv-1"), { recursive: true });
+  mkdirSync(join(t3, "prov-1", "config"), { recursive: true });
+  mkdirSync(join(t3, "prov-1", "antigravity-acp", "brain", "conv-2"), { recursive: true });
+  writeFileSync(join(gemini, "settings.json"), "{}");
+  writeFileSync(join(gemini, "GEMINI.md"), "# rules\n");
+  writeFileSync(join(gemini, "config", "hooks.json"), "{}");
+  const check = (tool_name, tool_input, cwd = "/") => evaluate({ tool_name, tool_input, cwd }, { profile, release, gemini, t3Providers: t3 });
+
+  for (const target of [
+    join(gemini, "settings.json"),
+    join(gemini, "GEMINI.md"),
+    join(gemini, "AGENTS.md"),
+    join(gemini, "antigravity", "settings.json"),
+    join(gemini, "antigravity", "rules", "rule.md"),
+    join(gemini, "config", "config.json"),
+    join(gemini, "config", "hooks.json"),
+    join(gemini, "config", "plugins", "tedy", "hooks.json"),
+    join(t3, "prov-1", "config", "plugins"),
+    join(t3, "prov-1", "GEMINI.md"),
+    join(t3, "prov-1", "antigravity-acp", "settings.json"),
+  ]) {
+    assert.equal(check("Write", { file_path: target, content: "x" }), AGY_SETTINGS_REASON, target);
+  }
+  assert.equal(check("Bash", { command: `sed -i s/a/b/ ${join(gemini, "config", "hooks.json")}` }), AGY_SETTINGS_REASON);
+  assert.equal(check("Bash", { command: `rm -rf ${join(gemini, "config", "plugins", "tedy")}` }), AGY_SETTINGS_REASON);
+  assert.equal(check("Bash", { command: `ln -sf /tmp/x ${join(t3, "prov-1", "config", "plugins")}` }), AGY_SETTINGS_REASON);
+  assert.equal(check("Bash", { command: `node -e 'require("fs").writeFileSync(${JSON.stringify(join(gemini, "GEMINI.md"))}, "x")'` }), AGY_SETTINGS_REASON);
+  assert.equal(check("Bash", { command: "node ~/Documents/workspace/tedy-kit-release/plugin/scripts/profile.mjs antigravity-sync" }), REASON);
+
+  assert.equal(check("Read", { file_path: join(gemini, "settings.json") }), null);
+  assert.equal(check("Write", { file_path: join(gemini, "antigravity", "brain", "conv-1", "note.md"), content: "ok" }), null);
+  assert.equal(check("Write", { file_path: join(t3, "prov-1", "antigravity-acp", "brain", "conv-2", "plan.md"), content: "ok" }), null);
+  assert.equal(check("Bash", { command: `cat ${join(gemini, "config", "hooks.json")}` }), null);
+  assert.equal(check("Bash", { command: "sed -i s/a/b/ /repo/.gemini/settings.json" }), null);
 });

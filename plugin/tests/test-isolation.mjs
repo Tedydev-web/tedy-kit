@@ -11,5 +11,7 @@ Object.assign(process.env, {
   TEDY_RELEASE_DIR: join(scratch, "release"),
   TEDY_CLAUDE_MD: join(scratch, "CLAUDE.md"),
   TEDY_KNOWN_MARKETPLACES: join(scratch, "known_marketplaces.json"),
+  TEDY_GEMINI_DIR: join(scratch, "gemini"),
+  TEDY_T3_PROVIDERS_DIR: join(scratch, "t3-providers"),
 });
 delete process.env.CLAUDE_PROJECT_DIR;

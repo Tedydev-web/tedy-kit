@@ -19,11 +19,17 @@ const commonDir = (dir) => git(dir, ["rev-parse", "--path-format=absolute", "--g
 export function verifyRecipe(dir) {
   const common = commonDir(dir);
   if (!common) return null;
-  const skills = resolve(common, "..", ".claude/skills");
-  const verify = join(skills, "verify/SKILL.md");
-  if (existsSync(verify)) return verify;
-  const run = existsSync(skills) ? readdirSync(skills).filter((name) => name.startsWith("run-")).sort().map((name) => join(skills, name, "SKILL.md")).find(existsSync) : undefined;
-  return run ?? null;
+  const roots = [".claude/skills", ".agents/skills"].map((rel) => resolve(common, "..", rel));
+  for (const skills of roots) {
+    const verify = join(skills, "verify/SKILL.md");
+    if (existsSync(verify)) return verify;
+  }
+  for (const skills of roots) {
+    if (!existsSync(skills)) continue;
+    const run = readdirSync(skills).filter((name) => name.startsWith("run-")).sort().map((name) => join(skills, name, "SKILL.md")).find(existsSync);
+    if (run) return run;
+  }
+  return null;
 }
 
 function branchKey(dir) {
