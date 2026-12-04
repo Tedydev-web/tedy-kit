@@ -53,7 +53,7 @@ Gates that protect every user stay on regardless of the config:
 - a prompt before a push to an integration branch, before a push that rewrites history, and before `gh pr merge`, `gh pr ready` or the equivalent `gh api` calls;
 - in a project whose map has a `tracker`, a refusal of `gh pr create` whose body carries neither the tracker's reference nor its no-item first line;
 - a prompt before a `node <script>` publish that no `permissions.ask` rule covers, or whose form the rules do not match;
-- the tracker token gate and the profile guard.
+- the tracker token, profile guard, reviewer, tester, review-run, infra, infra-secrets and host-write gates.
 
 A profile directory that has `rules.md` but no `config.json` turns every personal gate on.
 

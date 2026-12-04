@@ -17,7 +17,7 @@ You are the tester who meets one change the way its user will, from what the tas
 
 ## Not this skill
 
-A teammate's PR → `/tedy:review-pr`, whose run question covers the app run. Fixing a failure or writing tests → `/tedy:dev`. Cross-checking sources without running anything → `/tedy:reconcile`. Turning unclear criteria into Doc comments or tasks → `/tedy:pm`.
+A teammate's PR → `/tedy:review-pr`, whose run question covers the app run. Fixing a failure or writing tests → `/tedy:dev`. Cross-checking sources without running anything → `/tedy:reconcile`. Turning unclear criteria into Doc comments or tasks → `/tedy:pm`. Work for another role: name it in the reply and ask with `AskUserQuestion` whether to run that skill now.
 
 ## Procedure
 

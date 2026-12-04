@@ -1,6 +1,6 @@
 # Stack checks
 
-What to look for first in a diff on the stacks the user's projects run: React and Telegram Mini Apps, NestJS, and TON or other on-chain code. Condensed from the team's `pg-review-pr` stack packs; the full tables live in `~/.agents/skills/pg-review-pr/references/stack-*.md`.
+What to look for first in a diff on React and Telegram Mini Apps, NestJS, and TON or other on-chain code.
 
 The repository's own patterns decide. A library the repository does not install is never a finding, and a pattern its sibling files already use is the baseline, not a defect. A project's `review-calibration.md` (next to its map) outranks this file.
 

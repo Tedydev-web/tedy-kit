@@ -3,13 +3,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const GATES = ["no-comments-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate"];
+const GATES = ["no-comments-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate", "host-write-gate"];
 
-test("the nine PreToolUse gates block the tool call when their hook fails", () => {
-  const hooks = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks.PreToolUse.flatMap((entry) => entry.hooks);
+test("all ten PreToolUse gates block the tool call when their hook fails, and README names all ten", () => {
+  const pre = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks.PreToolUse;
+  assert.equal(pre.length, GATES.length);
+  const hooks = pre.flatMap((entry) => entry.hooks);
   const gates = hooks.filter((hook) => GATES.some((gate) => hook.command.includes(`/${gate}.mjs`)));
   assert.deepEqual(gates.map((hook) => GATES.find((gate) => hook.command.includes(`/${gate}.mjs`))).sort(), [...GATES].sort());
   for (const hook of gates) assert.equal(hook.onFailure, "block", hook.command);
+  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+  assert.match(readme, /The ten PreToolUse gates run with `onFailure: "block"`/);
+  const matcher = new RegExp(pre.find((item) => item.hooks.some((hook) => hook.command.includes("/host-write-gate.mjs"))).matcher);
+  for (const tool of ["mcp__t3-code__pull_request_create", "mcp__t3-code__tool_call", "mcp__github__create_issue"]) assert.ok(matcher.test(tool), tool);
+  for (const tool of ["Bash", "mcp__t3-code__send_to_user", "tool_call"]) assert.ok(!matcher.test(tool), tool);
 });
 
 test("the infra secrets gate runs on every tool that can read a file, under any context-mode install name", () => {
@@ -50,7 +57,7 @@ test("every PreToolUse gate that reads a Bash command also runs on Monitor, whic
     const matcher = new RegExp(entry.matcher);
     assert.ok(matcher.test("Bash"), `${gate} Bash`);
     assert.ok(matcher.test("Monitor"), `${gate} Monitor`);
-    if (gate !== "tracker-token-gate") for (const tool of ["MonitorX", "XMonitor", "BashOutput"]) assert.ok(!matcher.test(tool), `${gate} ${tool}`);
+    for (const tool of ["MonitorX", "XMonitor", "BashOutput"]) assert.ok(!matcher.test(tool), `${gate} ${tool}`);
   }
 });
 

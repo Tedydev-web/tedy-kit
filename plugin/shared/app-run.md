@@ -46,7 +46,7 @@ These are not evidence of the flow: a render in isolation, a mocked API, or a ru
 
 A run that produced a screenshot or a recording ends as one HTML file that opens without the repository. `<plugin>/scripts/evidence.mjs` builds it from a list you write, reads each file's size and save time itself, and refuses a claim the files do not back.
 
-1. Make a folder beside the role's report, named after it: `plans/reports/<report name>-evidence/`. Save every screenshot and recording straight into it, never into `/tmp`, because the save time shown under each one is read from the file.
+1. Make a folder beside the role's report, named after it: `plans/reports/<report name>-evidence/`. Save every item's screenshot and recording straight into it, never into `/tmp` (only the temporary `mark-<n>.png` check in `browser-driver.md` uses the system temp folder), because the save time shown under each one is read from the file.
 2. Capture at the width the user sees: a phone-width viewport for a mobile or in-chat app. A check whose result is a change over time (rows narrowing, a panel opening, a header leaving on scroll) gets a video (`.webm` or `.mp4`) when the recipe's browser driver can record, with a still summary of it that you open, since a video cannot be opened the way a screenshot can; anything a screenshot settles gets a screenshot. A video is recorded to be used: each one is in the media of the check it proves, with a caption that says what to watch for and at which second, or it is deleted. Start recording after sign-in: no video, and no screenshot, of a sign-in, PIN, one-time code or recovery screen.
 3. Write `evidence.json` in the folder, one item per flow or finding:
 

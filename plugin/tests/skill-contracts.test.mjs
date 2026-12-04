@@ -30,11 +30,11 @@ test("every kit write of a turn goes out as one publish-batch run whose command 
   assert.match(rules, /^- Every kit write goes out through `publish-batch\.mjs`, all writes of one turn in one batch/m);
   assert.match(rules, /--summary/);
   assert.match(rules, /--shows/);
-  for (const path of ["skills/pm/SKILL.md", "skills/review-pr/SKILL.md", "skills/review-pr/references/follow-up.md", "skills/dev/references/pr-body-refresh.md"]) assert.match(read(path), /publish-batch\.mjs/, path);
+  for (const path of ["skills/pm/SKILL.md", "skills/review-pr/SKILL.md", "skills/review-pr/references/follow-up.md", "skills/dev/references/pr-body-refresh.md", "skills/dev/references/rebut.md"]) assert.match(read(path), /publish-batch\.mjs/, path);
 });
 
-test("pm, dev and review-pr run inline: work for another role is named and the user is asked whether to run that skill now", () => {
-  for (const name of ["pm", "dev", "review-pr"]) {
+test("pm, dev, review-pr and tester run inline: work for another role is named and the user is asked whether to run that skill now", () => {
+  for (const name of ["pm", "dev", "review-pr", "tester"]) {
     const skill = read(`skills/${name}/SKILL.md`);
     const notThis = skill.slice(skill.indexOf("## Not this skill"), skill.indexOf("## ", skill.indexOf("## Not this skill") + 3));
     assert.ok(notThis.includes("Work for another role: name it in the reply and ask with `AskUserQuestion` whether to run that skill now."), name);
@@ -44,7 +44,7 @@ test("pm, dev and review-pr run inline: work for another role is named and the u
   assert.doesNotMatch(points, /jobs\.md|In a job|A job asks no menu|cockpit|pending\.mjs card/);
   assert.match(points, /^- Under Remote Control a question never times out and the session waits for the user\./m);
   const run = points.match(/^- On the user's yes to running another role's skill, .*$/m)?.[0] ?? "";
-  for (const phrase of ["the user's yes", "through the Skill tool", "follow it from its first step", "never ask the user to type the slash command"]) assert.ok(run.includes(phrase), phrase);
+  for (const phrase of ["the user's yes", "through the Skill tool", "`tedy:tester`", "follow it from its first step", "never ask the user to type the slash command"]) assert.ok(run.includes(phrase), phrase);
   assert.doesNotMatch(run, /disable-model-invocation|SKILL\.md/);
 });
 
@@ -312,7 +312,7 @@ test("a role that finds no map handles a moved folder, a parent folder and a new
   const flow = read("shared/setup-flow.md");
   const section = flow.split("## No map when a role starts")[1] ?? "";
   for (const phrase of ["**The folder moved.**", "**A folder above several projects.**", "**No map at all.** Run the bare run above, steps 3 to 6", "readonly included", "carry on with the task"]) assert.ok(section.includes(phrase), phrase);
-  for (const file of ["skills/dev/SKILL.md", "skills/pm/SKILL.md", "skills/review-pr/SKILL.md", "skills/devops/SKILL.md", "shared/reconcile-flow.md"]) {
+  for (const file of ["skills/dev/SKILL.md", "skills/pm/SKILL.md", "skills/review-pr/SKILL.md", "skills/tester/SKILL.md", "skills/devops/SKILL.md", "shared/reconcile-flow.md"]) {
     const context = read(file).split("\n").find((line) => line.includes("project-map.mjs resolve`")) ?? "";
     assert.match(context, /No map when a role starts/, file);
     assert.doesNotMatch(context, /offer `\/tedy:setup`/, file);
