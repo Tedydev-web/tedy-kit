@@ -65,6 +65,10 @@ test("a PR body edit in a tracked project must keep OP#<id>, with ghWrites on or
     writeFileSync(join(repo, "edit.md"), "OP#21376\n");
     assert.equal(edit("--body-file edit.md").allow, true);
     assert.equal(edit("--body-file missing.md").allow, false);
+    assert.equal(edit('--body "OP#21453 updated" --repo o/r').allow, true);
+    assert.equal(edit('-R o/r --body "OP#21453 updated"').allow, true);
+    assert.equal(evaluate('gh -R o/r pr edit 12 --body "OP#21453 updated"', repo, { projectsDir: dir, gates }).allow, true);
+    assert.equal(evaluate('gh --unknown pr edit 12 --body "no package"', repo, { projectsDir: dir, gates }).allow, false);
   }
   assert.equal(evaluate('gh pr edit 12 --body "no package"', "/somewhere/else", { projectsDir: dir }).allow, true);
 });
@@ -118,6 +122,7 @@ test("posting needs every comment body shown to the user after the draft's last 
   const asked = { type: "assistant", timestamp: at(2_000), message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: { questions: [{ question: "Đăng?", options: [{ label: "Đăng", description: "c check lại chỗ này giúp e nha / đoạn này thiếu case rỗng" }] }] } }] } };
   assert.equal(unshown(found, [asked], mtime).length, 2);
   assert.equal(publishes(`node /k/github-write.mjs post ${file} --dry-run`, "/", read).length, 0);
+  assert.equal(publishes("node /k/github-write.mjs post --help", "/", read).length, 0);
   for (const verb of ["reply 1 2", "edit 5"]) assert.equal(publishes(`node /k/github-write.mjs ${verb} --body-file b.md --dry-run`, "/w", () => "ok a").length, 1, verb);
   assert.equal(publishes(`node /k/github-write.mjs post ${file} --dry-run=no`, "/", read).length, 1);
   const files = (command) => publishes(command, "/w", (path) => `body of ${path}`).map((item) => item.file);

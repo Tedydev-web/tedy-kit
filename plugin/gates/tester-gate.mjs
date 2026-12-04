@@ -2,6 +2,9 @@ import { basename, dirname, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { walkCommands } from "../lib/shell-segments.mjs";
+import { commandTokens } from "../lib/shell-unreadable.mjs";
+import { ghVerdict, gitVerdict } from "./reviewer-gate.mjs";
 
 const TESTER = "tedy:test-runner";
 const SHELL_TOOLS = new Set(["Bash", "Monitor"]);
@@ -13,9 +16,12 @@ export const isTester = (input) => input.agent_type === TESTER && (SHELL_TOOLS.h
 const refuse = (what, why) => ({ decision: "deny", why, reason: `tedy tester gate: "${what}" is refused (${why}). ${INSTEAD}` });
 
 export async function testerShellVerdict(command) {
-  const [{ commandTokens, splitSegments }, { ghVerdict, gitVerdict }] = await Promise.all([import("./git-gate.mjs"), import("./reviewer-gate.mjs")]);
+  const { parts, tooDeep, unclosed } = walkCommands(command, "/");
+  if (tooDeep) return refuse(command, "command substitutions nested too deeply");
+  if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes");
   let asked = null;
-  for (const segment of splitSegments(command)) {
+  for (const { text: segment, comment } of parts) {
+    if (comment) continue;
     const [program, ...args] = commandTokens(segment);
     const word = basename(program ?? "");
     const verdict = word === "git" ? gitVerdict(segment, args) : word === "gh" ? ghVerdict(segment, args) : null;

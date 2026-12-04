@@ -226,7 +226,7 @@ async function doctor(cwd) {
   if (tracker) results.push(tracker);
   if (map.tracker?.instance) {
     try {
-      const response = await fetch(map.tracker.instance, { method: "HEAD", redirect: "manual" });
+      const response = await fetch(map.tracker.instance, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(10_000) });
       results.push({ check: "tracker", status: response.status < 500 ? "ok" : "fail", detail: `${map.tracker.instance} HTTP ${response.status}` });
     } catch (error) {
       results.push({ check: "tracker", status: "fail", detail: `${map.tracker.instance} unreachable: ${error.message}` });

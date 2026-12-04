@@ -1,0 +1,160 @@
+import { basename, resolve } from "node:path";
+import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
+import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, variableScriptArguments } from "./shell-program-arguments.mjs";
+import { tokenize } from "./shell-segments.mjs";
+import { trackerWriters } from "./tracker.mjs";
+
+export const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+export const WRAPPERS = new Map([
+  ["if", []],
+  ["then", []],
+  ["else", []],
+  ["elif", []],
+  ["do", []],
+  ["while", []],
+  ["until", []],
+  ["command", []],
+  ["exec", ["-a"]],
+  ["builtin", []],
+  ["nohup", []],
+  ["time", ["-f", "-o"]],
+  ["timeout", ["-s", "--signal", "-k", "--kill-after"]],
+  ["sudo", ["-u", "-g", "-C", "-D", "-h", "-p", "-U", "-r", "-t", "-T"]],
+  ["doas", ["-u", "-C"]],
+  ["nice", ["-n", "--adjustment"]],
+  ["ionice", ["-c", "-n", "-p"]],
+  ["stdbuf", ["-i", "-o", "-e"]],
+  ["xargs", ["-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a"]],
+  ["env", ["-u", "-C", "-S", "--unset", "--chdir", "--split-string"]],
+  ["setsid", []],
+  ["flock", ["-w", "--timeout", "-E", "--conflict-exit-code"]],
+  ["npx", ["-p", "--package"]],
+  ["ssh-agent", ["-a", "-E", "-P", "-t"]],
+  ["taskset", []],
+  ["fakeroot", ["-l", "--lib", "--faked", "-i", "-s", "-b"]],
+  ["strace", ["-e", "-o", "-p", "-s", "-u", "-E", "-a", "-b", "-I", "-O", "-S", "-P", "-X"]],
+  ["unshare", ["-S", "--setuid", "-G", "--setgid", "-R", "--root", "-w", "--wd"]],
+  ["watch", ["-n", "--interval", "-q", "--equexit"]],
+  ["chrt", ["-T", "--sched-runtime", "-P", "--sched-period", "-D", "--sched-deadline"]],
+  ["parallel", ["-j", "--jobs", "-S", "--sshlogin", "-a", "--arg-file", "-I", "-N", "-n", "--max-args", "--colsep", "-d", "--delimiter", "--joblog", "--results", "--tmpdir", "--env"]],
+]);
+const WRAPPER_ARGUMENTS = new Map([["timeout", 1], ["flock", 1], ["taskset", 1], ["chrt", 1]]);
+export const STDIN_WRAPPERS = new Set(["xargs", "parallel"]);
+export const SHELL_STRING_WRAPPERS = new Set(["watch", "parallel"]);
+export const LOCAL_RUNNERS = new Set(["find", "script", "busybox"]);
+export const TRACKER_SCRIPTS = trackerWriters().map((adapter) => adapter.cli);
+export const KIT_SCRIPTS = ["github-write.mjs", ...TRACKER_SCRIPTS, "figma-comments.mjs", "gdoc-comments.mjs", "doc-comment-file.mjs", "publish-batch.mjs"];
+const FIND_EXEC = /^-(?:exec|execdir|ok|okdir)$/;
+const SUDO_SHELL = /^(?:-[a-zA-Z]*[si]|--shell|--login)$/;
+const EVAL_WORDS = new Set(["eval", "source", ".", "alias", "function"]);
+export const NOT_LITERAL = /[$`(*?,{]|^\[(?!\[?$)|.}|[^[]\[/;
+export const RUNNERS = new Set(["env", "script", "ssh", "su", "runuser", "sg", "setsid", "flock", "watch", "parallel", "tmux", "screen", "expect", "unbuffer", "at", "batch", "chroot", "systemd-run", "nsenter", "unshare", "firejail", "bwrap"]);
+export const MAX_COMMAND = 10_000;
+export const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `${escapeName(script)}["']?\\s+(?:${verbs.join("|")})`).join("|");
+export const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\b|^(?=[\\s\\S]*--apply\\b)[\\s\\S]*?(?:${scriptVerbs(KIT_PUBLISH_APPLY_VERBS)})\\b|publish-batch\\.mjs["']?\\s[\\s\\S]*?--shows\\b`);
+const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
+export const CONFIG_VALUE_OPTIONS = new Set(["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"]);
+export const CONFIG_READ = /^(?:--get(?:-all|-regexp|-urlmatch)?|-l|--list)$/;
+export const CONFIG_WRITE = /^(?:--add|--unset(?:-all)?|--replace-all)$/;
+export const CONFIG_SUBCOMMANDS = new Set(["get", "set", "unset", "list", "edit", "rename-section", "remove-section"]);
+const GITHUB_PATH = /(^|[\s'"`(=,/])\.github(?=[/'"`\s),]|$)/gi;
+const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(GITHUB_PATH, "$1"));
+export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
+
+export function strippedWords(segment, keep = new Set()) {
+  const quoted = [];
+  const all = tokenize(segment, quoted);
+  let at = 0;
+  for (;;) {
+    for (let skip = 1; skip; at += skip) {
+      while (at < all.length && (ENV_ASSIGNMENT.test(all[at]) || /^[({!]+$/.test(all[at]))) at += 1;
+      const before = all[at];
+      if (at < all.length) all[at] = all[at].replace(/^[({!]+/, "");
+      skip = redirectLength(all, at, before !== all[at], quoted);
+    }
+    const flags = keep.has(basename(all[at] ?? "")) ? undefined : WRAPPERS.get(basename(all[at] ?? ""));
+    if (!flags) break;
+    let positionals = WRAPPER_ARGUMENTS.get(basename(all[at])) ?? 0;
+    at += 1;
+    while (at < all.length) {
+      if (ENV_ASSIGNMENT.test(all[at])) at += 1;
+      else if (redirectLength(all, at, false, quoted)) at += redirectLength(all, at, false, quoted);
+      else if (all[at].startsWith("-")) at += flags.includes(all[at]) ? 2 : 1;
+      else if (positionals > 0) {
+        positionals -= 1;
+        at += 1;
+      } else break;
+    }
+  }
+  return { tokens: all.slice(at), quoted: quoted.slice(at) };
+}
+
+export const strippedTokens = (segment, keep) => strippedWords(segment, keep).tokens;
+
+export function commandWords(segment, keep) {
+  const { tokens, quoted } = strippedWords(segment, keep);
+  return { tokens: tokens.length && tokens[0].includes("/") ? [basename(tokens[0]), ...tokens.slice(1)] : tokens, quoted };
+}
+
+export const commandTokens = (segment, keep) => commandWords(segment, keep).tokens;
+
+export function gitOptions(args, cwd) {
+  let dir = cwd;
+  let configEnv = false;
+  const config = [];
+  const options = [];
+  let index = 0;
+  while (index < args.length && args[index].startsWith("-")) {
+    const option = args[index];
+    const separate = GIT_VALUE_OPTIONS.has(option);
+    const value = separate ? args[index + 1] : undefined;
+    const gitDir = option === "--git-dir" ? value : option.match(/^--git-dir=([\s\S]*)$/)?.[1];
+    if (option === "-C") dir = resolve(dir, value ?? ".");
+    if (gitDir !== undefined) dir = resolve(dir, gitDir);
+    if (option === "-c") config.push(value ?? "");
+    options.push({ option, value });
+    if (/^--config-env/.test(option)) configEnv = true;
+    index += separate ? 2 : 1;
+  }
+  return { dir, config, configEnv, options, index };
+}
+
+export function configReads(words) {
+  const positionals = [];
+  let read = false;
+  for (let at = 0; at < words.length; at += 1) {
+    if (CONFIG_VALUE_OPTIONS.has(words[at])) at += 1;
+    else if (CONFIG_READ.test(words[at])) read = true;
+    else if (CONFIG_WRITE.test(words[at]) || /^(?:-e|--edit|--rename-section|--remove-section)$/.test(words[at])) return false;
+    else if (!words[at].startsWith("-")) positionals.push(words[at]);
+  }
+  if (CONFIG_SUBCOMMANDS.has(positionals[0])) return positionals[0] === "get" || positionals[0] === "list";
+  return read || positionals.length <= 1;
+}
+
+export function unreadable(segment, piped = false) {
+  const tokens = strippedTokens(segment);
+  const [word = "", ...args] = tokens;
+  if (NOT_LITERAL.test(word) || EVAL_WORDS.has(word)) return true;
+  const program = basename(word);
+  if (/\$'[^']*\\/.test(segment)) return true;
+  const raw = tokenize(segment);
+  if (raw.some((token, index) => RUNNERS.has(basename(token)) && raw.slice(index + 1).some((arg) => /\s/.test(arg) && githubInCode(arg)))) return true;
+  const carries = (token) => token.split(/\s+/).some((part) => ["git", "gh"].includes(basename(part)) || SHELLS.has(basename(part)) || INTERPRETER.test(basename(part)));
+  if (LOCAL_RUNNERS.has(program) && (program !== "find" || args.some((arg) => FIND_EXEC.test(arg))) && args.some(carries)) return true;
+  if (raw.some((token, index) => basename(token) === "flock" && raw.slice(index + 1).some((arg) => arg === "-c" || /^--command(=|$)/.test(arg)))) return true;
+  if ((!word || /^\d*[<>]/.test(word)) && raw.some((token, index) => ["sudo", "doas"].includes(basename(token)) && raw.slice(index + 1).some((arg) => SUDO_SHELL.test(arg)))) return true;
+  if (SHELLS.has(program)) return args.some((arg) => /^-[a-zA-Z]*[cs]/.test(arg) || arg === "<<<" || arg === "<") || readsUnreadableCode(program, args, piped);
+  if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped)) return true;
+  const variable = INTERPRETER.test(program) ? variableScriptArguments(program, args) : null;
+  if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return true;
+  if (INTERPRETER.test(program)) return args.some((arg) => /^(-[a-zA-Z]*[ce][a-zA-Z]*|--eval|--print)$/.test(arg)) && githubInCode(segment);
+  if (program === "git") {
+    const { config, configEnv, index } = gitOptions(args, "/");
+    if (NOT_LITERAL.test(args[index] ?? "")) return true;
+    if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return true;
+    if (args[index] === "config" && args.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(args.slice(index + 1))) return true;
+  }
+  return false;
+}

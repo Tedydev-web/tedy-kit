@@ -59,7 +59,11 @@ export function logGate(entry) {
     const file = join(STATE_DIR, "gate-log.jsonl");
     rotate(file);
     appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), root: process.env.CLAUDE_PLUGIN_ROOT, ...fields }) + "\n", { mode: 0o600 });
-    chmodSync(file, 0o600);
+    try {
+      chmodSync(file, 0o600);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
   } catch (error) {
     process.stderr.write(`tedy gate log failed: ${error.message}\n`);
   }

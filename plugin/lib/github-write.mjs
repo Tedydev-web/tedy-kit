@@ -276,8 +276,8 @@ function setThreadsResolved(threadIds, resolved, flags) {
     for (const threadId of threadIds) {
       console.log(`WRITE → ${verb} review thread ${threadId}`);
       const result = JSON.parse(send(["api", "graphql", "-f", `query=${query}`, "-f", `id=${threadId}`]));
-      recorded();
       if (result.data?.[name]?.thread?.isResolved !== resolved) throw new Error(`${threadId} is not ${verb}d: ${JSON.stringify(result.errors ?? result)}`);
+      recorded(nodeKey(threadId));
       console.log(`${verb}d ${threadId}`);
     }
     return 0;

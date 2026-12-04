@@ -11,7 +11,7 @@ import { windowRefusal } from "./deploy-windows.mjs";
 import { pinCheck, preflight, previewHash, readRecord, shownArgv, writeRecord } from "./infra-run-preview.mjs";
 import { dropInput, namesChange, namesDrift, newInputFile, passInsert, readInput } from "./infra-run-secret-set.mjs";
 import { projectSecrets, redactor, SECRET_VALUE_READS, secretFor, withFlag } from "./infra-run-secrets.mjs";
-import { profileDir } from "./profile.mjs";
+import { profileDir } from "./profile-config.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { KILL_FILE, stateDir } from "./state-dir.mjs";
 
@@ -103,7 +103,7 @@ export async function main(args, { env = process.env, write = (text) => process.
   const clash = conflict(context, argv);
   if (clash) return refuse(clash);
   const vars = childEnv(env, context, argv);
-  const found = classifyArgv(argv, inventory, { env: Object.fromEntries(["AWS_PROFILE", "DOCKER_HOST"].filter((key) => vars[key]).map((key) => [key, vars[key]])), contextTier: context.tier });
+  const found = classifyArgv(argv, inventory, { env: Object.fromEntries(["AWS_PROFILE", "DOCKER_HOST"].filter((key) => vars[key]).map((key) => [key, vars[key]])), contextTier: context.tier, state });
   if (!found) return refuse(`${argv[0]} is not an infra program the runner knows`);
   if (found.refused) return refuse(found.why);
   if (found.cls === "X") return refuse(`the runner cannot read this command (${found.why})`);
@@ -232,7 +232,7 @@ export async function main(args, { env = process.env, write = (text) => process.
 
   if (verb !== "run" || cls === "R0" || cls === "R1") return work();
   try {
-    return await withRecords([`infra ${context.spec}`], work);
+    return await withRecords([`infra ${context.spec}`], work, { state });
   } catch (error) {
     return refuse(error.message.replace(/^refused: /, "").replace(/; nothing was written\..*$/, ""));
   }

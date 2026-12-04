@@ -21,8 +21,11 @@ function transcripts(projects, since) {
   const cutoff = Date.parse(since);
   return readdirSync(projects).flatMap((folder) => {
     const dir = join(projects, folder);
-    if (!statSync(dir).isDirectory()) return [];
-    return readdirSync(dir).filter((name) => name.endsWith(".jsonl")).map((name) => join(dir, name)).filter((file) => statSync(file).mtimeMs >= cutoff);
+    if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
+    return readdirSync(dir)
+      .filter((name) => name.endsWith(".jsonl"))
+      .map((name) => join(dir, name))
+      .filter((file) => (statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) >= cutoff);
   });
 }
 

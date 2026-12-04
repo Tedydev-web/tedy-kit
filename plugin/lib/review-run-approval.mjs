@@ -43,8 +43,9 @@ export function recordRunApprovals(input, { dir = runApprovalsDir(), lang, now =
   chmodSync(dir, 0o700);
   return approvals.map(({ sha, scope }) => {
     const file = join(dir, `${sha}.json`);
-    writeFileSync(`${file}.tmp`, `${JSON.stringify({ created: now, session_id: input.session_id ?? null, tool_use_id: input.tool_use_id ?? null, scope })}\n`, { mode: 0o600 });
-    renameSync(`${file}.tmp`, file);
+    const tmp = `${file}.tmp-${process.pid}`;
+    writeFileSync(tmp, `${JSON.stringify({ created: now, session_id: input.session_id ?? null, tool_use_id: input.tool_use_id ?? null, scope })}\n`, { mode: 0o600 });
+    renameSync(tmp, file);
     return sha;
   });
 }

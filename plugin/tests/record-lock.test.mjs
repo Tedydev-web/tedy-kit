@@ -238,3 +238,20 @@ test("two drafts on one Figma file post one after the other, and each appends it
   assert.equal(w.writes().length, 2);
   assert.equal(ledger("figma:F", join(w.dir, "state")).length, 2);
 });
+
+test("withRecords honors an explicit state dir and records individual keys without marking untouched keys", async () => {
+  const custom = tempDir("tedy-custom-state-");
+  await assert.rejects(
+    withRecords(
+      ["batch:1", "batch:2"],
+      async (recorded) => {
+        recorded("batch:1");
+        throw new Error("second failed");
+      },
+      { state: custom },
+    ),
+    /second failed/,
+  );
+  assert.equal(ledger("batch:1", custom).length, 1);
+  assert.deepEqual(ledger("batch:2", custom), []);
+});

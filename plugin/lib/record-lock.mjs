@@ -98,8 +98,8 @@ function unlinkIfSame(path, text) {
 const heldRefusal = (key, held) =>
   `refused: ${key} is being written by pid ${held?.lock?.pid ?? "unknown"} (${held?.lock?.command ?? "unknown command"}) since ${held?.lock?.at ?? (held ? new Date(held.mtimeMs).toISOString() : "a moment ago")}; nothing was written. Run this command again when it finishes.`;
 
-function tryAcquire(key) {
-  const path = lockPath(key);
+function tryAcquire(key, state) {
+  const path = lockPath(key, state);
   mkdirSync(dirname(path), { recursive: true });
   const content = JSON.stringify({ key, pid: process.pid, ns: OWN_NS, start: OWN_START, at: new Date().toISOString(), command: COMMAND });
   if (create(path, content)) return { path, content };
@@ -108,28 +108,29 @@ function tryAcquire(key) {
   return { held: readLock(path) ?? held };
 }
 
-function acquire(key) {
-  const got = tryAcquire(key);
+function acquire(key, state) {
+  const got = tryAcquire(key, state);
   if (got.path) return got;
   const reason = heldRefusal(key, got.held);
   logRefusal("lock", reason);
   throw new Error(reason);
 }
 
-export async function withRecords(keys, fn) {
+export async function withRecords(keys, fn, { state = STATE_DIR } = {}) {
   const sorted = [...new Set(keys)].sort();
   const held = [];
   try {
-    for (const key of sorted) held.push({ key, ...acquire(key) });
-    let done = false;
-    const recorded = () => {
-      if (done) return;
-      done = true;
+    for (const key of sorted) held.push({ key, ...acquire(key, state) });
+    const done = new Set();
+    const recorded = (subset = sorted) => {
+      const targets = (Array.isArray(subset) ? subset : [subset]).filter((key) => sorted.includes(key) && !done.has(key));
+      if (!targets.length) return;
       const at = new Date().toISOString();
-      for (const key of sorted) {
+      for (const key of targets) {
+        done.add(key);
         try {
-          mkdirSync(dirname(ledgerPath(key)), { recursive: true });
-          appendFileSync(ledgerPath(key), `${JSON.stringify({ at, key, command: COMMAND, pid: process.pid })}\n`);
+          mkdirSync(dirname(ledgerPath(key, state)), { recursive: true });
+          appendFileSync(ledgerPath(key, state), `${JSON.stringify({ at, key, command: COMMAND, pid: process.pid })}\n`);
         } catch (error) {
           process.stderr.write(`warning: written, but the ledger line for ${key} could not be appended (${error.message})\n`);
           logGate({ hook: "record-lock", decision: "ledger-append-failed", key, command: COMMAND, error: error.message });

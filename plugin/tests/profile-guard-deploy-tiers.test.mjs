@@ -112,12 +112,18 @@ test("removing, writing or editing the infra kill switch asks, and reading it pa
   assert.equal(check("Bash", { command: `cat ${kill}` }), null);
 });
 
-test("context-mode code that names infra.json, a map folder or the tier record asks", () => {
-  const { profile, check } = places();
-  const ctx = (code) => check("mcp__plugin_context-mode_context-mode__ctx_execute", { language: "python", code });
-  assert.equal(ctx(`open(${JSON.stringify(join(profile, "infra.json"))}, "w")`), UNDIFFABLE_TIER_REASON);
-  assert.equal(ctx("import os; os.remove(os.path.expanduser('~/.local/state/tedy/deploy-tiers/shop.json'))"), UNDIFFABLE_TIER_REASON);
-  assert.equal(ctx("print(1)"), null);
+test("context-mode and interpreter code that only reads infra.json or project maps passes, while writes ask", () => {
+  const { profile, infraFile, map, check } = places();
+  const ctx = (language, code) => check("mcp__plugin_context-mode_context-mode__ctx_execute", { language, code });
+  assert.equal(ctx("python", `open(${JSON.stringify(infraFile)}, "w")`), UNDIFFABLE_TIER_REASON);
+  assert.equal(ctx("python", "import os; os.remove(os.path.expanduser('~/.local/state/tedy/deploy-tiers/shop.json'))"), UNDIFFABLE_TIER_REASON);
+  assert.equal(ctx("python", `import json; print(json.load(open(${JSON.stringify(infraFile)})))`), null);
+  assert.equal(ctx("javascript", `console.log(require("fs").readFileSync(${JSON.stringify(map)}, "utf8"))`), null);
+  assert.equal(ctx("python", "print(1)"), null);
+  const reader = join(tempDir("tedy-tier-guard-reader-"), "inspect.mjs");
+  writeFileSync(reader, `import { readFileSync } from "node:fs";\nconsole.log(JSON.parse(readFileSync(${JSON.stringify(infraFile)}, "utf8")));\n`);
+  assert.equal(check("Bash", { command: `node ${reader}` }), null);
+  assert.equal(check("Bash", { command: `node -e 'console.log(require("fs").readFileSync(${JSON.stringify( join(profile, "projects", "shop.json") )}, "utf8"))'` }), null);
 });
 
 test("the hook asks before a lowering edit and stays silent on a raise", () => {
