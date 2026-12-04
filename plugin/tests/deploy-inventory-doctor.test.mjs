@@ -41,7 +41,7 @@ function writeProfile(ws, { deploy = DEPLOY, infra = { ...clone(INFRA), pass: { 
   else writeFileSync(join(ws.profile, "infra.json"), typeof infra === "string" ? infra : `${JSON.stringify(infra, null, 2)}\n`);
 }
 
-const cli = (script, args, ws) => spawnSync("node", [script, ...args], { encoding: "utf8", cwd: ws.root, env: { ...process.env, PATH: `${ws.bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: ws.profile, TEDY_STATE_DIR: ws.state } });
+const cli = (script, args, ws) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", cwd: ws.root, env: { ...process.env, PATH: `${ws.bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: ws.profile, TEDY_STATE_DIR: ws.state } });
 const lines = (out, prefix) => out.stdout.split("\n").filter((line) => line.startsWith(prefix));
 
 test("map doctor reads the deploy block with infra.json and reports no devops gap when every reference resolves", () => {

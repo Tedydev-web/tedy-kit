@@ -48,7 +48,7 @@ Seth Hobson's marketplace of 94 plugins (202 agents, 185 skills, 105 commands) w
 
 ## Lessons
 - Check every number a doc quotes against the thing it counts, because quoted counts go stale on every change (#676): touches nothing yet (no kit test compares counts in `README.md` or the ADRs with the tree); gap; cost low, worth it only where a doc quotes counts.
-- Give every lint or test failure a `Fix:` line that says what to do: touches `plugin/tests/skill-size.test.mjs:15`, whose message states the size but not the remedy; gap; cost low.
+- Give every lint or test failure a `Fix:` line that says what to do: touches `plugin/tests/skill-size.test.mjs:12`, which includes a `Fix:` hint on failure; closed; cost low.
 - Label every eval layer by whether it is validated, and cut docs back to what the code does (#733): overlap with `docs/adr/0009-fact-based-ablation-evals.md:15` (fact graders only, `llm` graders refused); the kit is stronger, it does not run an unvalidated judge at all; no change.
 - When a check scores artifacts, snapshot its scores keyed by each artifact's content hash so a scorer change cannot move results unnoticed (evals/README.md line 11): touches nothing yet (the kit's static checks pass or fail, they do not score); overlap in spirit with the stale-index test in `plugin/tests/prior-art-index.test.mjs`; cost low if a scored lint is ever added.
 - Start eval design from error analysis of real traces, not from imagined criteria (evals/README.md line 25): overlap with `docs/adr/0009-fact-based-ablation-evals.md:17` and the kit's pressure evals built from incidents the user saw (`plugin/skills/dev/SKILL.md:43-53` anti-rationalization rows); no change.

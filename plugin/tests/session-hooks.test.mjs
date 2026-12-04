@@ -174,7 +174,7 @@ function sessionStartFixture(map = {}) {
   for (const dir of [join(profile, "projects"), join(work, "plans", "drafts")]) mkdirSync(dir, { recursive: true });
   writeFileSync(join(profile, "config.json"), "{}");
   writeFileSync(join(profile, "projects", "shop.md"), `# map\n\n\`\`\`json\n${JSON.stringify({ name: "shop", paths: [work], ...map })}\n\`\`\`\n`);
-  const hook = (extra = {}) => spawnSync("node", [new URL("../scripts/session-hooks.mjs", import.meta.url).pathname, "pending-handoffs"], {
+  const hook = (extra = {}) => spawnSync(process.execPath, [new URL("../scripts/session-hooks.mjs", import.meta.url).pathname, "pending-handoffs"], {
     input: JSON.stringify({ cwd: work, source: "startup", session_id: "s-1", ...extra }),
     encoding: "utf8",
     env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: join(scratch, "state"), CLAUDE_CODE_ENTRYPOINT: "cli" },
@@ -199,7 +199,7 @@ test("the session start lists the drafts waiting on the user and prints no role 
 test("the session start hook prints one line telling the user to run /tedy:setup when the profile dir is missing", () => {
   const scratch = tempDir("tedy-session-no-profile-");
   const profile = join(scratch, "no-profile");
-  const out = spawnSync("node", [new URL("../scripts/session-hooks.mjs", import.meta.url).pathname, "pending-handoffs"], {
+  const out = spawnSync(process.execPath, [new URL("../scripts/session-hooks.mjs", import.meta.url).pathname, "pending-handoffs"], {
     input: JSON.stringify({ cwd: scratch, source: "startup", session_id: "s-1" }),
     encoding: "utf8",
     env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: join(scratch, "state"), CLAUDE_CODE_ENTRYPOINT: "cli" },

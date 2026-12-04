@@ -29,7 +29,7 @@ test("publish-approval ask installs the infra ask rules after the publish rules 
   const profile = tempDir("tedy-infra-ask-profile-");
   writeFileSync(join(profile, "config.json"), "{}\n");
   const settings = settingsWith(["Bash(gh pr merge*)"]);
-  const toggle = (...args) => spawnSync("node", [PROFILE_CLI, "publish-approval", ...args], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_SETTINGS: settings } });
+  const toggle = (...args) => spawnSync(process.execPath, [PROFILE_CLI, "publish-approval", ...args], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_SETTINGS: settings } });
   assert.match(toggle().stdout, /^kit infra ask rules in .*settings\.json: 0\/2$/m);
   const run = toggle("ask");
   assert.equal(run.status, 0, run.stderr);
@@ -41,7 +41,7 @@ test("publish-approval ask installs the infra ask rules after the publish rules 
 
 test("profile doctor checks the infra ask rules and names a missing one", () => {
   const profile = tempDir("tedy-infra-ask-doctor-");
-  const doctor = (ask) => spawnSync("node", [PROFILE_CLI, "doctor"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.325", TEDY_CLAUDE_SETTINGS: settingsWith(ask) } }).stdout;
+  const doctor = (ask) => spawnSync(process.execPath, [PROFILE_CLI, "doctor"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.325", TEDY_CLAUDE_SETTINGS: settingsWith(ask) } }).stdout;
   assert.match(doctor([...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES]), /^ok runner-ask-rules: 2\/2 in .*settings\.json$/m);
   assert.match(doctor([...KIT_PUBLISH_ASK_RULES, KIT_INFRA_ASK_RULES[0]]), /^fail runner-ask-rules: 1\/2 in .*settings\.json, missing Bash\(\*infra-run\.mjs\* read \*\), so an infra-run\.mjs run or read may not prompt \(the infra gate still asks\); run profile\.mjs publish-approval ask$/m);
 });
@@ -72,7 +72,7 @@ test("a runner call from a context-mode tool is refused, in shell or in any othe
     const out = execFileSync(process.execPath, [GATE], { input: JSON.stringify({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute", tool_input, cwd: "/" }), encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_SETTINGS: settingsWith(KIT_INFRA_ASK_RULES) } });
     return out ? JSON.parse(out).hookSpecificOutput : null;
   };
-  for (const input of [{ language: "shell", code: `${RUN} read shop/dev -- aws s3 ls` }, { language: "javascript", code: 'require("child_process").execFileSync("node", ["/k/plugin/scripts/infra-run.mjs", "run", "shop/dev"])' }]) {
+  for (const input of [{ language: "shell", code: `${RUN} read shop/dev -- aws s3 ls` }, { language: "javascript", code: 'require("child_process").execFileSync(process.execPath, ["/k/plugin/scripts/infra-run.mjs", "run", "shop/dev"])' }]) {
     const out = hook(input);
     assert.equal(out.permissionDecision, "deny", input.language);
     assert.match(out.permissionDecisionReason, /from a context-mode tool, where the user's permission rules never ask/);

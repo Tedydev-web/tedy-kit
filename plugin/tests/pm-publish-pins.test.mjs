@@ -44,7 +44,7 @@ function setup() {
   const run = (script, args, routes) => {
     writeFileSync(env.FETCH_FIXTURE, JSON.stringify(routes));
     writeFileSync(env.FETCH_LOG, "");
-    const result = spawnSync("node", ["--import", stub, lib(script), ...args], { cwd: work, encoding: "utf8", env });
+    const result = spawnSync(process.execPath, ["--import", stub, lib(script), ...args], { cwd: work, encoding: "utf8", env });
     const calls = readFileSync(env.FETCH_LOG, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
     return { status: result.status, out: `${result.stdout}${result.stderr}`, posts: calls.filter(([method]) => method === "POST"), gets: calls.filter(([method]) => method === "GET").map(([, url]) => url) };
   };

@@ -87,7 +87,7 @@ test("the status scripts say a map without a tracker has nothing to move, and ex
     const { work } = project(tracker);
     const profile = mappedProfile(work, undefined, tracker === undefined ? {} : { tracker });
     for (const [script, args] of [["op-status.mjs", ["plan", "21"]], ["merged-sweep.mjs", []]]) {
-      const result = spawnSync("node", [join(PLUGIN, "scripts", script), ...args], { cwd: work, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: tempDir("tedy-tracker-state-") } });
+      const result = spawnSync(process.execPath, [join(PLUGIN, "scripts", script), ...args], { cwd: work, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: tempDir("tedy-tracker-state-") } });
       assert.equal(result.status, 0, `${script}: ${result.stderr}`);
       assert.match(result.stdout, /the map w has no tracker, so no work item status moves/);
     }

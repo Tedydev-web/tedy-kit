@@ -30,7 +30,7 @@ function run(command, map, cwd, { root, bin }) {
   const profile = tempDir("tedy-doctor-profile-");
   mkdirSync(join(profile, "projects"));
   writeFileSync(join(profile, "projects", "shop.md"), mapFile({ ...BASE, paths: [root], repos: [{ path: "fe", role: "FE", branch: "main" }], ...map }));
-  return spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, command, cwd], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile } });
+  return spawnSync(process.execPath, [new URL("../lib/project-map.mjs", import.meta.url).pathname, command, cwd], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEDY_PROFILE_DIR: profile } });
 }
 
 test("doctor warns that open_questions has no reader and prints the command that removes it", () => {
@@ -107,7 +107,7 @@ test("git-gate says in its decision text that a PR outside every map was not che
   assert.match(verdict.note, /no project map covers \/somewhere\/else, so the work-item check for this PR create did not run/);
   assert.equal(evaluate("git status", "/somewhere/else", { projectsDir: maps }).note, undefined);
   const profile = tempDir("tedy-gate-nomap-profile-");
-  const gate = spawnSync("node", [new URL("../gates/git-gate.mjs", import.meta.url).pathname], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: 'gh pr create --draft --body "x"' }, cwd: "/somewhere/else" }), encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  const gate = spawnSync(process.execPath, [new URL("../gates/git-gate.mjs", import.meta.url).pathname], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: 'gh pr create --draft --body "x"' }, cwd: "/somewhere/else" }), encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
   assert.equal(gate.status, 0, gate.stderr);
   const output = JSON.parse(gate.stdout).hookSpecificOutput;
   assert.equal(output.permissionDecision, undefined);

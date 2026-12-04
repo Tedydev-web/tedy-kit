@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AGENT_KEYS, SKILL_KEYS, docReferenceErrors, frontMatterKeyErrors, hookEventErrors, kitAgents, kitHookEvents, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, similarDescriptionErrors, skillDescriptionErrors, skillReferenceErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors } from "../lib/kit-checks.mjs";
+import { AGENT_KEYS, SKILL_KEYS, docReferenceErrors, frontMatterKeyErrors, hookEventErrors, kitAgents, kitHookEvents, kitTestFiles, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, similarDescriptionErrors, skillDescriptionErrors, skillReferenceErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors, testProcessExecPathErrors } from "../lib/kit-checks.mjs";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -215,4 +215,12 @@ test("every kit sentence that spawns the reviewer names the foreground", () => {
   );
   assert.ok(spawns.length >= 5, String(spawns.length));
   assert.deepEqual(spawns.filter((spawn) => !spawn.line.includes("in the foreground")).map((spawn) => spawn.at), []);
+});
+
+test("every test spawns Node through process.execPath instead of looking up a bare node on PATH", () => {
+  const fn = "spawn" + "Sync";
+  assert.deepEqual(testProcessExecPathErrors([{ file: "a.test.mjs", text: `${fn}("node", ["x.mjs"]);\n` }, { file: "b.test.mjs", text: `${fn}(process.execPath, ["x.mjs"]);\n` }]), [
+    'a.test.mjs:1: spawns "node" from PATH instead of process.execPath',
+  ]);
+  assert.deepEqual(testProcessExecPathErrors(kitTestFiles(REPO)), []);
 });

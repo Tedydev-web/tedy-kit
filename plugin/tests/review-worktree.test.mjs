@@ -26,7 +26,7 @@ function prRepo() {
   return { repo, head, worktree: join(repo, ".claude", "worktrees", "pr-12") };
 }
 
-const add = (repo, ...args) => spawnSync("node", [SCRIPT, ...args], { cwd: repo, encoding: "utf8" });
+const add = (repo, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: "utf8" });
 
 test("a review worktree leaves every CLAUDE.md, AGENTS.md and .claude/ folder of the PR head off disk at any depth, and git still reads them", () => {
   const { repo, head, worktree } = prRepo();

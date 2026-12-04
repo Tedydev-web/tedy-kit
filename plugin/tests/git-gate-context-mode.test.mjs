@@ -20,7 +20,7 @@ function hook(toolName, toolInput, cwd = "/tmp", ask = []) {
   writeFileSync(settings, JSON.stringify({ permissions: { ask } }));
   const input = JSON.stringify({ tool_name: toolName, tool_input: toolInput, cwd });
   const env = { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profileWith({ gates: {} }) };
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env });
   return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 

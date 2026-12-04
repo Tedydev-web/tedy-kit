@@ -16,7 +16,7 @@ function profileWithMaps(...maps) {
   return profile;
 }
 
-const resolveIn = (profile, dir) => spawnSync("node", [SCRIPT, "resolve", dir], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+const resolveIn = (profile, dir) => spawnSync(process.execPath, [SCRIPT, "resolve", dir], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 test("resolve writes a marker in the project folder that names the map, and leaves it alone once it is current", () => {
@@ -39,7 +39,7 @@ test("the marker names a map under the home directory with ~/, so two machines w
   writeFileSync(join(profile, "config.json"), JSON.stringify({ language: { chat: "en" } }));
   const root = tempDir("tedy-marker-root-");
   writeFileSync(join(profile, "projects", "shop.json"), JSON.stringify({ name: "shop", paths: [root], repos: [{ path: "app", role: "frontend" }], language: { chat: "en" } }));
-  const result = spawnSync("node", [SCRIPT, "resolve", root], { encoding: "utf8", env: { ...process.env, HOME: home, TEDY_PROFILE_DIR: profile } });
+  const result = spawnSync(process.execPath, [SCRIPT, "resolve", root], { encoding: "utf8", env: { ...process.env, HOME: home, TEDY_PROFILE_DIR: profile } });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(readFileSync(join(root, ".tedy.json"), "utf8")).map, "~/.config/tedy/projects/shop.json");
 });

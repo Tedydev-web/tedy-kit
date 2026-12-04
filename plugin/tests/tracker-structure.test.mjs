@@ -22,7 +22,8 @@ test("core code names no tracker: OpenProject lives only in its pack, the regist
   assert.deepEqual(offenders, []);
 });
 
-test("skill, shared and agent prose says work item; only the OpenProject pack uses its own word, work package", () => {
+test("skill, shared, agent and root prose says work item; only the OpenProject pack uses its own word, work package", () => {
+  const repo = fileURLToPath(new URL("../../", import.meta.url));
   const dirs = ["skills", "shared", "agents"];
   const offenders = dirs.flatMap((dir) =>
     readdirSync(join(PLUGIN, dir), { recursive: true })
@@ -33,5 +34,10 @@ test("skill, shared and agent prose says work item; only the OpenProject pack us
           .flatMap((line, index) => (/\bwork packages?\b/i.test(line) ? [`${dir}/${file}:${index + 1}`] : [])),
       ),
   );
-  assert.deepEqual(offenders, []);
+  const rootOffenders = ["README.md", "GLOSSARY.md", "SECURITY.md"].flatMap((file) =>
+    readFileSync(join(repo, file), "utf8")
+      .split("\n")
+      .flatMap((line, index) => (/\bwork packages?\b/i.test(line) && !line.includes("in OpenProject") ? [`${file}:${index + 1}`] : [])),
+  );
+  assert.deepEqual([...offenders, ...rootOffenders], []);
 });

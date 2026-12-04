@@ -51,7 +51,7 @@ test("draft-lint doc-comment and the Doc comment file read prd.locators from the
   const work = tempDir("tedy-locators-work-");
   writeFileSync(join(work, "c.txt"), "R1, R2, R3 và R4 cần sửa a\n");
   const profile = mappedProfile(work, { language: { chat: "vi" } }, { repos: [], language: { pr_review: "vi", doc_figma: "vi" }, prd: { locators: ["\\bR\\d+\\b"] } });
-  const run = spawnSync("node", [new URL("../lib/draft-lint.mjs", import.meta.url).pathname, "doc-comment", "c.txt"], { encoding: "utf8", cwd: work, env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: tempDir("tedy-locators-state-") } });
+  const run = spawnSync(process.execPath, [new URL("../lib/draft-lint.mjs", import.meta.url).pathname, "doc-comment", "c.txt"], { encoding: "utf8", cwd: work, env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: tempDir("tedy-locators-state-") } });
   assert.equal(run.status, 1, run.stdout + run.stderr);
   assert.match(run.stdout, /4 PRD places in one comment/);
   const item = { epic: "09", where: "R1", group: "A", quote: "Only once here.", comment: "R1, R2, R3 và R4 cần sửa a" };
@@ -62,7 +62,7 @@ test("draft-lint doc-comment and the Doc comment file read prd.locators from the
 test("explain lists prd.locators with its value", () => {
   const work = tempDir("tedy-locators-explain-");
   const profile = mappedProfile(work, { language: { chat: "en" } }, { repos: [], language: { pr_review: "en" }, prd: { locators: ["\\bR\\d+\\b"] } });
-  const run = spawnSync("node", [new URL("../lib/project-map.mjs", import.meta.url).pathname, "explain", "prd.locators"], { encoding: "utf8", cwd: work, env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  const run = spawnSync(process.execPath, [new URL("../lib/project-map.mjs", import.meta.url).pathname, "explain", "prd.locators"], { encoding: "utf8", cwd: work, env: { ...process.env, TEDY_PROFILE_DIR: profile } });
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /^prd\.locators: .*PRD's own labels.* = \["\\\\bR\\\\d\+\\\\b"\]$/m);
 });

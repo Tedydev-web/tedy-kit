@@ -73,7 +73,7 @@ test("list prints every group from the project directory, offline skipping GitHu
   const profile = profileWith({});
   mkdirSync(join(profile, "projects"));
   writeFileSync(join(profile, "projects", "shop.md"), `# Shop\n\n\`\`\`json\n${JSON.stringify(map)}\n\`\`\`\n`);
-  const out = spawnSync("node", [new URL("../lib/pending.mjs", import.meta.url).pathname, "list", "--offline"], { cwd: root, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  const out = spawnSync(process.execPath, [new URL("../lib/pending.mjs", import.meta.url).pathname, "list", "--offline"], { cwd: root, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
   assert.equal(out.status, 0, out.stderr);
   assert.match(out.stdout, /^Drafts waiting on the user:\n- .*doc-comments\.md\n- .*review-pr12\.md$/m);
   assert.match(out.stdout, /^Unpushed work:\n- fe feat: 2 commits on no remote\n- fe main: 1 commit on no remote$/m);

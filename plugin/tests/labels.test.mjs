@@ -38,10 +38,10 @@ test("no pack keeps a learn label, because the learn skill is removed", () => {
 });
 
 test("the command prints the table for the profile's chat language, or the one asked for", () => {
-  const vi = spawnSync("node", [SCRIPT], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" } }) } });
+  const vi = spawnSync(process.execPath, [SCRIPT], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" } }) } });
   assert.equal(vi.status, 0);
   assert.match(vi.stdout, /^language: vi$/m);
   assert.match(vi.stdout, /^\| `next\.header` \| Bước tiếp \|$/m);
-  const en = spawnSync("node", [SCRIPT, "en"], { encoding: "utf8" });
+  const en = spawnSync(process.execPath, [SCRIPT, "en"], { encoding: "utf8" });
   assert.match(en.stdout, /^\| `next\.header` \| Next step \|$/m);
 });

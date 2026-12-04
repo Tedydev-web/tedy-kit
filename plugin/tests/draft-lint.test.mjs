@@ -184,7 +184,7 @@ test("with no project map the comment rules follow the profile's chat language",
   const { profileWith, tempDir } = await import("./temp-dir-for-tests.mjs");
   const work = tempDir("tedy-lint-nomap-");
   writeFileSync(join(work, "c.txt"), "@a Anh ơi xem giúp e frame này nha\n");
-  const run = (chat) => spawnSync("node", [new URL("../lib/draft-lint.mjs", import.meta.url).pathname, "figma-comment", "c.txt"], { encoding: "utf8", cwd: work, env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat } }), TEDY_STATE_DIR: tempDir("tedy-lint-state-") } });
+  const run = (chat) => spawnSync(process.execPath, [new URL("../lib/draft-lint.mjs", import.meta.url).pathname, "figma-comment", "c.txt"], { encoding: "utf8", cwd: work, env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat } }), TEDY_STATE_DIR: tempDir("tedy-lint-state-") } });
   const vi = run("vi");
   assert.equal(vi.status, 1);
   assert.match(vi.stdout, /openers/);

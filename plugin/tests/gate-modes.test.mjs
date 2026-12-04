@@ -33,7 +33,7 @@ test("in observe mode the no-comments hook allows the edit and logs what it woul
   const file = join(tempDir("tedy-observe-"), "a.ts");
   const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: file, content: "// why\nexport const a = 1;\n" } });
   const state = tempDir("tedy-observe-state-");
-  const result = spawnSync("node", [new URL("../gates/no-comments-gate.mjs", import.meta.url).pathname], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ gates: { noComments: "observe" } }), TEDY_STATE_DIR: state } });
+  const result = spawnSync(process.execPath, [new URL("../gates/no-comments-gate.mjs", import.meta.url).pathname], { input, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ gates: { noComments: "observe" } }), TEDY_STATE_DIR: state } });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, "");
   const entries = readFileSync(join(state, "gate-log.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
@@ -47,6 +47,6 @@ test("doctor names a gate that observes", () => {
   const profile = profileWith({ gates: { noComments: "observe", ghWrites: true } });
   writeFileSync(join(profile, "rules.md"), "r\n");
   const env = { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.302", TEDY_CLAUDE_SETTINGS: settings };
-  const result = spawnSync("node", [new URL("../lib/profile.mjs", import.meta.url).pathname, "doctor"], { encoding: "utf8", env });
+  const result = spawnSync(process.execPath, [new URL("../lib/profile.mjs", import.meta.url).pathname, "doctor"], { encoding: "utf8", env });
   assert.match(result.stdout, /^ok config: personal gates on: noComments \(observe\), ghWrites$/m);
 });

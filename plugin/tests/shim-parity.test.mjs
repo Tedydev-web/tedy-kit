@@ -33,7 +33,7 @@ const PASSING = {
 const env = { ...process.env, TEDY_PROFILE_DIR: profile };
 const run = (dir, name, args, input = "") => {
   const state = tempDir("tedy-shim-state-");
-  const { status, stdout, stderr } = spawnSync("node", [join(PLUGIN, dir, `${name}.mjs`), ...args], { cwd: home, env: { ...env, TEDY_STATE_DIR: state }, input, encoding: "utf8", timeout: 20000 });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(PLUGIN, dir, `${name}.mjs`), ...args], { cwd: home, env: { ...env, TEDY_STATE_DIR: state }, input, encoding: "utf8", timeout: 20000 });
   const frames = (text) => text.replaceAll(state, "<state>").replace(/^ {4}at .*\n/gm, "");
   return { status, stdout: frames(stdout), stderr: frames(stderr) };
 };
@@ -74,8 +74,8 @@ test("a shim reached through a symlinked plugin root still runs its module", asy
   const { symlinkSync } = await import("node:fs");
   const link = join(tempDir("tedy-shim-link-"), "plugin");
   symlinkSync(PLUGIN, link);
-  const direct = spawnSync("node", [join(PLUGIN, "scripts", "labels.mjs")], { encoding: "utf8", env });
-  const linked = spawnSync("node", [join(link, "scripts", "labels.mjs")], { encoding: "utf8", env });
+  const direct = spawnSync(process.execPath, [join(PLUGIN, "scripts", "labels.mjs")], { encoding: "utf8", env });
+  const linked = spawnSync(process.execPath, [join(link, "scripts", "labels.mjs")], { encoding: "utf8", env });
   assert.equal(linked.status, 0);
   assert.notEqual(linked.stdout, "");
   assert.equal(linked.stdout, direct.stdout);

@@ -30,7 +30,7 @@ function gate(command, dir, approvals) {
   const input = JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: dir });
   const profile = profileWith({ language: { chat: "vi" }, ...(approvals ? { gates: { approvals } } : {}) });
   const env = { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_SETTINGS: join(tempDir("tedy-settings-"), "settings.json") };
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env });
   return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 
@@ -78,13 +78,13 @@ test("--moves runs a moves-only batch with no prompt in light, and is refused in
 });
 
 test("publish-batch --summary prints the --moves form only for a moves-only batch in light", () => {
-  const run = (dir, approvals) => execFileSync("node", [BATCH_ENTRY, "batch.json", "--summary"], { cwd: dir, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" }, gates: { approvals } }) } });
+  const run = (dir, approvals) => execFileSync(process.execPath, [BATCH_ENTRY, "batch.json", "--summary"], { cwd: dir, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" }, gates: { approvals } }) } });
   assert.match(run(batchIn([MOVE]), "light"), /batch\.json --moves "/);
   assert.match(run(batchIn([MOVE]), "standard"), /batch\.json --shows "/);
   assert.match(run(batchIn([MOVE, COMMENT]), "light"), /batch\.json --shows "/);
   let refused = "";
   try {
-    execFileSync("node", [BATCH_ENTRY, "batch.json", "--moves", "x"], { cwd: batchIn([MOVE]), encoding: "utf8", stdio: "pipe", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ gates: { approvals: "standard" } }) } });
+    execFileSync(process.execPath, [BATCH_ENTRY, "batch.json", "--moves", "x"], { cwd: batchIn([MOVE]), encoding: "utf8", stdio: "pipe", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ gates: { approvals: "standard" } }) } });
   } catch (error) {
     refused = String(error.stdout) + String(error.stderr);
   }

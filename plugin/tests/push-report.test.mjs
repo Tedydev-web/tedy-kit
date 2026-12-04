@@ -79,7 +79,7 @@ test("a rejected or fatal push is recognised so the previous push is not reporte
 test("a command that pushes nothing is not logged, even when its output carries a fatal line", () => {
   const state = tempDir("tedy-push-");
   const input = { tool_name: "Bash", cwd: state, tool_input: { command: "git show origin/dev:src/a.ts && git grep -n x" }, tool_response: { stdout: "", stderr: "fatal: invalid object name 'origin/dev'." } };
-  const stdout = execFileSync("node", [new URL("../lib/push-report.mjs", import.meta.url).pathname], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
+  const stdout = execFileSync(process.execPath, [new URL("../lib/push-report.mjs", import.meta.url).pathname], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
   assert.equal(stdout, "");
   assert.equal(existsSync(join(state, "gate-log.jsonl")), false);
 });
@@ -106,7 +106,7 @@ test("a push sent through a context-mode tool is reported like a Bash push, and 
   const run = (tool_name, tool_input, text) => {
     const input = { tool_name, cwd: "/tmp", tool_input, tool_response: [{ type: "text", text }] };
     const env = { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_PROFILE_DIR: tempDir("tedy-profile-") };
-    return execFileSync("node", [new URL("../lib/push-report.mjs", import.meta.url).pathname], { input: JSON.stringify(input), encoding: "utf8", env });
+    return execFileSync(process.execPath, [new URL("../lib/push-report.mjs", import.meta.url).pathname], { input: JSON.stringify(input), encoding: "utf8", env });
   };
   const pushed = "To remote\n   1a2b3c4..5d6e7f8  feat -> feat";
   assert.match(run("mcp__plugin_context-mode_context-mode__ctx_execute", { language: "shell", code: "git push", cwd: repo }, pushed), /left uncommitted[\s\S]*src\/e\.ts/);

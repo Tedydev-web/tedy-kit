@@ -99,12 +99,12 @@ test("host-tools falls back to the known shell tool names, with a warning, when 
 
 test("profile.mjs doctor prints the host-tools line and fails on an ungated shell tool", () => {
   const env = (file) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.302", TEDY_PROFILE_DIR: tempDir("tedy-host-tools-profile-"), TEDY_INSTALLED_PLUGINS: file });
-  const missing = spawnSync("node", [SCRIPT, "doctor"], { encoding: "utf8", env: env(join(tempDir("tedy-host-tools-none-"), "installed_plugins.json")) });
+  const missing = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: env(join(tempDir("tedy-host-tools-none-"), "installed_plugins.json")) });
   assert.match(missing.stdout, /^ok host-tools: context-mode not found$/m);
-  const gated = spawnSync("node", [SCRIPT, "doctor"], { encoding: "utf8", env: env(installed(SERVER_2_2)) });
+  const gated = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: env(installed(SERVER_2_2)) });
   assert.match(gated.stdout, /^ok host-tools: 2 shell tools gated \(ctx_execute, ctx_batch\) in context-mode 2\.2\.0$/m);
   const server = SERVER_2_2.replace('"ctx_search"]', '"ctx_search", "ctx_shell"]') + "var ctxShellSchema = external_exports.object({\n  code: external_exports.string()\n}).strict();\n";
-  const ungated = spawnSync("node", [SCRIPT, "doctor"], { encoding: "utf8", env: env(installed(server)) });
+  const ungated = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: env(installed(server)) });
   assert.match(ungated.stdout, /^fail host-tools: ctx_shell matches no shell gate$/m);
   assert.equal(ungated.status, 1);
 });

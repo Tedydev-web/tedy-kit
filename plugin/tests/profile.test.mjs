@@ -19,7 +19,7 @@ const settingsWith = (ask) => {
 };
 const FULL_SETTINGS = settingsWith([...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES]);
 const doctorEnv = (extra) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.302", TEDY_CLAUDE_SETTINGS: FULL_SETTINGS, ...extra });
-const runDoctor = (extra) => spawnSync("node", [SCRIPT, "doctor"], { encoding: "utf8", env: doctorEnv(extra) });
+const runDoctor = (extra) => spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: doctorEnv(extra) });
 
 function profileWith(files) {
   const dir = tempDir("tedy-profile-");
@@ -114,11 +114,11 @@ test("init turns on the team conventions it is given, and the command refuses an
   assert.deepEqual(loadConfig(dir).gates, { ...DEFAULT_CONFIG.gates, noComments: true, draftPrOnly: true, ghWrites: true, publishQuote: true });
   assert.throws(() => initProfile(join(tempDir("tedy-profile-bad-"), "profile"), ["ghWrites"]), /noComments.*draftPrOnly/);
   const cli = join(tempDir("tedy-profile-cli-"), "profile");
-  const ok = spawnSync("node", [SCRIPT, "init", "draftPrOnly"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: cli } });
+  const ok = spawnSync(process.execPath, [SCRIPT, "init", "draftPrOnly"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: cli } });
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(loadConfig(cli).gates.draftPrOnly, true);
   assert.equal(loadConfig(cli).gates.noComments, false);
-  const bad = spawnSync("node", [SCRIPT, "init", "roleGate"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: join(tempDir("tedy-profile-cli-bad-"), "profile") } });
+  const bad = spawnSync(process.execPath, [SCRIPT, "init", "roleGate"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: join(tempDir("tedy-profile-cli-bad-"), "profile") } });
   assert.equal(bad.status, 2);
 });
 
@@ -257,8 +257,8 @@ test("doctor still reads a release tag left in the profile, with a warning to mo
 
 test("path prints the file a skill should read", () => {
   const dir = profileWith({ "style/pr-comment.md": "mine\n" });
-  const result = spawnSync("node", [SCRIPT, "path", "style/pr-comment.md"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: dir } });
+  const result = spawnSync(process.execPath, [SCRIPT, "path", "style/pr-comment.md"], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: dir } });
   assert.equal(result.status, 0);
   assert.equal(result.stdout, `${join(dir, "style/pr-comment.md")}\n`);
-  assert.equal(spawnSync("node", [SCRIPT, "path"], { encoding: "utf8" }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "path"], { encoding: "utf8" }).status, 2);
 });

@@ -94,7 +94,7 @@ export function githubWorld({ issues = [], labels = ["status:in-progress", "stat
   writeFileSync(log, "");
   const env = { ...process.env, PATH: `${BIN}:${process.env.PATH}`, GH_STATE: db, GH_LOG: log, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state };
   const run = (args, { script = "github-issues.mjs" } = {}) => {
-    const result = spawnSync("node", [join(PLUGIN, "scripts", script), ...args], { cwd: project, env, encoding: "utf8", timeout: 30000 });
+    const result = spawnSync(process.execPath, [join(PLUGIN, "scripts", script), ...args], { cwd: project, env, encoding: "utf8", timeout: 30000 });
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   };
   const file = (name, value) => {

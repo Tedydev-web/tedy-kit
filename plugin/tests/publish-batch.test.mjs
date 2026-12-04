@@ -83,7 +83,7 @@ test("--summary prints the summary and the command to run, and writes nothing", 
   writeFileSync(join(dir, "a.txt"), "Frame thiếu state ạ.\n");
   const file = batchFile([["figma-comments.mjs", "post", "1:2", "--body-file", "a.txt", "--file", "K"]], dir);
   const env = { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" } }) };
-  const out = execFileSync("node", [BATCH_ENTRY, file, "--summary"], { encoding: "utf8", cwd: dir, env });
+  const out = execFileSync(process.execPath, [BATCH_ENTRY, file, "--summary"], { encoding: "utf8", cwd: dir, env });
   assert.match(out, /^Đăng 1 mục dưới tên anh: 1\) Figma K 1:2 comment «Frame thiếu state ạ\.»$/m);
   assert.match(out, /publish-batch\.mjs .*batch\.json --shows "Đăng 1 mục dưới tên anh: 1\) Figma K 1:2 comment «Frame thiếu state ạ\.»"/);
 });
@@ -94,7 +94,7 @@ function gate(command, dir) {
   writeFileSync(join(dir, "t.jsonl"), "");
   const input = JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: dir, transcript_path: join(dir, "t.jsonl") });
   const env = { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profileWith({ language: { chat: "vi" } }) };
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env });
   return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 

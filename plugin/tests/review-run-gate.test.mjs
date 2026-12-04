@@ -280,14 +280,14 @@ test("a Monitor command that runs a checkout's code is refused like the same Bas
   assert.ok(verdict(setup, monitor(`cd ${setup.worktree} && npm test`, setup.repo)));
   assert.equal(verdict(setup, monitor("git log --oneline -3", setup.worktree)), null);
   const state = tempDir("tedy-review-run-state-");
-  const hook = spawnSync("node", [GATE], { input: JSON.stringify(monitor("npm test", setup.worktree)), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
+  const hook = spawnSync(process.execPath, [GATE], { input: JSON.stringify(monitor("npm test", setup.worktree)), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
   assert.equal(JSON.parse(hook.stdout).hookSpecificOutput.permissionDecision, "deny");
 });
 
 test("the hook denies through its shim with the state folder's approvals, and passes once the head is approved", () => {
   const setup = reviewSetup();
   const state = tempDir("tedy-review-run-state-");
-  const hook = () => spawnSync("node", [GATE], { input: JSON.stringify(bash("npm test", setup.worktree)), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
+  const hook = () => spawnSync(process.execPath, [GATE], { input: JSON.stringify(bash("npm test", setup.worktree)), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: state } });
   const denied = hook();
   assert.equal(denied.status, 0, denied.stderr);
   const output = JSON.parse(denied.stdout).hookSpecificOutput;

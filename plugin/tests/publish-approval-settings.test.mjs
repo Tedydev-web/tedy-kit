@@ -26,7 +26,7 @@ function places({ config = { gates: { noComments: true }, language: { chat: "vi"
   return { profile, home, settings, data };
 }
 
-const toggle = ({ profile, settings }, ...args) => spawnSync("node", [SCRIPT, "publish-approval", ...args], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_SETTINGS: settings } });
+const toggle = ({ profile, settings }, ...args) => spawnSync(process.execPath, [SCRIPT, "publish-approval", ...args], { encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CLAUDE_SETTINGS: settings } });
 const backups = ({ home }) => readdirSync(home).filter((name) => name !== "settings.json");
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 

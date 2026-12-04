@@ -439,7 +439,7 @@ function settingsWith(text) {
 
 function runEntry(command, { cwd = "/tmp", settings = settingsWith(JSON.stringify({ permissions: { ask: F2_PUBLISH_RULES } })), profile = profileWith({ gates: { publishQuote: true } }) } = {}) {
   const input = JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd });
-  const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profile } });
+  const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profile } });
   return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 
@@ -488,7 +488,7 @@ test("a Monitor command is judged like the same Bash command, the quote check in
   const settings = settingsWith(JSON.stringify({ permissions: { ask: F2_PUBLISH_RULES } }));
   const run = (tool_name, command) => {
     const input = JSON.stringify({ tool_name, tool_input: { command, description: "watch" }, cwd: dir, transcript_path: transcript });
-    const out = execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profileWith({ gates: { publishQuote: true } }) } });
+    const out = execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profileWith({ gates: { publishQuote: true } }) } });
     return out ? JSON.parse(out).hookSpecificOutput : null;
   };
   for (const command of ["gh pr merge 1", "git push --force origin main", "node /k/github-write.mjs post d.md"]) {
@@ -509,7 +509,7 @@ test("the quote check runs only when gates.publishQuote is on", () => {
   const run = (publishQuote) => {
     const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: "node /k/github-write.mjs post d.md" }, cwd: dir, transcript_path: transcript });
     const env = { ...process.env, TEDY_STATE_DIR: tempDir("tedy-state-"), TEDY_CLAUDE_SETTINGS: settings, TEDY_PROFILE_DIR: profileWith({ gates: { publishQuote } }) };
-    return execFileSync("node", [GATE_ENTRY], { input, encoding: "utf8", env });
+    return execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env });
   };
   assert.equal(JSON.parse(run(true)).hookSpecificOutput.permissionDecision, "deny");
   assert.equal(run(false), "");

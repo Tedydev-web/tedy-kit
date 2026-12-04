@@ -5,7 +5,7 @@ import { findComments } from "./comment-scan.mjs";
 
 const RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 const LINK = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
-const PATH_SPAN = /`((?:plugin|docs|scripts)\/[\w./-]+?)(?::(\d+)(?:-(\d+))?)?`/g;
+const PATH_SPAN = /`((?:(?:plugin|docs|scripts)\/[\w./-]+?|README\.md|CLAUDE\.md|GLOSSARY\.md|SECURITY\.md))(?::(\d+)(?:-(\d+))?)?`/g;
 const FENCE = /^\s*(?:```|~~~)/;
 const MANIFEST = "plugin/.claude-plugin/plugin.json";
 const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/;
@@ -19,11 +19,6 @@ const behind = (a, b) => {
 const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
 
 const latestRelease = (tags) => tags.filter((tag) => RELEASE_TAG.test(tag)).map((tag) => tag.slice(1)).reduce((a, b) => (a && !behind(a, b) ? a : b), null);
-
-export function latestReleaseTag(repo) {
-  const latest = latestRelease(git(repo, "tag").split("\n").filter(Boolean));
-  return latest && `v${latest}`;
-}
 
 export function showAt(repo, ref, path) {
   try {
@@ -77,7 +72,7 @@ export function docReferenceErrors({ files, read, exists, ignored = () => false 
 
 export function kitDocFiles(repo) {
   const card = (file) => CARD.test(readFileSync(join(repo, file), "utf8"));
-  const files = git(repo, "ls-files", "README.md", "docs", "plugin").split("\n")
+  const files = git(repo, "ls-files", "README.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", "docs", "plugin").split("\n")
     .filter((file) => file.endsWith(".md") && !file.startsWith("docs/adr/") && !file.startsWith("docs/prior-art/sweeps/") && !card(file));
   const isFile = (path) => existsSync(join(repo, path)) && statSync(join(repo, path)).isFile();
   const ignored = (path) => {
@@ -101,7 +96,8 @@ export function kitRetiredNames(repo) {
   const present = new Set(now.map((file) => basename(file)));
   const deleted = git(repo, "log", "--diff-filter=D", "--name-only", "--format=", "--", "plugin").split("\n").filter(Boolean).map((file) => basename(file));
   const retired = [...new Set(deleted)].filter((name) => !present.has(name) && /\.(?:mjs|md|json|sh|py)$/.test(name) && !/^(?:SKILL|README)\.md$/.test(name)).sort();
-  const scanned = now.filter((file) => (file.startsWith("plugin/") || file === "README.md") && /\.(?:mjs|md|json|sh|py)$/.test(file))
+  const rootDocs = new Set(["README.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", ".claude-plugin/marketplace.json"]);
+  const scanned = now.filter((file) => (file.startsWith("plugin/") || rootDocs.has(file)) && /\.(?:mjs|md|json|sh|py)$/.test(file))
     .map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") }));
   return { retired, scanned };
 }
@@ -196,4 +192,22 @@ export const kitHookEvents = (repo) => Object.keys(kitHooks(repo));
 
 export function skillModelErrors(skills) {
   return skills.filter(({ text }) => /^model:/m.test(text.match(FRONT_MATTER)?.[1] ?? "")).map(({ name }) => `${name}: sets model: in its front matter, which switches the session model and starts a cold prompt cache`);
+}
+
+const BARE_NODE_SPAWN = /\b(?:execFileSync|spawnSync|spawn|execFile)\(\s*["']node["']/;
+
+export function testProcessExecPathErrors(tests) {
+  return tests.flatMap(({ file, text }) =>
+    text
+      .split("\n")
+      .flatMap((line, index) => (BARE_NODE_SPAWN.test(line) ? [`${file}:${index + 1}: spawns "node" from PATH instead of process.execPath`] : [])),
+  );
+}
+
+export function kitTestFiles(repo) {
+  const root = join(repo, "plugin/tests");
+  return readdirSync(root)
+    .filter((file) => file.endsWith(".mjs"))
+    .sort()
+    .map((file) => ({ file: `plugin/tests/${file}`, text: readFileSync(join(root, file), "utf8") }));
 }
