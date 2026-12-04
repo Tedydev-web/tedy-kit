@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { GRANT_TTL_MS, outboxDir, stageAction, stageBundle } from "./action-grant.mjs";
+import { STAGED_TTL_MS, outboxDir, stageAction, stageBundle } from "./action-grant.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { stateDir } from "./state-dir.mjs";
 
@@ -17,7 +17,7 @@ function resolveOutboxSession(explicit, { state = stateDir(), verb = "summary", 
       const active = JSON.parse(readFileSync(activeFile, "utf8"));
       const candidate = sanitizeSession(active?.session);
       if (candidate !== "default") {
-        if (verb === "stage" && typeof active?.updatedAt === "number" && now - active.updatedAt < GRANT_TTL_MS) return candidate;
+        if (verb === "stage" && typeof active?.updatedAt === "number" && now - active.updatedAt < STAGED_TTL_MS) return candidate;
         if (verb !== "stage" && existsSync(join(dir, `${candidate}.json`))) return candidate;
       }
     }

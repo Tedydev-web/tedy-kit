@@ -6,6 +6,7 @@ import { profileDir } from "./profile-config.mjs";
 import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
+export const STAGED_TTL_MS = 24 * 60 * 60 * 1000;
 export const GRANT_TTL_MS = 15 * 60 * 1000;
 export const LEASE_TTL_MS = 30 * 60 * 1000;
 export const AUTO_TTL_MS = 3 * 60 * 60 * 1000;
@@ -404,7 +405,7 @@ export function stageAction(input, reason, { state = stateDir(), profile = profi
     command: command ?? null,
     target: target ?? null,
     createdAt: now,
-    expiresAt: now + GRANT_TTL_MS,
+    expiresAt: now + STAGED_TTL_MS,
   };
   writeAtomicJson(join(dir, `AP-${token}.json`), record);
   const oDir = outboxDir(state);
@@ -443,7 +444,7 @@ export function stageBundle(records, { session = "default", state = stateDir(), 
     leaseEligible: false,
     leaseScope: null,
     createdAt: now,
-    expiresAt: now + GRANT_TTL_MS,
+    expiresAt: now + STAGED_TTL_MS,
   };
   writeAtomicJson(join(dir, `AP-${token}.json`), record);
   return record;

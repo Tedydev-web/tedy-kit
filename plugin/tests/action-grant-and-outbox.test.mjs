@@ -406,4 +406,20 @@ test("outbox summary resolves the active session without --session or TEDY_SESSI
   const dashStage = spawnSync(process.execPath, [OUTBOX_SCRIPT, "stage", "--cwd", cwd, "--", "gh", "pr", "merge", "88", "--repo", "org/repo"], { cwd, encoding: "utf8", env: cleanEnv });
   assert.equal(dashStage.status, 0, dashStage.stderr);
   assert.match(dashStage.stdout, /Merge PR org\/repo#88/);
+
+  const delayedState = tempDir("tedy-delayed-answer-");
+  const delayedInput = { session_id: "s-dinner", cwd, tool_name: "Bash", tool_input: { command: "gh pr merge 77 --repo org/repo --squash" } };
+  const heldBeforeDinner = holdOrAllow(delayedInput, "merge", { state: delayedState, now: 1_000 });
+  const twoHoursLater = 1_000 + 2 * 60 * 60 * 1000;
+  const qDelayed = `Duyệt merge #77? [AP-${heldBeforeDinner.token}]`;
+  const mintedAfterDinner = recordActionGrants(
+    {
+      session_id: "s-dinner",
+      tool_input: { questions: [{ question: qDelayed, options: [{ label: "(Recommended) Merge" }, { label: "Hoãn" }] }] },
+      tool_response: { answers: { [qDelayed]: "(Recommended) Merge" } },
+    },
+    { state: delayedState, now: twoHoursLater },
+  );
+  assert.deepEqual(mintedAfterDinner, [heldBeforeDinner.token]);
+  assert.equal(holdOrAllow(delayedInput, "merge", { state: delayedState, now: twoHoursLater + 5_000 }).allow, true);
 });
