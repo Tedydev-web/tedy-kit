@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "^(Edit|Write|MultiEdit)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/no-comments-gate.mjs\"", "timeout": 15, "onFailure": "block" }
         ]
@@ -26,7 +26,7 @@
         ]
       },
       {
-        "matcher": "Bash|Monitor|Read|Grep|mcp__.*ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)",
+        "matcher": "^(Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/tracker-token-gate.mjs\"", "timeout": 15, "onFailure": "block" }
         ]
@@ -56,7 +56,7 @@
         ]
       },
       {
-        "matcher": "^mcp__.+__\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*$",
+        "matcher": "^mcp__.+__(tool_call|\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/host-write-gate.mjs\"", "timeout": 15, "onFailure": "block" }
         ]

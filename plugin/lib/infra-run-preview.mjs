@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listOr } from "./deploy-tiers.mjs";
 import { packOf } from "./deployers.mjs";
@@ -58,17 +58,24 @@ async function terraformPreview({ execute, argv, env, state }) {
   const options = after.filter((word) => word.startsWith("-") && !["-auto-approve", "-destroy", "-input=false"].includes(word));
   let plan = saved;
   if (!saved) {
-    mkdirSync(join(state, "infra-plans"), { recursive: true });
+    mkdirSync(join(state, "infra-plans"), { recursive: true, mode: 0o700 });
     plan = join(state, "infra-plans", `${randomBytes(8).toString("hex")}.tfplan`);
     const planned = await execute("terraform", [...chdir, "plan", "-input=false", `-out=${plan}`, ...(destroy ? ["-destroy"] : []), ...options], { env });
-    if (planned.status !== 0) return failed("terraform plan", planned);
+    if (planned.status !== 0) {
+      rmSync(plan, { force: true });
+      return failed("terraform plan", planned);
+    }
   }
   const shown = await execute("terraform", [...chdir, "show", "-json", plan], { env });
-  if (shown.status !== 0) return failed("terraform show -json", shown);
+  if (shown.status !== 0) {
+    if (!saved) rmSync(plan, { force: true });
+    return failed("terraform show -json", shown);
+  }
   let planned;
   try {
     planned = JSON.parse(shown.stdout);
   } catch (error) {
+    if (!saved) rmSync(plan, { force: true });
     return { failure: `terraform show -json printed no plan JSON (${error.message})` };
   }
   const changes = listOr(planned.resource_changes).filter((change) => !listOr(change?.change?.actions).every((action) => action === "no-op"));

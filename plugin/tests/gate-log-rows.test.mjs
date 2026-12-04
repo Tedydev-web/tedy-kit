@@ -40,6 +40,7 @@ test("every gate's refusal row says who called, what was called and why, and two
     ["tracker-token-gate.mjs", "deny", bash(`cat ${join(homedir(), ".config", "op", "config.json")}`)],
     ["profile-guard-gate.mjs", "ask", bash("node plugin/scripts/release.mjs --rollback v0.1.0"), call("Edit", { file_path: join(PROFILE, "rules.md"), old_string: "a", new_string: "b" })],
     ["no-comments-gate.mjs", "deny", call("Edit", { file_path: join(CWD, "a.mjs"), old_string: "a", new_string: "b // one" }), call("Edit", { file_path: join(CWD, "b.mjs"), old_string: "a", new_string: "b // two" })],
+    ["host-write-gate.mjs", "deny", call("mcp__t3-code__pull_request_create", {})],
   ];
   for (const [script, decision, ...inputs] of cases) {
     const reasons = inputs.map((input) => {
@@ -93,6 +94,10 @@ test("no gate log row keeps a secret value that a command carries as a plain wor
   assert.equal(text.includes(value), false);
   const withheld = text.split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.command === WITHHELD).map((row) => row.hook);
   assert.deepEqual([...new Set(withheld)].sort(), ["git-gate", "infra-gate", "reviewer-gate"]);
+  const sshSecret = `ssh prod-box "aws ssm put-parameter --name /a/b --value ${value} --type SecureString"`;
+  const sshState = tempDir("tedy-rows-ssh-state-");
+  for (const script of ["git-gate.mjs", "infra-gate.mjs"]) rowsOf(script, bash(`${sshSecret} && gh pr edit 12 --title x`), { TEDY_STATE_DIR: sshState });
+  assert.equal(readFileSync(join(sshState, "gate-log.jsonl"), "utf8").includes(value), false);
 });
 
 test("the push report row withholds a command that carries a secret value as a plain word", () => {

@@ -303,6 +303,8 @@ test("the file field of a context-mode code tool is read as a path, so a guarded
   assert.equal(check({ language: "javascript", code, file: "config.json" }, profile), REASON);
   assert.equal(check({ language: "javascript", code, file: settings }), SETTINGS_REASON);
   assert.equal(check({ language: "python", code: "print(1)", file: local }), SETTINGS_REASON);
+  assert.equal(evaluate({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute_file", tool_input: { language: "javascript", code, path: settings }, cwd: "/" }, { profile, release, settings }), SETTINGS_REASON);
+  assert.equal(evaluate({ tool_name: "mcp__plugin_context-mode_context-mode__ctx_execute_file", tool_input: { language: "javascript", code, path: join(profile, "config.json") }, cwd: "/" }, { profile, release, settings }), REASON);
   assert.equal(check({ language: "javascript", code, file: join(profile, "notes.md") }), null);
   assert.equal(check({ language: "javascript", code: "console.log(1)", file: "/tmp/build.log" }), null);
   assert.equal(check({ language: "javascript", code: "console.log(1)" }), null);

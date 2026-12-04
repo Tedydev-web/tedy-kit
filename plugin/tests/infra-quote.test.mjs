@@ -59,13 +59,30 @@ test("only reply text written after the preview counts, never thinking or a tool
 });
 
 test("a preview shown through the host's send_to_user tool counts once the call returned", () => {
-  const shownThrough = (failed) => {
-    const run = setup({ replies: [[1000, [{ type: "tool_use", id: "s1", name: "mcp__t3-code__send_to_user", input: { message: QUOTED } }]]] });
+  const shownThrough = (failed, tool = "mcp__t3-code__send_to_user", input = { message: QUOTED }) => {
+    const run = setup({ replies: [[1000, [{ type: "tool_use", id: "s1", name: tool, input }]]] });
     appendFileSync(run.transcript, `${JSON.stringify({ type: "user", timestamp: new Date(PREVIEWED + 1100).toISOString(), message: { content: [{ type: "tool_result", tool_use_id: "s1", content: failed ? "refused" : "Shown to the user.", ...(failed ? { is_error: true } : {}) }] } })}\n`);
     return run.check();
   };
   assert.equal(shownThrough(false), null);
+  assert.equal(shownThrough(false, "mcp__t3-code__tool_call", { name: "send_to_user", arguments: { message: QUOTED } }), null);
+  assert.match(shownThrough(false, "mcp__other__tool_call", { name: "send_to_user", arguments: { message: QUOTED } }).reason, /infra-quote/);
   assert.match(shownThrough(true).reason, /infra-quote/);
+});
+
+test("duplicate or missing --preview flags are refused so an M hash cannot mask an unquoted P or D hash", () => {
+  const root = tempDir("tedy-infra-dup-");
+  const state = join(root, "state");
+  const mHash = "1111111111111111";
+  writeRecord(state, { hash: mHash, at: new Date(PREVIEWED).toISOString(), spec: "shop/dev", tier: "dev", cls: "M", argv: ["docker", "restart", "api"], shown: "docker restart api", sha: null, deploy: false, shas: null });
+  writeRecord(state, { hash: HASH, at: new Date(PREVIEWED).toISOString(), spec: "shop/dev", tier: "dev", cls: "D", argv: ARGV, shown: shownArgv(ARGV), sha: null, deploy: false, shas: null });
+  const transcript = join(root, "session.jsonl");
+  writeFileSync(transcript, "");
+  const settingsFile = join(root, "settings.json");
+  writeFileSync(settingsFile, JSON.stringify({ permissions: { ask: KIT_INFRA_ASK_RULES } }));
+  const dup = evaluate(`${RUNNER} run shop/dev --preview ${mHash} --preview ${HASH} -- ${shownArgv(ARGV)}`, "/", infraInventory(), { settingsFile, state, input: { transcript_path: transcript } });
+  assert.equal(dup.allow, false);
+  assert.equal(dup.ask, undefined);
 });
 
 test("a deploy also needs the live, to-deploy and branch-head SHAs in the reply", () => {

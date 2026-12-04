@@ -38,8 +38,9 @@ export function publishes(command, cwd, read) {
     if (!words || !SCRIPT.test(words[0])) continue;
     const { positional, flags } = parseFlags(words.slice(1));
     const [name] = positional;
-    if (!PUBLISH_COMMANDS.has(name) || githubWriteDryRun(name, flags)) continue;
+    if (!PUBLISH_COMMANDS.has(name) || flags.help || words.includes("-h") || githubWriteDryRun(name, flags)) continue;
     if (name === "post") {
+      if (typeof positional[1] !== "string") continue;
       const file = resolve(dir, positional[1]);
       found.push({ file, bodies: parseDraft(read(file)).comments.map((comment) => ({ label: `comment ${comment.index}`, text: comment.body })) });
       continue;
@@ -57,6 +58,15 @@ export function publishes(command, cwd, read) {
 }
 
 const SHOW_TOOL = "mcp__t3-code__send_to_user";
+const DEFERRED_SHOW_TOOL = "mcp__t3-code__tool_call";
+
+const shownMessage = (block) => {
+  if (block.type === "text") return [block.text];
+  if (block.type !== "tool_use") return [];
+  if (block.name === SHOW_TOOL && typeof block.input?.message === "string") return [block.input.message];
+  if (block.name === DEFERRED_SHOW_TOOL && block.input?.name === "send_to_user" && typeof block.input?.arguments?.message === "string") return [block.input.arguments.message];
+  return [];
+};
 
 export function shownSince(entries, sinceMs) {
   const recent = entries.filter((entry) => Date.parse(entry.timestamp ?? "") >= sinceMs);
@@ -66,7 +76,7 @@ export function shownSince(entries, sinceMs) {
     recent
       .filter((entry) => entry.type === "assistant")
       .flatMap((entry) => entry.message?.content ?? [])
-      .flatMap((block) => (block.type === "text" ? [block.text] : block.type === "tool_use" && block.name === SHOW_TOOL && returned.has(block.id) && typeof block.input?.message === "string" ? [block.input.message] : []))
+      .flatMap((block) => (block.type === "tool_use" && !returned.has(block.id) ? [] : shownMessage(block)))
       .join("\n"),
   );
 }
