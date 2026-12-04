@@ -210,7 +210,7 @@ test("honest: a quoted kit publish through Bash passes to the ask rule that matc
   const settingsFile = join(tempDir("tedy-settings-"), "settings.json");
   writeFileSync(settingsFile, JSON.stringify({ permissions: { ask: ASK_RULES } }));
   const judge = (command) => { const result = evaluate(command, "/w", { settingsFile }); return result.allow ? "allow" : result.ask ? "ask" : "deny"; };
-  assert.equal(judge("node /k/github-write.mjs \x27resolve\x27 PRRT_1"), "allow");
+  assert.equal(judge("node /k/github-write.mjs \x27resolve\x27 PRRT_1"), "ask");
   assert.equal(judge("node /k/github-write.mjs re\x27\x27ply 7 PRRT_1"), "ask");
   assert.equal(judge("node /k/openproject.mjs set 12 --status Done --ap\\ply"), "ask");
   assert.equal(judge("node /k/github-wr*.mjs minimize x"), "deny");
@@ -403,7 +403,7 @@ test("honest: a read-only search that names a kit script in its pattern passes (
   assert.equal(hook(...shell("rg -l x | xargs node /k/github-write.mjs post")), "deny");
   assert.equal(hook(...shell("rg --pre node github-write.mjs post")), "deny");
   assert.equal(verdict("fd -e md -x node /k/github-write.mjs post"), "ask");
-  assert.equal(verdict("echo x | node /k/github-write.mjs post d.md"), "allow");
+  assert.equal(verdict("echo x | node /k/github-write.mjs post d.md"), "ask");
 });
 
 test("a heredoc inside $(…) does not hide the commands after the substitution", () => {

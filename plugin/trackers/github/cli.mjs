@@ -5,6 +5,7 @@ import { approvalLines, renderRollbackItem } from "../../lib/publish-approval-re
 import { withRecords } from "../../lib/record-lock.mjs";
 import { describePin } from "../../lib/source-pins.mjs";
 import { exitAfterOutput } from "../../lib/cli-exit.mjs";
+import { recordUndo } from "../../lib/undo.mjs";
 import { api, apiPages, unlessMissing } from "./gh.mjs";
 import { CLOSED, OPEN, RELATIONS, assignable, describe, missingLabels, prBodyFrom, readIssue, recordPrBody, repoOf, statusLabels, statusOf, typeOf, writeStatus } from "./issues.mjs";
 import { apply, pinText, planWrites, preview, readSidecar, recheckLinks, sidecarPath, writeSidecar } from "./drafts.mjs";
@@ -51,7 +52,7 @@ function quickSet(repo, number, flags, labels, recorded) {
   const errors = [];
   if (flags.status !== undefined && flags.status !== OPEN && flags.status !== CLOSED && !labels.has(flags.status)) errors.push(`status "${flags.status}" is not open, closed or a label in the map's tracker.flow`);
   else if (labels.has(flags.status) && missingLabels(repo, [flags.status]).length) errors.push(`label ${flags.status} does not exist in ${repo}`);
-  if (flags.assignee !== undefined && !assignable(repo, flags.assignee)) errors.push(`${flags.assignee} cannot be assigned in ${repo}`);
+  if (flags.assignee !== undefined && flags.assignee !== "none" && !assignable(repo, flags.assignee)) errors.push(`${flags.assignee} cannot be assigned in ${repo}`);
   const changes = [flags.status === undefined ? null : `status ${before} → ${flags.status}`, flags.assignee === undefined ? null : `assignee ${(current.assignees ?? []).map((one) => one.login).join(",") || "none"} → ${flags.assignee}`].filter(Boolean);
   console.log(`${describe(current, labels)} | ${changes.join(", ")} | ${errors.length ? `form errors: ${errors.join("; ")}` : "form ok"} | lock ${before}`);
   if (errors.length) return 1;
@@ -64,12 +65,28 @@ function quickSet(repo, number, flags, labels, recorded) {
     return 1;
   }
   if (flags.status !== undefined) writeStatus(repo, current, flags.status, labels);
-  if (flags.assignee !== undefined) api(`repos/${repo}/issues/${number}`, { method: "PATCH", body: { assignees: [flags.assignee] } });
+  if (flags.assignee !== undefined) api(`repos/${repo}/issues/${number}`, { method: "PATCH", body: { assignees: flags.assignee === "none" ? [] : [flags.assignee] } });
   recorded();
   const read = readIssue(repo, number);
   const assignees = (read.assignees ?? []).map((one) => one.login);
+  try {
+    const prevAssignee = (current.assignees ?? []).map((one) => one.login)[0] ?? "none";
+    const restoreFlags = [
+      ...(flags.status !== undefined ? ["--status", String(before)] : []),
+      ...(flags.assignee !== undefined ? ["--assignee", prevAssignee] : []),
+      "--repo",
+      repo,
+    ];
+    recordUndo({
+      kind: "tracker-set",
+      script: "github-issues.mjs",
+      args: ["set", String(number), ...restoreFlags, "--apply", "--lock", String(statusOf(read, labels))],
+      summary: `GH ${repo}#${number} ${changes.join(", ")}`,
+      cwd: process.cwd(),
+    });
+  } catch {}
   console.log(`set ${describe(read, labels)} assignee ${assignees.join(",") || "none"}`);
-  return (flags.status === undefined || statusOf(read, labels) === flags.status) && (flags.assignee === undefined || assignees.includes(flags.assignee)) ? 0 : 1;
+  return (flags.status === undefined || statusOf(read, labels) === flags.status) && (flags.assignee === undefined || (flags.assignee === "none" ? assignees.length === 0 : assignees.includes(flags.assignee))) ? 0 : 1;
 }
 
 async function comment(repo, number, flags, recorded) {

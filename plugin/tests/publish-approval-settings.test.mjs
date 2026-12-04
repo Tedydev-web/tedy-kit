@@ -4,18 +4,19 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, retiredDenyRules } from "../lib/publish-approval-settings.mjs";
+import { KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, RETIRED_ASK_RULES, grantDenyRules, retiredDenyRules } from "../lib/publish-approval-settings.mjs";
 import { loadConfig } from "../lib/profile.mjs";
 import { evaluate as guard } from "../gates/profile-guard-gate.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
-const RETIRED = retiredDenyRules();
+const RETIRED_DENY = retiredDenyRules();
+const GRANT_DENY = grantDenyRules();
 const SCRIPT = new URL("../scripts/profile.mjs", import.meta.url).pathname;
 const MARKER = "tedy-env-block-marker";
 const OTHER = ["Bash(gh pr merge*)", "Bash(*my-own-tool.mjs*send*)"];
 const SSH_DENY = "Read(~/.ssh/**)";
 
-function places({ config = { gates: { noComments: true }, language: { chat: "vi" } }, rules = [...OTHER.slice(0, 1), ...KIT_PUBLISH_ASK_RULES, OTHER[1]], deny = [SSH_DENY] } = {}) {
+function places({ config = { gates: { noComments: true }, language: { chat: "vi" } }, rules = [...OTHER.slice(0, 1), ...RETIRED_ASK_RULES.slice(1, 5), OTHER[1]], deny = [SSH_DENY] } = {}) {
   const profile = tempDir("tedy-toggle-profile-");
   if (config) writeFileSync(join(profile, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
   const home = tempDir("tedy-toggle-claude-");
@@ -30,15 +31,18 @@ const toggle = ({ profile, settings }, ...args) => spawnSync(process.execPath, [
 const backups = ({ home }) => readdirSync(home).filter((name) => name !== "settings.json");
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-test("ask restores the kit's 28 publish ask rules after a 600 backup, keeps every other key and drops an obsolete answer mode from the config", () => {
-  const place = places({ config: { gates: { noComments: true, publishApproval: "answer" }, language: { chat: "vi" } }, rules: OTHER });
+test("ask removes all retired kit Bash ask rules, installs the 3 grant-guard deny rules after a 600 backup, keeps user rules and drops obsolete answer mode", () => {
+  assert.equal(KIT_PUBLISH_ASK_RULES.length, 0);
+  assert.equal(KIT_INFRA_ASK_RULES.length, 0);
+  assert.equal(RETIRED_ASK_RULES.length, 31);
+  assert.equal(GRANT_DENY.length, 3);
+  const place = places({ config: { gates: { noComments: true, publishApproval: "answer" }, language: { chat: "vi" } }, rules: [OTHER[0], ...RETIRED_ASK_RULES, OTHER[1]] });
   const before = readFileSync(place.settings, "utf8");
   const run = toggle(place, "ask");
   assert.equal(run.status, 0, run.stderr);
   const after = read(place.settings);
-  assert.deepEqual(after.permissions.ask, [...OTHER, ...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES]);
-  assert.deepEqual(after.permissions.deny, [SSH_DENY]);
-  assert.deepEqual({ ...after, permissions: { ...after.permissions, ask: null } }, { ...place.data, permissions: { ...place.data.permissions, ask: null } });
+  assert.deepEqual(after.permissions.ask, OTHER);
+  assert.deepEqual(after.permissions.deny, [SSH_DENY, ...GRANT_DENY]);
   assert.equal(statSync(place.settings).mode & 0o777, 0o600);
   const [backup] = backups(place);
   assert.equal(readFileSync(join(place.home, backup), "utf8"), before);
@@ -46,42 +50,37 @@ test("ask restores the kit's 28 publish ask rules after a 600 backup, keeps ever
   assert.deepEqual(read(join(place.profile, "config.json")).gates, { noComments: true });
   assert.equal(read(join(place.profile, "config.json")).language.chat, "vi");
   assert.doesNotMatch(run.stdout + run.stderr, new RegExp(MARKER));
-  assert.match(run.stdout, /restored 28 kit publish ask rules, removed 0 retired rules/);
+  assert.match(run.stdout, /installed 3 grant guard deny rules, removed 31 retired rules/);
   assert.match(run.stdout, /removed the obsolete gates\.publishApproval "answer"/);
 });
 
-test("ask replaces the retired catch-all batch rule, which asked even for a batch's --summary, with the --shows rule", () => {
-  const place = places({ rules: [...OTHER, "Bash(*publish-batch.mjs*)", ...KIT_PUBLISH_ASK_RULES.filter((rule) => !rule.includes("publish-batch"))] });
-  const run = toggle(place, "ask");
+test("sync alias works identically to ask and is idempotent once grant-guard deny rules are present", () => {
+  const place = places({ rules: [...OTHER, "Bash(*publish-batch.mjs*)", "Bash(*publish-batch.mjs*--shows*)"] });
+  const run = toggle(place, "sync");
   assert.equal(run.status, 0, run.stderr);
-  const ask = read(place.settings).permissions.ask;
-  assert.ok(!ask.includes("Bash(*publish-batch.mjs*)"));
-  assert.ok(ask.includes("Bash(*publish-batch.mjs*--shows*)"));
-  assert.match(run.stdout, /restored 1 kit publish ask rules, removed 1 retired rules/);
-  assert.match(toggle(place, "ask").stdout, /not written/);
+  assert.deepEqual(read(place.settings).permissions.ask, OTHER);
+  assert.match(run.stdout, /installed 3 grant guard deny rules, removed 2 retired rules/);
+  assert.match(toggle(place, "sync").stdout, /not written/);
 });
 
-test("ask removes only the retired deny rule on the approval tickets, keeps the deny rules that guard the kit's records, is idempotent and writes only on a change", () => {
+test("ask removes only the retired approvals/ deny rule, keeps other kit record deny rules, adds grants/ deny rules, and writes only on a change", () => {
   const state = process.env.TEDY_STATE_DIR;
-  assert.deepEqual(RETIRED, [`Edit(/${join(state, "approvals")}/**)`]);
+  assert.deepEqual(RETIRED_DENY, [`Edit(/${join(state, "approvals")}/**)`]);
   const kept = [`Edit(/${join(state, "pr-bodies")}/**)`, `Edit(/${join(state, "drafts")}/**)`, `Edit(/${join(state, "review-runs")}/**)`, `Edit(/${join(state, "drafts")}/*.sources.json)`];
-  const place = places({ deny: [SSH_DENY, ...RETIRED, ...kept] });
-  assert.match(toggle(place).stdout, new RegExp(`retired deny rules in .*: ${RETIRED.length}`));
+  const place = places({ rules: OTHER, deny: [SSH_DENY, ...RETIRED_DENY, ...kept] });
+  assert.match(toggle(place).stdout, new RegExp(`retired deny rules in .*: ${RETIRED_DENY.length}`));
   assert.equal(toggle(place, "ask").status, 0);
-  assert.deepEqual(read(place.settings).permissions.deny, [SSH_DENY, ...kept]);
+  assert.deepEqual(read(place.settings).permissions.deny, [SSH_DENY, ...kept, ...GRANT_DENY]);
   assert.equal(backups(place).length, 1);
   const again = toggle(place, "ask");
-  assert.match(again.stdout, /every kit publish and infra ask rule is present and no retired deny rule is left, not written/);
+  assert.match(again.stdout, /grant guard deny rules are present and no retired kit ask or deny rule is left, not written/);
   assert.equal(backups(place).length, 1);
-  assert.match(toggle(place).stdout, /kit publish ask rules in .*: 28\/28\nretired deny rules in .*: 0/);
-  const only = places({ deny: [RETIRED[0]] });
-  toggle(only, "ask");
-  assert.equal("deny" in read(only.settings).permissions, false);
+  assert.match(toggle(place).stdout, /retired kit ask rules in .*: 0\ngrant guard deny rules in .*: 3\/3\nretired deny rules in .*: 0/);
 });
 
 test("publish-approval answer is refused as gone, and the toggle refuses without a config.json, a valid config or a readable settings file, writing nothing", () => {
   for (const [place, args, message, code] of [
-    [places({ rules: [] }), ["answer"], /publish-approval answer is gone.*ADR 0022.*nothing was written/, 2],
+    [places({ rules: [] }), ["answer"], /publish-approval answer is gone.*ADR 0067.*nothing was written/, 2],
     [places({ config: null, rules: [] }), ["ask"], /profile\.mjs init/, 1],
     [places({ config: { gates: { publishApproval: "maybe" } }, rules: [] }), ["ask"], /gates\.publishApproval is obsolete and, while it stays, must be "ask" or "answer"/, 1],
     [places(), ["sometimes"], /usage/, 2],
@@ -109,13 +108,15 @@ test("the profile guard asks before the toggle rewrites the settings", () => {
   const profile = tempDir("tedy-toggle-guard-");
   const check = (command) => guard({ tool_name: "Bash", tool_input: { command }, cwd: "/" }, { profile, release: tempDir("tedy-toggle-release-") });
   assert.ok(check("node /k/plugin/lib/profile.mjs publish-approval ask"));
+  assert.ok(check("node /k/plugin/lib/profile.mjs publish-approval sync"));
   assert.equal(check("node /k/plugin/scripts/profile.mjs publish-approval"), null);
   assert.equal(check("node /k/plugin/scripts/profile.mjs doctor"), null);
 });
 
-test("the README names as many kit publish and infra ask rules as publish-approval ask restores", () => {
+test("the README names all 31 retired kit ask rules and the 3 grant-guard deny rules", () => {
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  assert.match(readme, new RegExp(`The first restores the ${KIT_PUBLISH_ASK_RULES.length} kit publish rules and the ${KIT_INFRA_ASK_RULES.length} infra runner rules`));
+  assert.match(readme, new RegExp(`removes all ${RETIRED_ASK_RULES.length} retired \`Bash\\(\\*\\.\\.\\.mjs\\*\\)\` ask rules`));
+  assert.match(readme, new RegExp(`installs the ${GRANT_DENY.length} grant-guard deny rules`));
 });
 
 test("ask keeps every number in the settings file exactly as written", () => {

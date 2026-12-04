@@ -48,11 +48,12 @@ function staticImports(file, seen = new Set()) {
   return seen;
 }
 
-test("only the infra gate loads deployer packs at hook start; every other hook reaches none through hook-io or profile", () => {
+test("only the infra gate loads deployer packs statically; no hook entry in hooks.json loads them at hook start", () => {
   const hooks = JSON.parse(readFileSync(join(PLUGIN, "hooks/hooks.json"), "utf8"));
   const scripts = [...new Set([...JSON.stringify(hooks).matchAll(/scripts\/([\w-]+\.mjs)/g)].map((match) => match[1]))];
-  assert.ok(scripts.length >= 8, scripts.join(", "));
+  assert.ok(scripts.length >= 4, scripts.join(", "));
   const behavior = (file) => (file.includes(`${join(PLUGIN, "deployers")}/`) && !/meta\.mjs$/.test(file)) || file.endsWith("/lib/deployers.mjs");
   const loading = scripts.filter((script) => [...staticImports(join(PLUGIN, "scripts", script))].some(behavior));
-  assert.deepEqual(loading, ["infra-gate.mjs"]);
+  assert.deepEqual(loading, []);
+  assert.equal([...staticImports(join(PLUGIN, "scripts", "infra-gate.mjs"))].some(behavior), true);
 });

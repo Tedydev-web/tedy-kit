@@ -72,10 +72,17 @@ function quoteVerdict(call, { state, input }) {
   const transcript = mainTranscript(input ?? {});
   if (!transcript) return { allow: false, ask: true, reason: "tedy infra gate: cannot read this session's transcript to confirm the user saw the preview of this run; allow only if they did." };
   const since = Date.parse(record.at);
-  const shown = shownSince(transcriptSince(transcript, since), since);
   const shas = Object.entries({ live: record.shas?.live, "to-deploy": record.shas?.deploy, "branch-head": record.shas?.head }).filter(([, sha]) => sha);
   const needs = [[`environment ${record.spec}`, record.spec], [`tier ${record.tier}`, `tier ${record.tier}`], [`argv \`${record.shown}\``, record.shown], [`preview hash ${hash}`, hash], ...shas.map(([label, sha]) => [`${label} SHA ${sha}`, sha])];
-  const missing = needs.filter(([, needle]) => !shown.includes(collapse(needle))).map(([label]) => label);
+  const findMissing = () => {
+    const shown = shownSince(transcriptSince(transcript, since), since);
+    return needs.filter(([, needle]) => !shown.includes(collapse(needle))).map(([label]) => label);
+  };
+  let missing = findMissing();
+  if (missing.length) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 80);
+    missing = findMissing();
+  }
   if (!missing.length) return null;
   return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran. The user has not seen this ${record.cls} run's preview since it was taken; missing from the reply: ${missing.join(", ")}. Only a text block of the reply, or the message of a send_to_user call that returned without an error, counts; thinking, AskUserQuestion and every other tool's input do not. Quote the preview's environment, tier, argv, preview and SHA lines verbatim, in the reply or through send_to_user where the host shows text before a tool call only as a summary, then run the command in the same turn; its permission prompt is the approval.` };
 }
@@ -89,9 +96,8 @@ function runnerRefusal(call, inventory) {
   return found?.prodRefused ? reasonFor(found) : null;
 }
 
-function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input, inventory }) {
+function runnerVerdicts(command, cwd, { fromContext, state, input, inventory }) {
   const verdicts = [];
-  let rules;
   for (const { text, changesDir } of walkCommands(command, cwd).parts) {
     if (changesDir) continue;
     const call = runnerCall(text);
@@ -106,20 +112,13 @@ function runnerVerdicts(command, cwd, { settingsFile, fromContext, state, input,
       continue;
     }
     if (!call.plain) {
-      verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: this runs infra-run.mjs in a form the permission rules do not match (\`${text.slice(0, 120)}\`). Allow it only if the user approved this exact command; otherwise run it as a plain \`node <plugin>/scripts/infra-run.mjs …\` command.` });
+      verdicts.push({ allow: false, reason: `tedy infra gate: run infra-run.mjs as a plain \`node <plugin>/scripts/infra-run.mjs <verb> <map>/<environment> -- …\` command without shell wrappers (\`${text.slice(0, 120)}\`).` });
       continue;
     }
-    if (call.verb === "preview" || call.verb === "input") continue;
+    if (call.verb === "preview" || call.verb === "input" || call.verb === "read") continue;
     const quoted = quoteVerdict(call, { state, input });
     if (quoted) verdicts.push(quoted);
-    if (input?.agy) {
-      verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: approve to ${call.verb} (\`${text.slice(0, 120)}\`).` });
-      continue;
-    }
-    rules ??= loadAskRules(settingsFile);
-    if (rules === null) verdicts.push({ allow: false, ask: true, reason: "tedy infra gate: could not read the ask rules, so this infra-run.mjs call would run with no prompt; allow it only if the user asked for this exact command." });
-    if (rules === null) continue;
-    if (!rules.some((glob) => globMatches(glob, text))) verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: no permission rule covers this infra-run.mjs call (\`${text.slice(0, 120)}\`); allow it only if the user asked for this exact command, then run profile.mjs publish-approval ask.` });
+    verdicts.push({ allow: false, ask: true, reason: `tedy infra gate: approve to ${call.verb ?? "run"} (\`${text.slice(0, 120)}\`).` });
   }
   return verdicts;
 }

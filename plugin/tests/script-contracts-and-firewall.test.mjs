@@ -1,0 +1,96 @@
+import "./test-isolation.mjs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { evaluate as firewallEvaluate } from "../gates/context-firewall-gate.mjs";
+import { approvalLoad } from "../lib/approval-load.mjs";
+import { matchesScriptContract } from "../lib/script-contracts.mjs";
+import { tempDir } from "./temp-dir-for-tests.mjs";
+
+const MAP_SCRIPT = new URL("../scripts/project-map.mjs", import.meta.url).pathname;
+const SCRIPTS_DIR = new URL("../scripts", import.meta.url).pathname;
+
+test("project-map.mjs get reads nested object and array fields by map name or resolved cwd", () => {
+  const profile = tempDir("tedy-map-get-profile-");
+  const workspace = tempDir("tedy-map-get-ws-");
+  mkdirSync(join(profile, "projects"), { recursive: true });
+  writeFileSync(
+    join(profile, "projects", "alpha.json"),
+    JSON.stringify({
+      name: "alpha",
+      paths: [workspace],
+      repos: [{ path: "fe", role: "frontend" }],
+      language: { pr_review: "vi" },
+      figma: { file: "F123", nodes: { "14": "SwapScreen" } },
+    }),
+  );
+  const env = { ...process.env, TEDY_PROFILE_DIR: profile };
+  const byName = spawnSync(process.execPath, [MAP_SCRIPT, "get", "alpha", "figma.nodes.14", "--raw"], { encoding: "utf8", env });
+  assert.equal(byName.status, 0, byName.stderr);
+  assert.equal(byName.stdout.trim(), "SwapScreen");
+
+  const arrayItem = spawnSync(process.execPath, [MAP_SCRIPT, "get", "repos.0.role", "--raw"], { cwd: workspace, encoding: "utf8", env });
+  assert.equal(arrayItem.status, 0, arrayItem.stderr);
+  assert.equal(arrayItem.stdout.trim(), "frontend");
+
+  const missing = spawnSync(process.execPath, [MAP_SCRIPT, "get", "alpha", "figma.nodes.99"], { encoding: "utf8", env });
+  assert.equal(missing.status, 1);
+});
+
+test("script-contracts auto-allows canonical read, preview, dry-run, and moves calls and rejects writes or redirects", () => {
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/project-map.mjs get alpha figma.nodes.14`), true);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/github-write.mjs post draft.md --dry-run --repo o/r`), true);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/infra-run.mjs read demo/dev -- docker ps`), true);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --summary`), true);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --moves "summary"`), true);
+
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/github-write.mjs post draft.md --repo o/r`), false);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --shows "summary"`), false);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/infra-run.mjs run demo/dev -- docker restart x`), false);
+  assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/project-map.mjs get alpha > /etc/passwd`), false);
+  assert.equal(matchesScriptContract(`node /tmp/untrusted/project-map.mjs get alpha`), false);
+});
+
+test("context-firewall denies unbounded Read and cat/tail dumps over threshold while allowing bounded reads and pipes", () => {
+  const dir = tempDir("tedy-firewall-");
+  const big = join(dir, "huge.jsonl");
+  writeFileSync(big, "x".repeat(250_000));
+  const blockedRead = firewallEvaluate({ tool_name: "Read", cwd: dir, tool_input: { file_path: "huge.jsonl" } }, { maxBytes: 100_000 });
+  assert.match(blockedRead, /context-firewall.*offset and limit/);
+
+  assert.equal(firewallEvaluate({ tool_name: "Read", cwd: dir, tool_input: { file_path: "huge.jsonl", offset: 1, limit: 200 } }, { maxBytes: 100_000 }), null);
+
+  const blockedCat = firewallEvaluate({ tool_name: "Bash", cwd: dir, tool_input: { command: "cat huge.jsonl" } }, { maxBytes: 100_000 });
+  assert.match(blockedCat, /context-firewall.*tail -n 200/);
+
+  assert.equal(firewallEvaluate({ tool_name: "Bash", cwd: dir, tool_input: { command: "tail -n 200 huge.jsonl" } }, { maxBytes: 100_000 }), null);
+  assert.equal(firewallEvaluate({ tool_name: "Bash", cwd: dir, tool_input: { command: "cat huge.jsonl | head -n 20" } }, { maxBytes: 100_000 }), null);
+});
+
+test("approval-load streams multi-chunk transcripts accurately without full-file string allocation", () => {
+  const state = tempDir("tedy-load-state-");
+  const projects = tempDir("tedy-load-projects-");
+  const projDir = join(projects, "proj-a");
+  mkdirSync(projDir, { recursive: true });
+  writeFileSync(
+    join(state, "gate-log.jsonl"),
+    `${JSON.stringify({ at: "2026-12-04T08:00:00.000Z", hook: "git-gate", decision: "held-one-way" })}\n`,
+  );
+  const padding = "p".repeat(120_000);
+  writeFileSync(
+    join(projDir, "t1.jsonl"),
+    [
+      JSON.stringify({ type: "other", pad: padding }),
+      JSON.stringify({ type: "user", timestamp: "2026-12-04T08:01:00.000Z", message: { content: "fix bug" } }),
+      JSON.stringify({
+        type: "assistant",
+        timestamp: "2026-12-04T08:02:00.000Z",
+        message: { content: [{ type: "tool_use", id: "auq-1", name: "AskUserQuestion", input: { questions: [{ question: "Q1" }] } }] },
+      }),
+    ].join("\n") + "\n",
+  );
+  const report = approvalLoad({ state, projects, since: "2026-12-01" });
+  assert.deepEqual(report.days["2026-12-04"], { hookAsks: 1, questions: 1, asked: 1, prompts: 1 });
+});

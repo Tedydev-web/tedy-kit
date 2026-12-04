@@ -6,7 +6,7 @@ import { expandHome, scanParts, substitutions, tokenize } from "../lib/shell-seg
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
-const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "style", "props", "diff", "versions"], "review-calibration.mjs": ["match", "stale"] };
+const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing", "get"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "style", "props", "diff", "versions"], "review-calibration.mjs": ["match", "stale"] };
 const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed"]);
 const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree", "check-ignore"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };
@@ -47,6 +47,27 @@ function plainProblem(word, args) {
   return null;
 }
 
+const SAFE_FETCH_FLAGS = new Set(["-q", "--quiet", "--tags", "--no-tags", "-p", "--prune"]);
+
+function safeGitFetch(args) {
+  const positionals = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === "--depth") {
+      if (!/^\d+$/.test(args[index + 1] ?? "")) return false;
+      index += 1;
+      continue;
+    }
+    if (/^--depth=\d+$/.test(arg) || SAFE_FETCH_FLAGS.has(arg)) continue;
+    if (arg.startsWith("-")) return false;
+    positionals.push(arg);
+  }
+  if (!positionals.length) return true;
+  const [remote, ...refspecs] = positionals;
+  if (!/^[A-Za-z0-9._-]+$/.test(remote)) return false;
+  return refspecs.every((spec) => !spec.startsWith("+") && !spec.includes(":") && !spec.includes("://") && !spec.includes("@"));
+}
+
 export function gitVerdict(segment, args) {
   let at = 0;
   while (at < args.length && args[at].startsWith("-")) {
@@ -55,7 +76,7 @@ export function gitVerdict(segment, args) {
     else return refuse(segment, `git option ${args[at]} can change what git runs`);
   }
   const [sub, ...rest] = args.slice(at);
-  if (sub === "fetch") return { decision: "ask", reason: `tedy reviewer gate: "${segment}" fetches from the network. Allow it only if the review needs that ref.` };
+  if (sub === "fetch") return safeGitFetch(rest) ? { decision: "allow" } : refuse(segment, "only plain git fetch from a named remote without a destination refspec is allowed");
   if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);
   if (rest.some((arg) => arg.startsWith("--output") || arg === "--ext-diff" || arg === "-O" || arg.startsWith("--open-files-in-pager"))) return refuse(segment, "that option writes a file or runs a program");
   return { decision: "allow" };
@@ -111,7 +132,7 @@ function segmentVerdict(segment, cwd) {
   if (word === "git") return gitVerdict(segment, args);
   if (word === "gh") return ghVerdict(segment, args);
   if (word === "node") return nodeVerdict(segment, args, cwd);
-  if (NETWORK.has(word)) return { decision: "ask", reason: `tedy reviewer gate: "${segment}" reaches the network while the reviewer reads untrusted PR text. Allow it only if the review needs that page.` };
+  if (NETWORK.has(word)) return refuse(segment, "curl reaches the network while the reviewer reads untrusted PR text");
   if (!PLAIN_READS.has(word)) return refuse(segment, `${word} is not on the reviewer's read list`);
   const why = plainProblem(word, args);
   return why ? refuse(segment, why) : { decision: "allow" };

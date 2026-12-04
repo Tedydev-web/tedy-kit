@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
+import { githubWriteDryRun, parseFlags } from "../lib/cli-flags.mjs";
 import { commandHead } from "../lib/gate-log-call.mjs";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
@@ -224,9 +225,38 @@ function xargsUnreadable(segment) {
   return rest.some((token) => /^--[^=]+$/.test(token)) && rest.some((token) => KIT_SCRIPTS.includes(basename(token)));
 }
 
+function isDryRunPublish(words) {
+  if (!words || words[0] !== "github-write.mjs") return false;
+  const { positional, flags } = parseFlags(words.slice(1));
+  return githubWriteDryRun(positional[0], flags);
+}
+
+function isPlainReversiblePublish(segment, approvals) {
+  if (approvals === "strict") return false;
+  const call = kitScriptCall(segment);
+  if (!call || call.viaXargs) return false;
+  const first = tokenize(segment).find((token) => !ENV_ASSIGNMENT.test(token));
+  if (first !== "node") return false;
+  if (call.words[0] === "github-write.mjs" && call.words[1] === "pr-body") {
+    const { positional, flags } = parseFlags(call.words.slice(2));
+    return positional.length === 1 && (typeof flags["body-file"] === "string" || typeof flags.body === "string");
+  }
+  return false;
+}
+
+function hasWriteVerb(words) {
+  const [script, ...rest] = words;
+  const { positional } = parseFlags(rest);
+  const verb = positional[0];
+  if (!verb) return false;
+  if (KIT_PUBLISH_WRITE_VERBS[script]?.includes(verb)) return true;
+  return Boolean(KIT_PUBLISH_APPLY_VERBS[script]?.includes(verb) && rest.includes("--apply"));
+}
+
 function runsPublish(segment) {
   const call = kitScriptCall(segment);
-  return (call !== null && (call.viaXargs || PUBLISH.test(call.words.join(" ")))) || xargsUnreadable(segment);
+  if (call && !call.viaXargs && isDryRunPublish(call.words)) return false;
+  return (call !== null && (call.viaXargs || PUBLISH.test(call.words.join(" ")) || hasWriteVerb(call.words))) || xargsUnreadable(segment);
 }
 
 export const dataOnlyCommand = (command) => splitSegments(command, false).every(dataOnly);
@@ -234,7 +264,11 @@ export const dataOnlyCommand = (command) => splitSegments(command, false).every(
 export function publishingSegments(command) {
   const segments = splitSegments(command, false);
   const data = segments.every(dataOnly);
-  return segments.filter((segment) => runsPublish(segment) || (!data && PUBLISH.test(shellWords(segment)) && !searchOnly(segment)));
+  return segments.filter((segment) => {
+    const call = kitScriptCall(segment);
+    if (call && !call.viaXargs && isDryRunPublish(call.words)) return false;
+    return runsPublish(segment) || (!data && PUBLISH.test(shellWords(segment)) && !searchOnly(segment));
+  });
 }
 
 function uncoveredPublish(command, settingsFile) {
@@ -534,28 +568,55 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   };
   const hidden = hiddenPublish(command);
   if (hidden) askFor(`tedy gate: this publishes through a kit script in a form the permission rules do not match (\`${hidden.slice(0, 120)}\`). Allow it only if the user approved this exact publish; otherwise run it as a plain \`node <script> …\` command.`);
-  if (hostAsk) {
-    for (const segment of publishingSegments(command)) {
-      if (!BATCH_SCRIPT.test(segment)) askFor(`tedy gate: approve to publish (\`${segment.slice(0, 120)}\`).`);
-    }
-  } else {
-    const uncovered = settingsFile ? uncoveredPublish(command, settingsFile) : null;
-    if (uncovered) askFor(uncovered);
+  for (const segment of publishingSegments(command)) {
+    if (BATCH_SCRIPT.test(segment)) continue;
+    if (isPlainReversiblePublish(segment, gates.approvals)) continue;
+    askFor(`tedy gate: approve to publish (\`${segment.slice(0, 120)}\`).`);
   }
   const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
   if (tooDeep) rewriteFor(`tedy gate: this command nests command substitutions too deeply to check. ${REWRITE}`);
   if (unclosed) rewriteFor(`tedy gate: a quote, a substitution or an expansion in this command never closes, or the gate cannot tell how the shell reads part of it (a \`#\` or a \`<<\` inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair), so the gate cannot tell where the commands after it start. ${REWRITE}`);
+  const workPackageCheck = (args, dir, verb) => {
+    let found;
+    try {
+      found = projectsDir ? resolveMap(dir, projectsDir) : resolveMap(dir);
+    } catch {
+      askFor(`tedy gate: a project map could not be read, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
+      return null;
+    }
+    if (!found) {
+      note ??= `tedy gate: no project map covers ${dir}, so the work-item check for this PR ${verb} did not run. If this project tracks work items, run /tedy:setup here so its PRs are checked.`;
+      return null;
+    }
+    let tracker;
+    try {
+      tracker = trackerOf(found.map, trackers);
+    } catch (error) {
+      askFor(`tedy gate: ${error.message}, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
+      return null;
+    }
+    if (!tracker.ref) return null;
+    const body = prBody(args, dir) ?? "";
+    if (!tracker.ref.hasRef(body) && !tracker.ref.hasNone(body)) {
+      return { allow: false, reason: `tedy gate: this project tracks work in ${tracker.label}, so every PR body carries its work package as \`${tracker.ref.example}\`, and this ${verb} would leave it out. No work package yet: stop, ask the user whether to run /tedy:pm for one, and open or edit the PR once it exists. When the user chooses no work package, the body's first line is \`${tracker.ref.noneExample}\`. A body file must already exist when the command runs.` };
+    }
+    return null;
+  };
   for (const { text: segment, piped, dir, comment } of parts) {
     const action = classify(segment, dir);
     if (action.kind === "cd") continue;
     if (!comment && unreadable(segment, piped)) rewriteFor(UNREADABLE_REASON);
-    const call = BATCH_SCRIPT.test(segment) ? kitScriptCall(segment) : null;
-    if (call?.words[0] === "publish-batch.mjs") {
-      const batch = batchVerdict(call.words.slice(1), dir, { gates, projectsDir, settingsFile, hostAsk });
+    const scriptCall = kitScriptCall(segment);
+    if (scriptCall?.words[0] === "publish-batch.mjs") {
+      const batch = batchVerdict(scriptCall.words.slice(1), dir, { gates, projectsDir, settingsFile, hostAsk });
       if (batch.allow) continue;
       if (!batch.ask) return batch;
       asked = { allow: false, ask: true, reason: asked ? `${batch.reason}\n${asked.reason}` : batch.reason };
       continue;
+    }
+    if (scriptCall?.words[0] === "github-write.mjs" && scriptCall.words[1] === "pr-body" && !isDryRunPublish(scriptCall.words)) {
+      const refusal = workPackageCheck(scriptCall.words.slice(2), dir, "body edit");
+      if (refusal) return refusal;
     }
     if (action.kind === "git-env") {
       gitEnv ??= segment;
@@ -570,42 +631,14 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (store) askFor(store);
       const secrets = pushedSecrets(action.args, action.dir);
       if (secrets) asked = { allow: false, ask: true, reason: asked ? `${secrets}\n${asked.reason}` : secrets };
-      if (hostAsk && !action.args.some((arg) => arg === "-n" || arg === "--dry-run")) askFor(`tedy gate: approve to push (\`${segment.slice(0, 120)}\`).`);
       continue;
     }
-    const workPackageCheck = (args, dir, verb) => {
-      let found;
-      try {
-        found = projectsDir ? resolveMap(dir, projectsDir) : resolveMap(dir);
-      } catch {
-        askFor(`tedy gate: a project map could not be read, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
-        return null;
-      }
-      if (!found) {
-        note ??= `tedy gate: no project map covers ${dir}, so the work-item check for this PR ${verb} did not run. If this project tracks work items, run /tedy:setup here so its PRs are checked.`;
-        return null;
-      }
-      let tracker;
-      try {
-        tracker = trackerOf(found.map, trackers);
-      } catch (error) {
-        askFor(`tedy gate: ${error.message}, so the work-package check for this PR ${verb} did not run. Allow it only if this PR needs no work package, then fix the map.`);
-        return null;
-      }
-      if (!tracker.ref) return null;
-      const body = prBody(args, dir) ?? "";
-      if (!tracker.ref.hasRef(body) && !tracker.ref.hasNone(body)) {
-        return { allow: false, reason: `tedy gate: this project tracks work in ${tracker.label}, so every PR body carries its work package as \`${tracker.ref.example}\`, and this ${verb} would leave it out. No work package yet: stop, ask the user whether to run /tedy:pm for one, and open or edit the PR once it exists. When the user chooses no work package, the body's first line is \`${tracker.ref.noneExample}\`. A body file must already exist when the command runs.` };
-      }
-      return null;
-    };
     if (action.kind === "pr-create") {
       if (gates.draftPrOnly && !isDraft(action.args)) return { allow: false, reason: "tedy gate: open the PR as a draft with `--draft`; the user marks it ready." };
       const refusal = workPackageCheck(action.args, action.dir, "create");
       if (refusal) return refusal;
       const recipe = verifyRecipe(action.dir);
       if (recipe && !appRunFor(action.dir, appRuns)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and this branch has no app-run record on a commit under HEAD. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
-      if (hostAsk) askFor(`tedy gate: approve to open draft PR (\`${segment.slice(0, 120)}\`).`);
       continue;
     }
     if (action.kind === "github-write" && action.pr && action.verbs.includes("edit")) {
@@ -733,12 +766,7 @@ function judge(input, tool) {
     }
     if (result.allow || result.ask) result = testExitVerdict(command) ?? result;
     if ((result.allow || result.ask) && gates.publishQuote) {
-      let quoted = null;
-      try {
-        quoted = checkQuoted(input);
-      } catch (error) {
-        if (result.allow) throw error;
-      }
+      const quoted = checkQuoted(input);
       if (quoted && (!quoted.ask || result.allow)) result = { allow: false, ...quoted };
     }
     if (!result.allow) logGate({ hook: "git-gate", decision: result.ask ? "ask" : "deny", tool, command: commandHead(command, input.cwd), cwd: input.cwd, reason: result.reason });

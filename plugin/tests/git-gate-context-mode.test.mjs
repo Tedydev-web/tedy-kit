@@ -72,7 +72,8 @@ test("an allowed plain command through ctx_execute passes and is read from the c
 test("a publish through a context-mode tool is refused and sent back to run as a plain Bash command", () => {
   const rules = ["Bash(*github-write.mjs*post*)", "Bash(*openproject.mjs*set*--apply*)"];
   const publish = "node /k/github-write.mjs post d.md";
-  assert.equal(hook("Bash", { command: publish }, "/tmp", rules), null);
+  assert.equal(hook("Bash", { command: publish }, "/tmp", rules)?.permissionDecision, "ask");
+  assert.equal(hook("Bash", { command: `${publish} --dry-run` }, "/tmp", rules), null);
   for (const [toolName, toolInput] of [
     [EXECUTE, { language: "shell", code: publish }],
     [EXECUTE_FILE, { path: "x", language: "shell", code: `cd /tmp && ${publish}` }],

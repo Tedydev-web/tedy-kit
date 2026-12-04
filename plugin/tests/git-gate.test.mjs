@@ -458,25 +458,22 @@ test("a publish command the gate cannot check asks and names the error", () => {
   }
 });
 
-test("a node publish that no ask rule covers asks; one the rules cover passes through", () => {
+test("every one-way node publish asks directly in git-gate, while dry-run and read verbs pass through", () => {
   const settingsFile = settingsWith(JSON.stringify({ permissions: { ask: F2_PUBLISH_RULES } }));
   for (const command of ["node /k/github-write.mjs post d.md", "node \"/k/github-write.mjs\" post d.md", "node /k/github-write.mjs --repo x/y post d.md", "cd /tmp && node /k/github-write.mjs post d.md", "node /k/openproject.mjs set 12 --status Done --apply", "node /k/github-write.mjs\tpost d.md", "node /k/openproject.mjs relation-delete 1 2 --apply", "node /k/doc-comment-file.mjs post f --apply"]) {
-    assert.equal(evaluate(command, "/w", { settingsFile }).allow, true, command);
+    assert.equal(evaluate(command, "/w", { settingsFile }).ask, true, command);
   }
-  const withoutPost = settingsWith(JSON.stringify({ permissions: { ask: F2_PUBLISH_RULES.filter((rule) => !rule.includes("github-write.mjs*post")) } }));
-  const result = evaluate("node /k/github-write.mjs post d.md", "/w", { settingsFile: withoutPost });
-  assert.equal(result.ask, true);
-  assert.match(result.reason, /no permission rule covers/);
-  assert.equal(evaluate("node /k/github-write.mjs view 1", "/w", { settingsFile: withoutPost }).allow, true);
+  assert.equal(evaluate("node /k/github-write.mjs post d.md --dry-run", "/w", { settingsFile }).allow, true);
+  assert.equal(evaluate("node /k/github-write.mjs view 1", "/w", { settingsFile }).allow, true);
 });
 
-test("missing or unreadable ask rules make a node publish ask, without quoting the settings file", () => {
+test("missing or broken settings.json never leaks its text and one-way publishes still ask", () => {
   for (const settings of [settingsWith(JSON.stringify({ permissions: {} })), settingsWith("{}"), join(tempDir("tedy-settings-"), "missing.json")]) {
     assert.equal(runEntry("node /k/github-write.mjs post d.md", { settings })?.permissionDecision, "ask", settings);
   }
   const broken = runEntry("node /k/github-write.mjs post d.md", { settings: settingsWith('{"env": {"TEDY_SECRET_MARKER": "x"') });
   assert.equal(broken?.permissionDecision, "ask");
-  assert.equal(broken.permissionDecisionReason, "tedy gate: could not read the ask rules; approve only if you have seen the exact draft.");
+  assert.doesNotMatch(broken.permissionDecisionReason, /TEDY_SECRET_MARKER/);
   assert.equal(runEntry("git status", { settings: settingsWith("{") }), null);
 });
 
@@ -512,7 +509,7 @@ test("the quote check runs only when gates.publishQuote is on", () => {
     return execFileSync(process.execPath, [GATE_ENTRY], { input, encoding: "utf8", env });
   };
   assert.equal(JSON.parse(run(true)).hookSpecificOutput.permissionDecision, "deny");
-  assert.equal(run(false), "");
+  assert.equal(JSON.parse(run(false)).hookSpecificOutput.permissionDecision, "ask");
 });
 
 test("hidden or wrapped gh merges ask, and a deny anywhere in the command wins over an ask", () => {

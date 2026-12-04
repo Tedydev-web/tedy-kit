@@ -2,63 +2,9 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "^(Edit|Write|MultiEdit)$",
+        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)$|^mcp__.+__(tool_call|\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*)$",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/no-comments-gate.mjs\"", "timeout": 15, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/git-gate.mjs\"", "timeout": 60, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/infra-gate.mjs\"", "timeout": 30, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/profile-guard-gate.mjs\"", "timeout": 15, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/tracker-token-gate.mjs\"", "timeout": 15, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/infra-secrets-gate.mjs\"", "timeout": 15, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Bash|Monitor)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/reviewer-gate.mjs\"", "timeout": 15, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/tester-gate.mjs\"", "timeout": 15, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/review-run-gate.mjs\"", "timeout": 30, "onFailure": "block" }
-        ]
-      },
-      {
-        "matcher": "^mcp__.+__(tool_call|\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*)$",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/host-write-gate.mjs\"", "timeout": 15, "onFailure": "block" }
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/gate-dispatch.mjs\"", "timeout": 60, "onFailure": "block" }
         ]
       }
     ],

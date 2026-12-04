@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -29,6 +29,29 @@ function transcripts(projects, since) {
   });
 }
 
+function forEachJsonLine(file, visit, chunkSize = 1 << 20) {
+  const fd = openSync(file, "r");
+  try {
+    const total = fstatSync(fd).size;
+    let offset = 0;
+    let carry = "";
+    const buffer = Buffer.allocUnsafe(Math.min(chunkSize, Math.max(1, total)));
+    while (offset < total) {
+      const toRead = Math.min(buffer.length, total - offset);
+      const bytesRead = readSync(fd, buffer, 0, toRead, offset);
+      if (bytesRead <= 0) break;
+      offset += bytesRead;
+      const chunk = carry + buffer.subarray(0, bytesRead).toString("utf8");
+      const lines = chunk.split("\n");
+      carry = lines.pop() ?? "";
+      for (const line of lines) if (line) visit(line);
+    }
+    if (carry) visit(carry);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function approvalLoad({ state = stateDir(), projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects"), since } = {}) {
   const days = {};
   const byHook = {};
@@ -36,15 +59,16 @@ export function approvalLoad({ state = stateDir(), projects = join(process.env.C
   const logs = ["gate-log.1.jsonl", "gate-log.jsonl"].map((name) => join(state, name)).filter((file) => existsSync(file));
   for (const text of logs.flatMap((file) => readFileSync(file, "utf8").split("\n"))) {
     const entry = parse(text);
-    if (entry?.decision !== "ask" || typeof entry.at !== "string" || entry.at < since) continue;
+    if ((entry?.decision !== "ask" && entry?.decision !== "held-one-way") || typeof entry.at !== "string" || entry.at < since) continue;
     day(entry.at).hookAsks += 1;
     byHook[entry.hook] = (byHook[entry.hook] ?? 0) + 1;
   }
   const seen = new Set();
   for (const file of transcripts(projects, since)) {
-    for (const text of readFileSync(file, "utf8").split("\n")) {
+    forEachJsonLine(file, (text) => {
+      if (!text.includes('"timestamp"')) return;
       const entry = parse(text);
-      if (typeof entry?.timestamp !== "string" || entry.timestamp < since) continue;
+      if (typeof entry?.timestamp !== "string" || entry.timestamp < since) return;
       if (isTypedPrompt(entry)) day(entry.timestamp).prompts += 1;
       for (const part of Array.isArray(entry.message?.content) ? entry.message.content : []) {
         if (part.type !== "tool_use" || part.name !== "AskUserQuestion" || seen.has(part.id)) continue;
@@ -52,7 +76,7 @@ export function approvalLoad({ state = stateDir(), projects = join(process.env.C
         day(entry.timestamp).questions += 1;
         day(entry.timestamp).asked += part.input?.questions?.length ?? 0;
       }
-    }
+    });
   }
   return { since, days: Object.fromEntries(Object.entries(days).sort()), byHook };
 }

@@ -1,4 +1,4 @@
-import { closeSync, existsSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MORE, waitingText } from "./pending.mjs";
@@ -14,7 +14,7 @@ const CLAUDE_HOOKS_FILE = fileURLToPath(new URL("../hooks/hooks.json", import.me
 const HOOKS_FILE = existsSync(CLAUDE_HOOKS_FILE) ? CLAUDE_HOOKS_FILE : fileURLToPath(new URL("../hooks.json", import.meta.url));
 
 const NUDGE = "The last reply ended with a prose question. If it asks the user for a decision, call AskUserQuestion now with options drawn from what you found, the recommended option first. If it was not a decision, end the turn as it is.";
-const PUBLISH_NUDGE = "This turn previewed a kit write and is ending without running it. The user approves a publish at the command's permission prompt, never by typing a word in chat. If a decision is still open, such as a new story's start date or a source mismatch, ask it now with AskUserQuestion, the recommended option first. Then show each item's full text (through send_to_user in T3 Code), run publish-batch.mjs <batch.json> --summary, and in a later message run the --shows command it printed. End the turn as it is only if the user asked for a draft only or to hold the publish, or a question this turn went unanswered.";
+const PUBLISH_NUDGE = "This turn previewed a kit write and is ending without running it. Never ask the user to type a word in chat to publish. If a decision is still open, ask it with AskUserQuestion, the recommended option first. For status/assignee or PR-body updates in standard or light mode, run publish-batch.mjs <batch.json> --moves \"<summary>\" directly. For one-way writes, show each item's full text (through send_to_user in T3 Code), run publish-batch.mjs <batch.json> --summary (which prints an [AP-<8hex>] approval token), ask once with AskUserQuestion carrying that [AP-<8hex>] token, and then run --shows. End the turn as it is only if the user asked for a draft only or to hold the publish, or a question this turn went unanswered.";
 const NUDGE_HOSTS = new Set(["cli", "t3-code"]);
 const TRACKER_CLIS = trackerWriters().map((adapter) => adapter.cli.replace(/\./g, "\\.")).join("|");
 const PREVIEW = new RegExp(`\\b(${TRACKER_CLIS})\\s+(preview|comment|comment-edit)\\b(?![^\\n]*--apply)|\\bgithub-write\\.mjs\\b[^\\n]*--dry-run\\b|\\bpublish-batch\\.mjs\\b[^\\n]*--summary\\b`);
@@ -196,6 +196,9 @@ export function agendaNotice(cwd, { dir = PROJECTS_DIR, today = new Date().toISO
 function runPendingHandoffs() {
   const input = readHookInput();
   try {
+    if (process.env.CLAUDE_ENV_FILE && typeof input.session_id === "string" && /^[A-Za-z0-9_.-]+$/.test(input.session_id)) {
+      appendFileSync(process.env.CLAUDE_ENV_FILE, `export TEDY_SESSION_ID=${JSON.stringify(input.session_id)}\n`);
+    }
     const cwd = input.cwd ?? process.cwd();
     const resolved = resolveMap(cwd);
     const agenda = agendaNotice(cwd);

@@ -94,8 +94,9 @@ test("writes, publishes, code execution and hidden commands are refused", () => 
   ]) assert.equal(decision(command), "deny", command);
 });
 
-test("network fetches ask the user", () => {
-  for (const command of ["curl -s https://demo.example/page -o /tmp/p-demo.html", "git fetch origin pull/712/head"]) assert.equal(decision(command), "ask", command);
+test("plain git fetch from a named remote passes, while curl and unsafe fetch URLs or refspecs are refused", () => {
+  for (const command of ["git fetch", "git fetch origin", "git fetch origin pull/712/head", "git fetch --no-tags origin main"]) assert.equal(decision(command), "allow", command);
+  for (const command of ["curl -s https://demo.example/page -o /tmp/p-demo.html", "git fetch https://demo.example/repo.git", "git fetch origin +main:main", "git fetch --upload-pack=sh origin"]) assert.equal(decision(command), "deny", command);
 });
 
 test("a refusal says what the reviewer may run instead", () => {
@@ -122,7 +123,7 @@ test("the reviewer's prompt names only command forms the gate decides the way th
   assert.equal(decision(noBranch), "deny", noBranch);
 
   const scripts = [...bullet("node").matchAll(/([\w-]+\.mjs) ([a-z|]+)/g)].flatMap(([, name, subs]) => subs.split("|").map((sub) => `node ${SCRIPTS}${name} ${sub}`));
-  assert.equal(scripts.length, 11);
+  assert.equal(scripts.length, 12);
   for (const command of scripts) assert.equal(decision(command), "allow", command);
   assert.equal(decision(`node ${SCRIPTS}openproject.mjs get /api/v3/work_packages/1`), "deny");
 

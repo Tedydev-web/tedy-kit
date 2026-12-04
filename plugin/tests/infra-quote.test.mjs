@@ -34,8 +34,10 @@ function setup({ cls = "D", argv = ARGV, shas = null, spec = "shop/dev", tier = 
 const text = (body) => [{ type: "text", text: body }];
 const QUOTED = `Preview for the user:\n> environment: shop/dev (tier dev)\n> argv: ${shownArgv(ARGV)}\n> preview: ${HASH}`;
 
-test("a P or D run passes once the reply since the preview shows the environment, tier, argv and hash", () => {
-  assert.equal(setup({ replies: [[1000, text(QUOTED)]] }).check(), null);
+test("a P or D run passes the quote check and moves to one-way door ask once the reply shows environment, tier, argv and hash", () => {
+  const verdict = setup({ replies: [[1000, text(QUOTED)]] }).check();
+  assert.equal(verdict.ask, true);
+  assert.doesNotMatch(verdict.reason, /infra-quote/);
 });
 
 test("a P or D run is refused while the reply leaves out the hash, the argv or the tier", () => {
@@ -64,8 +66,8 @@ test("a preview shown through the host's send_to_user tool counts once the call 
     appendFileSync(run.transcript, `${JSON.stringify({ type: "user", timestamp: new Date(PREVIEWED + 1100).toISOString(), message: { content: [{ type: "tool_result", tool_use_id: "s1", content: failed ? "refused" : "Shown to the user.", ...(failed ? { is_error: true } : {}) }] } })}\n`);
     return run.check();
   };
-  assert.equal(shownThrough(false), null);
-  assert.equal(shownThrough(false, "mcp__t3-code__tool_call", { name: "send_to_user", arguments: { message: QUOTED } }), null);
+  assert.equal(shownThrough(false).ask, true);
+  assert.equal(shownThrough(false, "mcp__t3-code__tool_call", { name: "send_to_user", arguments: { message: QUOTED } }).ask, true);
   assert.match(shownThrough(false, "mcp__other__tool_call", { name: "send_to_user", arguments: { message: QUOTED } }).reason, /infra-quote/);
   assert.match(shownThrough(true).reason, /infra-quote/);
 });
@@ -91,11 +93,11 @@ test("a deploy also needs the live, to-deploy and branch-head SHAs in the reply"
   const options = { cls: "P", argv: DEPLOY, shas, spec: "shop/prod", tier: "prod" };
   const missing = setup({ ...options, replies: [[1000, text(`${base}\n> to deploy: 0123456\n> branch head: ${SHA}`)]] }).check();
   assert.match(missing.reason, new RegExp(`live SHA ${LIVE}`));
-  assert.equal(setup({ ...options, replies: [[1000, text(`${base}\n> live: ${LIVE}\n> to deploy: 0123456\n> branch head: ${SHA}`)]] }).check(), null);
+  assert.equal(setup({ ...options, replies: [[1000, text(`${base}\n> live: ${LIVE}\n> to deploy: 0123456\n> branch head: ${SHA}`)]] }).check().ask, true);
 });
 
 test("an M run needs no quote, a missing preview record is refused and an unreadable transcript asks", () => {
-  assert.equal(setup({ cls: "M" }).check(), null);
+  assert.equal(setup({ cls: "M" }).check().ask, true);
   const unknown = setup({ replies: [[1000, text(QUOTED)]] }).check({ command: `${RUNNER} run shop/dev --preview ffffffffffffffff -- ${shownArgv(ARGV)}` });
   assert.match(unknown.reason, /no preview ffffffffffffffff was recorded/);
   const blind = setup({ replies: [[1000, text(QUOTED)]] }).check({ input: { transcript_path: undefined } });

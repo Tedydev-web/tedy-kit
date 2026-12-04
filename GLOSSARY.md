@@ -9,8 +9,12 @@ Unpublished text waiting for the user's approval before anything is posted under
 _Avoid_: preview, pending comment, proposal
 
 **Approval block**:
-The part of a reply (or a `send_to_user` message in T3 Code) right before a publish: for each item, one line naming where it goes, then its full text verbatim, then the lint's `warning:` lines. The permission prompt that follows shows the command.
+The part of a reply (or a `send_to_user` message in T3 Code) right before a publish: for each item, one line naming where it goes, then its full text verbatim, then the lint's `warning:` lines, followed by `[AP-<8hex>]` via `AskUserQuestion` for one-way writes.
 _Avoid_: quote block, fenced block, preview
+
+**Action grant**:
+A 15-minute, one-use SHA-256 record (`[AP-<8hex>]`) under `<state>/grants/`, minted only by `PostToolUse` when the user approves an `AskUserQuestion` / `ask_question` carrying `[AP-<8hex>]`, and consumed by `gate-dispatch.mjs` when the exact staged command and referenced files run.
+_Avoid_: shell ask rule, sticky bypass
 
 **Role skill**:
 `/tedy:pm`, `/tedy:dev`, `/tedy:review-pr`, `/tedy:tester` or `/tedy:devops` (`/tedy-<role>` on Antigravity), run inline in the session the user types into. Work for another role is named, and the user is asked whether to run that skill now.

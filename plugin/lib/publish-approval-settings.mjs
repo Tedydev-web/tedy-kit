@@ -21,7 +21,7 @@ export function publishTables(registry = TRACKERS) {
   const rules = (table, suffix) => (script) => (table[script] ?? []).map((verb) => `Bash(*${script}*${verb}*${suffix})`);
   const writeRules = rules(write, "");
   const applyRules = rules(apply, "--apply*");
-  const ask = Object.freeze([
+  const legacyPublishAsk = Object.freeze([
     ...writeRules("github-write.mjs"),
     ...trackerWriters(registry).flatMap((adapter) => [...writeRules(adapter.cli), ...applyRules(adapter.cli)]),
     ...writeRules("figma-comments.mjs"),
@@ -29,19 +29,28 @@ export function publishTables(registry = TRACKERS) {
     ...applyRules("doc-comment-file.mjs"),
     "Bash(*publish-batch.mjs*--shows*)",
   ]);
-  return { write, apply, ask };
+  return { write, apply, ask: Object.freeze([]), legacyPublishAsk };
 }
 
 const TABLES = publishTables();
 export const KIT_PUBLISH_WRITE_VERBS = TABLES.write;
 export const KIT_PUBLISH_APPLY_VERBS = TABLES.apply;
 export const KIT_PUBLISH_ASK_RULES = TABLES.ask;
-export const KIT_INFRA_ASK_RULES = Object.freeze(["Bash(*infra-run.mjs* run *)", "Bash(*infra-run.mjs* read *)"]);
-const KIT_ASK_RULES = [...KIT_PUBLISH_ASK_RULES, ...KIT_INFRA_ASK_RULES];
+export const KIT_INFRA_ASK_RULES = Object.freeze([]);
+
+export const RETIRED_ASK_RULES = Object.freeze([
+  "Bash(*publish-batch.mjs*)",
+  ...TABLES.legacyPublishAsk,
+  "Bash(*infra-run.mjs* run *)",
+  "Bash(*infra-run.mjs* read *)",
+]);
+
+export const grantDenyRules = (state = STATE_DIR) => {
+  const dir = resolve(state, "grants");
+  return [`Read(/${dir}/**)`, `Edit(/${dir}/**)`, `Write(/${dir}/**)`];
+};
 
 export const retiredDenyRules = (state = STATE_DIR) => [`Edit(/${resolve(state, "approvals")}/**)`];
-
-export const RETIRED_ASK_RULES = Object.freeze(["Bash(*publish-batch.mjs*)"]);
 
 export function readSettings(file) {
   let data;
@@ -58,10 +67,15 @@ export function readSettings(file) {
   return { data, ask, deny };
 }
 
-export function plannedPermissions({ ask, deny }) {
-  const retired = retiredDenyRules();
-  const kept = ask.filter((rule) => !RETIRED_ASK_RULES.includes(rule));
-  return { ask: [...kept, ...KIT_ASK_RULES.filter((rule) => !kept.includes(rule))], deny: deny.filter((rule) => !retired.includes(rule)) };
+export function plannedPermissions({ ask, deny }, state = STATE_DIR) {
+  const retired = retiredDenyRules(state);
+  const requiredDeny = grantDenyRules(state);
+  const keptAsk = ask.filter((rule) => !RETIRED_ASK_RULES.includes(rule));
+  const keptDeny = deny.filter((rule) => !retired.includes(rule));
+  return {
+    ask: keptAsk,
+    deny: [...keptDeny, ...requiredDeny.filter((rule) => !keptDeny.includes(rule))],
+  };
 }
 
 const sameRules = (a, b) => a.length === b.length && a.every((rule, index) => rule === b[index]);
@@ -71,7 +85,7 @@ export const unchanged = (current, next) => sameRules(current.ask, next.ask) && 
 export function writePermissions(file, { data, ask, deny }, next) {
   const had = data.permissions ?? {};
   const permissions = { ...had, ask: next.ask, deny: next.deny };
-  if (!next.ask.length && !("ask" in had)) delete permissions.ask;
+  if (!next.ask.length && (ask.length || !("ask" in had))) delete permissions.ask;
   if (!next.deny.length && (deny.length || !("deny" in had))) delete permissions.deny;
   const target = realpathSync(file);
   const mode = statSync(target).mode & 0o777;
@@ -83,5 +97,7 @@ export function writePermissions(file, { data, ask, deny }, next) {
   chmodSync(temporary, mode);
   renameSync(temporary, target);
   const retiredAsk = ask.filter((rule) => RETIRED_ASK_RULES.includes(rule)).length;
-  return { backup, removed: deny.length - next.deny.length + retiredAsk, added: next.ask.length - ask.length + retiredAsk };
+  const retiredDeny = deny.filter((rule) => !next.deny.includes(rule)).length;
+  const addedDeny = next.deny.filter((rule) => !deny.includes(rule)).length;
+  return { backup, removed: retiredAsk + retiredDeny, added: addedDeny };
 }

@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { batchSummary, itemSummary, readBatch, runBatch } from "../lib/publish-batch.mjs";
-import { KIT_PUBLISH_ASK_RULES } from "../lib/publish-approval-settings.mjs";
+import { KIT_PUBLISH_ASK_RULES, RETIRED_ASK_RULES } from "../lib/publish-approval-settings.mjs";
 import { check } from "../gates/publish-quote-gate.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -118,8 +118,9 @@ test("the git gate asks for a batch whose --shows is its summary, and denies a m
   assert.match(bad.permissionDecisionReason, /refused by publish-batch: item 1 \(openproject\.mjs preview\) is not a write of a kit writer/);
 });
 
-test("the kit's ask rules cover a batch, so the prompt stays even if the hook fails to run", () => {
-  assert.ok(KIT_PUBLISH_ASK_RULES.includes("Bash(*publish-batch.mjs*--shows*)"));
+test("the legacy batch --shows ask rule is retired and git-gate holds --shows directly", () => {
+  assert.equal(KIT_PUBLISH_ASK_RULES.length, 0);
+  assert.ok(RETIRED_ASK_RULES.includes("Bash(*publish-batch.mjs*--shows*)"));
 });
 
 test("a batch item that posts PR text the chat has not shown is refused by the publish-quote gate", () => {

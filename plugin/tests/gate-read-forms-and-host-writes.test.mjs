@@ -57,19 +57,14 @@ test("a host tool that writes a pull request, an issue or a review is refused an
   }
 });
 
-test("hooks.json runs the host write gate on every tool name the gate refuses, and on no plain tool", () => {
+test("hooks.json runs gate-dispatch on every host write tool name the gate refuses, and on no unrelated MCP or Todo tool", () => {
   const rows = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks.PreToolUse;
-  const row = rows.find((entry) => entry.hooks.some((hook) => hook.command.includes("host-write-gate.mjs")));
-  assert.ok(row, "no hook row for host-write-gate.mjs");
+  const row = rows.find((entry) => entry.hooks.some((hook) => hook.command.includes("gate-dispatch.mjs")));
+  assert.ok(row, "no hook row for gate-dispatch.mjs");
   assert.equal(row.hooks[0].onFailure, "block");
   const matcher = new RegExp(row.matcher);
   for (const tool of ["mcp__t3-code__pull_request_create", "mcp__t3-code__comment_on_issue", "mcp__github__add_issue_comment", "mcp__github__merge_pull_request", "mcp__t3-code__set_issue_state", "mcp__t3-code__tool_call", "mcp__github__tool_call"]) assert.match(tool, matcher);
-  for (const tool of ["Bash", "Read", "Edit", "mcp__plugin_context-mode_context-mode__ctx_execute", "mcp__plugin_figma_figma__get_metadata"]) assert.doesNotMatch(tool, matcher);
-  const noComments = new RegExp(rows.find((entry) => entry.hooks.some((hook) => hook.command.includes("no-comments-gate.mjs"))).matcher);
-  assert.doesNotMatch("TodoWrite", noComments);
-  assert.doesNotMatch("NotebookEdit", noComments);
-  const tokenGate = new RegExp(rows.find((entry) => entry.hooks.some((hook) => hook.command.includes("tracker-token-gate.mjs"))).matcher);
-  assert.doesNotMatch("TodoRead", tokenGate);
+  for (const tool of ["TodoWrite", "TodoRead", "mcp__plugin_figma_figma__get_metadata", "mcp__t3-code__send_to_user"]) assert.doesNotMatch(tool, matcher);
 });
 
 test("the host write gate's shim refuses a real hook call for a write tool and stays silent for a read tool", () => {

@@ -15,6 +15,7 @@ import { describePin, pinSourcesOf, recheckPinned, recordPins, sayNotices } from
 import { countWords, lintDrafts, lintWorkPackage, readiness, readinessLine, trackerRules } from "../../lib/task-lint.mjs";
 import { bareWorkPackageRefs, foreignRefsAdvice, foreignWorkPackageRefs } from "./refs.mjs";
 import { exitAfterOutput } from "../../lib/cli-exit.mjs";
+import { recordUndo } from "../../lib/undo.mjs";
 
 function projectOf(flags) {
   const project = flags.project ?? resolveMap(process.cwd())?.map.tracker?.project;
@@ -212,6 +213,26 @@ async function quickSet(client, id, flags, recorded) {
   await client.request(`/api/v3/work_packages/${id}`, { method: "PATCH", body: payload });
   recorded();
   const read = await client.request(`/api/v3/work_packages/${id}`);
+  try {
+    const changedFields = ["status", "assignee", "priority", "estimate", "start", "due"].filter((field) => after[field] !== undefined);
+    if (changedFields.length) {
+      const restoreFlags = changedFields.flatMap((field) => {
+        const val = before[field];
+        if (field === "estimate" && typeof val === "string" && val.startsWith("PT")) {
+          const hours = (Number(/(\d+)H/.exec(val)?.[1] ?? 0) * 60 + Number(/(\d+)M/.exec(val)?.[1] ?? 0)) / 60;
+          return ["--estimate", String(hours)];
+        }
+        return [`--${field}`, String(val ?? "none")];
+      });
+      recordUndo({
+        kind: "tracker-set",
+        script: "openproject.mjs",
+        args: ["set", String(id), ...restoreFlags, "--apply", "--lock", String(read.lockVersion)],
+        summary: `OP #${id} ${changes.join(", ")}`,
+        cwd: process.cwd(),
+      });
+    }
+  } catch {}
   console.log(`set ${describe(read)} assignee ${read._links.assignee?.title ?? "none"} priority ${read._links.priority?.title} estimate ${read.estimatedTime ?? "none"} dates ${read.startDate ?? "none"}..${read.dueDate ?? "none"}`);
   return 0;
 }

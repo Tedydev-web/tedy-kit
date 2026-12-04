@@ -27,7 +27,7 @@ test("the protocol records a decision or dismissal on one answer, never a lesson
   assert.ok(section(read("skills/pm/SKILL.md"), "3. **Gaps ledger.**", "4. **Pick a channel").includes("review-calibration.mjs record"), "pm step 3");
   const calibration = section(read("skills/review-pr/references/stack-checks.md"), "## Calibration", "## Lens threshold");
   assert.ok(calibration.includes("node <plugin>/scripts/review-calibration.mjs record --kind dismissal"), "stack-checks Calibration");
-  const trim = read("skills/review-pr/references/draft-format.md").split("\n").find((line) => line.startsWith('- "No" at the prompt with a note')) ?? "";
+  const trim = read("skills/review-pr/references/draft-format.md").split("\n").find((line) => line.startsWith("- Trim or reword choice")) ?? "";
   assert.ok(trim.includes("Each comment the user cut is a dismissal") && trim.includes("node <plugin>/scripts/review-calibration.mjs record --kind dismissal"), "draft-format trim path");
 });
 

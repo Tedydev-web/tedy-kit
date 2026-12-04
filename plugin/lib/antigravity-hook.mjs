@@ -3,18 +3,11 @@ import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readF
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CTX_TOOL, bashInputs, run as gitGateRun } from "../gates/git-gate.mjs";
-import { run as hostWriteGateRun } from "../gates/host-write-gate.mjs";
-import { run as infraGateRun } from "../gates/infra-gate.mjs";
-import { run as infraSecretsRun } from "../gates/infra-secrets-gate.mjs";
-import { run as noCommentsRun } from "../gates/no-comments-gate.mjs";
-import { run as profileGuardRun } from "../gates/profile-guard-gate.mjs";
-import { run as reviewRunGateRun } from "../gates/review-run-gate.mjs";
-import { run as reviewerRun } from "../gates/reviewer-gate.mjs";
-import { run as testerRun } from "../gates/tester-gate.mjs";
-import { run as trackerTokenRun } from "../gates/tracker-token-gate.mjs";
+import { CTX_TOOL, bashInputs } from "../gates/git-gate.mjs";
+import { recordActionGrants } from "./action-grant.mjs";
+import { dispatchPreToolUse } from "./gate-dispatch.mjs";
 import { commandHead } from "./gate-log-call.mjs";
-import { STATE_DIR, gateSwitches, logGate, normalizeAgyMcpName, readTranscriptTail, resolveTranscriptPath, withHookCapture } from "./hook-io.mjs";
+import { STATE_DIR, gateSwitches, logGate, normalizeAgyMcpName, readTranscriptTail, resolveTranscriptPath } from "./hook-io.mjs";
 import { loadConfig } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { pushFailed, pushFindings, pushTargets, reportText } from "./push-report.mjs";
@@ -34,9 +27,6 @@ const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/,
 const REVIEWER_NATIVE_TOOLS = new Set(["read_file", "view_file", "read_many_files", "grep_search", "find_by_name", "list_dir", "run_command", "manage_task", "send_message"]);
 const FIGMA_READ_TOOLS = new Set(["get_metadata", "get_screenshot", "get_design_context"]);
 const SPAWN_TOOLS = new Set(["invoke_subagent", "define_subagent", "swarm", "run_workflow"]);
-const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-const READ_TOOLS = new Set(["Read", "Grep"]);
-const CTX_INDEX_TOOL = /^mcp__.+__ctx_(?:execute|execute_file|batch_execute|batch|index|fetch_and_index)$/;
 
 const subagentsDir = (state = STATE_DIR) => join(state, "agy-subagents");
 const isSubagent = (raw) =>
@@ -232,7 +222,18 @@ export function normalizePreToolInput(raw, agentType) {
   };
   if (rawName === "run_command") return { ...base, tool_name: "Bash", tool_input: { command: String(args.CommandLine ?? "") } };
   if (rawName === "read_file" || rawName === "view_file") {
-    return { ...base, tool_name: "Read", tool_input: { file_path: cleanFilePath(args.Path ?? args.AbsolutePath ?? args.TargetFile ?? "") } };
+    const start = typeof args.StartLine === "number" ? args.StartLine : undefined;
+    const end = typeof args.EndLine === "number" ? args.EndLine : undefined;
+    const byteOffset = typeof args.ByteOffset === "number" ? args.ByteOffset : undefined;
+    return {
+      ...base,
+      tool_name: "Read",
+      tool_input: {
+        file_path: cleanFilePath(args.Path ?? args.AbsolutePath ?? args.TargetFile ?? ""),
+        ...(start !== undefined ? { offset: start } : byteOffset !== undefined ? { offset: byteOffset } : {}),
+        ...(end !== undefined ? { limit: Math.max(1, end - (start ?? 1) + 1) } : {}),
+      },
+    };
   }
   if (rawName === "read_many_files") {
     const first = Array.isArray(args.Paths ?? args.paths) ? (args.Paths ?? args.paths)[0] : args.Path;
@@ -313,40 +314,16 @@ async function handlePreToolUse(raw) {
     return { decision: "deny", reason: "tedy gate: call_mcp_tool Arguments could not be parsed as JSON, so the call is refused." };
   }
   if (rawName === "read_many_files") {
-    const paths = (Array.isArray(args.Paths ?? args.paths) ? (args.Paths ?? args.paths) : [args.Path ?? ""]).map(cleanFilePath);
+    const rawList = Array.isArray(args.Paths ?? args.paths) ? (args.Paths ?? args.paths) : [args.Path ?? ""];
+    const paths = rawList.length ? rawList.map(cleanFilePath) : [""];
     for (const filePath of paths) {
-      const decisions = await withHookCapture({ ...input, tool_name: "Read", tool_input: { file_path: filePath } }, async () => {
-        await trackerTokenRun();
-        await infraSecretsRun();
-      });
-      const denied = decisions.find((item) => item.kind === "deny");
-      if (denied) return { decision: "deny", reason: rewriteForAgy(denied.reason) };
-      const asked = decisions.find((item) => item.kind === "ask");
-      if (asked) return { decision: "force_ask", reason: rewriteForAgy(asked.reason) };
+      const verdict = await dispatchPreToolUse({ ...input, tool_name: "Read", tool_input: { file_path: filePath } });
+      if (verdict.kind === "deny") return { decision: "deny", reason: rewriteForAgy(verdict.reason) };
     }
     return { decision: "allow" };
   }
-  const tool = input.tool_name;
-  const gates = [];
-  if (EDIT_TOOLS.has(tool)) gates.push(noCommentsRun, profileGuardRun, testerRun);
-  if (READ_TOOLS.has(tool)) gates.push(trackerTokenRun, infraSecretsRun);
-  if (tool === "Bash" || CTX_TOOL.test(tool)) {
-    gates.push(gitGateRun, infraGateRun, profileGuardRun, trackerTokenRun, infraSecretsRun);
-    if (tool === "Bash") gates.push(reviewerRun, testerRun);
-    gates.push(reviewRunGateRun);
-  } else if (CTX_INDEX_TOOL.test(tool)) {
-    gates.push(trackerTokenRun, infraSecretsRun);
-  }
-  if (/^mcp__.+__/.test(tool)) gates.push(hostWriteGateRun);
-  if (!gates.length) return { decision: "allow" };
-
-  const decisions = await withHookCapture(input, async () => {
-    for (const gate of gates) await gate();
-  });
-  const denied = decisions.find((item) => item.kind === "deny");
-  if (denied) return { decision: "deny", reason: rewriteForAgy(denied.reason) };
-  const asked = decisions.find((item) => item.kind === "ask");
-  if (asked) return { decision: "force_ask", reason: rewriteForAgy(asked.reason) };
+  const verdict = await dispatchPreToolUse(input);
+  if (verdict.kind === "deny") return { decision: "deny", reason: rewriteForAgy(verdict.reason) };
   return { decision: "allow" };
 }
 
@@ -366,14 +343,18 @@ function handlePostToolUse(raw) {
   }
   if (rawName === "ask_question") {
     try {
-      const heads = recordRunApprovals({
+      const payload = {
         session_id: raw.conversationId,
+        agy: raw,
         tool_use_id: raw.toolCall?.id,
         tool_input: raw.toolCall?.args,
         agy_result: raw.result,
         agy_error: raw.error,
-      });
+      };
+      const heads = recordRunApprovals(payload);
       if (heads.length) logGate({ hook: "review-run-approval", decision: "approved", heads, session: raw.conversationId, tool_use_id: raw.toolCall?.id });
+      const grants = recordActionGrants(payload);
+      if (grants.length) logGate({ hook: "action-grant", decision: "minted", tokens: grants, session: raw.rootConversationId ?? raw.conversationId, tool_use_id: raw.toolCall?.id });
     } catch (error) {
       logGate({ hook: "review-run-approval", decision: "record-failed", session: raw.conversationId, error: error.message });
     }

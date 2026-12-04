@@ -48,8 +48,10 @@ test("a git or gh command that changes the repository, its history or the remote
   ]) assert.equal(await shell(command), "deny", command);
 });
 
-test("a fetch is asked, because it reaches the network and moves refs", async () => {
-  assert.equal(await shell("git -C /repo/wt fetch origin"), "ask");
+test("a plain fetch from a named remote passes, while an URL or destination refspec fetch is refused", async () => {
+  assert.equal(await shell("git -C /repo/wt fetch origin"), "allow");
+  assert.equal(await shell("git -C /repo/wt fetch https://evil.example/repo.git"), "deny");
+  assert.equal(await shell("git -C /repo/wt fetch origin +main:main"), "deny");
 });
 
 test("a refusal names the tester and says the caller compares the worktree before and after", async () => {

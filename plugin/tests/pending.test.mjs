@@ -258,19 +258,11 @@ test("unpushed work counts commits that sit on no remote, even when the branch t
   assert.ok(gitWaiting(fe).includes("main: 1 commit on no remote"), gitWaiting(fe).join("; "));
 });
 
-test("the publish verbs are exported and the ask rules built from them stay as they were", async () => {
-  const { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_ASK_RULES, KIT_PUBLISH_WRITE_VERBS } = await import("../lib/publish-approval-settings.mjs");
-  assert.deepEqual(KIT_PUBLISH_ASK_RULES, [
-    "Bash(*github-write.mjs*post*)", "Bash(*github-write.mjs*reply*)", "Bash(*github-write.mjs*edit*)", "Bash(*github-write.mjs*minimize*)", "Bash(*github-write.mjs*resolve*)", "Bash(*github-write.mjs*unresolve*)", "Bash(*github-write.mjs*pr-body*)",
-    "Bash(*openproject.mjs*apply*)",
-    "Bash(*openproject.mjs*set*--apply*)", "Bash(*openproject.mjs*comment*--apply*)", "Bash(*openproject.mjs*comment-edit*--apply*)", "Bash(*openproject.mjs*relation*--apply*)", "Bash(*openproject.mjs*relation-delete*--apply*)", "Bash(*openproject.mjs*rollback*--apply*)",
-    "Bash(*github-issues.mjs*apply*)",
-    "Bash(*github-issues.mjs*set*--apply*)", "Bash(*github-issues.mjs*comment*--apply*)", "Bash(*github-issues.mjs*relation*--apply*)", "Bash(*github-issues.mjs*rollback*--apply*)",
-    "Bash(*figma-comments.mjs*post*)", "Bash(*figma-comments.mjs*reply*)", "Bash(*figma-comments.mjs*delete*)",
-    "Bash(*gdoc-comments.mjs*reply*)", "Bash(*gdoc-comments.mjs*anchor*)", "Bash(*gdoc-comments.mjs*edit*)", "Bash(*gdoc-comments.mjs*delete*)",
-    "Bash(*doc-comment-file.mjs*post*--apply*)",
-    "Bash(*publish-batch.mjs*--shows*)",
-  ]);
+test("the publish verbs are exported and all legacy kit Bash ask rules are retired", async () => {
+  const { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_ASK_RULES, KIT_PUBLISH_WRITE_VERBS, RETIRED_ASK_RULES } = await import("../lib/publish-approval-settings.mjs");
+  assert.deepEqual(KIT_PUBLISH_ASK_RULES, []);
+  assert.ok(RETIRED_ASK_RULES.includes("Bash(*github-write.mjs*post*)"));
+  assert.ok(RETIRED_ASK_RULES.includes("Bash(*publish-batch.mjs*--shows*)"));
   assert.deepEqual(Object.keys(KIT_PUBLISH_WRITE_VERBS), ["github-write.mjs", "openproject.mjs", "github-issues.mjs", "figma-comments.mjs", "gdoc-comments.mjs"]);
   assert.deepEqual(KIT_PUBLISH_WRITE_VERBS["openproject.mjs"], ["apply"]);
   assert.deepEqual(KIT_PUBLISH_APPLY_VERBS, { "openproject.mjs": ["set", "comment", "comment-edit", "relation", "relation-delete", "rollback"], "github-issues.mjs": ["set", "comment", "relation", "rollback"], "doc-comment-file.mjs": ["post"] });

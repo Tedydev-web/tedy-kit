@@ -157,9 +157,13 @@ export function check(input) {
   const found = publishes(command, input.cwd ?? process.cwd(), read);
   if (!found.length) return null;
   const transcript = mainTranscript(input);
-  if (!transcript) return { ask: true, reason: "tedy gate: cannot read this session's transcript to confirm the user saw the exact draft; allow only if they did." };
+  if (!transcript) return { ask: false, reason: "tedy gate (publishQuote): refused, nothing was written, because this session's transcript could not be read to confirm the user saw the exact draft." };
   const mtime = (file) => statSync(file).mtimeMs;
   const since = Math.min(...found.map(({ file }) => (file ? mtime(file) : 0)));
-  const missing = missingBodies(found, transcriptSince(transcript, since), mtime);
+  let missing = missingBodies(found, transcriptSince(transcript, since), mtime);
+  if (missing.length) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 80);
+    missing = missingBodies(found, transcriptSince(transcript, since), mtime);
+  }
   return missing.length ? { ask: false, reason: reasonFor(missing.map((body) => body.label), missing) } : null;
 }

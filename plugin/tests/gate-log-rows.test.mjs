@@ -13,7 +13,7 @@ import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 const HOOKS = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
 const GATES = fileURLToPath(new URL("../gates/", import.meta.url));
-const PRE = [...new Set(HOOKS.PreToolUse.flatMap((group) => group.hooks.map((hook) => hook.command.match(/scripts\/([\w-]+\.mjs)/)[1])))];
+const INDIVIDUAL_GATES = ["git-gate.mjs", "no-comments-gate.mjs", "tracker-token-gate.mjs", "profile-guard-gate.mjs", "reviewer-gate.mjs", "tester-gate.mjs", "review-run-gate.mjs", "infra-gate.mjs", "infra-secrets-gate.mjs", "host-write-gate.mjs"];
 const CWD = tempDir("tedy-rows-cwd-");
 const PROFILE = profileWith({ gates: { noComments: true, ghWrites: true } });
 const call = (tool, toolInput, extra = {}) => ({ hook_event_name: "PreToolUse", tool_name: tool, tool_input: toolInput, cwd: CWD, session_id: "s-rows", ...extra });
@@ -32,8 +32,7 @@ test("every gate's refusal row says who called, what was called and why, and two
   const state = tempDir("tedy-rows-state-");
   const secrets = join(state, "infra-secrets", "input-1", "value");
   const cases = [
-    ["reviewer-gate.mjs", "deny", bash("rm x", REVIEWER), bash("git push origin main", REVIEWER)],
-    ["reviewer-gate.mjs", "ask", bash("curl https://example.com", REVIEWER)],
+    ["reviewer-gate.mjs", "deny", bash("rm x", REVIEWER), bash("curl https://example.com", REVIEWER)],
     ["git-gate.mjs", "deny", bash("gh pr edit 12 --title x"), bash("echo 'never closed")],
     ["git-gate.mjs", "ask", bash("gh pr edit 12 --base dev")],
     ["infra-gate.mjs", "deny", bash("terraform destroy"), bash("echo 'never closed")],
@@ -90,7 +89,7 @@ test("no gate log row keeps a secret value that a command carries as a plain wor
   const value = "plainword-not-shaped-123";
   const command = `aws ssm put-parameter --name /a/b --value ${value} --type SecureString && gh pr edit 12 --title x`;
   const state = tempDir("tedy-rows-state-");
-  for (const script of PRE) for (const input of [bash(command), bash(command, REVIEWER)]) rowsOf(script, input, { TEDY_STATE_DIR: state });
+  for (const script of INDIVIDUAL_GATES) for (const input of [bash(command), bash(command, REVIEWER)]) rowsOf(script, input, { TEDY_STATE_DIR: state });
   const text = readFileSync(join(state, "gate-log.jsonl"), "utf8");
   assert.equal(text.includes(value), false);
   const withheld = text.split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.command === WITHHELD).map((row) => row.hook);

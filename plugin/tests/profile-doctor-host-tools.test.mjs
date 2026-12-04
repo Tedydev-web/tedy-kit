@@ -69,9 +69,9 @@ test("host-tools fails on ctx_batch when the hook matchers name only ctx_batch_e
   assert.deepEqual(check(installed(SERVER_2_2), old), [false, "ctx_batch matches no shell gate"]);
 });
 
-test("host-tools counts a tool as gated only when git-gate's matcher and its CTX_TOOL pattern both cover it", () => {
+test("host-tools counts a tool as gated only when gate-dispatch's matcher and its CTX_TOOL pattern both cover it", () => {
   const hooks = JSON.parse(readFileSync(KIT_HOOKS, "utf8"));
-  const gitGate = hooks.hooks.PreToolUse.find((entry) => entry.hooks.some((hook) => hook.command.includes("/git-gate.mjs")));
+  const gitGate = hooks.hooks.PreToolUse.find((entry) => entry.hooks.some((hook) => hook.command.includes("/gate-dispatch.mjs") || hook.command.includes("/git-gate.mjs")));
   const narrowed = join(tempDir("tedy-host-tools-hooks-"), "hooks.json");
   gitGate.matcher = "^(Bash|Monitor)$|^mcp__.*__ctx_(execute|execute_file|batch_execute)$";
   writeFileSync(narrowed, JSON.stringify(hooks));
