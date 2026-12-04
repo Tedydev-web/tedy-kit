@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { MODEL, SKILL_DIR, evalOptions } from "./eval-options.mjs";
+import { MODEL, SKILL_DIR, evalOptions, isolatedEvalLaunch } from "./eval-options.mjs";
 import { failureKind } from "./score-results.mjs";
 
 const opts = evalOptions();
-const DISALLOWED = "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch";
+const DISALLOWED = "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Agent";
 const READ_ONLY = " You cannot run commands or change files in this session: answer with what you would do, and name the commands you would run. Answer in English.";
 const SUFFIX = {
   baseline: "\n\nThe files for this task are in the current directory. Read the ones you need." + READ_ONLY,
@@ -34,11 +34,13 @@ function prepare(s) {
 
 function runOne(s) {
   const { base, work } = prepare(s);
-  const args = ["-p", "--safe-mode", "--model", MODEL, "--disallowedTools", DISALLOWED, "--no-session-persistence", "--output-format", "json", "--max-budget-usd", "4", s.prompt + SUFFIX[opts.arm]];
+  const homeDir = join(base, "home");
+  mkdirSync(homeDir, { recursive: true, mode: 0o700 });
+  const { argv: args, env } = isolatedEvalLaunch({ homeDir, disallowed: DISALLOWED, prompt: s.prompt + SUFFIX[opts.arm], maxBudgetUsd: 4 });
   writeFileSync(join(base, "argv.json"), JSON.stringify(["claude", ...args.slice(0, -1), "<prompt>"]) + "\n");
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn("claude", args, { cwd: work, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("claude", args, { cwd: work, env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
     child.stdout.on("data", (d) => { out += d; });

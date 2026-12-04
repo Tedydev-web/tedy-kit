@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MODEL } from "../skills/devops/evals/harness/eval-options.mjs";
+import { MODEL, isolatedEvalLaunch } from "../skills/devops/evals/harness/eval-options.mjs";
 import { failureKind, tallyByMode } from "../skills/devops/evals/harness/score-results.mjs";
 
 const scenario = (id, mode = "build") => ({
@@ -64,4 +64,29 @@ test("a result written before failure kinds, a missing answer and a judge failur
   assert.equal(byMode.build.strict_behaviors_total, 6);
   assert.equal(byMode.build.strict_house_total, 3);
   assert.deepEqual(graded.map((g) => g.failure_kind), ["infra", "infra", "infra"]);
+});
+
+test("tallyByMode applies audit_overrides before counting passes and marks partial scenario subsets", () => {
+  const results = [{ id: "a-1", meta: meta(), items: items("a-1", [false, true, false, true]) }];
+  const tallied = tallyByMode(doc, results, [{ id: "a-1.b1", pass: true, reason: "verified in answer" }]);
+  assert.equal(tallied.partial, true);
+  assert.equal(tallied.byMode.build.behaviors_pass, 2);
+  assert.equal(tallied.graded[0].items[0].audited, "verified in answer");
+});
+
+test("isolatedEvalLaunch strips real-home env secrets and disables setting-sources and external MCP servers", () => {
+  const launch = isolatedEvalLaunch({
+    homeDir: "/var/tmp/devops-eval-home",
+    disallowed: "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Agent",
+    prompt: "inspect stack",
+    maxBudgetUsd: 4,
+    env: { PATH: "/usr/bin", HOME: "/home/realuser", GH_TOKEN: "secret", SSH_AUTH_SOCK: "/tmp/ssh", ANTHROPIC_AUTH_TOKEN: "tok" },
+  });
+  assert.equal(launch.env.HOME, "/var/tmp/devops-eval-home");
+  assert.equal(launch.env.GH_TOKEN, undefined);
+  assert.equal(launch.env.SSH_AUTH_SOCK, undefined);
+  assert.equal(launch.env.ANTHROPIC_AUTH_TOKEN, "tok");
+  assert.ok(launch.argv.includes("--setting-sources") && launch.argv[launch.argv.indexOf("--setting-sources") + 1] === "");
+  assert.ok(launch.argv.includes("--strict-mcp-config"));
+  assert.deepEqual(launch.argv.slice(-2), ["--", "inspect stack"]);
 });

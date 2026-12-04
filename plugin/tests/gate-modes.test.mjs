@@ -25,7 +25,7 @@ test("an ownership switch refuses observe and keeps its boolean, and observe on 
     assert.throws(() => gatesOf({ [key]: "enforce" }), new RegExp(`gates\\.${key} must be a boolean`), key);
   }
   for (const key of ["gitGate", "trackerToken", "profileGuard", "push"]) {
-    assert.throws(() => gatesOf({ [key]: "observe" }), /gates\.\S+ cannot observe: only gates\.noComments may\. git-gate's push, merge, PR-body and tracker issue-write checks, the tracker token gate, the profile guard, the review-run gate and the reviewer gate always enforce and take no key \(ADR 0027\)/, key);
+    assert.throws(() => gatesOf({ [key]: "observe" }), /gates\.\S+ cannot observe: only gates\.noComments may\. git-gate's push, merge, PR-body and tracker issue-write checks, the tracker token gate, the profile guard, the review-run gate, the reviewer and tester gates, the infra and infra-secrets gates, and the host-write gate always enforce and take no key \(ADR 0027\)/, key);
   }
 });
 
