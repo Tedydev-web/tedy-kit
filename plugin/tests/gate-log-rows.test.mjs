@@ -6,12 +6,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { WITHHELD } from "../lib/gate-log-call.mjs";
+import { UNCHECKED, WITHHELD } from "../lib/gate-log-call.mjs";
 import { evaluate as trackerVerdict } from "../gates/tracker-token-gate.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
 const HOOKS = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks;
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
+const GATES = fileURLToPath(new URL("../gates/", import.meta.url));
 const PRE = [...new Set(HOOKS.PreToolUse.flatMap((group) => group.hooks.map((hook) => hook.command.match(/scripts\/([\w-]+\.mjs)/)[1])))];
 const CWD = tempDir("tedy-rows-cwd-");
 const PROFILE = profileWith({ gates: { noComments: true, ghWrites: true } });
@@ -127,5 +128,19 @@ test("the infra gate's answer and its log row name the cause when a command is l
       assert.match(text, cause, command.slice(0, 40));
       assert.doesNotMatch(text, /code the gate cannot read/, command.slice(0, 40));
     }
+  }
+});
+
+test("running a gate module directly from plugin/gates logs the checked command with no ESM cycle on stderr", () => {
+  for (const [script, input] of [
+    ["git-gate.mjs", bash("gh pr edit 12 --title x")],
+    ["tracker-token-gate.mjs", bash(`cat ${join(homedir(), ".config", "op", "config.json")}`)],
+  ]) {
+    const state = tempDir("tedy-rows-direct-state-");
+    const run = spawnSync(process.execPath, [join(GATES, script)], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: PROFILE, TEDY_STATE_DIR: state } });
+    assert.equal(run.status, 0, `${script}: ${run.stderr}`);
+    assert.equal(run.stderr, "", script);
+    const row = JSON.parse(readFileSync(join(state, "gate-log.jsonl"), "utf8").trim().split("\n").at(-1));
+    assert.notEqual(row.command, UNCHECKED, script);
   }
 });

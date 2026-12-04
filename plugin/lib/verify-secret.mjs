@@ -164,7 +164,10 @@ export async function main(args, { env = process.env, write = (text) => process.
   }
   const base = join(resolve(stateDir(env)), RUNNER_SECRET_DIR);
   mkdirSync(base, { recursive: true, mode: 0o700 });
-  for (const name of readdirSync(base)) if (name.startsWith("verify-") && Date.now() - statSync(join(base, name)).mtimeMs > STALE_MS) rmSync(join(base, name), { recursive: true, force: true });
+  for (const name of readdirSync(base)) {
+    const stat = name.startsWith("verify-") ? statSync(join(base, name), { throwIfNoEntry: false }) : null;
+    if (stat && Date.now() - stat.mtimeMs > STALE_MS) rmSync(join(base, name), { recursive: true, force: true });
+  }
   const dir = mkdtempSync(join(base, "verify-"));
   const cleanup = () => rmSync(dir, { recursive: true, force: true });
   const interrupted = () => {

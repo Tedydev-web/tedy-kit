@@ -21,7 +21,10 @@ test("the recipe's own commands and git or gh reads pass", async () => {
     "node /plugin/scripts/evidence.mjs build /repo/plans/reports/dev-1-evidence/evidence.json --repo /repo/wt",
     "git -C /repo/wt diff --stat abc...def",
     "git -C /repo/wt status --porcelain && git -C /repo/wt rev-parse HEAD",
+    "git check-ignore -q .env",
     "gh pr view 12 --json title",
+    "gh -R o/r pr view 12 --json title",
+    "npm test # git commit -m wip",
   ]) assert.equal(await shell(command), "allow", command);
 });
 

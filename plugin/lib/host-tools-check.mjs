@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CTX_TOOL } from "../gates/git-gate.mjs";
+import { CTX_TOOL } from "./shell-unreadable.mjs";
 
 const KIT_HOOKS = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
 const KNOWN_SHELL_TOOLS = ["ctx_execute", "ctx_execute_file", "ctx_batch", "ctx_batch_execute"];

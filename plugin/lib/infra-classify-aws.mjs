@@ -114,7 +114,7 @@ function s3Class(op, words) {
   return ["P", `s3 ${op} with no s3:// side is a form the gate does not know`];
 }
 
-export function classifyAws(args, operations = {}) {
+export function classifyAws(args, operations = {}, state) {
   const { service, op, words, profile, endpoint } = awsWords(args);
   const target = profile === null ? null : { kind: "profile", name: profile };
   const files = words.filter((word) => /^fileb?:\/\//.test(word) || /=fileb?:\/\//.test(word)).map((word) => word.replace(/^[^=]*=/, ""));
@@ -126,7 +126,7 @@ export function classifyAws(args, operations = {}) {
   const extra = Object.hasOwn(operations, form) ? operations[form] : null;
   if (extra?.refused || MINTS.has(form) || service === "login" || service === "logout") return verdict("P", `aws ${form} mints or prints credentials, runs code or changes local AWS config`, { refused: true });
   if (form === "configure get" && words.some((word) => /secret|session_token/i.test(word))) return verdict("P", "aws configure get prints a credential", { refused: true });
-  const literal = literalSecret(form, words);
+  const literal = literalSecret(form, words, state);
   if (literal) return verdict("P", literal, { refused: true, secretInArgv: true });
   if (!SERVICES.has(service) && !Object.keys(operations).some((known) => known.startsWith(`${service} `))) return verdict("P", `aws ${service} is not a service the gate knows, so it may be a CLI alias`);
   if (words.includes("--cli-input-json") || words.includes("--cli-input-yaml") || words.some((word) => /^--cli-input-(json|yaml)=/.test(word))) return verdict("P", `aws ${form} takes its parameters from --cli-input-*, which hides them`);

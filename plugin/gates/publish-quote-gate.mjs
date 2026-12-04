@@ -38,9 +38,8 @@ export function publishes(command, cwd, read) {
     if (!words || !SCRIPT.test(words[0])) continue;
     const { positional, flags } = parseFlags(words.slice(1));
     const [name] = positional;
-    if (!PUBLISH_COMMANDS.has(name) || flags.help || words.includes("-h") || githubWriteDryRun(name, flags)) continue;
+    if (!PUBLISH_COMMANDS.has(name) || words.includes("--help") || words.includes("-h") || githubWriteDryRun(name, flags)) continue;
     if (name === "post") {
-      if (typeof positional[1] !== "string") continue;
       const file = resolve(dir, positional[1]);
       found.push({ file, bodies: parseDraft(read(file)).comments.map((comment) => ({ label: `comment ${comment.index}`, text: comment.body })) });
       continue;

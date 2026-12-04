@@ -13,15 +13,35 @@ import { profileDir } from "../lib/profile-config.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
 import { pushedSecrets, pushedSettingsLeak } from "../lib/pushed-claude-settings.mjs";
 import { expandHome, shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
-import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "../lib/shell-program-arguments.mjs";
+import { INTERPRETER, scriptOperand, withoutRedirects } from "../lib/shell-program-arguments.mjs";
+import {
+  CONFIG_READ,
+  CONFIG_SUBCOMMANDS,
+  CONFIG_VALUE_OPTIONS,
+  CONFIG_WRITE,
+  CTX_TOOL,
+  ENV_ASSIGNMENT,
+  KIT_SCRIPTS,
+  MAX_COMMAND,
+  PUBLISH,
+  RUNNERS,
+  SHELL_STRING_WRAPPERS,
+  STDIN_WRAPPERS,
+  TRACKER_SCRIPTS,
+  commandTokens,
+  commandWords,
+  escapeName,
+  gitOptions,
+  strippedWords,
+  unreadable,
+} from "../lib/shell-unreadable.mjs";
 import { check as checkQuoted } from "./publish-quote-gate.mjs";
 import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
 import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
 import { maskedTestRun, testExitReason } from "../lib/test-exit-status.mjs";
 
-export { splitSegments, tokenize };
+export { CTX_TOOL, MAX_COMMAND, commandTokens, splitSegments, strippedWords, tokenize, unreadable };
 
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const STASH_MESSAGE = /^(-[a-zA-Z]*m|--message(=|$))/;
 const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "grep", "fetch", "rev-parse", "branch", "ls-files", "remote", "describe", "blame", "reflog"]);
 const READ_ONLY_GH_ACTIONS = new Set(["view", "list", "diff", "checks", "status", "watch", "download"]);
@@ -30,68 +50,19 @@ const GH_HELP = new Set(["-h", "--help"]);
 const LOCAL_GH = new Set(["pr checkout", "repo clone", "auth", "config", "alias", "extension", "completion"]);
 const PROTECTED_BRANCHES = new Set(["main", "master", "dev", "develop", "production", "staging"]);
 const GH_COMMANDS = new Set(["agent-task", "alias", "api", "attestation", "auth", "browse", "cache", "codespace", "completion", "config", "copilot", "discussion", "extension", "gist", "gpg-key", "help", "issue", "label", "licenses", "org", "pr", "preview", "project", "release", "repo", "ruleset", "run", "search", "secret", "skill", "ssh-key", "status", "variable", "version", "workflow"]);
-const WRAPPERS = new Map([
-  ["if", []],
-  ["then", []],
-  ["else", []],
-  ["elif", []],
-  ["do", []],
-  ["while", []],
-  ["until", []],
-  ["command", []],
-  ["exec", ["-a"]],
-  ["builtin", []],
-  ["nohup", []],
-  ["time", ["-f", "-o"]],
-  ["timeout", ["-s", "--signal", "-k", "--kill-after"]],
-  ["sudo", ["-u", "-g", "-C", "-D", "-h", "-p", "-U", "-r", "-t", "-T"]],
-  ["doas", ["-u", "-C"]],
-  ["nice", ["-n", "--adjustment"]],
-  ["ionice", ["-c", "-n", "-p"]],
-  ["stdbuf", ["-i", "-o", "-e"]],
-  ["xargs", ["-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a"]],
-  ["env", ["-u", "-C", "-S", "--unset", "--chdir", "--split-string"]],
-  ["setsid", []],
-  ["flock", ["-w", "--timeout", "-E", "--conflict-exit-code"]],
-  ["npx", ["-p", "--package"]],
-  ["ssh-agent", ["-a", "-E", "-P", "-t"]],
-  ["taskset", []],
-  ["fakeroot", ["-l", "--lib", "--faked", "-i", "-s", "-b"]],
-  ["strace", ["-e", "-o", "-p", "-s", "-u", "-E", "-a", "-b", "-I", "-O", "-S", "-P", "-X"]],
-  ["unshare", ["-S", "--setuid", "-G", "--setgid", "-R", "--root", "-w", "--wd"]],
-  ["watch", ["-n", "--interval", "-q", "--equexit"]],
-  ["chrt", ["-T", "--sched-runtime", "-P", "--sched-period", "-D", "--sched-deadline"]],
-  ["parallel", ["-j", "--jobs", "-S", "--sshlogin", "-a", "--arg-file", "-I", "-N", "-n", "--max-args", "--colsep", "-d", "--delimiter", "--joblog", "--results", "--tmpdir", "--env"]],
-]);
-const WRAPPER_ARGUMENTS = new Map([["timeout", 1], ["flock", 1], ["taskset", 1], ["chrt", 1]]);
-const STDIN_WRAPPERS = new Set(["xargs", "parallel"]);
-const SHELL_STRING_WRAPPERS = new Set(["watch", "parallel"]);
 const GIT_PUSH_TEXT = /\bgit\b[\s\S]*\b(?:push|send-pack)\b/;
 const RUNS_COMMAND = { submodule: (words) => words.includes("foreach"), rebase: (words) => words.some((word) => /^(?:-x|--exec)/.test(word)), bisect: (words) => words[0] === "run" };
-const LOCAL_RUNNERS = new Set(["find", "script", "busybox"]);
-const TRACKER_SCRIPTS = trackerWriters().map((adapter) => adapter.cli);
-const KIT_SCRIPTS = ["github-write.mjs", ...TRACKER_SCRIPTS, "figma-comments.mjs", "gdoc-comments.mjs", "doc-comment-file.mjs", "publish-batch.mjs"];
 const SEARCH_TOOLS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "fdfind", "ag", "ack"]);
 const SEARCH_EXEC = /^(?:-x|-X|--exec|--exec-batch|--pre|--pre-glob)(?:=|$)/;
 export const DATA_PROGRAMS = new Set(["printf", "echo", "cat", "tee", "mkdir", "cp", "mv", "rm", "touch", "chmod", "cd", "true"]);
-const FIND_EXEC = /^-(?:exec|execdir|ok|okdir)$/;
-const SUDO_SHELL = /^(?:-[a-zA-Z]*[si]|--shell|--login)$/;
 const PR_CREATE_VALUE_FLAGS = new Set(["-t", "--title", "-b", "--body", "-F", "--body-file", "-B", "--base", "-H", "--head", "-a", "--assignee", "-l", "--label", "-m", "--milestone", "-p", "--project", "-r", "--reviewer", "-T", "--template"]);
-const EVAL_WORDS = new Set(["eval", "source", ".", "alias", "function"]);
-const NOT_LITERAL = /[$`(*?,{]|^\[(?!\[?$)|.}|[^[]\[/;
-const RUNNERS = new Set(["env", "script", "ssh", "su", "runuser", "sg", "setsid", "flock", "watch", "parallel", "tmux", "screen", "expect", "unbuffer", "at", "batch", "chroot", "systemd-run", "nsenter", "unshare", "firejail", "bwrap"]);
 const API_MERGE = /pulls\/\d+\/merge\b|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge/;
-export const MAX_COMMAND = 10_000;
 export const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no heredoc code and no command word in a variable. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
 export const UNREADABLE_REASON = `tedy gate: this command runs code the gate cannot read (a command word built at run time, eval, a shell or interpreter reading code from stdin, a heredoc, a pipe or a process substitution, a shell given -c, an interpreter one-liner that mentions gh, or git -c alias/core). ${REWRITE}`;
 const MERGE_REASON = "tedy gate: merging or marking a PR ready belongs to the user. This prompt is the approval: allow it only if you want this exact PR merged or marked ready now.";
-const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `${escapeName(script)}["']?\\s+(?:${verbs.join("|")})`).join("|");
-const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\b|^(?=[\\s\\S]*--apply\\b)[\\s\\S]*?(?:${scriptVerbs(KIT_PUBLISH_APPLY_VERBS)})\\b|publish-batch\\.mjs["']?\\s[\\s\\S]*?--shows\\b`);
 export { CLAUDE_SETTINGS };
 const REWRITING_PUSH = /^(-f|--force|--force-with-lease(=.*)?|--force-if-includes|--mirror|--all|--prune|-d|--delete)$/;
 const BUNDLED_REWRITING_PUSH = /^-(?=[A-Za-z0-9]{2,}$)[^o]*[fd]/;
-const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
 const PUSH_KEY = /^(?:remote\..+\.(?:push|mirror|pushurl)|push\..+|remote\.pushdefault|branch\..+\.pushremote)$/i;
 const SAFE_CONFIG = /^(?:user|color|advice|gpg)\./i;
 const PUSH_OPTIONS = new Set(["-u", "--set-upstream", "-q", "--quiet", "-v", "--verbose", "--follow-tags", "--no-verify", "-n", "--dry-run", "--porcelain", "--progress"]);
@@ -101,16 +72,9 @@ const LITERAL_DIR = /^[\w./+@%=,:-]+$/;
 const GIT_ENV = /^GIT_[A-Za-z0-9_]*(?:=|$)/;
 const ENV_WORDS = new Set(["export", "declare", "typeset", "readonly", "local"]);
 const DASHED_GIT = /^git-(push|send-pack|subtree|config|remote)$/;
-const CONFIG_VALUE_OPTIONS = new Set(["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"]);
-const CONFIG_READ = /^(?:--get(?:-all|-regexp|-urlmatch)?|-l|--list)$/;
-const CONFIG_WRITE = /^(?:--add|--unset(?:-all)?|--replace-all)$/;
-const GITHUB_PATH = /(^|[\s'"`(=,/])\.github(?=[/'"`\s),]|$)/gi;
-const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(GITHUB_PATH, "$1"));
-const CONFIG_SUBCOMMANDS = new Set(["get", "set", "unset", "list", "edit", "rename-section", "remove-section"]);
 const REMOTE_MIRROR = /^--mi(?:r(?:r(?:or?)?)?)?(?:=|$)/;
 const REMOTE_PUSH_URL = /^--p(?:u(?:sh?)?)?$/;
 const SUBTREE_PREFIX = new Set(["--prefix", "-P"]);
-export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
 const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the user's permission rules never ask. Run the publish as a plain Bash command of its own, so the permission rule asks the user before it goes out.";
 const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
 const BATCH_SCRIPT = /publish-batch\.mjs/;
@@ -166,63 +130,7 @@ function classifyGitHubApi(args) {
   return effective === "GET" ? null : "github-write";
 }
 
-function commandWords(segment, keep) {
-  const { tokens, quoted } = strippedWords(segment, keep);
-  return { tokens: tokens.length && tokens[0].includes("/") ? [basename(tokens[0]), ...tokens.slice(1)] : tokens, quoted };
-}
-
-export const commandTokens = (segment, keep) => commandWords(segment, keep).tokens;
-
-export function strippedWords(segment, keep = new Set()) {
-  const quoted = [];
-  const all = tokenize(segment, quoted);
-  let at = 0;
-  for (;;) {
-    for (let skip = 1; skip; at += skip) {
-      while (at < all.length && (ENV_ASSIGNMENT.test(all[at]) || /^[({!]+$/.test(all[at]))) at += 1;
-      const before = all[at];
-      if (at < all.length) all[at] = all[at].replace(/^[({!]+/, "");
-      skip = redirectLength(all, at, before !== all[at], quoted);
-    }
-    const flags = keep.has(basename(all[at] ?? "")) ? undefined : WRAPPERS.get(basename(all[at] ?? ""));
-    if (!flags) break;
-    let positionals = WRAPPER_ARGUMENTS.get(basename(all[at])) ?? 0;
-    at += 1;
-    while (at < all.length) {
-      if (ENV_ASSIGNMENT.test(all[at])) at += 1;
-      else if (redirectLength(all, at, false, quoted)) at += redirectLength(all, at, false, quoted);
-      else if (all[at].startsWith("-")) at += flags.includes(all[at]) ? 2 : 1;
-      else if (positionals > 0) {
-        positionals -= 1;
-        at += 1;
-      } else break;
-    }
-  }
-  return { tokens: all.slice(at), quoted: quoted.slice(at) };
-}
-
 const strippedTokens = (segment, keep) => strippedWords(segment, keep).tokens;
-
-function gitOptions(args, cwd) {
-  let dir = cwd;
-  let configEnv = false;
-  const config = [];
-  const options = [];
-  let index = 0;
-  while (index < args.length && args[index].startsWith("-")) {
-    const option = args[index];
-    const separate = GIT_VALUE_OPTIONS.has(option);
-    const value = separate ? args[index + 1] : undefined;
-    const gitDir = option === "--git-dir" ? value : option.match(/^--git-dir=([\s\S]*)$/)?.[1];
-    if (option === "-C") dir = resolve(dir, value ?? ".");
-    if (gitDir !== undefined) dir = resolve(dir, gitDir);
-    if (option === "-c") config.push(value ?? "");
-    options.push({ option, value });
-    if (/^--config-env/.test(option)) configEnv = true;
-    index += separate ? 2 : 1;
-  }
-  return { dir, config, configEnv, options, index };
-}
 
 function globalOptionRisk(options) {
   for (const { option, value } of options) {
@@ -250,19 +158,6 @@ function configWrites(words) {
   return write || (!read && value !== undefined);
 }
 
-function configReads(words) {
-  const positionals = [];
-  let read = false;
-  for (let at = 0; at < words.length; at += 1) {
-    if (CONFIG_VALUE_OPTIONS.has(words[at])) at += 1;
-    else if (CONFIG_READ.test(words[at])) read = true;
-    else if (CONFIG_WRITE.test(words[at]) || /^(?:-e|--edit|--rename-section|--remove-section)$/.test(words[at])) return false;
-    else if (!words[at].startsWith("-")) positionals.push(words[at]);
-  }
-  if (CONFIG_SUBCOMMANDS.has(positionals[0])) return positionals[0] === "get" || positionals[0] === "list";
-  return read || positionals.length <= 1;
-}
-
 function remoteRedirects(words) {
   const action = words.find((word) => !word.startsWith("-"));
   if (["add", "set-url", "set-branches", "rename"].includes(action) && words.some((word) => REMOTE_MIRROR.test(word))) return true;
@@ -270,32 +165,6 @@ function remoteRedirects(words) {
 }
 
 const subtreePushArgs = (words) => words.filter((word, at) => !SUBTREE_PREFIX.has(word) && !SUBTREE_PREFIX.has(words[at - 1]) && !/^(?:--prefix=|-P.)/.test(word));
-
-export function unreadable(segment, piped = false) {
-  const tokens = strippedTokens(segment);
-  const [word = "", ...args] = tokens;
-  if (NOT_LITERAL.test(word) || EVAL_WORDS.has(word)) return true;
-  const program = basename(word);
-  if (/\$'[^']*\\/.test(segment)) return true;
-  const raw = tokenize(segment);
-  if (raw.some((token, index) => RUNNERS.has(basename(token)) && raw.slice(index + 1).some((arg) => /\s/.test(arg) && githubInCode(arg)))) return true;
-  const carries = (token) => token.split(/\s+/).some((part) => ["git", "gh"].includes(basename(part)) || SHELLS.has(basename(part)) || INTERPRETER.test(basename(part)));
-  if (LOCAL_RUNNERS.has(program) && (program !== "find" || args.some((arg) => FIND_EXEC.test(arg))) && args.some(carries)) return true;
-  if (raw.some((token, index) => basename(token) === "flock" && raw.slice(index + 1).some((arg) => arg === "-c" || /^--command(=|$)/.test(arg)))) return true;
-  if ((!word || /^\d*[<>]/.test(word)) && raw.some((token, index) => ["sudo", "doas"].includes(basename(token)) && raw.slice(index + 1).some((arg) => SUDO_SHELL.test(arg)))) return true;
-  if (SHELLS.has(program)) return args.some((arg) => /^-[a-zA-Z]*[cs]/.test(arg) || arg === "<<<" || arg === "<") || readsUnreadableCode(program, args, piped);
-  if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped)) return true;
-  const variable = INTERPRETER.test(program) ? variableScriptArguments(program, args) : null;
-  if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return true;
-  if (INTERPRETER.test(program)) return args.some((arg) => /^(-[a-zA-Z]*[ce][a-zA-Z]*|--eval|--print)$/.test(arg)) && githubInCode(segment);
-  if (program === "git") {
-    const { config, configEnv, index } = gitOptions(args, "/");
-    if (NOT_LITERAL.test(args[index] ?? "")) return true;
-    if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return true;
-    if (args[index] === "config" && args.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(args.slice(index + 1))) return true;
-  }
-  return false;
-}
 
 export function loadAskRules(path) {
   try {
@@ -508,8 +377,13 @@ export function pushRisk(args, dir, exempt = []) {
   if (unknown) return `\`${unknown}\` is not a push option the gate knows`;
   const variable = args.find((arg) => !arg.startsWith("-") && !LITERAL_PUSH_WORD.test(arg));
   if (variable) return `\`${variable}\` is not literal, so the gate cannot tell where this push goes`;
-  const exemptRoots = new Set(exempt.map((path) => resolve(path)));
-  const guarded = (target) => PROTECTED_BRANCHES.has(target) && !exemptRoots.has(tryGit(dir, ["rev-parse", "--show-toplevel"]));
+  const exemptRoots = new Set(exempt.map((path) => realDir(expandHome(path))));
+  const repoRoots = () => {
+    const top = tryGit(dir, ["rev-parse", "--show-toplevel"]);
+    const common = tryGit(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    return [top && realDir(top), common && realDir(resolve(common, ".."))].filter(Boolean);
+  };
+  const guarded = (target) => PROTECTED_BRANCHES.has(target) && !repoRoots().some((root) => exemptRoots.has(root));
   const refspecs = args.filter((arg) => !arg.startsWith("-")).slice(1);
   if (!refspecs.length) {
     const upstream = tryGit(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
@@ -544,6 +418,12 @@ function editsOnlyBody(tokens) {
   let body = false;
   for (let index = 0; index < flags.length; index += 1) {
     if (!flags[index].startsWith("-")) continue;
+    const repo = flags[index].match(/^(--repo|-R)(?:=(.*))?$/);
+    if (repo) {
+      const value = repo[2] ?? flags[(index += 1)];
+      if (!value) return false;
+      continue;
+    }
     const flag = bodyFlag(flags[index]);
     if (!flag) return false;
     body = true;
@@ -720,7 +600,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (recipe && !appRunFor(action.dir, appRuns)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and this branch has no app-run record on a commit under HEAD. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
       continue;
     }
-    if (action.kind === "github-write" && action.pr && action.verbs.length === 1 && action.verbs[0] === "edit") {
+    if (action.kind === "github-write" && action.pr && action.verbs.includes("edit")) {
       const tokens = tokenize(segment);
       if (tokens.some((token) => BODY_FLAG.test(token))) {
         const refusal = workPackageCheck(tokens, action.dir, "body edit");

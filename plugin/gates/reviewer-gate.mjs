@@ -2,13 +2,13 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
+import { expandHome, scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
 const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "style", "props", "diff", "versions"], "review-calibration.mjs": ["match", "stale"] };
 const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed"]);
-const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree"]);
+const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree", "check-ignore"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };
 const FIND_WRITES = new Set(["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls"]);
 const SED_RANGE = /^(\d+|\$)(,(\d+|\$))?p$/;
@@ -61,11 +61,24 @@ export function gitVerdict(segment, args) {
   return { decision: "allow" };
 }
 
+function withoutGhRepo(args) {
+  const kept = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "-R" || args[index] === "--repo") {
+      if (!args[index + 1]) return null;
+      index += 1;
+    } else if (!/^(-R.+|--repo=.+)$/.test(args[index])) kept.push(args[index]);
+  }
+  return kept;
+}
+
 export function ghVerdict(segment, args) {
-  const [group, action, ...rest] = args;
+  const cleaned = withoutGhRepo(args);
+  if (!cleaned) return refuse(segment, "gh -R/--repo takes a repository");
+  const [group, action, ...rest] = cleaned;
   if (group === "api") {
     const all = [action, ...rest];
-    if (all.includes("graphql")) return refuse(segment, "gh api graphql can mutate");
+    if (all.some((arg) => /^\/?graphql\/?$/i.test(arg ?? ""))) return refuse(segment, "gh api graphql can mutate");
     for (let index = 0; index < all.length; index += 1) {
       const arg = all[index] ?? "";
       const method = arg === "-X" || arg === "--method" ? all[index + 1] : arg.match(/^(?:-X|--method=)(.+)$/)?.[1];
@@ -93,7 +106,8 @@ function segmentVerdict(segment, cwd) {
   if (problem) return refuse(segment, problem);
   const [word, ...args] = words;
   if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) return refuse(segment, "an environment assignment can change what a program runs");
-  if (["cd", "pushd", "popd"].includes(word)) return { decision: "allow" };
+  if (word === "cd") return { decision: "allow", nextDir: resolve(cwd, expandHome(args.filter((arg) => arg !== "--").find((arg) => !/^-[LPe@]+$/.test(arg)) ?? "~")) };
+  if (["pushd", "popd"].includes(word)) return { decision: "allow" };
   if (word === "git") return gitVerdict(segment, args);
   if (word === "gh") return ghVerdict(segment, args);
   if (word === "node") return nodeVerdict(segment, args, cwd);
@@ -108,11 +122,13 @@ export function reviewerVerdict(command, cwd) {
   if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes, or the shell's reading is unclear: a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, or a backtick inside a backtick pair");
   if ([command, ...parts.map((part) => part.text)].some((text) => substitutions(text)?.length !== 0)) return refuse(command, "a command substitution hides what runs");
   let asked = null;
-  for (const { text, comment } of parts) {
+  let dir = cwd;
+  for (const { text, comment, piped } of parts) {
     if (comment) continue;
-    const verdict = segmentVerdict(text.trim(), cwd);
+    const verdict = segmentVerdict(text.trim(), dir);
     if (verdict.decision === "deny") return verdict;
     if (verdict.decision === "ask") asked ??= verdict;
+    if (verdict.nextDir && !piped) dir = verdict.nextDir;
   }
   return asked ?? { decision: "allow" };
 }

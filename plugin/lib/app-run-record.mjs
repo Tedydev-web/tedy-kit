@@ -39,8 +39,9 @@ export function recordAppRun(dir, fields, { runs = appRunsDir(), now = Date.now(
   if (!key) return null;
   mkdirSync(runs, { recursive: true, mode: 0o700 });
   const file = join(runs, key.file);
-  writeFileSync(`${file}.tmp`, `${JSON.stringify({ created: now, branch: key.branch, sha: key.sha, ...fields })}\n`, { mode: 0o600 });
-  renameSync(`${file}.tmp`, file);
+  const tmp = `${file}.tmp-${process.pid}`;
+  writeFileSync(tmp, `${JSON.stringify({ created: now, branch: key.branch, sha: key.sha, ...fields })}\n`, { mode: 0o600 });
+  renameSync(tmp, file);
   return key;
 }
 

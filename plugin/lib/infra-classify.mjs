@@ -1,12 +1,12 @@
 import { basename, join } from "node:path";
-import { MAX_COMMAND, strippedWords, unreadable } from "../gates/git-gate.mjs";
+import { MAX_COMMAND, strippedWords, unreadable } from "./shell-unreadable.mjs";
 import { readInfra } from "./deploy-inventory.mjs";
 import { tierOf } from "./deploy-tiers.mjs";
 import { classifyAws } from "./infra-classify-aws.mjs";
 import { classifyCompose, classifyDocker, classifyKubectl } from "./infra-classify-containers.mjs";
 import { classifyAnsible, classifyCopy, classifyGpg, classifyHttp, classifyPass, classifyRemote, classifyTerraform, writeRedirect } from "./infra-classify-tools.mjs";
 import { packAwsOperations, packClassifiers, packPrograms } from "./deployers.mjs";
-import { profileDir } from "./profile.mjs";
+import { profileDir } from "./profile-config.mjs";
 import { loadMaps, sharedNames } from "./project-map-files.mjs";
 import { tokenize, walkCommands } from "./shell-segments.mjs";
 
@@ -126,7 +126,7 @@ function classifyWords(program, args, context, env) {
   const gpg = context.lookup ? null : gpgRuns(program, args).map(classifyGpg).find(Boolean);
   if (gpg) return hostTarget ? { ...gpg, target: hostTarget } : gpg;
   if (program === "aws") {
-    const found = classifyAws(args, packAwsOperations());
+    const found = classifyAws(args, packAwsOperations(), context.state);
     if (Object.keys(env).some((name) => /^AWS_(?:ENDPOINT_URL|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)/.test(name))) return { ...found, cls: "P", why: "aws with an endpoint or credentials set in the command line", refused: true };
     return found.target || !env.AWS_PROFILE ? found : { ...found, target: { kind: "profile", name: env.AWS_PROFILE } };
   }
@@ -189,8 +189,8 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
   return { worst: findings.reduce(worse, null), findings };
 }
 
-export function classifyArgv(argv, inventory, { host = null, env = {}, contextTier = null } = {}) {
+export function classifyArgv(argv, inventory, { host = null, env = {}, contextTier = null, state } = {}) {
   const [program = "", ...args] = argv;
-  const found = classifyWords(basename(program), args, { inventory, host, depth: 0, word: program }, env);
+  const found = classifyWords(basename(program), args, { inventory, host, depth: 0, word: program, state }, env);
   return found ? settle({ ...found, segment: argv.join(" "), argv }, inventory, contextTier) : null;
 }

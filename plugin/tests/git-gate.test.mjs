@@ -715,3 +715,18 @@ test("heredoc data written to a file or fed to a script keeps its current behavi
     assert.equal(evaluate(command, "/w").allow, true, JSON.stringify(command));
   }
 });
+
+test("pushExempt matches symlinked paths and linked worktrees of an exempt repository", () => {
+  const base = tempDir("tedy-gate-exempt-");
+  const repo = join(base, "real-repo");
+  const link = join(base, "link-repo");
+  const wt = join(base, "wt-repo");
+  execFileSync("git", ["init", "-b", "main", repo], { stdio: "ignore" });
+  execFileSync("git", ["-C", repo, "config", "user.email", "t@example.com"], { stdio: "ignore" });
+  execFileSync("git", ["-C", repo, "config", "user.name", "t"], { stdio: "ignore" });
+  execFileSync("git", ["-C", repo, "commit", "--allow-empty", "-m", "init"], { stdio: "ignore" });
+  execFileSync("ln", ["-s", repo, link], { stdio: "ignore" });
+  execFileSync("git", ["-C", repo, "worktree", "add", "-b", "wt-branch", wt], { stdio: "ignore" });
+  assert.equal(evaluate("git push origin HEAD:main", repo, { gates: { ...ALL_GATES_ON, pushExempt: [link] } }).allow, true);
+  assert.equal(evaluate("git push origin HEAD:main", wt, { gates: { ...ALL_GATES_ON, pushExempt: [link] } }).allow, true);
+});

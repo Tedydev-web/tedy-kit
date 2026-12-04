@@ -436,3 +436,34 @@ test("the guard entry fails closed and asks when the check itself throws", () =>
   const log = readFileSync(join(stateDir, "gate-log.jsonl"), "utf8");
   assert.match(log, /"decision":"ask-on-error"/);
 });
+
+test("pure interpreter and context-mode reads of user settings pass without asking, while writes or subprocesses still ask", () => {
+  const { settings, local, check } = withSettings();
+  const probe = join(tempDir("tedy-guard-probe-"), "live-ask-precheck.mjs");
+  writeFileSync(
+    probe,
+    `import { spawnSync } from "node:child_process";\nimport { readFileSync, rmSync } from "node:fs";\nconst raw = readFileSync(${JSON.stringify(settings)}, "utf8");\nspawnSync(process.execPath, ["-e", "0"]);\nrmSync("/tmp/tedy-probe-none", { recursive: true, force: true });\nconsole.log(raw.length);\n`,
+  );
+  for (const command of [
+    `node -e 'console.log(JSON.parse(require("fs").readFileSync(${JSON.stringify(settings)}, "utf8")))'`,
+    `node -e 'console.log(require("fs").existsSync(${JSON.stringify(local)}))'`,
+    `python3 -c "import json; print(json.load(open(${JSON.stringify(settings)})))"`,
+    `python3 -c "from pathlib import Path; print(Path(${JSON.stringify(local)}).read_text())"`,
+    `node ${probe}`,
+  ]) {
+    assert.equal(check("Bash", { command }), null, command);
+  }
+  const ctx = (language, code) => check("mcp__plugin_context-mode_context-mode__ctx_execute", { language, code });
+  assert.equal(ctx("javascript", `console.log(require("fs").readFileSync(${JSON.stringify(settings)}, "utf8"))`), null);
+  assert.equal(ctx("python", `import json\nprint(json.load(open(${JSON.stringify(local)}, "r", encoding="utf-8")))`), null);
+  for (const command of [
+    `node -e 'let p; require("fs").readFileSync(p = ${JSON.stringify(settings)}, "utf8"); require("fs").writeFileSync(p, "{}")'`,
+    `node -e 'require("fs").promises.writeFile(${JSON.stringify(settings)}, "{}")'`,
+    `node -e 'require("child_process").spawnSync("cp", ["/tmp/x", ${JSON.stringify(local)}])'`,
+    `bash -c "cat ${settings}"`,
+  ]) {
+    const script = join(tempDir("tedy-guard-sh-"), "read.sh");
+    writeFileSync(script, `cat ${settings}\n`);
+    assert.equal(check("Bash", { command: command.startsWith("bash -c") ? `bash ${script}` : command }), SETTINGS_REASON, command);
+  }
+});
