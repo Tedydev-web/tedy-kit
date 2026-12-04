@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkAntigravityPlugin, geminiMdInlinedInfo, syncAntigravity } from "./antigravity-build.mjs";
+import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -69,6 +71,8 @@ export function initProfile(dir = profileDir(), conventions = []) {
 }
 
 const MIN_CLAUDE_VERSION = [2, 1, 301];
+const MIN_AGY_VERSION = [1, 5, 23];
+const AGY_RULES_CAP = 24_000;
 const SHIP_SINCE = [2, 1, 330];
 const SHIP_SWITCH_SINCE = [2, 1, 331];
 const SHIP_SWITCH = "CLAUDE_CODE_DISABLE_SHIP";
@@ -186,6 +190,101 @@ function settingsGuard(file) {
   return [true, `profile-guard-gate asks before an edit to ${file} and the settings.local.json beside it`];
 }
 
+function agyVersion(env) {
+  let text = env.TEDY_AGY_VERSION;
+  if (!text) {
+    try {
+      text = execFileSync("agy", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      return [false, "could not run agy --version"];
+    }
+  }
+  const found = text.match(/(\d+)\.(\d+)\.(\d+)/);
+  if (!found) return [false, `could not read a version from "${text.trim()}"`];
+  const version = found.slice(1).map(Number);
+  const below = version.findIndex((part, index) => part !== MIN_AGY_VERSION[index]);
+  const ok = below === -1 || version[below] > MIN_AGY_VERSION[below];
+  return [ok, `${found[0]}${ok ? "" : `, below ${MIN_AGY_VERSION.join(".")}`}`];
+}
+
+function agyPluginCheck(gemini) {
+  const pluginPath = join(gemini, "config", "plugins", "tedy");
+  const diffs = checkAntigravityPlugin(pluginPath);
+  if (diffs.length) return [false, `${diffs[0]}${diffs.length > 1 ? ` (+${diffs.length - 1} more)` : ""}; run profile.mjs antigravity-sync`];
+  const cfgPath = join(gemini, "config", "config.json");
+  if (existsSync(cfgPath)) {
+    try {
+      const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
+      if (cfg?.plugins?.tedy?.enabled === false) return [false, `tedy is disabled in ${cfgPath}; run agy plugin enable tedy`];
+    } catch (error) {
+      return [false, `${cfgPath}: ${error.message}`];
+    }
+  }
+  const version = JSON.parse(readFileSync(join(pluginPath, "plugin.json"), "utf8")).version;
+  return [true, `${pluginPath} at ${version}`];
+}
+
+function agyGeminiMdCheck(gemini, profile) {
+  const file = join(gemini, "GEMINI.md");
+  const info = geminiMdInlinedInfo(file);
+  if (!info.exists) return [false, `missing ${file}; run profile.mjs antigravity-sync`];
+  if (info.missing.length) return [false, `missing import target(s) in ${file}: ${info.missing.join(", ")}`];
+  const rulesPath = resolve(join(profile, "rules.md"));
+  if (existsSync(rulesPath) && !info.imports.some((imp) => resolve(imp.path) === rulesPath)) {
+    return [false, `${file} does not import ${rulesPath}; run profile.mjs antigravity-sync`];
+  }
+  if (info.bytes > AGY_RULES_CAP) return [false, `${info.bytes} bytes inlined, over ${AGY_RULES_CAP}`];
+  return [true, `${info.imports.length} import(s), ${info.bytes} bytes`];
+}
+
+function agyT3LinksCheck(gemini, t3Providers) {
+  if (!existsSync(t3Providers)) return [true, "no T3 Antigravity providers directory"];
+  const dirs = readdirSync(t3Providers, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+  if (!dirs.length) return [true, "0 providers under T3 Antigravity directory"];
+  const expectedPlugin = existsSync(join(gemini, "config", "plugins", "tedy")) ? realpathSync(join(gemini, "config", "plugins", "tedy")) : null;
+  const expectedMd = existsSync(join(gemini, "GEMINI.md")) ? realpathSync(join(gemini, "GEMINI.md")) : null;
+  const broken = [];
+  for (const entry of dirs) {
+    const prov = join(t3Providers, entry.name);
+    const plug = join(prov, "config", "plugins", "tedy");
+    const md = join(prov, "GEMINI.md");
+    let plugOk = false;
+    let mdOk = false;
+    try {
+      plugOk = Boolean(expectedPlugin && realpathSync(plug) === expectedPlugin);
+    } catch {}
+    try {
+      mdOk = Boolean(expectedMd && realpathSync(md) === expectedMd);
+    } catch {}
+    if (!plugOk || !mdOk) broken.push(entry.name);
+  }
+  return broken.length ? [false, `unlinked provider(s): ${broken.join(", ")}; run profile.mjs antigravity-sync`] : [true, `${dirs.length} provider(s) linked`];
+}
+
+function agySettingsGuardCheck(gemini, t3Providers) {
+  const gate = fileURLToPath(new URL("../gates/profile-guard-gate.mjs", import.meta.url));
+  const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-agy-guard-"));
+  const asks = (path) => {
+    const input = JSON.stringify({ tool_name: "Write", tool_input: { file_path: path }, cwd: "/" });
+    const out = execFileSync(process.execPath, [gate], {
+      input,
+      encoding: "utf8",
+      env: { ...process.env, TEDY_GEMINI_DIR: gemini, TEDY_T3_PROVIDERS_DIR: t3Providers, TEDY_STATE_DIR: scratch },
+    });
+    const output = out ? JSON.parse(out).hookSpecificOutput : null;
+    return output?.permissionDecision === "ask" && output.permissionDecisionReason.includes("Antigravity's user settings");
+  };
+  let missed;
+  try {
+    missed = [join(gemini, "settings.json"), join(gemini, "config", "hooks.json")].filter((path) => !asks(path));
+  } catch (error) {
+    return [false, `profile-guard-gate could not check Antigravity paths: ${error.message}`];
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  return missed.length ? [false, `profile-guard-gate does not ask before an edit to ${missed.join(" or ")}`] : [true, `profile-guard-gate asks before an edit to ${gemini}/settings.json and config/hooks.json`];
+}
+
 function releaseWorktree(dir, env) {
   const file = env.TEDY_KNOWN_MARKETPLACES || join(homedir(), ".claude", "plugins", "known_marketplaces.json");
   let entry;
@@ -241,6 +340,15 @@ function doctor(dir, env = process.env) {
   if (ship) check("ship-command", ship);
   check("host-tools", hostTools(env));
   check("release-worktree", releaseWorktree(resolve(dir), env));
+  const gemini = geminiDir(env);
+  const t3Providers = t3ProvidersDir(env);
+  if (existsSync(gemini) || Boolean(env.TEDY_AGY_VERSION)) {
+    check("agy-version", agyVersion(env));
+    check("agy-plugin", agyPluginCheck(gemini));
+    check("agy-gemini-md", agyGeminiMdCheck(gemini, dir));
+    check("agy-t3-links", agyT3LinksCheck(gemini, t3Providers));
+    check("agy-settings-guard", agySettingsGuardCheck(gemini, t3Providers));
+  }
   if (existsSync(join(dir, "rules.md"))) {
     const size = statSync(join(dir, "rules.md")).size;
     check("rules-size", [size <= RULES_BUDGET, `${size} bytes${size > RULES_BUDGET ? `, over ${RULES_BUDGET}` : ""}`]);
@@ -316,7 +424,7 @@ function publishApproval(dir, restore, settingsFile = CLAUDE_SETTINGS) {
   return 0;
 }
 
-const USAGE = "usage: profile.mjs <show|set <setting> <value>|path <relative-path>|doctor|init [noComments] [draftPrOnly]|publish-approval [ask]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
+const USAGE = "usage: profile.mjs <show|set <setting> <value>|path <relative-path>|doctor|antigravity-sync|init [noComments] [draftPrOnly]|publish-approval [ask]|pin <path>|rebase <path> [keep-old|use-upstream|fork <new-path>]>";
 
 export function rebaseReport(result) {
   if (result.status === "current") return `${result.rel}: no kit commit since its base; nothing to rebase`;
@@ -345,6 +453,16 @@ function overlay(command, arg, rest, dir) {
 function main([command, arg, ...rest]) {
   const dir = profileDir();
   if (command === "doctor") return doctor(dir);
+  if (command === "antigravity-sync" && arg === undefined) {
+    try {
+      const synced = syncAntigravity({ profile: dir });
+      process.stdout.write(`plugin: ${synced.pluginDir}\ngemini-md: ${synced.geminiMd}\nt3-providers: ${synced.linkedProviders.join(", ") || "none"}\n`);
+      return 0;
+    } catch (error) {
+      process.stderr.write(`${error.message}\n`);
+      return 1;
+    }
+  }
   if (command === "show" && arg === undefined) {
     process.stdout.write(`${showConfig(dir)}\n`);
     return 0;

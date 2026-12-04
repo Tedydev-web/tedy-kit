@@ -184,3 +184,39 @@ test("run reads the agenda beside compat.md into the stub", async () => {
   assert.equal(fresh.length, 1);
   assert.match(readFileSync(join(repo, "plans/drafts", fresh[0]), "utf8"), /Agenda rows due on a Claude Code release: Q03, Q07\n$/);
 });
+
+test("--agy parses Antigravity CLI changelog blocks, writes an Antigravity compat stub, and --handled --agy bumps agy-compat.md", async () => {
+  const agyChangelog = [
+    "1.5.24:",
+    "· Added the `/theme` slash command.",
+    "· Fixed non-strict CLI modes (`default`, `accept-edits`, and `auto`) bypassing `force_ask` hooks during file reads and writes.",
+    "",
+    "1.5.23:",
+    "· Added adaptive color scheme.",
+    "",
+  ].join("\n");
+  assert.deepEqual(changelogEntries(agyChangelog).map((entry) => [entry.version, entry.lines.length]), [["1.5.24", 2], ["1.5.23", 1]]);
+
+  const repo = tempDir("tedy-compat-agy-repo-");
+  mkdirSync(join(repo, "docs/prior-art/private"), { recursive: true });
+  writeFileSync(
+    join(repo, "docs/prior-art/private/agy-compat.md"),
+    ["# Antigravity compatibility rows", "", "version: 1.5.23", "", "| id | assumption | proof | runs | terms |", "|---|---|---|---|---|", "| A1 | PreToolUse force_ask prompts | antigravity-hook.test.mjs | 8 | force_ask, PreToolUse, hooks.json |", ""].join("\n"),
+  );
+  const projects = join(process.env.TEDY_PROFILE_DIR, "projects");
+  mkdirSync(projects, { recursive: true });
+  writeFileSync(join(projects, "compat-agy.json"), JSON.stringify({ name: "compat-agy", paths: [repo], repos: [{ path: ".", role: "plugin" }], language: { pr_review: "en" }, tracker: false }));
+
+  const stateFile = join(tempDir("tedy-compat-agy-state-"), "agy-last.json");
+  const deps = { installed: () => "1.5.24", fetchChangelog: async () => agyChangelog, stateFile, today: () => "2026-12-04" };
+  assert.equal(await check(["--repo", repo, "--agy"], deps), 0);
+
+  const drafts = readdirSync(join(repo, "plans/drafts"));
+  assert.equal(drafts.length, 1);
+  assert.match(readFileSync(join(repo, "plans/drafts", drafts[0]), "utf8"), /^compat: Antigravity 1\.5\.23→1\.5\.24, re-check rows: A1\n\nA1 PreToolUse force_ask prompts:\n- 1\.5\.24: Fixed non-strict CLI modes/);
+
+  assert.equal(await check(["--repo", repo, "--agy", "--handled", "1.5.24"], deps), 0);
+  assert.match(readFileSync(join(repo, "docs/prior-art/private/agy-compat.md"), "utf8"), /^version: 1\.5\.24$/m);
+  assert.deepEqual(readdirSync(join(repo, "plans/drafts")), []);
+  assert.equal(readdirSync(join(repo, "plans/archive/drafts")).length, 1);
+});

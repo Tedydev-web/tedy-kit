@@ -128,3 +128,31 @@ test("the release check refuses a live root with local changes and a main that d
   execFileSync("git", ["-C", other, "push", "-q", "origin", "main"]);
   assert.match(releaseProblems(repo, "v1.3.0", live, scan).join("\n"), /main does not fast-forward origin\/main; pull or rebase first/);
 });
+
+test("release syncs the Antigravity bundle, GEMINI.md and T3 provider links when geminiDir exists", () => {
+  const { repo, live, state } = published();
+  const realPlugin = new URL("../", import.meta.url).pathname;
+  const root = tempDir("tedy-release-agy-");
+  const gemini = join(root, ".gemini");
+  const t3 = join(root, "providers");
+  const profile = join(root, "profile");
+  mkdirSync(gemini, { recursive: true });
+  mkdirSync(join(t3, "p1", "config"), { recursive: true });
+  mkdirSync(profile, { recursive: true });
+  writeFileSync(join(profile, "rules.md"), "# rules\n");
+
+  const code = release("v1.3.0", {
+    repo,
+    live,
+    state,
+    gemini,
+    t3Providers: t3,
+    profile,
+    agySourceDir: realPlugin,
+    smoke: () => {},
+  });
+  assert.equal(code, 0);
+  assert.equal(existsSync(join(gemini, "config", "plugins", "tedy", "plugin.json")), true);
+  assert.equal(existsSync(join(t3, "p1", "config", "plugins", "tedy", "hooks.json")), true);
+  assert.match(readFileSync(join(t3, "p1", "GEMINI.md"), "utf8"), /@\[tedy-rules\]\(/);
+});
