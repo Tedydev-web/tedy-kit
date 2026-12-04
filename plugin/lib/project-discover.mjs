@@ -19,7 +19,7 @@ const STACK_MARKERS = [
   ["pubspec.yaml", "flutter"],
 ];
 const INTEGRATION_CANDIDATES = ["dev", "develop", "staging"];
-const SKIP_DIRS = new Set(["node_modules", "worktrees", ".worktrees", ".git", "dist", "build", ".claude", ".gemini", ".agents"]);
+const SKIP_DIRS = new Set(["node_modules", "worktrees", ".worktrees", ".git", "dist", "build", ".claude", ".gemini", ".agents", ".agent", "_agents", "_agent", ".antigravity-plugin"]);
 const MAX_SCANNED_FILES = 300;
 const MAX_FILE_BYTES = 512 * 1024;
 

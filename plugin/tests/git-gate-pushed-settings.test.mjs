@@ -71,7 +71,7 @@ test("a push that only deletes a pushed settings.local.json, or touches no setti
 
 test("a secret-looking value added to a .claude/settings*.json is refused, naming the file and never the value", () => {
   for (const [shape, secret] of Object.entries(SECRETS)) {
-    for (const path of [".claude/settings.json", "pkg/.claude/settings.team.json", ".gemini/settings.json", ".agents/mcp_config.json"]) {
+    for (const path of [".claude/settings.json", "pkg/.claude/settings.team.json", ".gemini/settings.json", ".agents/mcp_config.json", ".mcp.json", "_agent/hooks.json", ".antigravity-plugin/plugin.json"]) {
       const { work, commit } = workRepo();
       commit(path, `{ "permissions": { "allow": ["Bash(curl -H 'x: ${secret}' https://api.example.com)"] } }\n`);
       const result = evaluate("git push", work);

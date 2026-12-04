@@ -3,8 +3,23 @@ import { existsSync, lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const SPARSE_PATTERNS = ["/*", "!CLAUDE.md", "!CLAUDE.local.md", "!AGENTS.md", "!GEMINI.md", "!.claude/", "!.gemini/", "!.agents/"];
-const LEFT_OUT = /(?:^|\/)(?:CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|GEMINI\.md)$|(?:^|\/)\.(?:claude|gemini|agents)\//;
+export const SPARSE_PATTERNS = [
+  "/*",
+  "!CLAUDE.md",
+  "!CLAUDE.local.md",
+  "!AGENTS.md",
+  "!GEMINI.md",
+  "!.mcp.json",
+  "!mcp_config.json",
+  "!.claude/",
+  "!.gemini/",
+  "!.agents/",
+  "!.agent/",
+  "!_agents/",
+  "!_agent/",
+  "!.antigravity-plugin/",
+];
+const LEFT_OUT = /(?:^|\/)(?:CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|GEMINI\.md|\.mcp\.json|mcp_config\.json)$|(?:^|\/)(?:\.(?:claude|gemini|agents?|antigravity-plugin)|_agents?)\//;
 const MIN_GIT = [2, 35];
 
 const reasonOf = (error) => error.stderr?.toString().trim() || error.message;

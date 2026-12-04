@@ -10,7 +10,8 @@ import { trackerWriters } from "./tracker.mjs";
 
 export const PROSE_QUESTION = /(\?\s*$)|(anh (muốn|chọn|có muốn|thấy sao|quyết)|em (làm|tiếp tục|tiến hành)[^.]{0,40}(không|ko)\b|được không|nhé\?)/i;
 
-const HOOKS_FILE = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
+const CLAUDE_HOOKS_FILE = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
+const HOOKS_FILE = existsSync(CLAUDE_HOOKS_FILE) ? CLAUDE_HOOKS_FILE : fileURLToPath(new URL("../hooks.json", import.meta.url));
 
 const NUDGE = "The last reply ended with a prose question. If it asks the user for a decision, call AskUserQuestion now with options drawn from what you found, the recommended option first. If it was not a decision, end the turn as it is.";
 const PUBLISH_NUDGE = "This turn previewed a kit write and is ending without running it. The user approves a publish at the command's permission prompt, never by typing a word in chat. If a decision is still open, such as a new story's start date or a source mismatch, ask it now with AskUserQuestion, the recommended option first. Then show each item's full text (through send_to_user in T3 Code), run publish-batch.mjs <batch.json> --summary, and in a later message run the --shows command it printed. End the turn as it is only if the user asked for a draft only or to hold the publish, or a question this turn went unanswered.";

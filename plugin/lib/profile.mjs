@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { checkAntigravityPlugin, geminiMdInlinedInfo, syncAntigravity } from "./antigravity-build.mjs";
+import { checkAntigravityPlugin, geminiMdInlinedInfo, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, KIT_INFRA_ASK_RULES, KIT_PUBLISH_ASK_RULES, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
@@ -159,17 +159,30 @@ function infraAskRules(file) {
   return missing.length ? [false, `${count}, missing ${missing.join(", ")}, so an infra-run.mjs run or read may not prompt (the infra gate still asks); run profile.mjs publish-approval ask`] : [true, count];
 }
 
-function settingsGuard(file) {
-  const hooksFile = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
-  let entry;
-  try {
-    entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("profile-guard-gate.mjs")));
-  } catch (error) {
-    return [false, `${hooksFile}: ${error.message}`];
+function settingsGuard(file, env = process.env) {
+  const localHooks = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
+  const claudeSrc = existsSync(localHooks) ? null : resolveClaudeSource(undefined, env);
+  const hooksFile = existsSync(localHooks) ? localHooks : claudeSrc && existsSync(join(claudeSrc, "hooks", "hooks.json")) ? join(claudeSrc, "hooks", "hooks.json") : null;
+  if (hooksFile) {
+    let entry;
+    try {
+      entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("profile-guard-gate.mjs")));
+    } catch (error) {
+      return [false, `${hooksFile}: ${error.message}`];
+    }
+    const matcher = entry ? new RegExp(entry.matcher) : null;
+    const unmatched = ["Edit", "Write", "Bash"].filter((tool) => !matcher?.test(tool));
+    if (unmatched.length) return [false, `profile-guard-gate is not registered for ${unmatched.join(", ")} in ${hooksFile}`];
+  } else {
+    const agyHooks = fileURLToPath(new URL("../hooks.json", import.meta.url));
+    try {
+      const pre = JSON.parse(readFileSync(agyHooks, "utf8"))?.["tedy-gates"]?.PreToolUse ?? [];
+      const ok = pre.some((group) => group.matcher === "" && group.hooks?.some((hook) => hook.command?.includes("antigravity-hook.mjs")));
+      if (!ok) return [false, `antigravity-hook.mjs is not registered on PreToolUse in ${agyHooks}`];
+    } catch (error) {
+      return [false, `${agyHooks}: ${error.message}`];
+    }
   }
-  const matcher = entry ? new RegExp(entry.matcher) : null;
-  const unmatched = ["Edit", "Write", "Bash"].filter((tool) => !matcher?.test(tool));
-  if (unmatched.length) return [false, `profile-guard-gate is not registered for ${unmatched.join(", ")} in ${hooksFile}`];
   const gate = fileURLToPath(new URL("../gates/profile-guard-gate.mjs", import.meta.url));
   const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-guard-"));
   const asks = (path) => {
@@ -207,9 +220,9 @@ function agyVersion(env) {
   return [ok, `${found[0]}${ok ? "" : `, below ${MIN_AGY_VERSION.join(".")}`}`];
 }
 
-function agyPluginCheck(gemini) {
+function agyPluginCheck(gemini, env = process.env) {
   const pluginPath = join(gemini, "config", "plugins", "tedy");
-  const diffs = checkAntigravityPlugin(pluginPath);
+  const diffs = checkAntigravityPlugin(pluginPath, { env });
   if (diffs.length) return [false, `${diffs[0]}${diffs.length > 1 ? ` (+${diffs.length - 1} more)` : ""}; run profile.mjs antigravity-sync`];
   const cfgPath = join(gemini, "config", "config.json");
   if (existsSync(cfgPath)) {
@@ -276,13 +289,13 @@ function agySettingsGuardCheck(gemini, t3Providers) {
   };
   let missed;
   try {
-    missed = [join(gemini, "settings.json"), join(gemini, "config", "hooks.json")].filter((path) => !asks(path));
+    missed = [join(gemini, "settings.json"), join(gemini, "antigravity-cli", "settings.json"), join(gemini, "config", "hooks.json")].filter((path) => !asks(path));
   } catch (error) {
     return [false, `profile-guard-gate could not check Antigravity paths: ${error.message}`];
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  return missed.length ? [false, `profile-guard-gate does not ask before an edit to ${missed.join(" or ")}`] : [true, `profile-guard-gate asks before an edit to ${gemini}/settings.json and config/hooks.json`];
+  return missed.length ? [false, `profile-guard-gate does not ask before an edit to ${missed.join(" or ")}`] : [true, `profile-guard-gate asks before an edit to ${gemini}/settings.json, antigravity-cli/settings.json and config/hooks.json`];
 }
 
 function releaseWorktree(dir, env) {
@@ -335,7 +348,7 @@ function doctor(dir, env = process.env) {
   check("claude-version", version);
   check("publish-ask-rules", publishAskRules(CLAUDE_SETTINGS));
   check("runner-ask-rules", infraAskRules(CLAUDE_SETTINGS));
-  check("settings-guard", settingsGuard(CLAUDE_SETTINGS));
+  check("settings-guard", settingsGuard(CLAUDE_SETTINGS, env));
   const ship = shipCommand(version[1], CLAUDE_SETTINGS, env);
   if (ship) check("ship-command", ship);
   check("host-tools", hostTools(env));
@@ -344,7 +357,7 @@ function doctor(dir, env = process.env) {
   const t3Providers = t3ProvidersDir(env);
   if (existsSync(gemini) || Boolean(env.TEDY_AGY_VERSION)) {
     check("agy-version", agyVersion(env));
-    check("agy-plugin", agyPluginCheck(gemini));
+    check("agy-plugin", agyPluginCheck(gemini, env));
     check("agy-gemini-md", agyGeminiMdCheck(gemini, dir));
     check("agy-t3-links", agyT3LinksCheck(gemini, t3Providers));
     check("agy-settings-guard", agySettingsGuardCheck(gemini, t3Providers));

@@ -136,7 +136,7 @@ test("review asks before any script runs PR code, names the execution surface, a
 
 test("the review worktree leaves the PR head's agent instructions off disk and says how to read them and what it leaves in the repo config", () => {
   const checkout = read("skills/review-pr/references/checkout.md");
-  for (const phrase of ["review-worktree.mjs <folder>/pr-<n> refs/pr/<n>", "`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md` and every `.claude/`, `.gemini/` and `.agents/` folder, at any depth", "git show refs/pr/<n>:<path>", "extensions.worktreeConfig=true", "git 2.35"]) assert.ok(checkout.includes(phrase), phrase);
+  for (const phrase of ["review-worktree.mjs <folder>/pr-<n> refs/pr/<n>", "`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json`, `mcp_config.json` and every `.claude/`, `.gemini/`, `.agents/`, `.agent/`, `_agents/`, `_agent/` and `.antigravity-plugin/` folder, at any depth", "git show refs/pr/<n>:<path>", "extensions.worktreeConfig=true", "git 2.35"]) assert.ok(checkout.includes(phrase), phrase);
   assert.ok(checkout.includes(`sparse-checkout set --no-cone ${SPARSE_PATTERNS.map((pattern) => `'${pattern}'`).join(" ")}`));
   assert.doesNotMatch(checkout, /git worktree add --detach/);
   const review = read("skills/review-pr/SKILL.md");

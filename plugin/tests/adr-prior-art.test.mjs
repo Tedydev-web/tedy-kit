@@ -133,3 +133,31 @@ test("an empty ADR folder fails", () => {
 test("the kit's own ADRs pass", () => {
   assert.deepEqual(checkAdrFolder(join(REPO, "docs", "adr"), join(REPO, "docs", "prior-art")), []);
 });
+
+test("from ADR 0066 on, unbacked no-social lines, single-channel sections and missing Decision plugin paths fail mechanically", async () => {
+  const { formatSweepReceipt } = await import("../lib/prior-art-sweep.mjs");
+  const receipt = formatSweepReceipt([
+    { channel: "github", hits: 4, raw: "repo1\nrepo2" },
+    { channel: "x", hits: 0, raw: "[]" },
+    { channel: "reddit", hits: 0, raw: "[]" },
+  ]);
+  assert.match(receipt, /^sweep-receipt: sha256:[0-9a-f]{64} \(github, x, reddit, 4 hits\)$/);
+
+  const unbackedNoSocial = checkAdrText(
+    `# 0066 T\n\n## Decision\n\nKeep \`plugin/lib/prior-art.mjs\`.\n\n${section(github(), NO_SOCIAL, ["position: none (test)"])}`,
+    { cardExists, positionRequired: true, sweepRequired: true, pathExists: (p) => p === "plugin/lib/prior-art.mjs" },
+  );
+  assert.match(unbackedNoSocial.join("\n"), /sweep-receipt/);
+
+  const backedNoSocial = checkAdrText(
+    `# 0066 T\n\n## Decision\n\nKeep \`plugin/lib/prior-art.mjs\`.\n\n${section(github(), NO_SOCIAL, [receipt, "position: none (test)"])}`,
+    { cardExists, positionRequired: true, sweepRequired: true, pathExists: (p) => p === "plugin/lib/prior-art.mjs" },
+  );
+  assert.deepEqual(backedNoSocial, []);
+
+  const missingPath = checkAdrText(
+    `# 0066 T\n\n## Decision\n\nAdd \`plugin/lib/phantom-file.mjs\` and \`plugin/skills/<role>/SKILL.md\`.\n\n${section(github(), social, ["position: none (test)"])}`,
+    { cardExists, positionRequired: true, sweepRequired: true, pathExists: (p) => p === "plugin/lib/prior-art.mjs" },
+  );
+  assert.deepEqual(missingPath, ['Decision names missing path "plugin/lib/phantom-file.mjs"']);
+});

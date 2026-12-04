@@ -15,15 +15,23 @@ const LEFT_OUT = [
   "CLAUDE.local.md",
   "AGENTS.md",
   "GEMINI.md",
+  ".mcp.json",
+  "mcp_config.json",
   "pkg/AGENTS.md",
   "pkg/GEMINI.md",
+  "pkg/.mcp.json",
   "pkg/deep/CLAUDE.md",
   ".claude/skills/x/SKILL.md",
   ".claude/settings.json",
   ".gemini/settings.json",
   ".agents/hooks.json",
+  ".agent/hooks.json",
+  "_agents/hooks.json",
+  "_agent/mcp_config.json",
+  ".antigravity-plugin/plugin.json",
   "pkg/.claude/rules/r.md",
   "pkg/.agents/skills/s/SKILL.md",
+  "pkg/_agents/rules/r.md",
 ];
 const KEPT = ["package.json", "src/a.ts", "pkg/index.ts", "docs/CLAUDE.md.txt", "claude/notes.md", "gemini/notes.md", "pkg/deep/b.ts"];
 

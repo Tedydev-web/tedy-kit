@@ -2,7 +2,9 @@ import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { readTranscriptTail } from "../lib/hook-io.mjs";
 import { mainTranscript, shownSince } from "../gates/publish-quote-gate.mjs";
@@ -17,8 +19,8 @@ function git(cwd, ...args) {
   }).trim();
 }
 
-function runHook(payload, { profile, state, cwd } = {}) {
-  const res = spawnSync(process.execPath, [HOOK], {
+function runHook(payload, { profile, state, cwd, argv = [], hookPath = HOOK } = {}) {
+  const res = spawnSync(process.execPath, [hookPath, ...argv], {
     cwd: cwd ?? tempDir("tedy-agy-hook-cwd-"),
     input: typeof payload === "string" ? payload : JSON.stringify(payload),
     encoding: "utf8",
@@ -450,4 +452,166 @@ test("Antigravity PreToolUse prompts with force_ask on clean pushes, draft PRs, 
     env: { ...process.env, TEDY_CLAUDE_SETTINGS: claudeSettings, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state },
   });
   assert.equal(JSON.parse(infraRead.stdout).decision, "force_ask");
+});
+
+test("hardened cross-surface parity: compact double-encoded transcripts, O(1) subagent descriptors, Desktop IDE tools, file:// URIs, executionNum Stop guard, BOM/argv[2] fail-closed, and bundled review-run-gate", () => {
+  const compactLogs = join(tempDir("tedy-agy-compact-only-"), "brain", "c-comp", ".system_generated", "logs");
+  mkdirSync(compactLogs, { recursive: true });
+  const compactOnly = join(compactLogs, "transcript.jsonl");
+  writeFileSync(
+    compactOnly,
+    [
+      { step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", status: "DONE", created_at: "2026-12-04T09:00:00Z", content: "go" },
+      {
+        step_index: 1,
+        source: "MODEL",
+        type: "PLANNER_RESPONSE",
+        status: "DONE",
+        created_at: "2026-12-04T09:00:02Z",
+        content: "",
+        tool_calls: [
+          { name: "mcp_t3-code_send_to_user", args: { message: JSON.stringify("COMPACT_LINE_1\nCOMPACT_LINE_2") } },
+          { name: "run_command", args: { CommandLine: JSON.stringify("git status") } },
+        ],
+      },
+      { step_index: 2, source: "MODEL", type: "GENERIC", status: "DONE", created_at: "2026-12-04T09:00:03Z", content: "ok" },
+      { step_index: 3, source: "MODEL", type: "RUN_COMMAND", status: "DONE", created_at: "2026-12-04T09:00:04Z", content: "clean" },
+    ]
+      .map((r) => JSON.stringify(r))
+      .join("\n") + "\n",
+  );
+  const compactShown = shownSince(readTranscriptTail(compactOnly), Date.parse("2026-12-04T09:00:01Z"));
+  assert.ok(compactShown.includes("COMPACT_LINE_1 COMPACT_LINE_2"), compactShown);
+  assert.ok(!compactShown.includes("\\n"), compactShown);
+
+  const brain = join(tempDir("tedy-agy-desc-"), "brain");
+  const parentDescDir = join(brain, "parent-1", ".system_generated", "subagents");
+  const subLogs = join(brain, "sub-desc-rev", ".system_generated", "logs");
+  mkdirSync(parentDescDir, { recursive: true });
+  mkdirSync(subLogs, { recursive: true });
+  writeFileSync(join(parentDescDir, "sub-desc-rev.json"), JSON.stringify({ subagentDescriptor: { typeName: "tedy-reviewer" } }));
+  const subTx = join(subLogs, "transcript.jsonl");
+  writeFileSync(subTx, "");
+
+  const dir = tempDir("tedy-agy-ide-");
+  const fileUri = pathToFileURL(join(dir, "ide.ts")).href;
+  writeFileSync(join(dir, "ide.ts"), "export const x = 1;\n");
+
+  const descRevView = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "sub-desc-rev",
+    parentConversationId: "parent-1",
+    rootConversationId: "root-0",
+    transcriptPath: subTx,
+    cwd: dir,
+    toolCall: { id: "v1", name: "view_file", args: { AbsolutePath: fileUri } },
+  });
+  assert.deepEqual(descRevView.out, { decision: "allow" });
+
+  const descRevWrite = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "sub-desc-rev",
+    parentConversationId: "parent-1",
+    rootConversationId: "root-0",
+    transcriptPath: subTx,
+    cwd: dir,
+    toolCall: { id: "v2", name: "write_to_file", args: { TargetFile: fileUri, CodeContent: "export const x = 2;\n" } },
+  });
+  assert.equal(descRevWrite.out.decision, "deny");
+
+  const ideCommentDeny = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "m1",
+    rootConversationId: "m1",
+    cwd: dir,
+    toolCall: {
+      id: "e1",
+      name: "multi_replace_file_content",
+      args: { TargetFile: fileUri, ReplacementChunks: [{ TargetContent: "const x = 1;", ReplacementContent: "const x = 2; // comment" }] },
+    },
+  });
+  assert.equal(ideCommentDeny.out.decision, "deny");
+  assert.match(ideCommentDeny.out.reason, /adds comments/);
+
+  const state = tempDir("tedy-agy-many-state-");
+  mkdirSync(join(state, "infra-secrets"), { recursive: true });
+  const sec = join(state, "infra-secrets", "db.env");
+  writeFileSync(sec, "PASS=1\n");
+  const manyReadDeny = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "m1",
+      rootConversationId: "m1",
+      cwd: dir,
+      toolCall: { id: "m1", name: "read_many_files", args: { Paths: [join(dir, "ide.ts"), pathToFileURL(sec).href] } },
+    },
+    { state },
+  );
+  assert.equal(manyReadDeny.out.decision, "deny");
+
+  const stringMcpDeny = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "m1",
+    rootConversationId: "m1",
+    cwd: dir,
+    toolCall: { id: "mc1", name: "call_mcp_tool", args: { ServerName: "t3-code", ToolName: "tool_call", Arguments: JSON.stringify({ name: "pull_request_merge", arguments: {} }) } },
+  });
+  assert.equal(stringMcpDeny.out.decision, "deny");
+
+  const emptyToolDeny = runHook({
+    hookEventName: "PreToolUse",
+    conversationId: "m1",
+    rootConversationId: "m1",
+    cwd: dir,
+    toolCall: { id: "em1", name: "   ", args: {} },
+  });
+  assert.equal(emptyToolDeny.out.decision, "deny");
+
+  const bomAndArgvDeny = runHook("\uFEFF{}", { argv: ["PreToolUse"] });
+  assert.equal(bomAndArgvDeny.out.decision, "deny");
+
+  const stopExecNum = runHook({
+    hookEventName: "Stop",
+    conversationId: "m1",
+    rootConversationId: "m1",
+    fullyIdle: true,
+    continuationActive: false,
+    executionNum: 1,
+    terminationReason: "NO_TOOL_CALL",
+    finalModelOutput: "Anh muốn chọn phương án nào?",
+    cwd: dir,
+  });
+  assert.deepEqual(stopExecNum.out, { decision: "allow" });
+
+  const wsRepo = tempDir("tedy-agy-ws-fallback-");
+  git(wsRepo, "init", "-q", "-b", "main");
+  writeFileSync(join(wsRepo, "a.txt"), "1\n");
+  git(wsRepo, "add", "a.txt");
+  git(wsRepo, "commit", "-q", "-m", "init");
+  const head = git(wsRepo, "rev-parse", "HEAD");
+  git(wsRepo, "update-ref", "refs/pr/55", head);
+  const wt = join(wsRepo, ".worktrees", "pr-55");
+  git(wsRepo, "worktree", "add", "-q", "--detach", wt, head);
+
+  const bundleDir = join(tempDir("tedy-agy-bundle-hook-"), "tedy");
+  const buildCli = new URL("../scripts/antigravity-build.mjs", import.meta.url).pathname;
+  const pluginSrc = new URL("../", import.meta.url).pathname;
+  assert.equal(spawnSync(process.execPath, [buildCli, "build", bundleDir, "--source", pluginSrc], { encoding: "utf8" }).status, 0);
+
+  const bundledReviewDeny = runHook(
+    {
+      hookEventName: "PreToolUse",
+      conversationId: "m1",
+      rootConversationId: "m1",
+      cwd: homedir(),
+      workspacePaths: [wsRepo],
+      toolCall: { id: "rc1", name: "run_command", args: { CommandLine: "npm test", Cwd: wt } },
+    },
+    { state, hookPath: join(bundleDir, "scripts", "antigravity-hook.mjs"), argv: ["PreToolUse"] },
+  );
+  assert.equal(bundledReviewDeny.out.decision, "deny");
+  assert.match(bundledReviewDeny.out.reason, /\/tedy-review-pr/);
+  assert.match(bundledReviewDeny.out.reason, /skills\/tedy-review-pr\/references\/checkout\.md/);
+  assert.match(bundledReviewDeny.out.reason, /ask_question/);
+  assert.doesNotMatch(bundledReviewDeny.out.reason, /AskUserQuestion|\/tedy:review-pr/);
 });

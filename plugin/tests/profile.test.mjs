@@ -301,3 +301,33 @@ test("antigravity-sync populates ~/.gemini, GEMINI.md and T3 provider symlinks, 
   assert.equal(drifted.status, 1);
   assert.match(drifted.stdout, /^fail agy-plugin: /m);
 });
+
+test("doctor runs cleanly from inside the compiled Antigravity plugin bundle without crashing on missing .claude-plugin or hooks/hooks.json", () => {
+  const root = tempDir("tedy-agy-bundled-doctor-");
+  const home = join(root, "home");
+  const gemini = join(home, ".gemini");
+  const t3 = join(home, ".t3", "userdata", "providers", "antigravity");
+  mkdirSync(join(home, ".agents"), { recursive: true });
+  writeFileSync(join(home, ".agents", "shared-core.md"), "# Shared core\n");
+  const dir = profileWith({ "config.json": "{}", "rules.md": "# Personal rules\n" });
+  const repoRoot = new URL("../..", import.meta.url).pathname;
+  const env = doctorEnv({
+    HOME: home,
+    TEDY_PROFILE_DIR: dir,
+    TEDY_GEMINI_DIR: gemini,
+    TEDY_T3_PROVIDERS_DIR: t3,
+    TEDY_AGY_VERSION: "1.5.23",
+    TEDY_RELEASE_DIR: repoRoot,
+  });
+
+  const sync = spawnSync(process.execPath, [SCRIPT, "antigravity-sync"], { encoding: "utf8", env });
+  assert.equal(sync.status, 0, sync.stderr);
+
+  const bundledScript = join(gemini, "config", "plugins", "tedy", "scripts", "profile.mjs");
+  const bundledOk = spawnSync(process.execPath, [bundledScript, "doctor"], { encoding: "utf8", env });
+  assert.equal(bundledOk.status, 0, `stdout=${bundledOk.stdout}\nstderr=${bundledOk.stderr}`);
+  assert.match(bundledOk.stdout, /^ok settings-guard: /m);
+  assert.match(bundledOk.stdout, /^ok host-tools: /m);
+  assert.match(bundledOk.stdout, /^ok agy-plugin: /m);
+  assert.match(bundledOk.stdout, /^ok agy-settings-guard: /m);
+});

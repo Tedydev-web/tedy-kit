@@ -10,7 +10,7 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
 const GATES = ["git-gate", "no-comments-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate", "host-write-gate"];
 const HOOKS = ["antigravity-hook", "push-report", "review-run-approval", "session-hooks"];
-const CLIS = ["antigravity-build", "approval-load", "compat-check", "doc-comment-file", "draft-lint", "evidence", "figma-comments", "figma-read", "gdoc-comments", "github-write", "infra-run", "kit-digest", "labels", "lens-yield", "merged-sweep", "op-status", "openproject", "github-issues", "pending", "prd-section", "prior-art-index", "pr-env-names", "pr-execution-surface", "prior-art-verify", "profile", "project-map", "project-state", "public-scan", "publish-batch", "release", "research-repeat-count", "review-calibration", "review-worktree", "task-lint", "weakened-tests", "verify-secret"];
+const CLIS = ["antigravity-build", "approval-load", "compat-check", "doc-comment-file", "draft-lint", "evidence", "figma-comments", "figma-read", "gdoc-comments", "github-write", "infra-run", "kit-digest", "labels", "lens-yield", "merged-sweep", "op-status", "openproject", "github-issues", "pending", "prd-section", "prior-art-index", "prior-art-sweep", "pr-env-names", "pr-execution-surface", "prior-art-verify", "profile", "project-map", "project-state", "public-scan", "publish-batch", "release", "research-repeat-count", "review-calibration", "review-worktree", "task-lint", "weakened-tests", "verify-secret"];
 
 const NO_FAILURE_PATH = ["labels"];
 
@@ -26,6 +26,7 @@ mkdirSync(join(home, "tree"));
 const PASSING = {
   "draft-lint": ["doc-comment", join(home, "body.txt")],
   labels: [],
+  "prior-art-sweep": ["--help"],
   profile: ["path", "rules.md"],
   "public-scan": ["tree", join(home, "tree")],
   "task-lint": [join(home, "drafts.json")],

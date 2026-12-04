@@ -2,7 +2,17 @@ import { execFileSync } from "node:child_process";
 import { secretShaped } from "./public-scan.mjs";
 
 const LOCAL_SETTINGS = [":(glob,icase)**/.claude/settings.local.json", ":(glob,icase)**/.gemini/settings.local.json"];
-const SETTINGS = [":(glob,icase)**/.claude/settings*.json", ":(glob,icase)**/.gemini/settings*.json", ":(glob,icase)**/.agents/mcp_config.json"];
+const SETTINGS = [
+  ":(glob,icase)**/.claude/settings*.json",
+  ":(glob,icase)**/.gemini/settings*.json",
+  ":(glob,icase)**/.mcp.json",
+  ":(glob,icase)**/mcp_config.json",
+  ":(glob,icase)**/.agents/hooks.json",
+  ":(glob,icase)**/.agent/hooks.json",
+  ":(glob,icase)**/_agents/hooks.json",
+  ":(glob,icase)**/_agent/hooks.json",
+  ":(glob,icase)**/.antigravity-plugin/*.json",
+];
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 const MAX_PATCH = 64 * 1024 * 1024;
 const PATCH = ["log", "-p", "-U0", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];

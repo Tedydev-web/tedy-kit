@@ -1,8 +1,8 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
+import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
@@ -49,6 +49,18 @@ export function rewriteMarkdownBody(text, targetDir) {
       /spawn (the )?`(tedy-reviewer|tedy-test-runner)`( agent)? in the foreground/g,
       "spawn $1`$2`$3 via `invoke_subagent` (ending the turn to wait for its `send_message` report before continuing)",
     )
+    .replaceAll(
+      "spawned in the foreground:",
+      "spawned via `invoke_subagent` (ending the turn to wait for its `send_message` report before continuing):",
+    )
+    .replaceAll(
+      ", in the foreground,",
+      " via `invoke_subagent` (ending the turn to wait for its `send_message` report before continuing),",
+    )
+    .replaceAll(
+      "spawn the agent in the foreground,",
+      "spawn the agent via `invoke_subagent` (ending the turn to wait for its `send_message` report before continuing),",
+    )
     .replaceAll("One `AskUserQuestion` call per topic, 1–4 questions per call, 2–4 options per question, header at most 12 characters.", "One `ask_question` call per topic (`questions: [{ question, options, is_multi_select }]`), 1–4 questions per call, 2–4 plain-string options per question.")
     .replaceAll("The recommended option comes first with `(Recommended)` in its label. Every option description states its consequence: what happens next and what it costs.", "The recommended option comes first prefixed with `(Recommended) ` in its option string; state consequences in the reply analysis or `question` text.")
     .replaceAll("`multiSelect: true`", "`is_multi_select: true`")
@@ -61,8 +73,10 @@ function compileSkillFile(text, targetDir, role) {
   const nextFront = front
     ? front
         .replace(new RegExp(`^name:\\s*${role}\\s*$`, "m"), `name: tedy-${role}`)
+        .replace(/^argument-hint:.*\n?/gm, "")
         .replaceAll("/tedy:*", "/tedy-*")
         .replace(new RegExp(`/tedy:(${ROLE_ALT})\\b`, "g"), "/tedy-$1")
+        .trimEnd()
     : null;
   const nextBody = rewriteMarkdownBody(body, targetDir);
   return nextFront ? `---\n${nextFront}\n---\n${nextBody}` : nextBody;
@@ -75,15 +89,15 @@ function compileAgentFile(text, targetDir, kind) {
   const isReviewer = kind === "reviewer";
   const name = isReviewer ? "tedy-reviewer" : "tedy-test-runner";
   const tools = isReviewer
-    ? ["read_file", "run_command", "manage_task", "send_message"]
+    ? ["read_file", "grep_search", "find_by_name", "list_dir", "call_mcp_tool", "run_command", "manage_task", "send_message"]
     : ["read_file", "write_file", "edit_file", "run_command", "manage_task", "send_message"];
   const yaml = [
     "---",
     `name: ${name}`,
-    `description: ${rawDesc}`,
+    `description: ${JSON.stringify(rawDesc)}`,
     "mainAgent: false",
     "subagent: true",
-    "model: pro",
+    "model: inherit",
     "commandExecutionPolicy: sandbox",
     "inheritMcp: true",
     "tools:",
@@ -137,10 +151,10 @@ export function buildBundleMap(sourceDir, targetDir) {
   const hooksJson = {
     "tedy-gates": {
       enabled: true,
-      SessionStart: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs", timeout: 15 }],
-      PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs", timeout: 30 }] }],
-      PostToolUse: [{ matcher: "run_command|invoke_subagent|ask_question", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs", timeout: 15 }] }],
-      Stop: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs", timeout: 15 }],
+      SessionStart: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs SessionStart", timeout: 15 }],
+      PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PreToolUse", timeout: 30 }] }],
+      PostToolUse: [{ matcher: "run_command|invoke_subagent|ask_question", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PostToolUse", timeout: 15 }] }],
+      Stop: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs Stop", timeout: 15 }],
     },
   };
   files.set("hooks.json", { content: Buffer.from(`${JSON.stringify(hooksJson, null, 2)}\n`, "utf8"), mode: 0o644 });
@@ -179,7 +193,10 @@ export function buildAntigravityPlugin(targetDir, { sourceDir = DEFAULT_SOURCE }
   const dst = resolve(targetDir);
   const parent = dirname(dst);
   mkdirSync(parent, { recursive: true });
-  const stage = `${dst}.stage-${process.pid}-${Date.now()}`;
+  const stageBase = basename(parent) === "plugins" ? join(dirname(dirname(parent)), ".tedy-staging") : parent;
+  mkdirSync(stageBase, { recursive: true });
+  const stamp = `${process.pid}-${Date.now()}`;
+  const stage = join(stageBase, `.${basename(dst)}.stage-${stamp}`);
   rmSync(stage, { recursive: true, force: true });
   const files = buildBundleMap(sourceDir, dst);
   for (const [rel, { content, mode }] of files.entries()) {
@@ -188,7 +205,7 @@ export function buildAntigravityPlugin(targetDir, { sourceDir = DEFAULT_SOURCE }
     writeFileSync(full, content, { mode });
     chmodSync(full, mode);
   }
-  const backup = `${dst}.prev-${process.pid}-${Date.now()}`;
+  const backup = join(stageBase, `.${basename(dst)}.prev-${stamp}`);
   if (existsSync(dst)) renameSync(dst, backup);
   try {
     renameSync(stage, dst);
@@ -198,6 +215,11 @@ export function buildAntigravityPlugin(targetDir, { sourceDir = DEFAULT_SOURCE }
     throw error;
   }
   rmSync(backup, { recursive: true, force: true });
+  if (stageBase !== parent) {
+    try {
+      if (readdirSync(stageBase).length === 0) rmSync(stageBase, { recursive: true, force: true });
+    } catch {}
+  }
   return { targetDir: dst, fileCount: files.size };
 }
 
@@ -213,10 +235,36 @@ function listActualFiles(root, prefix = "", out = new Map()) {
   return out;
 }
 
-export function checkAntigravityPlugin(targetDir, { sourceDir = DEFAULT_SOURCE } = {}) {
+export function resolveClaudeSource(sourceDir = DEFAULT_SOURCE, env = process.env) {
+  if (sourceDir) {
+    const direct = resolve(sourceDir);
+    if (existsSync(join(direct, ".claude-plugin", "plugin.json"))) return direct;
+    if (existsSync(join(direct, "plugin", ".claude-plugin", "plugin.json"))) return join(direct, "plugin");
+  }
+  const candidates = [];
+  const knownFile = env.TEDY_KNOWN_MARKETPLACES || join(homedir(), ".claude", "plugins", "known_marketplaces.json");
+  try {
+    const entry = JSON.parse(readFileSync(knownFile, "utf8"))?.["tedy-kit"];
+    const mktPath = entry?.source?.path ?? entry?.installLocation;
+    if (typeof mktPath === "string" && mktPath) candidates.push(mktPath);
+  } catch {}
+  candidates.push(releaseDir(env));
+  for (const candidate of candidates) {
+    const abs = resolve(candidate);
+    if (existsSync(join(abs, ".claude-plugin", "plugin.json"))) return abs;
+    if (existsSync(join(abs, "plugin", ".claude-plugin", "plugin.json"))) return join(abs, "plugin");
+  }
+  return null;
+}
+
+export function checkAntigravityPlugin(targetDir, { sourceDir, env = process.env } = {}) {
   const dst = resolve(targetDir);
   if (!existsSync(dst)) return [`missing bundle directory: ${dst}`];
-  const expected = buildBundleMap(sourceDir, dst);
+  const src = sourceDir !== undefined ? resolveClaudeSource(sourceDir, {}) ?? resolve(sourceDir) : resolveClaudeSource(DEFAULT_SOURCE, env);
+  if (!src || !existsSync(join(src, ".claude-plugin", "plugin.json"))) {
+    return [`cannot locate canonical plugin source (.claude-plugin/plugin.json) for ${dst}`];
+  }
+  const expected = buildBundleMap(src, dst);
   const actual = listActualFiles(dst);
   const diffs = [];
   for (const [rel, { content }] of expected.entries()) {
@@ -233,20 +281,42 @@ export function checkAntigravityPlugin(targetDir, { sourceDir = DEFAULT_SOURCE }
 const AGY_IMPORT_LINE = /^@\[([^\]]+)\]\(([^)]+)\)\s*$/;
 const GEMINI_CAP_BYTES = 24_000;
 
+function toPortableHomePath(filePath) {
+  const home = homedir();
+  const abs = resolve(filePath);
+  if (abs === home) return "~";
+  if (abs.startsWith(`${home}/`)) return `~${abs.slice(home.length)}`;
+  return filePath;
+}
+
 export function geminiMdInlinedInfo(file) {
   if (!existsSync(file)) return { exists: false, imports: [], missing: [], bytes: 0 };
-  const raw = readFileSync(file, "utf8");
-  let bytes = Buffer.byteLength(raw, "utf8");
+  const rootAbs = resolve(file);
+  const seen = new Set([rootAbs]);
   const imports = [];
   const missing = [];
-  for (const line of raw.split("\n")) {
-    const match = AGY_IMPORT_LINE.exec(line.trim());
-    if (!match) continue;
-    const resolved = resolve(dirname(file), expandHome(match[2]));
-    imports.push({ label: match[1], raw: match[2], path: resolved });
-    if (!existsSync(resolved)) missing.push(match[2]);
-    else bytes += Buffer.byteLength(readFileSync(resolved, "utf8"), "utf8");
+  let bytes = 0;
+
+  function walk(currentFile, isRoot) {
+    const raw = readFileSync(currentFile, "utf8");
+    const content = isRoot ? raw : splitFrontmatter(raw).body;
+    bytes += Buffer.byteLength(content, "utf8");
+    for (const line of content.split("\n")) {
+      const match = AGY_IMPORT_LINE.exec(line.trim());
+      if (!match) continue;
+      const resolved = resolve(dirname(currentFile), expandHome(match[2]));
+      if (!existsSync(resolved)) {
+        imports.push({ label: match[1], raw: match[2], path: resolved });
+        missing.push(match[2]);
+      } else if (!seen.has(resolved)) {
+        seen.add(resolved);
+        imports.push({ label: match[1], raw: match[2], path: resolved });
+        walk(resolved, false);
+      }
+    }
   }
+
+  walk(rootAbs, true);
   return { exists: true, imports, missing, bytes };
 }
 
@@ -281,15 +351,23 @@ function ensureSymlink(linkPath, targetPath) {
 }
 
 export function syncAntigravity({
-  sourceDir = DEFAULT_SOURCE,
+  sourceDir,
   gemini = geminiDir(),
   t3Providers = t3ProvidersDir(),
   profile = profileDir(),
   sharedCoreFile = join(homedir(), ".agents", "shared-core.md"),
+  env = process.env,
 } = {}) {
+  const src = sourceDir !== undefined ? resolveClaudeSource(sourceDir, {}) ?? resolve(sourceDir) : resolveClaudeSource(DEFAULT_SOURCE, env);
+  if (!src || !existsSync(join(src, ".claude-plugin", "plugin.json"))) {
+    throw new Error("cannot locate canonical plugin source (.claude-plugin/plugin.json)");
+  }
   const gDir = resolve(gemini);
   const pluginTarget = join(gDir, "config", "plugins", "tedy");
-  buildAntigravityPlugin(pluginTarget, { sourceDir });
+  if (resolve(src) === resolve(pluginTarget)) {
+    throw new Error(`sourceDir cannot equal target Antigravity plugin directory: ${pluginTarget}`);
+  }
+  buildAntigravityPlugin(pluginTarget, { sourceDir: src });
 
   const geminiMd = join(gDir, "GEMINI.md");
   const rulesFile = join(profile, "rules.md");
@@ -299,8 +377,8 @@ export function syncAntigravity({
         .filter((line) => line.trim() && !/^@\[(?:shared-core|tedy-rules)\]\(/.test(line.trim()))
     : [];
   const managedLines = [];
-  if (existsSync(sharedCoreFile)) managedLines.push(`@[shared-core](${sharedCoreFile})`);
-  if (existsSync(rulesFile)) managedLines.push(`@[tedy-rules](${rulesFile})`);
+  if (existsSync(sharedCoreFile)) managedLines.push(`@[shared-core](${toPortableHomePath(sharedCoreFile)})`);
+  if (existsSync(rulesFile)) managedLines.push(`@[tedy-rules](${toPortableHomePath(rulesFile)})`);
   const nextGeminiMd = `${[...managedLines, ...existingLines].join("\n")}\n`;
   mkdirSync(gDir, { recursive: true });
   writeFileSync(geminiMd, nextGeminiMd, "utf8");
