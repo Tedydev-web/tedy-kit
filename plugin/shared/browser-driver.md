@@ -11,13 +11,13 @@ For whoever runs the app when the verify recipe drives a browser with `agent-bro
 ## Sign-in
 
 - When the recipe names a saved sign-in, use it by name: `agent-browser --session <name> auth login <sign-in name>`. The value never reaches a command line or your context.
-- Never pass a secret as an argument (`fill <ref> "<value>"`, also through `$(cat …)`): it sits in the process list while the command runs. Never run `auth save`, `auth show`, `auth list` or `auth delete`: a saved sign-in is the user's.
+- Never pass a secret as an argument (`fill <ref> "<value>"`, also through `$(cat …)`): it sits in the process list while the command runs. Never run `auth show`, `auth list` or `auth delete`, and never run `auth save` except in a session the user is in on their go-ahead in that turn: a saved sign-in is the user's.
 - Saving one is the user's step, or yours only in a session the user is in and on their go-ahead in that turn (a spawned agent never saves one), once, from a file through standard input: `agent-browser auth save <sign-in name> --url <sign-in URL> --username <user> --password-stdin < <file>`. It stays in the tool's vault until the user deletes it. When the form's fields or its button lack standard attributes, the save names them (`--username-selector`, `--password-selector`, `--submit-selector`), read from the page before anything is typed into it.
 - Start recording after sign-in. No screenshot, snapshot or video of a sign-in, PIN, one-time code or recovery screen.
 
 ## Paths
 
-Every `screenshot` and `record start` path is absolute and inside the evidence folder. A relative path is written where the session was first started, not where your command runs, and the report then cites a file the folder does not hold.
+Every `screenshot` and `record start` path is absolute and inside the evidence folder, except the temporary `mark-<n>.png` check below. A relative path is written where the session was first started, not where your command runs, and the report then cites a file the folder does not hold.
 
 ## What proves a check
 

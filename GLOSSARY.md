@@ -9,7 +9,7 @@ Unpublished text waiting for the user's approval before anything is posted under
 _Avoid_: preview, pending comment, proposal
 
 **Approval block**:
-The part of a reply right before a publish: for each item, one line naming where it goes, then its full text verbatim, then the lint's `warning:` lines. The permission prompt that follows shows the command.
+The part of a reply (or a `send_to_user` message in T3 Code) right before a publish: for each item, one line naming where it goes, then its full text verbatim, then the lint's `warning:` lines. The permission prompt that follows shows the command.
 _Avoid_: quote block, fenced block, preview
 
 **Role skill**:
@@ -37,7 +37,7 @@ Surface a conflict between sources in the same turn, quoting both sides, so the 
 _Avoid_: flag, escalate, mention
 
 **Truth ladder**:
-The order sources are checked against each other: the frontend matches the backend and the contract; the backend and the contract match the PRD and Figma. A project without them falls back to the written spec in `prd.files` (ADRs, architecture docs), then the work package or the user's words, then the code.
+The order sources are checked against each other: the frontend matches the backend and the contract; the backend and the contract match the PRD and Figma. A project without them falls back to the written spec in `prd.files` (ADRs, architecture docs), then the work item or the user's words, then the code.
 _Avoid_: source hierarchy, priority order
 
 **Write-guard**:

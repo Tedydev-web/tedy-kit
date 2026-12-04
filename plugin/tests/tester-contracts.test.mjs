@@ -110,7 +110,7 @@ test("the tester skill is a role the user calls: it changes nothing, hands the r
 
 test("the README names the tester role, both subagents, the agent's gate and the removal rule", () => {
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  for (const phrase of ["| `/tedy:tester <task \\| branch \\| commit>` |", "A skill starts two subagents and no other", "| Tester leaves the code under test alone | always on |", "The nine PreToolUse gates", "counted after 20 runs or on 2026-12-24"]) assert.ok(readme.includes(phrase), phrase);
+  for (const phrase of ["| `/tedy:tester <task \\| branch \\| commit>` |", "A skill starts two subagents and no other", "| Tester leaves the code under test alone | always on |", "The ten PreToolUse gates", "counted after 20 runs or on 2026-12-24"]) assert.ok(readme.includes(phrase), phrase);
 });
 
 test("the browser driver page keeps a run to its own session, absolute paths, a video with a contact sheet for an action and a sign-in by name", () => {
@@ -146,7 +146,7 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "A state at rest (a label, a column, a layout) gets one screenshot",
     "auth login <sign-in name>",
     "Never pass a secret as an argument",
-    "Never run `auth save`, `auth show`, `auth list` or `auth delete`",
+    "Never run `auth show`, `auth list` or `auth delete`, and never run `auth save` except in a session the user is in on their go-ahead in that turn",
     "--password-stdin < <file>",
     "Start recording after sign-in",
     "Leave them unless the recipe names them",

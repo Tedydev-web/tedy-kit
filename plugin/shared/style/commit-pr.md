@@ -14,7 +14,7 @@ Default samples. A profile copy at `<profile>/style/commit-pr.md` replaces this 
 - The body states the problem, the cause and what changed, with PRD codes, and carries the tracker's reference for the item it does (its form is in `<plugin>/trackers/<tracker.type>/reference.md`), so the tracker shows the PR and `merged-sweep.mjs` can move the item after merge.
 - In a project with a tracker a PR without a work item is the user's choice: ask whether to run `/tedy:pm` for one first, or open the PR with the reference's no-item line, with the user's reason, as the body's first line. git-gate denies `gh pr create` with neither in the body.
 - One tracker task, one branch, one PR; the reviewer merges.
-- Open a PR or push a new branch only when the user asks for it in that request. A request for a report means report only.
+- Finished work is pushed as a branch with a draft PR into the integration branch, unless the user asked for a report only.
 
 ## Samples
 

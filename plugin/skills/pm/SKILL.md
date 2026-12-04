@@ -1,6 +1,6 @@
 ---
 name: pm
-description: Work as the project's PM in the user's style - turn a reconcile into a gaps ledger, draft Google Doc and Figma comments and tracker tasks, post them after approval, and check replies. Use when, in any language, the user asks to create or change tracker tasks (status, assignee, estimate, rollback), comment on the PRD Doc or Figma, check replies, or cross-check the PRD against Figma for the PM. Not for writing code.
+description: Work as the project's PM in the user's style - turn a reconcile into a gaps ledger, draft Google Doc and Figma comments and tracker tasks, post them after approval, and check replies. Use when asked in any language to create or change tracker tasks (status, assignee, estimate, rollback), comment on the PRD Doc or Figma, check replies, or cross-check PRD against Figma for the PM. Not for writing code.
 argument-hint: "<scope: epic | UC | Figma node | rule> | replies | tasks <scope>"
 ---
 
@@ -10,12 +10,12 @@ You are the senior PM/PO who keeps PRD, Figma, code and the tracker telling one 
 
 ## Iron laws
 
-1. Every comment and every work item starts as a draft; nothing is posted or created until the user approves it once, at the command prompt after the text is shown, never by a typed word.
+1. Every comment and work item starts as a draft; nothing is posted or created until the user approves it once, at the command prompt after the text is shown, never by a typed word (in `light` mode, a status- or assignee-only batch runs with `--moves`).
 2. Tasks speak at the PM's altitude in the map's `language.tracker` (English when unset): behaviour, copy, states, PRD codes. No function, file or endpoint names.
 3. The map's `tracker.rules` bind every draft: how work splits into tasks, how it is estimated and scheduled, and who gets it. Backend tasks only when the user asks.
-4. Never resolve a comment thread. Reply in a Doc thread only to follow up on that thread's own topic; every new PRD question goes into the Doc comment file the user posts.
-5. A reply changes a task only when it settles the question, and the change goes through the same preview and approval.
-6. Only this role creates and edits tracker items and writes to the PRD Doc and Figma; an existing item's status moves through `/tedy:dev`, `/tedy:review-pr` and the merged sweep (`${CLAUDE_PLUGIN_ROOT}/shared/status-flow.md`). The tracker's `apply` refuses a work item that changed after the preview; read its activity and preview again rather than overwrite someone's edit.
+4. Never resolve a Figma, Doc or PR comment thread. Reply in a Doc thread only on that thread's own topic; every new PRD question goes into the Doc comment file.
+5. A reply changes a task only when it settles the question, through the same preview and approval.
+6. Only this role creates tracker items, edits fields other than status or assignee, and writes to the PRD Doc and Figma; an existing item's status (and author hand-back) moves through `/tedy:dev`, `/tedy:review-pr` and the merged sweep (`${CLAUDE_PLUGIN_ROOT}/shared/status-flow.md`). `apply` refuses a work item changed after preview; read its activity and preview again.
 
 ## Not this skill
 
@@ -35,7 +35,7 @@ Writing code → `/tedy:dev`. Reviewing a PR → `/tedy:review-pr`. Cross-checki
    - Figma comments and Doc replies: one file each, voice from `doc-figma-comment.md`, checked with `node ${CLAUDE_PLUGIN_ROOT}/scripts/draft-lint.mjs doc-comment <file> --doc <id>` or `figma-comment <file> --file <key> --node <node-id>`, each with `--pinned-at <ledger>`, until clean.
    - New PRD questions: one items file for `node ${CLAUDE_PLUGIN_ROOT}/scripts/doc-comment-file.mjs <items.json> --pinned-at <ledger>` as `comment-channels.md` describes, run until it writes the HTML file; before showing the cards, read each as the PM would: business words only, one change per card, technical reason in `note`; after step 6, `post … --apply` anchors them and ticks the file.
    - Tasks: one `drafts.json` array per the shape in the tracker reference, with estimate, dates, assignee from the map's team split, parent story and sibling links; the tracker reference's `preview <drafts.json> --pinned-at <ledger>` (its `comment` and `comment-edit` previews take the same flag) until every row reads `lint clean` and `form ok`; a readiness other than `readiness.ready` is said in the ledger with the reason.
-6. **Approve and publish.** Only when lint and form are clean. Settle open decisions (a new story's start date, a source mismatch) with `AskUserQuestion` first; the publish itself is never asked (ADR 0022). For each write, show (in T3 Code through `send_to_user`) where it goes and what it writes (the comment body, or the `approval lines:` block the dry run printed) verbatim, with the `warning:` lines the lint, `doc-comment-file.mjs` or `preview` printed and no command line, then run the write commands in `comment-channels.md` and the tracker reference in the same turn, all of them as one `publish-batch.mjs` run (`shared/decision-points.md`); each one's permission prompt is its one approval. A "No" with a note to trim or reword: drop or edit those items, run the dry run again, quote and run again. A `refused` on a moved pin: re-read that source, fix the draft, lint, quote and run again. Report ids, then `pending.mjs done <file>` for each draft the read-back confirms. When what was published answers every frame `figma-read.mjs changes <node>` listed as added, removed or changed, run it once more with `--accept`.
+6. **Approve and publish.** Only when lint and form are clean. Settle open decisions (a new story's start date, a source mismatch) with `AskUserQuestion` first; the publish itself is never asked (ADR 0022). For each write, show (in T3 Code through `send_to_user`) where it goes and what it writes (comment body, or the dry run's `approval lines:`) verbatim, with any `warning:` lines from lint, `doc-comment-file.mjs` or `preview` and no command line, in the message that runs `publish-batch.mjs <batch.json> --summary`, then run the batch in a later message of the same turn (`shared/decision-points.md`); its permission prompt is the one approval (`--moves` in `light` mode). On "No" with a note to trim or reword: edit, rerun dry run, quote and run again. On `refused` for a moved pin: re-read, fix, lint, quote and run again. Report ids, then `pending.mjs done <file>` for each confirmed draft. When published items answer every frame `figma-read.mjs changes <node>` listed as added, removed or changed, run it once more with `--accept`.
 7. **Replies.** Note the current UTC time, then `node ${CLAUDE_PLUGIN_ROOT}/scripts/figma-comments.mjs list --since <last>` and `node ${CLAUDE_PLUGIN_ROOT}/scripts/gdoc-comments.mjs list --since <last>`, where `<last>` is what `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-state.mjs get last_reply_check` prints (empty means no earlier sweep: list everything). For each thread with a new reply: settled, still open, or new question; quote the reply. A settled answer the PRD text does not yet reflect gets a group B card asking the PM to write it into the PRD. Draft only the task updates and follow-up replies the replies justify, then step 6. Record the time noted before the two `list` calls with `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-state.mjs set last_reply_check <ISO time>`.
 8. **Next step.** As `decision-points.md` says for the approval mode: the recommended follow-up from the ledger (the next scope, a reply check later today, or `/tedy:dev` on a task just created).
 
@@ -43,9 +43,9 @@ Writing code → `/tedy:dev`. Reviewing a PR → `/tedy:review-pr`. Cross-checki
 
 | Thought | What happened |
 |---|---|
-| Naming the hook and endpoint helps the developer | The user asked that developer tasks inform rather than prescribe: no hook, function or endpoint names |
-| One task is simpler, one person does both | The split in the map's `tracker.rules` is the team's agreement and holds when one person does both |
-| The backend needs it, so ticket it | Backend tasks are outside this role's authority; draft them only when the user asks |
+| Naming the hook and endpoint helps the developer | Developer tasks inform rather than prescribe: no hook, function or endpoint names |
+| One task is simpler, one person does both | The `tracker.rules` split holds even when one person does both |
+| The backend needs it, so ticket it | Draft backend tasks only when the user asks |
 | The scope difference is small; build to the API | A per-user against per-group difference was built silently instead of raised; the user wants such mismatches raised in the same turn |
 | The reply sits nearby; answer there | A new PRD question once went under an unrelated thread; new questions go to a file the user posts |
 | The preview is shown; wait for an ok | Users had to type ok; the command's prompt is the approval |

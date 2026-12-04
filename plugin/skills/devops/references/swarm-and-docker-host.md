@@ -41,7 +41,7 @@ Derived from: `swarm-production-quorum-raft-backup-and-rollback-defaults`, `dock
 
 | Artifact | Command | Proves | Fallback |
 |---|---|---|---|
-| Stack file | `docker compose -f <file> config --quiet`; `docker stack config -c <file>` (both present with Docker 29.7.1 and Compose v5.3.1; `docker stack config --help` checked 2026-11-17) | interpolation, schema | none needed where Docker is installed |
+| Stack file | `docker compose -f <file> config --quiet`; `docker stack config -c <file>` (`docker stack config --help` checked 2026-11-17) | interpolation, schema | report PARTIAL when Docker CLI is absent |
 | Live rollout settings | `docker service inspect --format '{{json .Spec.UpdateConfig}}' <svc>` through the runner | what is really configured | report "Cannot Determine" |
 
 ## Live sources
