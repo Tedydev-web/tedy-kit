@@ -10,7 +10,7 @@ The sweep toolchain (topic configs, screening, the v4 sweep records and their ga
 
 - Research starts from a row. Before searching, read the agenda: an answered row with no new information is answered from its links; otherwise open or reopen the row and work from it.
 - A new question merges with or displaces a row; the cap holds.
-- A row is due when its `next` date has passed. SessionStart prints `Agenda: N open, M due` in every session outside a client project.
+- A row that is not `answered` or `rejected` is due when its `next` date has passed. SessionStart prints `Agenda: N open, M due` in every session outside a client project.
 - `node plugin/scripts/prior-art-index.mjs check` fails on a malformed row, a 41st row, a note without `tier:` or a position whose `kit-surfaces:` names something missing. From a worktree, pass `--private <main checkout>/docs/prior-art/private`, because the private folder is gitignored and exists only there.
 
 ## Evidence tiers
@@ -35,7 +35,7 @@ The method follows the multivocal literature review guidelines for software engi
    - GitHub: `gh search repos` and `gh search code`, awesome lists, and the repositories of the people the field cites;
    - official docs and vendor engineering blogs;
    - papers: arXiv and Google Scholar;
-   - X, Reddit, YouTube, Hacker News and dev.to through last30days or agent-reach;
+   - X, Reddit, YouTube, Hacker News, Digg and Techmeme through `~/.local/bin/last30days --plan <file>` (default depth, never bare and never `--quick`, because bare runs query Hacker News, Reddit and web grounding only while `--quick` strips GitHub, arXiv, Digg and Techmeme) or agent-reach, plus dev.to;
    - npm.
 3. **Rank and screen.** Outlet tier 1 is official docs, papers, books and white papers; tier 2 talks, videos, Q&A answers and wiki articles; tier 3 blog posts, threads and tweets. Code at a pinned SHA stands as its own evidence. Ask of each source who wrote it (authority), what backs its claims (accuracy), what it leaves out (coverage), what it sells (objectivity) and how old it is (date). Keep it when authority and accuracy hold, or when several tier-3 sources agree; record why each dropped source was dropped.
 4. **Dissect within the budget.** Shallow clone at a tag or commit into `/tmp`; read at most 8 files (3 per skill in a multi-skill repo); at most 10 closed issues or merged PRs, sorted by reactions or comments; the changelog. Delete the clone after. Study rejected projects too, and record the rejection with its reason. A source tied to an open agenda row has no file cap: list its mechanisms one by one, look each up in the kit (same, partial, opposite, absent) and say what was left unread.
@@ -56,7 +56,7 @@ At most two outside ideas a month may enter the kit on trial without a measured 
 
 ## Monthly breadth run
 
-Every fourth weekly run is a breadth run, and the user can start one at any time. First send one canary query per lane (arXiv, X, HN, dev.to, Reddit, GitHub repository search, agent-reach) and report any dead lane: last30days credentials kept in `/tmp` are lost on a reboot. Started by the user, its output is new or reopened agenda rows, not bulk notes. Started by the schedule, it lists row candidates in its summary and changes no row.
+Every fourth weekly run is a breadth run, and the user can start one at any time. First send one canary query per lane (arXiv, X, HN, dev.to, Reddit, GitHub repository search, `~/.local/bin/last30days --diagnose`, agent-reach) and report any dead lane: `~/.local/bin/last30days` points `PASSWORD_STORE_DIR` at an empty folder outside `/tmp` so reboots keep the clone and never touch the password store. Started by the user, its output is new or reopened agenda rows, not bulk notes. Started by the schedule, it lists row candidates in its summary and changes no row.
 
 ## Re-sweep cadence
 

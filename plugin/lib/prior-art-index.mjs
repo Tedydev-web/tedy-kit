@@ -133,7 +133,7 @@ export function agendaErrors(text, today) {
     const terms = keywords.split(",").map((term) => term.trim()).filter(Boolean);
     if (terms.length < 2 || terms.length > 6) errors.push(`agenda ${id}: keywords needs 2 to 6 terms`);
     if (status === "open") open += 1;
-    if (/^\d{6}$/.test(next) && next <= stamp) due += 1;
+    if (!["answered", "rejected"].includes(status) && /^\d{6}$/.test(next) && next <= stamp) due += 1;
   }
   return { errors, open, due };
 }
