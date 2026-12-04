@@ -63,17 +63,30 @@ test("hooks.json runs the host write gate on every tool name the gate refuses, a
   assert.ok(row, "no hook row for host-write-gate.mjs");
   assert.equal(row.hooks[0].onFailure, "block");
   const matcher = new RegExp(row.matcher);
-  for (const tool of ["mcp__t3-code__pull_request_create", "mcp__t3-code__comment_on_issue", "mcp__github__add_issue_comment", "mcp__github__merge_pull_request", "mcp__t3-code__set_issue_state"]) assert.match(tool, matcher);
+  for (const tool of ["mcp__t3-code__pull_request_create", "mcp__t3-code__comment_on_issue", "mcp__github__add_issue_comment", "mcp__github__merge_pull_request", "mcp__t3-code__set_issue_state", "mcp__t3-code__tool_call", "mcp__github__tool_call"]) assert.match(tool, matcher);
   for (const tool of ["Bash", "Read", "Edit", "mcp__plugin_context-mode_context-mode__ctx_execute", "mcp__plugin_figma_figma__get_metadata"]) assert.doesNotMatch(tool, matcher);
+  const noComments = new RegExp(rows.find((entry) => entry.hooks.some((hook) => hook.command.includes("no-comments-gate.mjs"))).matcher);
+  assert.doesNotMatch("TodoWrite", noComments);
+  assert.doesNotMatch("NotebookEdit", noComments);
+  const tokenGate = new RegExp(rows.find((entry) => entry.hooks.some((hook) => hook.command.includes("tracker-token-gate.mjs"))).matcher);
+  assert.doesNotMatch("TodoRead", tokenGate);
 });
 
 test("the host write gate's shim refuses a real hook call for a write tool and stays silent for a read tool", () => {
   const shim = new URL("../scripts/host-write-gate.mjs", import.meta.url).pathname;
-  const call = (tool_name) => spawnSync(process.execPath, [shim], { input: JSON.stringify({ tool_name, tool_input: {} }), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-host-write-state-") } });
+  const call = (tool_name, tool_input = {}) => spawnSync(process.execPath, [shim], { input: JSON.stringify({ tool_name, tool_input }), encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: tempDir("tedy-host-write-state-") } });
   const refused = call("mcp__t3-code__pull_request_create");
   assert.equal(refused.status, 0, refused.stderr);
   assert.equal(JSON.parse(refused.stdout).hookSpecificOutput.permissionDecision, "deny");
-  const read = call("mcp__t3-code__pull_request_read");
-  assert.equal(read.status, 0, read.stderr);
-  assert.equal(read.stdout, "");
+  const deferredWrite = call("mcp__t3-code__tool_call", { name: "pull_request_merge", arguments: { number: 1 } });
+  assert.equal(deferredWrite.status, 0, deferredWrite.stderr);
+  assert.equal(JSON.parse(deferredWrite.stdout).hookSpecificOutput.permissionDecision, "deny");
+  const deferredMalformed = call("mcp__t3-code__tool_call", {});
+  assert.equal(deferredMalformed.status, 0, deferredMalformed.stderr);
+  assert.equal(JSON.parse(deferredMalformed.stdout).hookSpecificOutput.permissionDecision, "ask");
+  for (const ok of [["mcp__t3-code__pull_request_read", {}], ["mcp__t3-code__tool_call", { name: "pull_request_read" }], ["mcp__t3-code__tool_call", { name: "link_pull_request" }], ["mcp__t3-code__tool_call", { name: "html_preview" }]]) {
+    const read = call(ok[0], ok[1]);
+    assert.equal(read.status, 0, read.stderr);
+    assert.equal(read.stdout, "");
+  }
 });

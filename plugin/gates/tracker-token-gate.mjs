@@ -95,8 +95,14 @@ export function evaluate(toolInput, host, { configFile = FIRST?.token.file, patt
   if (!existsSync(configFile)) return null;
   const config = real(configFile);
   const configDir = dirname(config);
-  if (typeof toolInput?.command === "string") {
-    const { paths, searched } = bashPaths(toolInput.command, cwd);
+  const shellCommands = [
+    ...(typeof toolInput?.command === "string" ? [toolInput.command] : []),
+    ...(toolInput?.language === "shell" && typeof toolInput?.code === "string" ? [toolInput.code] : []),
+    ...(Array.isArray(toolInput?.commands) ? toolInput.commands.map((item) => (typeof item === "string" ? item : item?.command)).filter((item) => typeof item === "string") : []),
+  ];
+  const shellCwd = typeof toolInput?.cwd === "string" && toolInput.path === undefined ? toolInput.cwd : process.env.CLAUDE_PROJECT_DIR ?? cwd;
+  for (const command of shellCommands) {
+    const { paths, searched } = bashPaths(command, command === toolInput?.command ? cwd : shellCwd);
     if ([...paths].some((path) => namesConfig(path, config))) return refuse("a word in the command resolves to the token file");
     if ([...searched].some((path) => contains(real(path), configDir))) return refuse("the command searches a folder that holds the token file");
   }

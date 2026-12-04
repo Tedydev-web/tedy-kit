@@ -270,24 +270,29 @@ const WEAKENING_SET = (profile, [name = "", key = "", value = ""]) =>
 
 export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir() } = {}) {
   const cwd = input.cwd ?? process.cwd();
-  const guarded = new Set(GUARDED_FILES.map((name) => real(join(profile, name))));
+  const guarded = new Set(GUARDED_FILES.flatMap((name) => [real(join(profile, name)), realFile(join(profile, name))]));
   const settingsFiles = [settings, join(dirname(settings), "settings.local.json")];
-  const files = new Set([...settingsFiles, ...settingsFiles.map(real)]);
+  const files = new Set([...settingsFiles, ...settingsFiles.map(real), ...settingsFiles.map(realFile)]);
   const releaseRoot = real(release);
   const places = { profile: real(profile), records: real(join(state, "deploy-tiers")), killSwitch: realFile(join(state, KILL_FILE)) };
   if (EDIT_TOOLS.has(input.tool_name)) {
     const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
     if (typeof path !== "string") return null;
-    const target = real(resolve(cwd, expandHome(path)));
-    if (guarded.has(target)) return REASON;
-    if (files.has(target)) return SETTINGS_REASON;
-    return tierEdit(input, realFile(resolve(cwd, expandHome(path))), places);
+    const resolved = resolve(cwd, expandHome(path));
+    const targets = [real(resolved), realFile(resolved)];
+    if (targets.some((target) => guarded.has(target))) return REASON;
+    if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
+    return tierEdit(input, realFile(resolved), places);
   }
   const code = input.tool_input?.code;
-  if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && typeof input.tool_input?.file === "string") {
-    const target = real(resolve(cwd, expandHome(input.tool_input.file)));
-    if (guarded.has(target)) return REASON;
-    if (files.has(target)) return SETTINGS_REASON;
+  if (CTX_CODE_TOOL.test(String(input.tool_name ?? ""))) {
+    for (const raw of [input.tool_input?.file, input.tool_input?.path]) {
+      if (typeof raw !== "string") continue;
+      const resolved = resolve(cwd, expandHome(raw));
+      const targets = [real(resolved), realFile(resolved)];
+      if (targets.some((target) => guarded.has(target))) return REASON;
+      if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
+    }
   }
   if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && input.tool_input?.language !== "shell" && typeof code === "string") {
     if (NAMES_SETTINGS.test(code) || [...files].some((file) => code.includes(file))) return SETTINGS_REASON;
@@ -310,7 +315,10 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "set")) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(places.profile, tokens.slice(at + 2, at + 5)))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
-      if (tokens.some((token, at) => (!reads || writtenAt(tokens, at)) && spellings(token).some((form) => guarded.has(real(resolve(dir, expandHome(form))))))) return REASON;
+      if (tokens.some((token, at) => (!reads || writtenAt(tokens, at)) && spellings(token).some((form) => {
+        const resolved = resolve(dir, expandHome(form));
+        return guarded.has(real(resolved)) || guarded.has(realFile(resolved));
+      }))) return REASON;
       if (!reads && (landsGuardedName(dir, tokens, places.profile) || writesInline(tokens, patterns))) return REASON;
       settingsChange ||= changesSettings(dir, tokens, command, files);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, command, places));

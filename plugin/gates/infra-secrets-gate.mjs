@@ -106,7 +106,8 @@ export function evaluate(input, { secretDir = secretDirOf(), trace = {} } = {}) 
   };
   if (CTX.test(tool)) {
     if (toolInput.language !== "shell" && typeof toolInput.code === "string" && toolInput.code.includes(RUNNER_SECRET_DIR)) return refuse("context-mode code names the secrets folder");
-    const own = typeof toolInput.cwd === "string" ? toolInput.cwd : cwd;
+    const isExecFile = /__ctx_execute_file$/.test(tool);
+    const own = !isExecFile && typeof toolInput.cwd === "string" ? toolInput.cwd : process.env.CLAUDE_PROJECT_DIR ?? cwd;
     const commands = toolInput.language === "shell" ? [toolInput.code] : Array.isArray(toolInput.commands) ? toolInput.commands.map((item) => (typeof item === "string" ? item : item?.command)) : [];
     if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir))) return refuse("a context-mode command reaches the secrets folder");
   }

@@ -96,7 +96,8 @@ function classifySsh(args, context) {
   const inner = classifyCommand(remote, "/", context.inventory, { depth: context.depth + 1, host });
   if (!inner.worst) return verdict("P", `ssh ${host} runs a command the gate found no program in`);
   const top = inner.findings.find((finding) => finding.refused) ?? inner.worst;
-  return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, unchecked: top.unchecked, deploy: inner.worst.deploy, inner: inner.findings });
+  const secretInArgv = inner.findings.some((finding) => finding.secretInArgv);
+  return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, unchecked: top.unchecked, deploy: inner.worst.deploy, ...(secretInArgv && { secretInArgv: true }), inner: inner.findings });
 }
 
 const looksUp = (wrappers) =>

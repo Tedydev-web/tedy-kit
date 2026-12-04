@@ -26,9 +26,12 @@ export function parseArgs(args) {
   if (!["read", "preview", "run", "input"].includes(verb) || split === -1 || split === rest.length - 1) return { error: USAGE };
   const flags = {};
   const head = rest.slice(0, split);
+  if (head.length % 2 !== 0) return { error: `missing value for ${head.at(-1)}; ${USAGE}` };
   for (let index = 0; index < head.length; index += 2) {
     if (!["--sha", "--preview", "--input"].includes(head[index])) return { error: `unknown option ${head[index]}; ${USAGE}` };
-    flags[head[index].slice(2)] = head[index + 1];
+    const key = head[index].slice(2);
+    if (Object.hasOwn(flags, key)) return { error: `duplicate option ${head[index]}; ${USAGE}` };
+    flags[key] = head[index + 1];
   }
   if (flags.sha !== undefined && !/^[0-9a-f]{40}$/.test(flags.sha)) return { error: "--sha takes a full 40-hex commit SHA" };
   return { verb, spec, argv: rest.slice(split + 1), sha: flags.sha, preview: flags.preview, input: flags.input };
@@ -150,81 +153,81 @@ export async function main(args, { env = process.env, write = (text) => process.
   };
 
   const work = async () => {
-    const mismatch = await identity(context, argv, vars);
-    if (mismatch) return refuse(mismatch);
-    let preview = verb === "preview" || (verb === "run" && pinned) ? await preflight({ execute, argv, env: vars, envFor: (program) => childEnv(env, context, [program]), state, context, finding: found }) : null;
-    if (preview?.failure) return refuse(`preview failed: ${preview.failure}`);
-    if (insert && preview) {
-      const current = await execute("pass", ["show", insert.entry], { env: passEnv });
-      const before = current.status === 0 ? current.stdout : "";
-      scrub = redactor([given.text, before].filter(Boolean), kept);
-      const text = namesChange(before, given.text);
-      preview = { ...preview, text, pinned: `${text}\n${given.digest}` };
-    }
-    for (const value of Object.values(preview?.shas ?? {})) if (value) kept.add(value);
-    if (verb === "preview") {
-      if (preview.plan) rmSync(preview.plan, { force: true });
-      const hash = hashOf(preview);
-      writeRecord(state, { hash, at: new Date().toISOString(), spec: context.spec, tier: context.tier, cls, argv, shown: shownArgv(argv), sha: sha ?? null, deploy: Boolean(found.deploy), shas: preview.shas });
-      const lines = [
-        `environment: ${context.spec} (tier ${context.tier})`,
-        ...(context.aws ? [`account: ${context.aws.account_id} (profile ${context.aws.profile})`] : []),
-        ...(context.hosts.length ? [`hosts: ${context.hosts.join(", ")}`] : []),
-        `class: ${cls}, ${MEANING[cls]}`,
-        `argv: ${shownArgv(argv)}`,
-        ...(preview.shas ? [`live: ${preview.shas.live ?? "none"}`, `to deploy: ${preview.shas.deploy ?? "none"}`, ...(preview.shas.head ? [`branch head: ${preview.shas.head}`] : [])] : []),
-      ];
-      write(`${lines.join("\n")}\n${framed(context.spec, context.tier, scrub(capped(preview.text)))}preview: ${hash}\nnext: node ${RUNNER} run ${context.spec} --preview ${hash}${sha ? ` --sha ${sha}` : ""} -- ${shownArgv(argv)}\n`);
-      audit({ decision: "previewed", tier: context.tier, class: cls, preview: hash, sha });
-      return 0;
-    }
-    if (preview) {
-      const hash = hashOf(preview);
-      const stale = !readRecord(state, parsed.preview) ? `no preview ${parsed.preview} was recorded; run preview first` : hash !== parsed.preview ? `the preview changed since ${parsed.preview} (now ${hash}); quote the new preview to the user, then run with --preview ${hash}` : found.deploy ? pinCheck(preview, sha) : null;
-      if (stale) {
-        if (preview.plan) rmSync(preview.plan, { force: true });
-        return refuse(stale);
-      }
-    }
-    let input;
-    let passValue;
-    if (insert) input = given.text;
-    if (secret) {
-      const read = await execute("pass", ["show", secret.entry], { env: passEnv });
-      if (read.status !== 0) return refuse(`could not read pass entry ${secret.entry} (exit ${read.status})`);
-      input = read.stdout.replace(/\r?\n$/, "");
-      passValue = input;
-      scrub = redactor([input], kept);
-    }
-    if (!audit({ decision: "start", tier: context.tier, class: cls, preview: parsed.preview, sha, ...(secret && { secret: secret.entry }) })) return refuse("the audit line could not be written");
-    let execArgv = preview?.execArgv ?? argv;
-    let secretDir = null;
-    let result;
+    let preview = null;
     try {
-      if (secret?.flag) {
-        mkdirSync(join(state, RUNNER_SECRET_DIR), { recursive: true, mode: 0o700 });
-        secretDir = mkdtempSync(join(state, RUNNER_SECRET_DIR, "run-"));
-        writeFileSync(join(secretDir, "value"), input, { mode: 0o600 });
-        execArgv = withFlag(execArgv, secret.flag, `file://${join(secretDir, "value")}`);
-        input = undefined;
+      const mismatch = await identity(context, argv, vars);
+      if (mismatch) return refuse(mismatch);
+      preview = verb === "preview" || (verb === "run" && pinned) ? await preflight({ execute, argv, env: vars, envFor: (program) => childEnv(env, context, [program]), state, context, finding: found }) : null;
+      if (preview?.failure) return refuse(`preview failed: ${preview.failure}`);
+      if (insert && preview) {
+        const current = await execute("pass", ["show", insert.entry], { env: passEnv });
+        const before = current.status === 0 ? current.stdout : "";
+        scrub = redactor([given.text, before].filter(Boolean), kept);
+        const text = namesChange(before, given.text);
+        preview = { ...preview, text, pinned: `${text}\n${given.digest}` };
       }
-      const [program, ...rest] = execArgv;
-      const owner = packOwning(argv);
-      result = owner?.execute ? await owner.execute({ argv, context, input }) : await execute(program, rest, { env: vars, input });
+      for (const value of Object.values(preview?.shas ?? {})) if (value) kept.add(value);
+      if (verb === "preview") {
+        const hash = hashOf(preview);
+        writeRecord(state, { hash, at: new Date().toISOString(), spec: context.spec, tier: context.tier, cls, argv, shown: shownArgv(argv), sha: sha ?? null, deploy: Boolean(found.deploy), shas: preview.shas });
+        const lines = [
+          `environment: ${context.spec} (tier ${context.tier})`,
+          ...(context.aws ? [`account: ${context.aws.account_id} (profile ${context.aws.profile})`] : []),
+          ...(context.hosts.length ? [`hosts: ${context.hosts.join(", ")}`] : []),
+          `class: ${cls}, ${MEANING[cls]}`,
+          `argv: ${shownArgv(argv)}`,
+          ...(preview.shas ? [`live: ${preview.shas.live ?? "none"}`, `to deploy: ${preview.shas.deploy ?? "none"}`, ...(preview.shas.head ? [`branch head: ${preview.shas.head}`] : [])] : []),
+        ];
+        write(`${lines.join("\n")}\n${framed(context.spec, context.tier, scrub(capped(preview.text)))}preview: ${hash}\nnext: node ${RUNNER} run ${context.spec} --preview ${hash}${sha ? ` --sha ${sha}` : ""} -- ${shownArgv(argv)}\n`);
+        audit({ decision: "previewed", tier: context.tier, class: cls, preview: hash, sha });
+        return 0;
+      }
+      if (preview) {
+        const hash = hashOf(preview);
+        const stale = !readRecord(state, parsed.preview) ? `no preview ${parsed.preview} was recorded; run preview first` : hash !== parsed.preview ? `the preview changed since ${parsed.preview} (now ${hash}); quote the new preview to the user, then run with --preview ${hash}` : found.deploy ? pinCheck(preview, sha) : null;
+        if (stale) return refuse(stale);
+      }
+      let input;
+      let passValue;
+      if (insert) input = given.text;
+      if (secret) {
+        const read = await execute("pass", ["show", secret.entry], { env: passEnv });
+        if (read.status !== 0) return refuse(`could not read pass entry ${secret.entry} (exit ${read.status})`);
+        input = read.stdout.replace(/\r?\n$/, "");
+        passValue = input;
+        scrub = redactor([input], kept);
+      }
+      if (!audit({ decision: "start", tier: context.tier, class: cls, preview: parsed.preview, sha, ...(secret && { secret: secret.entry }) })) return refuse("the audit line could not be written");
+      let execArgv = preview?.execArgv ?? argv;
+      let secretDir = null;
+      let result;
+      try {
+        if (secret?.flag) {
+          mkdirSync(join(state, RUNNER_SECRET_DIR), { recursive: true, mode: 0o700 });
+          secretDir = mkdtempSync(join(state, RUNNER_SECRET_DIR, "run-"));
+          writeFileSync(join(secretDir, "value"), input, { mode: 0o600 });
+          execArgv = withFlag(execArgv, secret.flag, `file://${join(secretDir, "value")}`);
+          input = undefined;
+        }
+        const [program, ...rest] = execArgv;
+        const owner = packOwning(argv);
+        result = owner?.execute ? await owner.execute({ argv, context, input }) : await execute(program, rest, { env: vars, input });
+      } finally {
+        if (secretDir) rmSync(secretDir, { recursive: true, force: true });
+      }
+      const aws = argv[0] === "aws" ? awsWords(argv.slice(1)) : null;
+      const body = aws && SECRET_VALUE_READS.has(`${aws.service} ${aws.op}`) ? projectSecrets(result.stdout) : result.stdout;
+      const text = scrub(cls === "R1" ? capped(body) : body);
+      write(cls === "R1" ? framed(context.spec, context.tier, text) : text);
+      if (result.stderr) warn(scrub(result.stderr));
+      const synced = insert?.secret.sync ?? secret?.sync;
+      if (result.status === 0 && insert) dropInput(given.file);
+      if (result.status === 0 && synced) write(`${namesDrift(synced, insert ? given.text : passValue, await targetValue(synced))}\n${insert ? `next: git -C ${context.passRoot} push\n` : ""}`);
+      audit({ decision: "ran", tier: context.tier, class: cls, preview: parsed.preview, sha, exit: result.status });
+      return result.status;
     } finally {
-      if (secretDir) rmSync(secretDir, { recursive: true, force: true });
+      if (preview?.plan) rmSync(preview.plan, { force: true });
     }
-    if (preview?.plan) rmSync(preview.plan, { force: true });
-    const aws = argv[0] === "aws" ? awsWords(argv.slice(1)) : null;
-    const body = aws && SECRET_VALUE_READS.has(`${aws.service} ${aws.op}`) ? projectSecrets(result.stdout) : result.stdout;
-    const text = scrub(cls === "R1" ? capped(body) : body);
-    write(cls === "R1" ? framed(context.spec, context.tier, text) : text);
-    if (result.stderr) warn(scrub(result.stderr));
-    const synced = insert?.secret.sync ?? secret?.sync;
-    if (result.status === 0 && insert) dropInput(given.file);
-    if (result.status === 0 && synced) write(`${namesDrift(synced, insert ? given.text : passValue, await targetValue(synced))}\n${insert ? `next: git -C ${context.passRoot} push\n` : ""}`);
-    audit({ decision: "ran", tier: context.tier, class: cls, preview: parsed.preview, sha, exit: result.status });
-    return result.status;
   };
 
   if (verb !== "run" || cls === "R0" || cls === "R1") return work();
