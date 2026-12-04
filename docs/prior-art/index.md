@@ -4,7 +4,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 33 entries
+- agent-skills: 34 entries
 - ai-models: 3 entries
 - backend: 2 entries
 - blockchain: 1 entry
@@ -14,10 +14,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - governance: 20 entries
 - guardrails: 31 entries
 - infra: 5 entries
-- platform: 16 entries
+- platform: 17 entries
 - product-pm: 7 entries
 - qa: 18 entries
-- release: 7 entries
+- release: 8 entries
 - research: 1 entry
 - security: 15 entries
 - testing: 16 entries
@@ -61,6 +61,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An eval earns its keep only if the ablated control fails tasks the full run passes and the full run still fails sometimes
   - Score activation as an exact set (an extra neighbour skill firing fails) and return no verdict, not a fail, when nothing was observed
   - Save the ablated arm once and compare later versions against it, because the absent skill's text cannot move that number
+- [EveryInc/compound-engineering-plugin](compound-engineering-plugin.md): you package one agent plugin across Claude Code and Google Antigravity, or verify a new host's manifest, hook and tool contracts against its live binary
+  - Probe the installed `agy` and `agy acp` binary on throwaway fixtures before writing converter or adapter code, because static docs lagged on `PostToolUse` `result` and hook exit codes
+  - Native Antigravity plugins read `<plugin-root>/hooks.json` (named-group format, flat arrays on `SessionStart` and `Stop`) and never stage `hooks/hooks.json`
+  - Prefix generated skill and agent names (`tedy-*`) so kebab-case skill folders never collide with user or third-party skills in `~/.gemini/config/`
 - [fagenorn/nix-config](nix-config.md): you hold each agent's model and effort to a declared matrix
   - Pin each agent's `model` and `effort` against one declared matrix and fail on drift or omission (Q20, S32)
   - Pin the exact set of agents that omit CLAUDE.md, so adding or dropping the flag is a visible test change (Q16, S32)
@@ -1059,6 +1063,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
   - Subagent and SDK switches pass unexamined, so a model pinned on a spawned agent is outside this guard (Q4, Q20)
+- [EveryInc/compound-engineering-plugin](compound-engineering-plugin.md): you package one agent plugin across Claude Code and Google Antigravity, or verify a new host's manifest, hook and tool contracts against its live binary
+  - Probe the installed `agy` and `agy acp` binary on throwaway fixtures before writing converter or adapter code, because static docs lagged on `PostToolUse` `result` and hook exit codes
+  - Native Antigravity plugins read `<plugin-root>/hooks.json` (named-group format, flat arrays on `SessionStart` and `Stop`) and never stage `hooks/hooks.json`
+  - Prefix generated skill and agent names (`tedy-*`) so kebab-case skill folders never collide with user or third-party skills in `~/.gemini/config/`
 - [git-bug/git-bug](git-bug.md): you bridge one local model of work items to several external trackers
   - A missing capability is the absence of a member plus one named refusal at the call site, not a separate manifest
 - [hitianqi/troupe](hitianqi-troupe.md): you design a gate where a human approves a plan or a step and later actions must refuse if the approved text changed, or you split work across parallel agents in worktrees
@@ -1325,6 +1333,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Command samples in the docs are replayed against the real CLI with their exit codes; a malformed marker fails, and the number of markers per file is pinned so a lost marker fails too (S6, S8)
   - Every checker fix lands with a test shown failing on the old main for the reason the issue gives, and a guard that cannot run is a skip, not a pass (S8)
   - The release keeps the package version and the version pins in shipped workflow templates equal through `check:metadata` in CI (S15)
+- [EveryInc/compound-engineering-plugin](compound-engineering-plugin.md): you package one agent plugin across Claude Code and Google Antigravity, or verify a new host's manifest, hook and tool contracts against its live binary
+  - Probe the installed `agy` and `agy acp` binary on throwaway fixtures before writing converter or adapter code, because static docs lagged on `PostToolUse` `result` and hook exit codes
+  - Native Antigravity plugins read `<plugin-root>/hooks.json` (named-group format, flat arrays on `SessionStart` and `Stop`) and never stage `hooks/hooks.json`
+  - Prefix generated skill and agent names (`tedy-*`) so kebab-case skill folders never collide with user or third-party skills in `~/.gemini/config/`
 - [evidentloop/sopify](sopify.md): you choose plan depth by script or gate releases on working doc links
   - Plan depth is chosen by a script from stated signals (file count over 5, new feature, cross-module, architecture change), and the script prints its reasons (S28)
   - Published docs are checked for relative links, anchors and heading order, and the checker's tests feed it a broken link and assert exit 1 (S6, S8)
