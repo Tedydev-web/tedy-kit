@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 export const FIRST_POSITION_ADR = 17;
+export const FIRST_SURFACE_ADR = 65;
+export const FIRST_SWEEP_ADR = 66;
 export const GRANDFATHERED = new Set([
   "0001-re-architecture-consolidation.md",
   "0002-publishing-and-push-approval.md",
@@ -42,12 +44,34 @@ function outsideFences(text) {
   });
 }
 
-function priorArtSection(text) {
+const SWEEP_RECEIPT = /^sweep-receipt: sha256:[0-9a-f]{16,64} \(([a-z0-9-]+(?:, [a-z0-9-]+)+), (\d+) hits\)$/;
+const DECISION_PLUGIN_PATH = /`(plugin\/[A-Za-z0-9_./-]+\.(?:mjs|cjs|js|json|md|sh))(?::\d+(?:-\d+)?)?`/g;
+
+function namedSection(text, heading) {
   const lines = outsideFences(text);
-  const start = lines.findIndex((line) => line.trim() === "## Prior art");
+  const start = lines.findIndex((line) => line.trim() === heading);
   if (start === -1) return null;
   const end = lines.findIndex((line, index) => index > start && /^## /.test(line));
   return lines.slice(start + 1, end === -1 ? undefined : end);
+}
+
+function priorArtSection(text) {
+  return namedSection(text, "## Prior art");
+}
+
+function decisionSurfaceErrors(text, pathExists) {
+  const section = namedSection(text, "## Decision");
+  if (!section) return [];
+  const seen = new Set();
+  const errors = [];
+  for (const line of section) {
+    for (const [, relPath] of line.matchAll(DECISION_PLUGIN_PATH)) {
+      if (seen.has(relPath)) continue;
+      seen.add(relPath);
+      if (!pathExists(relPath)) errors.push(`Decision names missing path "${relPath}"`);
+    }
+  }
+  return errors;
 }
 
 export function parseQueries(text) {
@@ -113,15 +137,26 @@ function positionErrors(section, positionRequired, positionExists) {
   return [];
 }
 
-export function checkAdrText(text, { cardExists, positionRequired = false, positionExists = null }) {
+export function checkAdrText(text, { cardExists, positionRequired = false, positionExists = null, sweepRequired = false, pathExists = null }) {
   const section = priorArtSection(text);
   if (!section) return ['no "## Prior art" section'];
-  return [...sourcesErrors(section, cardExists), ...positionErrors(section, positionRequired, positionExists)];
+  return [
+    ...sourcesErrors(section, cardExists, sweepRequired),
+    ...positionErrors(section, positionRequired, positionExists),
+    ...(pathExists ? decisionSurfaceErrors(text, pathExists) : []),
+  ];
 }
 
-function sourcesErrors(section, cardExists) {
+function sourcesErrors(section, cardExists, sweepRequired = false) {
+  const hasReceipt = section.some((line) => SWEEP_RECEIPT.test(line.trim()));
   const none = section.find((line) => line.startsWith("no prior art: "));
-  if (none) return queryLineErrors("no prior art", none.slice(14), "one");
+  if (none) {
+    const errs = queryLineErrors("no prior art", none.slice(14), "one");
+    if (sweepRequired && !hasReceipt) {
+      errs.push('from ADR 0066 on, a "no prior art:" line requires a "sweep-receipt: sha256:<hash> (<channels>, <n> hits)" line from prior-art-sweep.mjs');
+    }
+    return errs;
+  }
   const sources = [];
   const errors = [];
   for (const line of section) {
@@ -134,8 +169,17 @@ function sourcesErrors(section, cardExists) {
   if (!sources.length) return ['no sources and no "no prior art:" line'];
   for (const source of sources) errors.push(...sourceErrors(source, cardExists));
   const noSocial = section.find((line) => line.startsWith("no social prior art: "));
-  if (noSocial) errors.push(...queryLineErrors("no social prior art", noSocial.slice(21), "all"));
-  else if (!sources.some((source) => SOCIAL.has(source.header[4]))) errors.push('no social source and no "no social prior art:" line');
+  if (noSocial) {
+    errors.push(...queryLineErrors("no social prior art", noSocial.slice(21), "all"));
+    if (sweepRequired && !hasReceipt) {
+      errors.push('from ADR 0066 on, a "no social prior art:" line requires a "sweep-receipt: sha256:<hash> (<channels>, <n> hits)" line from prior-art-sweep.mjs');
+    }
+  } else if (!sources.some((source) => SOCIAL.has(source.header[4]))) {
+    errors.push('no social source and no "no social prior art:" line');
+  }
+  if (sweepRequired && !noSocial && new Set(sources.map((source) => source.header[4])).size < 2) {
+    errors.push("from ADR 0066 on, ## Prior art requires sources from at least two channels");
+  }
   return errors;
 }
 
@@ -145,11 +189,16 @@ export function checkAdrFolder(adrDir, cardsDir) {
   const cardExists = (slug) => existsSync(join(cardsDir, `${slug}.md`));
   const positionsDir = join(cardsDir, "private", "positions");
   const positionExists = existsSync(positionsDir) ? (slug) => existsSync(join(positionsDir, `${slug}.md`)) : null;
+  const repoRoot = dirname(dirname(adrDir));
+  const hasPluginTree = existsSync(join(repoRoot, "plugin"));
   return names.flatMap((file) => {
     if (!ADR_NAME.test(file)) return [{ file, error: "name is not NNNN-kebab-case.md" }];
     if (GRANDFATHERED.has(file)) return [];
-    const positionRequired = Number(file.slice(0, 4)) >= FIRST_POSITION_ADR;
-    return checkAdrText(readFileSync(join(adrDir, file), "utf8"), { cardExists, positionRequired, positionExists }).map((error) => ({ file, error }));
+    const num = Number(file.slice(0, 4));
+    const positionRequired = num >= FIRST_POSITION_ADR;
+    const sweepRequired = num >= FIRST_SWEEP_ADR;
+    const pathExists = num >= FIRST_SURFACE_ADR && hasPluginTree ? (rel) => existsSync(join(repoRoot, rel)) : null;
+    return checkAdrText(readFileSync(join(adrDir, file), "utf8"), { cardExists, positionRequired, positionExists, sweepRequired, pathExists }).map((error) => ({ file, error }));
   });
 }
 

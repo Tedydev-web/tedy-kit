@@ -4,22 +4,22 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 34 entries
+- agent-skills: 36 entries
 - ai-models: 3 entries
 - backend: 2 entries
 - blockchain: 1 entry
-- cost: 24 entries
+- cost: 25 entries
 - evals: 24 entries
 - frontend: 1 entry
-- governance: 20 entries
-- guardrails: 31 entries
+- governance: 21 entries
+- guardrails: 35 entries
 - infra: 5 entries
-- platform: 17 entries
+- platform: 22 entries
 - product-pm: 7 entries
 - qa: 18 entries
-- release: 8 entries
+- release: 9 entries
 - research: 1 entry
-- security: 15 entries
+- security: 17 entries
 - testing: 16 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -30,12 +30,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A walk that sees only the skill folder misses shared on-demand text (S32, Q9)
   - Count in the platform's unit and name it (S32, Q8, Q9)
   - An exclusion from a budget must be explicit and reported (S32, S8)
-- [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, skills, hooks) or budget the text every session loads
+- [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
   - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9)
   - The combined always-on figure is computed but never fails, and its 400-line threshold is the tool's own guess (S32, Q7)
   - The listing budget is counted as name plus description plus `when_to_use`, each entry capped at 1,536, total against an assumed 8,000 characters (S32, Q8)
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
+  - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
 - [aicodeking/deepseek-stack](aicodeking-deepseek-stack.md): you write a loop skill (verify, review, plan, unstick) and need concrete round caps, stop conditions and evidence demands
   - After two failed fixes, write the one assumption they shared and test it with the cheapest yes/no probe before any third attempt
   - A reviewer that times out or errors is not an approval
@@ -133,6 +134,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
+  - Not taken
+- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+  - Set `model
+  - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Not taken
 - [MiniMax-AI/mcode-stack](minimax-ai-mcode-stack.md): Tuning how review findings are allowed to block (evidence ladder, refuting verifier, round cap) or writing a checklist skill about subagent splits, long commands or per-turn context.
   - Gate blocking on how a finding was proven, not on a label
@@ -248,6 +253,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Compression without trigger or reason loses the operative step (Attack the Premise against its poteto source)
   - Push to main, agent-chosen disk cleanup and "Delete dead code"
   - Threshold drift between skill and tools (`< 10` and "eliminate ≥ 0.8" in the skill against "5–30 worth a look" and "candidates … worth review" in the tools); at 100% coverage CRAP equals CC, so `< 10` forces a split of any function with CC ≥ 10
+- [vshulcz/deja-vu](deja-vu.md): you parse Antigravity transcripts, resolve subagent identity from brain/.system_generated/subagents, or normalize CLI and Desktop IDE tool payloads
+  - Read `<brain>/<parentId>/.system_generated/subagents/<subId>.json` (`subagentDescriptor.typeName`) first for O(1) subagent role resolution before consulting `<state>/agy-subagents/` or bounded parent transcript tails
+  - Unwrap double-JSON-encoded string arguments when falling back to compact `transcript.jsonl` and recognize IDE tool-result step types (`RUN_COMMAND`, `VIEW_FILE`, `CODE_ACTION`, `LIST_DIRECTORY`, `COMMAND_STATUS`)
+  - Normalize Desktop IDE tool names (`view_file`, `read_many_files`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`) and `file://` URIs inside `antigravity-hook.mjs` while keeping `hooks.json` `PreToolUse` `matcher
 - [wshobson/agents](wshobson-agents.md): you keep a large or multi-harness agent kit consistent with mechanical drift checks, or label which of your eval layers are validated
   - Check every number a doc quotes against the thing it counts, because quoted counts go stale on every change (#676)
   - Give every lint or test failure a `Fix:` line that says what to do
@@ -310,12 +319,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A walk that sees only the skill folder misses shared on-demand text (S32, Q9)
   - Count in the platform's unit and name it (S32, Q8, Q9)
   - An exclusion from a budget must be explicit and reported (S32, S8)
-- [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, skills, hooks) or budget the text every session loads
+- [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
   - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9)
   - The combined always-on figure is computed but never fails, and its 400-line threshold is the tool's own guess (S32, Q7)
   - The listing budget is counted as name plus description plus `when_to_use`, each entry capped at 1,536, total against an assumed 8,000 characters (S32, Q8)
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
+  - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
 - [alexgreensh/token-optimizer](token-optimizer.md): you measure a session's context use and cost and act on it through hooks
   - A nudge's "once per session" is a tested property, not prose (S32, Q10)
   - Re-emit only on new information (S32, Q10)
@@ -395,6 +405,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Journal every settings write and undo per key only while the key still holds the value this change wrote, so a later change wins
   - Price a setting from the user's own transcripts offline and label it an upper bound, because a replay cannot see re-reads after a summary
   - Free context by eliding stale tool outputs (a file re-read or edited later) at the compaction point only, never on a turn of its own, so the prompt cache is rebuilt rarely
+- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+  - Set `model
+  - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Not taken
 - [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
   - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
   - Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10)
@@ -728,6 +742,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
+- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+  - Set `model
+  - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Not taken
 - [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
   - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
   - A dev reply that says only "no" is not a dismissal. Require a reason, and default to still open when unsure
@@ -807,6 +825,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Never activate instructions a repository ships just because it was opened
   - Stop hooks honour `stop_hook_active`
   - Not taken
+- [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
+  - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9)
+  - The combined always-on figure is computed but never fails, and its 400-line threshold is the tool's own guess (S32, Q7)
+  - The listing budget is counted as name plus description plus `when_to_use`, each entry capped at 1,536, total against an assumed 8,000 characters (S32, Q8)
+  - Count in the unit the platform counts, and say which (S32, Q8, Q9)
+  - A size rule must count only what is loaded, and its page must match its code (S32, S8)
+  - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
 - [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments, filters false positives, reports a finding it could not confirm, or shows a review that failed or ran in part
   - Account for every reviewable file as reviewed or skipped with a reason
   - Asymmetric fact-check
@@ -829,6 +854,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Text that a subagent declines can still reach the parent through the subagent's report, so findings should cite code, never quote comment text as fact
   - For a reversible bulk edit, reserve a private undo record first and refuse to undo any block that changed
   - Prove an edit adds comments only by comparing syntax trees with positions removed
+- [arthurcavallari/agy-plugin-porter](agy-plugin-porter.md): you write an Antigravity hook shim across CLI and Desktop IDE, handle stringified MCP arguments or Windows hook commands, or audit Stop hook loop guards
+  - Parse stringified JSON `Arguments` on `call_mcp_tool` and fail closed when malformed so deferred MCP tool calls cannot bypass `host-write-gate`
+  - Guard `Stop` continuation nudges with `Number(raw?.executionNum ?? 0) > 0` alongside `continuationActive === true`
+  - Keep `hooks.json` commands unquoted and relative (`node ./scripts/antigravity-hook.mjs <Event>`) and never emit `{}` on `PreToolUse`
 - [aryehlev/PeerHarness](aryehlev-peerharness.md): letting an agent draft rules or lessons from user corrections while keeping, sharing and approving them a human-only step the agent session cannot answer
   - The agent may draft a rule or lesson but cannot answer the approval
   - Text written into a SKILL.md or command file from outside input must be scanned for load-time shell syntax
@@ -888,6 +917,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Shell commands are normalised (quotes, `$HOME`, `~`, rm flags in any form) before the PreToolUse policy matches them, untrusted text is decoded (base64, invisible characters, homoglyphs) for injection matching, and the sandbox refuses to run unconfined when no backend exists (S26)
   - A negative-fixture test that nothing runs proves nothing (S8)
   - A cap on fix attempts and a class sweep after a fix are skill prose here (S29, S17)
+- [flavien-ia/claude-plugin-port](claude-plugin-port.md): you compile a Claude Code plugin into a native Google Antigravity bundle, pass hook event names via argv, or swap installed plugin directories without duplicate discovery
+  - Self-checking scripts inside a compiled Antigravity bundle must resolve the canonical Claude source outside the bundle instead of assuming `.claude-plugin/plugin.json` and `hooks/hooks.json` sit beside them
+  - Pass the hook event name on `argv[2]` in `hooks.json` and prefer `toolCall.args.Cwd` for `run_command` working directory resolution
+  - Keep temporary stage and backup directories out of `~/.gemini/config/plugins/` during bundle swaps so concurrent `agy` startups never scan duplicate plugins
 - [fsantibanezleal/CAOS_Batuta](caos-batuta.md): you want proof from git history that every green test run came after a red one
   - A red counts only when one of the new tests fails by its own name
   - History replay
@@ -1016,6 +1049,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Compression without trigger or reason loses the operative step (Attack the Premise against its poteto source)
   - Push to main, agent-chosen disk cleanup and "Delete dead code"
   - Threshold drift between skill and tools (`< 10` and "eliminate ≥ 0.8" in the skill against "5–30 worth a look" and "candidates … worth review" in the tools); at 100% coverage CRAP equals CC, so `< 10` forces a split of any function with CC ≥ 10
+- [vshulcz/deja-vu](deja-vu.md): you parse Antigravity transcripts, resolve subagent identity from brain/.system_generated/subagents, or normalize CLI and Desktop IDE tool payloads
+  - Read `<brain>/<parentId>/.system_generated/subagents/<subId>.json` (`subagentDescriptor.typeName`) first for O(1) subagent role resolution before consulting `<state>/agy-subagents/` or bounded parent transcript tails
+  - Unwrap double-JSON-encoded string arguments when falling back to compact `transcript.jsonl` and recognize IDE tool-result step types (`RUN_COMMAND`, `VIEW_FILE`, `CODE_ACTION`, `LIST_DIRECTORY`, `COMMAND_STATUS`)
+  - Normalize Desktop IDE tool names (`view_file`, `read_many_files`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`) and `file://` URIs inside `antigravity-hook.mjs` while keeping `hooks.json` `PreToolUse` `matcher
 
 ## infra: servers, CI/CD, containers, networking and high availability
 
@@ -1053,12 +1090,23 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Never activate instructions a repository ships just because it was opened
   - Stop hooks honour `stop_hook_active`
   - Not taken
+- [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
+  - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9)
+  - The combined always-on figure is computed but never fails, and its 400-line threshold is the tool's own guess (S32, Q7)
+  - The listing budget is counted as name plus description plus `when_to_use`, each entry capped at 1,536, total against an assumed 8,000 characters (S32, Q8)
+  - Count in the unit the platform counts, and say which (S32, Q8, Q9)
+  - A size rule must count only what is loaded, and its page must match its code (S32, S8)
+  - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
 - [anthropics/claude-plugins-official](claude-plugins-official.md): you match a codebase's needs to Claude Code surfaces or attribute token spend per skill and subagent
   - Before recommending a surface, read the project's existing Claude Code config and map each codebase signal to a surface type (S27)
   - Token and cache spend is attributed per skill, per subagent type and per prompt, and a call with more than 100k uncached input is listed as a cache break (S32)
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+- [arthurcavallari/agy-plugin-porter](agy-plugin-porter.md): you write an Antigravity hook shim across CLI and Desktop IDE, handle stringified MCP arguments or Windows hook commands, or audit Stop hook loop guards
+  - Parse stringified JSON `Arguments` on `call_mcp_tool` and fail closed when malformed so deferred MCP tool calls cannot bypass `host-write-gate`
+  - Guard `Stop` continuation nudges with `Number(raw?.executionNum ?? 0) > 0` alongside `continuationActive === true`
+  - Keep `hooks.json` commands unquoted and relative (`node ./scripts/antigravity-hook.mjs <Event>`) and never emit `{}` on `PreToolUse`
 - [dbrownjave/claude-token-saver](claude-token-saver.md): a model switch in the middle of a session would throw away a warm prompt cache
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
@@ -1067,6 +1115,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Probe the installed `agy` and `agy acp` binary on throwaway fixtures before writing converter or adapter code, because static docs lagged on `PostToolUse` `result` and hook exit codes
   - Native Antigravity plugins read `<plugin-root>/hooks.json` (named-group format, flat arrays on `SessionStart` and `Stop`) and never stage `hooks/hooks.json`
   - Prefix generated skill and agent names (`tedy-*`) so kebab-case skill folders never collide with user or third-party skills in `~/.gemini/config/`
+- [flavien-ia/claude-plugin-port](claude-plugin-port.md): you compile a Claude Code plugin into a native Google Antigravity bundle, pass hook event names via argv, or swap installed plugin directories without duplicate discovery
+  - Self-checking scripts inside a compiled Antigravity bundle must resolve the canonical Claude source outside the bundle instead of assuming `.claude-plugin/plugin.json` and `hooks/hooks.json` sit beside them
+  - Pass the hook event name on `argv[2]` in `hooks.json` and prefer `toolCall.args.Cwd` for `run_command` working directory resolution
+  - Keep temporary stage and backup directories out of `~/.gemini/config/plugins/` during bundle swaps so concurrent `agy` startups never scan duplicate plugins
 - [git-bug/git-bug](git-bug.md): you bridge one local model of work items to several external trackers
   - A missing capability is the absence of a member plus one named refusal at the call site, not a separate manifest
 - [hitianqi/troupe](hitianqi-troupe.md): you design a gate where a human approves a plan or a step and later actions must refuse if the approved text changed, or you split work across parallel agents in worktrees
@@ -1086,6 +1138,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Split capability
   - Card-and-resume waiting for a human is the design the kit tried and removed, because subagents cannot ask and the user lost sight of the work
   - Resuming a long session for a check that finds nothing still re-reads the full history; probe with a cheap script and start fresh from a state file
+- [michael-denyer/pstack-claude](pstack-claude.md): you enforce mechanical cross-host runtime obligations, choose Antigravity subagent model settings, or design anti-drift verification checks
+  - Set `model
+  - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Not taken
 - [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
   - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
   - Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10)
@@ -1141,6 +1197,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Read the console after acting on a screen
   - Local finding, not in the guide
   - Not taken as a default
+- [vshulcz/deja-vu](deja-vu.md): you parse Antigravity transcripts, resolve subagent identity from brain/.system_generated/subagents, or normalize CLI and Desktop IDE tool payloads
+  - Read `<brain>/<parentId>/.system_generated/subagents/<subId>.json` (`subagentDescriptor.typeName`) first for O(1) subagent role resolution before consulting `<state>/agy-subagents/` or bounded parent transcript tails
+  - Unwrap double-JSON-encoded string arguments when falling back to compact `transcript.jsonl` and recognize IDE tool-result step types (`RUN_COMMAND`, `VIEW_FILE`, `CODE_ACTION`, `LIST_DIRECTORY`, `COMMAND_STATUS`)
+  - Normalize Desktop IDE tool names (`view_file`, `read_many_files`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`) and `file://` URIs inside `antigravity-hook.mjs` while keeping `hooks.json` `PreToolUse` `matcher
 - [yonatangross/orchestkit](orchestkit.md): a model switch in the middle of a session would re-cache a large context
   - A mid-session switch on a warm large context is a counted cost, 113 switches in one month on one machine, 102 of them above 100k tokens, about 592 USD of estimated cache writes (Q4, S32)
   - A hook on the switch does not replace a static check on skill front matter (Q4, S32)
@@ -1346,6 +1406,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every changelog entry names the plan package that produced it (Summary, Changed, Plan Packages), and the plan schema fixes sections Context / Why, Scope, Constraints / Not-in-scope and Next in that order (S3, S21)
   - A fix to one writer's guard is applied to its sibling writer and to the next field with the same failure (S17)
   - The reference's cites for S4 and S14 do not show the mechanism at this sha
+- [flavien-ia/claude-plugin-port](claude-plugin-port.md): you compile a Claude Code plugin into a native Google Antigravity bundle, pass hook event names via argv, or swap installed plugin directories without duplicate discovery
+  - Self-checking scripts inside a compiled Antigravity bundle must resolve the canonical Claude source outside the bundle instead of assuming `.claude-plugin/plugin.json` and `hooks/hooks.json` sit beside them
+  - Pass the hook event name on `argv[2]` in `hooks.json` and prefer `toolCall.args.Cwd` for `run_command` working directory resolution
+  - Keep temporary stage and backup directories out of `~/.gemini/config/plugins/` during bundle swaps so concurrent `agy` startups never scan duplicate plugins
 - [orchidautomation/pluxx](pluxx.md): one plugin source must build for Claude Code, Codex, Cursor and other hosts
   - A proof receipt marked current must match the package version, come from a commit reachable from the branch, pass every command, and for environment tiers be under 30 days old; CI runs this on every push and the release chain runs it first (S1, S2, S13)
   - The waiver is too cheap
@@ -1378,12 +1442,23 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## security: secrets, permissions, supply chain and attack surface
 
+- [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
+  - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9)
+  - The combined always-on figure is computed but never fails, and its 400-line threshold is the tool's own guess (S32, Q7)
+  - The listing budget is counted as name plus description plus `when_to_use`, each entry capped at 1,536, total against an assumed 8,000 characters (S32, Q8)
+  - Count in the unit the platform counts, and say which (S32, Q8, Q9)
+  - A size rule must count only what is loaded, and its page must match its code (S32, S8)
+  - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
 - [Arcanum-Sec/SpikeStrip](arcanum-sec-spikestrip.md): you decide how an agent that reads untrusted source (a teammate's PR, a scanned site) should treat comments, or how a reversible bulk edit keeps a private undo record
   - Treat source comments in a PR under review as untrusted data like instruction files, since they can plant false leads
   - A required reachability proof per finding defends against fabricated vulnerability leads, because a decoy comment names no real caller or route
   - Text that a subagent declines can still reach the parent through the subagent's report, so findings should cite code, never quote comment text as fact
   - For a reversible bulk edit, reserve a private undo record first and refuse to undo any block that changed
   - Prove an edit adds comments only by comparing syntax trees with positions removed
+- [arthurcavallari/agy-plugin-porter](agy-plugin-porter.md): you write an Antigravity hook shim across CLI and Desktop IDE, handle stringified MCP arguments or Windows hook commands, or audit Stop hook loop guards
+  - Parse stringified JSON `Arguments` on `call_mcp_tool` and fail closed when malformed so deferred MCP tool calls cannot bypass `host-write-gate`
+  - Guard `Stop` continuation nudges with `Number(raw?.executionNum ?? 0) > 0` alongside `continuationActive === true`
+  - Keep `hooks.json` commands unquoted and relative (`node ./scripts/antigravity-hook.mjs <Event>`) and never emit `{}` on `PreToolUse`
 - [BridgLabs/opencodereview](bridglabs-opencodereview.md): you decide how an AI reviewer is sandboxed, how its citations are checked mechanically, which revision its rule files come from, or whether its comments may post without a person
   - Check every reviewer citation mechanically (exact quote on the cited line, nearest within 3, tie fails), one repair, then drop with a warning and never call the review clean
   - Compare the reviewer's list of read files with the diff's file list in the same validator

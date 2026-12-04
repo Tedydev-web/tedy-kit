@@ -1,11 +1,11 @@
 ---
 name: agent-sh/agnix
-pinned: https://github.com/agent-sh/agnix/tree/0247144e59ee88337cdecc832b887718dc2acc44
+pinned: https://github.com/agent-sh/agnix/tree/5b6ae3aafccb1158cd91f2c4eb83d394e45ab587
 license: MIT OR Apache-2.0
-studied: 2026-10-30
+studied: 2026-12-04
 channel: github
-domains: agent-skills, cost
-use-when: you lint agent configuration files (CLAUDE.md, skills, hooks) or budget the text every session loads
+domains: agent-skills, cost, platform, guardrails, security
+use-when: you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
 ---
 
 # agent-sh/agnix
@@ -35,6 +35,9 @@ A supplement of sweep 261021-canon, not reference-labelled: agnix, a Rust linter
 - https://github.com/agent-sh/agnix/blob/0247144e59ee88337cdecc832b887718dc2acc44/crates/agnix-cli/src/main.rs#L763-L765 "if has_errors || (cli.strict && has_warnings) {"
 - https://github.com/agent-sh/agnix/blob/0247144e59ee88337cdecc832b887718dc2acc44/crates/agnix-core/src/rules/claude_settings.rs#L30-L31 "`promptCacheTtl` enum (CC-SET-026, added in Claude Code v2.1.242)."
   - A value check only; no rule in `crates/agnix-core/src/rules` reads a Claude hook's `additionalContext` (the word appears only in the Codex hooks rule file).
+- https://github.com/agent-sh/agnix/blob/5b6ae3aafccb1158cd91f2c4eb83d394e45ab587/crates/agnix-core/src/file_types/native.rs#L406 "pub(crate) const AGY_PROJECT_FOLDERS: &[&str] ="
+- https://github.com/agent-sh/agnix/blob/5b6ae3aafccb1158cd91f2c4eb83d394e45ab587/crates/agnix-core/src/file_types/native.rs#L449-L454 "let agy_cli = sequence(&parts,"
+- https://github.com/agent-sh/agnix/blob/5b6ae3aafccb1158cd91f2c4eb83d394e45ab587/crates/agnix-core/src/rules/antigravity.rs#L18-L37 "const RULES: &[&str] = &["
 
 ## Issues and changelog
 Closed issues sorted by comments are mostly bot "Spec Drift Detected" and "Tool release" tickets, so the three below were picked by relevance to the footprint rules. `CHANGELOG.md` lines 114, 137 and 962 below.
@@ -50,6 +53,8 @@ Closed issues sorted by comments are mostly bot "Spec Drift Detected" and "Tool 
   - Broke: AS-015 summed a skill folder's size including a gitignored `node_modules` that the file walk skips, so it failed a skill on bytes nothing loads. Fixed: PR 1739 counts only what the walk keeps.
 - https://github.com/agent-sh/agnix/pull/1416 "add CC-SET-026/027 for main and subagent prompt-cache TTL enums"
   - Broke: `promptCacheTtl` and `subagentPromptCacheTtl` values went unchecked. Fixed: enum validation only; which TTL pays off is not judged.
+- https://github.com/google-antigravity/antigravity-cli/issues/1400 "In headless print mode (`-p` / `--print`), `agy` loads `.agents/hooks.json` (and plugin `hooks.json`) from a workspace and runs its `SessionStart` / `PreInvocation` handlers as shell commands"
+  - Broke: untrusted PR checkouts with `.agents/hooks.json` (or its `.agent/`, `_agents/`, `_agent/` aliases) run arbitrary commands in `agy -p` and `agy acp` without a trust prompt. Fixed in `tedy-kit` (ADR 0066) across `review-worktree.mjs`, `profile-guard-gate.mjs` and `pushed-claude-settings.mjs`.
 
 ## Lessons
 - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9): main.rs lines 763-765, claude_md.rs lines 612-616, claude_ext.rs lines 575-579. Touches plugin/tests/skill-size.test.mjs:12 (a plain `node:test` assert, always failing) and plugin/lib/kit-checks.mjs:123 (description error, always failing); overlap, the kit is stricter than agnix by default; none.
@@ -58,3 +63,4 @@ Closed issues sorted by comments are mostly bot "Spec Drift Detected" and "Tool 
 - Count in the unit the platform counts, and say which (S32, Q8, Q9): mod.rs line 1047 counts `chars()`, portable.rs line 502 estimates tokens as characters over 4, CC-MEM-016 picks the larger reading of 25 KB to avoid false positives (schemas/claude_md.rs lines 38-40). Touches plugin/tests/skill-size.test.mjs:10 and plugin/lib/kit-checks.mjs:123 (JavaScript `.length`, UTF-16 code units); partial; none for ASCII text, a one-word change if a budget ever needs code points.
 - A size rule must count only what is loaded, and its page must match its code (S32, S8): issue 1738 (gitignored payload counted), PR 887 (doc said 500, code 200), changelog line 962 (rule run on the wrong client). Touches plugin/tests/skill-size.test.mjs:9 (`readdirSync(SKILLS)` picks the skill files) and docs/adr/0006-rules-size-budget.md:16; overlap; none.
 - Not covered: hook output size or repetition (Q10; no Claude `additionalContext` rule), whether a cache TTL pays off (Q1; CC-SET-026/027 check the enum only), plugin skills in the listing total, duplicated blocks across always-on files (Q7).
+- Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules): guard `~/.gemini/antigravity-cli/{settings,keybindings}.json` and all four workspace customization folder aliases (`.agents`, `.agent`, `_agents`, `_agent`) plus `.antigravity-plugin/`, quote agent `description` YAML strings (`AGY-AG-001`), strip `argument-hint` in compiled skills (`XP-SK-001`), write `~/` portable paths in `~/.gemini/GEMINI.md` (`XP-003`), and recursively measure `@[label](path)` imports (`AGY-RL-003`): touches `plugin/gates/profile-guard-gate.mjs:290`, `plugin/lib/review-worktree.mjs:6` and `plugin/lib/antigravity-build.mjs:60`; gaps closed in ADR 0066; low cost.

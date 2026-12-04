@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CTX_TOOL } from "./shell-unreadable.mjs";
 
 const KIT_HOOKS = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
+const AGY_HOOKS = fileURLToPath(new URL("../hooks.json", import.meta.url));
 const KNOWN_SHELL_TOOLS = ["ctx_execute", "ctx_execute_file", "ctx_batch", "ctx_batch_execute"];
 const TOOL_PREFIX = "mcp__plugin_context-mode_context-mode__";
 const TOOL_ORDER = /\bTOOL_ORDER = Object\.freeze\(\[([^\]]*)\]\)/;
@@ -45,12 +46,23 @@ export function hostTools(env = process.env, hooksFile = KIT_HOOKS) {
   const { install, warning } = installedContextMode(env);
   if (!install) return result(true, "context-mode not found", warning);
   let matcher;
-  try {
-    const entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("/git-gate.mjs")));
-    if (!entry) return [false, `git-gate is not registered in ${hooksFile}`];
-    matcher = new RegExp(entry.matcher);
-  } catch (error) {
-    return [false, `${hooksFile}: ${error.message}`];
+  if (hooksFile === KIT_HOOKS && !existsSync(KIT_HOOKS) && existsSync(AGY_HOOKS)) {
+    try {
+      const pre = JSON.parse(readFileSync(AGY_HOOKS, "utf8"))?.["tedy-gates"]?.PreToolUse ?? [];
+      const ok = pre.some((group) => group.matcher === "" && group.hooks?.some((hook) => hook.command?.includes("antigravity-hook.mjs")));
+      if (!ok) return [false, `antigravity-hook.mjs is not registered on PreToolUse in ${AGY_HOOKS}`];
+      matcher = /.*/;
+    } catch (error) {
+      return [false, `${AGY_HOOKS}: ${error.message}`];
+    }
+  } else {
+    try {
+      const entry = JSON.parse(readFileSync(hooksFile, "utf8")).hooks.PreToolUse.find((group) => group.hooks.some((hook) => hook.command.includes("/git-gate.mjs")));
+      if (!entry) return [false, `git-gate is not registered in ${hooksFile}`];
+      matcher = new RegExp(entry.matcher);
+    } catch (error) {
+      return [false, `${hooksFile}: ${error.message}`];
+    }
   }
   const list = toolList(install.installPath);
   const version = `context-mode ${install.version ?? "of unknown version"}`;

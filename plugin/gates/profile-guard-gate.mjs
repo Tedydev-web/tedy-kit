@@ -25,7 +25,8 @@ const RG_PREPROCESSOR = /^--(?:pre|hostname-bin)(?:=|$)/;
 const GIT_WRITES_OR_RUNS = /^(?:--output(?:=|$)|--ext-diff$|-O|--open-files-in-pager(?:=|$))/;
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
 const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
-const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|GEMINI\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:hooks|plugins|rules)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)/;
+const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|keybindings\.json|GEMINI\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:antigravity-cli|hooks|plugins|rules|skills|agents)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)|(?:\.agents?|_agents?)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|(?:hooks|plugins)\b)|\.antigravity-plugin\b/;
+const WORKSPACE_AGY_EXEC = /(?:^|[\\/])(?:\.agents?|_agents?)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|(?:hooks|plugins)(?:[\\/]|$))|(?:^|[\\/])\.antigravity-plugin(?:[\\/]|$)/i;
 const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
 const HOME_VARIABLE = /^\$(?:\{HOME\}|HOME(?![A-Za-z0-9_]))/;
 const NAMES_TIER_FILES = /\binfra\.json\b|deploy-tiers/;
@@ -297,7 +298,11 @@ function agySettingsPlaces(gemini, t3Providers) {
       join(g, "GEMINI.md"),
       join(g, "AGENTS.md"),
       join(g, "antigravity", "settings.json"),
+      join(g, "antigravity", "settings.local.json"),
       join(g, "antigravity", "GEMINI.md"),
+      join(g, "antigravity-cli", "settings.json"),
+      join(g, "antigravity-cli", "settings.local.json"),
+      join(g, "antigravity-cli", "keybindings.json"),
       join(g, "antigravity-acp", "settings.json"),
       join(g, "config", "config.json"),
       join(g, "config", "hooks.json"),
@@ -308,14 +313,30 @@ function agySettingsPlaces(gemini, t3Providers) {
       join(g, "config", "GEMINI.md"),
     ]),
   );
-  const subtrees = geminiRoots.flatMap((g) => [join(g, "antigravity", "rules"), join(g, "config", "hooks"), join(g, "config", "plugins"), join(g, "config", "rules")]);
-  const parents = new Set([...geminiRoots, ...geminiRoots.map((g) => join(g, "config")), ...geminiRoots.map((g) => join(g, "antigravity")), ...t3Roots]);
+  const subtrees = geminiRoots.flatMap((g) => [
+    join(g, "antigravity", "rules"),
+    join(g, "antigravity-cli", "plugins"),
+    join(g, "antigravity-cli", "skills"),
+    join(g, "config", "hooks"),
+    join(g, "config", "plugins"),
+    join(g, "config", "rules"),
+    join(g, "config", "skills"),
+    join(g, "config", "agents"),
+  ]);
+  const parents = new Set([
+    ...geminiRoots,
+    ...geminiRoots.map((g) => join(g, "config")),
+    ...geminiRoots.map((g) => join(g, "antigravity")),
+    ...geminiRoots.map((g) => join(g, "antigravity-cli")),
+    ...t3Roots,
+  ]);
   return { exact, subtrees, parents, t3Roots };
 }
 
 function isAgyTarget(target, agy, { deleting = false } = {}) {
   if (agy.exact.has(target)) return true;
   if (agy.subtrees.some((sub) => inside(sub, target))) return true;
+  if (WORKSPACE_AGY_EXEC.test(target)) return true;
   if (deleting && agy.parents.has(target)) return true;
   for (const root of agy.t3Roots) {
     if (!inside(root, target) || target === root) continue;

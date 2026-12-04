@@ -151,9 +151,39 @@ export function resolveTranscriptPath(path) {
   return path;
 }
 
-function normalizeAgyTranscriptCall(callItem, stepIndex, index) {
+const AGY_RESULT_TYPES = new Set(["GENERIC", "RUN_COMMAND", "VIEW_FILE", "CODE_ACTION", "LIST_DIRECTORY", "COMMAND_STATUS", "GREP_SEARCH", "FIND_BY_NAME"]);
+
+function unwrapCompactValue(value, depth = 0) {
+  if (depth > 2) return value;
+  if (typeof value === "string" && (/^"(?:\\.|[^"\\])*"$/.test(value) || /^[\[{]/.test(value))) {
+    try {
+      return unwrapCompactValue(JSON.parse(value), depth + 1);
+    } catch {
+      return value;
+    }
+  }
+  if (Array.isArray(value)) return value.map((item) => unwrapCompactValue(item, depth + 1));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unwrapCompactValue(v, depth + 1)]));
+  }
+  return value;
+}
+
+function parseMcpArgs(rawArgs) {
+  if (rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)) return rawArgs;
+  if (typeof rawArgs === "string") {
+    try {
+      const parsed = JSON.parse(rawArgs);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch {}
+  }
+  return {};
+}
+
+function normalizeAgyTranscriptCall(callItem, stepIndex, index, compact = false) {
   const rawName = String(callItem?.name ?? "");
-  const args = callItem?.args && typeof callItem.args === "object" ? callItem.args : {};
+  const rawArgs = callItem?.args && typeof callItem.args === "object" ? callItem.args : {};
+  const args = compact ? unwrapCompactValue(rawArgs) : rawArgs;
   const id = `agy_${stepIndex ?? 0}_${index}`;
   if (rawName === "ask_question") return { type: "tool_use", id, name: "AskUserQuestion", input: args };
   if (rawName === "run_command") return { type: "tool_use", id, name: "Bash", input: { command: String(args.CommandLine ?? "") } };
@@ -162,13 +192,13 @@ function normalizeAgyTranscriptCall(callItem, stepIndex, index) {
       type: "tool_use",
       id,
       name: `mcp__${String(args.ServerName ?? "")}__${String(args.ToolName ?? "")}`,
-      input: args.Arguments && typeof args.Arguments === "object" ? args.Arguments : {},
+      input: parseMcpArgs(args.Arguments ?? args.arguments),
     };
   }
   return { type: "tool_use", id, name: normalizeAgyMcpName(rawName), input: args };
 }
 
-export function normalizeTranscriptEntries(rawEntries) {
+export function normalizeTranscriptEntries(rawEntries, { compact = false } = {}) {
   const out = [];
   for (let index = 0; index < rawEntries.length; index += 1) {
     const entry = rawEntries[index];
@@ -185,12 +215,12 @@ export function normalizeTranscriptEntries(rawEntries) {
       const content = [];
       if (typeof entry.content === "string" && entry.content) content.push({ type: "text", text: entry.content });
       const calls = Array.isArray(entry.tool_calls) ? entry.tool_calls : [];
-      const uses = calls.map((callItem, callIndex) => normalizeAgyTranscriptCall(callItem, entry.step_index ?? index, callIndex));
+      const uses = calls.map((callItem, callIndex) => normalizeAgyTranscriptCall(callItem, entry.step_index ?? index, callIndex, compact));
       content.push(...uses);
       out.push({ type: "assistant", timestamp: entry.created_at, entrypoint: "t3-code", message: { content } });
       for (let offset = 0; offset < uses.length; offset += 1) {
         const next = rawEntries[index + 1 + offset];
-        if (!next || next.type !== "GENERIC") break;
+        if (!next || !AGY_RESULT_TYPES.has(next.type)) break;
         out.push({
           type: "user",
           timestamp: next.created_at ?? entry.created_at,
@@ -205,6 +235,7 @@ export function normalizeTranscriptEntries(rawEntries) {
 export function readTranscriptTail(path, bytes = 1_500_000) {
   const resolved = resolveTranscriptPath(path);
   if (!resolved) return [];
+  const compact = basename(resolved) === "transcript.jsonl";
   let descriptor;
   try {
     descriptor = openSync(resolved, "r");
@@ -221,7 +252,7 @@ export function readTranscriptTail(path, bytes = 1_500_000) {
         return [];
       }
     });
-    return normalizeTranscriptEntries(raw);
+    return normalizeTranscriptEntries(raw, { compact });
   } catch {
     return [];
   } finally {

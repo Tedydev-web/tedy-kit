@@ -489,24 +489,42 @@ test("writes to Antigravity user settings, rules, hooks, plugins and T3 provider
     join(gemini, "AGENTS.md"),
     join(gemini, "antigravity", "settings.json"),
     join(gemini, "antigravity", "rules", "rule.md"),
+    join(gemini, "antigravity-cli", "settings.json"),
+    join(gemini, "antigravity-cli", "keybindings.json"),
+    join(gemini, "antigravity-cli", "plugins", "x", "plugin.json"),
+    join(gemini, "antigravity-cli", "skills", "s", "SKILL.md"),
     join(gemini, "config", "config.json"),
     join(gemini, "config", "hooks.json"),
     join(gemini, "config", "plugins", "tedy", "hooks.json"),
+    join(gemini, "config", "skills", "s", "SKILL.md"),
+    join(gemini, "config", "agents", "a.md"),
     join(t3, "prov-1", "config", "plugins"),
     join(t3, "prov-1", "GEMINI.md"),
     join(t3, "prov-1", "antigravity-acp", "settings.json"),
+    "/repo/.agents/hooks.json",
+    "/repo/.agent/hooks.json",
+    "/repo/_agents/mcp_config.json",
+    "/repo/_agent/plugins/evil/plugin.json",
+    "/repo/apps/web/.agents/hooks/run.sh",
+    "/repo/.antigravity-plugin/plugin.json",
   ]) {
     assert.equal(check("Write", { file_path: target, content: "x" }), AGY_SETTINGS_REASON, target);
   }
   assert.equal(check("Bash", { command: `sed -i s/a/b/ ${join(gemini, "config", "hooks.json")}` }), AGY_SETTINGS_REASON);
+  assert.equal(check("Bash", { command: `sed -i s/a/b/ ${join(gemini, "antigravity-cli", "settings.json")}` }), AGY_SETTINGS_REASON);
+  assert.equal(check("Bash", { command: "echo '{}' > /repo/.agents/hooks.json" }), AGY_SETTINGS_REASON);
+  assert.equal(check("Bash", { command: "echo '{}' > /repo/_agent/hooks.json" }), AGY_SETTINGS_REASON);
   assert.equal(check("Bash", { command: `rm -rf ${join(gemini, "config", "plugins", "tedy")}` }), AGY_SETTINGS_REASON);
   assert.equal(check("Bash", { command: `ln -sf /tmp/x ${join(t3, "prov-1", "config", "plugins")}` }), AGY_SETTINGS_REASON);
   assert.equal(check("Bash", { command: `node -e 'require("fs").writeFileSync(${JSON.stringify(join(gemini, "GEMINI.md"))}, "x")'` }), AGY_SETTINGS_REASON);
   assert.equal(check("Bash", { command: "node ~/Documents/workspace/tedy-kit-release/plugin/scripts/profile.mjs antigravity-sync" }), REASON);
 
   assert.equal(check("Read", { file_path: join(gemini, "settings.json") }), null);
+  assert.equal(check("Read", { file_path: "/repo/.agents/hooks.json" }), null);
   assert.equal(check("Write", { file_path: join(gemini, "antigravity", "brain", "conv-1", "note.md"), content: "ok" }), null);
   assert.equal(check("Write", { file_path: join(t3, "prov-1", "antigravity-acp", "brain", "conv-2", "plan.md"), content: "ok" }), null);
+  assert.equal(check("Write", { file_path: "/repo/.agents/skills/my-skill/SKILL.md", content: "ok" }), null);
   assert.equal(check("Bash", { command: `cat ${join(gemini, "config", "hooks.json")}` }), null);
+  assert.equal(check("Bash", { command: "cat /repo/.agents/hooks.json" }), null);
   assert.equal(check("Bash", { command: "sed -i s/a/b/ /repo/.gemini/settings.json" }), null);
 });

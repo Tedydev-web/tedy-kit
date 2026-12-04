@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bashInputs, commandTokens } from "./git-gate.mjs";
@@ -22,7 +22,8 @@ const NODE_VERSION = new Set(["-v", "--version"]);
 const MANAGER_FILE = /\/node_modules\/(?:npm|pnpm|yarn|corepack|bun)\//;
 const VOLTA_VALUE_FLAGS = new Set(["--node", "--npm", "--pnpm", "--yarn", "--env"]);
 const REVIEW_FOLDER = /\/(?:\.claude\/worktrees|\.worktrees)\/pr-\d+$/;
-const CHECKOUT = fileURLToPath(new URL("../skills/review-pr/references/checkout.md", import.meta.url));
+const CLAUDE_CHECKOUT = fileURLToPath(new URL("../skills/review-pr/references/checkout.md", import.meta.url));
+const CHECKOUT = existsSync(CLAUDE_CHECKOUT) ? CLAUDE_CHECKOUT : fileURLToPath(new URL("../skills/tedy-review-pr/references/checkout.md", import.meta.url));
 const PLUGIN_ROOT = realPath(fileURLToPath(new URL("..", import.meta.url)));
 
 function realPath(path) {
