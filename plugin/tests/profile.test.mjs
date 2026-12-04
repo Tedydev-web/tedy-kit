@@ -262,3 +262,42 @@ test("path prints the file a skill should read", () => {
   assert.equal(result.stdout, `${join(dir, "style/pr-comment.md")}\n`);
   assert.equal(spawnSync(process.execPath, [SCRIPT, "path"], { encoding: "utf8" }).status, 2);
 });
+
+test("antigravity-sync populates ~/.gemini, GEMINI.md and T3 provider symlinks, and doctor verifies all five Antigravity checks", () => {
+  const root = tempDir("tedy-agy-sync-");
+  const home = join(root, "home");
+  const gemini = join(home, ".gemini");
+  const t3 = join(home, ".t3", "userdata", "providers", "antigravity");
+  mkdirSync(join(home, ".agents"), { recursive: true });
+  writeFileSync(join(home, ".agents", "shared-core.md"), "# Shared core\n");
+  mkdirSync(join(t3, "prov-abc", "config"), { recursive: true });
+  const dir = profileWith({ "config.json": "{}", "rules.md": "# Personal rules\n" });
+
+  const env = doctorEnv({
+    HOME: home,
+    TEDY_PROFILE_DIR: dir,
+    TEDY_GEMINI_DIR: gemini,
+    TEDY_T3_PROVIDERS_DIR: t3,
+    TEDY_AGY_VERSION: "1.5.23",
+  });
+
+  const sync = spawnSync(process.execPath, [SCRIPT, "antigravity-sync"], { encoding: "utf8", env });
+  assert.equal(sync.status, 0, sync.stderr);
+  assert.match(readFileSync(join(gemini, "GEMINI.md"), "utf8"), /@\[shared-core\]\(/);
+  assert.match(readFileSync(join(gemini, "GEMINI.md"), "utf8"), /@\[tedy-rules\]\(/);
+
+  const ok = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env });
+  assert.equal(ok.status, 0, ok.stdout);
+  for (const name of ["agy-version", "agy-plugin", "agy-gemini-md", "agy-t3-links", "agy-settings-guard"]) {
+    assert.match(ok.stdout, new RegExp(`^ok ${name}: `, "m"), `${name}\n${ok.stdout}`);
+  }
+
+  const oldVer = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: { ...env, TEDY_AGY_VERSION: "1.5.13" } });
+  assert.equal(oldVer.status, 1);
+  assert.match(oldVer.stdout, /^fail agy-version: 1\.5\.13, below 1\.5\.23$/m);
+
+  writeFileSync(join(gemini, "config", "plugins", "tedy", "drift.txt"), "drift\n");
+  const drifted = spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env });
+  assert.equal(drifted.status, 1);
+  assert.match(drifted.stdout, /^fail agy-plugin: /m);
+});

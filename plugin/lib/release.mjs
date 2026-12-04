@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stateDir } from "./state-dir.mjs";
-import { releaseDir } from "../gates/profile-guard-gate.mjs";
+import { buildAntigravityPlugin, syncAntigravity } from "./antigravity-build.mjs";
+import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
 import { profileDir } from "./profile-config.mjs";
@@ -48,12 +49,16 @@ export function bumpVersion(repo, tag) {
   git(repo, "commit", "-q", "-m", `build: release ${version}`);
 }
 
-export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateDir(), fetch = true } = {}) {
+export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), profile = profileDir(), agySourceDir, fetch = true } = {}) {
   if (fetch) git(live, "fetch", "--quiet", "--tags", "origin");
   if (!tagCommit(live, tag) && !tagCommit(repo, tag)) throw new Error(`no tag ${tag} in ${live}`);
   git(live, "checkout", "--quiet", "--detach", tag);
   mkdirSync(state, { recursive: true });
   writeFileSync(join(state, "release-tag"), `${tag}\n`);
+  const src = agySourceDir ?? join(live, "plugin");
+  if (existsSync(gemini) && existsSync(join(src, "skills"))) {
+    syncAntigravity({ sourceDir: src, gemini, t3Providers, profile });
+  }
 }
 
 const KNOWN_HITS = "docs/public-scan-known.txt";
@@ -115,12 +120,33 @@ function quiet(command, args, cwd) {
   }
 }
 
+function hasCommand(name) {
+  try {
+    execFileSync(name, ["--version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function smokeChecks(dir) {
   step("smoke npm test", () => quiet("npm", ["test"], dir));
   step("smoke plugin validate", () => quiet("claude", ["plugin", "validate", "plugin"], dir));
+  if (hasCommand("agy")) {
+    const agyTmp = mkdtempSync(join(tmpdir(), "tedy-release-agy-smoke-"));
+    try {
+      const bundle = join(agyTmp, "tedy");
+      step("smoke agy plugin validate", () => {
+        buildAntigravityPlugin(bundle, { sourceDir: join(dir, "plugin") });
+        quiet("agy", ["plugin", "validate", "--strict", bundle], dir);
+      });
+    } finally {
+      rmSync(agyTmp, { recursive: true, force: true });
+    }
+  }
 }
 
-export function release(tag, { repo = REPO, live = releaseDir(), state = stateDir(), smoke: checks = smokeChecks } = {}) {
+export function release(tag, { repo = REPO, live = releaseDir(), state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), profile = profileDir(), agySourceDir, smoke: checks = smokeChecks } = {}) {
   const smoke = mkdtempSync(join(tmpdir(), "tedy-release-smoke-"));
   const notesFile = `${smoke}-notes.txt`;
   const done = [];
@@ -152,6 +178,13 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
       mkdirSync(state, { recursive: true });
       writeFileSync(join(state, "release-tag"), `${tag}\n`);
     });
+    const src = agySourceDir ?? join(live, "plugin");
+    if (existsSync(gemini) && existsSync(join(src, "skills"))) {
+      step("sync Antigravity", () => {
+        syncAntigravity({ sourceDir: src, gemini, t3Providers, profile });
+      });
+      done.push("synced Antigravity");
+    }
     return 0;
   } catch (error) {
     process.stdout.write(`failed\nrelease: ${error.message}\nrelease: done before the failure: ${done.join(", ") || "nothing"}\n`);

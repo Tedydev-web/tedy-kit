@@ -1,6 +1,10 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
+import { profileDir } from "./profile-config.mjs";
+import { expandHome } from "./shell-segments.mjs";
 
 const DEFAULT_SOURCE = fileURLToPath(new URL("../", import.meta.url));
 const ROLES = ["dev", "devops", "pending", "pm", "reconcile", "review-pr", "setup", "tester"];
@@ -224,6 +228,105 @@ export function checkAntigravityPlugin(targetDir, { sourceDir = DEFAULT_SOURCE }
     if (!expected.has(rel)) diffs.push(`extra file: ${rel}`);
   }
   return diffs;
+}
+
+const AGY_IMPORT_LINE = /^@\[([^\]]+)\]\(([^)]+)\)\s*$/;
+const GEMINI_CAP_BYTES = 24_000;
+
+export function geminiMdInlinedInfo(file) {
+  if (!existsSync(file)) return { exists: false, imports: [], missing: [], bytes: 0 };
+  const raw = readFileSync(file, "utf8");
+  let bytes = Buffer.byteLength(raw, "utf8");
+  const imports = [];
+  const missing = [];
+  for (const line of raw.split("\n")) {
+    const match = AGY_IMPORT_LINE.exec(line.trim());
+    if (!match) continue;
+    const resolved = resolve(dirname(file), expandHome(match[2]));
+    imports.push({ label: match[1], raw: match[2], path: resolved });
+    if (!existsSync(resolved)) missing.push(match[2]);
+    else bytes += Buffer.byteLength(readFileSync(resolved, "utf8"), "utf8");
+  }
+  return { exists: true, imports, missing, bytes };
+}
+
+function isSymlink(path) {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+function pathExistsOrSymlink(path) {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureSymlink(linkPath, targetPath) {
+  if (isSymlink(linkPath)) {
+    try {
+      if (realpathSync(linkPath) === realpathSync(targetPath)) return;
+    } catch {}
+    unlinkSync(linkPath);
+  } else if (pathExistsOrSymlink(linkPath)) {
+    return;
+  }
+  mkdirSync(dirname(linkPath), { recursive: true });
+  symlinkSync(targetPath, linkPath);
+}
+
+export function syncAntigravity({
+  sourceDir = DEFAULT_SOURCE,
+  gemini = geminiDir(),
+  t3Providers = t3ProvidersDir(),
+  profile = profileDir(),
+  sharedCoreFile = join(homedir(), ".agents", "shared-core.md"),
+} = {}) {
+  const gDir = resolve(gemini);
+  const pluginTarget = join(gDir, "config", "plugins", "tedy");
+  buildAntigravityPlugin(pluginTarget, { sourceDir });
+
+  const geminiMd = join(gDir, "GEMINI.md");
+  const rulesFile = join(profile, "rules.md");
+  const existingLines = existsSync(geminiMd)
+    ? readFileSync(geminiMd, "utf8")
+        .split("\n")
+        .filter((line) => line.trim() && !/^@\[(?:shared-core|tedy-rules)\]\(/.test(line.trim()))
+    : [];
+  const managedLines = [];
+  if (existsSync(sharedCoreFile)) managedLines.push(`@[shared-core](${sharedCoreFile})`);
+  if (existsSync(rulesFile)) managedLines.push(`@[tedy-rules](${rulesFile})`);
+  const nextGeminiMd = `${[...managedLines, ...existingLines].join("\n")}\n`;
+  mkdirSync(gDir, { recursive: true });
+  writeFileSync(geminiMd, nextGeminiMd, "utf8");
+  const info = geminiMdInlinedInfo(geminiMd);
+  if (info.bytes > GEMINI_CAP_BYTES) {
+    throw new Error(`${geminiMd} inlines to ${info.bytes} bytes, over Antigravity's ${GEMINI_CAP_BYTES}-byte rule cap`);
+  }
+
+  const linkedProviders = [];
+  if (existsSync(t3Providers)) {
+    for (const entry of readdirSync(t3Providers, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isDirectory()) continue;
+      const provRoot = join(t3Providers, entry.name);
+      const provConfig = join(provRoot, "config");
+      mkdirSync(provConfig, { recursive: true });
+      const provPlugins = join(provConfig, "plugins");
+      if (!pathExistsOrSymlink(provPlugins) || isSymlink(provPlugins)) {
+        ensureSymlink(provPlugins, join(gDir, "config", "plugins"));
+      } else {
+        ensureSymlink(join(provPlugins, "tedy"), pluginTarget);
+      }
+      ensureSymlink(join(provRoot, "GEMINI.md"), geminiMd);
+      linkedProviders.push(entry.name);
+    }
+  }
+  return { pluginDir: pluginTarget, geminiMd, linkedProviders };
 }
 
 function parseCliArgs(argv) {

@@ -13,7 +13,7 @@ The part of a reply (or a `send_to_user` message in T3 Code) right before a publ
 _Avoid_: quote block, fenced block, preview
 
 **Role skill**:
-`/tedy:pm`, `/tedy:dev`, `/tedy:review-pr`, `/tedy:tester` or `/tedy:devops`, run inline in the session the user types into. Work for another role is named, and the user is asked whether to run that skill now.
+`/tedy:pm`, `/tedy:dev`, `/tedy:review-pr`, `/tedy:tester` or `/tedy:devops` (`/tedy-<role>` on Antigravity), run inline in the session the user types into. Work for another role is named, and the user is asked whether to run that skill now.
 _Avoid_: job, cockpit, hand-off
 
 **Hint**:

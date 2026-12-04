@@ -9,6 +9,7 @@ import { CLAUDE_SETTINGS } from "./publish-approval-settings.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 const CHANGELOG_URL = "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md";
+const AGY_CHANGELOG_URL = "https://antigravity.google/docs/changelog.md";
 const FAILURE_QUIET_DAYS = 7;
 const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 const newer = (a, b) => {
@@ -26,10 +27,28 @@ export function compatRows(text) {
 }
 
 export function changelogEntries(text) {
-  return text.split(/^## /m).slice(1).map((block) => {
-    const [head, ...rest] = block.split("\n");
-    return { version: head.trim(), lines: rest.filter((line) => line.startsWith("- ")).map((line) => line.slice(2).trim()) };
-  }).filter((entry) => /^\d+\.\d+\.\d+$/.test(entry.version));
+  const md = text
+    .split(/^#{2,3}\s+/m)
+    .slice(1)
+    .map((block) => {
+      const [head, ...rest] = block.split("\n");
+      return {
+        version: head.trim().replace(/^v/, ""),
+        lines: rest.filter((line) => /^(?:- |· )/.test(line.trim())).map((line) => line.trim().slice(2).trim()),
+      };
+    })
+    .filter((entry) => /^\d+\.\d+\.\d+$/.test(entry.version));
+  if (md.length) return md;
+  return text
+    .split(/^(?=\d+\.\d+\.\d+:\s*$)/m)
+    .map((block) => {
+      const [head = "", ...rest] = block.split("\n");
+      return {
+        version: head.trim().replace(/:$/, ""),
+        lines: rest.filter((line) => /^(?:· |- )/.test(line.trim())).map((line) => line.trim().slice(2).trim()),
+      };
+    })
+    .filter((entry) => /^\d+\.\d+\.\d+$/.test(entry.version));
 }
 
 export function agendaTriggers(text) {
@@ -55,7 +74,7 @@ export function aliasHash(settingsText) {
 
 const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 86400000;
 
-export function decide({ installed, compat, changelog, fetchError, last, aliases, today, agenda = { release: [], model: [] } }) {
+export function decide({ installed, compat, changelog, fetchError, last, aliases, today, agenda = { release: [], model: [] }, hostName = "Claude Code", releaseLabel = "a Claude Code release", checkAliases = true }) {
   const stubs = [];
   const next = { ...last };
   let failed = false;
@@ -69,19 +88,27 @@ export function decide({ installed, compat, changelog, fetchError, last, aliases
   } else if (compat && installed !== compat.stamp && installed !== last.version) {
     const entries = changelogEntries(changelog).filter((entry) => newer(entry.version, compat.stamp) && !newer(entry.version, installed));
     const hits = compat.rows.map((row) => ({ row, lines: entries.flatMap((entry) => entry.lines.filter((line) => row.terms.some((term) => termPattern(term).test(line))).map((line) => `${entry.version}: ${line}`)) })).filter((hit) => hit.lines.length);
-    const move = `compat: Claude Code ${compat.stamp}→${installed}`;
-    const releaseRows = due("a Claude Code release", agenda.release);
+    const move = `compat: ${hostName} ${compat.stamp}→${installed}`;
+    const releaseRows = due(releaseLabel, agenda.release);
     stubs.push(hits.length
       ? { title: `${move}, re-check rows: ${hits.map((hit) => hit.row.id).join(", ")}`, body: joined(...hits.map((hit) => `${hit.row.id} ${hit.row.assumption}:\n${hit.lines.slice(0, 3).map((line) => `- ${line}`).join("\n")}`), releaseRows) }
       : { title: `${move}, no matched rows; bump the stamp after a glance`, body: releaseRows });
     next.version = installed;
   }
-  if (last.aliases !== undefined && last.aliases !== aliases) stubs.push({ title: "compat: the model aliases in settings env changed; rebaseline the dev eval and ablate model-gap rules", body: due("a model change", agenda.model) });
-  next.aliases = aliases;
+  if (checkAliases) {
+    if (last.aliases !== undefined && last.aliases !== aliases) stubs.push({ title: "compat: the model aliases in settings env changed; rebaseline the dev eval and ablate model-gap rules", body: due("a model change", agenda.model) });
+    next.aliases = aliases;
+  }
   return { stubs, last: next, failed };
 }
 
 const installedVersion = () => execFileSync("claude", ["--version"], { encoding: "utf8" }).trim().split(/\s+/)[0];
+const installedAgyVersion = () => {
+  const out = execFileSync("agy", ["--version"], { encoding: "utf8" });
+  const match = out.match(/(\d+\.\d+\.\d+)/);
+  if (!match) throw new Error(`could not parse agy version from "${out.trim()}"`);
+  return match[1];
+};
 
 async function fetchChangelog() {
   const response = await fetch(CHANGELOG_URL, { signal: AbortSignal.timeout(30000) });
@@ -89,8 +116,18 @@ async function fetchChangelog() {
   return response.text();
 }
 
-function handled(repo, version, d) {
-  const file = join(repo, "docs/prior-art/private/compat.md");
+async function fetchAgyChangelog() {
+  try {
+    const local = execFileSync("agy", ["changelog"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    if (changelogEntries(local).length) return local;
+  } catch {}
+  const response = await fetch(AGY_CHANGELOG_URL, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
+
+function handled(repo, version, d, { compatRel, hostName }) {
+  const file = join(repo, compatRel);
   const text = readFileSync(file, "utf8");
   const { stamp } = compatRows(text);
   const installed = d.installed();
@@ -101,9 +138,10 @@ function handled(repo, version, d) {
   const resolved = resolveMap(repo);
   if (!resolved) throw new Error(`no project map covers ${repo}, so its stubs cannot be found; run /tedy:setup`);
   writeFileSync(file, text.replace(/^version:\s*\d+\.\d+\.\d+\s*$/m, `version: ${version}`));
-  console.log(`compat.md stamp: ${stamp}→${version}`);
+  console.log(`${compatRel.split("/").pop()} stamp: ${stamp}→${version}`);
+  const movePattern = new RegExp(`^compat: ${hostName} \\d+\\.\\d+\\.\\d+→(\\d+\\.\\d+\\.\\d+)`);
   for (const draft of draftFiles([resolved.map.paths[0]])) {
-    const target = readFileSync(draft, "utf8").match(/^compat: Claude Code \d+\.\d+\.\d+→(\d+\.\d+\.\d+)/)?.[1];
+    const target = readFileSync(draft, "utf8").match(movePattern)?.[1];
     if (target && !newer(target, version)) console.log(archive(draft, resolved.map));
   }
   return 0;
@@ -113,12 +151,23 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const at = argv.indexOf("--repo");
   const repo = at === -1 ? null : argv[at + 1];
   if (!repo) {
-    console.error("usage: compat-check.mjs --repo <tedy-kit checkout> [--handled <x.y.z>]");
+    console.error("usage: compat-check.mjs --repo <tedy-kit checkout> [--agy] [--handled <x.y.z>]");
     return 2;
   }
-  const d = { installed: installedVersion, fetchChangelog, settingsText: () => (existsSync(CLAUDE_SETTINGS) ? readFileSync(CLAUDE_SETTINGS, "utf8") : "{}"), stateFile: join(STATE_DIR, "compat-last-notified.json"), today: () => new Date().toISOString().slice(0, 10), ...deps };
+  const isAgy = argv.includes("--agy");
+  const hostName = isAgy ? "Antigravity" : "Claude Code";
+  const releaseLabel = isAgy ? "an Antigravity release" : "a Claude Code release";
+  const compatRel = isAgy ? "docs/prior-art/private/agy-compat.md" : "docs/prior-art/private/compat.md";
+  const d = {
+    installed: isAgy ? installedAgyVersion : installedVersion,
+    fetchChangelog: isAgy ? fetchAgyChangelog : fetchChangelog,
+    settingsText: () => (existsSync(CLAUDE_SETTINGS) ? readFileSync(CLAUDE_SETTINGS, "utf8") : "{}"),
+    stateFile: join(STATE_DIR, isAgy ? "compat-agy-last-notified.json" : "compat-last-notified.json"),
+    today: () => new Date().toISOString().slice(0, 10),
+    ...deps,
+  };
   const handledAt = argv.indexOf("--handled");
-  if (handledAt !== -1) return handled(repo, argv[handledAt + 1], d);
+  if (handledAt !== -1) return handled(repo, argv[handledAt + 1], d, { compatRel, hostName });
   const agendaFile = join(repo, "docs/prior-art/private/agenda.md");
   const agenda = agendaTriggers(existsSync(agendaFile) ? readFileSync(agendaFile, "utf8") : "");
   const last = existsSync(d.stateFile) ? JSON.parse(readFileSync(d.stateFile, "utf8")) : {};
@@ -127,13 +176,25 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   let changelog = null;
   let fetchError = null;
   try {
-    compat = compatRows(readFileSync(join(repo, "docs/prior-art/private/compat.md"), "utf8"));
+    compat = compatRows(readFileSync(join(repo, compatRel), "utf8"));
     installed = d.installed();
     if (installed !== compat.stamp && installed !== last.version) changelog = await d.fetchChangelog();
   } catch (error) {
     fetchError = error.message.split("\n")[0];
   }
-  const result = decide({ installed, compat, changelog, fetchError, last, aliases: aliasHash(d.settingsText()), today: d.today(), agenda });
+  const result = decide({
+    installed,
+    compat,
+    changelog,
+    fetchError,
+    last,
+    aliases: isAgy ? undefined : aliasHash(d.settingsText()),
+    today: d.today(),
+    agenda,
+    hostName,
+    releaseLabel,
+    checkAliases: !isAgy,
+  });
   const resolved = resolveMap(repo);
   if (result.stubs.length && !resolved) throw new Error(`no project map covers ${repo}, so the stub has nowhere to go; run /tedy:setup`);
   for (const item of result.stubs) {
