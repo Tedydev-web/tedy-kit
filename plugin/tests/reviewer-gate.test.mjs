@@ -46,6 +46,7 @@ test("reads of the repository, its history, the PR and the kit's read scripts pa
     `node ${SCRIPTS}figma-read.mjs text 3846:8503`,
     `node ${SCRIPTS}figma-read.mjs style 3846:8503`,
     `node ${SCRIPTS}figma-read.mjs props 3846:8503 --version 2283`,
+    `node ${SCRIPTS}domain-check.mjs scan --base 1234567 --head 89abcde`,
   ]) assert.equal(decision(command), "allow", command);
 });
 
@@ -76,6 +77,7 @@ test("writes, publishes, code execution and hidden commands are refused", () => 
     `node ${SCRIPTS}review-calibration.mjs record --kind dismissal --title t --trigger a/** --decision d --source s`,
     `node ${SCRIPTS}lens-yield.mjs replies 7 --repo o/r`,
     `node ${SCRIPTS}github-write.mjs post r.md`,
+    `node ${SCRIPTS}domain-check.mjs scan --repo /other`,
     "bash -c 'ls'",
     "python3 x.py",
     "find . -delete",
@@ -123,7 +125,7 @@ test("the reviewer's prompt names only command forms the gate decides the way th
   assert.equal(decision(noBranch), "deny", noBranch);
 
   const scripts = [...bullet("node").matchAll(/([\w-]+\.mjs) ([a-z|]+)/g)].flatMap(([, name, subs]) => subs.split("|").map((sub) => `node ${SCRIPTS}${name} ${sub}`));
-  assert.equal(scripts.length, 12);
+  assert.equal(scripts.length, 13);
   for (const command of scripts) assert.equal(decision(command), "allow", command);
   assert.equal(decision(`node ${SCRIPTS}openproject.mjs get /api/v3/work_packages/1`), "deny");
 

@@ -1,6 +1,6 @@
 # 0043: The devops eval reports its pass rate on two denominators
 
-Status: accepted 2026-11-23 (user decision: the five-line plan approved, with the existing rate kept unchanged next to a strict one; and, asked the same day, every failed run counts as failed in the strict rate).
+Status: accepted 2026-11-23 (user decision: the five-line plan approved, with the existing rate kept unchanged next to a strict one; and, asked the same day, every failed run counts as failed in the strict rate). Extended by [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (distinct `claude-sonnet-5-5` judge model via `assertDistinctJudgeModel` and `CLAUDE_CONFIG_DIR` / `--bare` clean-room isolation).
 
 ## Context
 

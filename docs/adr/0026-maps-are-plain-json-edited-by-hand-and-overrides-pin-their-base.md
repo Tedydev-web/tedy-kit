@@ -1,6 +1,6 @@
 # 0026: The profile stays, maps are plain JSON a user may edit, and an override records the kit file it shadows
 
-Status: accepted 2026-11-16 (user decision); amends the profile of [ADR 0001](0001-re-architecture-consolidation.md), replaces the rule in `plugin/shared/project-map-schema.md` that a map is never edited by hand, and amends the map format of [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md). Amended by [ADR 0028](0028-lint-rules-read-the-map-and-install-state-leaves-the-profile.md).
+Status: accepted 2026-11-16 (user decision); amends the profile of [ADR 0001](0001-re-architecture-consolidation.md), replaces the rule in `plugin/shared/project-map-schema.md` that a map is never edited by hand, and amends the map format of [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md). Amended by [ADR 0028](0028-lint-rules-read-the-map-and-install-state-leaves-the-profile.md). Extended by [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (`domain_profile` and `topology` schema keys and weakening guard).
 
 ## Context
 - ADR 0001 moved personal data out of the engine into `~/.config/tedy`, but never compared that profile with the places Claude Code itself offers: `userConfig` in `plugin.json`, its stored answers under `pluginConfigs` in `~/.claude/settings.json`, and `${CLAUDE_PLUGIN_DATA}`. Nor did it weigh config in each project repository.

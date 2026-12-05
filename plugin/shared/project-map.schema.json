@@ -435,6 +435,27 @@
         "type": "string"
       }
     },
+    "domain_profile": {
+      "description": "engineering domain risk profile governing deterministic diff checks and role overlays",
+      "type": "string",
+      "enum": [
+        "web2",
+        "fintech-ledger",
+        "cex-dex",
+        "security-critical"
+      ],
+      "default": "web2"
+    },
+    "topology": {
+      "description": "team organization governing migration, CODEOWNERS, and blast-radius checks",
+      "type": "string",
+      "enum": [
+        "solo",
+        "feature-owner",
+        "multi-team"
+      ],
+      "default": "feature-owner"
+    },
     "team": {
       "description": "assignment split keyed by area",
       "type": "object",

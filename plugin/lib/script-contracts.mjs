@@ -53,13 +53,34 @@ function addRepoScriptsIfManifest(roots, repoCandidate) {
   }
 }
 
+function isSafeLocalUiCheckArgs(args) {
+  if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return true;
+  if (args.some((arg) => arg === "--chrome" || arg.startsWith("--chrome="))) return false;
+  let target = "";
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if ((a === "--width" || a === "--height") && args[i + 1]) {
+      i += 1;
+      continue;
+    }
+    if (a.startsWith("--width=") || a.startsWith("--height=") || a === "--json") continue;
+    if (!a.startsWith("-") && !target) {
+      target = a;
+      continue;
+    }
+    return false;
+  }
+  return Boolean(target) && !/^[a-z][a-z0-9+.-]*:/i.test(target) && /\.(?:html?|xhtml)$/i.test(target);
+}
+
 function isReadOnlyTedyArgs(args) {
   if (!args.length) return true;
   if (args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) return false;
   const sub = args[0];
-  if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice"].includes(sub)) {
+  if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice", "domain-check"].includes(sub)) {
     return true;
   }
+  if (sub === "ui-check") return isSafeLocalUiCheckArgs(args.slice(1));
   if (sub === "kb") return ["search", "agenda", "stats", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "handoff") return ["list", "check", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "sync") return args.includes("--check");
@@ -149,6 +170,16 @@ export function matchesScriptContract(command, cwd = process.cwd(), { env = proc
         continue;
       }
       return false;
+    }
+    if (name === "domain-check.mjs") {
+      if (args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) return false;
+      sawScript = true;
+      continue;
+    }
+    if (name === "ui-layout-check.mjs") {
+      if (!isSafeLocalUiCheckArgs(args)) return false;
+      sawScript = true;
+      continue;
     }
     if (name === "kit-ctl.mjs" || name === "tedy.mjs" || name === "kb-search.mjs") {
       if (args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) return false;

@@ -6,7 +6,7 @@ import { expandHome, scanParts, substitutions, tokenize } from "../lib/shell-seg
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
-const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing", "get"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "style", "props", "diff", "versions"], "review-calibration.mjs": ["match", "stale"] };
+const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing", "get"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "style", "props", "diff", "versions"], "review-calibration.mjs": ["match", "stale"], "domain-check.mjs": ["scan"] };
 const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed"]);
 const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree", "check-ignore"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };
@@ -112,11 +112,14 @@ export function ghVerdict(segment, args) {
 }
 
 function nodeVerdict(segment, args, cwd) {
-  const [script, sub] = args;
+  const [script, sub, ...rest] = args;
   if (!script || script.startsWith("-")) return refuse(segment, "node runs code");
   const path = resolve(cwd, script);
   const name = path.startsWith(SCRIPTS) ? path.slice(SCRIPTS.length) : null;
-  if (!name || !READ_SCRIPTS[name]?.includes(sub)) return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text, review-calibration match) may run");
+  if (!name || !READ_SCRIPTS[name]?.includes(sub)) return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text, review-calibration match, domain-check scan) may run");
+  if (name === "domain-check.mjs" && rest.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) {
+    return refuse(segment, "domain-check --repo reads outside cwd");
+  }
   return { decision: "allow" };
 }
 

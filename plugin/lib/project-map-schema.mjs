@@ -99,6 +99,14 @@ export const MAP_SCHEMA = object({
     { falseAllowed: true },
   ),
   truth_overrides: list(string("one override with its date and source"), "sentences that change the default truth order"),
+  domain_profile: string("engineering domain risk profile governing deterministic diff checks and role overlays", {
+    values: ["web2", "fintech-ledger", "cex-dex", "security-critical"],
+    fallback: "web2",
+  }),
+  topology: string("team organization governing migration, CODEOWNERS, and blast-radius checks", {
+    values: ["solo", "feature-owner", "multi-team"],
+    fallback: "feature-owner",
+  }),
   team: mapOf(string("person"), "assignment split keyed by area"),
   open_questions: list(object({ q: string("the question"), tried: string("what was already searched") }, "one open question"), "what is unknown and what was tried"),
   glossary: mapOf(list(string("term to avoid"), "terms to avoid"), "preferred term keyed to the terms it replaces"),

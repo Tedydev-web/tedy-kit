@@ -29,9 +29,14 @@ Enforced mechanically by `plugin/tests/capability-owners.test.mjs` and listed in
 - `plugin/shared/setup-flow.md` — first-use profile and project-map creation/repair.
 - `plugin/shared/source-access.md` — reading PRD Google Docs, Figma nodes (`plugin/scripts/figma-read.mjs`), trackers and sibling-sweep bug searches.
 - `plugin/shared/reconcile-flow.md` — truth-ladder comparison (`frontend -> backend/contract -> PRD/Figma`, respecting `truth_overrides`).
-- `plugin/shared/app-run.md` — worktree-safe app execution and `evidence.mjs` recording.
-- `plugin/shared/scripted-checks.md` — formatter, linter, typecheck, test and weakened-test (`plugin/scripts/weakened-tests.mjs`) verification.
+- `plugin/shared/app-run.md` — worktree-safe app execution, headless Chrome CDP layout/contrast verification (`plugin/scripts/ui-layout-check.mjs`), and `evidence.mjs` recording.
+- `plugin/shared/scripted-checks.md` — formatter, linter, typecheck, test, weakened-test (`plugin/scripts/weakened-tests.mjs`), and domain/topology diff hazard (`plugin/scripts/domain-check.mjs`) verification.
 - `plugin/shared/reviewer-reply.md` — verifying that every spawned reviewer lens actually ran and what it left unread.
 - `plugin/shared/standing-decisions.md` — reading and recording per-project calibration ledgers (`plugin/scripts/review-calibration.mjs`).
 - `plugin/shared/status-flow.md` — tracker status and assignee transitions across roles and `plugin/scripts/merged-sweep.mjs`.
 - `plugin/shared/decision-points.md` — approval modes (`strict`, `standard`, `light`), draft presentation and `[AP-<8hex>]` cards.
+
+On-demand craft and domain overlays (`0` idle tokens until loaded by the matching task):
+- `plugin/shared/domain-overlays.md` — engineering invariants for `domain_profile` (`fintech-ledger`, `cex-dex`, `security-critical`) and `topology` (`solo`, `feature-owner`, `multi-team`), paired with `plugin/lib/domain-check.mjs`.
+- `plugin/shared/ui-craft.md` — optical typography, anti-slop restraint, interruptible `transform`/`opacity` motion, `@media (prefers-reduced-motion: reduce)`, and `plugin/lib/ui-layout-check.mjs` CDP checks.
+- `plugin/shared/root-cause-debug.md` — two-hypothesis falsification, boundary bisection, synchronized race barriers, two-strike escalation, and red-green-revert proof.
