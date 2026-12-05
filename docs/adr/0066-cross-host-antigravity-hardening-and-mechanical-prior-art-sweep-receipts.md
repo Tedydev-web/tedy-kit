@@ -1,6 +1,6 @@
 # 0066: Cross-host Antigravity hardening and mechanical prior-art sweep receipts close ten runtime gaps and prevent unbacked ADR claims
 
-Status: accepted 2026-12-04 (user decisions: execute all ten community-dissected fixes across `v0.41.0`; enforce mechanical `sweep-receipt:` and `## Decision` `plugin/...` path checks from ADR 0066 onward). Refines ADR 0065.
+Status: accepted 2026-12-04 (user decisions: execute all ten community-dissected fixes across `v0.41.0`; enforce mechanical `sweep-receipt:` and `## Decision` `plugin/...` path checks from ADR 0066 onward). Refines [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md). Amended and extended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`prior-art-sweep.mjs` v2 honest channel health and SSRF protection).
 
 ## Context
 

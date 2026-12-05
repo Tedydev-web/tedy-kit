@@ -1,6 +1,6 @@
 # 0059: The runner enforces the deploy fields, and a release is tagged only after its smoke
 
-Status: accepted 2026-12-01 (user decisions: the infra batch of the plan for the remaining audit batches, approved at the prompt with the other four, one release after all five; "Runner thi hành cả bốn" for the deploy fields nothing enforced). Reverses no earlier decision.
+Status: accepted 2026-12-01 (user decisions: the infra batch of the plan for the remaining audit batches, approved at the prompt with the other four, one release after all five; "Runner thi hành cả bốn" for the deploy fields nothing enforced). Reverses no earlier decision; amends the release tagging order of [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md).
 
 ## Context
 

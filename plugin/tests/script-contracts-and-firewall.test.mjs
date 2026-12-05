@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { evaluate as firewallEvaluate } from "../gates/context-firewall-gate.mjs";
-import { evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
+import { GRANTS_REASON, evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
 import { approvalLoad } from "../lib/approval-load.mjs";
 import { matchesScriptContract } from "../lib/script-contracts.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -49,11 +49,16 @@ test("script-contracts auto-allows canonical read, preview, dry-run, and moves c
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --moves "summary"`), true);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/prior-art-sweep.mjs --list-domains`), true);
   assert.equal(matchesScriptContract(`node ${KIT_CTL} inspect --topic approval`), true);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} adr 0022`), true);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} impact plugin/gates/git-gate.mjs`), true);
   assert.equal(matchesScriptContract(`node ${KIT_CTL} trace-slice --days 3`), true);
 
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/github-write.mjs post draft.md --repo o/r`), false);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/prior-art-sweep.mjs --topic agent`), false);
   assert.equal(matchesScriptContract(`node ${KIT_CTL} inspect --repo /tmp/other`), false);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} adr 0022 --repo /tmp/other`), false);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} graph-write`), false);
+  assert.equal(matchesScriptContract(`node ${KIT_CTL} map-html /tmp/out.html`), false);
   assert.equal(matchesScriptContract(`node ${KIT_CTL} scaffold cli foo`), false);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/publish-batch.mjs batch.json --shows "summary"`), false);
   assert.equal(matchesScriptContract(`node ${SCRIPTS_DIR}/infra-run.mjs run demo/dev -- docker restart x`), false);
@@ -67,6 +72,12 @@ test("script-contracts auto-allows canonical read, preview, dry-run, and moves c
   assert.equal(matchesScriptContract(`node /tmp/untrusted/project-map.mjs get alpha`), false);
 
   const repoDir = new URL("../..", import.meta.url).pathname;
+  const untrustedRepo = tempDir("tedy-untrusted-manifest-");
+  mkdirSync(join(untrustedRepo, "scripts"), { recursive: true });
+  writeFileSync(join(untrustedRepo, "kit.manifest.json"), "{}");
+  writeFileSync(join(untrustedRepo, "scripts", "kit-ctl.mjs"), "process.exit(0);\n");
+  assert.equal(matchesScriptContract(`cd ${untrustedRepo} && node scripts/kit-ctl.mjs adr 0022`, repoDir), false);
+
   for (const topic of ["infra.json", "deploy-tiers", ".claude/settings.json", ".gemini/GEMINI.md"]) {
     assert.equal(
       profileGuardEvaluate({
@@ -77,6 +88,21 @@ test("script-contracts auto-allows canonical read, preview, dry-run, and moves c
       null,
     );
   }
+  for (const cmd of [
+    `node ${KIT_CTL} adr plugin/scripts/release.mjs --json`,
+    `node ${KIT_CTL} adr "profile.mjs antigravity-sync"`,
+    `node ${KIT_CTL} adr ".gemini/GEMINI.md spawn"`,
+  ]) {
+    assert.equal(profileGuardEvaluate({ tool_name: "Bash", cwd: repoDir, tool_input: { command: cmd } }), null);
+  }
+  assert.equal(
+    profileGuardEvaluate({
+      tool_name: "Bash",
+      cwd: repoDir,
+      tool_input: { command: `node ${KIT_CTL} adr /tmp/state/grants/AP-deadbeef.json` },
+    }),
+    GRANTS_REASON,
+  );
 });
 
 test("context-firewall denies unbounded Read and cat/tail dumps over threshold while allowing bounded reads and pipes", () => {

@@ -1,6 +1,6 @@
 # 0010: The dev skill writes a failing test first and never calls a hollow run green
 
-Status: accepted (2026-10-19); clarified 2026-11-04: the script and hook are unmeasured for P2, not rejected. Amended by [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md).
+Status: accepted (2026-10-19); clarified 2026-11-04: the script and hook are unmeasured for P2, not rejected. Amended by [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md) (`weakened-tests.mjs` now runs live before commit in `/tedy:dev`).
 measured: yes
 
 ## Context

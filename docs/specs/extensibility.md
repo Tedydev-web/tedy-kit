@@ -24,7 +24,7 @@ This page states how `tedy-kit` separates engine code from personal configuratio
   - `plugin/deployers/amplify-pointer/`
   - `plugin/deployers/jenkins-promote/` (backed by `plugin/deployers/jenkins-job.mjs` and `plugin/deployers/jenkins-rest-client.mjs`)
 
-## Component lifecycle via `kit.manifest.json` and `scripts/kit-ctl.mjs`
+## Component lifecycle and 4-layer graph via `kit.manifest.json`, `docs/kit-graph.json`, and `scripts/kit-ctl.mjs`
 
-- `kit.manifest.json` is the single machine-readable inventory of all skills, agents, gates, hooks, CLIs, trackers, deployers, living specs, maintainer files and retired identifiers.
-- `node scripts/kit-ctl.mjs check` runs inside `npm test` (`plugin/tests/kit-ctl.test.mjs`); `scaffold` creates new CLIs or skills with their shims and tests; `delete` verifies zero remaining repo references before removing files and recording the retired token in `kit.manifest.json`.
+- `kit.manifest.json` is the single machine-readable inventory of all skills, agents, gates, hooks, CLIs, trackers, deployers, living specs, maintainer files and retired identifiers; `docs/kit-graph.json` (`plugin/lib/kit-graph.mjs`) maps ADR lineage/authority (`governing`, `partially-amended`, `superseded`, `archived`), multi-ADR surface overlaps, moved historical paths, and ESM + Markdown/CLI string-contract blast radius.
+- `node scripts/kit-ctl.mjs check` runs inside `npm test` (`plugin/tests/kit-ctl.test.mjs`), enforcing manifest parity, `docs/kit-graph.json` sync, and reciprocal two-way ADR `Status:` symmetry; `adr` and `impact` query ADR overlaps and cross-layer blast radius; `map-html` exports a self-contained HTML explorer (`plugin/lib/kit-graph-html.mjs`); `scaffold` and `delete` keep `kit.manifest.json` and `docs/kit-graph.json` synchronized.

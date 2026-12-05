@@ -1,6 +1,6 @@
 # 0034: The PR body is written for the reviewer; the task and the evidence stay out of it
 
-Status: accepted 2026-11-19 (user decision); supersedes the body rule of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) (the `## Verification` section) and decision 5 of [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) (git-gate's app-run line). Superseded in part by [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md).
+Status: accepted 2026-11-19 (user decision); supersedes the body rule of [ADR 0004](0004-pull-requests-follow-work-packages.md) and [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) (the `## Verification` section) and decision 5 of [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) (git-gate's app-run line). Superseded in part by [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md).
 
 ## Context
 

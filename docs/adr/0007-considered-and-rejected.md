@@ -1,6 +1,6 @@
 # 0007: Options considered and rejected
 
-Status: accepted (2026-10-06 to 2026-10-07, recorded 2026-10-17)
+Status: accepted (2026-10-06 to 2026-10-07, recorded 2026-10-17). Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`kit-ctl.mjs inspect` searches this rejected-ideas ledger automatically).
 
 ## Context
 These options came up while building the kit. Each was tried or measured, and the reason it was dropped is recorded so it is not proposed again without new evidence.

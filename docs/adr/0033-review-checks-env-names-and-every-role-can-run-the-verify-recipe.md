@@ -1,6 +1,6 @@
 # 0033: Review checks env names against the example and the store, and every role can run the repository's verify recipe
 
-Status: accepted 2026-11-19 (user decision); extends [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md), where only dev ran the app.
+Status: accepted 2026-11-19 (user decision); extends [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md), where only dev ran the app. Superseded in part by [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) (decision 5 PR-body line), amended by [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md) (`tedy:test-runner` executes the verify recipe), and reversed in decision 4's file path by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`plugin/shared/running-the-app.md`).
 
 ## Context
 

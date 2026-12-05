@@ -4,14 +4,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 40 entries
+- agent-skills: 41 entries
 - ai-models: 3 entries
 - backend: 3 entries
 - blockchain: 2 entries
 - cost: 27 entries
-- evals: 26 entries
+- evals: 27 entries
 - frontend: 1 entry
-- governance: 24 entries
+- governance: 25 entries
 - guardrails: 38 entries
 - infra: 6 entries
 - platform: 23 entries
@@ -220,6 +220,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scope writes per repo at the network layer, with reads open and push allowed only to configured repos
   - Review the plan once, revise once, then carry unresolved issues forward, with no unbounded review loop
   - A learning-only commit must touch only knowledge paths, else the run fails
+- [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
+  - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
+  - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
 - [SonarSource/SonarJS](sonarsource-sonarjs.md): you require every PR or commit to name its ticket and need a written form for the change that has none
   - A ticket-less change is written as an explicit word in the place the ticket key goes, so a reader and a check can tell a deliberate choice from a forgotten link
 - [stanford-iris-lab/meta-harness](meta-harness.md): you evolve an agent harness using raw execution traces instead of LLM-compressed summaries, isolate prompt vs code confounds, or separate out-of-process evaluation from candidate code
@@ -624,6 +627,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+- [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
+  - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
+  - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
 - [ryanthedev/code-foundations](code-foundations.md): you pick the cheapest model per task from measured pass rates
   - A role's model is set from a pre-registered floor rule over a model ladder at n=5, with ties going to the cheaper model (Q20, S32)
   - The pin and its measurement drift apart when nothing links them (Q20)
@@ -811,6 +817,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A command the harness runs on its own authority is refused unless it tokenises with no shell metacharacters, then runs as a direct argv inside the workspace (S26)
   - A skill whose tool is missing stops and says so instead of doing the work by hand, and a setting the user did not raise is not asked about (S7, S29)
   - A gate that checks only that a measurement section is present says so in its own header, and the release fails when the built package version differs from the tag (S10, S15, S23)
+- [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
+  - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
+  - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
 - [SerhiiKorniienko/bullshit-detector](bullshit-detector.md): you fact-check claims and stamp each report with the rules version it was judged by
   - Each artifact records the rules version it was made under, and a check added later records the version it applies from, so older artifacts are waived by version instead of by name (S1, S2)
   - A version-gated check is itself checked

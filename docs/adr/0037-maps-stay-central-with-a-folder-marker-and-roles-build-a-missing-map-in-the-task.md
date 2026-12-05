@@ -1,6 +1,6 @@
 # 0037: Maps stay central with a folder marker, roles build a missing map inside the task, and the guard asks before a map edit weakens a check
 
-Status: accepted 2026-11-22 (user decision: plan steps 1-5 approved). It amends `plugin/shared/setup-flow.md` (a new "No map when a role starts" section; Figma nodes and `open_questions` are never asked), the Context step of five roles, and `plugin/gates/profile-guard-gate.mjs`. It keeps ADR 0026's profile layout and ADR 0036's single setup round.
+Status: accepted 2026-11-22 (user decision: plan steps 1-5 approved). It amends `plugin/shared/setup-flow.md` of [ADR 0036](0036-settings-commands-one-round-setup-and-fields-asked-at-first-need.md) (a new "No map when a role starts" section; Figma nodes and `open_questions` are never asked; single setup round kept), the Context step of five roles, and `plugin/gates/profile-guard-gate.mjs`. It keeps ADR 0026's profile layout.
 
 ## Context
 

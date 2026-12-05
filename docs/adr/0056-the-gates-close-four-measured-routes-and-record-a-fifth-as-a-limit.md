@@ -1,6 +1,6 @@
 # 0056: The gates close four measured routes and record a fifth as a limit
 
-Status: accepted 2026-12-01 (user decisions: the five-line plan approved at the prompt; built beside another open plan as an exception to one plan at a time, each released on its own go; an app-run record made by hand is written down as a limit, with no guard). Reverses no earlier decision. One line of the approved plan is carried out more narrowly than written (decision 3), and decisions 1, 2 and 4 hold a little more than the plan lists; "Builder's choices" names each.
+Status: accepted 2026-12-01 (user decisions: the five-line plan approved at the prompt; built beside another open plan as an exception to one plan at a time, each released on its own go; an app-run record made by hand is written down as a limit, with no guard). Reverses no earlier decision. One line of the approved plan is carried out more narrowly than written (decision 3), and decisions 1, 2 and 4 hold a little more than the plan lists; "Builder's choices" names each. Amended in decision 7 by [ADR 0064](0064-deferred-host-writes-duplicate-flags-ssh-secrets-and-ctx-paths-are-held-and-pure-reads-pass.md).
 
 ## Context
 

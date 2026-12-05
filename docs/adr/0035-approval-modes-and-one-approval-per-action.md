@@ -1,6 +1,6 @@
 # 0035: Approval modes, one approval per action, and a one-approval release
 
-Status: accepted 2026-11-21 (user decision: `standard` as the default); amends the asking rules of [ADR 0002](0002-publishing-and-push-approval.md) and the next-step menu of the role skills, and keeps [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md).
+Status: accepted 2026-11-21 (user decision: `standard` as the default); amends the asking rules of [ADR 0002](0002-publishing-and-push-approval.md) and the next-step menu of the role skills, and keeps [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (PreToolUse gates become binary allow/deny and route one-way approvals through `[AP-<8hex>]` question cards and `outbox.mjs` instead of shell `ask` prompts; `strict`, `standard`, and `light` modes remain).
 
 ## Context
 

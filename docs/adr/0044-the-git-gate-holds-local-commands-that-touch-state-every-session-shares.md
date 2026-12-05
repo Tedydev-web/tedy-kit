@@ -1,6 +1,6 @@
 # 0044: The git gate holds local commands that touch state every session shares
 
-Status: accepted 2026-11-23 (user decisions: the narrow form chosen over a wider list of destructive commands; the five-line plan approved with a refusal for an unnamed stash and a question for the rest).
+Status: accepted 2026-11-23 (user decisions: the narrow form chosen over a wider list of destructive commands; the five-line plan approved with a refusal for an unnamed stash and a question for the rest). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (shared-state commands are held via `[AP-<8hex>]` question grants rather than shell `ask` prompts).
 
 ## Context
 

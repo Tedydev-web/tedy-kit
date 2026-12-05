@@ -1,6 +1,6 @@
 # 0052: Opening a PR asks when the branch has no app-run record, and review recommends the app run
 
-Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) ("nothing refuses a PR without it")
+Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) ("nothing refuses a PR without it"). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (holds via `[AP-<8hex>]` question grant rather than a shell `ask` prompt).
 
 ## Context
 

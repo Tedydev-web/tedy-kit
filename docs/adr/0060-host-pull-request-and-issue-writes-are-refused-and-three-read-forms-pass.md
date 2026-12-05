@@ -1,6 +1,6 @@
 # 0060: Host pull request and issue writes are refused, and three read forms pass
 
-Status: accepted 2026-12-01 (user decisions: the gate batch of the plan for the remaining audit batches, approved at the prompt with the other four, one release after all five; "Chặn và chỉ sang lệnh gh" for the host's pull request tools). Reverses the user decision of 2026-11-25 to add no gate on these tools until their first call was counted. The question that led to decision 1 did not say so; told afterwards, the user chose on 2026-12-01 to keep the block ("Giữ chặn"). The recount set for 2026-12-02 now counts this gate's refusals and reads each for a false hold.
+Status: accepted 2026-12-01 (user decisions: the gate batch of the plan for the remaining audit batches, approved at the prompt with the other four, one release after all five; "Chặn và chỉ sang lệnh gh" for the host's pull request tools). Reverses the user decision of 2026-11-25 to add no gate on these tools until their first call was counted. The question that led to decision 1 did not say so; told afterwards, the user chose on 2026-12-01 to keep the block ("Giữ chặn"). The recount set for 2026-12-02 now counts this gate's refusals and reads each for a false hold. Amended in decision 1 by [ADR 0064](0064-deferred-host-writes-duplicate-flags-ssh-secrets-and-ctx-paths-are-held-and-pure-reads-pass.md) (deferred `ToolSearch` / `tool_call` host write routes).
 
 ## Context
 

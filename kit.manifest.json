@@ -99,6 +99,7 @@
   "trackers": ["github", "none", "openproject"],
   "deployers": ["amplify-pointer", "jenkins-promote"],
   "radar": "plugin/shared/radar-sources.json",
+  "graph": "docs/kit-graph.json",
   "specs": [
     "docs/specs/gates.md",
     "docs/specs/approvals.md",
