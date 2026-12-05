@@ -39,17 +39,7 @@ Writing code → `/tedy:dev`. Reviewing a PR → `/tedy:review-pr`. Cross-checki
 7. **Replies.** Note the current UTC time, then `node ${CLAUDE_PLUGIN_ROOT}/scripts/figma-comments.mjs list --since <last>` and `node ${CLAUDE_PLUGIN_ROOT}/scripts/gdoc-comments.mjs list --since <last>`, where `<last>` is what `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-state.mjs get last_reply_check` prints (empty means no earlier sweep: list everything). For each thread with a new reply: settled, still open, or new question; quote the reply. A settled answer the PRD text does not yet reflect gets a group B card asking the PM to write it into the PRD. Draft only the task updates and follow-up replies the replies justify, then step 6. Record the time noted before the two `list` calls with `node ${CLAUDE_PLUGIN_ROOT}/scripts/project-state.mjs set last_reply_check <ISO time>`.
 8. **Next step.** As `decision-points.md` says for the approval mode: the recommended follow-up from the ledger (the next scope, a reply check later today, or `/tedy:dev` on a task just created).
 
-## Anti-rationalization
-
-| Thought | What happened |
-|---|---|
-| Naming the hook and endpoint helps the developer | Developer tasks inform rather than prescribe: no hook, function or endpoint names |
-| One task is simpler, one person does both | The `tracker.rules` split holds even when one person does both |
-| The backend needs it, so ticket it | Draft backend tasks only when the user asks |
-| The scope difference is small; build to the API | A per-user against per-group difference was built silently instead of raised; the user wants such mismatches raised in the same turn |
-| The reply sits nearby; answer there | A new PRD question once went under an unrelated thread; new questions go to a file the user posts |
-| The preview is shown; wait for an ok | Users had to type ok; the command's prompt is the approval |
-| The sidecar lacks this task's slug; add it so the preview says update | In an acceptance run the shared sidecar was edited before approval and lost its format; the draft takes the work item `id` instead |
+Anti-rationalization cases: `references/anti-rationalization.md`.
 
 ## Done
 

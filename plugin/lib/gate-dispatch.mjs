@@ -63,6 +63,7 @@ function isIntentionalMapShellCommand(input) {
       if (changesDir) continue;
       const tokens = tokenize(text);
       if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set")) return true;
+      if (tokens.some((token, at) => /(?:^|\/)(?:tedy(?:-cli)?\.mjs|tedy)$/.test(token) && tokens[at + 1] === "map" && tokens[at + 2] === "set")) return true;
       const name = basename(commandTokens(text)[0] ?? "");
       if (DESTRUCTIVE_MAP_OPS.has(name)) return true;
     }

@@ -331,36 +331,66 @@ function matchLinesInFile(file, terms, label) {
   return hits;
 }
 
-export function traceSlice(state = stateDir(), { days = 7, limit = 25 } = {}) {
+export function traceSlice(state = stateDir(), { days = 7, limit = 25, includeApprovalTotals = true, projects, agyBrains } = {}) {
   const cutoffIso = new Date(Date.now() - days * 86_400_000).toISOString();
   const sinceDate = cutoffIso.slice(0, 10);
-  const gateLog = join(state, "gate-log.jsonl");
-  const countsByHook = {};
-  const recentFailures = [];
-  if (existsSync(gateLog)) {
-    for (const line of readFileSync(gateLog, "utf8").split("\n")) {
+  const logFiles = ["gate-log.1.jsonl", "gate-log.jsonl"].map((n) => join(state, n)).filter((f) => existsSync(f));
+  const parsedRows = [];
+  for (const file of logFiles) {
+    for (const line of readFileSync(file, "utf8").split("\n")) {
       if (!line) continue;
       try {
         const row = JSON.parse(line);
         if (typeof row?.at !== "string" || row.at < cutoffIso) continue;
         if (!["deny", "held-one-way", "ask", "ask-on-error"].includes(row.decision)) continue;
-        const key = `${row.hook}:${row.decision}`;
-        countsByHook[key] = (countsByHook[key] ?? 0) + 1;
-        recentFailures.push({
-          at: row.at,
-          hook: row.hook,
-          decision: row.decision,
-          tool: row.tool ?? "",
-          reason: String(row.reason ?? row.error ?? "").slice(0, 200),
-        });
+        parsedRows.push(row);
       } catch {}
     }
   }
+  const countsByHook = {};
+  const recentFailures = [];
+  for (let i = 0; i < parsedRows.length; i += 1) {
+    const row = parsedRows[i];
+    const next = parsedRows[i + 1];
+    if (
+      row.decision === "ask" &&
+      next &&
+      next.hook === "gate-dispatch" &&
+      next.decision === "held-one-way" &&
+      (next.tool ?? "") === (row.tool ?? "") &&
+      Math.abs(Date.parse(next.at) - Date.parse(row.at)) <= 250
+    ) {
+      continue;
+    }
+    const key = `${row.hook}:${row.decision}`;
+    countsByHook[key] = (countsByHook[key] ?? 0) + 1;
+    recentFailures.push({
+      at: row.at,
+      hook: row.hook,
+      decision: row.decision,
+      tool: row.tool ?? "",
+      reason: String(row.reason ?? row.error ?? "").slice(0, 200),
+    });
+  }
   let loadSummary = null;
-  try {
-    const load = approvalLoad({ state, since: sinceDate });
-    loadSummary = load.totals ?? null;
-  } catch {}
+  if (includeApprovalTotals) {
+    try {
+      const load = approvalLoad({
+        state,
+        since: sinceDate,
+        ...(projects !== undefined ? { projects } : {}),
+        ...(agyBrains !== undefined ? { agyBrains } : {}),
+      });
+      const totals = { hookAsks: 0, questions: 0, asked: 0, prompts: 0 };
+      for (const dayRow of Object.values(load.days ?? {})) {
+        totals.hookAsks += dayRow.hookAsks ?? 0;
+        totals.questions += dayRow.questions ?? 0;
+        totals.asked += dayRow.asked ?? 0;
+        totals.prompts += dayRow.prompts ?? 0;
+      }
+      loadSummary = totals;
+    } catch {}
+  }
   return {
     windowDays: days,
     since: sinceDate,
@@ -430,7 +460,7 @@ export function inspectKit(repo = defaultRepo(), { topic = "", state = stateDir(
       }
     : null;
 
-  const slice = traceSlice(state, { days: 7, limit: 5 });
+  const slice = traceSlice(state, { days: 7, limit: 5, includeApprovalTotals: false });
   const ruleOverlaps = ruleOverlapWarnings(repo);
 
   return {

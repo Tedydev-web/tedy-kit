@@ -1,6 +1,6 @@
 # 0070: Four-layer ADR lineage, surface-overlap, and string-contract impact graph (`docs/kit-graph.json`, symmetric `Status:` gate, and `kit-ctl adr|impact|map-html`)
 
-Status: accepted 2026-12-05 (user decisions: approve the 5-step `v0.45.0` plan including `kit-ctl.mjs adr`, `impact`, `graph-write`, and self-contained interactive `map-html` explorer, reciprocal two-way `Status:` normalization across 69 ADRs, and 15 historical-trap retrieval probes). Extends [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md).
+Status: accepted 2026-12-05 (user decisions: approve the 5-step `v0.45.0` plan including `kit-ctl.mjs adr`, `impact`, `graph-write`, and self-contained interactive `map-html` explorer, reciprocal two-way `Status:` normalization across 69 ADRs, and 15 historical-trap retrieval probes). Extends [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md). Extended by [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md) (dynamic `await import` and script-array edge indexing in `kit-graph.mjs`).
 
 ## Context
 

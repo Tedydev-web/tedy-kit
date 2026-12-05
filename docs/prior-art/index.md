@@ -4,21 +4,21 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 41 entries
+- agent-skills: 44 entries
 - ai-models: 3 entries
 - backend: 3 entries
 - blockchain: 2 entries
-- cost: 27 entries
+- cost: 29 entries
 - evals: 27 entries
 - frontend: 1 entry
-- governance: 25 entries
-- guardrails: 38 entries
+- governance: 26 entries
+- guardrails: 39 entries
 - infra: 6 entries
-- platform: 23 entries
+- platform: 25 entries
 - product-pm: 7 entries
 - qa: 17 entries
-- release: 10 entries
-- research: 2 entries
+- release: 11 entries
+- research: 3 entries
 - security: 21 entries
 - testing: 18 entries
 
@@ -37,6 +37,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
   - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
+- [agentskills/agentskills](agentskills.md): you validate SKILL.md frontmatter portability across multi-vendor coding agents or budget skill instruction size
+  - Keep `SKILL.md` bodies compact with `>= 900` characters of headroom below hard caps by moving historical anti-rationalization tables into on-demand `references/` files
 - [aicodeking/deepseek-stack](aicodeking-deepseek-stack.md): you write a loop skill (verify, review, plan, unstick) and need concrete round caps, stop conditions and evidence demands
   - After two failed fixes, write the one assumption they shared and test it with the cheapest yes/no probe before any third attempt
   - A reviewer that times out or errors is not an approval
@@ -48,6 +50,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+- [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
+  - Replace ad-hoc prose session handoffs with a mechanically validated 5-section Markdown artifact (`Settled Decisions`, `Tried and Failed`, `Live Git and PR State`, `First Safe Step`, `Artifact Pointers`) checked for secret redaction
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
   - Route kit evolution and system architecture through a compact router skill (`plugin/skills/advisor/SKILL.md`, ~45 idle tokens) that loads detailed route playbooks (`plugin/skills/advisor/references/*.md`) on demand and keeps tests outside shipped skill folders
   - Track retired component identifiers in a declarative manifest (`kit.manifest.json` `retired`) and block deletion when live repo files still reference the component
@@ -261,6 +265,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
+  - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 - [trailofbits/skills](trailofbits-skills.md): you separate deterministic stdlib fact collection from LLM security/architecture judgment, grade evals on execution artifacts rather than transcripts, or design high-assurance differential review overlays
   - Separate deterministic stdlib fact collection (`prior-art-sweep.mjs`, `kit-ctl.mjs inspect|trace-slice`) from LLM architectural synthesis, and grade harness changes on verified artifacts and test exits rather than persuasive prose
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
@@ -381,6 +387,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+- [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
+  - Replace ad-hoc prose session handoffs with a mechanically validated 5-section Markdown artifact (`Settled Decisions`, `Tried and Failed`, `Live Git and PR State`, `First Safe Step`, `Artifact Pointers`) checked for secret redaction
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
   - Route kit evolution and system architecture through a compact router skill (`plugin/skills/advisor/SKILL.md`, ~45 idle tokens) that loads detailed route playbooks (`plugin/skills/advisor/references/*.md`) on demand and keeps tests outside shipped skill folders
   - Track retired component identifiers in a declarative manifest (`kit.manifest.json` `retired`) and block deletion when live repo files still reference the component
@@ -497,6 +505,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A measurement tool is checked against the provider's own counts before its splits are trusted, and states which part is exact (S8, S24)
   - Tests assert relationships, not token numbers, so a tokenizer or model change does not break them (S30)
   - A price fallback that assumes one provider's multipliers is a silent wrong answer; resolve per provider and pin it with a regression test (S24)
+- [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
+  - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 - [TrogonStack/rusty-monorepo](rusty-monorepo.md): you compare baseline and candidate eval runs on cost, tokens and pass rate beyond noise
   - Judge a cost or token rise on an interval built from the runs themselves, not on a band measured once beforehand (S32, Q25)
   - Leave a run that did not complete out of the cost arm (S32, Q24)
@@ -832,6 +842,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [stanford-iris-lab/meta-harness](meta-harness.md): you evolve an agent harness using raw execution traces instead of LLM-compressed summaries, isolate prompt vs code confounds, or separate out-of-process evaluation from candidate code
   - Feed harness evolution raw failure traces (`kit-ctl.mjs trace-slice` over `gate-log.jsonl` and `approval-load`) rather than LLM-compressed summaries of past sessions
   - Isolate prompt/skill edits from deterministic code/gate edits when evaluating harness changes so regressions are attributable to one mechanism
+- [twpayne/chezmoi](chezmoi.md): you synchronize compiled host configurations and plugin bundles across developer machines and detect manual drift without fragile nested symlink farms
+  - Record SHA256 hashes of deployed host files (`<state>/target-hashes.json`) and verify both file integrity and T3 provider links in `tedy sync --check`
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
   - After a harness change, prove the gate still blocks by driving a synthetic forbidden action through the installed hook and witnessing whether it ran, never by reading the gate's own log (S16, S8); a run that cannot prove it is reported broken, and the probe records the measured runtime version and a sha256 of the hook source
   - A hook timeout is a unit-sensitive contract with the harness, and a cancelled hook fails open there (S16, S26)
@@ -928,6 +940,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Score and commit the same tree
   - A protected file the agent can read is not protected
   - An out-of-scope edit should be undone by the script, with the reason logged, not left for prose to forbid
+- [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
+  - Replace ad-hoc prose session handoffs with a mechanically validated 5-section Markdown artifact (`Settled Decisions`, `Tried and Failed`, `Live Git and PR State`, `First Safe Step`, `Artifact Pointers`) checked for secret redaction
 - [BridgLabs/opencodereview](bridglabs-opencodereview.md): you decide how an AI reviewer is sandboxed, how its citations are checked mechanically, which revision its rule files come from, or whether its comments may post without a person
   - Check every reviewer citation mechanically (exact quote on the cited line, nearest within 3, tie fails), one repair, then drop with a warning and never call the review clean
   - Compare the reviewer's list of read files with the diff's file list in the same validator
@@ -1159,6 +1173,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
   - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
+- [agentskills/agentskills](agentskills.md): you validate SKILL.md frontmatter portability across multi-vendor coding agents or budget skill instruction size
+  - Keep `SKILL.md` bodies compact with `>= 900` characters of headroom below hard caps by moving historical anti-rationalization tables into on-demand `references/` files
 - [anthropics/claude-plugins-official](claude-plugins-official.md): you match a codebase's needs to Claude Code surfaces or attribute token spend per skill and subagent
   - Before recommending a surface, read the project's existing Claude Code config and map each codebase signal to a surface type (S27)
   - Token and cache spend is attributed per skill, per subagent type and per prompt, and a call with more than 100k uncached input is listed as a cache break (S32)
@@ -1254,6 +1270,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [twpayne/chezmoi](chezmoi.md): you synchronize compiled host configurations and plugin bundles across developer machines and detect manual drift without fragile nested symlink farms
+  - Record SHA256 hashes of deployed host files (`<state>/target-hashes.json`) and verify both file integrity and T3 provider links in `tedy sync --check`
 - [vercel-labs/agent-browser](vercel-labs-agent-browser.md): an agent drives a web app through a browser CLI and you decide how it signs in, where its screenshots and videos land, and what counts as proof of a defect
   - A secret typed as a command argument sits in the process list while the command runs; the tool's vault takes it from standard input and signs in by name
   - One browser session per task, named on every command
@@ -1484,6 +1502,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generated bundles are scanned for a planted sentinel secret, so a literal secret value can never reach a build (S14)
   - A moved file keeps a pointer shim
   - Plan, review and receipt per ticket is a docs convention, not a check (S21, S20)
+- [twpayne/chezmoi](chezmoi.md): you synchronize compiled host configurations and plugin bundles across developer machines and detect manual drift without fragile nested symlink farms
+  - Record SHA256 hashes of deployed host files (`<state>/target-hashes.json`) and verify both file integrity and T3 provider links in `tedy sync --check`
 - [wangqiqi/planrun](planrun.md): you seed files into projects and must detect drift from what was installed
   - An install records the tool version and a sha256 per seeded file, and a doctor re-reads that record and exits 1 with a FIX line per drifted component, 2 when it cannot determine (S1, S2)
   - The drift report lists every component as pass, drift or skip, and a check with no reference is a skip, never a fabricated failure (S13)
@@ -1508,6 +1528,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [stanford-oval/storm](storm.md): you design multi-angle discovery queries, track uncited evidence leads, or assign deterministic integer citation IDs to raw URLs so models never retype links
   - Assign deterministic `[S1..Sn]` citation IDs to deduplicated candidate URLs in `candidates.json` during collection so synthesis never retypes or hallucinates URLs
   - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
+- [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
+  - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 
 ## security: secrets, permissions, supply chain and attack surface
 

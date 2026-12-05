@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -115,35 +115,103 @@ export const clip = (text, size = 120) => {
 export const MORE = "/tedy:pending lists them all";
 const render = (groups, limit) => groups.filter(([, items]) => items.length).map(([title, items]) => `${title}:\n${items.slice(0, limit).map((item) => `- ${clean(item)}`).join("\n")}${items.length > limit ? `\n- … ${items.length - limit} more; ${MORE}` : ""}`).join("\n\n");
 
-export function waitingText(map, { offline = false, limit = Infinity, budgetMs = Infinity, clipReasons = false } = {}) {
+export function parseDraftDueDate(filePath, text = "") {
+  const dueLine = /^due:\s*(20\d{2}-\d{2}-\d{2})\b/im.exec(text);
+  if (dueLine) return dueLine[1];
+  const base = basename(filePath, ".md");
+  const isoInName = /^\d{6}-\d{4}-(20\d{2}-\d{2}-\d{2})\b/.exec(base);
+  if (isoInName) return isoInName[1];
+  const isoInBody = /^(20\d{2}-\d{2}-\d{2})\b/.exec(text.trim());
+  if (isoInBody) return isoInBody[1];
+  const ymdRaw = /^\d{6}-\d{4}-(\d{6})-/.exec(base)?.[1] ?? /^(\d{6})\s+[A-Za-z]/.exec(text.trim())?.[1];
+  if (ymdRaw) {
+    const yy = Number(ymdRaw.slice(0, 2));
+    const mm = Number(ymdRaw.slice(2, 4));
+    const dd = Number(ymdRaw.slice(4, 6));
+    if (yy >= 26 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+      return `20${String(yy).padStart(2, "0")}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+    }
+  }
+  return null;
+}
+
+export function worktreeIssues(dir) {
+  const raw = capture("git", ["-C", dir, "worktree", "list", "--porcelain"], dir);
+  if (raw === null || !isRepoRoot(dir)) return [];
+  const mainReal = realpathSync(dir);
+  const issues = [];
+  for (const block of raw.trim().split("\n\n")) {
+    const lines = block.split("\n");
+    const wtPath = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
+    if (!wtPath || !existsSync(wtPath)) continue;
+    try {
+      if (realpathSync(wtPath) === mainReal) continue;
+    } catch {
+      continue;
+    }
+    const isDetached = lines.includes("detached");
+    const dirty = (capture("git", ["-C", wtPath, "status", "--porcelain"], wtPath) ?? "").trim();
+    const tags = [];
+    if (isDetached) tags.push("detached HEAD");
+    if (dirty) tags.push("dirty working tree");
+    if (tags.length) issues.push(`${wtPath} (${tags.join(", ")})`);
+  }
+  return issues;
+}
+
+export function waitingText(
+  map,
+  { offline = false, limit = Infinity, budgetMs = Infinity, clipReasons = false, today = new Date().toISOString().slice(0, 10), includeScheduled = false } = {},
+) {
   const root = map.paths[0];
   const dirs = repoDirs(map);
   const deadline = Date.now() + budgetMs;
   const problems = [];
-  const drafts = draftFiles(dirs, problems);
-  const unpushed = dirs.flatMap((dir) => {
+  const allDrafts = draftFiles(dirs, problems);
+  const drafts = [];
+  const scheduled = [];
+  for (const file of allDrafts) {
+    let sample = "";
+    try {
+      sample = readFileSync(file, "utf8").slice(0, 400);
+    } catch {}
+    const due = parseDraftDueDate(file, sample);
+    if (due && due > today) scheduled.push(`${file} (due ${due})`);
+    else drafts.push(file);
+  }
+  const unpushed = [];
+  const wtWarnings = [];
+  for (const dir of dirs) {
     if (Date.now() > deadline) {
       problems.push(`${relative(root, dir) || "."} git: skipped, the session-start time budget ran out`);
-      return [];
+      continue;
     }
-    return gitWaiting(dir).map((line) => `${relative(root, dir) || "."} ${line}`);
-  });
+    for (const line of gitWaiting(dir)) unpushed.push(`${relative(root, dir) || "."} ${line}`);
+    for (const wtLine of worktreeIssues(dir)) wtWarnings.push(wtLine);
+  }
   const label = (dir) => relative(root, dir) || ".";
   const prs = offline ? [] : dirs.filter(isRepoRoot).map((dir) => ({ dir, ...draftPrs(dir) }));
   const unchecked = [...problems, ...prs.filter(({ error }) => error).map(({ dir, error }) => `${label(dir)} draft PRs: ${error}`)];
-  return render([
+  const groups = [
     ["Drafts waiting on the user", drafts],
     ["Unpushed work", unpushed],
+    ["Dirty or detached worktrees", wtWarnings],
     ["Draft PRs", prs.flatMap(({ dir, items }) => items.map((line) => `${label(dir)} ${line}`))],
+    ...(includeScheduled ? [["Scheduled follow-ups (not yet due)", scheduled]] : []),
     ["Could not check", clipReasons ? unchecked.map((problem) => clip(problem)) : unchecked],
-  ], limit);
+  ];
+  return render(groups, limit);
 }
 
 function main([command, ...args]) {
+  if (command === "--help" || command === "-h") {
+    console.log('usage: pending.mjs list [--offline] [--all] | done <file under plans/> | stub "<action>"');
+    return 0;
+  }
   const resolved = resolveMap(process.cwd());
   if (!resolved) throw new Error(`no project map covers ${process.cwd()}; run /tedy:setup`);
   if (command === "list") {
-    console.log(waitingText(resolved.map, { offline: args.includes("--offline") }) || "Nothing waits on the user.");
+    console.log(waitingText(resolved.map, { offline: args.includes("--offline"), includeScheduled: args.includes("--all") }) || "Nothing waits on the user.");
     return 0;
   }
   if (command === "done" && args[0]) {

@@ -3,8 +3,10 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
+import { saveTargetHashes } from "./host-sync.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
+import { stateDir } from "./state-dir.mjs";
 
 const DEFAULT_SOURCE = fileURLToPath(new URL("../", import.meta.url));
 const FALLBACK_ROLES = ["advisor", "dev", "devops", "pending", "pm", "reconcile", "review-pr", "setup", "tester"];
@@ -437,7 +439,9 @@ export function syncAntigravity({
         .filter((line) => line.trim() && !/^@\[(?:shared-core|tedy-rules)\]\(/.test(line.trim()))
     : [];
   const managedLines = [];
-  if (existsSync(sharedCoreFile)) managedLines.push(`@[shared-core](${toPortableHomePath(sharedCoreFile)})`);
+  const fallbackCoreFile = join(pluginTarget, "shared", "agent-core.md");
+  const resolvedCoreFile = existsSync(sharedCoreFile) ? sharedCoreFile : existsSync(fallbackCoreFile) ? fallbackCoreFile : null;
+  if (resolvedCoreFile) managedLines.push(`@[shared-core](${toPortableHomePath(resolvedCoreFile)})`);
   if (existsSync(compiledRulesFile)) managedLines.push(`@[tedy-rules](${toPortableHomePath(compiledRulesFile)})`);
   const nextGeminiMd = `${[...managedLines, ...existingLines].join("\n")}\n`;
   writeFileSync(geminiMd, nextGeminiMd, "utf8");
@@ -463,6 +467,9 @@ export function syncAntigravity({
       linkedProviders.push(entry.name);
     }
   }
+  try {
+    saveTargetHashes(stateDir(env), { gemini: gDir, t3Providers });
+  } catch {}
   return { pluginDir: pluginTarget, geminiMd, linkedProviders };
 }
 

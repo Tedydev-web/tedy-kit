@@ -1,0 +1,300 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
+import { checkAntigravityPlugin, compileRulesForAgy, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
+import { exitAfterOutput } from "./cli-exit.mjs";
+import { runHandoffCli } from "./handoff.mjs";
+import { auditHostSecurity, cleanHostClutter, saveTargetHashes, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
+import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
+import { waitingText } from "./pending.mjs";
+import { initProfile, profileDir } from "./profile.mjs";
+import { resolveMap } from "./project-map.mjs";
+import { CLAUDE_SETTINGS, plannedPermissions, readSettings, unchanged, writePermissions } from "./publish-approval-settings.mjs";
+import { expandHome } from "./shell-segments.mjs";
+import { stateDir } from "./state-dir.mjs";
+
+const PLUGIN_DIR = resolve(fileURLToPath(new URL("..", import.meta.url)));
+
+const HELP_TEXT = [
+  "usage: tedy <command> [options]",
+  "",
+  "Lifecycle & Host Control:",
+  "  init [--dry-run] [--json]               Bootstrap profile, rules, grants guard, and Antigravity sync",
+  "  sync [--check] [--json]                 Verify or repair 3-way SHA256 target state across hosts",
+  "  doctor [--security] [--json]            Run dual-host health & optional host-security/clutter audit",
+  "  clean-host [--apply] [--include-ak]     Quarantine duplicate skill symlinks & retired MCP entries",
+  "  uninstall [--dry-run] [--json]          Remove deployed host bundles/links (keeps profile intact)",
+  "  release [--check] [--rollback] <vX.Y.Z> Smoke-test, tag, push, and sync live release",
+  "",
+  "Knowledge, Graph & Research:",
+  "  kb <search|agenda|stats|rebuild> ...    Instant node:sqlite FTS5 BM25 search across cards/notes/ADRs",
+  "  adr <id|path|topic> [--json]            Query ADR authority, lineage, and file overlaps",
+  "  impact <path|id> [--json]               Query cross-layer ESM + Markdown/CLI blast radius",
+  "  inspect [--topic <q>] [--json]          Inspect component budgets, TTL staleness, and gate friction",
+  "  check [--json]                          Verify manifest, kit-graph, living specs, and ADR symmetry",
+  "  trace-slice [--days <n>] [--json]       Raw gate-log & approval-load slice without LLM compression",
+  "  sweep --topic <q> [--domain <d>]        Run multi-channel prior-art discovery sweep",
+  "",
+  "Daily Workflow & Continuity:",
+  "  status [--all] [--offline] [--json]     Show actionable pending drafts, dirty worktrees, and scheduled items",
+  "  handoff <create|check|list> ...         Create or validate structured 5-section session handoffs",
+  "  outbox [summary|list|clear|stage]       Inspect or stage [AP-<8hex>] one-way action grants",
+  "  undo [list|pop]                         Inspect or revert recorded reversible actions",
+  "  map <resolve|get|doctor|...>            Query or validate central project maps",
+  "  digest                                  Generate weekly engineering & kit outcome digest",
+].join("\n");
+
+function canonicalSourceOrUndefined() {
+  return existsSync(join(PLUGIN_DIR, ".claude-plugin", "plugin.json")) ? PLUGIN_DIR : undefined;
+}
+
+function readPluginVersion() {
+  const claudeJson = join(PLUGIN_DIR, ".claude-plugin", "plugin.json");
+  const agyJson = join(PLUGIN_DIR, "plugin.json");
+  const target = existsSync(claudeJson) ? claudeJson : agyJson;
+  return JSON.parse(readFileSync(target, "utf8")).version;
+}
+
+function delegateScript(scriptName, args, env = process.env) {
+  const scriptPath = join(PLUGIN_DIR, "scripts", scriptName);
+  const res = spawnSync(process.execPath, [scriptPath, ...args], { stdio: "inherit", env });
+  return res.status ?? 1;
+}
+
+function updateClaudeMdImports(claudeMd, canonicalCore, rulesPath) {
+  mkdirSync(dirname(claudeMd), { recursive: true });
+  const raw = existsSync(claudeMd) ? readFileSync(claudeMd, "utf8") : "";
+  const lines = raw ? raw.replace(/\n$/, "").split("\n") : [];
+  const coreImportRe = /^@(\S*(?:shared-core|agent-core)\.md)\s*$/;
+  const rulesImportRe = /^@(\S*\/rules\.md)\s*$/;
+
+  let sawValidCore = false;
+  let sawValidRules = false;
+  const updated = lines.map((line) => {
+    const cm = coreImportRe.exec(line.trim());
+    if (cm) {
+      if (existsSync(expandHome(cm[1]))) {
+        sawValidCore = true;
+        return line;
+      }
+      sawValidCore = true;
+      return `@${canonicalCore}`;
+    }
+    const rm = rulesImportRe.exec(line.trim());
+    if (rm) {
+      if (existsSync(expandHome(rm[1]))) {
+        sawValidRules = true;
+        return line;
+      }
+      sawValidRules = true;
+      return `@${rulesPath}`;
+    }
+    return line;
+  });
+  if (!sawValidCore) updated.unshift(`@${canonicalCore}`);
+  if (!sawValidRules) updated.push(`@${rulesPath}`);
+  writeFileSync(claudeMd, `${updated.join("\n")}\n`, "utf8");
+}
+
+function computeSourceProblems({ srcDir, gemini, profile }) {
+  const problems = [];
+  const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
+  if (srcDir && existsSync(join(srcDir, ".claude-plugin", "plugin.json")) && existsSync(pluginTarget)) {
+    const bundleProblems = checkAntigravityPlugin(pluginTarget, { sourceDir: srcDir });
+    for (const p of bundleProblems) problems.push(`source-drift:${p}`);
+  }
+  const rulesFile = join(profile, "rules.md");
+  const compiledRulesFile = join(resolve(gemini), "tedy-rules.agy.md");
+  if (existsSync(rulesFile) && existsSync(compiledRulesFile)) {
+    const home = homedir();
+    const portablePlugin = pluginTarget.startsWith(`${home}/`) ? `~/${pluginTarget.slice(home.length + 1)}` : pluginTarget;
+    const expectedCompiled = compileRulesForAgy(readFileSync(rulesFile, "utf8"), portablePlugin);
+    if (readFileSync(compiledRulesFile, "utf8") !== expectedCompiled) {
+      problems.push("source-drift:tedy-rules.agy.md differs from profile/rules.md");
+    }
+  }
+  return problems;
+}
+
+function runInit(args, env = process.env) {
+  const dryRun = args.includes("--dry-run");
+  const json = args.includes("--json");
+  const profile = profileDir(env);
+  const state = stateDir(env);
+  const gemini = geminiDir(env);
+  const t3Providers = t3ProvidersDir(env);
+  const claudeSettings = env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS;
+  const claudeMd = env.TEDY_CLAUDE_MD || join(homedir(), ".claude", "CLAUDE.md");
+  const sharedCore = env.TEDY_SHARED_CORE || join(homedir(), ".agents", "shared-core.md");
+
+  if (dryRun) {
+    const plan = { dryRun: true, profile, state, gemini, claudeSettings, claudeMd };
+    if (json) process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    else process.stdout.write(`tedy init (dry-run): profile=${profile}, gemini=${gemini}\n`);
+    return 0;
+  }
+
+  const profResult = initProfile(profile, ["noComments", "draftPrOnly"]);
+  const denylist = join(profile, "public-denylist.txt");
+  if (!existsSync(denylist)) {
+    writeFileSync(denylist, "", "utf8");
+    profResult.created.push("public-denylist.txt");
+  }
+
+  mkdirSync(dirname(claudeSettings), { recursive: true });
+  if (!existsSync(claudeSettings)) writeFileSync(claudeSettings, "{}\n", "utf8");
+  const currentPerms = readSettings(claudeSettings);
+  const nextPerms = plannedPermissions(currentPerms, state);
+  if (!unchanged(currentPerms, nextPerms)) writePermissions(claudeSettings, currentPerms, nextPerms);
+
+  const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
+  const canonicalCore = existsSync(sharedCore) ? sharedCore : join(srcDir ?? PLUGIN_DIR, "shared", "agent-core.md");
+  updateClaudeMdImports(claudeMd, canonicalCore, join(profile, "rules.md"));
+
+  const agy = syncAntigravity({ sourceDir: canonicalSourceOrUndefined(), gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
+  const hashSnap = saveTargetHashes(state, { gemini, t3Providers });
+  const payload = { ok: true, version: readPluginVersion(), profile: profResult, antigravity: agy, targetHashes: hashSnap };
+  if (json) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+  else process.stdout.write(`tedy init: bootstrapped profile (${profile}), synced Antigravity (${agy.linkedProviders.length} T3 providers), hashed ${hashSnap.fileCount} files\n`);
+  return 0;
+}
+
+function runSync(args, env = process.env) {
+  const checkOnly = args.includes("--check");
+  const json = args.includes("--json");
+  const profile = profileDir(env);
+  const state = stateDir(env);
+  const gemini = geminiDir(env);
+  const t3Providers = t3ProvidersDir(env);
+  const sharedCore = env.TEDY_SHARED_CORE || join(homedir(), ".agents", "shared-core.md");
+  const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
+
+  if (checkOnly) {
+    const sourceProblems = computeSourceProblems({ srcDir, gemini, profile });
+    const res = verifyTargetSync({ state, gemini, t3Providers, sourceProblems });
+    if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+    else if (res.ok) process.stdout.write("tedy sync --check: ok (0 drifted files, 0 unlinked T3 providers)\n");
+    else process.stdout.write(`tedy sync --check: drift detected (${res.drifted.length} issue(s), ${res.unlinkedProviders.length} unlinked provider(s))\n`);
+    return res.ok ? 0 : 1;
+  }
+
+  const agy = syncAntigravity({ sourceDir: canonicalSourceOrUndefined(), gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
+  const hashSnap = saveTargetHashes(state, { gemini, t3Providers });
+  const payload = { ok: true, pluginDir: agy.pluginDir, linkedProviders: agy.linkedProviders, hashedFiles: hashSnap.fileCount };
+  if (json) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+  else process.stdout.write(`tedy sync: repaired & hashed ${hashSnap.fileCount} files (${agy.linkedProviders.length} T3 providers)\n`);
+  return 0;
+}
+
+function runDoctor(args, env = process.env) {
+  const json = args.includes("--json");
+  const security = args.includes("--security");
+  const profScript = join(PLUGIN_DIR, "scripts", "profile.mjs");
+  const profRun = spawnSync(process.execPath, [profScript, "doctor"], { encoding: "utf8", env });
+  const lines = `${profRun.stdout ?? ""}${profRun.stderr ?? ""}`.trim().split("\n").filter(Boolean);
+  const securityFindings = security
+    ? auditHostSecurity({
+        gemini: geminiDir(env),
+        t3Providers: t3ProvidersDir(env),
+        claudeSettings: env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS,
+      })
+    : [];
+  const ok = profRun.status === 0;
+  if (json) {
+    process.stdout.write(`${JSON.stringify({ ok, lines, ...(security ? { securityFindings } : {}) }, null, 2)}\n`);
+    return ok ? 0 : 1;
+  }
+  process.stdout.write(`${lines.join("\n")}\n`);
+  if (security) {
+    if (!securityFindings.length) process.stdout.write("ok host-security: 0 duplicate symlinks, retired MCPs, or rogue hooks\n");
+    else {
+      for (const f of securityFindings) {
+        process.stdout.write(`warn host-security [${f.kind}]: ${f.path}${f.server ? ` (${f.server})` : f.count ? ` (${f.count} items)` : ""}\n`);
+      }
+    }
+  }
+  return ok ? 0 : 1;
+}
+
+export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
+  if (!argv.length || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
+    process.stdout.write(`${HELP_TEXT}\n`);
+    return 0;
+  }
+  const [cmd, ...rest] = argv;
+  if (cmd === "version" || cmd === "--version" || cmd === "-v") {
+    const version = readPluginVersion();
+    if (rest.includes("--json")) process.stdout.write(`${JSON.stringify({ name: "tedy-kit", version, liveRoot: releaseDir(env) }, null, 2)}\n`);
+    else process.stdout.write(`tedy-kit v${version}\n`);
+    return 0;
+  }
+  if (cmd === "init") return runInit(rest, env);
+  if (cmd === "sync") return runSync(rest, env);
+  if (cmd === "doctor") return runDoctor(rest, env);
+  if (cmd === "clean-host") {
+    const apply = rest.includes("--apply");
+    const includeAk = rest.includes("--include-ak");
+    const json = rest.includes("--json");
+    const res = cleanHostClutter({
+      gemini: geminiDir(env),
+      t3Providers: t3ProvidersDir(env),
+      claudeSettings: env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS,
+      state: stateDir(env),
+      apply,
+      includeAk,
+    });
+    if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+    else if (res.dryRun) process.stdout.write(`tedy clean-host (dry-run): ${res.candidates.length} candidate(s) found; pass --apply to quarantine\n`);
+    else process.stdout.write(`tedy clean-host: quarantined ${res.movedCount} item(s) into ${res.quarantineDir}\n`);
+    return 0;
+  }
+  if (cmd === "uninstall") {
+    const dryRun = rest.includes("--dry-run");
+    const json = rest.includes("--json");
+    const res = uninstallHostTargets({ gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), state: stateDir(env), dryRun });
+    if (json) process.stdout.write(`${JSON.stringify({ ok: true, ...res }, null, 2)}\n`);
+    else process.stdout.write(`tedy uninstall${dryRun ? " (dry-run)" : ""}: processed ${res.removed.length} host target(s); profile preserved\n`);
+    return 0;
+  }
+  if (cmd === "kb") return runKbCli(rest, { state: stateDir(env), cwd: process.cwd(), env });
+  if (cmd === "handoff") return runHandoffCli(rest, { cwd: process.cwd() });
+  if (cmd === "status") {
+    if (rest.includes("--help") || rest.includes("-h")) {
+      process.stdout.write("usage: tedy status [--all] [--offline] [--json]\n");
+      return 0;
+    }
+    const resolved = resolveMap(process.cwd(), profileDir(env));
+    if (!resolved) {
+      process.stderr.write(`tedy status: no project map covers ${process.cwd()}; run /tedy:setup\n`);
+      return 1;
+    }
+    const text = waitingText(resolved.map, { offline: rest.includes("--offline"), includeScheduled: rest.includes("--all") });
+    if (rest.includes("--json")) process.stdout.write(`${JSON.stringify({ project: resolved.name, text: text || "" }, null, 2)}\n`);
+    else process.stdout.write(`${text || "Nothing waits on the user."}\n`);
+    return 0;
+  }
+  if (["check", "inspect", "adr", "impact", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {
+    return delegateScript("kit-ctl.mjs", [cmd, ...rest], env);
+  }
+  if (cmd === "sweep") return delegateScript("prior-art-sweep.mjs", rest, env);
+  if (cmd === "outbox") return delegateScript("outbox.mjs", rest, env);
+  if (cmd === "undo") return delegateScript("undo.mjs", rest, env);
+  if (cmd === "map") return delegateScript("project-map.mjs", rest, env);
+  if (cmd === "digest") {
+    const kitRepo = resolveDefaultKbRepo(process.cwd(), env);
+    return delegateScript("kit-digest.mjs", ["--repo", kitRepo, ...rest], env);
+  }
+  if (cmd === "release") return delegateScript("release.mjs", rest, env);
+
+  process.stderr.write(`unknown command "${cmd}"\n\n${HELP_TEXT}\n`);
+  return 2;
+}
+
+export function run(argv = process.argv.slice(2)) {
+  exitAfterOutput(runTedyCli(argv));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();
