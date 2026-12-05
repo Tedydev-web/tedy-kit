@@ -29,6 +29,7 @@ const SUBCOMMAND_ALLOW = {
   "handoff.mjs": new Set(["list", "check", "--help", "-h"]),
   "profile.mjs": new Set(["doctor", "show", "path"]),
   "prior-art-index.mjs": new Set(["check"]),
+  "studio.mjs": new Set(["--help", "-h", "help"]),
 };
 
 const ALWAYS_ALLOW_SCRIPTS = new Set(["approval-load.mjs", "pr-execution-surface.mjs", "labels.mjs"]);
@@ -62,6 +63,8 @@ function isReadOnlyTedyArgs(args) {
   if (sub === "kb") return ["search", "agenda", "stats", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "handoff") return ["list", "check", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "sync") return args.includes("--check");
+  if (sub === "compat") return args.includes("--check") && !args.includes("--handled");
+  if (sub === "studio") return ["--help", "-h", "help"].includes(args[1] ?? "--help");
   if (sub === "clean-host") return !args.includes("--apply");
   return false;
 }

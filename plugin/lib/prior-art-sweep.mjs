@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { lookup } from "node:dns/promises";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
@@ -11,8 +11,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 const RADAR_FILE = fileURLToPath(new URL("../shared/radar-sources.json", import.meta.url));
-const USAGE = "usage: prior-art-sweep.mjs --topic <query> [--domain <domain>] [--out <dir>] [--no-http] | --list-domains | --help";
+const USAGE = "usage: prior-art-sweep.mjs --topic <query> [--domain <domain>] [--out <dir>] [--no-http] [--json] | subtitle <url> [--out <file>] | --list-domains | --help";
 const MAX_FETCH_BYTES = 2 * 1024 * 1024;
+
+const LOBSTERS_DOMAIN_URLS = {
+  "agent-harnesses": ["https://lobste.rs/t/ai.json", "https://lobste.rs/t/programming.json"],
+  "llm-evals": ["https://lobste.rs/t/ai.json"],
+  "security-web3-fintech": ["https://lobste.rs/t/security.json", "https://lobste.rs/t/crypto.json"],
+  "distributed-systems-infra": ["https://lobste.rs/t/distributed.json", "https://lobste.rs/t/devops.json"],
+  "frontend-ux": ["https://lobste.rs/t/web.json", "https://lobste.rs/t/css.json"],
+};
 
 export function loadRadarSources(file = RADAR_FILE) {
   return JSON.parse(readFileSync(file, "utf8"));
@@ -196,7 +204,7 @@ export async function safeFetchText(rawUrl, { timeoutMs = 8000, maxRedirects = 4
   throw new Error(`exceeded ${maxRedirects} redirects for ${rawUrl}`);
 }
 
-export function buildArxivQuery(topic) {
+export function buildArxivQuery(topic, categories = []) {
   const stop = new Set(["and", "or", "not", "the", "for", "with", "from", "into", "over"]);
   const terms = String(topic ?? "")
     .toLowerCase()
@@ -204,8 +212,11 @@ export function buildArxivQuery(topic) {
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !stop.has(w))
     .slice(0, 6);
-  if (!terms.length) return "all:agent";
-  return terms.map((w) => `all:${encodeURIComponent(w)}`).join("+AND+");
+  const termExpr = terms.length ? terms.map((w) => `all:${encodeURIComponent(w)}`).join("+AND+") : "all:agent";
+  const cats = Array.isArray(categories) ? categories.filter(Boolean) : [];
+  if (!cats.length) return termExpr;
+  const catExpr = cats.map((c) => encodeURIComponent(`cat:${c}`)).join("+OR+");
+  return `(${catExpr})+AND+(${termExpr})`;
 }
 
 export function buildLast30DaysPlan(topic) {
@@ -224,6 +235,131 @@ export function buildLast30DaysPlan(topic) {
       },
     ],
   };
+}
+
+function stripXmlTags(str) {
+  return String(str ?? "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function parseFeedItems(raw, terms = [], fallbackUrl = "") {
+  const text = String(raw ?? "");
+  const loweredTerms = terms.map((t) => t.toLowerCase()).filter(Boolean);
+  const matchesTerm = (haystack) => !loweredTerms.length || loweredTerms.some((t) => haystack.toLowerCase().includes(t));
+
+  const xmlBlocks = [...text.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2]);
+  if (xmlBlocks.length) {
+    const out = [];
+    for (const block of xmlBlocks) {
+      const title = stripXmlTags(block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+      const hrefAttr =
+        block.match(/<link\b[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)["']/i)?.[1] ??
+        block.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1];
+      const linkBody = stripXmlTags(block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i)?.[1] ?? "");
+      const url = (hrefAttr || linkBody || fallbackUrl).trim();
+      const summary = stripXmlTags(
+        block.match(/<(?:summary|description|content:encoded|content)\b[^>]*>([\s\S]*?)<\/(?:summary|description|content:encoded|content)>/i)?.[1] ?? "",
+      );
+      if (url && /^https?:\/\//i.test(url) && matchesTerm(`${title} ${summary} ${url}`)) {
+        out.push({ title: title || url, url, snippet: summary.slice(0, 240) });
+      }
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+
+  const mdLinks = [...text.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)([^\n]*)/g)];
+  if (mdLinks.length) {
+    const out = [];
+    for (const m of mdLinks) {
+      const title = m[1].trim();
+      const url = m[2].trim();
+      const extra = m[3].replace(/^[:\s-]+/, "").trim();
+      if (matchesTerm(`${title} ${extra} ${url}`)) {
+        out.push({ title, url, snippet: extra.slice(0, 240) });
+      }
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+
+  if (fallbackUrl) {
+    const matchedLines = text.split("\n").filter((l) => l.trim() && matchesTerm(l)).slice(0, 5);
+    if (matchedLines.length) {
+      return [{ title: fallbackUrl, url: fallbackUrl, snippet: matchedLines[0].trim().slice(0, 200) }];
+    }
+  }
+  return [];
+}
+
+export function cleanVttTranscript(vttText) {
+  const lines = String(vttText ?? "").split(/\r?\n/);
+  const kept = [];
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (/^(?:WEBVTT|Kind:|Language:|NOTE\b|STYLE\b|\d+$)/i.test(trimmed)) continue;
+    if (/^\d{2}:\d{2}(?::\d{2})?\.\d{3}\s*-->/.test(trimmed)) continue;
+    const cleaned = trimmed.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    if (!cleaned) continue;
+    if (kept.at(-1) === cleaned) continue;
+    kept.push(cleaned);
+  }
+  return kept.join(" ");
+}
+
+export function extractYoutubeSubtitle(url, { probeRunner = runProbe } = {}) {
+  const raw = String(url ?? "").trim();
+  if (!raw || /[\s\x00-\x1f\x7f]/.test(raw)) {
+    throw new Error("subtitle URL must be a valid youtube.com or youtu.be link");
+  }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(raw);
+  } catch {
+    throw new Error("subtitle URL must be a valid youtube.com or youtu.be link");
+  }
+  const allowedHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"]);
+  if (
+    (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    parsedUrl.port ||
+    !allowedHosts.has(parsedUrl.hostname.toLowerCase()) ||
+    parsedUrl.pathname.toLowerCase().startsWith("/redirect")
+  ) {
+    throw new Error("subtitle URL must be a direct youtube.com or youtu.be video link");
+  }
+  const cleanUrl = parsedUrl.toString();
+  const scratch = mkdtempSync(join(tmpdir(), "tedy-ytsub-"));
+  try {
+    const outTpl = join(scratch, "sub.%(ext)s");
+    probeRunner(
+      "yt-dlp",
+      ["--skip-download", "--write-sub", "--write-auto-sub", "--sub-langs", "en.*,en,vi.*,vi", "--sub-format", "vtt", "-o", outTpl, "--", cleanUrl],
+      60_000,
+    );
+    const vttFile = readdirSync(scratch).find((f) => f.endsWith(".vtt"));
+    if (vttFile) {
+      const text = cleanVttTranscript(readFileSync(join(scratch, vttFile), "utf8"));
+      if (text) return { ok: true, source: "yt-dlp", text };
+    }
+    const ar = probeRunner("agent-reach", ["youtube", "read", cleanUrl], 45_000);
+    if (ar.ok && ar.stdout.trim()) {
+      return { ok: true, source: "agent-reach", text: ar.stdout.trim() };
+    }
+    return { ok: false, source: "none", text: "", error: ar.stderr || "no subtitles available" };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 export function parseAgentReachEnvelope(stdout, okExit = true) {
@@ -297,10 +433,13 @@ export function assignCandidateIds(rawCandidates) {
 }
 
 export async function executeSweep(rawTopic, { outDir, domain, includeHttp = true, probeRunner = runProbe, fetcher = safeFetchText, last30BinPath } = {}) {
-  const safeTopic = String(rawTopic ?? "").trim().replace(/^-+/, "").trim();
+  const safeTopic = String(rawTopic ?? "").replace(/^[-\s]+/, "").trim();
   if (!safeTopic) throw new Error("topic must not be empty");
   const results = [];
   const candidates = [];
+
+  const radar = existsSync(RADAR_FILE) ? loadRadarSources(RADAR_FILE) : null;
+  const domainSpec = domain && radar?.domains?.[domain] ? radar.domains[domain] : null;
 
   const ghRepos = probeRunner("gh", ["search", "repos", "--sort", "stars", "--limit", "12", "--json", "fullName,stargazersCount,updatedAt,description,url", "--", safeTopic]);
   const ghCode = probeRunner("gh", ["search", "code", "--limit", "10", "--json", "path,repository,url", "--", safeTopic]);
@@ -315,6 +454,21 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
     raw: `${ghRepos.stdout}\n${ghCode.stdout}`,
   });
 
+  if (domainSpec?.repos?.length) {
+    const repoFlags = domainSpec.repos.slice(0, 6).flatMap((r) => ["--repo", r]);
+    const ghIssues = probeRunner("gh", ["search", "issues", ...repoFlags, "--state", "closed", "--sort", "comments", "--limit", "8", "--json", "title,url,commentsCount", "--", safeTopic]);
+    const issuesArr = Array.isArray(parseJsonSafe(ghIssues.stdout)) ? parseJsonSafe(ghIssues.stdout) : [];
+    for (const iss of issuesArr) {
+      candidates.push({ channel: "repo_issues", title: iss.title, url: iss.url, snippet: `${iss.commentsCount ?? 0} comments` });
+    }
+    results.push({
+      channel: "repo_issues",
+      status: ghIssues.ok ? "ok" : "error",
+      hits: issuesArr.length,
+      raw: ghIssues.stdout || ghIssues.stderr,
+    });
+  }
+
   for (const [label, arChannel] of [["x", "twitter"], ["reddit", "reddit"], ["web", "web"], ["youtube", "youtube"]]) {
     const probe = probeRunner("agent-reach", [arChannel, "search", safeTopic]);
     const parsed = parseAgentReachEnvelope(probe.stdout, probe.ok);
@@ -322,6 +476,32 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
       candidates.push({ channel: label, title: item.title || item.author || label, url: item.url || item.link, snippet: item.text || item.snippet || item.description });
     }
     results.push({ channel: label, status: parsed.status, hits: parsed.hits, raw: probe.stdout || probe.stderr });
+
+    if (label === "x" && (parsed.status !== "ok" || (parsed.hits === 0 && domainSpec?.voices?.length))) {
+      const voiceHandles = (domainSpec?.voices ?? []).slice(0, 4).map((v) => v.replace(/^@/, "")).join(" OR ");
+      const xQuery = voiceHandles ? `site:x.com (${voiceHandles}) ${safeTopic}` : `site:x.com ${safeTopic}`;
+      const fb = probeRunner("agent-reach", ["web", "search", xQuery]);
+      const fbParsed = parseAgentReachEnvelope(fb.stdout, fb.ok);
+      for (const item of fbParsed.items) {
+        candidates.push({ channel: "x_fallback", title: item.title || "x-exa", url: item.url || item.link, snippet: item.text || item.snippet || item.description });
+      }
+      if (fbParsed.status === "ok") {
+        results.push({ channel: "x_fallback", status: "ok", hits: fbParsed.hits, raw: fb.stdout });
+      }
+    }
+
+    if (label === "reddit" && (parsed.status !== "ok" || (parsed.hits === 0 && domainSpec?.subreddits?.length))) {
+      const subs = (domainSpec?.subreddits ?? []).slice(0, 4).map((s) => `r/${s}`).join(" OR ");
+      const rQuery = subs ? `site:reddit.com (${subs}) ${safeTopic}` : `site:reddit.com ${safeTopic}`;
+      const fb = probeRunner("agent-reach", ["web", "search", rQuery]);
+      const fbParsed = parseAgentReachEnvelope(fb.stdout, fb.ok);
+      for (const item of fbParsed.items) {
+        candidates.push({ channel: "reddit_fallback", title: item.title || "reddit-exa", url: item.url || item.link, snippet: item.text || item.snippet || item.description });
+      }
+      if (fbParsed.status === "ok") {
+        results.push({ channel: "reddit_fallback", status: "ok", hits: fbParsed.hits, raw: fb.stdout });
+      }
+    }
   }
 
   const last30Bin = last30BinPath ?? join(homedir(), ".local", "bin", "last30days");
@@ -341,20 +521,28 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
   }
 
   if (includeHttp) {
+    const hnQueries = [safeTopic, ...(domainSpec?.hnQueries ?? []).slice(0, 2)];
+    const terms = safeTopic.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
     const httpTasks = [
       (async () => {
-        const hnUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(safeTopic)}&tags=story&hitsPerPage=8`;
-        const raw = await fetcher(hnUrl);
-        const parsed = parseJsonSafe(raw);
-        if (!parsed || typeof parsed !== "object") throw new Error("invalid HN JSON");
-        const hits = Array.isArray(parsed.hits) ? parsed.hits : [];
-        for (const h of hits) {
-          candidates.push({ channel: "hn", title: h.title, url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, snippet: `${h.points ?? 0} pts, ${h.num_comments ?? 0} comments` });
+        const rawChunks = [];
+        let hnCount = 0;
+        for (const q of hnQueries) {
+          const hnUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(q)}&tags=story&hitsPerPage=6`;
+          const raw = await fetcher(hnUrl);
+          rawChunks.push(raw);
+          const parsed = parseJsonSafe(raw);
+          if (!parsed || typeof parsed !== "object") throw new Error("invalid HN JSON");
+          const hits = Array.isArray(parsed.hits) ? parsed.hits : [];
+          hnCount += hits.length;
+          for (const h of hits) {
+            candidates.push({ channel: "hn", title: h.title, url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, snippet: `${h.points ?? 0} pts, ${h.num_comments ?? 0} comments` });
+          }
         }
-        return { channel: "hn", status: "ok", hits: hits.length, raw };
+        return { channel: "hn", status: "ok", hits: hnCount, raw: rawChunks.join("\n") };
       })().catch((err) => ({ channel: "hn", status: "error", hits: 0, raw: err.message })),
       (async () => {
-        const arxivUrl = `https://export.arxiv.org/api/query?search_query=${buildArxivQuery(safeTopic)}&max_results=6`;
+        const arxivUrl = `https://export.arxiv.org/api/query?search_query=${buildArxivQuery(safeTopic, domainSpec?.arxiv)}&max_results=6`;
         const raw = await fetcher(arxivUrl);
         const entries = [...raw.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1]);
         for (const entry of entries) {
@@ -376,20 +564,39 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
         }
         return { channel: "openalex", status: "ok", hits: works.length, raw };
       })().catch((err) => ({ channel: "openalex", status: "error", hits: 0, raw: err.message })),
+      (async () => {
+        const lobUrls = LOBSTERS_DOMAIN_URLS[domain] ?? ["https://lobste.rs/t/ai.json", "https://lobste.rs/newest.json"];
+        const raws = await Promise.all(lobUrls.map((u) => fetcher(u)));
+        let lobHits = 0;
+        for (const raw of raws) {
+          const arr = parseJsonSafe(raw);
+          if (!Array.isArray(arr)) continue;
+          for (const st of arr) {
+            const hay = `${st.title ?? ""} ${(st.tags ?? []).join(" ")} ${st.description_plain ?? ""}`.toLowerCase();
+            if (!terms.length || terms.some((t) => hay.includes(t))) {
+              lobHits += 1;
+              candidates.push({
+                channel: "lobsters",
+                title: st.title,
+                url: st.url || st.comments_url || `https://lobste.rs/s/${st.short_id}`,
+                snippet: `${st.score ?? 0} pts, ${st.comment_count ?? 0} comments`,
+              });
+            }
+          }
+        }
+        return { channel: "lobsters", status: "ok", hits: lobHits, raw: raws.join("\n") };
+      })().catch((err) => ({ channel: "lobsters", status: "error", hits: 0, raw: err.message })),
     ];
 
-    const radar = existsSync(RADAR_FILE) ? loadRadarSources(RADAR_FILE) : null;
-    const domainSpec = domain && radar?.domains?.[domain] ? radar.domains[domain] : null;
     if (domainSpec?.feeds?.length) {
       httpTasks.push(
         (async () => {
-          const terms = safeTopic.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
           const feedOutcomes = await Promise.all(
             domainSpec.feeds.map(async (feedUrl) => {
               try {
                 const raw = await fetcher(feedUrl);
-                const lines = raw.split("\n").filter((l) => terms.some((t) => l.toLowerCase().includes(t))).slice(0, 5);
-                return { ok: true, feedUrl, lines };
+                const items = parseFeedItems(raw, terms, feedUrl);
+                return { ok: true, feedUrl, items };
               } catch (err) {
                 return { ok: false, feedUrl, error: err.message };
               }
@@ -407,10 +614,12 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
           let matched = 0;
           const feedSnippets = [];
           for (const f of okFeeds) {
-            if (f.lines.length) {
-              matched += f.lines.length;
-              candidates.push({ channel: "feeds", title: `${domain}:${f.feedUrl}`, url: f.feedUrl, snippet: f.lines[0].slice(0, 200) });
-              feedSnippets.push(`# ${f.feedUrl}\n${f.lines.join("\n")}`);
+            for (const item of f.items) {
+              matched += 1;
+              candidates.push({ channel: "feeds", title: item.title, url: item.url, snippet: item.snippet });
+            }
+            if (f.items.length) {
+              feedSnippets.push(`# ${f.feedUrl}\n${f.items.map((x) => `${x.title} -> ${x.url}`).join("\n")}`);
             }
           }
           return { channel: "feeds", status: "ok", hits: matched, raw: feedSnippets.join("\n\n") };
@@ -439,26 +648,49 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
 export function parseArgs(argv) {
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) return { help: true };
   if (argv.length === 1 && argv[0] === "--list-domains") return { listDomains: true };
+  if (argv[0] === "subtitle") {
+    const subUrl = argv[1];
+    if (!subUrl || subUrl.trimStart().startsWith("-")) return null;
+    let outFile;
+    for (let i = 2; i < argv.length; i += 1) {
+      if (argv[i] === "--out" && argv[i + 1] && !argv[i + 1].trimStart().startsWith("-")) {
+        outFile = argv[++i];
+      } else {
+        return null;
+      }
+    }
+    return { subtitleUrl: subUrl, ...(outFile ? { outFile } : {}) };
+  }
   let topic = "";
   let outDir = "";
   let domain = "";
   let includeHttp = true;
+  let json = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--topic" && argv[index + 1] && !argv[index + 1].startsWith("-")) {
       topic = argv[++index];
-    } else if (arg === "--out" && argv[index + 1] && !argv[index + 1].startsWith("-")) {
+    } else if (arg === "--out" && argv[index + 1] && !argv[index + 1].trimStart().startsWith("-")) {
       outDir = argv[++index];
-    } else if (arg === "--domain" && argv[index + 1] && !argv[index + 1].startsWith("-")) {
+    } else if (arg === "--domain" && argv[index + 1] && !argv[index + 1].trimStart().startsWith("-")) {
       domain = argv[++index];
     } else if (arg === "--no-http") {
       includeHttp = false;
+    } else if (arg === "--json") {
+      json = true;
     } else {
       return null;
     }
   }
-  const cleaned = topic.trim().replace(/^-+/, "").trim();
-  return cleaned ? { topic: cleaned, outDir: outDir || undefined, domain: domain || undefined, includeHttp } : null;
+  const cleaned = topic.replace(/^[-\s]+/, "").trim();
+  if (!cleaned) return null;
+  return {
+    topic: cleaned,
+    outDir: outDir || undefined,
+    domain: domain || undefined,
+    includeHttp,
+    ...(json ? { json: true } : {}),
+  };
 }
 
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, deps = {}) {
@@ -474,8 +706,21 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   if (parsed.listDomains) {
     const radar = loadRadarSources();
     for (const [id, info] of Object.entries(radar.domains)) {
-      io.stdout.write(`${id}: ${info.summary} (${info.repos.length} repos, ${info.feeds.length} feeds)\n`);
+      io.stdout.write(`${id}: ${info.summary} (${info.repos.length} repos, ${info.feeds.length} feeds, ${info.voices.length} voices)\n`);
     }
+    return 0;
+  }
+  if (parsed.subtitleUrl) {
+    const sub = extractYoutubeSubtitle(parsed.subtitleUrl, deps);
+    if (!sub.ok) {
+      io.stderr.write(`prior-art-sweep subtitle: ${sub.error}\n`);
+      return 1;
+    }
+    if (parsed.outFile) {
+      mkdirSync(resolve(parsed.outFile, ".."), { recursive: true });
+      writeFileSync(resolve(parsed.outFile), `${sub.text}\n`, "utf8");
+    }
+    io.stdout.write(`${sub.text}\n`);
     return 0;
   }
   if (parsed.domain) {
@@ -485,13 +730,20 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
       return 2;
     }
   }
-  const { receipt } = await executeSweep(parsed.topic, {
+  const { receipt, results, candidates } = await executeSweep(parsed.topic, {
     outDir: parsed.outDir,
     domain: parsed.domain,
     includeHttp: parsed.includeHttp,
     ...deps,
   });
+  if (parsed.json) {
+    io.stdout.write(`${JSON.stringify({ receipt, results, topCandidates: candidates.slice(0, 15) }, null, 2)}\n`);
+    return 0;
+  }
   io.stdout.write(`${receipt}\n`);
+  for (const c of candidates.slice(0, 10)) {
+    io.stdout.write(`[${c.id}] [${c.channel}] ${c.title} — ${c.url}\n`);
+  }
   return 0;
 }
 

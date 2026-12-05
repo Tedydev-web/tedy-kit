@@ -93,6 +93,7 @@
     { "id": "research-repeat-count", "module": "plugin/lib/research-repeat-count.mjs" },
     { "id": "review-calibration", "module": "plugin/lib/review-calibration.mjs" },
     { "id": "review-worktree", "module": "plugin/lib/review-worktree.mjs" },
+    { "id": "studio", "module": "plugin/lib/studio.mjs" },
     { "id": "task-lint", "module": "plugin/lib/task-lint.mjs" },
     { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs" },
     { "id": "undo", "module": "plugin/lib/undo.mjs" },

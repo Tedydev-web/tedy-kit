@@ -16,7 +16,7 @@ This page states how one canonical codebase under `plugin/` delivers native exec
 
 ## Dual-host observability (`plugin/lib/agy-transcripts.mjs`)
 
-- `plugin/lib/approval-load.mjs`, `plugin/lib/kit-digest.mjs` and `plugin/lib/research-repeat-count.mjs` scan both `~/.claude/projects` and Antigravity `brain/` logs (`~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain` and `~/.t3/userdata/providers/antigravity/*/antigravity-acp/brain`), preferring compact `transcript.jsonl`, extracting `<USER_REQUEST>`/`<user_request>` user prompts, and identifying child subagents via `.system_generated/subagents/*.json` so subagent token spend is counted while parent-delegated subagent prompts are excluded from human prompt metrics.
+- `plugin/lib/approval-load.mjs`, `plugin/lib/kit-digest.mjs` (`spendBy` and per-model `spendByModel`), `plugin/lib/studio.mjs` (`tedy studio cockpit`), and `plugin/lib/research-repeat-count.mjs` scan both `~/.claude/projects` and Antigravity `brain/` logs (`~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain` and `~/.t3/userdata/providers/antigravity/*/antigravity-acp/brain`), preferring compact `transcript.jsonl`, recording per-model token spend, prompt-cache hit %, and tool/planner errors, extracting `<USER_REQUEST>`/`<user_request>` user prompts, and identifying child subagents via `.system_generated/subagents/*.json` so subagent token spend is counted while parent-delegated subagent prompts are excluded from human prompt metrics. `plugin/lib/compat-check.mjs` (`tedy compat --check --all`) verifies version stamps across both hosts against `docs/prior-art/claude-code-surfaces.md` and `compat.md` / `agy-compat.md`.
 
 ## Mechanical parity guarantees
 
