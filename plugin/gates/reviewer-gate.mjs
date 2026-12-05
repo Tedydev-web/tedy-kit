@@ -1,17 +1,19 @@
-import { resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { CLI_CAPABILITIES, REVIEWER_READ_SCRIPTS, isTrustedScriptPath, real } from "../lib/cli-registry.mjs";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
 
 const REVIEWER = "tedy:reviewer";
-const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
-const READ_SCRIPTS = { "project-map.mjs": ["resolve", "missing", "get"], "prd-section.mjs": ["find", "index"], "figma-read.mjs": ["text", "style", "props", "diff", "versions"], "review-calibration.mjs": ["match", "stale"], "domain-check.mjs": ["scan"] };
+const SCRIPTS_DIR = real(fileURLToPath(new URL("../scripts", import.meta.url)));
 const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed"]);
 const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree", "check-ignore"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };
 const FIND_WRITES = new Set(["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls"]);
+const FD_EXEC_FLAG = /^(?:-[A-Za-z0-9]*[xX]|--exec(?:-batch)?(?:=|$))/;
 const SED_RANGE = /^(\d+|\$)(,(\d+|\$))?p$/;
+const isSedPrintRanges = (script) => Boolean(script) && script.split(";").every((part) => SED_RANGE.test(part));
 const SAFE_SINK = new Set(["/dev/null", "&1", "&2"]);
 const NETWORK = new Set(["curl"]);
 const INSTEAD = "Use git log/show/diff/blame/grep, rg, grep, cat, head, sed -n 'N,Mp', find without -exec, gh pr view/diff or gh api GET, or the kit's read scripts, and report what you could not check instead.";
@@ -37,12 +39,12 @@ function redirectProblem(tokens) {
 function plainProblem(word, args) {
   if (word === "rg" && args.some((arg) => arg === "--pre" || arg.startsWith("--pre="))) return "rg --pre runs a program";
   if (word === "find" && args.some((arg) => FIND_WRITES.has(arg) || arg.startsWith("-fprint"))) return "find with -exec or -delete changes files";
-  if (word === "fd" && args.some((arg) => ["-x", "-X"].includes(arg) || arg.startsWith("--exec"))) return "fd --exec runs a program";
+  if (word === "fd" && args.some((arg) => FD_EXEC_FLAG.test(arg))) return "fd --exec runs a program";
   if (word === "sort" && args.some((arg) => arg.startsWith("--output") || /^-[^-]*o/.test(arg))) return "sort -o writes a file";
   if (word === "sed") {
     const flags = args.filter((arg) => arg.startsWith("-"));
     const scripts = args.filter((arg) => !arg.startsWith("-"));
-    if (!flags.includes("-n") || flags.some((arg) => !["-n", "-E", "-r"].includes(arg)) || !SED_RANGE.test(scripts[0] ?? "")) return "only sed -n 'N,Mp' reads are allowed";
+    if (!flags.includes("-n") || flags.some((arg) => !["-n", "-E", "-r"].includes(arg)) || !isSedPrintRanges(scripts[0] ?? "")) return "only sed -n 'N,Mp' reads are allowed";
   }
   return null;
 }
@@ -77,6 +79,7 @@ export function gitVerdict(segment, args) {
   }
   const [sub, ...rest] = args.slice(at);
   if (sub === "fetch") return safeGitFetch(rest) ? { decision: "allow" } : refuse(segment, "only plain git fetch from a named remote without a destination refspec is allowed");
+  if (sub === "branch" && rest.length === 1 && rest[0] === "--show-current") return { decision: "allow" };
   if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);
   if (rest.some((arg) => arg.startsWith("--output") || arg === "--ext-diff" || arg === "-O" || arg.startsWith("--open-files-in-pager"))) return refuse(segment, "that option writes a file or runs a program");
   return { decision: "allow" };
@@ -114,11 +117,18 @@ export function ghVerdict(segment, args) {
 function nodeVerdict(segment, args, cwd) {
   const [script, sub, ...rest] = args;
   if (!script || script.startsWith("-")) return refuse(segment, "node runs code");
-  const path = resolve(cwd, script);
-  const name = path.startsWith(SCRIPTS) ? path.slice(SCRIPTS.length) : null;
-  if (!name || !READ_SCRIPTS[name]?.includes(sub)) return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text, review-calibration match, domain-check scan) may run");
-  if (name === "domain-check.mjs" && rest.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) {
-    return refuse(segment, "domain-check --repo reads outside cwd");
+  const path = real(resolve(cwd, expandHome(script)));
+  const trusted = dirname(path) === SCRIPTS_DIR || isTrustedScriptPath(path, { cwd, allowWorktreeCandidates: false });
+  const name = trusted ? basename(path) : null;
+  if (!name || !REVIEWER_READ_SCRIPTS[name]?.includes(sub)) {
+    return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text, review-calibration match, kb-search search, domain-check scan) may run");
+  }
+  const cap = CLI_CAPABILITIES[name];
+  if (
+    cap?.forbidReadFlags?.some((flag) => rest.some((arg) => arg === flag || arg.startsWith(`${flag}=`))) ||
+    (typeof cap?.reviewerPredicate === "function" && !cap.reviewerPredicate(rest))
+  ) {
+    return refuse(segment, `${name} flag reads outside cwd`);
   }
   return { decision: "allow" };
 }

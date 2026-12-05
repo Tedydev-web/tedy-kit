@@ -3,10 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
 
+export { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes };
+
 const USAGE =
-  "usage: domain-check.mjs [scan] [--repo <dir>] [--base <ref>] [--head <ref>] [--domain <web2|fintech-ledger|cex-dex|security-critical>] [--topology <solo|feature-owner|multi-team>] [--json] | --help";
+  "usage: domain-check.mjs [scan] [--repo <dir>] [--base <ref>] [--head <ref>] [--domain <web2|fintech-ledger|cex-dex|security-critical>] [--topology <solo|feature-owner|multi-team>] [--context] [--budget <tokens>] [--json] | --help";
 
 const VALID_DOMAINS = new Set(["web2", "fintech-ledger", "cex-dex", "security-critical"]);
 const VALID_TOPOLOGIES = new Set(["solo", "feature-owner", "multi-team"]);
@@ -17,11 +20,53 @@ const MIGRATION_PATH = /(?:^|\/)(?:migrations?|prisma\/migrations|db\/migrate)\/
 const CRITICAL_PATH = /(?:match|order|settle|ledger|wallet|withdraw|transfer|payment|charge|balance|auth|sign|crypto|token|nonce)/i;
 
 const MONEY_ID = /\b(?:amount|balance|price|fee|margin|pnl|qty|quantity|wei|satoshi|lamport|cents|principal|payout|credit|debit|totalAmount|fillPrice)\b/i;
-const FLOAT_OP = /\b(?:parseFloat|Number)\s*\(|\.toFixed\s*\(|Math\.(?:round|floor|ceil)\s*\(|\*\s*0\.\d+|\*\s*[1-9]\d*\.\d+/;
+const DIRECT_FLOAT_OP = /\b(?:parseFloat|Number)\s*\(|Math\.(?:round|floor|ceil)\s*\(|\*\s*0\.\d+|\*\s*[1-9]\d*\.\d+/;
 const NON_DET_RNG = /\bMath\.random\s*\(/;
 const SWALLOWED_ERR = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\s*\(\s*\([^)]*\)\s*=>\s*(?:\{\s*\}|null|undefined)\s*\)|\.ok\s*\(\s*\)/;
+const MULTILINE_CATCH_OPEN = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*$/;
+const CATCH_ESCAPE = /\b(?:throw|return|reject|abort|process\.exit|fail)\b/;
 const SECURITY_CALL = /\b(?:verify[A-Z]\w*|verify\b|checkSignature|timingSafeEqual|constantTime\w*|authorize\w*|rateLimit\w*|UseGuards|requireAuth|validateToken)\b/;
 const DESTRUCTIVE_DDL = /\b(?:DROP\s+(?:COLUMN|TABLE|INDEX)|RENAME\s+(?:COLUMN|TO)|ALTER\s+(?:COLUMN\s+\S+\s+)?TYPE\b)/i;
+
+const PURE_TEMPLATE_TO_FIXED = /\$\{\s*[A-Za-z_$][\w$.]*\.toFixed\s*\(\s*\d*\s*\)\s*\}/g;
+const PURE_JSX_TO_FIXED = />\s*\{\s*[A-Za-z_$][\w$.]*\.toFixed\s*\(\s*\d*\s*\)\s*\}\s*</g;
+
+function isPureDisplayToFixed(lineText) {
+  if (!/\.toFixed\s*\(/.test(lineText) || DIRECT_FLOAT_OP.test(lineText)) return false;
+  const stripped = lineText.replace(PURE_TEMPLATE_TO_FIXED, "0").replace(PURE_JSX_TO_FIXED, ">0<");
+  if (stripped === lineText) return false;
+  return !/\.toFixed\s*\(/.test(stripped) && !DIRECT_FLOAT_OP.test(stripped);
+}
+
+function hasMoneyFloatHazard(lineText) {
+  if (!MONEY_ID.test(lineText)) return false;
+  if (DIRECT_FLOAT_OP.test(lineText)) return true;
+  if (/\.toFixed\s*\(/.test(lineText)) return !isPureDisplayToFixed(lineText);
+  return false;
+}
+
+function readSwallowedMultilineCatch(added, startIdx) {
+  const first = added[startIdx];
+  const catchMatch = MULTILINE_CATCH_OPEN.exec(first.text);
+  if (!catchMatch) return null;
+  let depth = 0;
+  const lines = [];
+  for (let j = startIdx; j < added.length && j < startIdx + 12; j += 1) {
+    if (j > startIdx && added[j].line !== added[j - 1].line + 1) return null;
+    const fullLine = added[j].text;
+    const scanSlice = j === startIdx ? fullLine.slice(catchMatch.index) : fullLine;
+    lines.push(fullLine);
+    for (const ch of scanSlice) {
+      if (ch === "{") depth += 1;
+      else if (ch === "}") depth -= 1;
+    }
+    if (depth === 0 && j > startIdx) {
+      const body = lines.slice(1, -1).join("\n");
+      return CATCH_ESCAPE.test(body) ? null : { endIdx: j, snippet: lines.join("\n") };
+    }
+  }
+  return null;
+}
 
 function parseUnifiedDiff(patchText) {
   const files = [];
@@ -73,12 +118,13 @@ export function scanDiffText(patchText, { domainProfile = "web2", topology = "fe
 
     if (!isTestOrDoc && MONEY_DOMAINS.has(domainProfile)) {
       for (const a of f.added) {
-        if (MONEY_ID.test(a.text) && FLOAT_OP.test(a.text)) {
+        if (hasMoneyFloatHazard(a.text)) {
           findings.push({
             rule: "float-money-arithmetic",
             severity: "CONFIRMED",
             path,
             line: a.line,
+            fingerprint: fingerprintFinding({ rule: "float-money-arithmetic", path }, a.text),
             detail: "IEEE-754 float conversion/multiplication on monetary or quantity identifier; use BigInt base units or exact Decimal",
           });
         }
@@ -86,13 +132,15 @@ export function scanDiffText(patchText, { domainProfile = "web2", topology = "fe
     }
 
     if (!isTestOrDoc && HIGH_RISK_DOMAINS.has(domainProfile)) {
-      for (const a of f.added) {
+      for (let idx = 0; idx < f.added.length; idx += 1) {
+        const a = f.added[idx];
         if (NON_DET_RNG.test(a.text) && CRITICAL_PATH.test(`${path} ${a.text}`)) {
           findings.push({
             rule: "non-deterministic-rng",
             severity: "CONFIRMED",
             path,
             line: a.line,
+            fingerprint: fingerprintFinding({ rule: "non-deterministic-rng", path }, a.text),
             detail: "Math.random() on critical domain path breaks replay determinism and cryptographic safety",
           });
         }
@@ -102,8 +150,22 @@ export function scanDiffText(patchText, { domainProfile = "web2", topology = "fe
             severity: "CONFIRMED",
             path,
             line: a.line,
+            fingerprint: fingerprintFinding({ rule: "swallowed-critical-error", path }, a.text),
             detail: "swallowed error on settlement/ledger/auth path risks partial state corruption",
           });
+          continue;
+        }
+        const multi = readSwallowedMultilineCatch(f.added, idx);
+        if (multi && CRITICAL_PATH.test(`${path} ${multi.snippet}`)) {
+          findings.push({
+            rule: "swallowed-critical-error",
+            severity: "CONFIRMED",
+            path,
+            line: a.line,
+            fingerprint: fingerprintFinding({ rule: "swallowed-critical-error", path }, multi.snippet),
+            detail: "swallowed error on settlement/ledger/auth path risks partial state corruption",
+          });
+          idx = multi.endIdx;
         }
       }
     }
@@ -257,6 +319,8 @@ export function runDomainCheckCli(argv = process.argv.slice(2), { cwd = process.
   let head = "HEAD";
   let domainProfile;
   let topology;
+  let withContext = false;
+  let budget = 1500;
   let json = false;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
@@ -270,6 +334,9 @@ export function runDomainCheckCli(argv = process.argv.slice(2), { cwd = process.
     else if (a.startsWith("--domain=") && a.length > 9) domainProfile = a.slice(9);
     else if (a === "--topology" && args[i + 1] && !args[i + 1].startsWith("-")) topology = args[++i];
     else if (a.startsWith("--topology=") && a.length > 11) topology = a.slice(11);
+    else if (a === "--context") withContext = true;
+    else if (a === "--budget" && /^\d+$/.test(args[i + 1] ?? "")) budget = Number(args[++i]);
+    else if (a.startsWith("--budget=") && /^\d+$/.test(a.slice(9))) budget = Number(a.slice(9));
     else if (a === "--json") json = true;
     else {
       process.stderr.write(`${USAGE}\n`);
@@ -278,6 +345,7 @@ export function runDomainCheckCli(argv = process.argv.slice(2), { cwd = process.
   }
   try {
     const res = scanRepoRange(repo, { base, head, domainProfile, topology });
+    if (withContext) res.contextPack = buildDiffContextPack(repo, { base, head, maxTokens: budget });
     if (json) {
       process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     } else if (res.ok) {

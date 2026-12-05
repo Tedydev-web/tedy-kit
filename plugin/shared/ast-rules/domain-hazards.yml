@@ -1,0 +1,41 @@
+id: float-money-arithmetic
+language: TypeScript
+severity: error
+message: IEEE-754 float conversion or multiplication on monetary/quantity identifier; use BigInt base units or exact Decimal.
+rule:
+  any:
+    - pattern: parseFloat($X)
+    - pattern: Number($X)
+    - pattern: Math.round($X)
+    - pattern: Math.floor($X)
+  inside:
+    kind: variable_declarator
+    stopBy:
+      kind: function_declaration
+    has:
+      kind: identifier
+      regex: "(?i)(amount|balance|price|fee|margin|pnl|qty|quantity|wei|satoshi|lamport|cents|principal|payout|credit|debit)"
+---
+id: non-deterministic-rng
+language: TypeScript
+severity: error
+message: Math.random() on critical domain path breaks replay determinism and cryptographic safety.
+rule:
+  pattern: Math.random()
+  inside:
+    kind: function_declaration
+    stopBy: end
+---
+id: swallowed-critical-error
+language: TypeScript
+severity: warning
+message: Catch clause on settlement/ledger/auth path without throw, return, or reject risks silent partial state corruption.
+rule:
+  kind: catch_clause
+  not:
+    has:
+      stopBy:
+        kind: function_declaration
+      any:
+        - kind: throw_statement
+        - kind: return_statement

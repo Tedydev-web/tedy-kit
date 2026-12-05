@@ -51,13 +51,15 @@ function dedupeUsageEntries(entries, since) {
     const prev = byId.get(entry.id);
     const outTokens = Number(entry.usage?.output_tokens) || 0;
     const errCount = Number(entry.errors) || 0;
+    const costUsd = entry.isSubagent ? 0 : Number(entry.costUsd) || 0;
     if (!prev) {
-      byId.set(entry.id, { ...entry, errors: errCount });
+      byId.set(entry.id, { ...entry, errors: errCount, costUsd });
       continue;
     }
     const prevOut = Number(prev.usage?.output_tokens) || 0;
     if (outTokens >= prevOut) prev.usage = entry.usage;
     if (errCount > prev.errors) prev.errors = errCount;
+    if (costUsd > (prev.costUsd ?? 0)) prev.costUsd = costUsd;
   }
   return [...byId.values()];
 }
@@ -71,6 +73,7 @@ export function spendBy(entries, since, owner) {
     row.input += (Number(entry.usage?.input_tokens) || 0) + (Number(entry.usage?.cache_creation_input_tokens) || 0);
     row.cacheRead += Number(entry.usage?.cache_read_input_tokens) || 0;
     row.output += Number(entry.usage?.output_tokens) || 0;
+    if (entry.costUsd > 0) row.costUsd = Number(((row.costUsd ?? 0) + entry.costUsd).toFixed(6));
   }
   return totals;
 }
@@ -85,6 +88,7 @@ export function spendByModel(entries, since) {
     row.cacheRead += Number(entry.usage?.cache_read_input_tokens) || 0;
     row.output += Number(entry.usage?.output_tokens) || 0;
     row.errors += Number(entry.errors) || 0;
+    if (entry.costUsd > 0) row.costUsd = Number(((row.costUsd ?? 0) + entry.costUsd).toFixed(6));
   }
   for (const row of Object.values(totals)) {
     const promptTotal = row.input + row.cacheRead;
@@ -175,6 +179,8 @@ export async function transcriptEntries(since, root, agyBrains) {
           at: entry.created_at,
           cwd: sessionCwd,
           model: entry.model ?? "agy-unknown",
+          isSubagent: Boolean(isSubagent),
+          costUsd: isSubagent ? 0 : Number(entry.cost_usd ?? entry.total_cost_usd ?? 0),
           errors: entry.status === "ERROR" ? 1 : 0,
           usage: {
             input_tokens: entry.input_tokens ?? 0,

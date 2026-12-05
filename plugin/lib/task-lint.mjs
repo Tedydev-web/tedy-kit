@@ -20,6 +20,7 @@ const PATHY = /\b[\w.-]+\/[\w./-]+\.\w{1,4}\b|\b\w+\.(?:ts|tsx|js|py|json|yaml)(
 const PLACEHOLDER = /\b(TODO|TBD|TBC|FIXME)\b|\?\?\?/i;
 const VN_CHAR = /[Ạ-ỹÀ-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯư]/;
 const COMPONENT_TAG = /^\[[^\]]{1,12}\]\s/;
+const EPIC_ROLE_TAG = /^\[(?:BE|FE|QA|API|DB|INFRA|DEVOPS|MOBILE|UI|ADMIN-FE)\]\s/i;
 const HEADING = /^#{2,4}\s*(.+?)\s*$/gm;
 const CODE_SPAN = /`[^`]+`/g;
 const LINK_TARGET = /\]\([^)\s]+\)/g;
@@ -138,6 +139,7 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
   }
   if (language === "en" && AUTHORED_TYPES.has(kind) && VN_CHAR.test(subject)) block("subject-language", "the subject carries Vietnamese; the map's language.tracker is en, so tracker content is English");
   if ((kind === "task" || kind === "bug") && !subjectTag.test(subject)) warn("subject-tag", subjectTag === COMPONENT_TAG ? "the subject has no leading [component] tag" : `the subject does not match the map's tracker.subject_tag ${subjectTag.source}`);
+  if (kind === "epic" && EPIC_ROLE_TAG.test(subject)) warn("epic-role-axis", "epic subjects slice by product capability rather than engineering role tag ([BE]/[FE]/etc.)");
   const fat = description.split("\n").filter((line) => CHECKBOX_LINE.test(line) && proseWords(line) > LINE_WORD_CEILING);
   if (fat.length) warn("line-oversize", `${fat.length} checklist line(s) over ${LINE_WORD_CEILING} words: ${fat[0].trim().slice(0, 70)}…`);
   const bare = prose(description).match(BARE_NODE_ID) ?? [];
@@ -177,6 +179,18 @@ export function lintDrafts(drafts, { glossary = {}, split = null } = {}) {
     for (const draft of drafts) {
       const hit = prose(`${draft.subject ?? ""}\n${draft.description ?? ""}`).replace(QUOTED, " ").match(pattern);
       if (hit) warn(draft.slug ?? draft.subject, "glossary-drift", `says "${hit[0]}" where the map's glossary fixes "${preferred}"`);
+    }
+  }
+  const withPriority = drafts.filter((d) => typeof d?.priority === "string" && d.priority.trim());
+  if (withPriority.length >= 5) {
+    const counts = new Map();
+    for (const d of withPriority) {
+      const p = d.priority.trim().toLowerCase();
+      counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+    const [topPrio, topCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (topCount / withPriority.length > 0.65) {
+      warn(withPriority[0].slug ?? withPriority[0].subject ?? "batch", "priority-monoculture", `${topCount}/${withPriority.length} items share priority "${topPrio}"; differentiate critical path from deferrable work`);
     }
   }
   return findings;

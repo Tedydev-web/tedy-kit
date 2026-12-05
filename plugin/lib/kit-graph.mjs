@@ -626,3 +626,69 @@ export function queryAdrGraph(graph, rawQuery) {
     historicalMatches,
   };
 }
+
+export function formatAdrResult(res) {
+  if (res.mode === "adr") {
+    const a = res.adr;
+    const lines = [
+      `ADR ${a.id} [${a.authority.toUpperCase()}]: ${a.title} (${a.date ?? "n/a"})`,
+      `file: ${a.file}`,
+      `governing head(s): ${a.governingHeads.join(", ") || "none"}`,
+      `predecessors modified: ${a.predecessors.map((p) => `${p.id} (${p.kind})`).join(", ") || "none"}`,
+      `downstream successors: ${a.successors.map((s) => `${s.id} (${s.kind})`).join(", ") || "none"}`,
+      `status: ${a.statusLine}`,
+      ...(a.decisionBullets.length ? ["decisions:", ...a.decisionBullets.map((b) => `  - ${b}`)] : []),
+      ...(a.livePaths.length ? [`live surfaces (${a.livePaths.length}): ${a.livePaths.join(", ")}`] : []),
+      ...(a.historicalPaths.length
+        ? [`historical/moved paths: ${a.historicalPaths.map((p) => `${p.from} -> ${p.to || p.tag || p.status}`).join(", ")}`]
+        : []),
+      ...Object.entries(res.overlappingSurfaces).map(
+        ([surf, info]) => `  overlap on ${surf} (head ${info.headAdr}): co-owned with ${info.activeCoOwners.join(", ")}`,
+      ),
+    ];
+    return `${lines.join("\n")}\n`;
+  }
+  if (res.mode === "surface") {
+    const lines = [
+      `surface: ${res.target}${res.movedFrom ? ` (moved from ${res.movedFrom.from} by ADR ${res.movedFrom.byAdr})` : ""}`,
+      `owning living spec(s): ${res.livingSpecs.join(", ") || "none"}`,
+      `governing head: ${res.headAdr ? `ADR ${res.headAdr.id} (${res.headAdr.title})` : "none"}`,
+      `governing ADRs (${res.governingAdrs.length}):`,
+      ...res.governingAdrs.map((a) => `  - ADR ${a.id}: ${a.title}`),
+      `partially-amended ADRs (${res.partiallyAmendedAdrs.length}):`,
+      ...res.partiallyAmendedAdrs.map((a) => `  - ADR ${a.id}: ${a.title} [modified by: ${a.overriddenOrAmendedBy.join(", ")}]`),
+      `superseded/archived ADRs (${res.historicalAdrs.length}): ${res.historicalAdrs.map((a) => a.id).join(", ") || "none"}`,
+      `covering tests (${res.coveringTests.length}): ${res.coveringTests.join(", ") || "none"}`,
+    ];
+    return `${lines.join("\n")}\n`;
+  }
+  const lines = [
+    `topic query: "${res.query}"`,
+    `active governing/amended matches (${res.activeMatches.length}):`,
+    ...res.activeMatches.map(
+      (m) => `  - ADR ${m.id} [${m.authority}, score=${m.score}, heads=${m.governingHeads.join(",")}]: ${m.title}`,
+    ),
+    ...(res.historicalMatches.length
+      ? [
+          "historical superseded/archived matches (do NOT apply as current rules):",
+          ...res.historicalMatches.map((h) => `  - ADR ${h.id} [${h.authority} -> heads=${h.replacedOrGovernedBy.join(",")}]: ${h.title}`),
+        ]
+      : []),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatImpactResult(res) {
+  const lines = [
+    `impact target: ${res.target}${res.movedFrom ? ` (moved from ${res.movedFrom.from} by ADR ${res.movedFrom.byAdr})` : ""}`,
+    `living spec(s): ${res.livingSpecs.join(", ") || "none"}`,
+    `governing ADR head: ${res.adrOverlap.headAdr ?? "none"} (governing: ${res.adrOverlap.governingAdrs.join(", ") || "none"}; amended: ${res.adrOverlap.partiallyAmendedAdrs.map((x) => x.id).join(", ") || "none"})`,
+    `direct ESM importers (${res.directImporters.length}): ${res.directImporters.join(", ") || "none"}`,
+    `transitive code dependents (${res.transitiveDependents.length}): ${res.transitiveDependents.join(", ") || "none"}`,
+    `skill/agent/doc callers (${res.skillAndDocCallers.length}): ${res.skillAndDocCallers.join(", ") || "none"}`,
+    `outbound callees/refs (${res.callees.length}): ${res.callees.join(", ") || "none"}`,
+    `cross-host hook/compiler surfaces (${res.hostSurfaces.length}): ${res.hostSurfaces.join(", ") || "none"}`,
+    `covering tests to run (${res.coveringTests.length}): ${res.coveringTests.join(", ") || "none"}`,
+  ];
+  return `${lines.join("\n")}\n`;
+}

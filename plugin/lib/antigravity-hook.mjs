@@ -337,6 +337,40 @@ function tryGitCheck(dir) {
   }
 }
 
+function readFileHead(path, maxBytes = 512) {
+  let fd;
+  try {
+    fd = openSync(path, "r");
+    const size = fstatSync(fd).size;
+    const len = Math.min(size, maxBytes);
+    const buf = Buffer.alloc(len);
+    readSync(fd, buf, 0, len, 0);
+    return buf.toString("utf8");
+  } catch {
+    return "";
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+function recoverAgyStepOutput(raw) {
+  const resText = typeof raw?.result === "string" ? raw.result : "";
+  if (resText.trim() && !resText.includes(".system_generated/steps/")) return { text: "", failed: false };
+  const artDir = cleanFilePath(raw?.artifactDirectoryPath ?? "");
+  const rawIdx = raw?.stepIdx ?? raw?.stepIndex ?? resText.match(/\.system_generated\/steps\/(\d+)\/output\.txt/)?.[1];
+  if (!artDir || rawIdx === undefined || rawIdx === null || !/^\d+$/.test(String(rawIdx))) return { text: "", failed: false };
+  const stepFile = join(artDir, ".system_generated", "steps", String(rawIdx), "output.txt");
+  if (!existsSync(stepFile)) return { text: "", failed: false };
+  const headChunk = readFileHead(stepFile, 512);
+  const firstLine = headChunk.split("\n")[0] ?? "";
+  const tailLines = readTailLines(stepFile, 16_384);
+  const tailText = tailLines ? tailLines.join("\n") : "";
+  return {
+    text: `${headChunk}\n${tailText}`,
+    failed: /^Command exited with code [1-9]\d*\b/.test(firstLine.trim()),
+  };
+}
+
 function handlePostToolUse(raw) {
   const rawName = String(raw?.toolCall?.name ?? "");
   if (rawName === "invoke_subagent") {
@@ -368,8 +402,9 @@ function handlePostToolUse(raw) {
   const command = inputs.map((item) => item.tool_input?.command ?? "").join("\n");
   const targets = [...new Set(inputs.flatMap((item) => pushTargets(item.tool_input?.command ?? "", item.cwd ?? process.cwd())))];
   if (!targets.length) return {};
-  const output = `${String(raw.error ?? "")}\n${String(raw.result ?? "")}`;
-  if (raw.error || pushFailed(output)) {
+  const stepOut = recoverAgyStepOutput(raw);
+  const output = `${String(raw.error ?? "")}\n${String(raw.result ?? "")}\n${stepOut.text}`;
+  if (raw.error || stepOut.failed || pushFailed(output)) {
     logGate({ hook: "push-report", decision: "skipped-failed-push", session: raw.conversationId, command: commandHead(command, normalized.cwd), cwd: normalized.cwd });
     return {};
   }
