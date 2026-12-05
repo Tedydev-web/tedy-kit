@@ -232,3 +232,26 @@ The generated block above was taken at Claude Code 2.1.314, and the script that 
   - https://code.claude.com/docs/en/hooks "`agent_id` and `agent_type` tell your script which agent a hook fired in"
 - A gate answers with `permissionDecision`.
   - https://code.claude.com/docs/en/hooks "permissionDecision (allow/deny/ask/defer)"
+
+## Dual-Host & Model Refresh (`Claude Code 2.1.336` + `Google Antigravity 1.5.23`, checked 2026-12-05)
+
+Line numbers `1..234` above are preserved verbatim so legacy `surfaces:N` citations in `docs/prior-art/problems-quota.md` remain exact. Live changes since `2.1.314` (`ADR 0065` through `ADR 0072`, verified via `tedy compat --check --all`):
+
+### 1. Claude Code `2.1.336` Deltas & Active Kit Usage
+- **Hook events:** `2.1.335` added `Interrupt`; `2.1.334` fixed late-loaded `SessionStart` hooks; `2.1.336` fixed plugin hooks dropping after `/reload-plugins`. `tedy-kit` registers `SessionStart`, `PreToolUse` (`onFailure: "block"`), `PostToolUse`, and `Stop`.
+- **Components shipped by `tedy-kit v0.47.0`:** `9` skills (`advisor`, `dev`, `devops`, `pending`, `pm`, `reconcile`, `review-pr`, `setup`, `tester`), `2` subagents (`reviewer`, `test-runner`), `12` gates, `5` lifecycle hook modules, `45` CLI scripts unified under `bin/tedy.mjs` (`tedy`), `3` tracker packs, and `2` deployer packs.
+- **Clean-room CLI switches (`2.1.248+` / `2.1.336`):** `--restricted` loads only managed settings + explicit `--settings` and refuses `bypassPermissions`; `--bare` runs `-p` without user hooks/CLAUDE.md.
+- **Current frontier model addition:** **Claude Fable 5.2** (`claude-fable-5-2`, `$8 / $40` per MTok input/output, `$0.20 / MTok` cache read, `1M` context, parity with `Opus 5.5 max` on deep architectural reasoning at ~0.5x cost). Tracked automatically per message in `tedy digest` (`spendByModel`) and `tedy studio cockpit`.
+
+### 2. Google Antigravity (`agy 1.5.23+`) Native Surface Matrix
+
+| Antigravity surface | Equivalent Claude Code surface | Constraints & verified host behavior (`agy-compat.md`) | `tedy-kit` integration |
+| :- | :- | :- | :- |
+| `plugin.json` + `assets/logo.svg` | `.claude-plugin/plugin.json` | Validated by `agy plugin validate --strict --json` | Compiled by `antigravity-build.mjs` into `~/.gemini/config/plugins/tedy` |
+| Root `hooks.json` (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop`) | `hooks/hooks.json` | Event passed on `argv[2]`; `PreToolUse` `force_ask` prompts in `default`/`accept-edits`/`auto`/`agy acp`, `deny` blocks even under `--dangerously-skip-permissions` | Handled by `antigravity-hook.mjs` routing into `gate-dispatch.mjs` |
+| `PreInvocation` (`lastUserInput`, `injectSteps`) | `SessionStart` (`compact` matcher) | `injectSteps` persist across turns unless deduplicated per `<CONTEXT_SUMMARY>` digest | Deduplicated via `<state>/agy-compactions/<convId>.json` |
+| `~/.gemini/GEMINI.md` `@[tedy-rules]` imports | `~/.claude/CLAUDE.md` `@path` imports | Hard `24,000`-byte total inlined cap; strips rule YAML frontmatter | Imports `agent-core.md` + compiled `tedy-rules.agy.md`, verified by `tedy sync --check` |
+| `skills/tedy-<role>/SKILL.md` (`read_file` on demand) | `skills/<role>/SKILL.md` (`Skill` tool) | `24,000`-byte preloaded cap; slash names use hyphens (`/tedy-advisor`) | Compiled semantically by `rewriteMarkdownBody` |
+| `agents/tedy-{reviewer,test-runner}.md` (`invoke_subagent` + `send_message`) | `agents/{reviewer,test-runner}.md` (`Agent` tool) | Uses `model: inherit` + `inheritMcp: true`; `PostToolUse` exposes child `conversationId` | Tracked in O(1) via `<brain>/<parent>/.system_generated/subagents/<id>.json` |
+| `ask_question` (`questions[].options` plain strings) | `AskUserQuestion` (`header`, `description`) | Plain-string options (`(Recommended) ` first); returns `A1: <choice>` | Unlocks `[AP-<8hex>]` one-way outbox bundles in `action-grant.mjs` |
+| `brain/<convId>/.system_generated/logs/transcript.jsonl` | `~/.claude/projects/**/*.jsonl` | Records `PLANNER_RESPONSE` (`model`, `input_tokens`, `cache_read_tokens`, `output_tokens`, `status`) | Aggregated by `agy-transcripts.mjs`, `kit-digest.mjs` (`spendByModel`), and `tedy studio cockpit` |

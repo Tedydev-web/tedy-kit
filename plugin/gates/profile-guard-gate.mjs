@@ -64,7 +64,17 @@ const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
 const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
 const KIT_CTL_READ_VERBS = new Set(["check", "inspect", "adr", "impact", "trace-slice"]);
 const KIT_CTL_VALUE_FLAGS = new Set(["--repo", "--topic", "--days", "--limit"]);
-const TEDY_SCRIPT_BASES = new Set(["kit-ctl.mjs", "tedy.mjs", "tedy-cli.mjs", "kb-search.mjs", "handoff.mjs"]);
+const TEDY_SCRIPT_BASES = new Set([
+  "kit-ctl.mjs",
+  "tedy.mjs",
+  "tedy-cli.mjs",
+  "kb-search.mjs",
+  "handoff.mjs",
+  "studio.mjs",
+  "prior-art-sweep.mjs",
+  "compat-check.mjs",
+  "kit-digest.mjs",
+]);
 
 function kitCtlPositionals(args) {
   const pos = [];
@@ -140,13 +150,60 @@ function trustedScriptPaths(releaseRoot) {
     real(join(KIT_ROOT, "../bin/tedy.mjs")),
     real(join(KIT_ROOT, "scripts/kb-search.mjs")),
     real(join(KIT_ROOT, "scripts/handoff.mjs")),
+    real(join(KIT_ROOT, "scripts/studio.mjs")),
+    real(join(KIT_ROOT, "scripts/prior-art-sweep.mjs")),
+    real(join(KIT_ROOT, "scripts/compat-check.mjs")),
+    real(join(KIT_ROOT, "scripts/kit-digest.mjs")),
     real(join(releaseRoot, "bin/tedy.mjs")),
     real(join(releaseRoot, "plugin/scripts/tedy.mjs")),
     real(join(releaseRoot, "plugin/lib/tedy-cli.mjs")),
     real(join(releaseRoot, "plugin/scripts/kit-ctl.mjs")),
     real(join(releaseRoot, "plugin/scripts/kb-search.mjs")),
     real(join(releaseRoot, "plugin/scripts/handoff.mjs")),
+    real(join(releaseRoot, "plugin/scripts/studio.mjs")),
+    real(join(releaseRoot, "plugin/scripts/prior-art-sweep.mjs")),
+    real(join(releaseRoot, "plugin/scripts/compat-check.mjs")),
+    real(join(releaseRoot, "plugin/scripts/kit-digest.mjs")),
   ]);
+}
+
+function checkOutAndRepoFlags(dir, args, ctx, { deleting = false } = {}) {
+  let sawOut = false;
+  let sawRepo = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if ((a === "--out" || a === "--repo") && args[i + 1]) {
+      if (a === "--out") sawOut = true;
+      if (a === "--repo") sawRepo = true;
+      const hit = checkGuardedWriteTarget(dir, args[i + 1], ctx, { deleting });
+      if (hit) return { hit, sawOut, sawRepo };
+    } else if (a.startsWith("--out=") || a.startsWith("--repo=")) {
+      const val = a.slice(a.indexOf("=") + 1);
+      if (a.startsWith("--out=")) sawOut = true;
+      if (a.startsWith("--repo=")) sawRepo = true;
+      const hit = checkGuardedWriteTarget(dir, val, ctx, { deleting });
+      if (hit) return { hit, sawOut, sawRepo };
+    }
+  }
+  return { hit: null, sawOut, sawRepo };
+}
+
+function checkStudioArgs(dir, args, ctx) {
+  const { hit, sawOut, sawRepo } = checkOutAndRepoFlags(dir, args, ctx);
+  if (hit) return hit;
+  if (args[0] === "cockpit" && !sawOut && !sawRepo) {
+    const defaultHit = checkGuardedWriteTarget(dir, join(dir, "plans/reports/kit-cockpit.html"), ctx);
+    if (defaultHit) return defaultHit;
+  }
+  if (args[0] === "canvas" && !sawOut) {
+    const src = args.slice(1).find((a, idx, arr) => !a.startsWith("-") && arr[idx - 1] !== "--title");
+    if (src) {
+      const stripped = src.replace(/\.(?:md|markdown)$/i, "");
+      const canvasHit = checkGuardedWriteTarget(dir, `${stripped}.canvas.html`, ctx);
+      if (canvasHit) return canvasHit;
+    }
+  }
+  return null;
 }
 
 function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
@@ -171,6 +228,16 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
     if (hit) return hit;
   }
 
+  if (scriptBase === "studio.mjs") {
+    const hit = checkStudioArgs(dir, subArgs, ctx);
+    if (hit) return hit;
+  }
+
+  if (scriptBase === "prior-art-sweep.mjs" || scriptBase === "compat-check.mjs" || scriptBase === "kit-digest.mjs") {
+    const { hit } = checkOutAndRepoFlags(dir, subArgs, ctx);
+    if (hit) return hit;
+  }
+
   if (scriptBase === "tedy.mjs" || scriptBase === "tedy-cli.mjs") {
     const verb = subArgs[0] ?? "--help";
     const helpFlag = subArgs.includes("--help") || subArgs.includes("-h");
@@ -188,6 +255,14 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
     }
     if (verb === "handoff" && subArgs[1] === "create") {
       const hit = checkGuardedWriteTarget(dir, join(dir, "plans/drafts"), ctx);
+      if (hit) return hit;
+    }
+    if (verb === "studio") {
+      const hit = checkStudioArgs(dir, subArgs.slice(1), ctx);
+      if (hit) return hit;
+    }
+    if (verb === "sweep" || verb === "compat" || verb === "digest") {
+      const { hit } = checkOutAndRepoFlags(dir, subArgs.slice(1), ctx);
       if (hit) return hit;
     }
     if (["map-html", "graph-write", "scaffold", "delete"].includes(verb)) {
@@ -216,10 +291,24 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
   if (scriptBase === "handoff.mjs") {
     return ["list", "check", "--help", "-h"].includes(subArgs[0] ?? "--help") ? { read: true } : null;
   }
+  if (scriptBase === "studio.mjs") {
+    return ["--help", "-h", "help"].includes(subArgs[0] ?? "--help") ? { read: true } : null;
+  }
+  if (scriptBase === "prior-art-sweep.mjs") {
+    return subArgs.length === 1 && ["--help", "-h", "--list-domains"].includes(subArgs[0]) ? { read: true } : null;
+  }
+  if (scriptBase === "compat-check.mjs") {
+    return subArgs.length === 1 && ["--help", "-h"].includes(subArgs[0]) ? { read: true } : null;
+  }
+  if (scriptBase === "kit-digest.mjs") {
+    return subArgs.length === 1 && ["--help", "-h"].includes(subArgs[0]) ? { read: true } : null;
+  }
   const verb = subArgs[0] ?? "--help";
   if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice"].includes(verb)) return { read: true };
   if (verb === "kb" && ["search", "agenda", "stats", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
   if (verb === "handoff" && ["list", "check", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
+  if (verb === "studio" && ["--help", "-h", "help"].includes(subArgs[1] ?? "--help")) return { read: true };
+  if (verb === "compat" && subArgs.includes("--check") && !subArgs.includes("--handled")) return { read: true };
   if (verb === "map" && ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
   if (verb === "map" && subArgs[1] === "set") return { read: true };
   if (verb === "sync" && (subArgs.includes("--check") || subArgs.includes("--help") || subArgs.includes("-h"))) return { read: true };

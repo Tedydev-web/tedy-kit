@@ -1,6 +1,6 @@
 # 0039: A weekly report-only kit digest, with a kill criterion fixed in advance
 
-Status: accepted 2026-11-22 (user decision: maintainer plan steps 2-5 approved). Builds the weekly digest of the user's rule 27, which was never built. Adds no gate and no SessionStart line. Amended 2026-11-23 (user decision: count earlier-work references instead of adding a memory plugin): decision 5.
+Status: accepted 2026-11-22 (user decision: maintainer plan steps 2-5 approved). Builds the weekly digest of the user's rule 27, which was never built. Adds no gate and no SessionStart line. Amended 2026-11-23 (user decision: count earlier-work references instead of adding a memory plugin): decision 5. Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (per-model `spendByModel` token, cache-hit, and error telemetry across Claude Code and Antigravity).
 
 ## Context
 

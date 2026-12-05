@@ -44,18 +44,51 @@ export function prOutcomes(prs, since) {
   };
 }
 
-export function spendBy(entries, since, owner) {
-  const seen = new Set();
-  const totals = {};
+function dedupeUsageEntries(entries, since) {
+  const byId = new Map();
   for (const entry of entries) {
-    if (seen.has(entry.id) || Date.parse(entry.at) < since) continue;
-    seen.add(entry.id);
+    if (!entry?.id || Date.parse(entry.at) < since) continue;
+    const prev = byId.get(entry.id);
+    const outTokens = Number(entry.usage?.output_tokens) || 0;
+    const errCount = Number(entry.errors) || 0;
+    if (!prev) {
+      byId.set(entry.id, { ...entry, errors: errCount });
+      continue;
+    }
+    const prevOut = Number(prev.usage?.output_tokens) || 0;
+    if (outTokens >= prevOut) prev.usage = entry.usage;
+    if (errCount > prev.errors) prev.errors = errCount;
+  }
+  return [...byId.values()];
+}
+
+export function spendBy(entries, since, owner) {
+  const totals = {};
+  for (const entry of dedupeUsageEntries(entries, since)) {
     const name = owner(entry.cwd) ?? "unmapped";
     const row = (totals[name] ??= { calls: 0, input: 0, cacheRead: 0, output: 0 });
     row.calls += 1;
-    row.input += (entry.usage.input_tokens ?? 0) + (entry.usage.cache_creation_input_tokens ?? 0);
-    row.cacheRead += entry.usage.cache_read_input_tokens ?? 0;
-    row.output += entry.usage.output_tokens ?? 0;
+    row.input += (Number(entry.usage?.input_tokens) || 0) + (Number(entry.usage?.cache_creation_input_tokens) || 0);
+    row.cacheRead += Number(entry.usage?.cache_read_input_tokens) || 0;
+    row.output += Number(entry.usage?.output_tokens) || 0;
+  }
+  return totals;
+}
+
+export function spendByModel(entries, since) {
+  const totals = {};
+  for (const entry of dedupeUsageEntries(entries, since)) {
+    const model = String(entry.model || "unknown").trim() || "unknown";
+    const row = (totals[model] ??= { calls: 0, input: 0, cacheRead: 0, output: 0, cacheHitPct: 0, errors: 0 });
+    row.calls += 1;
+    row.input += (Number(entry.usage?.input_tokens) || 0) + (Number(entry.usage?.cache_creation_input_tokens) || 0);
+    row.cacheRead += Number(entry.usage?.cache_read_input_tokens) || 0;
+    row.output += Number(entry.usage?.output_tokens) || 0;
+    row.errors += Number(entry.errors) || 0;
+  }
+  for (const row of Object.values(totals)) {
+    const promptTotal = row.input + row.cacheRead;
+    row.cacheHitPct = promptTotal > 0 ? Math.round((100 * row.cacheRead) / promptTotal) : 0;
   }
   return totals;
 }
@@ -86,9 +119,11 @@ export async function transcriptEntries(since, root, agyBrains) {
   let skipped = 0;
   for (const file of existsSync(claudeRoot) ? listing(claudeRoot) : []) {
     if (statSync(file).mtimeMs < since) continue;
+    let lastItem = null;
     for await (const line of transcriptLines(file)) {
       const usage = line.includes('"usage"');
-      if (!usage && !line.includes('"type":"user"')) continue;
+      const userLine = line.includes('"type":"user"');
+      if (!usage && !userLine) continue;
       let entry;
       try {
         entry = JSON.parse(line);
@@ -96,8 +131,27 @@ export async function transcriptEntries(since, root, agyBrains) {
         if (usage) skipped += 1;
         continue;
       }
-      if (entry.type === "assistant" && entry.message?.id && entry.message.usage) items.push({ id: entry.message.id, at: entry.timestamp, cwd: entry.cwd ?? "", usage: entry.message.usage });
-      if (entry.type === "user") for (const prompt of typedPrompts(line)) prompts.push({ at: prompt.at, cwd: entry.cwd ?? "", text: prompt.text });
+      if (entry.type === "assistant" && entry.message?.id && entry.message.usage) {
+        if (lastItem && lastItem.id === entry.message.id) {
+          lastItem.usage = entry.message.usage;
+        } else {
+          lastItem = {
+            id: entry.message.id,
+            at: entry.timestamp,
+            cwd: entry.cwd ?? "",
+            model: entry.message.model ?? "unknown",
+            errors: 0,
+            usage: entry.message.usage,
+          };
+          items.push(lastItem);
+        }
+      }
+      if (entry.type === "user") {
+        const blocks = Array.isArray(entry.message?.content) ? entry.message.content : [];
+        const errBlocks = blocks.filter((b) => b?.type === "tool_result" && b?.is_error === true).length;
+        if (errBlocks > 0 && lastItem) lastItem.errors += errBlocks;
+        for (const prompt of typedPrompts(line)) prompts.push({ at: prompt.at, cwd: entry.cwd ?? "", text: prompt.text });
+      }
     }
   }
   for (const { file, convId, compact, isSubagent } of listAgyTranscriptFiles(effectiveAgyBrains, since)) {
@@ -120,6 +174,8 @@ export async function transcriptEntries(since, root, agyBrains) {
           id: `agy:${convId}:${entry.step_index ?? entry.created_at}`,
           at: entry.created_at,
           cwd: sessionCwd,
+          model: entry.model ?? "agy-unknown",
+          errors: entry.status === "ERROR" ? 1 : 0,
           usage: {
             input_tokens: entry.input_tokens ?? 0,
             cache_creation_input_tokens: 0,
@@ -198,6 +254,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   };
   const transcripts = await d.entries(since);
   const spend = spendBy(transcripts.items, since, owner);
+  const models = spendByModel(transcripts.items, since);
   const earlier = earlierWork(transcripts.prompts ?? [], since, owner);
   const earlierCounts = Object.entries(earlier.counts).sort(([, a], [, b]) => b - a).map(([name, count]) => `${name} ${count}`).join(", ");
   const output = Object.values(spend).reduce((sum, row) => sum + row.output, 0);
@@ -228,6 +285,12 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "",
     `Output tokens: ${shares}. Unmapped is a session whose cwd no map covers, such as the workspace root.`,
     ...(transcripts.skipped ? ["", `${transcripts.skipped} transcript lines with usage did not parse and are not counted.`] : []),
+    "",
+    "## Model telemetry (tokens, cache hit %, and errors by model)",
+    "",
+    "| model | calls | input and cache write | cache read | cache hit % | output | errors |",
+    "|---|---|---|---|---|---|---|",
+    ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} | ${row.input} | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
     "",
     "## Earlier-work references (typed prompts)",
     "",

@@ -25,6 +25,7 @@ const HELP_TEXT = [
   "  init [--dry-run] [--json]               Bootstrap profile, rules, grants guard, and Antigravity sync",
   "  sync [--check] [--json]                 Verify or repair 3-way SHA256 target state across hosts",
   "  doctor [--security] [--json]            Run dual-host health & optional host-security/clutter audit",
+  "  compat [--check] [--all] [--json]       Verify Claude Code & Antigravity runtime compatibility stamps",
   "  clean-host [--apply] [--include-ak]     Quarantine duplicate skill symlinks & retired MCP entries",
   "  uninstall [--dry-run] [--json]          Remove deployed host bundles/links (keeps profile intact)",
   "  release [--check] [--rollback] <vX.Y.Z> Smoke-test, tag, push, and sync live release",
@@ -36,7 +37,8 @@ const HELP_TEXT = [
   "  inspect [--topic <q>] [--json]          Inspect component budgets, TTL staleness, and gate friction",
   "  check [--json]                          Verify manifest, kit-graph, living specs, and ADR symmetry",
   "  trace-slice [--days <n>] [--json]       Raw gate-log & approval-load slice without LLM compression",
-  "  sweep --topic <q> [--domain <d>]        Run multi-channel prior-art discovery sweep",
+  "  sweep --topic <q> [--domain <d>]        Run multi-channel prior-art discovery sweep (or: sweep subtitle <url>)",
+  "  studio <cockpit|canvas> ...             Generate zero-daemon static HTML Cockpit or Decision Canvas",
   "",
   "Daily Workflow & Continuity:",
   "  status [--all] [--offline] [--json]     Show actionable pending drafts, dirty worktrees, and scheduled items",
@@ -266,7 +268,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
       process.stdout.write("usage: tedy status [--all] [--offline] [--json]\n");
       return 0;
     }
-    const resolved = resolveMap(process.cwd(), profileDir(env));
+    const resolved = resolveMap(process.cwd(), join(profileDir(env), "projects"));
     if (!resolved) {
       process.stderr.write(`tedy status: no project map covers ${process.cwd()}; run /tedy:setup\n`);
       return 1;
@@ -280,6 +282,12 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     return delegateScript("kit-ctl.mjs", [cmd, ...rest], env);
   }
   if (cmd === "sweep") return delegateScript("prior-art-sweep.mjs", rest, env);
+  if (cmd === "studio") return delegateScript("studio.mjs", rest, env);
+  if (cmd === "compat") {
+    if (rest.includes("--help") || rest.includes("-h") || rest.includes("--repo")) return delegateScript("compat-check.mjs", rest, env);
+    const kitRepo = resolveDefaultKbRepo(process.cwd(), env);
+    return delegateScript("compat-check.mjs", ["--repo", kitRepo, ...rest], env);
+  }
   if (cmd === "outbox") return delegateScript("outbox.mjs", rest, env);
   if (cmd === "undo") return delegateScript("undo.mjs", rest, env);
   if (cmd === "map") return delegateScript("project-map.mjs", rest, env);

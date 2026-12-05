@@ -147,14 +147,83 @@ function handled(repo, version, d, { compatRel, hostName }) {
   return 0;
 }
 
+async function inspectSingleHost(repo, isAgy, { noNetwork = false, deps = {} } = {}) {
+  const hostName = isAgy ? "Antigravity" : "Claude Code";
+  const compatRel = isAgy ? "docs/prior-art/private/agy-compat.md" : "docs/prior-art/private/compat.md";
+  const compatFile = join(repo, compatRel);
+  const d = {
+    installed: isAgy ? installedAgyVersion : installedVersion,
+    fetchChangelog: isAgy ? fetchAgyChangelog : fetchChangelog,
+    ...deps,
+  };
+  let installed = null;
+  let error = null;
+  try {
+    installed = d.installed();
+  } catch (err) {
+    error = err.message.split("\n")[0];
+  }
+  if (!existsSync(compatFile)) {
+    return { host: hostName, installed, stamp: null, inSync: true, matchedRows: [], note: "private compat overlay absent" };
+  }
+  const compat = compatRows(readFileSync(compatFile, "utf8"));
+  if (error || !installed) {
+    return { host: hostName, installed, stamp: compat.stamp, inSync: false, matchedRows: [], error: error || "binary unavailable" };
+  }
+  if (installed === compat.stamp || noNetwork) {
+    return { host: hostName, installed, stamp: compat.stamp, inSync: installed === compat.stamp, matchedRows: [] };
+  }
+  try {
+    const changelog = await d.fetchChangelog();
+    const res = decide({ installed, compat, changelog, fetchError: null, last: {}, today: new Date().toISOString().slice(0, 10), hostName, checkAliases: false });
+    return { host: hostName, installed, stamp: compat.stamp, inSync: false, stubs: res.stubs };
+  } catch (err) {
+    return { host: hostName, installed, stamp: compat.stamp, inSync: false, error: err.message.split("\n")[0] };
+  }
+}
+
 export async function check(argv = process.argv.slice(2), deps = {}) {
-  const at = argv.indexOf("--repo");
-  const repo = at === -1 ? null : argv[at + 1];
-  if (!repo) {
-    console.error("usage: compat-check.mjs --repo <tedy-kit checkout> [--agy] [--handled <x.y.z>]");
+  const usage = "usage: compat-check.mjs --repo <tedy-kit checkout> [--agy | --all] [--check] [--no-network] [--json] [--handled <x.y.z>]";
+  if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
+    console.log(usage);
+    return 0;
+  }
+  let repo = null;
+  let isAgy = false;
+  let runAll = false;
+  let readOnly = false;
+  let noNetwork = false;
+  let json = false;
+  let handledVer = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--repo" && argv[i + 1] && !argv[i + 1].startsWith("-")) repo = argv[++i];
+    else if (arg === "--handled") {
+      handledVer = argv[++i] ?? "";
+    } else if (arg === "--agy") isAgy = true;
+    else if (arg === "--all") runAll = true;
+    else if (arg === "--check") readOnly = true;
+    else if (arg === "--no-network") noNetwork = true;
+    else if (arg === "--json") json = true;
+    else {
+      console.error(usage);
+      return 2;
+    }
+  }
+  if (!repo || (runAll && (handledVer !== null || isAgy))) {
+    console.error(usage);
     return 2;
   }
-  const isAgy = argv.includes("--agy");
+  if (readOnly || runAll) {
+    const targets = runAll ? [false, true] : [isAgy];
+    const hosts = [];
+    for (const flag of targets) {
+      hosts.push(await inspectSingleHost(repo, flag, { noNetwork, deps }));
+    }
+    if (json) console.log(JSON.stringify({ ok: hosts.every((h) => !h.error), hosts }, null, 2));
+    else for (const h of hosts) console.log(`${h.host}: installed=${h.installed ?? "n/a"}, stamp=${h.stamp ?? "n/a"}, inSync=${h.inSync}`);
+    return hosts.every((h) => !h.error) ? 0 : 1;
+  }
   const hostName = isAgy ? "Antigravity" : "Claude Code";
   const releaseLabel = isAgy ? "an Antigravity release" : "a Claude Code release";
   const compatRel = isAgy ? "docs/prior-art/private/agy-compat.md" : "docs/prior-art/private/compat.md";
@@ -166,8 +235,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     today: () => new Date().toISOString().slice(0, 10),
     ...deps,
   };
-  const handledAt = argv.indexOf("--handled");
-  if (handledAt !== -1) return handled(repo, argv[handledAt + 1], d, { compatRel, hostName });
+  if (handledVer !== null) return handled(repo, handledVer, d, { compatRel, hostName });
   const agendaFile = join(repo, "docs/prior-art/private/agenda.md");
   const agenda = agendaTriggers(existsSync(agendaFile) ? readFileSync(agendaFile, "utf8") : "");
   const last = existsSync(d.stateFile) ? JSON.parse(readFileSync(d.stateFile, "utf8")) : {};

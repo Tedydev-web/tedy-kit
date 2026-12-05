@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveMap } from "./project-map.mjs";
@@ -144,13 +145,18 @@ export function worktreeIssues(dir) {
     const lines = block.split("\n");
     const wtPath = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
     if (!wtPath || !existsSync(wtPath)) continue;
+    let wtReal = wtPath;
     try {
-      if (realpathSync(wtPath) === mainReal) continue;
+      wtReal = realpathSync(wtPath);
+      if (wtReal === mainReal) continue;
     } catch {
       continue;
     }
+    const liveRelease = process.env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
+    const isLiveRelease = existsSync(liveRelease) && wtReal === realpathSync(liveRelease);
     const isDetached = lines.includes("detached");
     const dirty = (capture("git", ["-C", wtPath, "status", "--porcelain"], wtPath) ?? "").trim();
+    if (isLiveRelease && !dirty) continue;
     const tags = [];
     if (isDetached) tags.push("detached HEAD");
     if (dirty) tags.push("dirty working tree");

@@ -20,10 +20,9 @@ node <plugin>/scripts/prior-art-sweep.mjs --topic "<lens query>" --domain <domai
 ```
 
 What the collector executes and verifies mechanically:
-- **GitHub (`gh search repos` & `gh search code`):** Authenticated repo and implementation-file discovery; for newly emerging tools add `created:>YYYY-MM-DD` via `gh search repos`.
-- **`agent-reach` (`reddit`, `web`/Exa, `youtube`, `twitter`):** Parses the v1.6.1 JSON envelope honestly; records `x:need_login` when no `ct0` browser cookie is present instead of faking `0 hits`.
-- **`last30days` (schema v1.4):** Queries Hacker News, Reddit, YouTube, GitHub, arXiv, Digg, and Techmeme with story clustering.
-- **Direct HTTP APIs + Verified Domain Feeds:** Queries **HN Algolia**, **arXiv** (`+AND+` boolean conjunction, never bare `+` which arXiv parses as `OR`), **OpenAlex** (citation counts & open-access PDFs), and the curated HTTP-200 RSS/Atom/`llms.txt` feeds for `--domain`, guarded against private-IP/CGNAT/redirect-hop SSRF.
+- **GitHub (`gh search repos`, `gh search code`, & `gh search issues` on domain seed `repos`):** Authenticated repo, code, and high-comment closed-issue postmortem discovery; for newly emerging tools add `created:>YYYY-MM-DD` via `gh search repos`.
+- **`agent-reach` (`reddit`, `web`/Exa, `youtube`, `twitter`) + Automatic Exa Fallbacks:** Parses the v1.6.1 JSON envelope honestly (`x:need_login` when no `ct0` cookie is present) while automatically running `x_fallback` (`site:x.com` scoped to domain `voices`) and `reddit_fallback` (`site:reddit.com` scoped to domain `subreddits`) via Exa web search; extracts video transcripts via `prior-art-sweep.mjs subtitle <youtube-url>`.
+- **`last30days` (schema v1.4) + Direct HTTP APIs + Domain Feeds:** Queries **HN Algolia** (primary topic + domain `hnQueries`), **arXiv** (`+AND+` scoped to domain `arxiv` categories), **OpenAlex**, **Lobste.rs** JSON tag feeds, and the 32 HTTP-200 RSS `<item>` / Atom `<entry>` / `llms.txt` feeds for `--domain`, printing Top-10 `[S1..S10]` candidates directly to stdout.
 - **Integer Citation Table (`candidates.json`):** Assigns deterministic `[S1]..[Sn]` IDs to deduplicated URLs so synthesis never corrupts complex URLs by retyping them across summarization passes.
 
 ## 3. Pinned-SHA Code & Issue Dissection (Including Rejected Repos)

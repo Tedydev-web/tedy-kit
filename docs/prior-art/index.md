@@ -4,23 +4,23 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 44 entries
-- ai-models: 3 entries
-- backend: 3 entries
+- agent-skills: 49 entries
+- ai-models: 4 entries
+- backend: 5 entries
 - blockchain: 2 entries
-- cost: 29 entries
+- cost: 34 entries
 - evals: 27 entries
-- frontend: 1 entry
-- governance: 26 entries
+- frontend: 2 entries
+- governance: 27 entries
 - guardrails: 39 entries
 - infra: 6 entries
-- platform: 25 entries
+- platform: 27 entries
 - product-pm: 7 entries
 - qa: 17 entries
 - release: 11 entries
-- research: 3 entries
-- security: 21 entries
-- testing: 18 entries
+- research: 7 entries
+- security: 23 entries
+- testing: 19 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -50,6 +50,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+- [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
+  - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
 - [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
   - Replace ad-hoc prose session handoffs with a mechanically validated 5-section Markdown artifact (`Settled Decisions`, `Tried and Failed`, `Live Git and PR State`, `First Safe Step`, `Artifact Pointers`) checked for secret redaction
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
@@ -89,6 +91,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Gate-integrity reading of every test, CI and lint-config hunk with one question, human decides
   - Generated skills from templates and shared resolvers
   - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted
+- [getzep/graphiti](getzep-graphiti.md): you evaluate temporal knowledge-graph background workers or async ingestion queues for agent memory
+  - Not taken
 - [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while some projects add a tracker
   - Capability (a tracker pack) and process (how a project uses it) are separate layers
 - [gotalab/skillport](skillport.md): you install, index and validate skills against a written front-matter standard
@@ -123,6 +127,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Planning depth is chosen by a written trigger list (data model, public API, auth, a new dependency, behaviour others rely on, unknown cause), and a small change stops with no plan (S28)
   - Shared instruction files are held to the strictest documented limit among the agents a project selects, and each limit records its source page and date (S22, S11)
   - A question cap and a sibling sweep after a root-cause fix are skill and prompt prose only (S29, S17)
+- [langchain-ai/open_deep_research](open-deep-research.md): you orchestrate parallel read-only research subagents with isolated context briefs and bounded iteration budgets
+  - Isolate parallel read-only scouts on disjoint primary briefs with `[S1..Sn]` integer citation IDs, and reject standalone `think_tool` round-trips
 - [Leonxlnx/cook](leonxlnx-cook.md): Designing a long unattended loop that scores its own output (front-loaded questions, fresh-context critics, calibrating model scores against the user's judgment).
   - When a model scores its own or a peer's work, calibrate against the user's stated judgment and keep raw and calibrated numbers apart
   - Disagreement between independent critics is a signal to add a critic, not to average it away
@@ -143,6 +149,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
+  - Not taken
+- [mem0ai/mem0](mem0ai-mem0.md): you evaluate dual-store vector+SQLite memory extraction layers for cross-session agent memory
   - Not taken
 - [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
@@ -267,6 +275,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
+- [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5
+  - Not taken
 - [trailofbits/skills](trailofbits-skills.md): you separate deterministic stdlib fact collection from LLM security/architecture judgment, grade evals on execution artifacts rather than transcripts, or design high-assurance differential review overlays
   - Separate deterministic stdlib fact collection (`prior-art-sweep.mjs`, `kit-ctl.mjs inspect|trace-slice`) from LLM architectural synthesis, and grade harness changes on verified artifacts and test exits rather than persuasive prose
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
@@ -314,6 +324,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Run each eval in an isolated copy of its fixture (Q25)
   - Effort was not part of the floor
   - Limits
+- [ryoppippi/ccusage](ccusage.md): you aggregate local coding-agent JSONL transcripts by model, cache-hit rate, and time window without running a background telemetry daemon
+  - Aggregate per-model token spend, prompt-cache hit ratio, and tool/planner error counts directly from `mtime`-filtered Claude Code and Antigravity JSONL transcripts on demand
 
 ## backend: services, APIs, data stores and server-side code
 
@@ -322,6 +334,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Store a hash and a copy of the exact skill files each run used, so a result stays tied to an uncommitted skill edit
   - Treat the "Good" examples in a skill as code that gets copied literally, and review them for bugs like code
   - Write some tasks without reference to the skill, because checks that share the skill's examples cannot show the skill generalises
+- [juspay/hyperswitch](juspay-hyperswitch.md): you govern multi-team payment or platform repositories with deterministic replay seams, dual-owner CODEOWNERS paths, and zero-downtime schema migrations
+  - Ban raw clock/UUID/RNG calls outside explicit replay seams (including in tests), check `.github/CODEOWNERS` dual-owner intersections, and enforce expand-and-contract DDL migrations on multi-team repos
+- [nautechsystems/nautilus_trader](nautilus-trader.md): you design or review CEX/DEX orderbooks, multi-leg settlement flows, fixed-precision financial arithmetic, or deterministic simulation harnesses
+  - Enforce exact fixed-precision `Decimal` / integer base-unit types, deterministic orderbook invariants (`best_bid <= best_ask`), and all-or-neither multi-leg barriers in CEX/DEX code
 - [stripe/forge](stripe-forge.md): looking for a public task set where coding agents still fail, to measure a kit in a payments domain, or weighing an LLM judge against hidden tests
   - The set grades integration decisions (which API, money semantics, warnings about unsafe designs), not code that runs. Every score is a model's verdict on a transcript, so it cannot serve as a hidden-test outcome eval; ADR 0032 keeps LLM judges out of gates.
   - It is the one public set found so far that names where agents fail in a payments domain, and it compares a baseline with a plugin arm on matched cases. As a report with a judge from another vendor and a second judge on the saved runs, it could show whether a kit changes domain decisions at all. Not taken yet; the maintainer decides (agenda Q13).
@@ -424,6 +440,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A rule given once fades on later turns of a session, so re-state it rather than trust one injection
   - Give an instruction arm an equal-size placebo so an effect is attributed to the content, not to extra bytes or an interruption
   - Compare setups by cost per solved task with a range, and check task difficulty first, because easy tasks hide pass-rate gaps
+- [getzep/graphiti](getzep-graphiti.md): you evaluate temporal knowledge-graph background workers or async ingestion queues for agent memory
+  - Not taken
 - [joydle/borg](joydle-borg.md): Writing a loop or budget guard for an agent (repeated tool calls, text-only turns, identical outputs, spend before fan-out), especially one that should escalate instead of hard-blocking at once.
   - Escalate a loop guard in steps (warn with a corrective, then clamp, then halt) over a sliding window, rather than a single deny
   - Count text-only turns and identical outputs (by hash) as loop signals, not just repeated tool calls
@@ -434,10 +452,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A harness that models the client hides the breakage it exists to catch (S27)
   - CI installs exactly the pinned version and fails when the CI pin and the profile pin differ (S27)
   - The drift lane against the latest release is report-only
+- [langchain-ai/open_deep_research](open-deep-research.md): you orchestrate parallel read-only research subagents with isolated context briefs and bounded iteration budgets
+  - Isolate parallel read-only scouts on disjoint primary briefs with `[S1..Sn]` integer citation IDs, and reject standalone `think_tool` round-trips
 - [localixai/tokendoctor](localixai-tokendoctor.md): you want to price a Claude Code setting (compaction window, subagent model) from the user's own transcripts before changing it, or write settings changes that can be undone
   - Journal every settings write and undo per key only while the key still holds the value this change wrote, so a later change wins
   - Price a setting from the user's own transcripts offline and label it an upper bound, because a replay cannot see re-reads after a summary
   - Free context by eliding stale tool outputs (a file re-read or edited later) at the compaction point only, never on a turn of its own, so the prompt cache is rebuilt rarely
+- [mem0ai/mem0](mem0ai-mem0.md): you evaluate dual-store vector+SQLite memory extraction layers for cross-session agent memory
+  - Not taken
 - [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
@@ -472,6 +494,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Run each eval in an isolated copy of its fixture (Q25)
   - Effort was not part of the floor
   - Limits
+- [ryoppippi/ccusage](ccusage.md): you aggregate local coding-agent JSONL transcripts by model, cache-hit rate, and time window without running a background telemetry daemon
+  - Aggregate per-model token spend, prompt-cache hit ratio, and tool/planner error counts directly from `mtime`-filtered Claude Code and Antigravity JSONL transcripts on demand
 - [stanford-oval/storm](storm.md): you design multi-angle discovery queries, track uncited evidence leads, or assign deterministic integer citation IDs to raw URLs so models never retype links
   - Assign deterministic `[S1..Sn]` citation IDs to deduplicated candidate URLs in `candidates.json` during collection so synthesis never retypes or hallucinates URLs
   - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
@@ -507,6 +531,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A price fallback that assumes one provider's multipliers is a silent wrong answer; resolve per provider and pin it with a regression test (S24)
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
+- [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5
+  - Not taken
 - [TrogonStack/rusty-monorepo](rusty-monorepo.md): you compare baseline and candidate eval runs on cost, tokens and pass rate beyond noise
   - Judge a cost or token rise on an interval built from the runs themselves, not on a band measured once beforehand (S32, Q25)
   - Leave a run that did not complete out of the cost arm (S32, Q24)
@@ -689,6 +715,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## frontend: web and mobile UI, design systems and client code
 
+- [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
+  - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
 - [ngocanhnckh/renderlint](ngocanhnckh-renderlint.md): you gate an agent's UI work on a rendered check, or design a Stop hook that keeps the agent working until a check passes without trapping it
   - A Stop-hook gate needs a block cap that hands back to the user naming what is left, re-arms only on new changes, and fails open on its own crash
   - Each lint rule gets a defect fixture that must produce exactly its errors and clean fixtures that must stay silent, and a false positive is fixed by adding a clean fixture
@@ -774,6 +802,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Planning depth is chosen by a written trigger list (data model, public API, auth, a new dependency, behaviour others rely on, unknown cause), and a small change stops with no plan (S28)
   - Shared instruction files are held to the strictest documented limit among the agents a project selects, and each limit records its source page and date (S22, S11)
   - A question cap and a sibling sweep after a root-cause fix are skill and prompt prose only (S29, S17)
+- [juspay/hyperswitch](juspay-hyperswitch.md): you govern multi-team payment or platform repositories with deterministic replay seams, dual-owner CODEOWNERS paths, and zero-downtime schema migrations
+  - Ban raw clock/UUID/RNG calls outside explicit replay seams (including in tests), check `.github/CODEOWNERS` dual-owner intersections, and enforce expand-and-contract DDL migrations on multi-team repos
 - [laulauraluo/looks-good-to-ai](laulauraluo-looks-good-to-ai.md): shaping a PR review skill for AI-written code, especially risk tiers, unit checks on changed constants and a scoped sign-off
   - For each changed constant, write one line `name
   - Search history for a revert of the same change (`git log --grep=revert -- <files>`)
@@ -1185,6 +1215,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Parse stringified JSON `Arguments` on `call_mcp_tool` and fail closed when malformed so deferred MCP tool calls cannot bypass `host-write-gate`
   - Guard `Stop` continuation nudges with `Number(raw?.executionNum ?? 0) > 0` alongside `continuationActive === true`
   - Keep `hooks.json` commands unquoted and relative (`node ./scripts/antigravity-hook.mjs <Event>`) and never emit `{}` on `PreToolUse`
+- [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
+  - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
 - [dbrownjave/claude-token-saver](claude-token-saver.md): a model switch in the middle of a session would throw away a warm prompt cache
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
@@ -1252,6 +1284,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Never assume the cache TTL
   - Take cost from the engine's own figure, not a local price table that goes stale
   - A display or advisory hook catches its own failure and passes the event on, so it never blocks the session
+- [ryoppippi/ccusage](ccusage.md): you aggregate local coding-agent JSONL transcripts by model, cache-hit rate, and time window without running a background telemetry daemon
+  - Aggregate per-model token spend, prompt-cache hit ratio, and tool/planner error counts directly from `mtime`-filtered Claude Code and Antigravity JSONL transcripts on demand
 - [thedotmack/claude-mem](thedotmack-claude-mem.md): you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
   - Redact the secret shapes the kit misses before they reach the gate log
   - Bound the whole SessionStart field, notices and separators included
@@ -1516,6 +1550,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## research: finding, screening, ranking and distilling sources
 
+- [getzep/graphiti](getzep-graphiti.md): you evaluate temporal knowledge-graph background workers or async ingestion queues for agent memory
+  - Not taken
+- [langchain-ai/open_deep_research](open-deep-research.md): you orchestrate parallel read-only research subagents with isolated context briefs and bounded iteration budgets
+  - Isolate parallel read-only scouts on disjoint primary briefs with `[S1..Sn]` integer citation IDs, and reject standalone `think_tool` round-trips
+- [mem0ai/mem0](mem0ai-mem0.md): you evaluate dual-store vector+SQLite memory extraction layers for cross-session agent memory
+  - Not taken
 - [SerhiiKorniienko/bullshit-detector](bullshit-detector.md): you fact-check claims and stamp each report with the rules version it was judged by
   - Each artifact records the rules version it was made under, and a check added later records the version it applies from, so older artifacts are waived by version instead of by name (S1, S2)
   - A version-gated check is itself checked
@@ -1530,6 +1570,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
+- [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5
+  - Not taken
 
 ## security: secrets, permissions, supply chain and attack surface
 
@@ -1599,6 +1641,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Coverage is part of the result
   - A typed contract with no validator relies on the model's good faith, and the repo says so itself (L666). A kit contract worth typing deserves a lint
   - The kit has no threat-model or security-review role. This library is a ready source for one, and its tool-poisoning checklist fits review of MCP config
+- [juspay/hyperswitch](juspay-hyperswitch.md): you govern multi-team payment or platform repositories with deterministic replay seams, dual-owner CODEOWNERS paths, and zero-downtime schema migrations
+  - Ban raw clock/UUID/RNG calls outside explicit replay seams (including in tests), check `.github/CODEOWNERS` dual-owner intersections, and enforce expand-and-contract DDL migrations on multi-team repos
 - [karanb192/claude-code-hooks](claude-code-hooks.md): you add, merge or test a PreToolUse gate, or weigh one dispatcher process against one Node process per gate
   - One dispatcher process for the PreToolUse gates
   - Vendored copies pinned byte-identical by a test
@@ -1614,6 +1658,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Edits may restore only values that already exist in the target file, so the agent can never introduce real data into source or fixtures
   - Stable pseudonyms (HMAC with a local key) keep prompt-cache prefixes byte-stable across turns, where random masks would break the cache
   - Byte-dump commands (`xxd`, `od`, `base64`, `cat -v`) are blocked because they bypass pseudonymisation
+- [nautechsystems/nautilus_trader](nautilus-trader.md): you design or review CEX/DEX orderbooks, multi-leg settlement flows, fixed-precision financial arithmetic, or deterministic simulation harnesses
+  - Enforce exact fixed-precision `Decimal` / integer base-unit types, deterministic orderbook invariants (`best_bid <= best_ask`), and all-or-neither multi-leg barriers in CEX/DEX code
 - [NousResearch/hermes-agent](nousresearch-hermes-agent.md): you weigh a pattern table of dangerous commands, a model as the approver, an agent that writes its own skills, or a shell tool that reports the exit status of the last stage of a pipeline
   - A pattern table over shell strings needs steady upkeep
   - An agent retries a refused command by following the wording of the refusal
@@ -1762,6 +1808,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
+- [nautechsystems/nautilus_trader](nautilus-trader.md): you design or review CEX/DEX orderbooks, multi-leg settlement flows, fixed-precision financial arithmetic, or deterministic simulation harnesses
+  - Enforce exact fixed-precision `Decimal` / integer base-unit types, deterministic orderbook invariants (`best_bid <= best_ask`), and all-or-neither multi-leg barriers in CEX/DEX code
 - [nizos/tdd-guard](nizos-tdd-guard.md): you want a hook that blocks an agent from skipping tests or over-implementing
   - One failing test per acceptance item before the first source edit, failing on an assertion rather than an import
   - Changing what an assertion checks is a behaviour change
