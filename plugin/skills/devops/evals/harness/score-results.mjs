@@ -1,8 +1,8 @@
 import { MODEL } from "./eval-options.mjs";
 import { applyOverrides } from "./judge-reply.mjs";
 
-export function failureKind(exit, parsed) {
-  if (!parsed || !parsed.modelUsage?.[MODEL]) return "infra";
+export function failureKind(exit, parsed, expectedModel = MODEL) {
+  if (!parsed || !parsed.modelUsage?.[expectedModel]) return "infra";
   if (parsed.is_error) return "run";
   return exit !== 0 ? "infra" : null;
 }

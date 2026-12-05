@@ -61,6 +61,9 @@ export function changedTracker(before, after) {
   return changed.length > 3 ? [...named, `${changed.length - 3} more tracker values`] : named;
 }
 
+const TOPOLOGY_RANK = { solo: 0, "feature-owner": 1, "multi-team": 2 };
+const topoRank = (v) => (v === undefined || v === null ? 1 : typeof v === "string" ? (TOPOLOGY_RANK[v] ?? -1) : -1);
+
 export function weakenings(before, after) {
   if (!isObject(before)) return [];
   const still = new Set(readonlyRepos(after));
@@ -68,6 +71,18 @@ export function weakenings(before, after) {
   if (before.tracker && !(isObject(after) && after.tracker)) found.push("the tracker is removed");
   else found.push(...changedTracker(before.tracker, isObject(after) ? after.tracker : undefined));
   if (isObject(before.deploy) && !(isObject(after) && isObject(after.deploy))) found.push("the deploy block is removed");
+  if (typeof before.domain_profile === "string" && before.domain_profile !== "web2") {
+    const nextDomain = isObject(after) ? after.domain_profile : undefined;
+    if (nextDomain !== before.domain_profile) {
+      found.push(`domain_profile was ${shown(before.domain_profile)}, now ${shown(nextDomain)}`);
+    }
+  }
+  const beforeRank = topoRank(before.topology);
+  const nextTopo = isObject(after) ? after.topology : undefined;
+  const afterRank = topoRank(nextTopo);
+  if (beforeRank > 0 && afterRank < beforeRank) {
+    found.push(`topology was ${shown(before.topology ?? "feature-owner")}, now ${shown(nextTopo)}`);
+  }
   return found;
 }
 

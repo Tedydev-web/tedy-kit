@@ -10,6 +10,7 @@ The one list of project scripts that check code, and the rule that says when a r
 1. The repository's typecheck, lint and test scripts from `package.json`.
 2. Its format script in check mode.
 3. The map's `verify_gotchas` for that repository.
+4. When the map sets `domain_profile` other than `web2` or `topology: "multi-team"`, `node <plugin>/scripts/domain-check.mjs --base origin/<integration branch> --head HEAD` alongside `<plugin>/shared/domain-overlays.md`.
 
 ## Green
 

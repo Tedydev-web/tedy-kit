@@ -74,6 +74,8 @@ const TEDY_SCRIPT_BASES = new Set([
   "prior-art-sweep.mjs",
   "compat-check.mjs",
   "kit-digest.mjs",
+  "domain-check.mjs",
+  "ui-layout-check.mjs",
 ]);
 
 function kitCtlPositionals(args) {
@@ -154,6 +156,8 @@ function trustedScriptPaths(releaseRoot) {
     real(join(KIT_ROOT, "scripts/prior-art-sweep.mjs")),
     real(join(KIT_ROOT, "scripts/compat-check.mjs")),
     real(join(KIT_ROOT, "scripts/kit-digest.mjs")),
+    real(join(KIT_ROOT, "scripts/domain-check.mjs")),
+    real(join(KIT_ROOT, "scripts/ui-layout-check.mjs")),
     real(join(releaseRoot, "bin/tedy.mjs")),
     real(join(releaseRoot, "plugin/scripts/tedy.mjs")),
     real(join(releaseRoot, "plugin/lib/tedy-cli.mjs")),
@@ -164,6 +168,8 @@ function trustedScriptPaths(releaseRoot) {
     real(join(releaseRoot, "plugin/scripts/prior-art-sweep.mjs")),
     real(join(releaseRoot, "plugin/scripts/compat-check.mjs")),
     real(join(releaseRoot, "plugin/scripts/kit-digest.mjs")),
+    real(join(releaseRoot, "plugin/scripts/domain-check.mjs")),
+    real(join(releaseRoot, "plugin/scripts/ui-layout-check.mjs")),
   ]);
 }
 
@@ -233,7 +239,7 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
     if (hit) return hit;
   }
 
-  if (scriptBase === "prior-art-sweep.mjs" || scriptBase === "compat-check.mjs" || scriptBase === "kit-digest.mjs") {
+  if (scriptBase === "prior-art-sweep.mjs" || scriptBase === "compat-check.mjs" || scriptBase === "kit-digest.mjs" || scriptBase === "domain-check.mjs") {
     const { hit } = checkOutAndRepoFlags(dir, subArgs, ctx);
     if (hit) return hit;
   }
@@ -261,7 +267,7 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
       const hit = checkStudioArgs(dir, subArgs.slice(1), ctx);
       if (hit) return hit;
     }
-    if (verb === "sweep" || verb === "compat" || verb === "digest") {
+    if (verb === "sweep" || verb === "compat" || verb === "digest" || verb === "domain-check") {
       const { hit } = checkOutAndRepoFlags(dir, subArgs.slice(1), ctx);
       if (hit) return hit;
     }
@@ -279,6 +285,7 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
   }
 
   if (!scriptPath || !trustedScriptPaths(ctx.releaseRoot).has(scriptPath)) return null;
+  if (tokens[0] !== command[0]) return null;
   if (tokens.some((t) => OUTPUT_REDIRECT.test(t))) return null;
   if (subArgs.some((a) => a === "--repo" || a.startsWith("--repo="))) return null;
 
@@ -303,8 +310,15 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
   if (scriptBase === "kit-digest.mjs") {
     return subArgs.length === 1 && ["--help", "-h"].includes(subArgs[0]) ? { read: true } : null;
   }
+  if (scriptBase === "domain-check.mjs") {
+    return { read: true };
+  }
+  if (scriptBase === "ui-layout-check.mjs") {
+    return subArgs.some((a) => a === "--chrome" || a.startsWith("--chrome=")) ? null : { read: true };
+  }
   const verb = subArgs[0] ?? "--help";
-  if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice"].includes(verb)) return { read: true };
+  if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice", "domain-check"].includes(verb)) return { read: true };
+  if (verb === "ui-check" && !subArgs.some((a) => a === "--chrome" || a.startsWith("--chrome="))) return { read: true };
   if (verb === "kb" && ["search", "agenda", "stats", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
   if (verb === "handoff" && ["list", "check", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
   if (verb === "studio" && ["--help", "-h", "help"].includes(subArgs[1] ?? "--help")) return { read: true };
@@ -700,8 +714,26 @@ function changesTrackerValue(profile, name, key, value) {
   return current !== undefined && JSON.stringify(current) !== JSON.stringify(parsedValue(value));
 }
 
+const TOPOLOGY_RANK = { solo: 0, "feature-owner": 1, "multi-team": 2 };
+const topoRank = (v) => (v === undefined || v === null ? 1 : typeof v === "string" ? (TOPOLOGY_RANK[v] ?? -1) : -1);
+
+function weakensDomainOrTopology(profile, name, key, value) {
+  if (key !== "domain_profile" && key !== "topology") return false;
+  let map;
+  try {
+    map = JSON.parse(readFileSync(join(profile, "projects", `${name}.json`), "utf8"));
+  } catch {
+    return true;
+  }
+  const next = parsedValue(value);
+  if (key === "domain_profile") {
+    return typeof map.domain_profile === "string" && map.domain_profile !== "web2" && map.domain_profile !== next;
+  }
+  return topoRank(next) < topoRank(map.topology);
+}
+
 const WEAKENING_SET = (profile, [name = "", key = "", value = ""]) =>
-  /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value)) || changesTrackerValue(profile, name, key, value);
+  /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value)) || changesTrackerValue(profile, name, key, value) || weakensDomainOrTopology(profile, name, key, value);
 
 const GRANTS_MENTION = /[\\/]grants[\\/](?:(?:AP-[0-9a-f]{8}|lease-[0-9a-f]{12})\.json|(?:staged|outbox|turn-intents)(?:[\\/]|$))/;
 

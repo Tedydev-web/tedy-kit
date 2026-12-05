@@ -46,6 +46,8 @@ const HELP_TEXT = [
   "  outbox [summary|list|clear|stage]       Inspect or stage [AP-<8hex>] one-way action grants",
   "  undo [list|pop]                         Inspect or revert recorded reversible actions",
   "  map <resolve|get|doctor|...>            Query or validate central project maps",
+  "  domain-check [--base <r>] [--head <r>]  Run deterministic domain & topology diff hazard scanner",
+  "  ui-check <url|file.html> [--width <px>] Audit live DOM overflow, tap targets, and oklch contrast via CDP",
   "  digest                                  Generate weekly engineering & kit outcome digest",
 ].join("\n");
 
@@ -291,6 +293,8 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
   if (cmd === "outbox") return delegateScript("outbox.mjs", rest, env);
   if (cmd === "undo") return delegateScript("undo.mjs", rest, env);
   if (cmd === "map") return delegateScript("project-map.mjs", rest, env);
+  if (cmd === "domain-check") return delegateScript("domain-check.mjs", rest, env);
+  if (cmd === "ui-check") return delegateScript("ui-layout-check.mjs", rest, env);
   if (cmd === "digest") {
     const kitRepo = resolveDefaultKbRepo(process.cwd(), env);
     return delegateScript("kit-digest.mjs", ["--repo", kitRepo, ...rest], env);

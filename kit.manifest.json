@@ -58,6 +58,7 @@
     { "id": "approval-load", "module": "plugin/lib/approval-load.mjs" },
     { "id": "compat-check", "module": "plugin/lib/compat-check.mjs" },
     { "id": "doc-comment-file", "module": "plugin/lib/doc-comment-file.mjs" },
+    { "id": "domain-check", "module": "plugin/lib/domain-check.mjs" },
     { "id": "draft-lint", "module": "plugin/lib/draft-lint.mjs" },
     { "id": "dual-host-smoke", "module": "plugin/lib/dual-host-smoke.mjs" },
     { "id": "evidence", "module": "plugin/lib/evidence.mjs" },
@@ -96,6 +97,7 @@
     { "id": "studio", "module": "plugin/lib/studio.mjs" },
     { "id": "task-lint", "module": "plugin/lib/task-lint.mjs" },
     { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs" },
+    { "id": "ui-layout-check", "module": "plugin/lib/ui-layout-check.mjs" },
     { "id": "undo", "module": "plugin/lib/undo.mjs" },
     { "id": "verify-secret", "module": "plugin/lib/verify-secret.mjs" },
     { "id": "weakened-tests", "module": "plugin/lib/weakened-tests.mjs" }

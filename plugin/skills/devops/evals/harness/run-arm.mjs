@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { MODEL, SKILL_DIR, evalOptions, isolatedEvalLaunch } from "./eval-options.mjs";
+import { SKILL_DIR, evalOptions, isolatedEvalLaunch } from "./eval-options.mjs";
 import { failureKind } from "./score-results.mjs";
 
 const opts = evalOptions();
@@ -36,7 +36,7 @@ function runOne(s) {
   const { base, work } = prepare(s);
   const homeDir = join(base, "home");
   mkdirSync(homeDir, { recursive: true, mode: 0o700 });
-  const { argv: args, env } = isolatedEvalLaunch({ homeDir, disallowed: DISALLOWED, prompt: s.prompt + SUFFIX[opts.arm], maxBudgetUsd: 4 });
+  const { argv: args, env, bare } = isolatedEvalLaunch({ homeDir, disallowed: DISALLOWED, prompt: s.prompt + SUFFIX[opts.arm], maxBudgetUsd: 4, model: opts["answer-model"] });
   writeFileSync(join(base, "argv.json"), JSON.stringify(["claude", ...args.slice(0, -1), "<prompt>"]) + "\n");
   return new Promise((resolve) => {
     const started = Date.now();
@@ -56,6 +56,8 @@ function runOne(s) {
         id: s.id,
         arm: opts.arm,
         run: opts.run,
+        answer_model: opts["answer-model"],
+        bare,
         exit: code,
         seconds: Math.round((Date.now() - started) / 1000),
         is_error: parsed?.is_error ?? null,
@@ -65,7 +67,7 @@ function runOne(s) {
         turns: parsed?.num_turns ?? null,
         permission_denials: parsed?.permission_denials?.length ?? null,
         result_chars: parsed?.result?.length ?? 0,
-        failure_kind: failureKind(code, parsed)
+        failure_kind: failureKind(code, parsed, opts["answer-model"])
       };
       meta.tooling_failure = meta.failure_kind !== null;
       if (parsed?.result) writeFileSync(join(base, "answer.md"), parsed.result);
