@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stateDir } from "./state-dir.mjs";
 import { buildAntigravityPlugin, syncAntigravity } from "./antigravity-build.mjs";
@@ -132,7 +132,9 @@ function hasCommand(name) {
 
 function smokeChecks(dir) {
   step("smoke npm test", () => quiet("npm", ["test"], dir));
-  step("smoke plugin validate", () => quiet("claude", ["plugin", "validate", "plugin"], dir));
+  if (hasCommand("claude")) {
+    step("smoke plugin validate", () => quiet("claude", ["plugin", "validate", "plugin"], dir));
+  }
   if (hasCommand("agy")) {
     const agyTmp = mkdtempSync(join(tmpdir(), "tedy-release-agy-smoke-"));
     try {
@@ -171,8 +173,13 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
     step(`push ${tag}`, () => git(repo, "push", "origin", tag));
     done.push(`pushed ${tag}`);
     step(`live root at ${tag}`, () => {
-      git(live, "fetch", "--quiet", "--tags", "origin");
-      git(live, "checkout", "--quiet", "--detach", tag);
+      if (!existsSync(join(live, ".git"))) {
+        mkdirSync(dirname(live), { recursive: true });
+        git(repo, "worktree", "add", "--detach", live, tag);
+      } else {
+        git(live, "fetch", "--quiet", "--tags", "origin");
+        git(live, "checkout", "--quiet", "--detach", tag);
+      }
     });
     done.push("live root moved");
     step("release-tag", () => {

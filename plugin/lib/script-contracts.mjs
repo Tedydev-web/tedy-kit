@@ -25,6 +25,10 @@ const SUBCOMMAND_ALLOW = {
   "undo.mjs": new Set(["list"]),
   "dual-host-smoke.mjs": new Set(["check"]),
   "kit-ctl.mjs": new Set(["check", "inspect", "trace-slice", "adr", "impact"]),
+  "kb-search.mjs": new Set(["search", "agenda", "stats", "--help", "-h"]),
+  "handoff.mjs": new Set(["list", "check", "--help", "-h"]),
+  "profile.mjs": new Set(["doctor", "show", "path"]),
+  "prior-art-index.mjs": new Set(["check"]),
 };
 
 const ALWAYS_ALLOW_SCRIPTS = new Set(["approval-load.mjs", "pr-execution-surface.mjs", "labels.mjs"]);
@@ -42,9 +46,24 @@ const inside = (dir, target) => target === dir || target.startsWith(dir + sep);
 function addRepoScriptsIfManifest(roots, repoCandidate) {
   if (!repoCandidate) return;
   if (existsSync(join(repoCandidate, "kit.manifest.json"))) {
+    roots.push(real(join(repoCandidate, "bin")));
     roots.push(real(join(repoCandidate, "scripts")));
     roots.push(real(join(repoCandidate, "plugin", "scripts")));
   }
+}
+
+function isReadOnlyTedyArgs(args) {
+  if (!args.length) return true;
+  if (args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) return false;
+  const sub = args[0];
+  if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice"].includes(sub)) {
+    return true;
+  }
+  if (sub === "kb") return ["search", "agenda", "stats", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "handoff") return ["list", "check", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "sync") return args.includes("--check");
+  if (sub === "clean-host") return !args.includes("--apply");
+  return false;
 }
 
 function worktreeMainRepo(dir) {
@@ -128,13 +147,18 @@ export function matchesScriptContract(command, cwd = process.cwd(), { env = proc
       }
       return false;
     }
-    if (name === "kit-ctl.mjs") {
+    if (name === "kit-ctl.mjs" || name === "tedy.mjs" || name === "kb-search.mjs") {
       if (args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) return false;
       if (existsSync(join(part.dir, "kit.manifest.json"))) {
         const { repos } = trustedRepoSet(env);
         const dirReal = real(part.dir);
         const wt = worktreeMainRepo(part.dir);
         if (!repos.has(dirReal) && !(wt && repos.has(real(wt)))) return false;
+      }
+      if (name === "tedy.mjs") {
+        if (!isReadOnlyTedyArgs(args)) return false;
+        sawScript = true;
+        continue;
       }
     }
     const allowedVerbs = SUBCOMMAND_ALLOW[name];

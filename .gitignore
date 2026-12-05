@@ -24,3 +24,5 @@ plugin/skills/*/evals/**/results/
 !.github/
 !/CLAUDE.md
 !/AGENTS.md
+!/bin/
+!/bin/**

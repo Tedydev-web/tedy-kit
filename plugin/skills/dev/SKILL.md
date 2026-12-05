@@ -39,16 +39,7 @@ Reviewing a teammate's PR → `/tedy:review-pr`. Writing tracker tasks or Doc an
 7. **Independent review.** Before any push, spawn the `tedy:reviewer` agent in the foreground on the diff against the integration branch (stop if none): lenses `bugs`, `spec` and `standards`, and `infra` where it says, when the diff crosses the lens threshold in `${CLAUDE_PLUGIN_ROOT}/skills/review-pr/references/stack-checks.md`, otherwise lens `bugs` alone. Pass the worktree path, branch, commit SHA, base `origin/<integration branch>`, "no PR yet", the weakened-tests list, the map facts and the plugin root; all lenses in one message, prompt and reply per `${CLAUDE_PLUGIN_ROOT}/shared/reviewer-reply.md`. Fix each CONFIRMED finding that this change introduced, settle each PLAUSIBLE one per `references/settling-findings.md`, and re-run step 6.
 8. **Draft PR, report and next step.** Unless the user asked for a report only: `git push -u origin <branch>`, then write the body in its own call with the tracker reference's PR-body command into `<tmp>/pr-body.md`, and open the PR in the next one: `gh pr create --draft --base <integration branch> --title "<commit subject>" --body-file <tmp>/pr-body.md`. That output is the reference and a hidden read time; append the summary and any notes (`references/opening-the-pr.md`); then its status per `${CLAUDE_PLUGIN_ROOT}/shared/status-flow.md`. With no work item yet, or no `tracker` in the map, follow `${CLAUDE_PLUGIN_ROOT}/skills/dev/references/opening-the-pr.md`. Write `<paths[0]>/plans/reports/dev-<yymmdd-hhmm>-<slug>.md`: what changed and why, the reconcile table, the red run, the sibling sweep, verify output with its counts and the app run, reviewer findings and what was done with each, deviations (where the work left the work item, plan or brief, and why), and the PR link. The reply gives the PR link and anything the push report flagged. Then the next step as `decision-points.md` says for the approval mode: the next task, or an open finding.
 
-## Anti-rationalization
-
-| Thought | What happened |
-|---|---|
-| The PRD does not mention it, so it is out of scope | A feature was cut for that reason and had to be restored; the product's other apps shipped it |
-| The external review is probably right; fix it now | The user asks to accept what is right and argue what is wrong; bot reviews have been wrong on several points |
-| Typecheck passed locally, so the PR is fine | A commit took the `git rm` but left other edits unstaged; local checks passed on the working tree and the integration branch broke |
-| The working agreement says one task, one PR, so open it | Draft PRs opened after the user asked only for a report had to be withdrawn |
-| The fix is obvious, the test can come after | A test written after the code passed against the bug too |
-| Loosen the assertion, the release is blocked | The weakened test shipped the bug it was written to catch |
+Anti-rationalization cases: `references/anti-rationalization.md`.
 
 ## Done
 

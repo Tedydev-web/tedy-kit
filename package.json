@@ -2,6 +2,9 @@
   "name": "tedy-kit",
   "private": true,
   "type": "module",
+  "bin": {
+    "tedy": "./bin/tedy.mjs"
+  },
   "engines": {
     "node": ">=24"
   },

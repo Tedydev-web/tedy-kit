@@ -66,7 +66,9 @@
     { "id": "gdoc-comments", "module": "plugin/lib/gdoc-comments.mjs" },
     { "id": "github-issues", "module": "plugin/trackers/github/cli.mjs" },
     { "id": "github-write", "module": "plugin/lib/github-write.mjs" },
+    { "id": "handoff", "module": "plugin/lib/handoff.mjs" },
     { "id": "infra-run", "module": "plugin/lib/infra-run.mjs" },
+    { "id": "kb-search", "module": "plugin/lib/kb-search.mjs" },
     { "id": "kit-ctl", "module": "plugin/lib/kit-ctl.mjs" },
     { "id": "kit-digest", "module": "plugin/lib/kit-digest.mjs" },
     { "id": "labels", "module": "plugin/lib/labels.mjs" },
@@ -92,6 +94,7 @@
     { "id": "review-calibration", "module": "plugin/lib/review-calibration.mjs" },
     { "id": "review-worktree", "module": "plugin/lib/review-worktree.mjs" },
     { "id": "task-lint", "module": "plugin/lib/task-lint.mjs" },
+    { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs" },
     { "id": "undo", "module": "plugin/lib/undo.mjs" },
     { "id": "verify-secret", "module": "plugin/lib/verify-secret.mjs" },
     { "id": "weakened-tests", "module": "plugin/lib/weakened-tests.mjs" }

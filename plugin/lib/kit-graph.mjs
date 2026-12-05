@@ -266,6 +266,7 @@ export function scanModuleAndContractEdges(repo) {
   const codeFiles = [
     ...walkRepoFiles(join(repo, "plugin"), (f) => f.endsWith(".mjs")),
     ...walkRepoFiles(join(repo, "scripts"), (f) => f.endsWith(".mjs")),
+    ...walkRepoFiles(join(repo, "bin"), (f) => f.endsWith(".mjs")),
   ];
   for (const abs of codeFiles) {
     const fromRel = relative(repo, abs);
@@ -274,6 +275,18 @@ export function scanModuleAndContractEdges(repo) {
       const resolved = relative(repo, resolve(dirname(abs), m[1]));
       if (existsSync(join(repo, resolved))) {
         addEdge(fromRel, resolved, fromRel.startsWith("plugin/tests/") ? "tests" : "imports");
+      }
+    }
+    for (const m of text.matchAll(/\bimport\(\s*["'](\.[^"']+\.mjs)["']\s*\)/g)) {
+      const resolved = relative(repo, resolve(dirname(abs), m[1]));
+      if (existsSync(join(repo, resolved))) {
+        addEdge(fromRel, resolved, fromRel.startsWith("plugin/tests/") ? "tests" : "imports");
+      }
+    }
+    if (fromRel.startsWith("plugin/lib/")) {
+      for (const m of text.matchAll(/["']([a-z][a-z0-9-]*\.mjs)["']/g)) {
+        const candidate = `plugin/scripts/${m[1]}`;
+        if (existsSync(join(repo, candidate))) addEdge(fromRel, candidate, "cli-call");
       }
     }
     if (fromRel.startsWith("plugin/tests/")) {

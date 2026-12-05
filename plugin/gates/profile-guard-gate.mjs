@@ -63,18 +63,170 @@ export const RELEASE_REASON =
 const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
 const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
 const KIT_CTL_READ_VERBS = new Set(["check", "inspect", "adr", "impact", "trace-slice"]);
+const KIT_CTL_VALUE_FLAGS = new Set(["--repo", "--topic", "--days", "--limit"]);
+const TEDY_SCRIPT_BASES = new Set(["kit-ctl.mjs", "tedy.mjs", "tedy-cli.mjs", "kb-search.mjs", "handoff.mjs"]);
 
-function isReadOnlyKitCtl(dir, command, tokens) {
-  if (!command.length || !INTERPRETER.test(basename(command[0] ?? ""))) return false;
-  if (tokens.some((t) => OUTPUT_REDIRECT.test(t))) return false;
-  const { script, index, inline } = scriptOperand(basename(command[0]), command.slice(1));
-  if (inline || !script || basename(script) !== "kit-ctl.mjs") return false;
-  const resolved = real(resolve(dir, expandHome(script)));
-  const trustedCtl = new Set([real(join(KIT_ROOT, "scripts/kit-ctl.mjs")), real(join(KIT_ROOT, "../scripts/kit-ctl.mjs"))]);
-  if (!trustedCtl.has(resolved)) return false;
-  const subArgs = command.slice(index + 2);
-  if (subArgs.some((a) => a === "--repo" || a.startsWith("--repo="))) return false;
-  return KIT_CTL_READ_VERBS.has(subArgs.find((a) => !a.startsWith("-")) ?? "");
+function kitCtlPositionals(args) {
+  const pos = [];
+  let repoArg = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === "--repo") {
+      repoArg = args[++i] ?? null;
+      continue;
+    }
+    if (a.startsWith("--repo=")) {
+      repoArg = a.slice("--repo=".length);
+      continue;
+    }
+    if (KIT_CTL_VALUE_FLAGS.has(a)) {
+      i += 1;
+      continue;
+    }
+    if (a.startsWith("-")) continue;
+    pos.push(a);
+  }
+  return { pos, repoArg };
+}
+
+function parseTedyOrCtlCommand(dir, command) {
+  if (!command.length) return null;
+  const rawProg = command[0] ?? "";
+  const prog = basename(rawProg);
+  if (INTERPRETER.test(prog)) {
+    const { script, index, inline } = scriptOperand(prog, command.slice(1));
+    if (inline || !script) return null;
+    const scriptBase = basename(script);
+    if (!TEDY_SCRIPT_BASES.has(scriptBase)) return null;
+    return { scriptBase, subArgs: command.slice(index + 2), scriptPath: real(resolve(dir, expandHome(script))) };
+  }
+  if (prog === "tedy" || TEDY_SCRIPT_BASES.has(prog)) {
+    return {
+      scriptBase: prog === "tedy" ? "tedy.mjs" : prog,
+      subArgs: command.slice(1),
+      scriptPath: rawProg.includes("/") ? real(resolve(dir, expandHome(rawProg))) : null,
+    };
+  }
+  if (prog === "npx") {
+    const npxIdx = command.slice(1).findIndex((a) => !a.startsWith("-"));
+    const target = npxIdx !== -1 ? command[npxIdx + 1] : "";
+    if (target === "tedy" || basename(target) === "tedy.mjs") {
+      return { scriptBase: "tedy.mjs", subArgs: command.slice(npxIdx + 2), scriptPath: null };
+    }
+  }
+  return null;
+}
+
+function checkGuardedWriteTarget(dir, targetArg, ctx, { deleting = false } = {}) {
+  if (!targetArg) return null;
+  const resolved = resolve(dir, expandHome(targetArg));
+  const candidates = [resolved, real(resolved), realFile(resolved)];
+  if (candidates.some((t) => touchesGrants(t, ctx.grantsRoots))) return { reason: GRANTS_REASON };
+  if (candidates.some((t) => ctx.guarded.has(t) || inside(ctx.releaseRoot, t))) return { reason: REASON };
+  if (candidates.some((t) => ctx.files.has(t))) return { reason: SETTINGS_REASON };
+  if (candidates.some((t) => isAgyTarget(t, ctx.agy, { deleting }))) return { reason: AGY_SETTINGS_REASON };
+  if (candidates.some((t) => t === ctx.places.killSwitch)) return { tier: KILL_SWITCH_REASON };
+  if (candidates.some((t) => inside(ctx.places.records, t))) return { tier: TIER_RECORD_REASON };
+  if (candidates.some((t) => isTierFile(ctx.places.profile, t) || inProjects(ctx.places.profile, t))) return { tier: UNDIFFABLE_TIER_REASON };
+  return null;
+}
+
+function trustedScriptPaths(releaseRoot) {
+  return new Set([
+    real(join(KIT_ROOT, "scripts/kit-ctl.mjs")),
+    real(join(KIT_ROOT, "../scripts/kit-ctl.mjs")),
+    real(join(KIT_ROOT, "scripts/tedy.mjs")),
+    real(join(KIT_ROOT, "lib/tedy-cli.mjs")),
+    real(join(KIT_ROOT, "../bin/tedy.mjs")),
+    real(join(KIT_ROOT, "scripts/kb-search.mjs")),
+    real(join(KIT_ROOT, "scripts/handoff.mjs")),
+    real(join(releaseRoot, "bin/tedy.mjs")),
+    real(join(releaseRoot, "plugin/scripts/tedy.mjs")),
+    real(join(releaseRoot, "plugin/lib/tedy-cli.mjs")),
+    real(join(releaseRoot, "plugin/scripts/kit-ctl.mjs")),
+    real(join(releaseRoot, "plugin/scripts/kb-search.mjs")),
+    real(join(releaseRoot, "plugin/scripts/handoff.mjs")),
+  ]);
+}
+
+function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
+  const parsed = parseTedyOrCtlCommand(dir, command);
+  if (!parsed) return null;
+  const { scriptBase, subArgs, scriptPath } = parsed;
+
+  if (scriptBase === "kit-ctl.mjs") {
+    const { pos, repoArg } = kitCtlPositionals(subArgs);
+    if (pos[0] === "map-html") {
+      const hit = checkGuardedWriteTarget(dir, pos[1], ctx);
+      if (hit) return hit;
+    }
+    if (["graph-write", "scaffold", "delete"].includes(pos[0] ?? "") && repoArg) {
+      const hit = checkGuardedWriteTarget(dir, repoArg, ctx, { deleting: true });
+      if (hit) return hit;
+    }
+  }
+
+  if (scriptBase === "handoff.mjs" && subArgs[0] === "create") {
+    const hit = checkGuardedWriteTarget(dir, join(dir, "plans/drafts"), ctx);
+    if (hit) return hit;
+  }
+
+  if (scriptBase === "tedy.mjs" || scriptBase === "tedy-cli.mjs") {
+    const verb = subArgs[0] ?? "--help";
+    const helpFlag = subArgs.includes("--help") || subArgs.includes("-h");
+    if (verb === "init" || verb === "uninstall") {
+      if (!subArgs.includes("--dry-run") && !helpFlag) return { reason: AGY_SETTINGS_REASON };
+    }
+    if (verb === "sync" && !subArgs.includes("--check") && !helpFlag) return { reason: AGY_SETTINGS_REASON };
+    if (verb === "clean-host" && subArgs.includes("--apply") && !helpFlag) return { reason: AGY_SETTINGS_REASON };
+    if (verb === "release") {
+      if (subArgs.includes("--rollback")) return { reason: ROLLBACK_REASON };
+      if (!subArgs.includes("--check") && !helpFlag) return { reason: RELEASE_REASON };
+    }
+    if (verb === "map" && subArgs[1] === "set" && WEAKENING_SET(ctx.places.profile, subArgs.slice(2, 5))) {
+      return { tier: UNDIFFABLE_TIER_REASON };
+    }
+    if (verb === "handoff" && subArgs[1] === "create") {
+      const hit = checkGuardedWriteTarget(dir, join(dir, "plans/drafts"), ctx);
+      if (hit) return hit;
+    }
+    if (["map-html", "graph-write", "scaffold", "delete"].includes(verb)) {
+      const { pos, repoArg } = kitCtlPositionals(subArgs);
+      if (pos[0] === "map-html") {
+        const hit = checkGuardedWriteTarget(dir, pos[1], ctx);
+        if (hit) return hit;
+      }
+      if (repoArg) {
+        const hit = checkGuardedWriteTarget(dir, repoArg, ctx, { deleting: true });
+        if (hit) return hit;
+      }
+    }
+  }
+
+  if (!scriptPath || !trustedScriptPaths(ctx.releaseRoot).has(scriptPath)) return null;
+  if (tokens.some((t) => OUTPUT_REDIRECT.test(t))) return null;
+  if (subArgs.some((a) => a === "--repo" || a.startsWith("--repo="))) return null;
+
+  if (scriptBase === "kit-ctl.mjs") {
+    return KIT_CTL_READ_VERBS.has(subArgs[0] ?? "") ? { read: true } : null;
+  }
+  if (scriptBase === "kb-search.mjs") {
+    return ["search", "agenda", "stats", "--help", "-h"].includes(subArgs[0] ?? "--help") ? { read: true } : null;
+  }
+  if (scriptBase === "handoff.mjs") {
+    return ["list", "check", "--help", "-h"].includes(subArgs[0] ?? "--help") ? { read: true } : null;
+  }
+  const verb = subArgs[0] ?? "--help";
+  if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice"].includes(verb)) return { read: true };
+  if (verb === "kb" && ["search", "agenda", "stats", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
+  if (verb === "handoff" && ["list", "check", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
+  if (verb === "map" && ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
+  if (verb === "map" && subArgs[1] === "set") return { read: true };
+  if (verb === "sync" && (subArgs.includes("--check") || subArgs.includes("--help") || subArgs.includes("-h"))) return { read: true };
+  if (verb === "clean-host" && !subArgs.includes("--apply")) return { read: true };
+  if ((verb === "init" || verb === "uninstall") && (subArgs.includes("--dry-run") || subArgs.includes("--help") || subArgs.includes("-h"))) return { read: true };
+  if (verb === "release" && (subArgs.includes("--check") || subArgs.includes("--help") || subArgs.includes("-h"))) return { read: true };
+  return null;
 }
 
 export const SETTINGS_REASON =
@@ -536,7 +688,13 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       }))) return GRANTS_REASON;
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
       const command = commandTokens(text);
-      if (isReadOnlyKitCtl(dir, command, tokens)) continue;
+      const ctlVerdict = classifyTrustedTedyOrCtl(dir, command, tokens, { places, guarded, files, agy, grantsRoots, releaseRoot });
+      if (ctlVerdict?.reason) return ctlVerdict.reason;
+      if (ctlVerdict?.tier) {
+        tierChange = stronger(tierChange, ctlVerdict.tier);
+        if (!tokens.some((t) => OUTPUT_REDIRECT.test(t))) continue;
+      }
+      if (ctlVerdict?.read) continue;
       const reads = readsOnly(dir, command, GIT_READS);
       const inspectable = interpreterInspectable(dir, tokens, command);
       const args = releaseArguments(dir, tokens, reads);
