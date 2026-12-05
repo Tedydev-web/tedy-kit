@@ -125,7 +125,7 @@ test("the reviewer's prompt names only command forms the gate decides the way th
   assert.equal(decision(noBranch), "deny", noBranch);
 
   const scripts = [...bullet("node").matchAll(/([\w-]+\.mjs) ([a-z|]+)/g)].flatMap(([, name, subs]) => subs.split("|").map((sub) => `node ${SCRIPTS}${name} ${sub}`));
-  assert.equal(scripts.length, 13);
+  assert.equal(scripts.length, 16);
   for (const command of scripts) assert.equal(decision(command), "allow", command);
   assert.equal(decision(`node ${SCRIPTS}openproject.mjs get /api/v3/work_packages/1`), "deny");
 

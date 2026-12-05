@@ -36,6 +36,7 @@ const HELP_TEXT = [
   "  impact <path|id> [--json]               Query cross-layer ESM + Markdown/CLI blast radius",
   "  inspect [--topic <q>] [--json]          Inspect component budgets, TTL staleness, and gate friction",
   "  check [--json]                          Verify manifest, kit-graph, living specs, and ADR symmetry",
+  "  audit [--seed <n>] [--runs <n>] [--json] Run fuzzing, coding-agent red-team, gate mutations, and kill telemetry",
   "  trace-slice [--days <n>] [--json]       Raw gate-log & approval-load slice without LLM compression",
   "  sweep --topic <q> [--domain <d>]        Run multi-channel prior-art discovery sweep (or: sweep subtitle <url>)",
   "  studio <cockpit|canvas> ...             Generate zero-daemon static HTML Cockpit or Decision Canvas",
@@ -124,6 +125,10 @@ function computeSourceProblems({ srcDir, gemini, profile }) {
 }
 
 function runInit(args, env = process.env) {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write("usage: tedy init [--dry-run] [--json]\n");
+    return 0;
+  }
   const dryRun = args.includes("--dry-run");
   const json = args.includes("--json");
   const profile = profileDir(env);
@@ -167,6 +172,10 @@ function runInit(args, env = process.env) {
 }
 
 function runSync(args, env = process.env) {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write("usage: tedy sync [--check] [--json]\n");
+    return 0;
+  }
   const checkOnly = args.includes("--check");
   const json = args.includes("--json");
   const profile = profileDir(env);
@@ -194,6 +203,10 @@ function runSync(args, env = process.env) {
 }
 
 function runDoctor(args, env = process.env) {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write("usage: tedy doctor [--security] [--json]\n");
+    return 0;
+  }
   const json = args.includes("--json");
   const security = args.includes("--security");
   const profScript = join(PLUGIN_DIR, "scripts", "profile.mjs");
@@ -239,6 +252,10 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
   if (cmd === "sync") return runSync(rest, env);
   if (cmd === "doctor") return runDoctor(rest, env);
   if (cmd === "clean-host") {
+    if (rest.includes("--help") || rest.includes("-h")) {
+      process.stdout.write("usage: tedy clean-host [--apply] [--include-ak] [--json]\n");
+      return 0;
+    }
     const apply = rest.includes("--apply");
     const includeAk = rest.includes("--include-ak");
     const json = rest.includes("--json");
@@ -256,6 +273,10 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     return 0;
   }
   if (cmd === "uninstall") {
+    if (rest.includes("--help") || rest.includes("-h")) {
+      process.stdout.write("usage: tedy uninstall [--dry-run] [--json]\n");
+      return 0;
+    }
     const dryRun = rest.includes("--dry-run");
     const json = rest.includes("--json");
     const res = uninstallHostTargets({ gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), state: stateDir(env), dryRun });
@@ -280,7 +301,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     else process.stdout.write(`${text || "Nothing waits on the user."}\n`);
     return 0;
   }
-  if (["check", "inspect", "adr", "impact", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {
+  if (["check", "inspect", "adr", "impact", "audit", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {
     return delegateScript("kit-ctl.mjs", [cmd, ...rest], env);
   }
   if (cmd === "sweep") return delegateScript("prior-art-sweep.mjs", rest, env);

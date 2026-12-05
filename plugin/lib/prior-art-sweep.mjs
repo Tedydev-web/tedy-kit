@@ -204,14 +204,29 @@ export async function safeFetchText(rawUrl, { timeoutMs = 8000, maxRedirects = 4
   throw new Error(`exceeded ${maxRedirects} redirects for ${rawUrl}`);
 }
 
+const FILLER_WORDS = new Set([
+  "and", "or", "not", "the", "for", "with", "from", "into", "over", "about", "using",
+  "lessons", "best", "practices", "patterns", "guide", "how", "what", "when", "where", "why",
+  "study", "survey", "overview", "approach", "deep", "dive",
+]);
+
+export function salientSearchTopic(topic, maxTerms = 4) {
+  const raw = String(topic ?? "").trim();
+  const words = raw
+    .replace(/[^\p{L}\p{N}\s._/-]+/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(w) && !FILLER_WORDS.has(w.toLowerCase()));
+  const fallback = raw.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, maxTerms);
+  return (words.length ? words.slice(0, maxTerms) : fallback).join(" ").trim();
+}
+
 export function buildArxivQuery(topic, categories = []) {
-  const stop = new Set(["and", "or", "not", "the", "for", "with", "from", "into", "over"]);
-  const terms = String(topic ?? "")
+  const terms = salientSearchTopic(topic, 4)
     .toLowerCase()
     .replace(/[^a-z0-9\s-]+/g, " ")
     .split(/\s+/)
-    .filter((w) => w.length >= 2 && !stop.has(w))
-    .slice(0, 6);
+    .filter((w) => w.length >= 2)
+    .slice(0, 4);
   const termExpr = terms.length ? terms.map((w) => `all:${encodeURIComponent(w)}`).join("+AND+") : "all:agent";
   const cats = Array.isArray(categories) ? categories.filter(Boolean) : [];
   if (!cats.length) return termExpr;
@@ -440,9 +455,10 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
 
   const radar = existsSync(RADAR_FILE) ? loadRadarSources(RADAR_FILE) : null;
   const domainSpec = domain && radar?.domains?.[domain] ? radar.domains[domain] : null;
+  const ghQuery = salientSearchTopic(safeTopic, 4) || safeTopic;
 
-  const ghRepos = probeRunner("gh", ["search", "repos", "--sort", "stars", "--limit", "12", "--json", "fullName,stargazersCount,updatedAt,description,url", "--", safeTopic]);
-  const ghCode = probeRunner("gh", ["search", "code", "--limit", "10", "--json", "path,repository,url", "--", safeTopic]);
+  const ghRepos = probeRunner("gh", ["search", "repos", "--sort", "stars", "--limit", "12", "--json", "fullName,stargazersCount,updatedAt,description,url", "--", ghQuery]);
+  const ghCode = probeRunner("gh", ["search", "code", "--limit", "10", "--json", "path,repository,url", "--", ghQuery]);
   const reposArr = Array.isArray(parseJsonSafe(ghRepos.stdout)) ? parseJsonSafe(ghRepos.stdout) : [];
   const codeArr = Array.isArray(parseJsonSafe(ghCode.stdout)) ? parseJsonSafe(ghCode.stdout) : [];
   for (const r of reposArr) candidates.push({ channel: "github", title: r.fullName, url: r.url || `https://github.com/${r.fullName}`, snippet: r.description });
@@ -456,7 +472,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
 
   if (domainSpec?.repos?.length) {
     const repoFlags = domainSpec.repos.slice(0, 6).flatMap((r) => ["--repo", r]);
-    const ghIssues = probeRunner("gh", ["search", "issues", ...repoFlags, "--state", "closed", "--sort", "comments", "--limit", "8", "--json", "title,url,commentsCount", "--", safeTopic]);
+    const ghIssues = probeRunner("gh", ["search", "issues", ...repoFlags, "--state", "closed", "--sort", "comments", "--limit", "8", "--json", "title,url,commentsCount", "--", ghQuery]);
     const issuesArr = Array.isArray(parseJsonSafe(ghIssues.stdout)) ? parseJsonSafe(ghIssues.stdout) : [];
     for (const iss of issuesArr) {
       candidates.push({ channel: "repo_issues", title: iss.title, url: iss.url, snippet: `${iss.commentsCount ?? 0} comments` });

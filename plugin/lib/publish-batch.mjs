@@ -179,6 +179,10 @@ export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = pr
 
 export function run() {
   const argv = process.argv.slice(2);
+  if (argv.includes("--help") || argv.includes("-h")) {
+    process.stdout.write('usage: publish-batch.mjs <batch.json> --summary | publish-batch.mjs <batch.json> --shows|--moves "<the line --summary printed>"\n  batch.json = { "items": [["github-write.mjs", "reply", "<pr>", "<comment id>", "--body-file", "<file>", "--repo", "<owner/repo>"], …] }\n');
+    process.exit(0);
+  }
   const { positional, flags } = parseArgs(argv);
   const moves = shownSummary(argv, "--moves");
   if (positional.length !== 1 || (!flags.summary && moves === null && shownSummary(argv) === null)) {

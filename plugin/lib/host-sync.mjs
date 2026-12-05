@@ -3,6 +3,7 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, re
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 const RETIRED_MCP = new Set(["context-mode", "claude-mem"]);
+const DEAD_WIN_HOOK = /^[A-Za-z]:[\\/]|WindowsPowerShell/i;
 
 function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -125,6 +126,10 @@ export function auditHostSecurity({ gemini, t3Providers, claudeSettings }) {
         continue;
       }
       if (!st.isSymbolicLink() && !st.isDirectory()) continue;
+      if (RETIRED_MCP.has(name)) {
+        findings.push({ kind: "retired-skill", skill: name, path: full });
+        continue;
+      }
       let realTarget;
       try {
         realTarget = realpathSync(full);
@@ -149,6 +154,29 @@ export function auditHostSecurity({ gemini, t3Providers, claudeSettings }) {
     if (akCount > 0) {
       findings.push({ kind: "external-skill-pack", pack: "ak-*", count: akCount, path: skillRoot });
     }
+  }
+
+  for (const name of RETIRED_MCP) {
+    const legacyDir = join(gemini, name);
+    if (existsSync(legacyDir)) findings.push({ kind: "retired-skill", skill: name, path: legacyDir });
+  }
+
+  const geminiSettings = join(gemini, "settings.json");
+  if (process.platform !== "win32" && existsSync(geminiSettings)) {
+    try {
+      const parsed = JSON.parse(readFileSync(geminiSettings, "utf8"));
+      for (const [event, groups] of Object.entries(parsed?.hooks ?? {})) {
+        if (!Array.isArray(groups)) continue;
+        for (const g of groups) {
+          for (const h of g?.hooks ?? []) {
+            const cmd = String(h?.command ?? "");
+            if (DEAD_WIN_HOOK.test(cmd)) {
+              findings.push({ kind: "dead-windows-hook", host: "antigravity", event, path: geminiSettings, command: cmd.slice(0, 120) });
+            }
+          }
+        }
+      }
+    } catch {}
   }
 
   const mcpFile = join(gemini, "config", "mcp_config.json");
@@ -205,7 +233,7 @@ export function cleanHostClutter({ gemini, t3Providers, claudeSettings, state, a
   const findings = auditHostSecurity({ gemini, t3Providers, claudeSettings });
   const pathMap = new Map();
   for (const f of findings) {
-    if (f.kind === "duplicate-skill-symlink" || f.kind === "broken-skill-symlink") {
+    if (f.kind === "duplicate-skill-symlink" || f.kind === "broken-skill-symlink" || f.kind === "retired-skill") {
       pathMap.set(f.path, { kind: f.kind, path: f.path, target: f.target ?? null });
     }
   }
@@ -219,12 +247,13 @@ export function cleanHostClutter({ gemini, t3Providers, claudeSettings, state, a
   }
   const removablePaths = [...pathMap.values()];
   const mcpRetirements = findings.filter((f) => f.kind === "retired-mcp-server");
+  const deadWinHooks = findings.filter((f) => f.kind === "dead-windows-hook");
 
   if (!apply) {
     return {
       dryRun: true,
       movedCount: 0,
-      candidates: [...removablePaths, ...mcpRetirements],
+      candidates: [...removablePaths, ...mcpRetirements, ...deadWinHooks],
     };
   }
 
@@ -260,6 +289,41 @@ export function cleanHostClutter({ gemini, t3Providers, claudeSettings, state, a
       writeFileSync(mcpFile, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
     } catch (err) {
       errors.push(`${mcpFile}: ${err.message}`);
+    }
+  }
+
+  const geminiSettings = join(gemini, "settings.json");
+  if (deadWinHooks.length && existsSync(geminiSettings)) {
+    try {
+      const backup = join(itemsDir, "gemini-settings.backup.json");
+      copyFileSync(geminiSettings, backup);
+      const parsed = JSON.parse(readFileSync(geminiSettings, "utf8"));
+      let stripped = 0;
+      if (parsed?.hooks && typeof parsed.hooks === "object") {
+        for (const [event, groups] of Object.entries(parsed.hooks)) {
+          if (!Array.isArray(groups)) continue;
+          const keptGroups = groups
+            .map((g) => {
+              if (!Array.isArray(g?.hooks)) return g;
+              const keptHooks = g.hooks.filter((h) => {
+                const dead = DEAD_WIN_HOOK.test(String(h?.command ?? ""));
+                if (dead) stripped += 1;
+                return !dead;
+              });
+              return keptHooks.length ? { ...g, hooks: keptHooks } : null;
+            })
+            .filter(Boolean);
+          if (keptGroups.length) parsed.hooks[event] = keptGroups;
+          else delete parsed.hooks[event];
+        }
+        if (Object.keys(parsed.hooks).length === 0) delete parsed.hooks;
+      }
+      if (stripped > 0) {
+        writeFileSync(geminiSettings, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+        moved.push({ kind: "dead-windows-hook", path: geminiSettings, stripped, backup });
+      }
+    } catch (err) {
+      errors.push(`${geminiSettings}: ${err.message}`);
     }
   }
 

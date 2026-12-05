@@ -59,7 +59,8 @@ export const CONFIG_READ = /^(?:--get(?:-all|-regexp|-urlmatch)?|-l|--list)$/;
 export const CONFIG_WRITE = /^(?:--add|--unset(?:-all)?|--replace-all)$/;
 export const CONFIG_SUBCOMMANDS = new Set(["get", "set", "unset", "list", "edit", "rename-section", "remove-section"]);
 const GITHUB_PATH = /(^|[\s'"`(=,/])\.github(?=[/'"`\s),]|$)/gi;
-const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(GITHUB_PATH, "$1"));
+const RAW_GITHUB_URL = /https?:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9._~:/?#[\]@!&+,=%-]*/gi;
+const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1"));
 export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
 
 export function strippedWords(segment, keep = new Set()) {

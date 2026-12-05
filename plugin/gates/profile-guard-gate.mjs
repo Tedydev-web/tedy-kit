@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { TRUSTED_FAST_PATH_BASES, inside, real, resolveTrustedCli } from "../lib/cli-registry.mjs";
 import { callFields, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
@@ -16,9 +17,10 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const GUARDED_FILES = ["config.json", "rules.md"];
 const HEAD_MOVES = new Set(["checkout", "switch", "reset", "pull", "merge", "rebase"]);
 const GIT_TREE_WRITES = new Set([...HEAD_MOVES, "restore", "rm", "mv", "clean", "stash", "apply", "revert", "cherry-pick"]);
-const GIT_KEEPS_TREE = new Set(["log", "show", "diff", "status", "blame", "ls-files", "grep", "rev-parse", "shortlog", "add", "commit", "fetch"]);
-const GIT_READS = new Set(["log", "show", "diff", "status", "blame", "ls-files", "grep", "rev-parse", "shortlog"]);
-const SED_IN_PLACE =/^(?:-[a-zA-Z]*i|--in-place)/;
+const GIT_KEEPS_TREE = new Set(["log", "show", "diff", "status", "blame", "ls-files", "grep", "rev-parse", "shortlog", "check-ignore", "add", "commit", "fetch"]);
+const GIT_READS = new Set(["log", "show", "diff", "status", "blame", "ls-files", "grep", "rev-parse", "shortlog", "check-ignore"]);
+const SED_IN_PLACE = /^(?:-[a-zA-Z]*i|--in-place)/;
+const FD_EXEC_FLAG = /^(?:-[A-Za-z0-9]*[xX]|--exec(?:-batch)?(?:=|$))/;
 const DELETERS = new Set(["rm", "rmdir", "mv", "unlink", "shred", "trash", "trash-put"]);
 const FIND_WRITES = /^-(?:delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/;
 const RG_PREPROCESSOR = /^--(?:pre|hostname-bin)(?:=|$)/;
@@ -62,71 +64,19 @@ export const RELEASE_REASON =
 
 const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
 const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
-const KIT_CTL_READ_VERBS = new Set(["check", "inspect", "adr", "impact", "trace-slice"]);
-const KIT_CTL_VALUE_FLAGS = new Set(["--repo", "--topic", "--days", "--limit"]);
-const TEDY_SCRIPT_BASES = new Set([
-  "kit-ctl.mjs",
-  "tedy.mjs",
-  "tedy-cli.mjs",
-  "kb-search.mjs",
-  "handoff.mjs",
-  "studio.mjs",
-  "prior-art-sweep.mjs",
-  "compat-check.mjs",
-  "kit-digest.mjs",
-  "domain-check.mjs",
-  "ui-layout-check.mjs",
-]);
+const KIT_CTL_VALUE_FLAGS = new Set(["--repo", "--topic", "--days", "--limit", "--seed", "--runs"]);
 
 function kitCtlPositionals(args) {
   const pos = [];
   let repoArg = null;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
-    if (a === "--repo") {
-      repoArg = args[++i] ?? null;
-      continue;
-    }
-    if (a.startsWith("--repo=")) {
-      repoArg = a.slice("--repo=".length);
-      continue;
-    }
-    if (KIT_CTL_VALUE_FLAGS.has(a)) {
-      i += 1;
-      continue;
-    }
-    if (a.startsWith("-")) continue;
-    pos.push(a);
+    if (a === "--repo") repoArg = args[++i] ?? null;
+    else if (a.startsWith("--repo=")) repoArg = a.slice("--repo=".length);
+    else if (KIT_CTL_VALUE_FLAGS.has(a)) i += 1;
+    else if (!a.startsWith("-")) pos.push(a);
   }
   return { pos, repoArg };
-}
-
-function parseTedyOrCtlCommand(dir, command) {
-  if (!command.length) return null;
-  const rawProg = command[0] ?? "";
-  const prog = basename(rawProg);
-  if (INTERPRETER.test(prog)) {
-    const { script, index, inline } = scriptOperand(prog, command.slice(1));
-    if (inline || !script) return null;
-    const scriptBase = basename(script);
-    if (!TEDY_SCRIPT_BASES.has(scriptBase)) return null;
-    return { scriptBase, subArgs: command.slice(index + 2), scriptPath: real(resolve(dir, expandHome(script))) };
-  }
-  if (prog === "tedy" || TEDY_SCRIPT_BASES.has(prog)) {
-    return {
-      scriptBase: prog === "tedy" ? "tedy.mjs" : prog,
-      subArgs: command.slice(1),
-      scriptPath: rawProg.includes("/") ? real(resolve(dir, expandHome(rawProg))) : null,
-    };
-  }
-  if (prog === "npx") {
-    const npxIdx = command.slice(1).findIndex((a) => !a.startsWith("-"));
-    const target = npxIdx !== -1 ? command[npxIdx + 1] : "";
-    if (target === "tedy" || basename(target) === "tedy.mjs") {
-      return { scriptBase: "tedy.mjs", subArgs: command.slice(npxIdx + 2), scriptPath: null };
-    }
-  }
-  return null;
 }
 
 function checkGuardedWriteTarget(dir, targetArg, ctx, { deleting = false } = {}) {
@@ -143,50 +93,16 @@ function checkGuardedWriteTarget(dir, targetArg, ctx, { deleting = false } = {})
   return null;
 }
 
-function trustedScriptPaths(releaseRoot) {
-  return new Set([
-    real(join(KIT_ROOT, "scripts/kit-ctl.mjs")),
-    real(join(KIT_ROOT, "../scripts/kit-ctl.mjs")),
-    real(join(KIT_ROOT, "scripts/tedy.mjs")),
-    real(join(KIT_ROOT, "lib/tedy-cli.mjs")),
-    real(join(KIT_ROOT, "../bin/tedy.mjs")),
-    real(join(KIT_ROOT, "scripts/kb-search.mjs")),
-    real(join(KIT_ROOT, "scripts/handoff.mjs")),
-    real(join(KIT_ROOT, "scripts/studio.mjs")),
-    real(join(KIT_ROOT, "scripts/prior-art-sweep.mjs")),
-    real(join(KIT_ROOT, "scripts/compat-check.mjs")),
-    real(join(KIT_ROOT, "scripts/kit-digest.mjs")),
-    real(join(KIT_ROOT, "scripts/domain-check.mjs")),
-    real(join(KIT_ROOT, "scripts/ui-layout-check.mjs")),
-    real(join(releaseRoot, "bin/tedy.mjs")),
-    real(join(releaseRoot, "plugin/scripts/tedy.mjs")),
-    real(join(releaseRoot, "plugin/lib/tedy-cli.mjs")),
-    real(join(releaseRoot, "plugin/scripts/kit-ctl.mjs")),
-    real(join(releaseRoot, "plugin/scripts/kb-search.mjs")),
-    real(join(releaseRoot, "plugin/scripts/handoff.mjs")),
-    real(join(releaseRoot, "plugin/scripts/studio.mjs")),
-    real(join(releaseRoot, "plugin/scripts/prior-art-sweep.mjs")),
-    real(join(releaseRoot, "plugin/scripts/compat-check.mjs")),
-    real(join(releaseRoot, "plugin/scripts/kit-digest.mjs")),
-    real(join(releaseRoot, "plugin/scripts/domain-check.mjs")),
-    real(join(releaseRoot, "plugin/scripts/ui-layout-check.mjs")),
-  ]);
-}
-
 function checkOutAndRepoFlags(dir, args, ctx, { deleting = false } = {}) {
   let sawOut = false;
   let sawRepo = false;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
-    if ((a === "--out" || a === "--repo") && args[i + 1]) {
-      if (a === "--out") sawOut = true;
-      if (a === "--repo") sawRepo = true;
-      const hit = checkGuardedWriteTarget(dir, args[i + 1], ctx, { deleting });
-      if (hit) return { hit, sawOut, sawRepo };
-    } else if (a.startsWith("--out=") || a.startsWith("--repo=")) {
-      const val = a.slice(a.indexOf("=") + 1);
-      if (a.startsWith("--out=")) sawOut = true;
-      if (a.startsWith("--repo=")) sawRepo = true;
+    const eq = a.startsWith("--out=") || a.startsWith("--repo=");
+    if (((a === "--out" || a === "--repo") && args[i + 1]) || eq) {
+      const val = eq ? a.slice(a.indexOf("=") + 1) : args[i + 1];
+      if (a === "--out" || a.startsWith("--out=")) sawOut = true;
+      else sawRepo = true;
       const hit = checkGuardedWriteTarget(dir, val, ctx, { deleting });
       if (hit) return { hit, sawOut, sawRepo };
     }
@@ -197,139 +113,60 @@ function checkOutAndRepoFlags(dir, args, ctx, { deleting = false } = {}) {
 function checkStudioArgs(dir, args, ctx) {
   const { hit, sawOut, sawRepo } = checkOutAndRepoFlags(dir, args, ctx);
   if (hit) return hit;
-  if (args[0] === "cockpit" && !sawOut && !sawRepo) {
-    const defaultHit = checkGuardedWriteTarget(dir, join(dir, "plans/reports/kit-cockpit.html"), ctx);
-    if (defaultHit) return defaultHit;
-  }
+  if (args[0] === "cockpit" && !sawOut && !sawRepo) return checkGuardedWriteTarget(dir, join(dir, "plans/reports/kit-cockpit.html"), ctx);
   if (args[0] === "canvas" && !sawOut) {
     const src = args.slice(1).find((a, idx, arr) => !a.startsWith("-") && arr[idx - 1] !== "--title");
-    if (src) {
-      const stripped = src.replace(/\.(?:md|markdown)$/i, "");
-      const canvasHit = checkGuardedWriteTarget(dir, `${stripped}.canvas.html`, ctx);
-      if (canvasHit) return canvasHit;
-    }
+    if (src) return checkGuardedWriteTarget(dir, `${src.replace(/\.(?:md|markdown)$/i, "")}.canvas.html`, ctx);
   }
   return null;
 }
 
 function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
-  const parsed = parseTedyOrCtlCommand(dir, command);
-  if (!parsed) return null;
-  const { scriptBase, subArgs, scriptPath } = parsed;
+  const parsed = resolveTrustedCli(command, dir, { releaseOverride: ctx.releaseRoot });
+  if (!parsed || !TRUSTED_FAST_PATH_BASES.has(parsed.scriptBase)) return null;
+  const { scriptBase, subArgs } = parsed;
+  const isTedy = scriptBase === "tedy.mjs" || scriptBase === "tedy-cli.mjs";
+  const verb = subArgs[0] ?? "--help";
+  const onlyHelp = subArgs.length === 2 && (subArgs[1] === "--help" || subArgs[1] === "-h");
 
-  if (scriptBase === "kit-ctl.mjs") {
+  if (isTedy) {
+    if ((verb === "init" || verb === "uninstall") && !subArgs.includes("--dry-run") && !onlyHelp) return { reason: AGY_SETTINGS_REASON };
+    if (verb === "sync" && !subArgs.includes("--check") && !onlyHelp) return { reason: AGY_SETTINGS_REASON };
+    if (verb === "clean-host" && subArgs.includes("--apply")) return { reason: AGY_SETTINGS_REASON };
+    if (verb === "release") {
+      if (subArgs.includes("--rollback")) return { reason: ROLLBACK_REASON };
+      if (!subArgs.includes("--check") && !onlyHelp) return { reason: RELEASE_REASON };
+    }
+    if (verb === "map" && subArgs[1] === "set" && WEAKENING_SET(ctx.places.profile, subArgs.slice(2, 5))) return { tier: UNDIFFABLE_TIER_REASON };
+  }
+
+  if (scriptBase === "kit-ctl.mjs" || (isTedy && ["map-html", "graph-write", "scaffold", "delete"].includes(verb))) {
     const { pos, repoArg } = kitCtlPositionals(subArgs);
     if (pos[0] === "map-html") {
       const hit = checkGuardedWriteTarget(dir, pos[1], ctx);
       if (hit) return hit;
     }
-    if (["graph-write", "scaffold", "delete"].includes(pos[0] ?? "") && repoArg) {
+    if ((isTedy || ["graph-write", "scaffold", "delete"].includes(pos[0] ?? "")) && repoArg) {
       const hit = checkGuardedWriteTarget(dir, repoArg, ctx, { deleting: true });
       if (hit) return hit;
     }
   }
-
-  if (scriptBase === "handoff.mjs" && subArgs[0] === "create") {
+  if ((scriptBase === "handoff.mjs" && verb === "create") || (isTedy && verb === "handoff" && subArgs[1] === "create")) {
     const hit = checkGuardedWriteTarget(dir, join(dir, "plans/drafts"), ctx);
     if (hit) return hit;
   }
-
-  if (scriptBase === "studio.mjs") {
-    const hit = checkStudioArgs(dir, subArgs, ctx);
+  if (scriptBase === "studio.mjs" || (isTedy && verb === "studio")) {
+    const hit = checkStudioArgs(dir, isTedy ? subArgs.slice(1) : subArgs, ctx);
+    if (hit) return hit;
+  }
+  if (["prior-art-sweep.mjs", "compat-check.mjs", "kit-digest.mjs", "domain-check.mjs"].includes(scriptBase) || (isTedy && ["sweep", "compat", "digest", "domain-check"].includes(verb))) {
+    const { hit } = checkOutAndRepoFlags(dir, isTedy ? subArgs.slice(1) : subArgs, ctx);
     if (hit) return hit;
   }
 
-  if (scriptBase === "prior-art-sweep.mjs" || scriptBase === "compat-check.mjs" || scriptBase === "kit-digest.mjs" || scriptBase === "domain-check.mjs") {
-    const { hit } = checkOutAndRepoFlags(dir, subArgs, ctx);
-    if (hit) return hit;
-  }
-
-  if (scriptBase === "tedy.mjs" || scriptBase === "tedy-cli.mjs") {
-    const verb = subArgs[0] ?? "--help";
-    const helpFlag = subArgs.includes("--help") || subArgs.includes("-h");
-    if (verb === "init" || verb === "uninstall") {
-      if (!subArgs.includes("--dry-run") && !helpFlag) return { reason: AGY_SETTINGS_REASON };
-    }
-    if (verb === "sync" && !subArgs.includes("--check") && !helpFlag) return { reason: AGY_SETTINGS_REASON };
-    if (verb === "clean-host" && subArgs.includes("--apply") && !helpFlag) return { reason: AGY_SETTINGS_REASON };
-    if (verb === "release") {
-      if (subArgs.includes("--rollback")) return { reason: ROLLBACK_REASON };
-      if (!subArgs.includes("--check") && !helpFlag) return { reason: RELEASE_REASON };
-    }
-    if (verb === "map" && subArgs[1] === "set" && WEAKENING_SET(ctx.places.profile, subArgs.slice(2, 5))) {
-      return { tier: UNDIFFABLE_TIER_REASON };
-    }
-    if (verb === "handoff" && subArgs[1] === "create") {
-      const hit = checkGuardedWriteTarget(dir, join(dir, "plans/drafts"), ctx);
-      if (hit) return hit;
-    }
-    if (verb === "studio") {
-      const hit = checkStudioArgs(dir, subArgs.slice(1), ctx);
-      if (hit) return hit;
-    }
-    if (verb === "sweep" || verb === "compat" || verb === "digest" || verb === "domain-check") {
-      const { hit } = checkOutAndRepoFlags(dir, subArgs.slice(1), ctx);
-      if (hit) return hit;
-    }
-    if (["map-html", "graph-write", "scaffold", "delete"].includes(verb)) {
-      const { pos, repoArg } = kitCtlPositionals(subArgs);
-      if (pos[0] === "map-html") {
-        const hit = checkGuardedWriteTarget(dir, pos[1], ctx);
-        if (hit) return hit;
-      }
-      if (repoArg) {
-        const hit = checkGuardedWriteTarget(dir, repoArg, ctx, { deleting: true });
-        if (hit) return hit;
-      }
-    }
-  }
-
-  if (!scriptPath || !trustedScriptPaths(ctx.releaseRoot).has(scriptPath)) return null;
-  if (tokens[0] !== command[0]) return null;
-  if (tokens.some((t) => OUTPUT_REDIRECT.test(t))) return null;
+  if (!parsed.trustedPath || tokens[0] !== command[0] || tokens.some((t) => OUTPUT_REDIRECT.test(t))) return null;
   if (subArgs.some((a) => a === "--repo" || a.startsWith("--repo="))) return null;
-
-  if (scriptBase === "kit-ctl.mjs") {
-    return KIT_CTL_READ_VERBS.has(subArgs[0] ?? "") ? { read: true } : null;
-  }
-  if (scriptBase === "kb-search.mjs") {
-    return ["search", "agenda", "stats", "--help", "-h"].includes(subArgs[0] ?? "--help") ? { read: true } : null;
-  }
-  if (scriptBase === "handoff.mjs") {
-    return ["list", "check", "--help", "-h"].includes(subArgs[0] ?? "--help") ? { read: true } : null;
-  }
-  if (scriptBase === "studio.mjs") {
-    return ["--help", "-h", "help"].includes(subArgs[0] ?? "--help") ? { read: true } : null;
-  }
-  if (scriptBase === "prior-art-sweep.mjs") {
-    return subArgs.length === 1 && ["--help", "-h", "--list-domains"].includes(subArgs[0]) ? { read: true } : null;
-  }
-  if (scriptBase === "compat-check.mjs") {
-    return subArgs.length === 1 && ["--help", "-h"].includes(subArgs[0]) ? { read: true } : null;
-  }
-  if (scriptBase === "kit-digest.mjs") {
-    return subArgs.length === 1 && ["--help", "-h"].includes(subArgs[0]) ? { read: true } : null;
-  }
-  if (scriptBase === "domain-check.mjs") {
-    return { read: true };
-  }
-  if (scriptBase === "ui-layout-check.mjs") {
-    return subArgs.some((a) => a === "--chrome" || a.startsWith("--chrome=")) ? null : { read: true };
-  }
-  const verb = subArgs[0] ?? "--help";
-  if (["--help", "-h", "help", "version", "--version", "-v", "doctor", "status", "check", "inspect", "adr", "impact", "trace-slice", "domain-check"].includes(verb)) return { read: true };
-  if (verb === "ui-check" && !subArgs.some((a) => a === "--chrome" || a.startsWith("--chrome="))) return { read: true };
-  if (verb === "kb" && ["search", "agenda", "stats", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
-  if (verb === "handoff" && ["list", "check", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
-  if (verb === "studio" && ["--help", "-h", "help"].includes(subArgs[1] ?? "--help")) return { read: true };
-  if (verb === "compat" && subArgs.includes("--check") && !subArgs.includes("--handled")) return { read: true };
-  if (verb === "map" && ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", "--help", "-h"].includes(subArgs[1] ?? "--help")) return { read: true };
-  if (verb === "map" && subArgs[1] === "set") return { read: true };
-  if (verb === "sync" && (subArgs.includes("--check") || subArgs.includes("--help") || subArgs.includes("-h"))) return { read: true };
-  if (verb === "clean-host" && !subArgs.includes("--apply")) return { read: true };
-  if ((verb === "init" || verb === "uninstall") && (subArgs.includes("--dry-run") || subArgs.includes("--help") || subArgs.includes("-h"))) return { read: true };
-  if (verb === "release" && (subArgs.includes("--check") || subArgs.includes("--help") || subArgs.includes("-h"))) return { read: true };
-  return null;
+  return parsed.isProfileGuardRead ? { read: true } : null;
 }
 
 export const SETTINGS_REASON =
@@ -358,16 +195,6 @@ const weakenReason = (found) =>
 
 const tierReason = (lowered) =>
   `tedy gate: this edit lowers a deploy tier (${lowered.map((change) => `${change.key} was ${change.from}, now ${change.to}`).join("; ")}), so devops would treat that target with less care. Allow it only if the user asked for this exact change in this turn.`;
-
-function real(path) {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
-
-const inside = (dir, path) => path === dir || path.startsWith(dir + sep);
 
 function movesRelease(dir, tokens, release) {
   if (tokens[0] !== "git") return false;
@@ -556,9 +383,11 @@ function gitShape(dir, command) {
 function readsOnly(dir, command, gitReads = GIT_KEEPS_TREE) {
   const name = basename(command[0] ?? "");
   if (name === "rg") return !command.some((token) => RG_PREPROCESSOR.test(token));
+  if (name === "fd" || name === "fdfind") return !command.some((token) => FD_EXEC_FLAG.test(token));
   if (name === "find") return !command.some((token) => FIND_WRITES.test(token));
   if (name === "sed") return !command.some((token) => SED_IN_PLACE.test(token));
   if (name === "git") return gitReads.has(gitShape(dir, command).sub) && !command.some((token) => GIT_WRITES_OR_RUNS.test(token));
+  if (name === "agy") return (command[1] === "plugin" && command[2] === "validate") || (command.length === 2 && ["--version", "-v", "--help", "-h"].includes(command[1]));
   return READERS.has(name);
 }
 
@@ -575,49 +404,24 @@ function changesSettings(dir, tokens, command, files) {
   return namesInCode(dir, command, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)));
 }
 
+const AGY_EXACT_REL = [
+  "settings.json", "settings.local.json", "GEMINI.md", "tedy-rules.agy.md", "AGENTS.md",
+  "antigravity/settings.json", "antigravity/settings.local.json", "antigravity/GEMINI.md",
+  "antigravity-cli/settings.json", "antigravity-cli/settings.local.json", "antigravity-cli/keybindings.json",
+  "antigravity-acp/settings.json", "config/config.json", "config/hooks.json", "config/mcp_config.json",
+  "config/plugins.json", "config/skills.json", "config/AGENTS.md", "config/GEMINI.md",
+];
+const AGY_SUBTREE_REL = [
+  "antigravity/rules", "antigravity-cli/plugins", "antigravity-cli/skills",
+  "config/hooks", "config/plugins", "config/rules", "config/skills", "config/agents",
+];
+
 function agySettingsPlaces(gemini, t3Providers) {
   const geminiRoots = [...new Set([gemini, real(gemini), realFile(gemini)])];
   const t3Roots = [...new Set([t3Providers, real(t3Providers), realFile(t3Providers)])];
-  const exact = new Set(
-    geminiRoots.flatMap((g) => [
-      join(g, "settings.json"),
-      join(g, "settings.local.json"),
-      join(g, "GEMINI.md"),
-      join(g, "tedy-rules.agy.md"),
-      join(g, "AGENTS.md"),
-      join(g, "antigravity", "settings.json"),
-      join(g, "antigravity", "settings.local.json"),
-      join(g, "antigravity", "GEMINI.md"),
-      join(g, "antigravity-cli", "settings.json"),
-      join(g, "antigravity-cli", "settings.local.json"),
-      join(g, "antigravity-cli", "keybindings.json"),
-      join(g, "antigravity-acp", "settings.json"),
-      join(g, "config", "config.json"),
-      join(g, "config", "hooks.json"),
-      join(g, "config", "mcp_config.json"),
-      join(g, "config", "plugins.json"),
-      join(g, "config", "skills.json"),
-      join(g, "config", "AGENTS.md"),
-      join(g, "config", "GEMINI.md"),
-    ]),
-  );
-  const subtrees = geminiRoots.flatMap((g) => [
-    join(g, "antigravity", "rules"),
-    join(g, "antigravity-cli", "plugins"),
-    join(g, "antigravity-cli", "skills"),
-    join(g, "config", "hooks"),
-    join(g, "config", "plugins"),
-    join(g, "config", "rules"),
-    join(g, "config", "skills"),
-    join(g, "config", "agents"),
-  ]);
-  const parents = new Set([
-    ...geminiRoots,
-    ...geminiRoots.map((g) => join(g, "config")),
-    ...geminiRoots.map((g) => join(g, "antigravity")),
-    ...geminiRoots.map((g) => join(g, "antigravity-cli")),
-    ...t3Roots,
-  ]);
+  const exact = new Set(geminiRoots.flatMap((g) => AGY_EXACT_REL.map((rel) => join(g, ...rel.split("/")))));
+  const subtrees = geminiRoots.flatMap((g) => AGY_SUBTREE_REL.map((rel) => join(g, ...rel.split("/"))));
+  const parents = new Set([...geminiRoots, ...geminiRoots.flatMap((g) => ["config", "antigravity", "antigravity-cli"].map((d) => join(g, d))), ...t3Roots]);
   return { exact, subtrees, parents, t3Roots };
 }
 

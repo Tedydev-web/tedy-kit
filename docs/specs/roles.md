@@ -37,6 +37,6 @@ Enforced mechanically by `plugin/tests/capability-owners.test.mjs` and listed in
 - `plugin/shared/decision-points.md` — approval modes (`strict`, `standard`, `light`), draft presentation and `[AP-<8hex>]` cards.
 
 On-demand craft and domain overlays (`0` idle tokens until loaded by the matching task):
-- `plugin/shared/domain-overlays.md` — engineering invariants for `domain_profile` (`fintech-ledger`, `cex-dex`, `security-critical`) and `topology` (`solo`, `feature-owner`, `multi-team`), paired with `plugin/lib/domain-check.mjs`.
+- `plugin/shared/domain-overlays.md` — engineering invariants for `domain_profile` (`fintech-ledger`, `cex-dex`, `security-critical`) and `topology` (`solo`, `feature-owner`, `multi-team`), paired with `plugin/lib/domain-check.mjs`, `plugin/lib/domain-context.mjs` (indentation-normalized `fingerprintFinding`, 2-hop feeder/caller `buildDiffContextPack`, and `±2`-line `verifyFindingQuotes`), and optional `ast-grep` rules in `plugin/shared/ast-rules/domain-hazards.yml`.
 - `plugin/shared/ui-craft.md` — optical typography, anti-slop restraint, interruptible `transform`/`opacity` motion, `@media (prefers-reduced-motion: reduce)`, and `plugin/lib/ui-layout-check.mjs` CDP checks.
 - `plugin/shared/root-cause-debug.md` — two-hypothesis falsification, boundary bisection, synchronized race barriers, two-strike escalation, and red-green-revert proof.
