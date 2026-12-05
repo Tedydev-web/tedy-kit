@@ -62,6 +62,20 @@ export const RELEASE_REASON =
 
 const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
 const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
+const KIT_CTL_READ_VERBS = new Set(["check", "inspect", "adr", "impact", "trace-slice"]);
+
+function isReadOnlyKitCtl(dir, command, tokens) {
+  if (!command.length || !INTERPRETER.test(basename(command[0] ?? ""))) return false;
+  if (tokens.some((t) => OUTPUT_REDIRECT.test(t))) return false;
+  const { script, index, inline } = scriptOperand(basename(command[0]), command.slice(1));
+  if (inline || !script || basename(script) !== "kit-ctl.mjs") return false;
+  const resolved = real(resolve(dir, expandHome(script)));
+  const trustedCtl = new Set([real(join(KIT_ROOT, "scripts/kit-ctl.mjs")), real(join(KIT_ROOT, "../scripts/kit-ctl.mjs"))]);
+  if (!trustedCtl.has(resolved)) return false;
+  const subArgs = command.slice(index + 2);
+  if (subArgs.some((a) => a === "--repo" || a.startsWith("--repo="))) return false;
+  return KIT_CTL_READ_VERBS.has(subArgs.find((a) => !a.startsWith("-")) ?? "");
+}
 
 export const SETTINGS_REASON =
   "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the ask rules every kit publish prompts through. Allow it only if the user asked for this exact change in this turn; a kit ask rule removed here stops that prompt.";
@@ -522,6 +536,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       }))) return GRANTS_REASON;
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
       const command = commandTokens(text);
+      if (isReadOnlyKitCtl(dir, command, tokens)) continue;
       const reads = readsOnly(dir, command, GIT_READS);
       const inspectable = interpreterInspectable(dir, tokens, command);
       const args = releaseArguments(dir, tokens, reads);

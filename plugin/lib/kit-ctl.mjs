@@ -4,6 +4,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { approvalLoad } from "./approval-load.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
+import { buildKitGraph, checkAdrSymmetry, queryAdrGraph, queryImpact } from "./kit-graph.mjs";
+import { renderKitMapHtml } from "./kit-graph-html.mjs";
 import { kitEntries, volatileStaleEntries } from "./prior-art-index.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -52,6 +54,24 @@ export function saveManifest(repo, manifest) {
   const file = resolveInsideRepo(repo, "kit.manifest.json");
   if (!file) throw new Error("invalid repository path");
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+export function loadOrBuildGraph(repo = defaultRepo()) {
+  const rel = existsSync(join(repo, "kit.manifest.json")) ? loadManifest(repo).graph || "docs/kit-graph.json" : "docs/kit-graph.json";
+  const abs = resolveInsideRepo(repo, rel);
+  const existing = abs && existsSync(abs) ? JSON.parse(readFileSync(abs, "utf8")) : null;
+  return buildKitGraph(repo, { existingGraph: existing });
+}
+
+export function writeKitGraph(repo = defaultRepo()) {
+  const rel = loadManifest(repo).graph || "docs/kit-graph.json";
+  const abs = resolveInsideRepo(repo, rel);
+  if (!abs) throw new Error(`invalid graph path: ${rel}`);
+  const existing = existsSync(abs) ? JSON.parse(readFileSync(abs, "utf8")) : null;
+  const built = buildKitGraph(repo, { existingGraph: existing });
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, `${JSON.stringify(built, null, 2)}\n`);
+  return { path: rel, adrs: built.adrs.length, edges: built.moduleEdges.length };
 }
 
 function listFiles(dir, predicate = () => true, out = []) {
@@ -149,6 +169,23 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
   if (m.radar) {
     const radarAbs = resolveInsideRepo(repo, m.radar);
     if (!radarAbs || !existsSync(radarAbs)) errors.push(`missing radar sources file: ${m.radar}`);
+  }
+  const adrDir = resolveInsideRepo(repo, "docs/adr");
+  if (adrDir && existsSync(adrDir)) {
+    errors.push(...checkAdrSymmetry(adrDir));
+  }
+  if (m.graph) {
+    const graphAbs = resolveInsideRepo(repo, m.graph);
+    if (!graphAbs || !existsSync(graphAbs)) {
+      errors.push(`missing kit graph file: ${m.graph} (run kit-ctl.mjs graph-write)`);
+    } else {
+      const committed = readFileSync(graphAbs, "utf8");
+      const parsedCommitted = JSON.parse(committed);
+      const expected = `${JSON.stringify(buildKitGraph(repo, { existingGraph: parsedCommitted }), null, 2)}\n`;
+      if (committed !== expected) {
+        errors.push(`${m.graph} is out of sync with disk/ADRs (run kit-ctl.mjs graph-write)`);
+      }
+    }
   }
 
   const diskSkills = readdirSync(join(repo, "plugin/skills"))
@@ -483,6 +520,7 @@ export function scaffoldComponent(repo, kind, id) {
     m.clis.push({ id, module: modRel });
     m.clis.sort((a, b) => a.id.localeCompare(b.id));
     saveManifest(repo, m);
+    if (m.graph && existsSync(join(repo, m.graph))) writeKitGraph(repo);
     return { created, manifest: "kit.manifest.json" };
   }
 
@@ -518,6 +556,7 @@ export function scaffoldComponent(repo, kind, id) {
     m.skills.push({ id, kind: "utility", path: skillRel, capChars: 9000 });
     m.skills.sort((a, b) => a.id.localeCompare(b.id));
     saveManifest(repo, m);
+    if (m.graph && existsSync(join(repo, m.graph))) writeKitGraph(repo);
     return { created: [skillRel], manifest: "kit.manifest.json" };
   }
 
@@ -573,6 +612,7 @@ export function deleteComponent(repo, kind, id, { dryRun = false } = {}) {
   if (kind === "skill") m.skills = m.skills.filter((s) => s.id !== id);
   m.retired = [...new Set([...(m.retired ?? []), retiredToken])].sort();
   saveManifest(repo, m);
+  if (m.graph && existsSync(join(repo, m.graph))) writeKitGraph(repo);
   return { removed: ownedPaths, retiredToken, dependents: [] };
 }
 
@@ -619,7 +659,73 @@ function parseCliArgs(argv) {
 }
 
 const USAGE =
-  "usage: kit-ctl.mjs check [--repo <dir>] | inspect [--topic <words>] [--json] [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
+  "usage: kit-ctl.mjs check [--repo <dir>] | inspect [--topic <words>] [--json] [--repo <dir>] | adr <id|path|topic> [--json] [--repo <dir>] | impact <path|id> [--json] [--repo <dir>] | graph-write [--repo <dir>] | map-html <out.html> [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
+
+function formatAdrResult(res) {
+  if (res.mode === "adr") {
+    const a = res.adr;
+    const lines = [
+      `ADR ${a.id} [${a.authority.toUpperCase()}]: ${a.title} (${a.date ?? "n/a"})`,
+      `file: ${a.file}`,
+      `governing head(s): ${a.governingHeads.join(", ") || "none"}`,
+      `predecessors modified: ${a.predecessors.map((p) => `${p.id} (${p.kind})`).join(", ") || "none"}`,
+      `downstream successors: ${a.successors.map((s) => `${s.id} (${s.kind})`).join(", ") || "none"}`,
+      `status: ${a.statusLine}`,
+      ...(a.decisionBullets.length ? ["decisions:", ...a.decisionBullets.map((b) => `  - ${b}`)] : []),
+      ...(a.livePaths.length ? [`live surfaces (${a.livePaths.length}): ${a.livePaths.join(", ")}`] : []),
+      ...(a.historicalPaths.length
+        ? [`historical/moved paths: ${a.historicalPaths.map((p) => `${p.from} -> ${p.to || p.tag || p.status}`).join(", ")}`]
+        : []),
+      ...Object.entries(res.overlappingSurfaces).map(
+        ([surf, info]) => `  overlap on ${surf} (head ${info.headAdr}): co-owned with ${info.activeCoOwners.join(", ")}`,
+      ),
+    ];
+    return `${lines.join("\n")}\n`;
+  }
+  if (res.mode === "surface") {
+    const lines = [
+      `surface: ${res.target}${res.movedFrom ? ` (moved from ${res.movedFrom.from} by ADR ${res.movedFrom.byAdr})` : ""}`,
+      `owning living spec(s): ${res.livingSpecs.join(", ") || "none"}`,
+      `governing head: ${res.headAdr ? `ADR ${res.headAdr.id} (${res.headAdr.title})` : "none"}`,
+      `governing ADRs (${res.governingAdrs.length}):`,
+      ...res.governingAdrs.map((a) => `  - ADR ${a.id}: ${a.title}`),
+      `partially-amended ADRs (${res.partiallyAmendedAdrs.length}):`,
+      ...res.partiallyAmendedAdrs.map((a) => `  - ADR ${a.id}: ${a.title} [modified by: ${a.overriddenOrAmendedBy.join(", ")}]`),
+      `superseded/archived ADRs (${res.historicalAdrs.length}): ${res.historicalAdrs.map((a) => a.id).join(", ") || "none"}`,
+      `covering tests (${res.coveringTests.length}): ${res.coveringTests.join(", ") || "none"}`,
+    ];
+    return `${lines.join("\n")}\n`;
+  }
+  const lines = [
+    `topic query: "${res.query}"`,
+    `active governing/amended matches (${res.activeMatches.length}):`,
+    ...res.activeMatches.map(
+      (m) => `  - ADR ${m.id} [${m.authority}, score=${m.score}, heads=${m.governingHeads.join(",")}]: ${m.title}`,
+    ),
+    ...(res.historicalMatches.length
+      ? [
+          `historical superseded/archived matches (do NOT apply as current rules):`,
+          ...res.historicalMatches.map((h) => `  - ADR ${h.id} [${h.authority} -> heads=${h.replacedOrGovernedBy.join(",")}]: ${h.title}`),
+        ]
+      : []),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+function formatImpactResult(res) {
+  const lines = [
+    `impact target: ${res.target}${res.movedFrom ? ` (moved from ${res.movedFrom.from} by ADR ${res.movedFrom.byAdr})` : ""}`,
+    `living spec(s): ${res.livingSpecs.join(", ") || "none"}`,
+    `governing ADR head: ${res.adrOverlap.headAdr ?? "none"} (governing: ${res.adrOverlap.governingAdrs.join(", ") || "none"}; amended: ${res.adrOverlap.partiallyAmendedAdrs.map((x) => x.id).join(", ") || "none"})`,
+    `direct ESM importers (${res.directImporters.length}): ${res.directImporters.join(", ") || "none"}`,
+    `transitive code dependents (${res.transitiveDependents.length}): ${res.transitiveDependents.join(", ") || "none"}`,
+    `skill/agent/doc callers (${res.skillAndDocCallers.length}): ${res.skillAndDocCallers.join(", ") || "none"}`,
+    `outbound callees/refs (${res.callees.length}): ${res.callees.join(", ") || "none"}`,
+    `cross-host hook/compiler surfaces (${res.hostSurfaces.length}): ${res.hostSurfaces.join(", ") || "none"}`,
+    `covering tests to run (${res.coveringTests.length}): ${res.coveringTests.join(", ") || "none"}`,
+  ];
+  return `${lines.join("\n")}\n`;
+}
 
 export function run(argv = process.argv.slice(2)) {
   if (argv.length === 0 || (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h"))) {
@@ -684,6 +790,48 @@ export function run(argv = process.argv.slice(2)) {
           ].join("\n") + "\n",
         );
       }
+      return exitAfterOutput(0);
+    }
+    if (verb === "adr") {
+      if (!rest.length || parsed.dryRun || parsed.topic) {
+        console.error(USAGE.trim());
+        return exitAfterOutput(2);
+      }
+      const graph = loadOrBuildGraph(parsed.repo);
+      const res = queryAdrGraph(graph, rest.join(" "));
+      process.stdout.write(parsed.json ? `${JSON.stringify(res, null, 2)}\n` : formatAdrResult(res));
+      return exitAfterOutput(0);
+    }
+    if (verb === "impact") {
+      if (rest.length !== 1 || parsed.dryRun || parsed.topic) {
+        console.error(USAGE.trim());
+        return exitAfterOutput(2);
+      }
+      const graph = loadOrBuildGraph(parsed.repo);
+      const res = queryImpact(graph, rest[0]);
+      process.stdout.write(parsed.json ? `${JSON.stringify(res, null, 2)}\n` : formatImpactResult(res));
+      return exitAfterOutput(0);
+    }
+    if (verb === "graph-write") {
+      if (rest.length || parsed.dryRun || parsed.topic || parsed.json) {
+        console.error(USAGE.trim());
+        return exitAfterOutput(2);
+      }
+      const out = writeKitGraph(parsed.repo);
+      process.stdout.write(`wrote ${out.path} (${out.adrs} ADRs, ${out.edges} edges)\n`);
+      return exitAfterOutput(0);
+    }
+    if (verb === "map-html") {
+      if (rest.length !== 1 || parsed.dryRun || parsed.topic || parsed.json) {
+        console.error(USAGE.trim());
+        return exitAfterOutput(2);
+      }
+      const outFile = resolve(rest[0]);
+      const graph = loadOrBuildGraph(parsed.repo);
+      const manifest = loadManifest(parsed.repo);
+      mkdirSync(dirname(outFile), { recursive: true });
+      writeFileSync(outFile, renderKitMapHtml(graph, manifest));
+      process.stdout.write(`wrote ${outFile}\n`);
       return exitAfterOutput(0);
     }
     if (verb === "trace-slice") {

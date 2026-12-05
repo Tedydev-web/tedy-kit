@@ -1,6 +1,6 @@
 # 0064: Deferred host writes, duplicate flags, SSH secrets and context-mode paths are held, and pure reads pass
 
-Status: accepted 2026-12-04 (user decisions: the five-line plan approved as "Duyệt trọn bộ 5 phần"; `dev` pushes a branch and opens a draft PR by default per rule 5; release `v0.39.0` once CI and `public-scan` pass). Amends [ADR 0056](0056-the-gates-close-four-measured-routes-and-record-a-fifth-as-a-limit.md) per its recount rule (decision 7), [ADR 0060](0060-host-pull-request-and-issue-writes-are-refused-and-three-read-forms-pass.md) decision 1, and [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md) decision 1.
+Status: accepted 2026-12-04 (user decisions: the five-line plan approved as "Duyệt trọn bộ 5 phần"; `dev` pushes a branch and opens a draft PR by default per rule 5; release `v0.39.0` once CI and `public-scan` pass). Amends [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0056](0056-the-gates-close-four-measured-routes-and-record-a-fifth-as-a-limit.md) per its recount rule (decision 7), [ADR 0060](0060-host-pull-request-and-issue-writes-are-refused-and-three-read-forms-pass.md) decision 1, and [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md) decision 1.
 
 ## Context
 

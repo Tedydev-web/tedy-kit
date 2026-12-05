@@ -1,6 +1,6 @@
 # 0024: The map fits projects without a PRD, Figma or a work package per PR
 
-Status: accepted 2026-11-13 (user decision); amends the PR link rule of [ADR 0004](0004-pull-requests-follow-work-packages.md) and the truth ladder of the reconcile flow. Amended by [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md). Extended by [ADR 0028](0028-lint-rules-read-the-map-and-install-state-leaves-the-profile.md) and [ADR 0030](0030-every-role-reads-project-specifics-from-the-map.md).
+Status: accepted 2026-11-13 (user decision); amends the PR link rule of [ADR 0004](0004-pull-requests-follow-work-packages.md) and the truth ladder of the reconcile flow. Amended by [ADR 0025](0025-the-tracker-is-a-port-and-openproject-a-pack.md) and [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md). Extended by [ADR 0028](0028-lint-rules-read-the-map-and-install-state-leaves-the-profile.md) and [ADR 0030](0030-every-role-reads-project-specifics-from-the-map.md).
 
 ## Context
 - TonX, the next client project (OpenProject project 185 `toncex`), has no PRD and no Figma. Its written spec is the ADRs and architecture docs in the `toncex-research` repository, and its repositories include a Rust engine, an Nx monorepo, proto contracts and infrastructure.

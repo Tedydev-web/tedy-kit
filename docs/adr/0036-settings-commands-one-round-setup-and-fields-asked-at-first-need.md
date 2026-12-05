@@ -1,6 +1,6 @@
 # 0036: Settings commands, a one-round setup, and map fields asked at first need
 
-Status: accepted 2026-11-21 (user decision: plan steps 1-5 approved); amends the bare run and the status-flow questions of `plugin/shared/setup-flow.md`, and moves its Overrides section to `plugin/shared/setup-advanced.md`.
+Status: accepted 2026-11-21 (user decision: plan steps 1-5 approved); amends the bare run and the status-flow questions of `plugin/shared/setup-flow.md`, and moves its Overrides section to `plugin/shared/setup-advanced.md`. Amended in `setup-flow.md` by [ADR 0037](0037-maps-stay-central-with-a-folder-marker-and-roles-build-a-missing-map-in-the-task.md) (single setup round kept; missing maps built inline).
 
 ## Context
 

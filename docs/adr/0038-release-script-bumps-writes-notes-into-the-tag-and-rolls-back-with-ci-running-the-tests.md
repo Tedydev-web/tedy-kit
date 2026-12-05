@@ -1,6 +1,6 @@
 # 0038: The release script bumps the version, writes grouped notes into the tag and can roll back, and CI runs the tests
 
-Status: accepted 2026-11-22 (user decision: maintainer plan steps 1-5 approved). Amends README's release steps and `plugin/scripts/release.mjs`. Keeps ADR 0007's "no CHANGELOG": the notes live in the annotated tags. Amended by [ADR 0042](0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md).
+Status: accepted 2026-11-22 (user decision: maintainer plan steps 1-5 approved). Amends README's release steps and `plugin/scripts/release.mjs`. Keeps ADR 0007's "no CHANGELOG": the notes live in the annotated tags. Amended by [ADR 0042](0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md), [ADR 0059](0059-the-runner-enforces-the-deploy-fields-and-a-release-is-tagged-only-after-its-smoke.md) (tag created only after detached smoke passes), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) (`syncAntigravity` on release), and [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` for clean forks).
 
 ## Context
 

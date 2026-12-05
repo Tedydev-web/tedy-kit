@@ -5,7 +5,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlink
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkKit, deleteComponent, loadManifest, scaffoldComponent } from "../../scripts/kit-ctl.mjs";
+import { checkKit, deleteComponent, loadManifest, scaffoldComponent, writeKitGraph } from "../../scripts/kit-ctl.mjs";
 import { releaseProblems } from "../lib/release.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -20,8 +20,11 @@ function copyCleanFork() {
     .filter(Boolean);
   const extras = [
     "kit.manifest.json",
+    "docs/kit-graph.json",
     "scripts/kit-ctl.mjs",
     "plugin/lib/kit-ctl.mjs",
+    "plugin/lib/kit-graph.mjs",
+    "plugin/lib/kit-graph-html.mjs",
     "plugin/scripts/kit-ctl.mjs",
     "AGENTS.md",
     "CLAUDE.md",
@@ -114,6 +117,8 @@ test("clean fork without private overlay or personal denylist passes check, insp
   const origRolesSpec = readFileSync(rolesSpecPath, "utf8");
   assert.ok(checkKit(fork).some((e) => e.includes(`living specs do not document skill "${skillId}"`)));
   writeFileSync(rolesSpecPath, `${origRolesSpec}\n- \`plugin/skills/${skillId}/SKILL.md\`\n`);
+  assert.ok(checkKit(fork).some((e) => e.includes("docs/kit-graph.json is out of sync")));
+  writeKitGraph(fork);
   assert.deepEqual(checkKit(fork), []);
 
   writeFileSync(readmePath, `${originalReadme}\nInvoke /tedy-${skillId} on Antigravity.\n`);

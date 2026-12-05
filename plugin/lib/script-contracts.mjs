@@ -24,7 +24,7 @@ const SUBCOMMAND_ALLOW = {
   "outbox.mjs": new Set(["summary", "list", "stage", "clear"]),
   "undo.mjs": new Set(["list"]),
   "dual-host-smoke.mjs": new Set(["check"]),
-  "kit-ctl.mjs": new Set(["check", "inspect", "trace-slice"]),
+  "kit-ctl.mjs": new Set(["check", "inspect", "trace-slice", "adr", "impact"]),
 };
 
 const ALWAYS_ALLOW_SCRIPTS = new Set(["approval-load.mjs", "pr-execution-surface.mjs", "labels.mjs"]);
@@ -128,8 +128,14 @@ export function matchesScriptContract(command, cwd = process.cwd(), { env = proc
       }
       return false;
     }
-    if (name === "kit-ctl.mjs" && args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) {
-      return false;
+    if (name === "kit-ctl.mjs") {
+      if (args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) return false;
+      if (existsSync(join(part.dir, "kit.manifest.json"))) {
+        const { repos } = trustedRepoSet(env);
+        const dirReal = real(part.dir);
+        const wt = worktreeMainRepo(part.dir);
+        if (!repos.has(dirReal) && !(wt && repos.has(real(wt)))) return false;
+      }
     }
     const allowedVerbs = SUBCOMMAND_ALLOW[name];
     if (!allowedVerbs || !allowedVerbs.has(args[0] ?? "")) return false;
