@@ -8,6 +8,8 @@ import { fetchTab, indexTab, prdFormat, quoteInText } from "./prd-section.mjs";
 import { logGate, logRefusal, refusedLine } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
 import { prdFiles, resolveMap } from "./project-map.mjs";
+import { secretShaped } from "./public-scan.mjs";
+import { findUnsafeUnicode } from "./unicode-safety.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { pinnedSources, recheckPinned } from "./source-pins.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -323,6 +325,9 @@ function prBody(number, flags) {
   if (typeof flags["body-file"] !== "string") throw new Error("pr-body needs --body-file <file>");
   const repo = currentRepo(flags, "pr-body");
   const body = readFileSync(flags["body-file"], "utf8").trim();
+  if (body.split("\n").some(secretShaped)) return refuse("github-write", ["refused: credential-shaped text in the PR body; remove it"]);
+  const unsafeUni = findUnsafeUnicode(body);
+  if (unsafeUni.length) return refuse("github-write", [`refused: unsafe invisible/Bidi Unicode (${unsafeUni[0].kind} ${unsafeUni[0].codePoint} at line ${unsafeUni[0].line}) in the PR body; remove it`]);
   const view = () => JSON.parse(gh(["pr", "view", String(number), "--repo", repo, "--json", "number,isDraft,author,body"]));
   return writing(flags, [prKey(repo, number)], async (recorded) => {
     const pr = view();

@@ -7,8 +7,9 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
 import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
+import { verifyReviewerFindings } from "./review-precision.mjs";
 
-export { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes };
+export { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes, verifyReviewerFindings };
 
 const DEFAULT_HAZARD_RULES = fileURLToPath(new URL("../shared/ast-rules/domain-hazards.yml", import.meta.url));
 
@@ -420,6 +421,23 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
 }
 
 export function runDomainCheckCli(argv = process.argv.slice(2), { cwd = process.cwd() } = {}) {
+  if (argv[0] === "verify-findings") {
+    const file = argv[1];
+    if (!file || file === "--help" || file === "-h") {
+      process.stdout.write("usage: domain-check.mjs verify-findings <findings.json> [--repo <dir>] [--ref <sha>]\n");
+      return file ? 0 : 2;
+    }
+    let vRepo = cwd;
+    let vRef = "";
+    for (let i = 2; i < argv.length; i += 1) {
+      if (argv[i] === "--repo" && argv[i + 1]) vRepo = resolve(cwd, argv[++i]);
+      else if (argv[i] === "--ref" && argv[i + 1]) vRef = argv[++i];
+    }
+    const parsed = JSON.parse(readFileSync(resolve(cwd, file), "utf8"));
+    const list = Array.isArray(parsed) ? parsed : parsed?.findings ?? [];
+    process.stdout.write(`${JSON.stringify(verifyReviewerFindings(vRepo, list, { ref: vRef }), null, 2)}\n`);
+    return 0;
+  }
   const args = argv[0] === "scan" ? argv.slice(1) : argv;
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
     process.stdout.write(`${USAGE}\n`);

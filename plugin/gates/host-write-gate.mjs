@@ -12,25 +12,65 @@ export const REASON =
 const UNREADABLE_DEFERRED =
   "tedy gate: could not read the tool name inside this deferred MCP tool_call, so it was not checked. Allow it only if the user asked for it.";
 
-export function evaluate(toolName, toolInput) {
+const DELEGATE_TOOLS = new Set(["delegate_task", "create_threads", "t3_thread_launch", "t3_thread_handoff", "t3_mcp_server_update"]);
+const ELEVATED_MODES = new Set(["full-access", "auto", "auto-accept-edits"]);
+const HOOKED_PROVIDERS = /^(?:claude|anthropic|antigravity|gemini)/i;
+const DANGEROUS_TASK_RE = /\b(?:git\s+push\b[^\n;&|]*(?:-f\b|--force(?:-with-lease|-if-includes)?\b)|gh\s+pr\s+(?:merge|ready)\b|release\.mjs|infra-run\.mjs)\b/;
+
+const SUBAGENT_DELEGATE_REASON =
+  "tedy gate: read-only reviewer and isolated test-runner subagents may not spawn delegated T3 tasks, launch threads, or update MCP servers.";
+const MCP_UPDATE_REASON =
+  "tedy gate: this updates T3 Code's MCP server configuration. Allow it only if the user asked for this exact MCP server change in this turn.";
+const DELEGATE_ASK_REASON =
+  "tedy gate: this delegates work to an external provider outside the kit's hooks, with elevated runtime permissions, or with a one-way push/merge/release instruction. Allow it only if the user asked for it.";
+
+export function evaluate(toolName, toolInput, agentType = "") {
   const match = /^(mcp__.+?)__(\w+)$/.exec(String(toolName ?? ""));
   if (!match) return null;
   let inner = match[2];
+  let innerInput = toolInput ?? {};
   if (inner === "tool_call") {
     if (typeof toolInput?.name !== "string" || !toolInput.name.trim()) return { ask: true, target: match[0], reason: UNREADABLE_DEFERRED };
     inner = toolInput.name.trim();
+    if (typeof toolInput?.arguments === "string") {
+      try {
+        const parsed = JSON.parse(toolInput.arguments);
+        innerInput = parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return { ask: true, target: `${match[1]}__${inner}`, reason: UNREADABLE_DEFERRED };
+      }
+    } else {
+      innerInput = toolInput?.arguments && typeof toolInput.arguments === "object" ? toolInput.arguments : {};
+    }
+  }
+  const targetName = `${match[1]}__${inner}`;
+  if (DELEGATE_TOOLS.has(inner)) {
+    if (agentType === "tedy:reviewer" || agentType === "tedy:test-runner") {
+      return { deny: true, target: targetName, reason: SUBAGENT_DELEGATE_REASON };
+    }
+    if (inner === "t3_mcp_server_update") return { ask: true, target: targetName, reason: MCP_UPDATE_REASON };
+    const specs = [innerInput, ...(Array.isArray(innerInput?.threads) ? innerInput.threads : [])].filter((item) => item && typeof item === "object");
+    for (const spec of specs) {
+      const mode = String(spec?.runtimeMode ?? "").trim();
+      const driver = String(spec?.target?.driverKind ?? spec?.target?.providerInstanceId ?? "").trim();
+      const taskText = String(spec?.task ?? spec?.prompt ?? "");
+      if (ELEVATED_MODES.has(mode) || (driver && !HOOKED_PROVIDERS.test(driver)) || DANGEROUS_TASK_RE.test(taskText)) {
+        return { ask: true, target: targetName, reason: DELEGATE_ASK_REASON };
+      }
+    }
+    return null;
   }
   if (!SUBJECT.test(inner)) return null;
   const words = inner.toLowerCase().replace(/pull_?requests?/g, "").split("_").filter(Boolean);
   if (words.some((word) => READS.has(word))) return null;
-  return words.some((word) => WRITES.has(word)) ? { deny: true, target: `${match[1]}__${inner}`, reason: REASON } : null;
+  return words.some((word) => WRITES.has(word)) ? { deny: true, target: targetName, reason: REASON } : null;
 }
 
 export function run() {
   const input = readHookInput({ askOnFailure: true });
   const tool = String(input.tool_name ?? "");
   try {
-    const verdict = evaluate(tool, input.tool_input);
+    const verdict = evaluate(tool, input.tool_input, input.agent_type);
     if (!verdict) return;
     logGate({ hook: "host-write-gate", decision: verdict.ask ? "ask" : "deny", tool, command: head(verdict.target ?? tool), reason: head(verdict.reason) });
     if (verdict.ask) ask(verdict.reason);

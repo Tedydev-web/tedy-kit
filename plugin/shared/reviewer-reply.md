@@ -21,4 +21,4 @@ Spawn a lens that did not run once more, fresh, with the same prompt plus whatev
 
 ## What a lens could not read
 
-When a lens that ran says it could not read an input (a work item, the PRD, a Figma node, a file), copy that to the same places, one line per input: `Lens <lens> did not read: <input>`. When the input is a work item this session holds, spawn that lens once more with the text first.
+When a lens that ran says it could not read an input (a work item, the PRD, a Figma node, a file), copy that to the same places, one line per input: `Lens <lens> did not read: <input>`. When the input is a work item this session holds, spawn that lens once more with the text first. Before turning multi-lens findings into a draft or report, run `node <plugin>/scripts/domain-check.mjs verify-findings <findings.json> --ref <head>` (`<plugin>/lib/review-precision.mjs`) or verify each quote/line bound mechanically, demoting pure style nits and keeping `Retracted:` audit lines for unverified quotes or cross-lens duplicate root causes.

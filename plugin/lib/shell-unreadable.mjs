@@ -140,12 +140,76 @@ export function configReads(words) {
   return read || positionals.length <= 1;
 }
 
+const SUBSCRIPT_CMD = /^[A-Za-z_]\w*\[[^\]\n]*(?:\$\(|`)/;
+const ASSIGN_LHS_SUBSCRIPT = /^[A-Za-z_]\w*\[[^\]\n]*(?:\$\(|`)/;
+const ANY_CMD_SUB = /\$\(|`/;
+const SUBSCRIPT_VAR_BUILTINS = new Set(["unset", "mapfile", "readarray", "declare", "typeset", "local", "export", "readonly"]);
+const READ_VALUE_FLAGS = new Set(["-p", "-d", "-n", "-N", "-t", "-u", "-i"]);
+
+export function hasSubscriptCommandExec(program, args) {
+  if (program === "let" || program.startsWith("((")) return ANY_CMD_SUB.test(program) || args.some((a) => ANY_CMD_SUB.test(a));
+  if (program === "mapfile" || program === "readarray") {
+    for (let i = 0; i < args.length; i += 1) {
+      if (args[i] === "-C" && args[i + 1]) return true;
+      if (/^-C.+/.test(args[i])) return true;
+    }
+  }
+  if (program === "wait") {
+    for (let i = 0; i < args.length; i += 1) {
+      if (args[i] === "-p" && SUBSCRIPT_CMD.test(args[i + 1] ?? "")) return true;
+    }
+    return false;
+  }
+  if (program === "printf") {
+    for (let i = 0; i < args.length; i += 1) {
+      if (args[i] === "-v") return SUBSCRIPT_CMD.test(args[i + 1] ?? "");
+      if (/^-[A-Za-z]*v$/.test(args[i])) return SUBSCRIPT_CMD.test(args[i + 1] ?? "");
+    }
+    return false;
+  }
+  if (program === "read") {
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (a === "--") return args.slice(i + 1).some((v) => SUBSCRIPT_CMD.test(v));
+      if (READ_VALUE_FLAGS.has(a)) {
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("-")) continue;
+      if (SUBSCRIPT_CMD.test(a)) return true;
+    }
+    return false;
+  }
+  if (SUBSCRIPT_VAR_BUILTINS.has(program)) {
+    const intFlag = args.some((a) => /^-[A-Za-z]*i/.test(a));
+    return args.some((a) => {
+      if (a.startsWith("-")) return false;
+      const eq = a.indexOf("=");
+      const lhs = eq === -1 ? a : a.slice(0, eq);
+      return ASSIGN_LHS_SUBSCRIPT.test(lhs) || (intFlag && eq !== -1 && ANY_CMD_SUB.test(a.slice(eq + 1)));
+    });
+  }
+  if (program === "test" || program === "[") {
+    for (let i = 0; i < args.length; i += 1) {
+      if ((args[i] === "-v" || args[i] === "-R") && SUBSCRIPT_CMD.test(args[i + 1] ?? "")) return true;
+    }
+    return false;
+  }
+  if (program === "[[") {
+    const arithCmp = args.some((a) => /^-(?:eq|ne|lt|le|gt|ge)$/.test(a));
+    return args.some((a) => SUBSCRIPT_CMD.test(a) || (arithCmp && ANY_CMD_SUB.test(a)));
+  }
+  return false;
+}
+
 export function unreadable(segment, piped = false) {
+  if (/^\s*\(\([\s\S]*(?:\$\(|`)/.test(segment)) return true;
   const stripped = strippedWords(segment);
   const tokens = stripped.tokens;
   const [word = "", ...args] = tokens;
   if (NOT_LITERAL.test(word) || EVAL_WORDS.has(word)) return true;
   const program = basename(word);
+  if (hasSubscriptCommandExec(program, args) && !(PUBLISH.test(segment) && !/\b(?:git|gh|aws|ssh|scp|rsync|kubectl|terraform|rm)\b/.test(segment))) return true;
   if (/\$'[^']*\\/.test(segment)) return true;
   const rawQuoted = [];
   const raw = tokenize(segment, rawQuoted);

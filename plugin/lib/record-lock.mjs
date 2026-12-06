@@ -100,7 +100,7 @@ const heldRefusal = (key, held) =>
 
 function tryAcquire(key, state) {
   const path = lockPath(key, state);
-  mkdirSync(dirname(path), { recursive: true });
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const content = JSON.stringify({ key, pid: process.pid, ns: OWN_NS, start: OWN_START, at: new Date().toISOString(), command: COMMAND });
   if (create(path, content)) return { path, content };
   const held = readLock(path);
@@ -148,7 +148,7 @@ export async function withRecords(keys, fn, { state = STATE_DIR } = {}) {
       }
     });
     for (const { key, path, error } of stuck) {
-      process.stderr.write(`warning: the lock for ${key} could not be released (${error.message}); remove ${path} if the next write on ${key} refuses\n`);
+      process.stderr.write(`warning: the lock for ${key} could not be released (${error.message}); stale locks clear automatically once the holding PID exits\n`);
       logGate({ hook: "record-lock", decision: "lock-release-failed", key, path, command: COMMAND, error: error.message });
     }
   }

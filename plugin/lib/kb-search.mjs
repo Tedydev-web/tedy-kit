@@ -38,7 +38,11 @@ const SKIP_PRIOR_ART = new Set([
 ]);
 
 export function foldVietnameseD(text) {
-  return String(text ?? "").replace(/đ/g, "d").replace(/Đ/g, "D");
+  return String(text ?? "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2 $1$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
 }
 
 function parseFrontmatter(text) {
@@ -198,13 +202,19 @@ function collectDocuments(repo, todayIso) {
   return { docs, fingerprint: `${todayIso}:${hash.digest("hex")}` };
 }
 
-function buildFtsQuery(rawQuery) {
-  const tokens = foldVietnameseD(rawQuery)
+const KB_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "what", "when", "where", "which", "have", "been",
+  "cua", "cho", "voi", "trong", "nay", "nhe", "nha", "duoc", "cac", "mot", "nhung", "khi", "thi", "lam", "xem", "chung",
+]);
+
+export function buildFtsQuery(rawQuery) {
+  const rawTokens = foldVietnameseD(rawQuery)
     .replace(/[^\p{L}\p{N}\s_-]+/gu, " ")
     .split(/\s+/)
     .map((t) => t.replace(/^[-_]+|[-_]+$/g, ""))
-    .filter((t) => t.length >= 2)
-    .slice(0, 10);
+    .filter((t) => t.length >= 2);
+  const filtered = rawTokens.filter((t) => !KB_STOP_WORDS.has(t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()));
+  const tokens = [...new Set((filtered.length ? filtered : rawTokens).slice(0, 10))];
   if (!tokens.length) return null;
   return {
     andExpr: tokens.map((t) => `"${t.replace(/"/g, "")}"*`).join(" AND "),
@@ -321,7 +331,45 @@ export function queryKnowledgeBase(
     .filter((r) => (!kindLower || r.kind === kindLower) && (!domLower || r.domains.toLowerCase().includes(domLower)) && (!freshOnly || !r.stale))
     .slice(0, limit)
     .map(({ rank, ...rest }) => ({ ...rest, score: Number((-rank).toFixed(4)) }));
-  return { query: rawQuery, totalIndexed: handle.docCount, dbPath: handle.dbPath, hits: filtered };
+  return { query: rawQuery, totalIndexed: handle.docCount, dbPath: handle.dbPath, hits: filtered, results: filtered };
+}
+
+export function getKnowledgeDoc(
+  repo = resolveDefaultKbRepo(),
+  ids = [],
+  { maxBytes = 65_536, today = new Date().toISOString().slice(0, 10) } = {},
+) {
+  const { docs } = collectDocuments(repo, today);
+  const wanted = Array.isArray(ids) ? ids.map((s) => String(s).trim()).filter(Boolean) : [String(ids).trim()].filter(Boolean);
+  const out = [];
+  let used = 0;
+  let truncated = false;
+  for (const qId of wanted) {
+    const lower = qId.toLowerCase();
+    const adrNum = /^(?:adr[:\s-]*)?(\d{4})$/.exec(lower)?.[1] ?? "";
+    const doc = docs.find((d) => d.id.toLowerCase() === lower || d.slug.toLowerCase() === lower || d.path.toLowerCase() === lower || (adrNum && d.kind === "adr" && d.slug.startsWith(`${adrNum}-`)));
+    if (!doc) continue;
+    const abs = join(repo, doc.path.replace(/:\d+$/, ""));
+    const raw = existsSync(abs) ? readFileSync(abs, "utf8") : doc.body;
+    const remaining = Math.max(0, maxBytes - used);
+    if (remaining === 0) {
+      truncated = true;
+      break;
+    }
+    const rawBuf = Buffer.from(raw, "utf8");
+    let content = raw;
+    if (rawBuf.length > remaining) {
+      const marker = `\n...[truncated at ${maxBytes}B]`;
+      const markerBytes = Buffer.byteLength(marker, "utf8");
+      const sliceBytes = Math.max(0, remaining - markerBytes);
+      const prefix = sliceBytes > 0 ? rawBuf.subarray(0, sliceBytes).toString("utf8").replace(/\uFFFD+$/, "") : "";
+      content = sliceBytes > 0 ? `${prefix}${marker}` : rawBuf.subarray(0, remaining).toString("utf8").replace(/\uFFFD+$/, "");
+      truncated = true;
+    }
+    used += Buffer.byteLength(content, "utf8");
+    out.push({ id: doc.id, slug: doc.slug, kind: doc.kind, path: doc.path, title: doc.title, stale: doc.stale, content });
+  }
+  return { docs: out, truncated, usedBytes: used };
 }
 
 export function kbStats(repo = resolveDefaultKbRepo(), { state = stateDir(), today = new Date().toISOString().slice(0, 10), forceRebuild = false } = {}) {
@@ -340,7 +388,7 @@ export function kbStats(repo = resolveDefaultKbRepo(), { state = stateDir(), tod
 
 export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(), cwd = process.cwd(), env = process.env } = {}) {
   const resolvedRepo = repo ?? resolveDefaultKbRepo(cwd, env);
-  const USAGE = "usage: kb-search.mjs <search <query> | agenda <query> | stats | rebuild> [--domain <d>] [--kind <card|note|adr|spec|agenda>] [--fresh-only] [--limit <n>] [--json] [--help]";
+  const USAGE = "usage: kb-search.mjs <search <query> | agenda <query> | get <id...> | stats | rebuild> [--domain <d>] [--kind <card|note|adr|spec|agenda>] [--fresh-only] [--limit <n>] [--json] [--help]";
   if (!argv.length || argv.includes("--help") || argv.includes("-h")) {
     process.stdout.write(`${USAGE}\n`);
     return 0;
@@ -369,6 +417,17 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
     if (json) process.stdout.write(`${JSON.stringify(stats, null, 2)}\n`);
     else process.stdout.write(`kb index (${stats.dbPath}): ${stats.totalIndexed} entries (${Object.entries(stats.byKind).map(([k, v]) => `${k}=${v}`).join(", ")}, stale/historical=${stats.staleCount})\n`);
     return 0;
+  }
+  if (sub === "get") {
+    if (!words.length) {
+      process.stderr.write(`${USAGE}\n`);
+      return 2;
+    }
+    const res = getKnowledgeDoc(resolvedRepo, words);
+    if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+    else if (!res.docs.length) process.stdout.write(`kb get: not found (${words.join(", ")})\n`);
+    else for (const d of res.docs) process.stdout.write(`=== ${d.id} (${d.path}) ===\n${d.content}\n`);
+    return res.docs.length ? 0 : 1;
   }
   if ((sub !== "search" && sub !== "agenda") || !words.join(" ").trim()) {
     process.stderr.write(`${USAGE}\n`);

@@ -2950,7 +2950,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "standard-governance",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 5-step `v0.45.0` plan including `kit-ctl.mjs adr`, `impact`, `graph-write`, and self-contained interactive `map-html` explorer, reciprocal two-way `Status:` normalization across 69 ADRs, and 15 historical-trap retrieval probes). Extends [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md). Extended by [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md) (dynamic `await import` and script-array edge indexing in `kit-graph.mjs`).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 5-step `v0.45.0` plan including `kit-ctl.mjs adr`, `impact`, `graph-write`, and self-contained interactive `map-html` explorer, reciprocal two-way `Status:` normalization across 69 ADRs, and 15 historical-trap retrieval probes). Extends [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md). Extended by [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md) (dynamic `await import` and script-array edge indexing in `kit-graph.mjs`) and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (iterative `Uint32Array` CSR Tarjan SCC cycle detection in `kit-graph.mjs`).",
       "decisionBullets": [
         "**Reciprocal two-way `Status:` headers and mechanical symmetry gate (`plugin/lib/kit-graph.mjs` `checkAdrSymmetry`).**",
         "All 25 older ADRs whose clauses were modified or extended by later ADRs carry explicit reciprocal links (`Amended by`, `Superseded in part by`, `Reversed in ... by`, `Refined by`, ",
@@ -2968,6 +2968,10 @@
       "successors": [
         {
           "id": "0071",
+          "kind": "extends"
+        },
+        {
+          "id": "0076",
           "kind": "extends"
         }
       ],
@@ -2997,7 +3001,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "learning-loop",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 3-wave standalone-maturity roadmap and execute Wave 1 `v0.46.0` covering unified `bin/tedy.mjs` CLI, zero-dependency `node:sqlite` FTS5 KB/agenda search, `kit-ctl` 10-second `approvalTotals` fix + dynamic `await import` graph indexing, due-filtered `pending` + deterministic `handoff`, and `SKILL.md` headroom diet). Extends [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md). Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canvas`, and 6-field `tedy sweep` v3), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (`tedy domain-check` and `tedy ui-check` subcommands), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`tedy audit`, `cli-registry.mjs`, and `clean-host` dead Windows hook stripping).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 3-wave standalone-maturity roadmap and execute Wave 1 `v0.46.0` covering unified `bin/tedy.mjs` CLI, zero-dependency `node:sqlite` FTS5 KB/agenda search, `kit-ctl` 10-second `approvalTotals` fix + dynamic `await import` graph indexing, due-filtered `pending` + deterministic `handoff`, and `SKILL.md` headroom diet). Extends [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md). Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canvas`, and 6-field `tedy sweep` v3), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (`tedy domain-check` and `tedy ui-check` subcommands), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`tedy audit`, `cli-registry.mjs`, and `clean-host` dead Windows hook stripping), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (incremental `node:sqlite` FTS5 `tedy session search|stats`, `tedy kb get`, camelCase subwords, and compaction decision carryover).",
       "decisionBullets": [
         "**Unified `tedy` CLI, canonical `agent-core.md` fallback, 3-way SHA256 sync, and host hygiene (`bin/tedy.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/scripts/tedy.mjs`, `plugin/lib/hos",
         "`package.json` exposes `bin/tedy.mjs` (`tedy`) routing `init`, `sync [--check]`, `doctor [--security]`, `clean-host [--apply]`, `uninstall`, `kb`, `status`, `handoff`, `check`, `in",
@@ -3040,6 +3044,10 @@
         {
           "id": "0074",
           "kind": "extends"
+        },
+        {
+          "id": "0076",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -3073,7 +3081,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "standard-governance",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 2 `v0.47.0` of the Standalone Maturity Roadmap incorporating Master Directive gaps—upgrading `prior-art-sweep.mjs` across all 6 `radar-sources.json` fields with automatic Exa/Lobste.rs/YouTube subtitle support, backfilling `file:line` cards for rejected and reference repositories, adding `tedy compat` + per-model `spendByModel` telemetry + refreshed dual-host surfaces, and shipping zero-daemon `tedy studio cockpit|canvas`). Extends [ADR 0039](0039-a-weekly-report-only-kit-digest-with-a-kill-criterion-fixed-in-advance.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`salientSearchTopic` multi-word `AND` fix and ACP subagent `costUsd` dedup).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 2 `v0.47.0` of the Standalone Maturity Roadmap incorporating Master Directive gaps—upgrading `prior-art-sweep.mjs` across all 6 `radar-sources.json` fields with automatic Exa/Lobste.rs/YouTube subtitle support, backfilling `file:line` cards for rejected and reference repositories, adding `tedy compat` + per-model `spendByModel` telemetry + refreshed dual-host surfaces, and shipping zero-daemon `tedy studio cockpit|canvas`). Extends [ADR 0039](0039-a-weekly-report-only-kit-digest-with-a-kill-criterion-fixed-in-advance.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`salientSearchTopic` multi-word `AND` fix and ACP subagent `costUsd` dedup) and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (`studio.mjs canvas --prev`, `$0` loopback `--wire-probe`, `unpricedCalls` tracking, and arXiv/OpenAlex HTML-challenge/retraction filtering).",
       "decisionBullets": [
         "**Six-field `prior-art-sweep.mjs` v3, Exa fallbacks, Lobste.rs, and YouTube subtitles (`plugin/lib/prior-art-sweep.mjs`).**",
         "Executes all six `radar-sources.json` fields (`repos` high-comment closed issues via `gh search issues`, `feeds` via `parseFeedItems` supporting RSS `<item>`, Atom `<entry>`, and M",
@@ -3099,6 +3107,10 @@
       "successors": [
         {
           "id": "0074",
+          "kind": "extends"
+        },
+        {
+          "id": "0076",
           "kind": "extends"
         }
       ],
@@ -3199,7 +3211,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 4 `v0.49.0` \"Deep Distillation & Subtractive Core\"—indexing 12 pinned-SHA `file:line` cards, unifying 5-way CLI read permissions into `plugin/lib/cli-registry.mjs` to shrink `profile-guard-gate.mjs` and `kit-ctl.mjs` while fixing all 8 live `gate-log.jsonl` friction bugs, upgrading `domain-check.mjs` with AST-lite precision + 2-hop feeder/caller context + quote verification, recovering Antigravity `steps/<idx>/output.txt`, and shipping `tedy audit` plus residual `~/.gemini` dead-hook cleanup). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), and [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md). Extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (`knownGitLeaks === 0` ratchet, 16 red-team vectors, `granted-one-way` telemetry dedup, and URL-safe `fingerprintFinding`).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 4 `v0.49.0` \"Deep Distillation & Subtractive Core\"—indexing 12 pinned-SHA `file:line` cards, unifying 5-way CLI read permissions into `plugin/lib/cli-registry.mjs` to shrink `profile-guard-gate.mjs` and `kit-ctl.mjs` while fixing all 8 live `gate-log.jsonl` friction bugs, upgrading `domain-check.mjs` with AST-lite precision + 2-hop feeder/caller context + quote verification, recovering Antigravity `steps/<idx>/output.txt`, and shipping `tedy audit` plus residual `~/.gemini` dead-hook cleanup). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), and [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md). Extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (`knownGitLeaks === 0` ratchet, 16 red-team vectors, `granted-one-way` telemetry dedup, and URL-safe `fingerprintFinding`) and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (`tsconfig` `paths` + workspace `exports` + `base`-symbol blast radius, `git cat-file --batch`, `profile-guard-code.mjs` extraction, and 19 red-team vectors).",
       "decisionBullets": [
         "**Single-source CLI capability registry and 8 gate friction fixes (`plugin/lib/cli-registry.mjs`, `plugin/lib/script-contracts.mjs`, `plugin/gates/profile-guard-gate.mjs`, `plugin/",
         "Centralizes declarative read predicates, `reviewerVerbs`, `forbidReadFlags`, and `worktreeMainRepo`-aware script root resolution in `plugin/lib/cli-registry.mjs`, shrinking `plugin",
@@ -3246,6 +3258,10 @@
         {
           "id": "0075",
           "kind": "extends"
+        },
+        {
+          "id": "0076",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -3284,7 +3300,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, 3-state `naive` eval calibration, hook-liveness verification, and `$0` 9-skill negative-`owner` routing evals).",
       "decisionBullets": [
         "**Gate bypass closures, zero `knownGitLeaks`, and homogeneous bundle leases (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/shell-program-arguments.mjs`, `plugin/lib/shell-unreadab",
         "Normalizes Antigravity `manage_task` `send_input` into `Bash` and restricts `tedy-reviewer` to `manage_task` `list|status`; blocks interpreter inline one-liners (`-e`, `-p`, `-c`, ",
@@ -3327,7 +3343,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0076",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0075"
       ],
@@ -3361,6 +3382,100 @@
         "plugin/skills/dev/evals/harness/task-grade.mjs",
         "plugin/skills/devops/evals/harness/score-results.mjs",
         "plugin/tests/"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0076",
+      "file": "docs/adr/0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md",
+      "title": "Twenty-nine-project deep distillation, subscript/secret/Unicode/T3 gate closures, zero-dep `tedy session search`, `--prev` plan diff canvas, and 3-state `naive` eval calibration",
+      "date": "2026-12-06",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve `A1` comprehensive 5-wave deep distillation across 29 practical projects / 31 concrete codebases stacked on `ADR 0075`—closing 8 live security/gate/parser blind spots across Bash array-subscript command execution, JSON-escaped secret redaction, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, bare-hex/URL-password/Unicode-Bidi/Tag/repo-trap scans, T3 orchestration MCP gating, and `<state>/locks` self-removal hints; adding zero-dep `tsconfig`/`exports`/`base`-symbol resolution, CSR Tarjan SCC cycle checks, suppression-pragma detection, and mechanical review precision filters; shipping incremental `node:sqlite` FTS5 `tedy session search`, `tedy kb get`, and compaction decision carryover; and adding `studio.mjs canvas --prev`, `$0` loopback `--wire-probe`, 3-state `naive` trap-taken eval calibration, and `$0` 9-skill `owner` routing evals). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "decisionBullets": [
+        "**Gate, redaction, Unicode, lock, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/gates/reviewer-gate.mjs`, `plugin/lib/api-request.mjs`, `plugin/lib/comment-scan.m",
+        "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`), redacts JSON-escaped `\\n`/`\\t`/`\\r` secrets + `--token`/`Cookie:` + bare 64-hex + `URL_PASS",
+        "**Zero-daemon `tsconfig`/workspace blast radius, CSR Tarjan SCC, suppression-pragma guard, and review precision (`plugin/lib/domain-context.mjs`, `plugin/lib/kit-graph.mjs`, `plugi",
+        "Resolves `tsconfig.json`/`jsconfig.json` `paths` + `extends` and workspace `package.json` `exports` (`dist/` -> `src/`), batches `git --no-replace-objects cat-file --batch` blob re",
+        "**Incremental `node:sqlite` FTS5 `tedy session search`, `tedy kb get`, unpriced model tracking, and compaction carryover (`plugin/lib/session-search.mjs`, `plugin/lib/tedy-cli.mjs`",
+        "Indexes Claude + Antigravity/T3 transcripts incrementally by `(mtime_ms, size_bytes)` in `<state>/session-search.sqlite` (`tedy session search|stats`, excluding subagents by defaul"
+      ],
+      "predecessors": [
+        {
+          "id": "0070",
+          "kind": "extends"
+        },
+        {
+          "id": "0071",
+          "kind": "extends"
+        },
+        {
+          "id": "0072",
+          "kind": "extends"
+        },
+        {
+          "id": "0074",
+          "kind": "extends"
+        },
+        {
+          "id": "0075",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0076"
+      ],
+      "livePaths": [
+        "kit.manifest.json",
+        "plugin/agents/reviewer.md",
+        "plugin/evals/verified/tasks.json",
+        "plugin/gates/context-firewall-gate.mjs",
+        "plugin/gates/host-write-gate.mjs",
+        "plugin/gates/profile-guard-gate.mjs",
+        "plugin/gates/reviewer-gate.mjs",
+        "plugin/hooks/hooks.json",
+        "plugin/lib/antigravity-hook.mjs",
+        "plugin/lib/api-request.mjs",
+        "plugin/lib/cli-registry.mjs",
+        "plugin/lib/comment-scan.mjs",
+        "plugin/lib/compat-check.mjs",
+        "plugin/lib/domain-context.mjs",
+        "plugin/lib/draft-lint.mjs",
+        "plugin/lib/gate-dispatch.mjs",
+        "plugin/lib/github-write.mjs",
+        "plugin/lib/hook-io.mjs",
+        "plugin/lib/host-sync.mjs",
+        "plugin/lib/kb-search.mjs",
+        "plugin/lib/kit-audit.mjs",
+        "plugin/lib/kit-checks.mjs",
+        "plugin/lib/kit-ctl.mjs",
+        "plugin/lib/kit-digest.mjs",
+        "plugin/lib/kit-graph.mjs",
+        "plugin/lib/pr-execution-surface.mjs",
+        "plugin/lib/prior-art-sweep.mjs",
+        "plugin/lib/profile-guard-code.mjs",
+        "plugin/lib/public-scan.mjs",
+        "plugin/lib/push-report.mjs",
+        "plugin/lib/record-lock.mjs",
+        "plugin/lib/review-precision.mjs",
+        "plugin/lib/session-hooks.mjs",
+        "plugin/lib/session-search.mjs",
+        "plugin/lib/shell-unreadable.mjs",
+        "plugin/lib/studio-render.mjs",
+        "plugin/lib/studio.mjs",
+        "plugin/lib/task-lint.mjs",
+        "plugin/lib/tedy-cli.mjs",
+        "plugin/lib/test-exit-status.mjs",
+        "plugin/lib/ui-layout-check.mjs",
+        "plugin/lib/unicode-safety.mjs",
+        "plugin/lib/verified-eval.mjs",
+        "plugin/lib/weakened-tests.mjs",
+        "plugin/shared/app-run.md",
+        "plugin/shared/reconcile-flow.md",
+        "plugin/trackers/github/cli.mjs",
+        "plugin/trackers/openproject/cli.mjs"
       ],
       "historicalPaths": []
     }
@@ -4073,6 +4188,36 @@
       "target": "0074",
       "kind": "extends",
       "clause": "Extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (`knownGitLeaks === 0` ratchet, 16 red-team vectors, `granted-one"
+    },
+    {
+      "source": "0076",
+      "target": "0070",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md) (dynamic `await import` and script-array edge indexing"
+    },
+    {
+      "source": "0076",
+      "target": "0071",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canva"
+    },
+    {
+      "source": "0076",
+      "target": "0072",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`salientSearchTopic` multi-word `AND` fix and ACP subagent "
+    },
+    {
+      "source": "0076",
+      "target": "0074",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (`knownGitLeaks === 0` ratchet, 16 red-team vectors, `granted-one"
+    },
+    {
+      "source": "0076",
+      "target": "0075",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u202"
     }
   ],
   "movedPaths": {
@@ -6355,9 +6500,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 4,
-      "headAdr": "0075",
+      "totalAdrs": 5,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074",
         "0070",
@@ -6417,9 +6563,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 16,
-      "headAdr": "0074",
+      "totalAdrs": 17,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074",
         "0073",
         "0067",
@@ -6612,6 +6759,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/evals/verified/tasks.json": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/gates": {
       "totalAdrs": 1,
       "headAdr": "0030",
@@ -6622,9 +6778,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/context-firewall-gate.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0067",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0067"
       ],
       "partiallyAmendedAdrs": [],
@@ -6755,9 +6912,10 @@
       ]
     },
     "plugin/gates/host-write-gate.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0064",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0064"
       ],
       "partiallyAmendedAdrs": [
@@ -6895,9 +7053,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/profile-guard-gate.mjs": {
-      "totalAdrs": 21,
-      "headAdr": "0075",
+      "totalAdrs": 22,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074",
         "0073",
@@ -7085,9 +7244,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/reviewer-gate.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0074",
+      "totalAdrs": 12,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074",
         "0073",
         "0067",
@@ -7165,9 +7325,10 @@
       "historicalAdrs": []
     },
     "plugin/hooks/hooks.json": {
-      "totalAdrs": 12,
-      "headAdr": "0067",
+      "totalAdrs": 13,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0067",
         "0064",
         "0029",
@@ -7288,9 +7449,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-hook.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0075",
+      "totalAdrs": 7,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074",
         "0068",
@@ -7329,9 +7491,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/api-request.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0058",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0058",
         "0045"
       ],
@@ -7417,27 +7580,30 @@
       "historicalAdrs": []
     },
     "plugin/lib/cli-registry.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0074",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/comment-scan.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0075",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/compat-check.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0072",
+      "totalAdrs": 4,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0072"
       ],
       "partiallyAmendedAdrs": [
@@ -7634,9 +7800,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/domain-context.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0075",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074"
       ],
@@ -7661,9 +7828,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/draft-lint.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0023",
+      "totalAdrs": 5,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -7786,9 +7954,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/gate-dispatch.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0071",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0071",
         "0067"
       ],
@@ -7833,9 +8002,10 @@
       ]
     },
     "plugin/lib/github-write.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0067",
+      "totalAdrs": 13,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0067",
         "0064",
         "0058",
@@ -7901,9 +8071,10 @@
       ]
     },
     "plugin/lib/hook-io.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0068",
+      "totalAdrs": 12,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0068",
         "0067",
         "0064",
@@ -7968,9 +8139,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/host-sync.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0074",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074",
         "0071"
       ],
@@ -8281,18 +8453,20 @@
       "historicalAdrs": []
     },
     "plugin/lib/kb-search.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0071",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0071"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0075",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074"
       ],
@@ -8300,9 +8474,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-checks.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0075",
+      "totalAdrs": 5,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0069",
         "0023"
@@ -8318,9 +8493,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-ctl.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0075",
+      "totalAdrs": 6,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074",
         "0071",
@@ -8331,9 +8507,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-digest.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0074",
+      "totalAdrs": 6,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074",
         "0072",
         "0068",
@@ -8361,9 +8538,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-graph.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0074",
+      "totalAdrs": 4,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074",
         "0071",
         "0070"
@@ -8556,6 +8734,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/lib/pr-execution-surface.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/prd-section.mjs": {
       "totalAdrs": 3,
       "headAdr": "0030",
@@ -8603,9 +8790,10 @@
       ]
     },
     "plugin/lib/prior-art-sweep.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0074",
+      "totalAdrs": 6,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074",
         "0072",
         "0069"
@@ -8707,6 +8895,15 @@
           ]
         }
       ],
+      "historicalAdrs": []
+    },
+    "plugin/lib/profile-guard-code.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/profile-settings.mjs": {
@@ -8985,9 +9182,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/public-scan.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0069",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0069"
       ],
       "partiallyAmendedAdrs": [],
@@ -9054,9 +9252,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/push-report.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0075",
+      "totalAdrs": 4,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0041"
       ],
@@ -9123,9 +9322,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/record-lock.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0064",
+      "totalAdrs": 6,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0064",
         "0023"
       ],
@@ -9305,6 +9505,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/lib/review-precision.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/review-run-approval.mjs": {
       "totalAdrs": 5,
       "headAdr": "0067",
@@ -9421,9 +9630,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 14,
-      "headAdr": "0069",
+      "totalAdrs": 15,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0069",
         "0068",
         "0067",
@@ -9494,6 +9704,15 @@
         "0015"
       ]
     },
+    "plugin/lib/session-search.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/shell-program-arguments.mjs": {
       "totalAdrs": 1,
       "headAdr": "0075",
@@ -9513,9 +9732,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-unreadable.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0075",
+      "totalAdrs": 4,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074",
         "0064"
@@ -9606,27 +9826,30 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio-render.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0072",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0072"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/studio.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0072",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0072"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/task-lint.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0074",
+      "totalAdrs": 6,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0074",
         "0025"
       ],
@@ -9657,9 +9880,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/tedy-cli.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0075",
+      "totalAdrs": 5,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074",
         "0072",
@@ -9669,9 +9893,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/test-exit-status.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0046",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0046"
       ],
       "partiallyAmendedAdrs": [],
@@ -9687,9 +9912,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/ui-layout-check.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0073",
+      "totalAdrs": 2,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0073"
       ],
       "partiallyAmendedAdrs": [],
@@ -9704,10 +9930,20 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
-    "plugin/lib/verified-eval.mjs": {
+    "plugin/lib/unicode-safety.mjs": {
       "totalAdrs": 1,
-      "headAdr": "0075",
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/verified-eval.mjs": {
+      "totalAdrs": 2,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076",
         "0075"
       ],
       "partiallyAmendedAdrs": [],
@@ -9731,9 +9967,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/weakened-tests.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0075",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0063"
       ],
@@ -10277,9 +10514,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 4,
-      "headAdr": "0073",
+      "totalAdrs": 5,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0073",
         "0068",
         "0064",
@@ -10542,9 +10780,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/reconcile-flow.md": {
-      "totalAdrs": 11,
-      "headAdr": "0061",
+      "totalAdrs": 12,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0061",
         "0057",
         "0050",
@@ -15807,9 +16046,10 @@
       "historicalAdrs": []
     },
     "plugin/trackers/github/cli.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0067",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0067",
         "0025"
       ],
@@ -15901,9 +16141,10 @@
       "historicalAdrs": []
     },
     "plugin/trackers/openproject/cli.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0067",
+      "totalAdrs": 6,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0067",
         "0025"
       ],
@@ -16218,6 +16459,11 @@
     {
       "from": "docs/specs/cross-host.md",
       "to": "plugin/lib/session-hooks.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/cross-host.md",
+      "to": "plugin/lib/session-search.mjs",
       "kind": "specifies"
     },
     {
@@ -16542,6 +16788,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/profile-guard-code.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/push-report.mjs",
       "kind": "specifies"
     },
@@ -16632,6 +16883,11 @@
     },
     {
       "from": "docs/specs/research-governance.md",
+      "to": "plugin/lib/session-search.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
       "to": "plugin/lib/verified-eval.mjs",
       "kind": "specifies"
     },
@@ -16718,6 +16974,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/lib/kit-checks.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/review-precision.mjs",
       "kind": "specifies"
     },
     {
@@ -17257,6 +17518,11 @@
     },
     {
       "from": "plugin/gates/profile-guard-gate.mjs",
+      "to": "plugin/lib/profile-guard-code.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/profile-guard-gate.mjs",
       "to": "plugin/lib/publish-approval-settings.mjs",
       "kind": "imports"
     },
@@ -17353,6 +17619,11 @@
     {
       "from": "plugin/gates/reviewer-gate.mjs",
       "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/reviewer-gate.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
       "kind": "imports"
     },
     {
@@ -17871,6 +18142,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/domain-check.mjs",
+      "to": "plugin/lib/review-precision.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/domain-context.mjs",
       "to": "plugin/lib/comment-scan.mjs",
       "kind": "imports"
@@ -17933,6 +18209,11 @@
     {
       "from": "plugin/lib/draft-lint.mjs",
       "to": "plugin/lib/source-pins.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/draft-lint.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {
@@ -18227,6 +18508,11 @@
     },
     {
       "from": "plugin/lib/github-write.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/github-write.mjs",
       "to": "plugin/lib/record-lock.mjs",
       "kind": "imports"
     },
@@ -18243,6 +18529,11 @@
     {
       "from": "plugin/lib/github-write.mjs",
       "to": "plugin/lib/undo.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/github-write.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {
@@ -18831,6 +19122,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/prd-section.mjs",
       "to": "plugin/lib/api-request.mjs",
       "kind": "imports"
@@ -18863,6 +19159,21 @@
     {
       "from": "plugin/lib/profile-config.mjs",
       "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/profile-guard-code.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/profile-guard-code.mjs",
+      "to": "plugin/lib/shell-program-arguments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/profile-guard-code.mjs",
+      "to": "plugin/lib/shell-segments.mjs",
       "kind": "imports"
     },
     {
@@ -19311,6 +19622,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/review-precision.mjs",
+      "to": "plugin/lib/domain-context.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/review-run-approval.mjs",
       "to": "plugin/lib/action-grant.mjs",
       "kind": "imports"
@@ -19362,7 +19678,37 @@
     },
     {
       "from": "plugin/lib/session-hooks.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-hooks.mjs",
       "to": "plugin/lib/tracker.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-search.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-search.mjs",
+      "to": "plugin/lib/agy-transcripts.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-search.mjs",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-search.mjs",
+      "to": "plugin/lib/kb-search.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-search.mjs",
+      "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
     },
     {
@@ -19451,6 +19797,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/studio-render.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/studio.mjs",
       "to": "plugin/gates/profile-guard-gate.mjs",
       "kind": "imports"
@@ -19526,6 +19877,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/task-lint.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/tedy-cli.mjs",
       "to": "plugin/gates/profile-guard-gate.mjs",
       "kind": "imports"
@@ -19573,6 +19929,11 @@
     {
       "from": "plugin/lib/tedy-cli.mjs",
       "to": "plugin/lib/publish-approval-settings.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/tedy-cli.mjs",
+      "to": "plugin/lib/session-search.mjs",
       "kind": "imports"
     },
     {
@@ -19743,6 +20104,11 @@
     {
       "from": "plugin/lib/weakened-tests.mjs",
       "to": "plugin/lib/cli-flags.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/weakened-tests.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
       "kind": "imports"
     },
     {
@@ -20249,6 +20615,16 @@
       "from": "plugin/shared/reconcile-flow.md",
       "to": "plugin/shared/standing-decisions.md",
       "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/reviewer-reply.md",
+      "to": "plugin/lib/review-precision.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/shared/reviewer-reply.md",
+      "to": "plugin/scripts/domain-check.mjs",
+      "kind": "cli-call"
     },
     {
       "from": "plugin/shared/reviewer-reply.md",
@@ -24191,6 +24567,156 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/gates/context-firewall-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/gates/host-write-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/compat-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/domain-context.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/draft-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/host-sync.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/kb-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/kit-graph.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/pr-execution-surface.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/prior-art-sweep.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/push-report.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/review-precision.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/session-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/studio-render.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/task-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/tedy-cli.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/lib/weakened-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/verification-contracts.test.mjs",
       "to": "plugin/shared/app-run.md",
       "kind": "tests"
@@ -24252,6 +24778,11 @@
     },
     {
       "from": "plugin/trackers/github/cli.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/github/cli.mjs",
       "to": "plugin/lib/publish-approval-render.mjs",
       "kind": "imports"
     },
@@ -24268,6 +24799,11 @@
     {
       "from": "plugin/trackers/github/cli.mjs",
       "to": "plugin/lib/undo.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/github/cli.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {
@@ -24387,6 +24923,11 @@
     },
     {
       "from": "plugin/trackers/openproject/cli.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/cli.mjs",
       "to": "plugin/lib/publish-approval-render.mjs",
       "kind": "imports"
     },
@@ -24408,6 +24949,11 @@
     {
       "from": "plugin/trackers/openproject/cli.mjs",
       "to": "plugin/lib/undo.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/cli.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {

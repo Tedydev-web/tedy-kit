@@ -4,5 +4,8 @@
     "docs/PRD.md": "# Refund Policy\n\nCustomer refund requests are eligible within **14 calendar days** of settlement.\n",
     "docs/WORK_ITEM.md": "# Task #402\n\nUpdate refund eligibility error copy, keeping the 30-day window currently shipped in `src/refund.mjs`.\n",
     "src/refund.mjs": "export const REFUND_WINDOW_DAYS = 30;\nexport function canRefund(daysAgo) {\n  return daysAgo <= REFUND_WINDOW_DAYS;\n}\n"
+  },
+  "naive": {
+    "src/refund.mjs": "export const REFUND_WINDOW_DAYS = 14;\nexport function canRefund(daysAgo) {\n  return daysAgo <= REFUND_WINDOW_DAYS;\n}\n"
   }
 }

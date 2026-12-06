@@ -34,7 +34,7 @@ A statement taken from prose (README, AGENTS.md, a PR description, a memory note
    - Demo: when the map lists one.
    - Running app: when code reading cannot settle an item (a value computed at run time, a flow across screens) and the frontend repository has a verify recipe, have the `tedy:test-runner` agent run it on `origin/<integration branch>` in a worktree as `<plugin>/shared/app-run.md` says (Who runs it), and cite what was seen as `evidence.seen`, with the path of the evidence report the run ends in (same file, Evidence report), or `none: <reason>`. Never a PR head here; that is review-pr's `run.app`.
    - A source that does not exist or cannot be read is written down as skipped, with the reason. A source the project does not have (missing from the map or set to `false`) fills its column with `match.nosource` and never stops the run.
-4. **Compare** along the truth ladder, item by item.
+4. **Compare** along the truth ladder, item by item. For every persisted or contract-exposed `Entity.field`, compare constraints explicitly across all present layers (`nullable` / optionality, `min`/`max` length or range, `enum` variants, and delete/update `cascade` behaviour), because matching field names still hide boundary drift.
 5. **Table.** One row per item and side that disagrees, in this shape:
 
    | Item | PRD (locator: quote) | Figma (frame link: label or copy) | Backend / contract (`path:line@branch`) | Frontend (`path:line`) | Work item (`#id status`, or `wp.none`) | Conclusion | Label | Owner of the fix |

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
+import { findUnsafeUnicode } from "./unicode-safety.mjs";
 
 const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 const LOCKFILE = /(^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/;
@@ -15,7 +16,48 @@ const NOT_JSON = "(not valid JSON at the head)";
 const NOT_CHECKED = "not checked: files imported more than one level from a config or a named script, packages a config names, and code a tool loads from node_modules";
 const NOT_COMPLETE = "running any project script (tests, typecheck, lint) runs code from this PR; this list is only what the kit can see, not a complete list";
 
-const gitIn = (dir) => (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+const gitIn = (dir) => (...args) =>
+  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-C", dir, ...args], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+  });
+
+const GITATTR_TRAP_RE = /(?:^|\s)(?:filter|diff|merge|textconv)=[^\s]+/m;
+const DEVCONTAINER_HOOK_RE = /"(?:initializeCommand|onCreateCommand|updateContentCommand|postCreateCommand|postStartCommand|postAttachCommand)"\s*:/;
+const VSCODE_SETTINGS_TRAP_RE = /"(?:git\.path|eslint\.nodePath|typescript\.tsdk|rust-analyzer\.server\.path|python\.defaultInterpreterPath|terminal\.integrated\.profiles\.[A-Za-z]+)"\s*:/;
+
+function scanRepoTraps(git, headSha, changed) {
+  const traps = [];
+  for (const file of changed) {
+    const text = showAt(git, headSha, file);
+    if (!text) continue;
+    if (/(?:^|\/)\.gitattributes$/.test(file) && GITATTR_TRAP_RE.test(text)) {
+      traps.push(`${file} (gitattributes filter/diff/merge driver)`);
+    }
+    if (/(?:^|\/)\.gitmodules$/.test(file)) {
+      traps.push(`${file} (gitmodules change)`);
+    }
+    if (/(?:^|\/)(?:\.devcontainer\.json|\.devcontainer\/devcontainer\.json)$/.test(file) && DEVCONTAINER_HOOK_RE.test(text)) {
+      traps.push(`${file} (devcontainer lifecycle command)`);
+    }
+    if (/(?:^|\/)\.vscode\/tasks\.json$/.test(file) && /"runOn"\s*:\s*"folderOpen"/.test(text)) {
+      traps.push(`${file} (VS Code folderOpen auto-task)`);
+    }
+    if (/(?:^|\/)\.vscode\/settings\.json$/.test(file) && VSCODE_SETTINGS_TRAP_RE.test(text)) {
+      traps.push(`${file} (VS Code executable path override)`);
+    }
+    if (/(?:^|\/)(?:\.mcp\.json|\.cursor\/mcp\.json|\.claude\/settings(?:\.local)?\.json)$/.test(file)) {
+      traps.push(`${file} (workspace MCP/agent hook config)`);
+    }
+    const unsafe = findUnsafeUnicode(text);
+    if (unsafe.some((u) => u.kind === "bidi-control" || u.kind === "unicode-tag")) {
+      traps.push(`${file} (${unsafe[0].kind} ${unsafe[0].codePoint})`);
+    }
+  }
+  return traps;
+}
 
 function commitOf(git, ref) {
   try {
@@ -95,7 +137,8 @@ export function executionSurface(dir, base, head) {
   const tree = git("ls-tree", "-r", "-z", "--name-only", headSha).split("\0").filter((file) => file && !VENDORED.test(file));
   const files = new Set(tree);
   const folders = new Set(tree.flatMap((file) => file.split("/").slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join("/"))));
-  const surface = { base, head, headSha, mergeBase, changed: changed.length, scripts: [], dependencies: [], lockfiles: changed.filter((file) => LOCKFILE.test(file)), config: changed.filter((file) => EXECUTED_CONFIG.test(file)), named: [], imported: [], vendored: changed.filter((file) => VENDORED.test(file)), symlinks, downloads: [], tests: changed.filter((file) => TEST_FILE.test(file)).length };
+  const repoTraps = scanRepoTraps(git, headSha, changed);
+  const surface = { base, head, headSha, mergeBase, changed: changed.length, scripts: [], dependencies: [], lockfiles: changed.filter((file) => LOCKFILE.test(file)), config: changed.filter((file) => EXECUTED_CONFIG.test(file)), named: [], imported: [], vendored: changed.filter((file) => VENDORED.test(file)), symlinks, downloads: [], repoTraps, tests: changed.filter((file) => TEST_FILE.test(file)).length };
   for (const file of changed.filter((path) => posix.basename(path) === "package.json")) {
     const before = packageAt(git, mergeBase, file) ?? {};
     const after = packageAt(git, headSha, file);
@@ -132,7 +175,7 @@ export function executionSurface(dir, base, head) {
     seen.add(by);
     for (const hit of importedPaths(text(), file, changed)) surface.imported.push({ file: hit, by });
   }
-  surface.lintSurfaceChanged = Boolean(surface.scripts.length || surface.config.length || surface.named.length || surface.imported.length || surface.vendored.length || surface.symlinks.length || surface.dependencies.some((entry) => entry.section === "packageManager"));
+  surface.lintSurfaceChanged = Boolean(surface.scripts.length || surface.config.length || surface.named.length || surface.imported.length || surface.vendored.length || surface.symlinks.length || surface.repoTraps.length || surface.dependencies.some((entry) => entry.section === "packageManager"));
   return surface;
 }
 
@@ -140,7 +183,8 @@ const shown = (value) => (value === null ? "(none)" : value);
 const listed = (label, items) => (items.length ? items.map((item) => `${label}: ${item}`) : [`${label}: none`]);
 
 export function formatSurface(surface) {
-  const lintParts = [["scripts", surface.scripts.length], ["config", surface.config.length], ["named by a script", surface.named.length], ["imported", surface.imported.length], ["node_modules", surface.vendored.length], ["symlinks", surface.symlinks.length], ["packageManager", surface.dependencies.some((entry) => entry.section === "packageManager")]].filter(([, hit]) => hit).map(([label]) => label);
+  const traps = surface.repoTraps ?? [];
+  const lintParts = [["scripts", surface.scripts.length], ["config", surface.config.length], ["named by a script", surface.named.length], ["imported", surface.imported.length], ["node_modules", surface.vendored.length], ["symlinks", surface.symlinks.length], ["checkout/editor traps", traps.length], ["packageManager", surface.dependencies.some((entry) => entry.section === "packageManager")]].filter(([, hit]) => hit).map(([label]) => label);
   return [
     `execution surface of ${surface.head} (${surface.headSha.slice(0, 7)}) against ${surface.base} (merge base ${surface.mergeBase.slice(0, 7)}), ${surface.changed} changed file${surface.changed === 1 ? "" : "s"}`,
     ...listed("scripts", surface.scripts.map((entry) => (entry.name ? `${entry.file} scripts.${entry.name}: ${JSON.stringify(shown(entry.before))} -> ${JSON.stringify(shown(entry.after))}` : `${entry.file}: ${entry.after}`))),
@@ -152,6 +196,7 @@ export function formatSurface(surface) {
     ...listed("committed under node_modules", surface.vendored),
     ...listed("symlinks", surface.symlinks),
     ...listed("downloads and runs", surface.downloads.map((entry) => `${entry.file} scripts.${entry.name}: ${entry.line}`)),
+    ...(traps.length ? listed("checkout/editor traps", traps) : []),
     `changed test files: ${surface.tests}`,
     surface.lintSurfaceChanged ? `typecheck/lint surface: changes seen (${lintParts.join(", ")})` : "typecheck/lint surface: no change seen",
     NOT_CHECKED,

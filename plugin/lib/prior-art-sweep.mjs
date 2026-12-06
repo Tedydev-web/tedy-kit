@@ -560,6 +560,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
       (async () => {
         const arxivUrl = `https://export.arxiv.org/api/query?search_query=${buildArxivQuery(safeTopic, domainSpec?.arxiv)}&max_results=6`;
         const raw = await fetcher(arxivUrl);
+        if (!/<(?:feed|entry)\b/i.test(raw)) throw new Error("non-Atom arXiv response");
         const entries = [...raw.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1]);
         for (const entry of entries) {
           const id = entry.match(/<id>([^<]+)<\/id>/)?.[1]?.trim();
@@ -573,7 +574,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
         const raw = await fetcher(oaUrl);
         const parsed = parseJsonSafe(raw);
         if (!parsed || typeof parsed !== "object") throw new Error("invalid OpenAlex JSON");
-        const works = Array.isArray(parsed.results) ? parsed.results : [];
+        const works = (Array.isArray(parsed.results) ? parsed.results : []).filter((w) => w?.is_retracted !== true);
         for (const w of works) {
           const url = w.primary_location?.landing_page_url || w.doi || w.id;
           if (url) candidates.push({ channel: "openalex", title: w.display_name || w.title, url, snippet: `cited_by=${w.cited_by_count ?? 0}, year=${w.publication_year ?? ""}` });
