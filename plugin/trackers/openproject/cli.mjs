@@ -7,6 +7,8 @@ import { addSlugs, buildPayload, foreignActivity, forgetSlugs, isOnHold, loadCon
 import { closedStatuses, closestWorkPackage, listWorkPackages } from "./dedup.mjs";
 import { deleteRelation, setRelation } from "./relation.mjs";
 import { resolveMap } from "../../lib/project-map.mjs";
+import { secretShaped } from "../../lib/public-scan.mjs";
+import { findUnsafeUnicode } from "../../lib/unicode-safety.mjs";
 import { approvalLines, renderRollbackItem, renderWorkPackageDraft } from "../../lib/publish-approval-render.mjs";
 import { snapshotPath } from "../../lib/draft-lint.mjs";
 import { chatLanguage } from "../../lib/labels.mjs";
@@ -260,6 +262,15 @@ async function comment(client, id, flags, recorded) {
   const text = readFileSync(file, "utf8");
   const body = text.trim();
   if (!body) throw new Error("comment body is empty");
+  if (body.split("\n").some(secretShaped)) {
+    console.log("refused: credential-shaped text in the comment body; remove it");
+    return 1;
+  }
+  const unsafeUni = findUnsafeUnicode(body);
+  if (unsafeUni.length) {
+    console.log(`refused: unsafe invisible/Bidi Unicode (${unsafeUni[0].kind} ${unsafeUni[0].codePoint} at line ${unsafeUni[0].line}) in the comment body; remove it`);
+    return 1;
+  }
   const current = await client.request(`/api/v3/work_packages/${id}`);
   const foreign = await foreignWorkPackageRefs(client, current._links.project?.href, body);
   if (foreign.length) {
@@ -294,6 +305,15 @@ async function commentEdit(client, id, flags, recorded) {
   const text = readFileSync(file, "utf8");
   const body = text.trim();
   if (!body) throw new Error("comment body is empty");
+  if (body.split("\n").some(secretShaped)) {
+    console.log("refused: credential-shaped text in the comment body; remove it");
+    return 1;
+  }
+  const unsafeUni = findUnsafeUnicode(body);
+  if (unsafeUni.length) {
+    console.log(`refused: unsafe invisible/Bidi Unicode (${unsafeUni[0].kind} ${unsafeUni[0].codePoint} at line ${unsafeUni[0].line}) in the comment body; remove it`);
+    return 1;
+  }
   const activity = await client.request(`/api/v3/activities/${id}`);
   const refusal = foreignActivity(activity, await client.request("/api/v3/users/me"));
   if (refusal) {

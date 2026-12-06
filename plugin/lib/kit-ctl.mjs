@@ -4,8 +4,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
 import { formatKitAudit, runKitAudit } from "./kit-audit.mjs";
-import { kitPackageScripts, kitSkillMarkdownFiles, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
-import { buildKitGraph, checkAdrSymmetry, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact } from "./kit-graph.mjs";
+import { kitPackageScripts, kitSkillMarkdownFiles, livingSpecCoverageErrors, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
+import { buildKitGraph, checkAdrSymmetry, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact } from "./kit-graph.mjs";
 import { renderKitMapHtml } from "./kit-graph-html.mjs";
 import { evaluateKillCriteria, ruleOverlapWarnings as rawRuleOverlapWarnings, traceSlice } from "./kit-telemetry.mjs";
 import { kitEntries, volatileStaleEntries } from "./prior-art-index.mjs";
@@ -19,6 +19,7 @@ const GUARD = "if (process.argv[1] && import.meta.url === pathToFileURL(process.
 const KEBAB = /^[a-z][a-z0-9-]{1,48}$/;
 const SKIP_SCAN_DIRS = new Set(["results", "node_modules", ".git"]);
 const ROOT_SCAN_DOCS = ["README.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", ".claude-plugin/marketplace.json"];
+const MAX_KNOWN_SCC_CYCLES = 4;
 
 function defaultRepo() {
   const cwd = process.cwd();
@@ -158,9 +159,14 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
     } else {
       const committed = readFileSync(graphAbs, "utf8");
       const parsedCommitted = JSON.parse(committed);
-      const expected = `${JSON.stringify(buildKitGraph(repo, { existingGraph: parsedCommitted }), null, 2)}\n`;
+      const freshGraph = buildKitGraph(repo, { existingGraph: parsedCommitted });
+      const expected = `${JSON.stringify(freshGraph, null, 2)}\n`;
       if (committed !== expected) {
         errors.push(`${m.graph} is out of sync with disk/ADRs (run kit-ctl.mjs graph-write)`);
+      }
+      const cycles = cyclicModuleComponents(freshGraph);
+      if (cycles.length > MAX_KNOWN_SCC_CYCLES) {
+        errors.push(`new cyclic module import (${cycles.length} > ${MAX_KNOWN_SCC_CYCLES}): ${cycles.map((c) => c.join(" -> ")).join("; ")}`);
       }
     }
   }
@@ -250,27 +256,17 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
     errors.push(`deployers mismatch: manifest=[${m.deployers.join(",")}] disk=[${diskDeployers.join(",")}]`);
   }
 
-  const specTexts = [];
+  const specEntries = [];
   for (const specRel of m.specs ?? []) {
     const specAbs = resolveInsideRepo(repo, specRel);
     if (!specAbs || !existsSync(specAbs)) errors.push(`missing living spec: ${specRel}`);
     else {
       const txt = readFileSync(specAbs, "utf8");
-      specTexts.push(txt);
+      specEntries.push({ rel: specRel, text: txt });
       if (!txt.startsWith("# ")) errors.push(`living spec ${specRel} must start with an H1 heading`);
     }
   }
-  const combinedSpecs = specTexts.join("\n");
-  for (const skill of m.skills) {
-    if (!combinedSpecs.includes(`plugin/skills/${skill.id}/SKILL.md`)) {
-      errors.push(`living specs do not document skill "${skill.id}" (${skill.path})`);
-    }
-  }
-  for (const gate of m.gates) {
-    if (!combinedSpecs.includes(gate.module)) {
-      errors.push(`living specs do not document gate "${gate.id}" (${gate.module})`);
-    }
-  }
+  errors.push(...livingSpecCoverageErrors(m, specEntries));
 
   for (const docRel of m.maintainer?.instructions ?? []) {
     const abs = resolveInsideRepo(repo, docRel);

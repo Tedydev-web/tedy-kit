@@ -64,10 +64,11 @@ export function isReadOnlyTedyArgs(args) {
   if (TEDY_PURE_READ_TOP.has(sub)) return true;
   if (args.length === 2 && (args[1] === "--help" || args[1] === "-h")) return true;
   if (sub === "ui-check") return isSafeLocalUiCheckArgs(args.slice(1));
-  if (sub === "kb") return ["search", "agenda", "stats", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "kb") return ["search", "agenda", "get", "stats", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "session") return ["search", "stats", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "handoff") return ["list", "check", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "sync") return args.includes("--check");
-  if (sub === "compat") return args.includes("--check") && !args.includes("--handled");
+  if (sub === "compat") return args.includes("--check") && !args.includes("--handled") && !args.includes("--wire-probe");
   if (sub === "studio") return ["--help", "-h", "help"].includes(args[1] ?? "--help");
   if (sub === "clean-host") return !args.includes("--apply");
   return false;
@@ -94,7 +95,7 @@ export const CLI_CAPABILITIES = {
   "undo.mjs": { id: "undo", readVerbs: ["list"] },
   "dual-host-smoke.mjs": { id: "dual-host-smoke", readVerbs: ["check"] },
   "kit-ctl.mjs": { id: "kit-ctl", readVerbs: ["check", "inspect", "trace-slice", "adr", "impact", "audit"], forbidReadFlags: ["--repo"], trustedFastPath: true },
-  "kb-search.mjs": { id: "kb-search", readVerbs: ["search", "agenda", "stats", "--help", "-h"], reviewerVerbs: ["search", "agenda", "stats"], forbidReadFlags: ["--repo"], trustedFastPath: true },
+  "kb-search.mjs": { id: "kb-search", readVerbs: ["search", "agenda", "get", "stats", "--help", "-h"], reviewerVerbs: ["search", "agenda", "get", "stats"], forbidReadFlags: ["--repo"], trustedFastPath: true },
   "handoff.mjs": { id: "handoff", readVerbs: ["list", "check", "--help", "-h"], trustedFastPath: true },
   "profile.mjs": { id: "profile", readVerbs: ["doctor", "show", "path"] },
   "prior-art-index.mjs": { id: "prior-art-index", readVerbs: ["check"] },
@@ -116,7 +117,7 @@ export const CLI_CAPABILITIES = {
   "domain-check.mjs": {
     id: "domain-check",
     readPredicate: (args) => !args.some((a) => a === "--repo" || a.startsWith("--repo=")),
-    reviewerVerbs: ["scan"],
+    reviewerVerbs: ["scan", "verify-findings"],
     reviewerPredicate: (args) => !args.some((a) => a === "--repo" || a.startsWith("--repo=")),
     trustedFastPath: true,
   },

@@ -121,6 +121,7 @@ export function skillDescriptionErrors(skills) {
     if (description === undefined || /^[|>]/.test(description)) return [`${name}: no one-line description in the front matter`];
     const errors = description.length < 1024 ? [] : [`${name}: the description is ${description.length} characters, not under 1,024`];
     if (/ #|: /.test(description)) errors.push(`${name}: the description holds " #" or ": ", which plain YAML reads as a comment or a mapping`);
+    if (/(?:^|\s)@[\w./-]+\.(?:md|json|mjs)\b/.test(description)) errors.push(`${name}: the description holds an @file force-load token`);
     return errors;
   });
 }
@@ -236,6 +237,58 @@ export function kitSkillMarkdownFiles(repo) {
 }
 
 const NPM_RUN_RE = /\bnpm\s+run(?:-script)?\s+([A-Za-z0-9_.:-]+)\b/g;
+
+export function livingSpecCoverageErrors(manifest, specEntries) {
+  const errors = [];
+  const combinedSpecs = specEntries.map((s) => s.text).join("\n");
+  for (const { rel, text } of specEntries) {
+    const seenHeadings = new Set();
+    let fenced = false;
+    for (const line of text.split("\n")) {
+      if (FENCE.test(line)) {
+        fenced = !fenced;
+        continue;
+      }
+      if (fenced) continue;
+      const hm = /^(#{2,3})\s+(.+)$/.exec(line.trim());
+      if (!hm) continue;
+      const key = `${hm[1]} ${hm[2].trim().toLowerCase()}`;
+      if (seenHeadings.has(key)) errors.push(`living spec ${rel} has duplicate heading "${hm[0]}"`);
+      seenHeadings.add(key);
+    }
+  }
+  for (const skill of manifest.skills ?? []) {
+    if (!combinedSpecs.includes(`plugin/skills/${skill.id}/SKILL.md`)) {
+      errors.push(`living specs do not document skill "${skill.id}" (${skill.path})`);
+    }
+  }
+  for (const gate of manifest.gates ?? []) {
+    if (!combinedSpecs.includes(gate.module)) {
+      errors.push(`living specs do not document gate "${gate.id}" (${gate.module})`);
+    }
+  }
+  for (const agent of manifest.agents ?? []) {
+    if (!combinedSpecs.includes(agent.path)) {
+      errors.push(`living specs do not document agent "${agent.id}" (${agent.path})`);
+    }
+  }
+  for (const hook of manifest.hooks ?? []) {
+    if (!combinedSpecs.includes(hook.module) && !combinedSpecs.includes(`plugin/scripts/${hook.id}.mjs`)) {
+      errors.push(`living specs do not document hook "${hook.id}" (${hook.module})`);
+    }
+  }
+  for (const tracker of manifest.trackers ?? []) {
+    if (!combinedSpecs.includes(`plugin/trackers/${tracker}`)) {
+      errors.push(`living specs do not document tracker "${tracker}"`);
+    }
+  }
+  for (const deployer of manifest.deployers ?? []) {
+    if (!combinedSpecs.includes(`plugin/deployers/${deployer}`)) {
+      errors.push(`living specs do not document deployer "${deployer}"`);
+    }
+  }
+  return errors;
+}
 
 export function packageScriptReferenceErrors({ scripts = {}, docs = [] }) {
   const known = new Set(Object.keys(scripts ?? {}));

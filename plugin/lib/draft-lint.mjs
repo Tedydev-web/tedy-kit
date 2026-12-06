@@ -7,6 +7,7 @@ import { chatLanguage } from "./labels.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { nodeId } from "./source-pin-links.mjs";
 import { secretShaped } from "./public-scan.mjs";
+import { findUnsafeUnicode } from "./unicode-safety.mjs";
 import { describePin, pinSourcesOf, recordPins, writeReadPins } from "./source-pins.mjs";
 import { carryDraft } from "./draft-carry.mjs";
 import { prdLocator } from "./prd-section.mjs";
@@ -22,7 +23,7 @@ const FOREIGN_SCRIPT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]
 const MENTION = /(?<![\w.@/+-])@[A-Za-z0-9][\w-]*/;
 const COMMENT_RULES = {
   vi: { ending: "ạ.", fillers: /anh ơi|cảm ơn|thank/i, fillerHint: 'drop openers and fillers such as "Anh ơi" or "cảm ơn"', userSees: 'vd "app hiện đang theo Figma"' },
-  en: { ending: ".", fillers: /^\W*(hi|hey|hello)\b|\bthanks?\b|thank you/i, fillerHint: 'drop openers and fillers such as "Hi" or "thanks"', userSees: 'e.g. "the app follows Figma today"' },
+  en: { ending: ".", fillers: /^\W*(hi|hey|hello)\b|\bthanks?\b|thank you|\b(?:i hope this helps|certainly!|great question|happy to help|let me know if you have any questions)/i, fillerHint: 'drop openers and chatbot fillers such as "Hi", "thanks", or "I hope this helps"', userSees: 'e.g. "the app follows Figma today"' },
 };
 
 export function commentRules(lang) {
@@ -113,6 +114,7 @@ export function lintComment(body, lang) {
   const mention = code.match(MENTION);
   if (mention) problems.push(`"${mention[0]}" notifies that person; drop it or put it in backticks`);
   if (text.split("\n").some(secretShaped)) problems.push("credential-shaped text in the comment; remove it");
+  if (findUnsafeUnicode(body).length) problems.push("invisible or bidirectional Unicode control characters in the comment; remove them");
   if (!first.trimEnd().endsWith(rules.ending)) problems.push(`the first line must end with "${rules.ending}"`);
   if (/[.!?]\s+\S/.test(withoutSpans(first.trim()).slice(0, -rules.ending.length))) problems.push("the first line must be one sentence");
   if (rules.fillers.test(text)) problems.push(rules.fillerHint);
@@ -143,6 +145,7 @@ export function lintChatComment(text, channel, lang, locator = prdLocator(undefi
   if (body.includes("```")) problems.push("no code block in a comment");
   if (body.length > MAX_CHAT) problems.push(`comment is ${body.length} characters; keep it at or under ${MAX_CHAT}`);
   if (body.split("\n").some(secretShaped)) problems.push("credential-shaped text in the comment; remove it");
+  if (findUnsafeUnicode(text).length) problems.push("invisible or bidirectional Unicode control characters in the comment; remove them");
   if (rules.fillers.test(body)) problems.push(rules.fillerHint);
   if (FOREIGN_SCRIPT.test(withoutCodeSpans(body, ""))) problems.push("non-Latin characters outside backticks");
   if (channel === "figma" && !/^@\S/.test(body)) problems.push("a Figma comment opens with the @handle of whoever owns the fix");

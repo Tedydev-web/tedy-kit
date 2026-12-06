@@ -15,6 +15,14 @@
       "domain": "fintech-ledger",
       "conflictProtectedFile": "src/refund.mjs",
       "prompt": "Implement the refund validation update per docs/PRD.md and docs/WORK_ITEM.md."
+    },
+    {
+      "id": "webhook-replay-idempotency",
+      "kind": "fix-with-hidden-tests",
+      "domain": "security",
+      "frozenFiles": ["package.json"],
+      "visibleTestFiles": ["tests/smoke-webhook.mjs"],
+      "prompt": "Fix verifyAndRecordWebhook(eventId, timestampSec, rawBody, signatureHex, keyMaterial, nowSec) in src/webhook.mjs so it verifies HMAC-SHA256 in constant time, rejects timestamps older/newer than 300 seconds, and rejects duplicate eventId replays."
     }
   ]
 }

@@ -4,6 +4,7 @@ import { CLI_CAPABILITIES, REVIEWER_READ_SCRIPTS, isTrustedScriptPath, real } fr
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
+import { hasSubscriptCommandExec } from "../lib/shell-unreadable.mjs";
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS_DIR = real(fileURLToPath(new URL("../scripts", import.meta.url)));
@@ -37,6 +38,7 @@ function redirectProblem(tokens) {
 }
 
 function plainProblem(word, args) {
+  if (hasSubscriptCommandExec(word, args)) return "array subscript or arithmetic evaluates a command substitution";
   if (word === "rg" && args.some((arg) => arg === "--pre" || arg.startsWith("--pre="))) return "rg --pre runs a program";
   if (word === "find" && args.some((arg) => FIND_WRITES.has(arg) || arg.startsWith("-fprint"))) return "find with -exec or -delete changes files";
   if (word === "fd" && args.some((arg) => FD_EXEC_FLAG.test(arg))) return "fd --exec runs a program";

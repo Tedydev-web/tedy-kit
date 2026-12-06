@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolveMap } from "../../lib/project-map.mjs";
+import { secretShaped } from "../../lib/public-scan.mjs";
+import { findUnsafeUnicode } from "../../lib/unicode-safety.mjs";
 import { approvalLines, renderRollbackItem } from "../../lib/publish-approval-render.mjs";
 import { withRecords } from "../../lib/record-lock.mjs";
 import { describePin } from "../../lib/source-pins.mjs";
@@ -95,6 +97,15 @@ async function comment(repo, number, flags, recorded) {
   const text = readFileSync(file, "utf8");
   const body = text.trim();
   if (!body) throw new Error("comment body is empty");
+  if (body.split("\n").some(secretShaped)) {
+    console.log("refused: credential-shaped text in the comment body; remove it");
+    return 1;
+  }
+  const unsafeUni = findUnsafeUnicode(body);
+  if (unsafeUni.length) {
+    console.log(`refused: unsafe invisible/Bidi Unicode (${unsafeUni[0].kind} ${unsafeUni[0].codePoint} at line ${unsafeUni[0].line}) in the comment body; remove it`);
+    return 1;
+  }
   const current = readIssue(repo, number);
   const same = () => apiPages(`repos/${repo}/issues/${number}/comments?per_page=100`).find((one) => (one.body ?? "").trim() === body);
   const twin = same();

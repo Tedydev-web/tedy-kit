@@ -2,7 +2,7 @@
 name: garrytan/gstack
 pinned: https://github.com/garrytan/gstack/tree/c197a139b7eba04aa3a7a937bfcd1019bff224fb
 license: MIT
-studied: 2026-11-03
+studied: 2026-12-06
 channel: github
 domains: evals, testing, agent-skills
 use-when: you decide which paid evals a change must run, what a skill test may pin, or how to keep generated skills and their size under control
@@ -28,6 +28,7 @@ Garry Tan's Claude Code skill suite (about 65 skills such as `/review`, `/ship`,
 - https://github.com/garrytan/gstack/blob/c197a139b7eba04aa3a7a937bfcd1019bff224fb/review/gate-integrity.md#L13 "does this relaxation silence the failure it was added"
 - https://github.com/garrytan/gstack/blob/c197a139b7eba04aa3a7a937bfcd1019bff224fb/review/gate-integrity.md#L16 "The control is the human disposition, not the"
 - https://github.com/garrytan/gstack/blob/c197a139b7eba04aa3a7a937bfcd1019bff224fb/review/SKILL.md.tmpl#L175 "`NO FINDINGS` is a complete result from any reviewer."
+- https://github.com/garrytan/gstack/blob/905a8917c62ab39b13b3b05160fe8b9ab04ce75a/docs/cut-skills.md#L1 "# Skills we deleted because a plain prompt beat them"
 
 ## Issues and changelog
 - https://github.com/garrytan/gstack/issues/3062 "input but gives PreToolUse the **schema-parsed** input."

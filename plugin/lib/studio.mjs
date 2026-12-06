@@ -11,11 +11,11 @@ import { waitingText } from "./pending.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { stateDir } from "./state-dir.mjs";
-import { parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml } from "./studio-render.mjs";
+import { computePlanDiffBlocks, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml } from "./studio-render.mjs";
 
-export { parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml };
+export { computePlanDiffBlocks, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml };
 
-const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--json] | canvas <file.md> [--out <file.html>] [--title <t>] [--json] | --help";
+const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--json] | --help";
 
 export async function generateCockpit({ repo, outFile, includeTranscripts = true, env = process.env, cwd = process.cwd() } = {}) {
   const kitRepo = repo ? resolve(repo) : resolveDefaultKbRepo(cwd, env);
@@ -39,12 +39,14 @@ export async function generateCockpit({ repo, outFile, includeTranscripts = true
 
 export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {
   let mdArg = "";
+  let prevArg = "";
   let outFile = "";
   let title = "";
   let json = false;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === "--out" && args[i + 1]) outFile = args[++i];
+    else if (a === "--prev" && args[i + 1]) prevArg = args[++i];
     else if (a === "--title" && args[i + 1]) title = args[++i];
     else if (a === "--json") json = true;
     else if (!a.startsWith("-") && !mdArg) mdArg = a;
@@ -62,6 +64,15 @@ export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {
     process.stderr.write(`studio canvas: file not found: ${absMd}\n`);
     return 1;
   }
+  let prevMarkdown = "";
+  if (prevArg) {
+    const absPrev = resolve(cwd, prevArg);
+    if (!existsSync(absPrev)) {
+      process.stderr.write(`studio canvas: --prev file not found: ${absPrev}\n`);
+      return 1;
+    }
+    prevMarkdown = readFileSync(absPrev, "utf8");
+  }
   const markdown = readFileSync(absMd, "utf8");
   const target = outFile ? resolve(cwd, outFile) : absMd.replace(/\.(?:md|markdown)$/i, "") + ".canvas.html";
   if (target === absMd) {
@@ -69,7 +80,7 @@ export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {
     return 2;
   }
   const inferredTitle = title || markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() || basename(absMd);
-  const html = renderDecisionCanvasHtml({ title: inferredTitle, sourcePath: mdArg, markdown });
+  const html = renderDecisionCanvasHtml({ title: inferredTitle, sourcePath: mdArg, markdown, prevMarkdown });
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, html, "utf8");
   if (json) process.stdout.write(`${JSON.stringify({ ok: true, file: target, source: absMd }, null, 2)}\n`);
