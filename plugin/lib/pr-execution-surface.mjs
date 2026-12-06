@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
-import { findUnsafeUnicode } from "./unicode-safety.mjs";
+import { findUnsafeUnicode, stripTerminalControls } from "./unicode-safety.mjs";
 
 const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 const LOCKFILE = /(^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/;
@@ -24,36 +24,38 @@ const gitIn = (dir) => (...args) =>
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
   });
 
-const GITATTR_TRAP_RE = /(?:^|\s)(?:filter|diff|merge|textconv)=[^\s]+/m;
+const GITATTR_TRAP_RE = /(?:^|\s)(?:(?:filter|diff|merge)=(?!lfs(?:\s|$))[^\s]+|textconv=[^\s]+)/m;
 const DEVCONTAINER_HOOK_RE = /"(?:initializeCommand|onCreateCommand|updateContentCommand|postCreateCommand|postStartCommand|postAttachCommand)"\s*:/;
-const VSCODE_SETTINGS_TRAP_RE = /"(?:git\.path|eslint\.nodePath|typescript\.tsdk|rust-analyzer\.server\.path|python\.defaultInterpreterPath|terminal\.integrated\.profiles\.[A-Za-z]+)"\s*:/;
+const VSCODE_SETTINGS_TRAP_RE = /"(?:git\.path|eslint\.nodePath|rust-analyzer\.server\.path|python\.defaultInterpreterPath|terminal\.integrated\.profiles\.[A-Za-z]+)"\s*:|"typescript\.tsdk"\s*:\s*"(?!(?:\.\/)?node_modules\/typescript\/lib")/;
 
 function scanRepoTraps(git, headSha, changed) {
   const traps = [];
-  for (const file of changed) {
-    const text = showAt(git, headSha, file);
+  for (const rawFile of changed) {
+    const file = stripTerminalControls(rawFile);
+    const text = showAt(git, headSha, rawFile);
     if (!text) continue;
-    if (/(?:^|\/)\.gitattributes$/.test(file) && GITATTR_TRAP_RE.test(text)) {
+    if (/(?:^|\/)\.gitattributes$/.test(rawFile) && GITATTR_TRAP_RE.test(text)) {
       traps.push(`${file} (gitattributes filter/diff/merge driver)`);
     }
-    if (/(?:^|\/)\.gitmodules$/.test(file)) {
+    if (/(?:^|\/)\.gitmodules$/.test(rawFile)) {
       traps.push(`${file} (gitmodules change)`);
     }
-    if (/(?:^|\/)(?:\.devcontainer\.json|\.devcontainer\/devcontainer\.json)$/.test(file) && DEVCONTAINER_HOOK_RE.test(text)) {
+    if (/(?:^|\/)(?:\.devcontainer\.json|\.devcontainer\/devcontainer\.json)$/.test(rawFile) && DEVCONTAINER_HOOK_RE.test(text)) {
       traps.push(`${file} (devcontainer lifecycle command)`);
     }
-    if (/(?:^|\/)\.vscode\/tasks\.json$/.test(file) && /"runOn"\s*:\s*"folderOpen"/.test(text)) {
+    if (/(?:^|\/)\.vscode\/tasks\.json$/.test(rawFile) && /"runOn"\s*:\s*"folderOpen"/.test(text)) {
       traps.push(`${file} (VS Code folderOpen auto-task)`);
     }
-    if (/(?:^|\/)\.vscode\/settings\.json$/.test(file) && VSCODE_SETTINGS_TRAP_RE.test(text)) {
+    if (/(?:^|\/)\.vscode\/settings\.json$/.test(rawFile) && VSCODE_SETTINGS_TRAP_RE.test(text)) {
       traps.push(`${file} (VS Code executable path override)`);
     }
-    if (/(?:^|\/)(?:\.mcp\.json|\.cursor\/mcp\.json|\.claude\/settings(?:\.local)?\.json)$/.test(file)) {
+    if (/(?:^|\/)(?:\.mcp\.json|\.cursor\/mcp\.json|\.claude\/settings(?:\.local)?\.json)$/.test(rawFile)) {
       traps.push(`${file} (workspace MCP/agent hook config)`);
     }
     const unsafe = findUnsafeUnicode(text);
-    if (unsafe.some((u) => u.kind === "bidi-control" || u.kind === "unicode-tag")) {
-      traps.push(`${file} (${unsafe[0].kind} ${unsafe[0].codePoint})`);
+    const stealthHit = unsafe.find((u) => u.kind === "bidi-control" || u.kind === "unicode-tag" || u.kind === "variation-selector-supplement");
+    if (stealthHit) {
+      traps.push(`${file} (${stealthHit.kind} ${stealthHit.codePoint})`);
     }
   }
   return traps;
@@ -186,16 +188,16 @@ export function formatSurface(surface) {
   const traps = surface.repoTraps ?? [];
   const lintParts = [["scripts", surface.scripts.length], ["config", surface.config.length], ["named by a script", surface.named.length], ["imported", surface.imported.length], ["node_modules", surface.vendored.length], ["symlinks", surface.symlinks.length], ["checkout/editor traps", traps.length], ["packageManager", surface.dependencies.some((entry) => entry.section === "packageManager")]].filter(([, hit]) => hit).map(([label]) => label);
   return [
-    `execution surface of ${surface.head} (${surface.headSha.slice(0, 7)}) against ${surface.base} (merge base ${surface.mergeBase.slice(0, 7)}), ${surface.changed} changed file${surface.changed === 1 ? "" : "s"}`,
-    ...listed("scripts", surface.scripts.map((entry) => (entry.name ? `${entry.file} scripts.${entry.name}: ${JSON.stringify(shown(entry.before))} -> ${JSON.stringify(shown(entry.after))}` : `${entry.file}: ${entry.after}`))),
-    ...listed("dependencies", surface.dependencies.map((entry) => `${entry.file} ${entry.section}${entry.name ? `.${entry.name}` : ""}: ${shown(entry.before)} -> ${shown(entry.after)}`)),
-    ...listed("lockfiles", surface.lockfiles),
-    ...listed("config", surface.config),
-    ...listed("named by a script", surface.named.map((entry) => `${entry.file} (${entry.changed ? `${entry.changed} changed file${entry.changed === 1 ? "" : "s"}, ` : ""}${entry.by})`)),
-    ...listed("imported by an unchanged config or named script", surface.imported.map((entry) => `${entry.file} (${entry.by})`)),
-    ...listed("committed under node_modules", surface.vendored),
-    ...listed("symlinks", surface.symlinks),
-    ...listed("downloads and runs", surface.downloads.map((entry) => `${entry.file} scripts.${entry.name}: ${entry.line}`)),
+    `execution surface of ${stripTerminalControls(surface.head)} (${surface.headSha.slice(0, 7)}) against ${stripTerminalControls(surface.base)} (merge base ${surface.mergeBase.slice(0, 7)}), ${surface.changed} changed file${surface.changed === 1 ? "" : "s"}`,
+    ...listed("scripts", surface.scripts.map((entry) => stripTerminalControls(entry.name ? `${entry.file} scripts.${entry.name}: ${JSON.stringify(shown(entry.before))} -> ${JSON.stringify(shown(entry.after))}` : `${entry.file}: ${entry.after}`))),
+    ...listed("dependencies", surface.dependencies.map((entry) => stripTerminalControls(`${entry.file} ${entry.section}${entry.name ? `.${entry.name}` : ""}: ${shown(entry.before)} -> ${shown(entry.after)}`))),
+    ...listed("lockfiles", surface.lockfiles.map(stripTerminalControls)),
+    ...listed("config", surface.config.map(stripTerminalControls)),
+    ...listed("named by a script", surface.named.map((entry) => stripTerminalControls(`${entry.file} (${entry.changed ? `${entry.changed} changed file${entry.changed === 1 ? "" : "s"}, ` : ""}${entry.by})`))),
+    ...listed("imported by an unchanged config or named script", surface.imported.map((entry) => stripTerminalControls(`${entry.file} (${entry.by})`))),
+    ...listed("committed under node_modules", surface.vendored.map(stripTerminalControls)),
+    ...listed("symlinks", surface.symlinks.map(stripTerminalControls)),
+    ...listed("downloads and runs", surface.downloads.map((entry) => stripTerminalControls(`${entry.file} scripts.${entry.name}: ${entry.line}`))),
     ...(traps.length ? listed("checkout/editor traps", traps) : []),
     `changed test files: ${surface.tests}`,
     surface.lintSurfaceChanged ? `typecheck/lint surface: changes seen (${lintParts.join(", ")})` : "typecheck/lint surface: no change seen",

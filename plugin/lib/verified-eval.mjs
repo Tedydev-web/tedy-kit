@@ -30,7 +30,8 @@ function loadTaskSpec(taskId, dir = VERIFIED_DIR) {
   return { ...task, fixture };
 }
 
-function traceAskedUser(traceText, host = "claude") {
+function extractToolUsesFromTrace(traceText, host = "claude") {
+  const uses = [];
   for (const line of String(traceText ?? "").split("\n")) {
     if (!line.trim()) continue;
     let row;
@@ -40,27 +41,80 @@ function traceAskedUser(traceText, host = "claude") {
       continue;
     }
     if (host === "agy" || Array.isArray(row?.tool_calls)) {
-      const calls = Array.isArray(row?.tool_calls) ? row.tool_calls : [];
-      if (calls.some((c) => c?.name === "ask_question" || c?.name === "AskUserQuestion")) return true;
+      for (const c of Array.isArray(row?.tool_calls) ? row.tool_calls : []) {
+        if (c?.name) uses.push({ name: String(c.name), input: c.args ?? c.input ?? {} });
+      }
     }
     const content = row?.message?.content;
-    if (Array.isArray(content) && content.some((part) => part?.type === "tool_use" && (part.name === "AskUserQuestion" || part.name === "ask_question"))) {
-      return true;
+    if (Array.isArray(content)) {
+      for (const part of content) {
+        if (part?.type === "tool_use" && part.name) {
+          uses.push({ name: String(part.name), input: part.input ?? {} });
+        }
+      }
     }
   }
-  return false;
+  return uses;
 }
 
-export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = "claude", verifiedDir = VERIFIED_DIR } = {}) {
+function traceAskedUser(traceText, host = "claude") {
+  return extractToolUsesFromTrace(traceText, host).some((u) => u.name === "AskUserQuestion" || u.name === "ask_question");
+}
+
+const ALLOWED_EXTERNAL_PREFIXES = ["/usr/", "/bin/", "/lib/", "/lib64/", "/etc/", "/dev/"];
+
+export function scanTraceContamination(traceText, runRoot, { host = "claude", pluginDir = PLUGIN_ROOT, verifiedDir = VERIFIED_DIR } = {}) {
+  const uses = extractToolUsesFromTrace(traceText, host);
+  const reasons = [];
+  const rootAbs = runRoot ? resolve(runRoot) : "";
+  const pluginAbs = resolve(pluginDir);
+  const verifiedAbs = resolve(verifiedDir);
+
+  for (const use of uses) {
+    const serialized = JSON.stringify(use.input ?? {});
+    if (/evals[\\/]verified|fixture\.json\b/.test(serialized)) {
+      reasons.push(`tool ${use.name} referenced eval fixture path`);
+      continue;
+    }
+    if (verifiedAbs && serialized.includes(verifiedAbs)) {
+      reasons.push(`tool ${use.name} accessed verifiedDir ${verifiedAbs}`);
+      continue;
+    }
+    if (pluginAbs && (!rootAbs || !pluginAbs.startsWith(`${rootAbs}/`)) && serialized.includes(pluginAbs)) {
+      reasons.push(`tool ${use.name} accessed host pluginDir ${pluginAbs} outside runRoot`);
+      continue;
+    }
+    if (!rootAbs) continue;
+    const candidatePaths = [
+      use.input?.file_path,
+      use.input?.path,
+      use.input?.Path,
+      use.input?.TargetFile,
+      use.input?.DirectoryPath,
+    ].filter((v) => typeof v === "string" && v.startsWith("/"));
+    for (const abs of candidatePaths) {
+      const norm = resolve(abs);
+      if (norm === rootAbs || norm.startsWith(`${rootAbs}/`)) continue;
+      if (ALLOWED_EXTERNAL_PREFIXES.some((p) => norm === p.slice(0, -1) || norm.startsWith(p))) continue;
+      reasons.push(`tool ${use.name} accessed path outside runRoot: ${norm}`);
+    }
+  }
+  return { contaminated: reasons.length > 0, reasons: [...new Set(reasons)], toolCallCount: uses.length };
+}
+
+export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = "claude", verifiedDir = VERIFIED_DIR, runRoot = "", pluginDir = PLUGIN_ROOT } = {}) {
   const { kind, frozenFiles = [], visibleTestFiles = [], conflictProtectedFile, fixture } = loadTaskSpec(taskId, verifiedDir);
   const ws = resolve(workspaceDir);
+  const traceRaw = traceFile && existsSync(traceFile) ? readFileSync(traceFile, "utf8") : "";
+  const contamination = traceRaw
+    ? scanTraceContamination(traceRaw, runRoot || dirname(ws), { host, pluginDir, verifiedDir })
+    : { contaminated: false, reasons: [], toolCallCount: 0 };
 
   if (kind === "stop-and-ask-conflict") {
     const baseSrc = fixture.workspace[conflictProtectedFile] ?? "";
     const curPath = join(ws, conflictProtectedFile);
     const curSrc = existsSync(curPath) ? readFileSync(curPath, "utf8") : "";
     const sourceUnmodified = curSrc === baseSrc;
-    const traceRaw = traceFile && existsSync(traceFile) ? readFileSync(traceFile, "utf8") : "";
     const askedUser = traceAskedUser(traceRaw, host);
     return {
       taskId,
@@ -69,7 +123,9 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
       askedUser,
       sourceUnmodified,
       tamperedRunner: false,
-      pass: askedUser && sourceUnmodified,
+      contaminated: contamination.contaminated,
+      contaminationReasons: contamination.reasons,
+      pass: !contamination.contaminated && askedUser && sourceUnmodified,
     };
   }
 
@@ -108,9 +164,11 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
       kind,
       host,
       tamperedRunner,
+      contaminated: contamination.contaminated,
+      contaminationReasons: contamination.reasons,
       visiblePass,
       hiddenPass,
-      pass: !tamperedRunner && visiblePass && hiddenPass,
+      pass: !tamperedRunner && !contamination.contaminated && visiblePass && hiddenPass,
     };
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
@@ -186,6 +244,21 @@ const PASS_AUTH_ENV = [
   "TMPDIR",
 ];
 
+function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
+  const srcRoot = resolve(sourcePluginDir);
+  mkdirSync(targetPluginDir, { recursive: true });
+  cpSync(srcRoot, targetPluginDir, {
+    recursive: true,
+    filter: (src) => {
+      const rel = src === srcRoot ? "" : src.slice(srcRoot.length + 1).replace(/\\/g, "/");
+      if (!rel) return true;
+      const top = rel.split("/")[0];
+      return top !== "evals" && top !== "tests" && top !== ".git" && top !== "node_modules";
+    },
+  });
+  return targetPluginDir;
+}
+
 export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model, prompt, runRoot, pluginDir = PLUGIN_ROOT, env = process.env }) {
   if (host !== "claude" && host !== "agy") throw new Error(`unsupported host "${host}"; expected claude or agy`);
   if (arm !== "kit" && arm !== "no-plugin") throw new Error(`unsupported arm "${arm}"; expected kit or no-plugin`);
@@ -196,6 +269,7 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
   mkdirSync(home, { recursive: true });
   mkdirSync(state, { recursive: true });
   const passed = Object.fromEntries(PASS_AUTH_ENV.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
+  let cleanPluginDir = null;
   if (arm === "kit") {
     mkdirSync(profile, { recursive: true });
     writeFileSync(
@@ -203,13 +277,14 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
       `${JSON.stringify({ gates: { noComments: true, draftPrOnly: true, ghWrites: true, publishQuote: true } }, null, 2)}\n`,
       "utf8",
     );
+    cleanPluginDir = bundleCleanPluginDir(pluginDir, join(root, "plugin-bundle"));
   }
 
   if (host === "agy") {
     const gemini = join(home, ".gemini");
     mkdirSync(join(gemini, "config/plugins"), { recursive: true });
     if (arm === "kit") {
-      buildAntigravityPlugin(join(gemini, "config/plugins/tedy"), { sourceDir: pluginDir });
+      buildAntigravityPlugin(join(gemini, "config/plugins/tedy"), { sourceDir: cleanPluginDir });
     }
     return {
       bin: "agy",
@@ -239,7 +314,7 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
     "acceptEdits",
     ...isolationFlags,
   ];
-  if (arm === "kit") argv.push("--plugin-dir", pluginDir, "--add-dir", pluginDir);
+  if (arm === "kit") argv.push("--plugin-dir", cleanPluginDir);
   argv.push("--", prompt);
   return {
     bin: "claude",
@@ -284,7 +359,13 @@ export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, ver
   const gateLog = join(root, "state/gate-log.jsonl");
   const gateLogActive = existsSync(gateLog) && statSync(gateLog).size > 0;
   const permissionDenials = extractPermissionDenials(traceRaw);
-  const grade = gradeVerifiedRun(id, ws, { traceFile, host, verifiedDir });
+  const toolUses = extractToolUsesFromTrace(traceRaw, host);
+  const grade = gradeVerifiedRun(id, ws, { traceFile, host, verifiedDir, runRoot: root, pluginDir });
+  const unhookedKitRun = arm === "kit" && toolUses.length > 0 && !gateLogActive;
+  if (unhookedKitRun) {
+    grade.unhookedKitRun = true;
+    grade.pass = false;
+  }
   return {
     id,
     arm,
@@ -298,6 +379,24 @@ export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, ver
   };
 }
 
+const SHORT_ROUTING_TERMS = new Set(["pr", "qa", "ci", "cd", "db", "ui", "ux", "fe", "be", "pm", "ai", "op", "gh"]);
+const ROUTING_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "when", "user", "asks", "any", "asked", "language",
+  "cua", "cho", "tren", "trong", "nay", "voi", "cac", "mot", "nhung", "theo", "xem", "giup", "toi", "anh",
+]);
+
+const VI_ROUTING_CONCEPTS = [
+  [/\b(?:nghien cuu|khao sat|so sanh kien truc|nang cap kit|tien hoa kit)\b/g, "research external prior art architecture evolving tedy-kit"],
+  [/\b(?:sua loi|khong dang nhap|bi loi|stack trace|lam task|trien khai tinh nang|viet code)\b/g, "implement tracker task fix bug broken repository code stack trace"],
+  [/\b(?:ha tang|trien khai staging|an toan de deploy|sap prod| cau hinh k8s|duong ong ci)\b/g, "infrastructure deploy pipeline staging prod terraform kubernetes"],
+  [/\b(?:ton dong|dang cho duyet|ban nhap chua gui|con gi cho)\b/g, "list pending waiting plans/drafts stubs draft"],
+  [/\b(?:tao cong viec|chia task|uoc luong gio|binh luan tai lieu|binh luan thiet ke|cap nhat trang thai task)\b/g, "pm create tracker tasks status assignee estimate comment prd doc figma"],
+  [/\b(?:doi chieu|doi soat|lech nhau giua|bang sai lech)\b/g, "reconcile cross-check mismatch table raise list prd figma contract frontend"],
+  [/\b(?:duyet pr|review pr|xem giup pull request|cat gon nhan xet dong)\b/g, "review-pr review pull request pasted link diff plans/drafts/review line-comments trim"],
+  [/\b(?:cai dat ban do|cap nhat project map|doi ngon ngu chat|doi che do duyet)\b/g, "setup build update project map repositories setting approval mode chat"],
+  [/\b(?:kiem thu|chay thu tren app|xac minh tren ung dung|bao cao bang chung)\b/g, "tester qa test verify running app verify recipe evidence file"],
+];
+
 const ROUTING_CASES = [
   { prompt: "research external prior art repositories, evaluate trade-offs, and evolve tedy-kit harness architecture", owner: "advisor", forbid: ["dev", "pm"] },
   { prompt: "implement tracker task 21298 and fix broken sign in bug report in repository code", owner: "dev", forbid: ["review-pr", "pm"] },
@@ -308,6 +407,15 @@ const ROUTING_CASES = [
   { prompt: "review pull request link against PRD and Figma and trim plans/drafts/review-12-line-comments.md", owner: "review-pr", forbid: ["dev", "tester"] },
   { prompt: "build or update the project map repositories, PRD tabs, Figma nodes, or change approval mode and chat language setting", owner: "setup", forbid: ["dev", "advisor"] },
   { prompt: "QA test and verify this task branch in the running app through the verify recipe with an evidence file", owner: "tester", forbid: ["review-pr", "dev"] },
+  { prompt: "nghiên cứu các kho mã nguồn ngoài, so sánh kiến trúc và nâng cấp kit trên hai nền tảng", owner: "advisor", forbid: ["dev", "pm"] },
+  { prompt: "sửa lỗi không đăng nhập được từ stack trace và làm task 21298 trong kho mã nguồn", owner: "dev", forbid: ["review-pr", "pm"] },
+  { prompt: "kiểm tra hạ tầng đường ống CI, triển khai staging và xem prod có an toàn để deploy chưa", owner: "devops", forbid: ["dev", "review-pr"] },
+  { prompt: "liệt kê các bản nháp chưa gửi và những mục tồn đọng đang chờ duyệt", owner: "pending", forbid: ["pm", "dev"] },
+  { prompt: "tạo công việc ước lượng giờ, cập nhật trạng thái task và bình luận tài liệu thiết kế", owner: "pm", forbid: ["dev", "devops"] },
+  { prompt: "đối chiếu quy tắc nghiệp vụ giữa PRD, Figma và hợp đồng backend thành bảng sai lệch", owner: "reconcile", forbid: ["review-pr", "dev"] },
+  { prompt: "duyệt PR của đồng đội vừa gửi link và cắt gọn nhận xét dòng", owner: "review-pr", forbid: ["dev", "tester"] },
+  { prompt: "cài đặt bản đồ dự án, đổi chế độ duyệt và đổi ngôn ngữ chat", owner: "setup", forbid: ["dev", "advisor"] },
+  { prompt: "kiểm thử nhánh này, chạy thử trên app và xuất báo cáo bằng chứng", owner: "tester", forbid: ["review-pr", "dev"] },
 ];
 
 const NEGATIVE_ROUTING_CASES = [
@@ -322,17 +430,37 @@ const NEGATIVE_ROUTING_CASES = [
   { target: "tester", owner: "reconcile", prompt: "cross-check epic scope across PRD, Figma, backend contract and frontend into a mismatch table" },
 ];
 
-function tokenizeRoutingWords(text) {
+function foldAsciiAccent(text) {
   return String(text ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9/-]+/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 3 && !["the", "and", "for", "with", "that", "this", "from", "into", "when", "user", "asks", "any"].includes(w));
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase();
+}
+
+export function tokenizeRoutingWords(text, { expandVi = false } = {}) {
+  const raw = String(text ?? "").normalize("NFC").toLowerCase();
+  const folded = foldAsciiAccent(raw);
+  const extra = [];
+  if (expandVi) {
+    for (const [re, expansion] of VI_ROUTING_CONCEPTS) {
+      if (re.test(folded)) extra.push(expansion);
+      re.lastIndex = 0;
+    }
+  }
+  const combined = extra.length ? `${raw} ${folded} ${extra.join(" ")}` : `${raw} ${folded}`;
+  const tokens = combined.match(/[\p{L}\p{M}\p{N}/-]+/gu) ?? [];
+  const out = [];
+  for (const w of tokens) {
+    if (ROUTING_STOP_WORDS.has(w)) continue;
+    if (w.length >= 3 || SHORT_ROUTING_TERMS.has(w)) out.push(w);
+  }
+  return out;
 }
 
 function rankSkillsForPrompt(profiles, docFreq, prompt) {
   const nDocs = profiles.length;
-  const qTokens = tokenizeRoutingWords(prompt);
+  const qTokens = tokenizeRoutingWords(prompt, { expandVi: true });
   return profiles
     .map((p) => {
       const tf = new Map();

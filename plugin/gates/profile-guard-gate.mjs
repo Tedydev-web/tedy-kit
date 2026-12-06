@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { TRUSTED_FAST_PATH_BASES, inside, real, resolveTrustedCli } from "../lib/cli-registry.mjs";
+import { TRUSTED_FAST_PATH_BASES, collectInodes, inside, real, realDeep, resolveTrustedCli, sharesInode } from "../lib/cli-registry.mjs";
 import { callFields, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { WRITE_CALL, codeChanges, foldLiteralConcat, namesInCode } from "../lib/profile-guard-code.mjs";
@@ -373,7 +373,7 @@ function changesAgySettings(dir, tokens, command, agy) {
   return namesInCode(dir, command, (text) => agyCodeMentions(text, agy), (path) => inside(KIT_ROOT, path));
 }
 
-const realFile = (path) => join(real(dirname(path)), basename(path));
+const realFile = realDeep;
 
 const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
 const stronger = (a, b) => (!a ? b : !b ? a : STRONGER.indexOf(a) <= STRONGER.indexOf(b) ? a : b);
@@ -461,16 +461,18 @@ const LOCKS_MENTION = /[\\/]locks[\\/][0-9a-f]{16}\.lock\b|[\\/]\.local[\\/]stat
 const grantsCodeMention = (text, grantsRoots) => GRANTS_MENTION.test(text) || grantsRoots.some((root) => text.includes(root));
 const locksCodeMention = (text, locksRoots) => LOCKS_MENTION.test(text) || locksRoots.some((root) => text.includes(root));
 
-function touchesGrants(target, grantsRoots, recursive = false) {
-  return grantsRoots.some((root) => inside(root, target) || (recursive && inside(target, root)));
+function touchesGrants(target, grantsRoots, recursive = false, inodeSet = null) {
+  return sharesInode(target, inodeSet) || grantsRoots.some((root) => inside(root, target) || (recursive && inside(target, root)));
 }
 
 export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir() } = {}) {
   const cwd = input.cwd ?? process.cwd();
   const grantsRaw = resolve(state, "grants");
   const grantsRoots = [...new Set([grantsRaw, real(grantsRaw), realFile(grantsRaw)])];
+  const grantInodes = collectInodes(grantsRaw);
   const locksRaw = resolve(state, "locks");
   const locksRoots = [...new Set([locksRaw, real(locksRaw), realFile(locksRaw)])];
+  const lockInodes = collectInodes(locksRaw);
   const guarded = new Set(GUARDED_FILES.flatMap((name) => [real(join(profile, name)), realFile(join(profile, name))]));
   const settingsFiles = [settings, join(dirname(settings), "settings.local.json")];
   const files = new Set([...settingsFiles, ...settingsFiles.map(real), ...settingsFiles.map(realFile)]);
@@ -484,8 +486,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     if (typeof raw === "string") {
       if (GRANTS_MENTION.test(raw)) return GRANTS_REASON;
       const resolved = resolve(cwd, expandHome(raw));
-      if ([resolved, real(resolved), realFile(resolved)].some((target) => touchesGrants(target, grantsRoots, input.tool_name === "Grep"))) return GRANTS_REASON;
-    } else if (input.tool_name === "Grep" && touchesGrants(real(resolve(cwd)), grantsRoots, true)) {
+      if ([resolved, real(resolved), realFile(resolved)].some((target) => touchesGrants(target, grantsRoots, input.tool_name === "Grep", grantInodes))) return GRANTS_REASON;
+    } else if (input.tool_name === "Grep" && touchesGrants(real(resolve(cwd)), grantsRoots, true, grantInodes)) {
       return GRANTS_REASON;
     }
     return null;
@@ -496,8 +498,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     if (GRANTS_MENTION.test(path)) return GRANTS_REASON;
     const resolved = resolve(cwd, expandHome(path));
     const targets = [resolved, real(resolved), realFile(resolved)];
-    if (targets.some((target) => touchesGrants(target, grantsRoots))) return GRANTS_REASON;
-    if (targets.some((target) => touchesGrants(target, locksRoots))) return LOCKS_REASON;
+    if (targets.some((target) => touchesGrants(target, grantsRoots, false, grantInodes))) return GRANTS_REASON;
+    if (targets.some((target) => touchesGrants(target, locksRoots, false, lockInodes))) return LOCKS_REASON;
     if (targets.some((target) => guarded.has(target))) return REASON;
     if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
     if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
@@ -510,8 +512,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (GRANTS_MENTION.test(raw)) return GRANTS_REASON;
       const resolved = resolve(cwd, expandHome(raw));
       const targets = [resolved, real(resolved), realFile(resolved)];
-      if (targets.some((target) => touchesGrants(target, grantsRoots, true))) return GRANTS_REASON;
-      if (targets.some((target) => touchesGrants(target, locksRoots, true))) return LOCKS_REASON;
+      if (targets.some((target) => touchesGrants(target, grantsRoots, true, grantInodes))) return GRANTS_REASON;
+      if (targets.some((target) => touchesGrants(target, locksRoots, true, lockInodes))) return LOCKS_REASON;
       if (targets.some((target) => guarded.has(target))) return REASON;
       if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
       if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
@@ -535,14 +537,14 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     for (const { text, dir, changesDir } of walkCommands(item.tool_input.command, item.cwd ?? cwd).parts) {
       if (changesDir) continue;
       const tokens = tokenize(text);
-      if (tokens.some((token) => spellings(token).some((form) => [resolve(dir, expandHome(form)), real(resolve(dir, expandHome(form))), realFile(resolve(dir, expandHome(form)))].some((target) => touchesGrants(target, grantsRoots))))) return GRANTS_REASON;
+      if (tokens.some((token) => spellings(token).some((form) => [resolve(dir, expandHome(form)), real(resolve(dir, expandHome(form))), realFile(resolve(dir, expandHome(form)))].some((target) => touchesGrants(target, grantsRoots, false, grantInodes))))) return GRANTS_REASON;
       const command = commandTokens(text);
       if (namesInCode(dir, command, (body) => grantsCodeMention(body, grantsRoots), trustedKit, true)) return GRANTS_REASON;
       const readsForLocks = readsOnly(dir, command, GIT_READS);
       const prog0 = basename(command[0] ?? "");
       const lastPosIdx = prog0 === "mv" ? tokens.findLastIndex((t) => !t.startsWith("-") && !OUTPUT_REDIRECT.test(t)) : -1;
       const deletesLocksAt = (at) => (["rm", "rmdir", "unlink", "shred", "trash", "trash-put"].includes(prog0) && !OUTPUT_REDIRECT.test(tokens[at])) || (prog0 === "mv" && at !== lastPosIdx) || (prog0 === "find" && command.some((c) => /^-(?:delete|exec|execdir|ok|okdir)$/.test(c)));
-      if (tokens.some((token, at) => (!readsForLocks || writtenAt(tokens, at)) && spellings(token).some((form) => [resolve(dir, expandHome(form)), real(resolve(dir, expandHome(form))), realFile(resolve(dir, expandHome(form)))].some((target) => touchesGrants(target, locksRoots, deletesLocksAt(at)))))) return LOCKS_REASON;
+      if (tokens.some((token, at) => (!readsForLocks || writtenAt(tokens, at)) && spellings(token).some((form) => [resolve(dir, expandHome(form)), real(resolve(dir, expandHome(form))), realFile(resolve(dir, expandHome(form)))].some((target) => touchesGrants(target, locksRoots, deletesLocksAt(at), lockInodes))))) return LOCKS_REASON;
       if (namesInCode(dir, command, (body) => locksCodeMention(body, locksRoots), trustedKit)) return LOCKS_REASON;
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
       const ctlVerdict = classifyTrustedTedyOrCtl(dir, command, tokens, { places, guarded, files, agy, grantsRoots, locksRoots, releaseRoot });

@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a teammate's pull request against the PRD, Figma and backend or contract code, draft line-by-line hints in the user's style and the map's review language, and post them only after the user approves. Use for "review PR" or "review pull request" in any language, a pasted PR link, and requests on an existing review draft (plans/drafts/review-*-line-comments.md) to show, trim, reword, post or check replies. Not for reviewing your own branch before opening a PR; that is /tedy:dev.
+description: Use for "review PR" or "review pull request" in any language against PRD, Figma and contract code, a pasted teammate PR link or git diff, or requests on an existing review draft (plans/drafts/review-*-line-comments.md) to show, trim, reword, post or check replies. Not for reviewing your own branch before opening a PR; that is /tedy:dev.
 argument-hint: "<PR number or URL> [more PRs]"
 ---
 

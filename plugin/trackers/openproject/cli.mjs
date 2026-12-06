@@ -8,7 +8,7 @@ import { closedStatuses, closestWorkPackage, listWorkPackages } from "./dedup.mj
 import { deleteRelation, setRelation } from "./relation.mjs";
 import { resolveMap } from "../../lib/project-map.mjs";
 import { secretShaped } from "../../lib/public-scan.mjs";
-import { findUnsafeUnicode } from "../../lib/unicode-safety.mjs";
+import { findUnsafeUnicode, stripTerminalControls } from "../../lib/unicode-safety.mjs";
 import { approvalLines, renderRollbackItem, renderWorkPackageDraft } from "../../lib/publish-approval-render.mjs";
 import { snapshotPath } from "../../lib/draft-lint.mjs";
 import { chatLanguage } from "../../lib/labels.mjs";
@@ -26,7 +26,7 @@ function projectOf(flags) {
 }
 
 const today = () => new Date().toLocaleDateString("en-CA");
-const similarNote = (similar) => ` | similar ${similar.band} #${similar.id} ${similar.score.toFixed(2)} [${similar.status}] "${similar.subject}"${similar.closed ? " closed: never merge, create new with relates" : ""}`;
+const similarNote = (similar) => ` | similar ${similar.band} #${similar.id} ${similar.score.toFixed(2)} [${stripTerminalControls(similar.status)}] "${stripTerminalControls(similar.subject)}"${similar.closed ? " closed: never merge, create new with relates" : ""}`;
 
 const resolveParent = (draft, mapping, created) => (typeof draft.parent === "string" ? mapping[draft.parent] ?? created[draft.parent] : draft.parent);
 
@@ -179,14 +179,14 @@ async function apply(client, project, drafts, file, recorded) {
     const want = expected[draft.slug] ?? { subject: draft.subject, description: draft.description };
     const same = read.subject === want.subject && (read.description?.raw ?? "").trim() === want.description.trim();
     verified += same ? 1 : 0;
-    console.log(`#${id} ${same ? "matches" : "DIFFERS"} ${read.subject}`);
+    console.log(`#${id} ${same ? "matches" : "DIFFERS"} ${stripTerminalControls(read.subject)}`);
   }
   for (const failure of relationFailures) console.log(`relation failed: ${failure}`);
   console.log(`verified ${verified}/${drafts.length}${relationFailures.length ? `; ${relationFailures.length} relation(s) failed` : ""}`);
   return verified === drafts.length && !relationFailures.length ? 0 : 1;
 }
 
-const describe = (workPackage) => `#${workPackage.id} "${workPackage.subject}" [${workPackage._links.status.title}]`;
+const describe = (workPackage) => `#${workPackage.id} "${stripTerminalControls(workPackage.subject)}" [${stripTerminalControls(workPackage._links.status.title)}]`;
 
 async function quickSet(client, id, flags, recorded) {
   const current = await client.request(`/api/v3/work_packages/${id}`);
@@ -437,7 +437,7 @@ async function main(input) {
   const flags = { ...Object.fromEntries(args.flatMap((arg, index) => (arg.startsWith("--") ? [[arg.slice(2), args[index + 1] === undefined || args[index + 1].startsWith("--") ? true : args[index + 1]]] : []))) };
   const client = loadConfig();
   if (command === "get" && target) {
-    for (const path of getPaths(target, flags)) console.log(JSON.stringify(await client.request(path), null, 1));
+    for (const path of getPaths(target, flags)) console.log(stripTerminalControls(JSON.stringify(await client.request(path), null, 1)));
     return 0;
   }
   if (command === "list") return list(client, flags);

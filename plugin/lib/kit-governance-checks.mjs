@@ -1,0 +1,406 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { CLI_CAPABILITIES } from "./cli-registry.mjs";
+import { maskStringsAndComments } from "./comment-scan.mjs";
+import { isScaffoldStubCli, kitSkills } from "./kit-checks.mjs";
+import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
+import { trackerWriters } from "./tracker.mjs";
+import { evaluateSkillRoutingLexical } from "./verified-eval.mjs";
+
+const SKIP_DIRS = new Set([".git", "node_modules", "results", "evals"]);
+const HOOK_TOP_KEYS = new Set(["hooks", "description"]);
+const HOOK_GROUP_KEYS = new Set(["matcher", "hooks"]);
+const HOOK_HANDLER_KEYS = new Set(["type", "command", "timeout", "onFailure", "if", "async", "statusMessage"]);
+const MAX_POST_COMPACT_SKILL_CHARS = 19600;
+
+const EXTRA_CLI_VERBS = {
+  "antigravity-build.mjs": ["build", "check"],
+  "doc-comment-file.mjs": ["post"],
+  "domain-check.mjs": ["scan", "verify-findings"],
+  "draft-lint.mjs": ["pin-sources", "pr-comment", "carry", "pr-reply", "doc-comment", "figma-comment"],
+  "dual-host-smoke.mjs": ["check", "live"],
+  "evidence.mjs": ["build", "check", "none"],
+  "figma-comments.mjs": ["list", "post", "reply", "delete"],
+  "figma-read.mjs": ["text", "style", "props", "diff", "versions", "changes", "image", "snapshot"],
+  "gdoc-comments.mjs": ["list", "changed", "export", "reply", "anchor", "edit", "delete"],
+  "github-write.mjs": ["post", "reply", "edit", "pr-body", "resolve", "unresolve"],
+  "handoff.mjs": ["create", "check", "list"],
+  "infra-run.mjs": ["read", "preview", "run", "input"],
+  "kb-search.mjs": ["search", "agenda", "get", "stats", "rebuild"],
+  "kit-ctl.mjs": ["check", "inspect", "adr", "impact", "audit", "graph-write", "map-html", "trace-slice", "scaffold", "delete"],
+  "lens-yield.mjs": ["report", "replies"],
+  "op-status.mjs": ["plan"],
+  "outbox.mjs": ["summary", "list", "stage", "clear"],
+  "pending.mjs": ["list", "stub", "done"],
+  "prd-section.mjs": ["find", "index"],
+  "prior-art-index.mjs": ["check", "write"],
+  "prior-art-sweep.mjs": ["subtitle"],
+  "profile.mjs": ["init", "doctor", "show", "set", "path", "pin", "rebase", "publish-approval", "antigravity-sync"],
+  "project-map.mjs": ["resolve", "missing", "get", "set", "doctor", "explain", "schema", "init-schema", "migrate", "discover"],
+  "project-state.mjs": ["get", "set", "migrate"],
+  "public-scan.mjs": ["tree", "file", "history"],
+  "review-calibration.mjs": ["match", "record", "stale", "stamp"],
+  "review-worktree.mjs": ["create", "remove", "path"],
+  "session-search.mjs": ["search", "around", "stats"],
+  "studio.mjs": ["cockpit", "canvas", "help"],
+  "tedy-cli.mjs": ["init", "sync", "doctor", "compat", "clean-host", "uninstall", "release", "kb", "session", "adr", "impact", "inspect", "check", "graph-write", "map-html", "audit", "trace-slice", "sweep", "studio", "status", "handoff", "outbox", "undo", "map", "domain-check", "ui-check", "digest", "version", "help"],
+  "undo.mjs": ["list", "pop"],
+  "verify-secret.mjs": ["init", "set", "run"],
+};
+
+export const RULES_ENFORCEMENT_LEDGER = Object.freeze([
+  { rule: 1, mode: "judgment-only", surfaces: ["plugin/shared/agent-core.md"] },
+  { rule: 2, mode: "mechanical", surfaces: ["plugin/lib/draft-lint.mjs", "plugin/tests/draft-lint.test.mjs"] },
+  { rule: 3, mode: "mechanical", surfaces: ["plugin/gates/publish-quote-gate.mjs", "plugin/lib/action-grant.mjs"] },
+  { rule: 4, mode: "mechanical", surfaces: ["plugin/gates/git-gate.mjs", "plugin/gates/host-write-gate.mjs"] },
+  { rule: 5, mode: "mechanical", surfaces: ["plugin/gates/git-gate.mjs", "plugin/lib/release.mjs"] },
+  { rule: 6, mode: "mechanical", surfaces: ["plugin/gates/git-gate.mjs", "plugin/lib/project-map.mjs"] },
+  { rule: 7, mode: "mechanical", surfaces: ["plugin/lib/verified-eval.mjs", "plugin/shared/reconcile-flow.md"] },
+  { rule: 8, mode: "judgment-only", surfaces: ["plugin/shared/decision-points.md"] },
+  { rule: 9, mode: "judgment-only", surfaces: ["plugin/skills/dev/references/rebut.md"] },
+  { rule: 10, mode: "mechanical", surfaces: ["plugin/gates/no-comments-gate.mjs", "plugin/lib/comment-scan.mjs"] },
+  { rule: 11, mode: "mechanical", surfaces: ["plugin/lib/push-report.mjs", "plugin/gates/git-gate.mjs"] },
+  { rule: 12, mode: "mechanical", surfaces: ["plugin/lib/studio-render.mjs", "plugin/lib/evidence.mjs"] },
+  { rule: 13, mode: "mechanical", surfaces: ["plugin/lib/session-hooks.mjs", "plugin/lib/action-grant.mjs"] },
+  { rule: 14, mode: "judgment-only", surfaces: ["plugin/shared/decision-points.md"] },
+  { rule: 15, mode: "judgment-only", surfaces: ["plugin/shared/decision-points.md"] },
+  { rule: 16, mode: "mechanical", surfaces: ["plugin/lib/verified-eval.mjs", "plugin/lib/session-hooks.mjs"] },
+  { rule: 17, mode: "mechanical", surfaces: ["plugin/lib/session-hooks.mjs", "plugin/lib/antigravity-hook.mjs"] },
+  { rule: 18, mode: "mechanical", surfaces: ["plugin/gates/host-write-gate.mjs", "plugin/gates/tester-gate.mjs"] },
+  { rule: 19, mode: "mechanical", surfaces: ["plugin/lib/task-lint.mjs", "plugin/tests/task-lint.test.mjs"] },
+  { rule: 20, mode: "mechanical", surfaces: ["plugin/lib/pending.mjs", "plugin/tests/pending.test.mjs"] },
+  { rule: 21, mode: "mechanical", surfaces: ["plugin/gates/git-gate.mjs", "plugin/lib/tracker.mjs"] },
+  { rule: 22, mode: "judgment-only", surfaces: ["plugin/shared/reconcile-flow.md"] },
+  { rule: 23, mode: "judgment-only", surfaces: ["plugin/skills/review-pr/SKILL.md"] },
+  { rule: 24, mode: "judgment-only", surfaces: ["plugin/skills/dev/SKILL.md"] },
+  { rule: 25, mode: "mechanical", surfaces: ["plugin/lib/publish-batch.mjs", "plugin/gates/git-gate.mjs"] },
+  { rule: 26, mode: "mechanical", surfaces: ["plugin/lib/review-calibration.mjs"] },
+  { rule: 27, mode: "mechanical", surfaces: ["plugin/lib/kit-ctl.mjs", "plugin/lib/kit-digest.mjs"] },
+]);
+
+export { isScaffoldStubCli as isUntouchedScaffoldCli };
+
+export function compareCountedBaseline(current, baseline, label) {
+  if (current > baseline) return [`${label} grew (${current} > ${baseline}); fix the new violation`];
+  if (current < baseline) return [`${label} shrank (${current} < ${baseline}); lower the baseline constant to ${current}`];
+  return [];
+}
+
+export function cliCapabilityCoverageErrors(repo, manifest) {
+  const errors = [];
+  const manifestIds = new Set();
+  for (const cli of manifest.clis ?? []) {
+    manifestIds.add(`${cli.id}.mjs`);
+    if (isScaffoldStubCli(repo, cli)) continue;
+    const cap = CLI_CAPABILITIES[`${cli.id}.mjs`];
+    if (!cap) {
+      errors.push(`CLI_CAPABILITIES missing entry for manifest CLI "${cli.id}.mjs"`);
+      continue;
+    }
+    if (cap.id !== cli.id) {
+      errors.push(`CLI_CAPABILITIES["${cli.id}.mjs"].id is "${cap.id}", expected "${cli.id}"`);
+    }
+    const eff = cap.effects;
+    if (!eff || typeof eff.writesState !== "boolean" || typeof eff.networkWrite !== "boolean" || typeof eff.mutatesHost !== "boolean") {
+      errors.push(`CLI_CAPABILITIES["${cli.id}.mjs"] missing boolean effects { writesState, networkWrite, mutatesHost }`);
+    }
+  }
+  const retired = new Set(manifest.retired ?? []);
+  if ((manifest.clis ?? []).length >= 40) {
+    for (const key of Object.keys(CLI_CAPABILITIES)) {
+      if (key === "tedy.mjs" || key === "tedy-cli.mjs" || retired.has(key)) continue;
+      if (!manifestIds.has(key)) {
+        errors.push(`CLI_CAPABILITIES["${key}"] has no matching entry in kit.manifest.json clis`);
+      }
+    }
+  }
+  return errors;
+}
+
+function buildKnownCliVerbsMap() {
+  const map = new Map();
+  const addVerbs = (script, verbs) => {
+    if (!Array.isArray(verbs)) return;
+    if (!map.has(script)) map.set(script, new Set());
+    const set = map.get(script);
+    for (const v of verbs) {
+      if (typeof v === "string" && !v.startsWith("-")) set.add(v);
+    }
+  };
+  for (const [script, cap] of Object.entries(CLI_CAPABILITIES)) {
+    if (Array.isArray(cap.readVerbs)) addVerbs(script, cap.readVerbs);
+    if (Array.isArray(cap.reviewerVerbs)) addVerbs(script, cap.reviewerVerbs);
+  }
+  for (const [script, verbs] of Object.entries(KIT_PUBLISH_WRITE_VERBS)) addVerbs(script, verbs);
+  for (const [script, verbs] of Object.entries(KIT_PUBLISH_APPLY_VERBS)) addVerbs(script, verbs);
+  for (const adapter of trackerWriters()) {
+    addVerbs(adapter.cli, [...(adapter.readVerbs ?? []), ...(adapter.writeVerbs ?? []), ...(adapter.applyVerbs ?? []), "preview", "pr-body"]);
+  }
+  for (const [script, verbs] of Object.entries(EXTRA_CLI_VERBS)) addVerbs(script, verbs);
+  return map;
+}
+
+function walkMarkdownFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walkMarkdownFiles(full, out);
+    else if (entry.isFile() && entry.name.endsWith(".md")) out.push(full);
+  }
+  return out;
+}
+
+export function cliVerbReferenceErrors(repo) {
+  const knownMap = buildKnownCliVerbsMap();
+  const files = [
+    ...["README.md", "AGENTS.md", "CLAUDE.md"].map((f) => join(repo, f)).filter((f) => existsSync(f)),
+    ...walkMarkdownFiles(join(repo, "docs/specs")),
+    ...walkMarkdownFiles(join(repo, "plugin")),
+  ];
+  const spanRe = /`([^`\n]+)`/g;
+  const callRe = /(?:^|\s)(?:node\s+)?(?:(?:\$\{CLAUDE_PLUGIN_ROOT\}|<plugin>|plugin|scripts)\/[A-Za-z0-9_./-]*\/)?([a-z][a-z0-9-]*\.mjs)\s+([a-z][a-z0-9-]*)(?=\s|$)/g;
+  const errors = [];
+  for (const abs of files) {
+    const rel = relative(repo, abs).replace(/\\/g, "/");
+    const lines = readFileSync(abs, "utf8").split("\n");
+    lines.forEach((line, idx) => {
+      for (const span of line.matchAll(spanRe)) {
+        const content = span[1];
+        for (const m of content.matchAll(callRe)) {
+          const [, scriptName, verb] = m;
+          const allowed = knownMap.get(scriptName);
+          if (!allowed || allowed.size === 0) continue;
+          if (!allowed.has(verb)) {
+            errors.push(`${rel}:${idx + 1}: references unknown subcommand "${scriptName} ${verb}" (allowed: ${[...allowed].sort().join(", ")})`);
+          }
+        }
+      }
+    });
+  }
+  return errors;
+}
+
+const CSO_WORKFLOW_PATTERNS = [
+  /\((?:[^)]*,\s*){2,}(?:build|verify|commit|post|approve|push)[^)]*\)/i,
+  /\b(?:post them (?:only )?after|hand the run to a|turn a \w+ into a [\w\s]+,\s*draft)\b/i,
+  /\bstep\s*1\b/i,
+];
+
+export function csoDescriptionErrors(skills) {
+  const errors = [];
+  for (const { name, text } of skills) {
+    const desc = text.match(/^---\n([\s\S]*?)\n---\n/)?.[1]?.match(/^description:\s*(.+)$/m)?.[1] ?? "";
+    const [positivePart] = desc.split(/\.\s*Not for\b/i);
+    if (CSO_WORKFLOW_PATTERNS.some((re) => re.test(positivePart))) {
+      errors.push(`${name}: description contains multi-step workflow summary (CSO shortcut hazard); state triggering symptoms and boundaries only`);
+    }
+  }
+  return errors;
+}
+
+export function findDuplicateJsonKeys(jsonText) {
+  const src = String(jsonText ?? "");
+  let pos = 0;
+  const duplicates = [];
+
+  const skipWs = () => {
+    while (pos < src.length && /\s/.test(src[pos])) pos += 1;
+  };
+
+  const readString = () => {
+    if (src[pos] !== '"') return null;
+    pos += 1;
+    let out = "";
+    while (pos < src.length) {
+      const ch = src[pos++];
+      if (ch === '"') return out;
+      if (ch === "\\") {
+        if (pos >= src.length) break;
+        const esc = src[pos++];
+        if (esc === "u") {
+          const hex = src.slice(pos, pos + 4);
+          pos += 4;
+          out += String.fromCharCode(Number.parseInt(hex, 16) || 0);
+        } else {
+          out += esc;
+        }
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  };
+
+  const parseValue = (pathPrefix) => {
+    skipWs();
+    if (pos >= src.length) return;
+    const ch = src[pos];
+    if (ch === "{") {
+      pos += 1;
+      const seen = new Set();
+      skipWs();
+      if (src[pos] === "}") {
+        pos += 1;
+        return;
+      }
+      while (pos < src.length) {
+        skipWs();
+        const key = readString();
+        if (key === null) break;
+        const fullKey = `${pathPrefix}.${key}`;
+        if (seen.has(key)) duplicates.push(fullKey);
+        seen.add(key);
+        skipWs();
+        if (src[pos] === ":") pos += 1;
+        parseValue(fullKey);
+        skipWs();
+        if (src[pos] === ",") {
+          pos += 1;
+          continue;
+        }
+        if (src[pos] === "}") {
+          pos += 1;
+          break;
+        }
+        break;
+      }
+      return;
+    }
+    if (ch === "[") {
+      pos += 1;
+      skipWs();
+      if (src[pos] === "]") {
+        pos += 1;
+        return;
+      }
+      let idx = 0;
+      while (pos < src.length) {
+        parseValue(`${pathPrefix}[${idx++}]`);
+        skipWs();
+        if (src[pos] === ",") {
+          pos += 1;
+          continue;
+        }
+        if (src[pos] === "]") {
+          pos += 1;
+          break;
+        }
+        break;
+      }
+      return;
+    }
+    if (ch === '"') {
+      readString();
+      return;
+    }
+    while (pos < src.length && !/[\s,\]}]/.test(src[pos])) pos += 1;
+  };
+
+  parseValue("$");
+  return duplicates;
+}
+
+export function hooksJsonIntegrityErrors(repo, manifest) {
+  const errors = [];
+  for (const rel of ["plugin/hooks/hooks.json", "kit.manifest.json", "plugin/.claude-plugin/plugin.json"]) {
+    const abs = join(repo, rel);
+    if (!existsSync(abs)) continue;
+    const raw = readFileSync(abs, "utf8");
+    for (const dup of findDuplicateJsonKeys(raw)) {
+      errors.push(`${rel}: duplicate JSON key at ${dup}`);
+    }
+  }
+  const hooksAbs = join(repo, "plugin/hooks/hooks.json");
+  if (existsSync(hooksAbs)) {
+    const parsed = JSON.parse(readFileSync(hooksAbs, "utf8"));
+    for (const k of Object.keys(parsed)) {
+      if (!HOOK_TOP_KEYS.has(k)) errors.push(`plugin/hooks/hooks.json: unknown top-level key "${k}"`);
+    }
+    for (const [event, groups] of Object.entries(parsed.hooks ?? {})) {
+      if (!Array.isArray(groups)) {
+        errors.push(`plugin/hooks/hooks.json: hooks.${event} must be an array`);
+        continue;
+      }
+      groups.forEach((group, gIdx) => {
+        for (const gk of Object.keys(group ?? {})) {
+          if (!HOOK_GROUP_KEYS.has(gk)) errors.push(`plugin/hooks/hooks.json: hooks.${event}[${gIdx}] unknown key "${gk}"`);
+        }
+        for (const [hIdx, handler] of (Array.isArray(group?.hooks) ? group.hooks : []).entries()) {
+          for (const hk of Object.keys(handler ?? {})) {
+            if (!HOOK_HANDLER_KEYS.has(hk)) {
+              errors.push(`plugin/hooks/hooks.json: hooks.${event}[${gIdx}].hooks[${hIdx}] unknown key "${hk}"`);
+            }
+          }
+        }
+      });
+    }
+  }
+  for (const skill of manifest?.skills ?? []) {
+    const abs = join(repo, skill.path);
+    if (!existsSync(abs)) continue;
+    const len = readFileSync(abs, "utf8").length;
+    if (len > MAX_POST_COMPACT_SKILL_CHARS) {
+      errors.push(`${skill.path}: ${len} chars exceeds post-compaction skill ceiling (${MAX_POST_COMPACT_SKILL_CHARS})`);
+    }
+  }
+  return errors;
+}
+
+export function rulesEnforcementLedgerErrors(repo) {
+  const errors = [];
+  const seen = new Set();
+  for (const entry of RULES_ENFORCEMENT_LEDGER) {
+    seen.add(entry.rule);
+    if (entry.mode !== "mechanical" && entry.mode !== "judgment-only") {
+      errors.push(`RULES_ENFORCEMENT_LEDGER rule ${entry.rule}: invalid mode "${entry.mode}"`);
+    }
+    if (!Array.isArray(entry.surfaces) || !entry.surfaces.length) {
+      errors.push(`RULES_ENFORCEMENT_LEDGER rule ${entry.rule}: must declare at least one surface`);
+      continue;
+    }
+    for (const surf of entry.surfaces) {
+      if (!existsSync(join(repo, surf))) {
+        errors.push(`RULES_ENFORCEMENT_LEDGER rule ${entry.rule}: missing surface "${surf}"`);
+      }
+    }
+  }
+  for (let r = 1; r <= 27; r += 1) {
+    if (!seen.has(r)) errors.push(`RULES_ENFORCEMENT_LEDGER missing rule ${r}`);
+  }
+  return errors;
+}
+
+export function gateEmptyCatchErrors(repo) {
+  const gatesDir = join(repo, "plugin/gates");
+  const targets = [
+    ...(existsSync(gatesDir) ? readdirSync(gatesDir).filter((f) => f.endsWith(".mjs")).sort().map((f) => `plugin/gates/${f}`) : []),
+    "plugin/lib/action-grant.mjs",
+  ];
+  const errors = [];
+  const emptyCatchRe = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
+  for (const rel of targets) {
+    const abs = join(repo, rel);
+    if (!existsSync(abs)) continue;
+    const raw = readFileSync(abs, "utf8");
+    const masked = maskStringsAndComments(raw, "js");
+    for (const m of masked.matchAll(emptyCatchRe)) {
+      const line = masked.slice(0, m.index).split("\n").length;
+      errors.push(`${rel}:${line}: empty catch {} on security gate boundary`);
+    }
+  }
+  return errors;
+}
+
+export function runGovernanceChecks(repo, manifest) {
+  const routing = evaluateSkillRoutingLexical(repo);
+  return [
+    ...cliCapabilityCoverageErrors(repo, manifest),
+    ...cliVerbReferenceErrors(repo),
+    ...csoDescriptionErrors(kitSkills(repo)),
+    ...hooksJsonIntegrityErrors(repo, manifest),
+    ...rulesEnforcementLedgerErrors(repo),
+    ...gateEmptyCatchErrors(repo),
+    ...routing.failures.map((f) => `skill-routing: ${f}`),
+  ];
+}

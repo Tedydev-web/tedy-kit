@@ -41,8 +41,13 @@ export function foldVietnameseD(text) {
   return String(text ?? "")
     .replace(/đ/g, "d")
     .replace(/Đ/g, "D")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2 $1$2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+    .replace(/\b[A-Za-z][A-Za-z0-9]{2,}\b/g, (word) => {
+      if (!/[a-z0-9][A-Z]|[A-Z]{2,}[a-z]/.test(word)) return word;
+      const split = word
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+      return split === word ? word : `${split} ${word}`;
+    });
 }
 
 function parseFrontmatter(text) {

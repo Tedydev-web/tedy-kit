@@ -184,9 +184,53 @@ async function inspectSingleHost(repo, isAgy, { noNetwork = false, deps = {} } =
   }
 }
 
+const WIRE_TOOL_REQUIRED_FIELDS = {
+  Bash: "command",
+  Read: "file_path",
+  Edit: "file_path",
+  Write: "file_path",
+  run_command: "CommandLine",
+  read_file: "Path",
+  edit_file: "Path",
+  write_file: "Path",
+};
+
+function sanitizedWireProbeEnv(scratch, baseUrl, baseEnv = process.env) {
+  const clean = {};
+  for (const [k, v] of Object.entries(baseEnv)) {
+    if (v === undefined) continue;
+    if (
+      k === "CLAUDECODE" ||
+      k.startsWith("CLAUDE_CODE_") ||
+      k.startsWith("AGY_") ||
+      k.startsWith("ANTIGRAVITY_") ||
+      k === "NOTIFY_SOCKET" ||
+      k === "LISTEN_FDS" ||
+      k === "LISTEN_PID" ||
+      k === "TEDY_PROFILE_DIR"
+    ) {
+      continue;
+    }
+    clean[k] = v;
+  }
+  return {
+    ...clean,
+    HOME: scratch,
+    CLAUDE_CONFIG_DIR: join(scratch, ".claude"),
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+    ANTHROPIC_BASE_URL: baseUrl,
+    ANTHROPIC_API_KEY: "stub",
+    GEMINI_API_BASE_URL: baseUrl,
+    GOOGLE_GEMINI_BASE_URL: baseUrl,
+    GEMINI_API_KEY: "stub",
+  };
+}
+
 export async function probeRuntimeWireSchemas({
   hosts = [{ host: "claude", cmd: "claude", args: ["-p", "--no-session-persistence", "--setting-sources", "project", "ping"] }],
   timeoutMs = 8000,
+  baseEnv = process.env,
 } = {}) {
   const results = [];
   for (const spec of hosts) {
@@ -196,11 +240,29 @@ export async function probeRuntimeWireSchemas({
       const chunks = [];
       req.on("data", (c) => chunks.push(c));
       req.on("end", () => {
+        const rawBody = Buffer.concat(chunks).toString("utf8");
         try {
-          capturedPayload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          const parsed = JSON.parse(rawBody);
+          if (!capturedPayload || Array.isArray(parsed?.tools)) capturedPayload = parsed;
         } catch {}
-        res.writeHead(401, { "content-type": "application/json" });
-        res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "wire-probe-complete" } }));
+        const isGemini = /generateContent|streamGenerateContent|v1beta/i.test(req.url ?? "");
+        const responseBody = isGemini
+          ? {
+              candidates: [{ content: { role: "model", parts: [{ text: "DONE" }] }, finishReason: "STOP", index: 0 }],
+              usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+            }
+          : {
+              id: "msg_wire_probe_01",
+              type: "message",
+              role: "assistant",
+              model: capturedPayload?.model || "wire-probe",
+              content: [{ type: "text", text: "DONE" }],
+              stop_reason: "end_turn",
+              stop_sequence: null,
+              usage: { input_tokens: 1, output_tokens: 1 },
+            };
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(responseBody));
       });
     });
     try {
@@ -213,20 +275,14 @@ export async function probeRuntimeWireSchemas({
       await new Promise((resolveProc) => {
         const child = spawn(spec.cmd, spec.args ?? [], {
           cwd: scratch,
-          env: {
-            ...process.env,
-            HOME: scratch,
-            ANTHROPIC_BASE_URL: baseUrl,
-            ANTHROPIC_API_KEY: "stub",
-            GEMINI_API_BASE_URL: baseUrl,
-            GOOGLE_GEMINI_BASE_URL: baseUrl,
-            GEMINI_API_KEY: "stub",
-          },
+          env: sanitizedWireProbeEnv(scratch, baseUrl, baseEnv),
           stdio: "ignore",
         });
         const timer = setTimeout(() => {
           try {
-            child.kill("SIGKILL");
+            if (child.exitCode === null && child.signalCode === null) {
+              child.kill("SIGKILL");
+            }
           } catch {}
           resolveProc();
         }, timeoutMs);
@@ -248,9 +304,15 @@ export async function probeRuntimeWireSchemas({
           .filter((t) => t?.name)
           .map((t) => [t.name, Object.keys(t.input_schema?.properties ?? t.parameters?.properties ?? {}).sort()]),
       );
-      results.push({ host: spec.host, ok: capturedTools.length > 0, capturedTools, toolSchemas });
+      const contractErrors = [];
+      for (const [toolName, reqField] of Object.entries(WIRE_TOOL_REQUIRED_FIELDS)) {
+        if (toolSchemas[toolName] && !toolSchemas[toolName].includes(reqField)) {
+          contractErrors.push(`${toolName}: missing expected field "${reqField}" in [${toolSchemas[toolName].join(",")}]`);
+        }
+      }
+      results.push({ host: spec.host, ok: capturedTools.length > 0 && contractErrors.length === 0, capturedTools, toolSchemas, contractErrors });
     } catch (err) {
-      results.push({ host: spec.host, ok: false, capturedTools: [], toolSchemas: {}, error: err.message });
+      results.push({ host: spec.host, ok: false, capturedTools: [], toolSchemas: {}, contractErrors: [], error: err.message });
     } finally {
       try {
         server.close();

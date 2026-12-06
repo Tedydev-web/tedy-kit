@@ -7,6 +7,7 @@ const ISSUE_MUTATION = /\b(?:createIssue|updateIssue|closeIssue|reopenIssue|dele
 export const type = "github";
 export const label = "GitHub Issues";
 export const cli = "github-issues.mjs";
+export const readVerbs = Object.freeze(["get", "list"]);
 export const writeVerbs = Object.freeze(["apply"]);
 export const applyVerbs = Object.freeze(["set", "comment", "relation", "rollback"]);
 

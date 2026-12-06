@@ -9,6 +9,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { isGenericNonSpecificUrl } from "./prior-art-index.mjs";
 
 const RADAR_FILE = fileURLToPath(new URL("../shared/radar-sources.json", import.meta.url));
 const USAGE = "usage: prior-art-sweep.mjs --topic <query> [--domain <domain>] [--out <dir>] [--no-http] [--json] | subtitle <url> [--out <file>] | --list-domains | --help";
@@ -434,7 +435,7 @@ export function assignCandidateIds(rawCandidates) {
   const table = [];
   for (const item of rawCandidates) {
     const url = String(item?.url ?? "").trim();
-    if (!url || !/^https?:\/\//.test(url) || seen.has(url)) continue;
+    if (!url || !/^https?:\/\//.test(url) || isGenericNonSpecificUrl(url) || seen.has(url)) continue;
     seen.add(url);
     table.push({
       id: `S${table.length + 1}`,

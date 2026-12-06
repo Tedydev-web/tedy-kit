@@ -237,25 +237,51 @@ export function kitSkillMarkdownFiles(repo) {
 }
 
 const NPM_RUN_RE = /\bnpm\s+run(?:-script)?\s+([A-Za-z0-9_.:-]+)\b/g;
+const FENCE_OPEN_RE = /^\s*(`{3,}|~{3,})/;
+const SPEC_PLACEHOLDER_RE = /\b(?:TBD|TODO|FIXME)\b/;
 
-export function livingSpecCoverageErrors(manifest, specEntries) {
+export function isScaffoldStubCli(repo, cli) {
+  if (!repo || !cli?.id || !cli?.module) return false;
+  const abs = join(repo, cli.module);
+  if (!existsSync(abs)) return false;
+  const text = readFileSync(abs, "utf8");
+  return (
+    text.includes(`process.stdout.write("usage: ${cli.id}.mjs [--help]\\n");`) &&
+    text.includes(`console.error("usage: ${cli.id}.mjs [--help]");`)
+  );
+}
+
+export function livingSpecCoverageErrors(manifest, specEntries, { repo = "" } = {}) {
   const errors = [];
   const combinedSpecs = specEntries.map((s) => s.text).join("\n");
   for (const { rel, text } of specEntries) {
+    const withoutComments = String(text ?? "").replace(/<!--[\s\S]*?-->/g, "");
     const seenHeadings = new Set();
-    let fenced = false;
-    for (const line of text.split("\n")) {
-      if (FENCE.test(line)) {
-        fenced = !fenced;
-        continue;
+    let openFence = null;
+    withoutComments.split("\n").forEach((line, idx) => {
+      const fm = FENCE_OPEN_RE.exec(line);
+      if (fm) {
+        const marker = fm[1];
+        if (!openFence) {
+          openFence = { char: marker[0], len: marker.length };
+          return;
+        }
+        if (marker[0] === openFence.char && marker.length >= openFence.len && line.slice(fm[0].length).trim() === "") {
+          openFence = null;
+          return;
+        }
       }
-      if (fenced) continue;
+      if (openFence) return;
+      const unspanned = line.replace(/`[^`]*`/g, "");
+      if (SPEC_PLACEHOLDER_RE.test(unspanned)) {
+        errors.push(`living spec ${rel}:${idx + 1} contains unresolved TBD/TODO/FIXME placeholder outside code fences`);
+      }
       const hm = /^(#{2,3})\s+(.+)$/.exec(line.trim());
-      if (!hm) continue;
+      if (!hm) return;
       const key = `${hm[1]} ${hm[2].trim().toLowerCase()}`;
       if (seenHeadings.has(key)) errors.push(`living spec ${rel} has duplicate heading "${hm[0]}"`);
       seenHeadings.add(key);
-    }
+    });
   }
   for (const skill of manifest.skills ?? []) {
     if (!combinedSpecs.includes(`plugin/skills/${skill.id}/SKILL.md`)) {
@@ -275,6 +301,12 @@ export function livingSpecCoverageErrors(manifest, specEntries) {
   for (const hook of manifest.hooks ?? []) {
     if (!combinedSpecs.includes(hook.module) && !combinedSpecs.includes(`plugin/scripts/${hook.id}.mjs`)) {
       errors.push(`living specs do not document hook "${hook.id}" (${hook.module})`);
+    }
+  }
+  for (const cli of manifest.clis ?? []) {
+    if (isScaffoldStubCli(repo, cli)) continue;
+    if (!combinedSpecs.includes(`${cli.id}.mjs`) && !combinedSpecs.includes(cli.module)) {
+      errors.push(`living specs do not document CLI "${cli.id}" (${cli.module})`);
     }
   }
   for (const tracker of manifest.trackers ?? []) {

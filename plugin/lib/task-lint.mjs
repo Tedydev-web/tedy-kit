@@ -35,6 +35,8 @@ const LEAF_TYPES = new Set(["task", "bug", "user story"]);
 const BLOCKING_LINE = /^\s*[-*]\s*Blocking:/i;
 const TRIED = /\bTried:/i;
 const QUOTED = /"[^"]*"|“[^”]*”|\{[^}]*\}/g;
+const VAGUE_AC_RE = /\b(?:seamlessly|seamless|gracefully|appropriately|intuitively|intuitive|user-friendly|as\s+needed|etc\.)\b/i;
+const IMPL_LEAK_RE = /\b(?:GET|POST|PUT|PATCH|DELETE)\s+\/[A-Za-z0-9_/:.-]+|\bSELECT\s+.+\s+FROM\b|\bALTER\s+TABLE\b|\b[a-z]+[A-Z]\w*\(\)/;
 
 const readable = (text) => text.replace(LINK_TARGET, "]").replace(BARE_URL, " ");
 const prose = (text) => readable(text.replace(CODE_SPAN, " "));
@@ -131,11 +133,19 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
       const ceiling = { task: taskWordCeiling, "user story": storyWordCeiling, epic: epicWordCeiling }[kind];
       if (words > ceiling) block("desc-over", `${words} words > ${ceiling}; condense to PM altitude`);
       if (description.includes("```")) block("desc-codedump", "code fence in the description");
-      if ((readable(description).match(PATHY) ?? []).length >= 3) block("desc-codedump", "3 or more file paths in the description");
+      const pathHits = readable(description).match(PATHY) ?? [];
+      if (pathHits.length >= 3) block("desc-codedump", "3 or more file paths in the description");
+      else if (pathHits.length >= 1 || IMPL_LEAK_RE.test(prose(description).replace(QUOTED, " "))) {
+        warn("desc-impl-leak", "description names implementation details (file path, HTTP endpoint, SQL, or function call); keep work items at product/user altitude");
+      }
       const checklist = findSection(found, ["checklist"]);
       if (checklist && checkboxes(checklist) > 8) block("checklist-over", `checklist has ${checkboxes(checklist)} items > 8; split the task`);
       const ac = findSection(found, ["ac", "acceptance criteria"]);
       if (ac && checkboxes(ac) > 6) block("ac-over", `${checkboxes(ac)} acceptance criteria > 6`);
+      if (ac) {
+        const vagueHit = prose(ac).replace(QUOTED, " ").match(VAGUE_AC_RE);
+        if (vagueHit) warn("ac-vague", `acceptance criteria uses subjective qualifier "${vagueHit[0]}"; state an observable user-facing outcome`);
+      }
     }
     for (const line of blockingQuestions(description).filter((line) => !TRIED.test(line))) {
       block("oq-untried", `blocking open question has no "Tried:" trail; record where you looked before it reaches the team: ${line.trim().slice(0, 80)}`);

@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)$|^mcp__.+__(tool_call|delegate_task|create_threads|t3_thread_(launch|handoff)|t3_mcp_server_update|\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*)$",
+        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)$|^mcp__.+__(tool_call|delegate_task|schedule_task|create_threads|t3_thread_(launch|handoff|send|send_attachments)|t3_mcp_server_update|\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/gate-dispatch.mjs\"", "timeout": 60, "onFailure": "block" }
         ]

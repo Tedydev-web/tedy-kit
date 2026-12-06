@@ -116,34 +116,66 @@ function searchLines(useCase, fields, matcher, locator) {
   return hits;
 }
 
+export function detectTabWarnings(input, format = DEFAULT_FORMAT) {
+  const useCases = typeof input === "string" ? parseTab(input, format) : Array.isArray(input) ? input : [];
+  const warnings = [];
+  const idCounts = new Map();
+  for (const uc of useCases) idCounts.set(uc.id, (idCounts.get(uc.id) ?? 0) + 1);
+  for (const [id, count] of idCounts) {
+    if (count > 1) warnings.push(`WARN: duplicate use case heading "${id}" appears ${count} times in tab`);
+  }
+  for (const uc of useCases) {
+    const ruleCounts = new Map();
+    for (const field of uc.fields ?? []) {
+      for (const line of field.lines ?? []) {
+        const m = /^(?:[-*•]\s*|\()((?:BR|AF|EF)\d+[A-Za-z]?)\b/.exec(line.trim());
+        if (m) ruleCounts.set(m[1], (ruleCounts.get(m[1]) ?? 0) + 1);
+      }
+    }
+    for (const [rid, count] of ruleCounts) {
+      if (count > 1) warnings.push(`WARN: duplicate rule "${rid}" inside ${uc.id} (${count} definitions)`);
+    }
+  }
+  return warnings;
+}
+
 export function findSections(text, query, format = DEFAULT_FORMAT) {
   const useCases = parseTab(text, format);
-  if (!useCases.length) return { hits: [], tried: noUseCase(format) };
+  if (!useCases.length) return { hits: [], tried: noUseCase(format), warnings: [] };
+  const warnings = detectTabWarnings(useCases);
   const named = useCases.map((useCase) => useCase.id).filter((id) => query === id || query.startsWith(`${id} `)).sort((a, b) => b.length - a.length)[0];
   const id = named ?? query.match(UC_ID)?.[0];
   const rest = (named ? query.slice(named.length) : query.replace(UC_ID, "")).trim();
   if (!id) {
     const needle = rest.toLowerCase();
     const hits = useCases.flatMap((useCase) => searchLines(useCase, useCase.fields, { test: (line) => line.toLowerCase().includes(needle) })).slice(0, MAX_TEXT_HITS);
-    return { hits, tried: `text "${rest}" in ${useCases.length} use cases (no line)` };
+    return { hits, tried: `text "${rest}" in ${useCases.length} use cases (no line)`, warnings };
   }
-  const useCase = useCases.find((candidate) => candidate.id === id);
-  if (!useCase) return { hits: [], tried: `${id} not in tab (headings: ${useCases.map((candidate) => candidate.id).join(", ") || "none"})` };
-  if (!rest) return { hits: useCase.fields.map((field) => section(useCase, field, field.lines.join("\n"))), tried: `${id} found` };
-  const field = useCase.fields.find((candidate) => rest.toLowerCase().startsWith(candidate.name.toLowerCase()));
-  const locator = field ? rest.slice(field.name.length).trim() : rest;
-  const scope = field ? [field] : useCase.fields;
-  if (field && !locator) return { hits: [section(useCase, field, field.lines.join("\n"))], tried: `${id} found` };
-  const row = /^#\d+$/.test(locator) ? tableRow(useCase, locator) : null;
-  if (row) return { hits: [row], tried: `${id} found` };
-  const pattern = locatorPattern(locator);
-  if (pattern) {
-    const defining = searchLines(useCase, scope, pattern.define, locator);
-    const hits = defining.length || !pattern.mention ? defining : searchLines(useCase, scope, pattern.mention, locator);
-    return { hits, tried: `${id} found; locator "${locator}" (no defining or mentioning line${field ? ` in ${field.name}` : ""})` };
-  }
-  const needle = locator.toLowerCase();
-  return { hits: searchLines(useCase, scope, { test: (line) => line.toLowerCase().includes(needle) }), tried: `${id} found; text "${locator}" (no line)` };
+  const matchedUseCases = useCases.filter((candidate) => candidate.id === id);
+  if (!matchedUseCases.length) return { hits: [], tried: `${id} not in tab (headings: ${useCases.map((candidate) => candidate.id).join(", ") || "none"})`, warnings };
+  const collectForUseCase = (useCase, dupIdx) => {
+    const ucView = matchedUseCases.length > 1 ? { ...useCase, id: `${useCase.id}#${dupIdx + 1}` } : useCase;
+    if (!rest) return useCase.fields.map((field) => section(ucView, field, field.lines.join("\n")));
+    const field = useCase.fields.find((candidate) => rest.toLowerCase().startsWith(candidate.name.toLowerCase()));
+    const locator = field ? rest.slice(field.name.length).trim() : rest;
+    const scope = field ? [field] : useCase.fields;
+    if (field && !locator) return [section(ucView, field, field.lines.join("\n"))];
+    const row = /^#\d+$/.test(locator) ? tableRow(ucView, locator) : null;
+    if (row) return [row];
+    const pattern = locatorPattern(locator);
+    if (pattern) {
+      const defining = searchLines(ucView, scope, pattern.define, locator);
+      return defining.length || !pattern.mention ? defining : searchLines(ucView, scope, pattern.mention, locator);
+    }
+    const needle = locator.toLowerCase();
+    return searchLines(ucView, scope, { test: (line) => line.toLowerCase().includes(needle) });
+  };
+  const allHits = matchedUseCases.flatMap((uc, idx) => collectForUseCase(uc, idx));
+  return {
+    hits: allHits,
+    tried: rest ? `${id} found; query "${rest}" (no matching line)` : `${id} found`,
+    warnings,
+  };
 }
 
 function normalise(text) {
@@ -187,16 +219,19 @@ async function main([command, doc, ...args]) {
   const text = await fetchTab(doc, tab);
   const where = tab === undefined ? doc : `${doc} ${tab}`;
   if (command === "index") {
-    const entries = indexTab(text, format);
+    const parsedUcs = parseTab(text, format);
+    const entries = parsedUcs.map((useCase) => ({ id: useCase.id, title: useCase.title, words: countWords(useCase.lines.join(" ")) }));
     if (!entries.length) {
       console.log(`0 use cases in ${where}: ${noUseCase(format)}`);
       process.exit(1);
     }
+    for (const w of detectTabWarnings(parsedUcs)) console.error(w);
     for (const entry of entries) console.log(`${entry.id}: ${entry.title} · ${entry.words} words`);
     return;
   }
   const query = queryWords.join(" ");
-  const { hits, tried } = findSections(text, query, format);
+  const { hits, tried, warnings = [] } = findSections(text, query, format);
+  for (const w of warnings) console.error(w);
   if (!hits.length) {
     console.log(`0 hits for "${query}" in ${where}. tried: ${tried}`);
     process.exit(1);

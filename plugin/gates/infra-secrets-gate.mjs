@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { boundedGlobMatch } from "../lib/bounded-glob.mjs";
+import { collectInodes, real, realDeep, sharesInode } from "../lib/cli-registry.mjs";
 import { callFields } from "../lib/gate-log-call.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { RUNNER_SECRET_DIR } from "../lib/infra-classify-aws.mjs";
@@ -22,14 +23,6 @@ const VARIABLE = /\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/g;
 const GLOB = /[*?[]/;
 
 export const secretDirOf = (env = process.env) => join(resolve(stateDir(env)), RUNNER_SECRET_DIR);
-
-function real(path) {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
 
 const contains = (dir, path) => path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
 
@@ -59,11 +52,12 @@ function globMatches(candidate, pattern) {
   }
 }
 
-function reaches(path, dir, recursive) {
+function reaches(path, dir, recursive, secretInodes) {
+  if (sharesInode(path, secretInodes)) return true;
   const pattern = path.replace(VARIABLE, "**");
   if (GLOB.test(path.replace(VARIABLE, ""))) return [...entries(dir), ...(recursive ? ancestors(dir) : [])].some((candidate) => globMatches(candidate, pattern));
-  const target = real(path);
-  return [dir, real(dir)].some((root) => contains(root, target) || (recursive && existsSync(dir) && contains(target, root)));
+  const targets = [real(path), realDeep(path)];
+  return [dir, real(dir), realDeep(dir)].some((root) => targets.some((target) => contains(root, target) || (recursive && existsSync(dir) && contains(target, root))));
 }
 
 function runnerInputs(tokens, at) {
@@ -80,7 +74,7 @@ function runnerInputs(tokens, at) {
 
 const pathsIn = (token) => [token, ...(token.includes("=") ? [token.slice(token.indexOf("=") + 1)] : []), ...(/^fileb?:\/\//.test(token) ? [token.replace(/^fileb?:\/\//, "")] : [])].filter(Boolean);
 
-function commandReaches(command, cwd, dir) {
+function commandReaches(command, cwd, dir, secretInodes) {
   const piped = PIPED_TO_RUNNER.test(command);
   for (const { dir: at, tokens } of walkSegments(command, cwd)) {
     const exempt = runnerInputs(tokens, at);
@@ -89,7 +83,7 @@ function commandReaches(command, cwd, dir) {
     for (const [index, token] of tokens.entries()) {
       if (exempt.has(index)) continue;
       if (NAMED.test(token)) return true;
-      if (pathsIn(token).some((value) => reaches(resolve(at, expandHome(value)), dir, recursive && !value.startsWith("-")))) return true;
+      if (pathsIn(token).some((value) => reaches(resolve(at, expandHome(value)), dir, recursive && !value.startsWith("-"), secretInodes))) return true;
     }
   }
   return false;
@@ -100,6 +94,7 @@ export function evaluate(input, { secretDir = secretDirOf(), trace = {} } = {}) 
   const toolInput = input?.tool_input ?? {};
   const cwd = typeof input?.cwd === "string" ? input.cwd : process.cwd();
   const dir = resolve(secretDir);
+  const secretInodes = collectInodes(dir);
   const refuse = (check) => {
     trace.check = check;
     return REASON;
@@ -109,14 +104,14 @@ export function evaluate(input, { secretDir = secretDirOf(), trace = {} } = {}) 
     const isExecFile = /__ctx_execute_file$/.test(tool);
     const own = !isExecFile && typeof toolInput.cwd === "string" ? toolInput.cwd : process.env.CLAUDE_PROJECT_DIR ?? input?.agy?.workspacePaths?.[0] ?? cwd;
     const commands = toolInput.language === "shell" ? [toolInput.code] : Array.isArray(toolInput.commands) ? toolInput.commands.map((item) => (typeof item === "string" ? item : item?.command)) : [];
-    if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir))) return refuse("a context-mode command reaches the secrets folder");
+    if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir, secretInodes))) return refuse("a context-mode command reaches the secrets folder");
   }
-  if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir)) return refuse("the command reaches the secrets folder");
-  if (tool === "Grep" && typeof toolInput.path !== "string" && reaches(resolve(cwd), dir, true)) return refuse("a search from the working directory covers the secrets folder");
+  if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir, secretInodes)) return refuse("the command reaches the secrets folder");
+  if (tool === "Grep" && typeof toolInput.path !== "string" && reaches(resolve(cwd), dir, true, secretInodes)) return refuse("a search from the working directory covers the secrets folder");
   for (const field of PATH_FIELDS) {
     const value = toolInput[field];
     if (typeof value !== "string") continue;
-    if (NAMED.test(value) || reaches(resolve(cwd, expandHome(value)), dir, tool !== "Read")) return refuse("the path reaches the secrets folder");
+    if (NAMED.test(value) || reaches(resolve(cwd, expandHome(value)), dir, tool !== "Read", secretInodes)) return refuse("the path reaches the secrets folder");
   }
   return null;
 }

@@ -82,6 +82,23 @@ export function verifyTargetSync({ state, gemini, t3Providers, sourceProblems = 
     else if (!(key in current.hashes)) drifted.push(`missing:${key}`);
     else if (saved[key] !== current.hashes[key]) drifted.push(`modified:${key}`);
   }
+  const agyConfigs = [join(gemini, "config", "config.json")];
+  if (t3Providers && existsSync(t3Providers)) {
+    for (const entry of readdirSync(t3Providers, { withFileTypes: true })) {
+      if (entry.isDirectory()) agyConfigs.push(join(t3Providers, entry.name, "config", "config.json"));
+    }
+  }
+  const seenCfg = new Set();
+  for (const cfgPath of agyConfigs) {
+    if (!existsSync(cfgPath)) continue;
+    try {
+      const realCfg = realpathSync(cfgPath);
+      if (seenCfg.has(realCfg)) continue;
+      seenCfg.add(realCfg);
+      const parsed = JSON.parse(readFileSync(cfgPath, "utf8"));
+      if (parsed?.plugins?.tedy?.enabled === false) drifted.push(`disabled:plugins.tedy (${cfgPath})`);
+    } catch {}
+  }
   return {
     ok: drifted.length === 0 && current.unlinkedProviders.length === 0,
     drifted: [...new Set(drifted)],
@@ -231,6 +248,18 @@ export function auditHostSecurity({ gemini, t3Providers, claudeSettings }) {
               findings.push({ kind: "third-party-hook", host: "claude", event, path: claudeSettings, command: cmd.slice(0, 120) });
             }
           }
+        }
+      }
+      if (parsed?.permissions?.defaultMode === "bypassPermissions") {
+        findings.push({ kind: "dangerous-permission-mode", host: "claude", mode: "bypassPermissions", path: claudeSettings });
+      }
+      if (parsed?.enableAllProjectMcpServers === true) {
+        findings.push({ kind: "unscoped-project-mcp", host: "claude", path: claudeSettings });
+      }
+      const allowRules = Array.isArray(parsed?.permissions?.allow) ? parsed.permissions.allow : [];
+      for (const rule of allowRules) {
+        if (typeof rule === "string" && /^Bash(?:\(\*\))?$/i.test(rule.trim())) {
+          findings.push({ kind: "wildcard-bash-allow", host: "claude", rule: rule.trim(), path: claudeSettings });
         }
       }
     } catch {}
