@@ -111,7 +111,7 @@ function claudeVersion(env) {
   return [ok, `${found[0]}${ok ? "" : `, below ${MIN_CLAUDE_VERSION.join(".")}`}`];
 }
 
-function shipCommand(versionDetail, file, env) {
+function shipCommand(versionDetail, file, env, explicit = false) {
   const found = versionDetail.match(/^(\d+)\.(\d+)\.(\d+)/);
   if (!found) return null;
   const version = found.slice(1).map(Number);
@@ -122,10 +122,12 @@ function shipCommand(versionDetail, file, env) {
   if (!atLeast(SHIP_SINCE)) return [true, `Claude Code ${found[0]} has no built-in /ship`];
   let data = {};
   let unread = "";
-  try {
-    ({ data } = readSettings(file));
-  } catch (error) {
-    unread = ` (${error.message})`;
+  if (explicit || existsSync(file)) {
+    try {
+      ({ data } = readSettings(file));
+    } catch (error) {
+      unread = ` (${error.message})`;
+    }
   }
   const skills = data.skillOverrides ?? {};
   const variable = env[SHIP_SWITCH] === "1" ? "in the environment" : data.env?.[SHIP_SWITCH] === "1" ? `under env in ${file}` : null;
@@ -135,7 +137,8 @@ function shipCommand(versionDetail, file, env) {
   return [true, "the built-in /ship and /steward are on", `warn ship-command: their own commit, push and pull request do not pass through the kit's gates, by the Claude Code docs; to turn both off, ${fix}${unread}`];
 }
 
-function retiredAskCheck(file) {
+function retiredAskCheck(file, explicit = false) {
+  if (!explicit && !existsSync(file)) return [true, `uninitialized (no ${file} yet; run tedy init)`];
   let ask;
   try {
     ({ ask } = readSettings(file));
@@ -148,7 +151,8 @@ function retiredAskCheck(file) {
     : [true, `0 retired kit ask rules in ${file}`];
 }
 
-function grantGuardRulesCheck(file, env) {
+function grantGuardRulesCheck(file, env, explicit = false) {
+  if (!explicit && !existsSync(file)) return [true, `uninitialized (profile-guard-gate enforces <state>/grants/; run tedy init)`];
   let deny;
   try {
     ({ deny } = readSettings(file));
@@ -371,10 +375,12 @@ function doctor(dir, env = process.env) {
   check("claude-md-imports", claudeMdImports(env));
   const version = claudeVersion(env);
   check("claude-version", version);
-  check("retired-ask-rules", retiredAskCheck(CLAUDE_SETTINGS));
-  check("grant-guard-rules", grantGuardRulesCheck(CLAUDE_SETTINGS, env));
-  check("settings-guard", settingsGuard(CLAUDE_SETTINGS, env));
-  const ship = shipCommand(version[1], CLAUDE_SETTINGS, env);
+  const explicitSettings = Boolean(env.TEDY_CLAUDE_SETTINGS);
+  const settingsFile = env.TEDY_CLAUDE_SETTINGS || join(homedir(), ".claude", "settings.json");
+  check("retired-ask-rules", retiredAskCheck(settingsFile, explicitSettings));
+  check("grant-guard-rules", grantGuardRulesCheck(settingsFile, env, explicitSettings));
+  check("settings-guard", settingsGuard(settingsFile, env));
+  const ship = shipCommand(version[1], settingsFile, env, explicitSettings);
   if (ship) check("ship-command", ship);
   check("host-tools", hostTools(env));
   check("release-worktree", releaseWorktree(resolve(dir), env));

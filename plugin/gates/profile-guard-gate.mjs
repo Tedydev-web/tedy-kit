@@ -330,8 +330,50 @@ function stripReadCalls(text) {
   return out + text.slice(cursor);
 }
 
+function commonGitDir(repoRoot) {
+  try {
+    const dotGit = join(repoRoot, ".git");
+    if (statSync(dotGit).isDirectory()) return real(dotGit);
+    const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf8"));
+    return m ? real(resolve(repoRoot, m[1].trim(), "../..")) : null;
+  } catch { return null; }
+}
+
+function isTrustedKitPath(path, kitGit) {
+  if (inside(KIT_ROOT, path)) return true;
+  const idx = path.lastIndexOf(`${sep}plugin${sep}`);
+  return Boolean(idx > 0 && kitGit && commonGitDir(path.slice(0, idx)) === kitGit);
+}
+
+function foldLiteralConcat(text) {
+  let out = String(text ?? "");
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = out.replace(/(['"`])([^'"`\\]{0,200})\1\s*\+\s*(['"`])([^'"`\\]{0,200})\3/g, "$1$2$4$1");
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+function readLocalScriptBundle(entryPath) {
+  const baseDir = dirname(entryPath);
+  const boundary = dirname(baseDir);
+  let combined = readFileSync(entryPath, "utf8");
+  const jsSpecs = [...combined.matchAll(/(?:(?:\bfrom|\bimport)\s+|\b(?:require|import)\s*\(\s*)(['"])(\.\.?\/[^'"]+)\1/g)].map((m) => m[2]);
+  const pySpecs = entryPath.endsWith(".py") ? [...combined.matchAll(/^\s*(?:from\s+\.?([A-Za-z_]\w*)\s+import|import\s+([A-Za-z_]\w*))/gm)].map((m) => `./${m[1] ?? m[2]}`) : [];
+  for (const rel of [...new Set([...jsSpecs, ...pySpecs])].slice(0, 6)) {
+    for (const ext of ["", ".mjs", ".js", ".cjs", ".ts", ".py"]) {
+      const dep = resolve(baseDir, `${rel}${ext}`);
+      try {
+        if (dep !== entryPath && inside(boundary, dep) && statSync(dep).isFile()) { combined += `\n${readFileSync(dep, "utf8")}`; break; }
+      } catch {}
+    }
+  }
+  return foldLiteralConcat(combined);
+}
+
 function codeChanges(text, named) {
-  const stripped = stripReadCalls(text);
+  const stripped = stripReadCalls(foldLiteralConcat(text));
   return named(stripped) && MUTATES_OR_SPAWNS.test(stripped);
 }
 
@@ -349,14 +391,14 @@ function interpreterInspectable(dir, tokens, command) {
   }
 }
 
-function namesInCode(dir, command, named, trusted = () => false) {
+function namesInCode(dir, command, named, trusted = () => false, checkRaw = false) {
   const [program, ...args] = command;
   if (!program || !(INTERPRETER.test(program) || SHELLS.has(program))) return false;
   const shell = SHELLS.has(program);
-  const check = (text) => (shell ? named(text) : codeChanges(text, named));
+  const check = (text) => (shell || checkRaw ? named(foldLiteralConcat(text)) : codeChanges(text, named));
   if (args.some(check)) return true;
   const { script, index, inline } = scriptOperand(program, args);
-  if (inline && !shell) return codeChanges(args.join("\n"), named);
+  if (inline && !shell) return check(args.join("\n"));
   if (script === undefined || script === "-") return false;
   const path = resolve(dir, expandHome(script));
   if (trusted(real(path))) return false;
@@ -366,8 +408,8 @@ function namesInCode(dir, command, named, trusted = () => false) {
     return false;
   }
   try {
-    const body = readFileSync(path, "utf8");
-    return shell ? named(body) : codeChanges(`${body}\n${args.slice(index + 1).join("\n")}`, named);
+    const body = readLocalScriptBundle(path);
+    return shell || checkRaw ? named(body) : codeChanges(`${body}\n${args.slice(index + 1).join("\n")}`, named);
   } catch {
     return true;
   }
@@ -393,7 +435,7 @@ function readsOnly(dir, command, gitReads = GIT_KEEPS_TREE) {
 
 const writtenAt = (tokens, at) => OUTPUT_REDIRECT.test(tokens[at]) || OUTPUT_REDIRECT.test(tokens[at - 1] ?? "x");
 
-function changesSettings(dir, tokens, command, files) {
+function changesSettings(dir, tokens, command, files, trusted = (path) => inside(KIT_ROOT, path)) {
   const reads = readsOnly(dir, command, GIT_READS) || interpreterInspectable(dir, tokens, command);
   const changed = (at) => !reads || writtenAt(tokens, at);
   const paths = tokens.map((token) => spellings(token).map((form) => real(resolve(dir, expandHome(form)))));
@@ -401,20 +443,11 @@ function changesSettings(dir, tokens, command, files) {
   const folders = new Set([...files].map(dirname));
   const names = new Set([...files].map((file) => basename(file)));
   if (paths.some((forms, at) => changed(at) && forms.some((path) => folders.has(path))) && tokens.some((token) => names.has(basename(token)))) return true;
-  return namesInCode(dir, command, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)));
+  return namesInCode(dir, command, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)), trusted);
 }
 
-const AGY_EXACT_REL = [
-  "settings.json", "settings.local.json", "GEMINI.md", "tedy-rules.agy.md", "AGENTS.md",
-  "antigravity/settings.json", "antigravity/settings.local.json", "antigravity/GEMINI.md",
-  "antigravity-cli/settings.json", "antigravity-cli/settings.local.json", "antigravity-cli/keybindings.json",
-  "antigravity-acp/settings.json", "config/config.json", "config/hooks.json", "config/mcp_config.json",
-  "config/plugins.json", "config/skills.json", "config/AGENTS.md", "config/GEMINI.md",
-];
-const AGY_SUBTREE_REL = [
-  "antigravity/rules", "antigravity-cli/plugins", "antigravity-cli/skills",
-  "config/hooks", "config/plugins", "config/rules", "config/skills", "config/agents",
-];
+const AGY_EXACT_REL = ["settings.json", "settings.local.json", "GEMINI.md", "tedy-rules.agy.md", "AGENTS.md", "antigravity/settings.json", "antigravity/settings.local.json", "antigravity/GEMINI.md", "antigravity-cli/settings.json", "antigravity-cli/settings.local.json", "antigravity-cli/keybindings.json", "antigravity-acp/settings.json", "config/config.json", "config/hooks.json", "config/mcp_config.json", "config/plugins.json", "config/skills.json", "config/AGENTS.md", "config/GEMINI.md"];
+const AGY_SUBTREE_REL = ["antigravity/rules", "antigravity-cli/plugins", "antigravity-cli/skills", "config/hooks", "config/plugins", "config/rules", "config/skills", "config/agents"];
 
 function agySettingsPlaces(gemini, t3Providers) {
   const geminiRoots = [...new Set([gemini, real(gemini), realFile(gemini)])];
@@ -539,7 +572,8 @@ function weakensDomainOrTopology(profile, name, key, value) {
 const WEAKENING_SET = (profile, [name = "", key = "", value = ""]) =>
   /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value)) || changesTrackerValue(profile, name, key, value) || weakensDomainOrTopology(profile, name, key, value);
 
-const GRANTS_MENTION = /[\\/]grants[\\/](?:(?:AP-[0-9a-f]{8}|lease-[0-9a-f]{12})\.json|(?:staged|outbox|turn-intents)(?:[\\/]|$))/;
+const GRANTS_MENTION = /[\\/]grants[\\/](?:(?:AP-[0-9a-f]{8}|lease-[0-9a-f]{12})\.json|(?:staged|outbox|turn-intents)(?:[\\/]|$))|[\\/]\.local[\\/]state[\\/]tedy[\\/]grants(?:[\\/'"`\s)]|$)/;
+const grantsCodeMention = (text, grantsRoots) => GRANTS_MENTION.test(text) || grantsRoots.some((root) => text.includes(root));
 
 function touchesGrants(target, grantsRoots, recursive = false) {
   return grantsRoots.some((root) => inside(root, target) || (recursive && inside(target, root)));
@@ -554,6 +588,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   const files = new Set([...settingsFiles, ...settingsFiles.map(real), ...settingsFiles.map(realFile)]);
   const agy = agySettingsPlaces(gemini, t3Providers);
   const releaseRoot = real(release);
+  const kitGit = commonGitDir(dirname(KIT_ROOT)) ?? commonGitDir(releaseRoot);
+  const trustedKit = (path) => isTrustedKitPath(path, kitGit);
   const places = { profile: real(profile), records: real(join(state, "deploy-tiers")), killSwitch: realFile(join(state, KILL_FILE)) };
   if (input.tool_name === "Read" || input.tool_name === "Grep") {
     const raw = input.tool_input?.file_path ?? input.tool_input?.path;
@@ -592,7 +628,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     }
   }
   if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && input.tool_input?.language !== "shell" && typeof code === "string") {
-    if (GRANTS_MENTION.test(code) || grantsRoots.some((root) => code.includes(root))) return GRANTS_REASON;
+    const foldedCode = foldLiteralConcat(code);
+    if (grantsCodeMention(foldedCode, grantsRoots)) return GRANTS_REASON;
     if (codeChanges(code, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)))) return SETTINGS_REASON;
     if (codeChanges(code, (text) => agyCodeMentions(text, agy))) return AGY_SETTINGS_REASON;
     if (codeChanges(code, (text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects")))) return UNDIFFABLE_TIER_REASON;
@@ -603,22 +640,17 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   const patterns = guardedPatterns(profile);
   for (const item of bashInputs(input).inputs ?? []) {
     if (item.tool_name !== "Bash" || typeof item.tool_input?.command !== "string") continue;
-    if (GRANTS_MENTION.test(item.tool_input.command)) return GRANTS_REASON;
+    if (grantsCodeMention(foldLiteralConcat(item.tool_input.command), grantsRoots)) return GRANTS_REASON;
     for (const { text, dir, changesDir } of walkCommands(item.tool_input.command, item.cwd ?? cwd).parts) {
       if (changesDir) continue;
       const tokens = tokenize(text);
-      if (tokens.some((token) => spellings(token).some((form) => {
-        const resolved = resolve(dir, expandHome(form));
-        return [resolved, real(resolved), realFile(resolved)].some((target) => touchesGrants(target, grantsRoots));
-      }))) return GRANTS_REASON;
-      if (movesRelease(dir, tokens, releaseRoot)) return REASON;
+      if (tokens.some((token) => spellings(token).some((form) => [resolve(dir, expandHome(form)), real(resolve(dir, expandHome(form))), realFile(resolve(dir, expandHome(form)))].some((target) => touchesGrants(target, grantsRoots))))) return GRANTS_REASON;
       const command = commandTokens(text);
+      if (namesInCode(dir, command, (body) => grantsCodeMention(body, grantsRoots), trustedKit, true)) return GRANTS_REASON;
+      if (movesRelease(dir, tokens, releaseRoot)) return REASON;
       const ctlVerdict = classifyTrustedTedyOrCtl(dir, command, tokens, { places, guarded, files, agy, grantsRoots, releaseRoot });
       if (ctlVerdict?.reason) return ctlVerdict.reason;
-      if (ctlVerdict?.tier) {
-        tierChange = stronger(tierChange, ctlVerdict.tier);
-        if (!tokens.some((t) => OUTPUT_REDIRECT.test(t))) continue;
-      }
+      if (ctlVerdict?.tier) { tierChange = stronger(tierChange, ctlVerdict.tier); if (!tokens.some((t) => OUTPUT_REDIRECT.test(t))) continue; }
       if (ctlVerdict?.read) continue;
       const reads = readsOnly(dir, command, GIT_READS);
       const inspectable = interpreterInspectable(dir, tokens, command);
@@ -628,13 +660,10 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && tokens[at + 1] === "publish-approval" && tokens[at + 2] !== undefined)) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)profile\.mjs$/.test(token) && (tokens[at + 1] === "set" || tokens[at + 1] === "antigravity-sync"))) return REASON;
       if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set" && WEAKENING_SET(places.profile, tokens.slice(at + 2, at + 5)))) tierChange = stronger(tierChange, UNDIFFABLE_TIER_REASON);
-      if (tokens.some((token, at) => (!(reads || inspectable) || writtenAt(tokens, at)) && spellings(token).some((form) => {
-        const resolved = resolve(dir, expandHome(form));
-        return guarded.has(real(resolved)) || guarded.has(realFile(resolved));
-      }))) return REASON;
+      if (tokens.some((token, at) => (!(reads || inspectable) || writtenAt(tokens, at)) && spellings(token).some((form) => guarded.has(real(resolve(dir, expandHome(form)))) || guarded.has(realFile(resolve(dir, expandHome(form))))))) return REASON;
       if (!reads && (landsGuardedName(dir, tokens, places.profile) || writesInline(tokens, patterns))) return REASON;
-      if (inspectable && namesInCode(dir, command, (body) => patterns.some((pattern) => pattern.test(body)), (path) => inside(KIT_ROOT, path))) return REASON;
-      settingsChange ||= changesSettings(dir, tokens, command, files);
+      if (inspectable && namesInCode(dir, command, (body) => patterns.some((pattern) => pattern.test(body)), trustedKit)) return REASON;
+      settingsChange ||= changesSettings(dir, tokens, command, files, trustedKit);
       agySettingsChange ||= changesAgySettings(dir, tokens, command, agy);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, command, places));
     }

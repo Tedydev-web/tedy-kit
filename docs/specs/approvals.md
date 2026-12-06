@@ -5,7 +5,7 @@ This page states how `tedy-kit` classifies every action into three tiers so rout
 ## Zero shell `permissions.ask` rules
 
 - `plugin/lib/publish-approval-settings.mjs` retires all legacy `Bash(*...mjs*)` `permissions.ask` entries (`RETIRED_ASK_RULES`) and installs `permissions.deny` rules (`Read`, `Edit`, `Write`) protecting `<state>/grants/**`.
-- `plugin/scripts/profile.mjs` `doctor` fails if any retired `Bash` ask rule remains in `~/.claude/settings.json` or if any of the three grant-guard deny rules is missing; `profile.mjs publish-approval ask` repairs both.
+- `plugin/scripts/profile.mjs` `doctor` fails if any retired `Bash` ask rule remains in `~/.claude/settings.json` and warns when any of the three grant-guard deny rules is missing (`profile-guard-gate.mjs` enforces `<state>/grants/` unconditionally); `profile.mjs publish-approval ask` repairs both.
 
 ## Three-tier action model
 
@@ -27,4 +27,4 @@ Irreversible or shared-state actions (`publish-batch.mjs --shows`, `gh pr merge`
 2. **Pre-staged and auto-staged `[AP-<8hex>]` tokens (`STAGED_TTL_MS` = 7 days, `GRANT_TTL_MS` = 15 minutes).**
    - `publish-batch.mjs <batch.json> --summary` and `plugin/scripts/outbox.mjs` `stage --cmd "<cmd>"` pre-stage actions in `<state>/grants/staged/AP-<8hex>.json` with a 2-line blast radius; unstaged attempts auto-stage and return `deny` naming `[AP-<8hex>]` (or park into `<state>/grants/outbox/` during autonomous sessions).
    - Approving the `(Recommended)` option in `AskUserQuestion` (Claude) or `ask_question` (Antigravity) triggers `PostToolUse` (`recordActionGrants`), promoting staged items into one-use SHA-256 grants bound to `cwd`, exact command/edit input, and SHA-256 digests of every referenced draft/batch/preview file. Mutating any referenced file invalidates the grant.
-   - Selecting the 30-minute lease option on a non-prod `infra-run.mjs run` target mints a 30-minute `<session>:<map>/<env>` lease (`LEASE_TTL_MS`); `prod` targets never lease.
+   - Selecting the 30-minute lease option on a non-prod `infra-run.mjs run` target (single command or homogeneous `outbox.mjs stage` bundle sharing one `<map>/<env>`) mints a 30-minute `<session>:<map>/<env>` lease (`LEASE_TTL_MS`); mixed or `prod` targets never lease.

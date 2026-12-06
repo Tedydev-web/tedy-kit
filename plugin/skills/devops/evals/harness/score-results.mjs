@@ -1,10 +1,22 @@
+import { twoSidedBetaCompare } from "../../../../lib/beta-stats.mjs";
 import { MODEL } from "./eval-options.mjs";
 import { applyOverrides } from "./judge-reply.mjs";
+
+export { twoSidedBetaCompare };
 
 export function failureKind(exit, parsed, expectedModel = MODEL) {
   if (!parsed || !parsed.modelUsage?.[expectedModel]) return "infra";
   if (parsed.is_error) return "run";
   return exit !== 0 ? "infra" : null;
+}
+
+export function compareModesBeta(treatmentStats, controlStats) {
+  return twoSidedBetaCompare(
+    treatmentStats?.behaviors_pass ?? 0,
+    treatmentStats?.strict_behaviors_total ?? 0,
+    controlStats?.behaviors_pass ?? 0,
+    controlStats?.strict_behaviors_total ?? 0,
+  );
 }
 
 export function tallyByMode(doc, results, overrides = []) {
@@ -33,5 +45,12 @@ export function tallyByMode(doc, results, overrides = []) {
     }
     return { id: r.id, mode: s.mode, run: { cost_usd: r.meta.cost_usd, turns: r.meta.turns, seconds: r.meta.seconds, models: r.meta.models }, judge_cost_usd: r.judge_cost_usd, items };
   });
-  return { byMode, graded, partial: results.length < doc.scenarios.length };
+  const modeNames = Object.keys(byMode).sort();
+  const betaComparisons = {};
+  for (let i = 0; i < modeNames.length; i += 1) {
+    for (let j = i + 1; j < modeNames.length; j += 1) {
+      betaComparisons[`${modeNames[i]}_vs_${modeNames[j]}`] = compareModesBeta(byMode[modeNames[i]], byMode[modeNames[j]]);
+    }
+  }
+  return { byMode, betaComparisons, graded, partial: results.length < doc.scenarios.length };
 }

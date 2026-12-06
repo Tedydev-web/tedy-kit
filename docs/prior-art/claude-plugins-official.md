@@ -2,7 +2,7 @@
 name: anthropics/claude-plugins-official
 pinned: https://github.com/anthropics/claude-plugins-official/tree/f8c5e7a1dcb71b10cb74586224b5401f3de5db28
 license: Apache-2.0
-studied: 2026-10-28
+studied: 2026-12-06
 channel: github
 domains: platform, cost, agent-skills
 use-when: you match a codebase's needs to Claude Code surfaces or attribute token spend per skill and subagent
@@ -25,6 +25,8 @@ A supplement of sweep 261021-canon, not reference-labelled: the vendor's plugin 
 - https://github.com/anthropics/claude-plugins-official/blob/f8c5e7a1dcb71b10cb74586224b5401f3de5db28/plugins/claude-md-management/skills/claude-md-improver/SKILL.md#L146 "**Stale commands**: Build commands that no longer work"
 - https://github.com/anthropics/claude-plugins-official/blob/f8c5e7a1dcb71b10cb74586224b5401f3de5db28/.github/workflows/bump-plugin-shas.yml#L3-L4 "for each external entry whose upstream HEAD has moved past # its pinned SHA, validate at the new SHA with `claude plugin validate`"
 - https://github.com/anthropics/claude-plugins-official/blob/f8c5e7a1dcb71b10cb74586224b5401f3de5db28/.github/workflows/revert-failed-bumps.yml#L5-L6 "read the per-entry verdicts the scan uploaded, # revert just the failing entries' source.sha back to main's pin"
+- https://github.com/anthropics/claude-plugins-official/blob/669039194fe272fe458c3c112cb6441b6dcc25a2/plugins/security-guidance/hooks/gitutil.py#L65-L79 "core.quotePath=false"
+- https://github.com/anthropics/claude-plugins-official/blob/669039194fe272fe458c3c112cb6441b6dcc25a2/plugins/security-guidance/hooks/gitutil.py#L98-L103 "diff.ignoreSubmodules=all"
 
 ## Issues and changelog
 - https://github.com/anthropics/claude-plugins-official/issues/6341 "As the marketplace changes, the skill recommends entries that may no longer exist."
@@ -42,3 +44,4 @@ A supplement of sweep 261021-canon, not reference-labelled: the vendor's plugin 
 - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25): `revise-claude-md.md`, `claude-md-improver`. Partial for S31: the reason lives in the proposal, not next to the rule, and there is no class or re-measurement. Touches plugin/tests/rule-citations.test.mjs and docs/adr/0006-rules-size-budget.md; gap (kit rules record neither reason nor class); low cost.
 - A check that cannot run must fail, not pass (S8): issue 6770, a validator skipped on every PR because `|| true` swallowed a bad flag. Touches plugin/tests/sweep-record.test.mjs (negative cases); overlap for tests; gap for gates (no test shows a gate fires when its input is empty); low cost.
 - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15): `bump-plugin-shas.yml`, `revert-failed-bumps.yml`. Issue 6331 reports the nightly bump workflow was disabled, so the pins went stale with no signal. Touches plugin/lib/profile.mjs:149-154; partial; low cost.
+- Isolate every hook and pin `git` subprocess with `GIT_OPTIONAL_LOCKS=0` and `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false -c diff.ignoreSubmodules=all -c log.showSignature=false` (`gitutil.py` at `66903919`) so non-ASCII paths are never C-octal-quoted, `.git/index.lock` is never contended, and untrusted worktree hooks/submodules never execute: touches `plugin/gates/git-gate.mjs:381`, `plugin/lib/push-report.mjs:12`, and `plugin/lib/source-pin-git.mjs:63`; closed in ADR 0075.

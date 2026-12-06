@@ -12,7 +12,7 @@ export function checkEdit(toolName, toolInput) {
       : toolName === "MultiEdit"
         ? (toolInput.edits ?? []).map((item) => [item.old_string ?? "", item.new_string ?? ""])
         : [[toolInput.old_string ?? "", toolInput.new_string ?? ""]];
-  const added = pairs.flatMap(([before, after]) => newComments(before, after));
+  const added = pairs.flatMap(([before, after]) => newComments(before, after, path));
   if (!added.length) return { allow: true };
   const shown = added.slice(0, 5).map((comment) => `- ${comment.text.split("\n")[0].slice(0, 100)}`).join("\n");
   return {

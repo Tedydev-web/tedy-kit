@@ -2,7 +2,7 @@
 name: wshobson/agents
 pinned: https://github.com/wshobson/agents/tree/7e2fb559cf4b824b27f1fec49fe88f7511066d26
 license: MIT
-studied: 2026-11-03
+studied: 2026-12-06
 channel: github
 domains: agent-skills, governance, evals
 use-when: you keep a large or multi-harness agent kit consistent with mechanical drift checks, or label which of your eval layers are validated
@@ -31,6 +31,7 @@ Seth Hobson's marketplace of 94 plugins (202 agents, 185 skills, 105 commands) w
 - https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L3 "Tests all acceptance criteria and edge cases from orchestrator-output.md."
 - https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L3 "Loops back to implement if bugs found (max 2 iterations)."
 - https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/ship-mate/agents/qa.md#L15 "NO production code editing — you test and validate, you do not fix bugs"
+- https://github.com/wshobson/agents/blob/e66c24f24d475dff3d34cc3042038b4003ced44e/tools/verified/judge.py#L3-L9 "for a stop-and-ask case: no file changed and the agent's last message asks a question"
 
 ## Issues and changelog
 - https://github.com/wshobson/agents/issues/500 "will silently overwrite earlier registrations"
@@ -58,3 +59,4 @@ Seth Hobson's marketplace of 94 plugins (202 agents, 185 skills, 105 commands) w
 - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500): overlap with the single plugin-scoped `tedy:reviewer` (`plugin/agents/reviewer.md:2`); no change.
 - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit): overlap with `plugin/agents/test-runner.md` (ADR 0054), where the ban on edits is also a gate and the checks are written before the diff is read.
 - Not taken: a catalog of hundreds of persona agents. #93 shows what installing them all costs in context; the kit keeps one read-only reviewer (`plugin/agents/reviewer.md:4`, no Write or Edit, like `team-reviewer`).
+- Grade deterministic `verified` fixtures with zero LLM judges by combining out-of-tree hidden tests, protected/skip-marker tamper checks, and stop-and-ask spec-conflict fixtures (`tools/verified/judge.py` at `e66c24f2`): touches `plugin/lib/verified-eval.mjs:1` and `plugin/evals/verified/tasks.json:1`; closed in ADR 0075.

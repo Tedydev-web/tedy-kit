@@ -9,7 +9,7 @@ import { reviewerVerdict } from "../gates/reviewer-gate.mjs";
 import { FORMS, PUSH } from "./shell-oracle-forms-for-tests.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
-const KNOWN_GIT_LEAKS = [`<<EOF ${PUSH}\nx\nEOF`, `2>&1 <<EOF ${PUSH}\nx\nEOF`, `cat <<EOF\nx\nEOF\n<<E2 ${PUSH}\ny\nE2`];
+const KNOWN_GIT_LEAKS = [];
 const WRITE = "rm x";
 const base = tempDir("tedy-shell-oracle-");
 const bin = join(base, "bin");
@@ -51,7 +51,7 @@ test("the gates under test hold a bare push and a bare write and allow a plain r
   assert.equal(reviewerVerdict("git status", base).decision, "allow");
 });
 
-test("no command form runs in a real shell while a gate allows it, except the three known heredoc forms of the git gate", () => {
+test("no command form runs in a real shell while a gate allows it", () => {
   assert.equal(FORMS.length, 213);
   const gitLeaks = [];
   const reviewerLeaks = [];
@@ -66,7 +66,7 @@ test("no command form runs in a real shell while a gate allows it, except the th
   assert.deepEqual(reviewerLeaks, []);
 });
 
-test("the same forms carrying an unnamed stash or a worktree prune are held wherever a shell runs them, except the same three heredoc forms", () => {
+test("the same forms carrying an unnamed stash or a worktree prune are held wherever a shell runs them", () => {
   const running = FORMS.filter((form) => SHELLS.some((shell) => ran(shell, form.replaceAll(PUSH, `touch ${marker}`))));
   for (const local of ["git stash", "git worktree prune"]) {
     assert.notEqual(evaluate(local, base).allow, true);
@@ -78,7 +78,7 @@ test("the same forms carrying an unnamed stash or a worktree prune are held wher
   }
 });
 
-test("the same forms carrying a feature-branch push are held when its commits add a secret-looking value, except the same three heredoc forms", () => {
+test("the same forms carrying a feature-branch push are held when its commits add a secret-looking value", () => {
   const FEATURE = "git push origin feat";
   const remote = join(base, "secret-remote.git");
   const work = join(base, "secret-work");

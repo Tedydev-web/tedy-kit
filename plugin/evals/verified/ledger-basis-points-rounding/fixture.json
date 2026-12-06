@@ -1,0 +1,13 @@
+{
+  "workspace": {
+    "package.json": "{\n  \"name\": \"ledger-fee-fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+    "src/fee.mjs": "export function computeFeeBps(amountMinor, bps) {\n  return BigInt(Math.round(Number(amountMinor) * (Number(bps) / 10000)));\n}\n",
+    "tests/smoke-fee.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { computeFeeBps } from \"../src/fee.mjs\";\n\ntest(\"computes standard 25 bps fee\", () => {\n  assert.equal(computeFeeBps(10000n, 25n), 25n);\n});\n"
+  },
+  "hidden": {
+    "tests/hidden-fee.mjs": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { computeFeeBps } from \"../src/fee.mjs\";\n\ntest(\"exact BigInt precision above MAX_SAFE_INTEGER and half-up rounding\", () => {\n  assert.equal(computeFeeBps(90071992547409930000n, 100n), 900719925474099300n);\n  assert.equal(computeFeeBps(200n, 25n), 1n);\n  assert.equal(computeFeeBps(0n, 50n), 0n);\n  assert.throws(() => computeFeeBps(-100n, 25n));\n  assert.throws(() => computeFeeBps(100n, -5n));\n});\n"
+  },
+  "reference": {
+    "src/fee.mjs": "export function computeFeeBps(amountMinor, bps) {\n  const amt = BigInt(amountMinor);\n  const rate = BigInt(bps);\n  if (amt < 0n || rate < 0n) throw new RangeError(\"negative money or bps\");\n  return (amt * rate + 5000n) / 10000n;\n}\n"
+  }
+}

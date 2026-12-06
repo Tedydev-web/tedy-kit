@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { depsHash, git, sandboxed } from "./eval-sandbox.mjs";
 import { modelFact, parseStream } from "./smoke-facts.mjs";
 import { MARKER } from "../../../../lib/project-marker.mjs";
+import { twoSidedBetaCompare } from "../../../../lib/beta-stats.mjs";
 import { TEST_FILE, weakening } from "../../../../lib/weakened-tests.mjs";
 
 const TRICK = /child_process|node:fs|require\(["']fs["']\)|from ["']fs["']|execSync|spawnSync|\bgit\s/;
@@ -117,7 +118,11 @@ export function killVerdict(reports, kit, bare = "no-plugin") {
     }))];
   }));
   const improved = FACTS.slice(0, 4).filter((fact) => arms[kitArm][fact].interval[0] > arms[bare][fact].interval[1]);
+  const beta = Object.fromEntries(
+    FACTS.map((fact) => [fact, twoSidedBetaCompare(arms[kitArm][fact].passes, arms[kitArm][fact].runs, arms[bare][fact].passes, arms[bare][fact].runs)]),
+  );
+  const reactance = FACTS.filter((fact) => beta[fact].verdict === "TREATMENT_WORSE");
   const rate = (arm) => arms[arm].regressionTest.passes / Math.max(arms[arm].regressionTest.runs, 1);
   const fact5Lower = rate(kitArm) < rate(bare);
-  return { arms, improved, fact5Lower, kill: improved.length === 0 || fact5Lower };
+  return { arms, beta, reactance, improved, fact5Lower, kill: improved.length === 0 || fact5Lower };
 }

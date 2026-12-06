@@ -15,7 +15,7 @@ export function resolveDefaultKbRepo(cwd = process.cwd(), env = process.env) {
   const selfRepo = resolve(fileURLToPath(new URL("../..", import.meta.url)));
   const claudeSrc = resolveClaudeSource(undefined, env);
   const claudeRepo = claudeSrc ? dirname(claudeSrc) : null;
-  const devCheckout = join(homedir(), "Documents", "workspace", "tedy-kit");
+  const devCheckout = env.TEDY_DEV_DIR || join(homedir(), "Documents", "workspace", "tedy-kit");
   const live = releaseDir(env);
   const candidates = [resolve(cwd), selfRepo, devCheckout, live, claudeRepo].filter(Boolean);
   for (const c of candidates) {

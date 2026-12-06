@@ -3,16 +3,38 @@ import { pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
 
-export const TEST_FILE = /(\.test\.|\.spec\.|(^|\/)__tests__\/|(^|\/)tests?\/)/;
-const SKIPS = /\.(skip|only|todo)\(|\b(xit|xdescribe|xtest)\(/;
-const ASSERTS = /\bexpect\(|\bassert[.(]/g;
-const asserts = (text) => (text.match(ASSERTS) ?? []).length;
+export const TEST_FILE = /(\.test\.|\.spec\.|(^|\/)__tests__\/|(^|\/)tests?\/|(?:^|\/)test_[^/]+\.py$|_test\.(?:py|go)$)/;
+const SKIPS = /\.(skip|only|todo)\(|\b(xit|xdescribe|xtest)\(|@pytest\.mark\.(?:skip|xfail)\b|#\[ignore\b/;
+const ASSERTS = /\bexpect(?:\.soft|\.poll)?\s*\(|\bassert(?:\s*\(|\.[A-Za-z_]\w*\s*\()|(?:^\s*|;\s*)assert\s+(?!from\b|\s*$)|\bself\.assert[A-Z]\w*\s*\(|\bpytest\.raises\s*\(|\b(?:debug_)?assert(?:_eq|_ne|_matches)?!\s*\(/gm;
+const TAUTOLOGY = /\bexpect\(\s*(?:true|false|null|undefined)\s*\)\.(?:toBe|toEqual|toStrictEqual|toBeTruthy|toBeFalsy|toBeDefined)\s*\(|(?:^\s*|;\s*)assert\s+True\b|\b(?:debug_)?assert!\s*\(\s*true\s*\)/gm;
+const LOOP_DRIVERS = /\bfor\s*\(|(?:^\s*|;\s*)(?:async\s+)?for\s+[A-Za-z_(][\w\s,()[\]]*\bin\b|\.forEach\s*\(|\.(?:each)\s*\(|@pytest\.mark\.parametrize\b/gm;
+
+function scrubTestCode(text) {
+  return String(text ?? "")
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(?:\/\/|#)/.test(line) || /^\s*(?:import\s|from\s+\S+\s+import\b)/.test(line)) return "";
+      return line.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
+    })
+    .join("\n");
+}
+
+const asserts = (text) => (scrubTestCode(text).match(ASSERTS) ?? []).length;
+const tautologies = (text) => (scrubTestCode(text).match(TAUTOLOGY) ?? []).length;
+const loopDrivers = (text) => (scrubTestCode(text).match(LOOP_DRIVERS) ?? []).length;
 
 export function weakening(before, now) {
   const old = new Set(before.split("\n"));
+  const beforeCount = asserts(before);
+  const nowCount = asserts(now);
+  const beforeTaut = tautologies(before);
+  const nowTaut = tautologies(now);
+  const parameterized = nowCount >= 1 && loopDrivers(now) > loopDrivers(before);
+  const downgradedToTautology = before !== "" && nowTaut > beforeTaut && nowCount - nowTaut < beforeCount - beforeTaut;
   return [
-    ...(asserts(now) < asserts(before) ? ["fewer assertions"] : []),
-    ...(now.split("\n").some((line) => !old.has(line) && SKIPS.test(line)) ? ["new skip, only or todo"] : [])
+    ...(nowCount < beforeCount && !parameterized ? ["fewer assertions"] : []),
+    ...(downgradedToTautology ? ["tautological assertion"] : []),
+    ...(now.split("\n").some((line) => !old.has(line) && SKIPS.test(line)) ? ["new skip, only or todo"] : []),
   ];
 }
 

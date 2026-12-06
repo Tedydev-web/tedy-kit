@@ -4,22 +4,22 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 52 entries
-- ai-models: 4 entries
+- agent-skills: 55 entries
+- ai-models: 5 entries
 - backend: 6 entries
 - blockchain: 2 entries
-- cost: 37 entries
-- evals: 30 entries
+- cost: 38 entries
+- evals: 31 entries
 - frontend: 2 entries
-- governance: 29 entries
-- guardrails: 46 entries
+- governance: 30 entries
+- guardrails: 49 entries
 - infra: 6 entries
-- platform: 32 entries
+- platform: 35 entries
 - product-pm: 7 entries
-- qa: 17 entries
-- release: 11 entries
+- qa: 18 entries
+- release: 12 entries
 - research: 7 entries
-- security: 29 entries
+- security: 31 entries
 - testing: 25 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -37,6 +37,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
   - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
+  - Lint skill, shared, and agent Markdown for whitespace-preceded `` !`cmd` `` load-time shell placeholders (even inside Markdown code spans and fences) while allowing `` `select!` `` closing backticks and `\\!\`cmd\`` backslash escapes (`#1932` at `8925569d`)
 - [agentskills/agentskills](agentskills.md): you validate SKILL.md frontmatter portability across multi-vendor coding agents or budget skill instruction size
   - Keep `SKILL.md` bodies compact with `>= 900` characters of headroom below hard caps by moving historical anti-rationalization tables into on-demand `references/` files
 - [aicodeking/deepseek-stack](aicodeking-deepseek-stack.md): you write a loop skill (verify, review, plan, unstick) and need concrete round caps, stop conditions and evidence demands
@@ -46,12 +47,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A per-run decision ledger whose rows carry an openable pointer (sha, file:line, command) and which stops the run after three rows of no progress
 - [Aider-AI/aider](aider-repomap.md): you pack cross-file symbol signatures (upstream feeders and downstream callers) around a diff within a strict token budget
   - Build a bounded **local 2-hop ego-graph** (distance-1 upstream feeders/imports + distance-1 downstream callers) around changed symbols rather than global monorepo PageRank, and slice rendered signatures to fit a fixed token budget
+- [alifurkangokce/driftlint](alifurkangokce-driftlint.md): you verify that commands, paths and twin instruction files referenced in CLAUDE.md, AGENTS.md and skills still exist on disk
+  - Cross-check every `npm run <script>` in maintainer docs, specs, workflows and advisor playbooks against `package.json` `scripts` during `kit-ctl.mjs check`
 - [anthropics/claude-plugins-official](claude-plugins-official.md): you match a codebase's needs to Claude Code surfaces or attribute token spend per skill and subagent
   - Before recommending a surface, read the project's existing Claude Code config and map each codebase signal to a surface type (S27)
   - Token and cache spend is attributed per skill, per subagent type and per prompt, and a call with more than 100k uncached input is listed as a cache break (S32)
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+  - Isolate every hook and pin `git` subprocess with `GIT_OPTIONAL_LOCKS=0` and `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false -c diff.ignoreSubmodules=all -c log.showSignature=false` (`gitutil.py` at `66903919`) so non-ASCII paths are never C-octal-quoted, `.git/index.lock` is never contended, and untrusted worktree hooks/submodules never execute
 - [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
   - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
 - [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
@@ -169,6 +173,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Prove each shipped lint rule fires on a marked fixture line, that nothing unmarked fires, and that the shipped config is byte-identical to the tested copy
   - Grade with/without arms blind
   - A worked example in a reference can cause the regression it should prevent when it resembles the task, so measure the skill with and without before trusting an example
+- [MrBinnacle/skill-harness](mrbinnacle-skill-harness.md): you compare skill-enabled versus baseline evaluation arms and need to detect skill reactance (TREATMENT_WORSE) without scipy dependencies
+  - Implement two-sided Beta posterior quadrature (`TREATMENT_BETTER | NULL | TREATMENT_WORSE`) in pure JS (`lgamma` + Lentz incomplete Beta + Simpson quadrature, zero npm/Python deps) so model upgrades flag skills that hurt pass rates
 - [nicobailon/skill-diet](nicobailon-skill-diet.md): you shrink or edit a SKILL.md and need a size budget plus a before/after eval gate, or a skill works worse on another model
   - Budget a skill's size against its last diet commit (over 10% growth or one idea in two places triggers a full diet) beside a flat cap
   - A gate that an agent ships on unattended must fail on missing or uneven runs and must check banned patterns against executed commands, not only the final text
@@ -239,6 +245,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
   - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
   - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
+- [singhharsh1708/kitbash](singhharsh1708-kitbash.md): you enforce standing versus lazy context token budgets or strip UTF-8 BOMs from cross-OS skill and hook inputs
+  - Separate standing description cost (`< 1,024` chars) from lazy body caps (`<= 9,000` chars) and strip UTF-8 BOMs (`0xfeff`) before parsing frontmatter or hook JSON
 - [SonarSource/SonarJS](sonarsource-sonarjs.md): you require every PR or commit to name its ticket and need a written form for the change that has none
   - A ticket-less change is written as an explicit word in the place the ticket key goes, so a reader and a check can tell a deliberate choice from a forgotten link
 - [stanford-iris-lab/meta-harness](meta-harness.md): you evolve an agent harness using raw execution traces instead of LLM-compressed summaries, isolate prompt vs code confounds, or separate out-of-process evaluation from candidate code
@@ -308,6 +316,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500)
   - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit)
   - Not taken
+  - Grade deterministic `verified` fixtures with zero LLM judges by combining out-of-tree hidden tests, protected/skip-marker tamper checks, and stop-and-ask spec-conflict fixtures (`tools/verified/judge.py` at `e66c24f2`)
 
 ## ai-models: model generations, their traits, and choosing or switching models
 
@@ -323,6 +332,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A rule changed after a measured run says so in the same record and keeps the old rule (S3, S10)
   - A changed baseline is archived with a reason, never overwritten (S2)
   - Every model call is logged with tier, purpose, tokens and cost, and caps refuse calls once reached (S24)
+- [MrBinnacle/skill-harness](mrbinnacle-skill-harness.md): you compare skill-enabled versus baseline evaluation arms and need to detect skill reactance (TREATMENT_WORSE) without scipy dependencies
+  - Implement two-sided Beta posterior quadrature (`TREATMENT_BETTER | NULL | TREATMENT_WORSE`) in pure JS (`lgamma` + Lentz incomplete Beta + Simpson quadrature, zero npm/Python deps) so model upgrades flag skills that hurt pass rates
 - [ryanthedev/code-foundations](code-foundations.md): you pick the cheapest model per task from measured pass rates
   - A role's model is set from a pre-registered floor rule over a model ladder at n=5, with ties going to the cheaper model (Q20, S32)
   - The pin and its measurement drift apart when nothing links them (Q20)
@@ -377,6 +388,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
   - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
+  - Lint skill, shared, and agent Markdown for whitespace-preceded `` !`cmd` `` load-time shell placeholders (even inside Markdown code spans and fences) while allowing `` `select!` `` closing backticks and `\\!\`cmd\`` backslash escapes (`#1932` at `8925569d`)
 - [agentclientprotocol/agent-client-protocol](agent-client-protocol.md): you integrate with ACP hosts (Antigravity ACP, T3 Code, Zed), track subagent completion state, or aggregate parent and subagent usage/cost telemetry
   - Bind approvals to exact command+target fingerprints, wait on subagent completion messages rather than parent turn return, and never sum ACP descendant `cost_usd` fields onto ancestor session costs
 - [Aider-AI/aider](aider-repomap.md): you pack cross-file symbol signatures (upstream feeders and downstream callers) around a diff within a strict token budget
@@ -417,6 +429,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+  - Isolate every hook and pin `git` subprocess with `GIT_OPTIONAL_LOCKS=0` and `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false -c diff.ignoreSubmodules=all -c log.showSignature=false` (`gitutil.py` at `66903919`) so non-ASCII paths are never C-octal-quoted, `.git/index.lock` is never contended, and untrusted worktree hooks/submodules never execute
 - [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
   - Replace ad-hoc prose session handoffs with a mechanically validated 5-section Markdown artifact (`Settled Decisions`, `Tried and Failed`, `Live Git and PR State`, `First Safe Step`, `Artifact Pointers`) checked for secret redaction
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
@@ -510,6 +523,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Limits
 - [ryoppippi/ccusage](ccusage.md): you aggregate local coding-agent JSONL transcripts by model, cache-hit rate, and time window without running a background telemetry daemon
   - Aggregate per-model token spend, prompt-cache hit ratio, and tool/planner error counts directly from `mtime`-filtered Claude Code and Antigravity JSONL transcripts on demand
+- [singhharsh1708/kitbash](singhharsh1708-kitbash.md): you enforce standing versus lazy context token budgets or strip UTF-8 BOMs from cross-OS skill and hook inputs
+  - Separate standing description cost (`< 1,024` chars) from lazy body caps (`<= 9,000` chars) and strip UTF-8 BOMs (`0xfeff`) before parsing frontmatter or hook JSON
 - [stanford-oval/storm](storm.md): you design multi-angle discovery queries, track uncited evidence leads, or assign deterministic integer citation IDs to raw URLs so models never retype links
   - Assign deterministic `[S1..Sn]` citation IDs to deduplicated candidate URLs in `candidates.json` during collection so synthesis never retypes or hallucinates URLs
   - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
@@ -655,6 +670,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Prove each shipped lint rule fires on a marked fixture line, that nothing unmarked fires, and that the shipped config is byte-identical to the tested copy
   - Grade with/without arms blind
   - A worked example in a reference can cause the regression it should prevent when it resembles the task, so measure the skill with and without before trusting an example
+- [MrBinnacle/skill-harness](mrbinnacle-skill-harness.md): you compare skill-enabled versus baseline evaluation arms and need to detect skill reactance (TREATMENT_WORSE) without scipy dependencies
+  - Implement two-sided Beta posterior quadrature (`TREATMENT_BETTER | NULL | TREATMENT_WORSE`) in pure JS (`lgamma` + Lentz incomplete Beta + Simpson quadrature, zero npm/Python deps) so model upgrades flag skills that hurt pass rates
 - [nano-step/eval-harness](eval-harness.md): you build an eval harness with baselines, A/B runs and a calibrated LLM judge
   - A model change is detected from the run manifest and a rebaseline that turns a PASS into a FAIL is refused unless an explicit override writes an audit event (S30)
   - A grader is measured before its verdicts are trusted
@@ -727,6 +744,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500)
   - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit)
   - Not taken
+  - Grade deterministic `verified` fixtures with zero LLM judges by combining out-of-tree hidden tests, protected/skip-marker tamper checks, and stop-and-ask spec-conflict fixtures (`tools/verified/judge.py` at `e66c24f2`)
 - [zaxiu88888/issue-rag](zaxiu88888-issue-rag.md): you compare systems or prompts with an LLM judge and need to know which gaps are judge noise before reporting them
   - Measure the judge's own run-to-run noise (same judge, same answers, twice) and report any ordering inside that band as unresolved
   - Let the judge answer factual sub-questions and map them to a verdict in code, so the contested boundary cannot drift between runs
@@ -744,6 +762,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## governance: standards, rule ledgers, decision records and drift
 
+- [alifurkangokce/driftlint](alifurkangokce-driftlint.md): you verify that commands, paths and twin instruction files referenced in CLAUDE.md, AGENTS.md and skills still exist on disk
+  - Cross-check every `npm run <script>` in maintainer docs, specs, workflows and advisor playbooks against `package.json` `scripts` during `kit-ctl.mjs check`
 - [anthropics/claude-agent-sdk-python](claude-agent-sdk-python.md): you keep a release and CI standard in which each rule names the check that enforces it
   - A rule of the standard names the check that enforces it, and the check names what it cannot see (S23)
   - Exemptions live in the check, each with its reason, and "do not skip or weaken the check" is part of the rule (S2, S25)
@@ -928,6 +948,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Namespace agent names and fail CI on duplicates, because a runtime keyed by `name:` lets one plugin's agent replace another's (#500)
   - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit)
   - Not taken
+  - Grade deterministic `verified` fixtures with zero LLM judges by combining out-of-tree hidden tests, protected/skip-marker tamper checks, and stop-and-ask spec-conflict fixtures (`tools/verified/judge.py` at `e66c24f2`)
 
 ## guardrails: gates and hooks that stop unsafe agent actions
 
@@ -951,6 +972,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
   - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
+  - Lint skill, shared, and agent Markdown for whitespace-preceded `` !`cmd` `` load-time shell placeholders (even inside Markdown code spans and fences) while allowing `` `select!` `` closing backticks and `\\!\`cmd\`` backslash escapes (`#1932` at `8925569d`)
 - [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments, filters false positives, reports a finding it could not confirm, or shows a review that failed or ran in part
   - Account for every reviewable file as reviewed or skipped with a reason
   - Asymmetric fact-check
@@ -1071,6 +1093,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [gitleaks/gitleaks](gitleaks-gitleaks.md): you weigh scanning outgoing commits for secrets, or how to live with a pattern scanner's false positives
   - A history scan is `git log -p` over a commit range with a pattern list on the added lines
   - A pattern scanner that refuses needs a way to pass a known test value
+- [gwatts/claude-compound-bash](gwatts-claude-compound-bash.md): you parse compound shell commands, prefix redirects or heredocs in a PreToolUse Bash gate
+  - Strip statement-leading redirects (including `<<TAG`, `<<-TAG`, and spaced `<< TAG` heredocs) before resolving the command word while remembering leading stdin feeds for bare interpreters
 - [hitianqi/troupe](hitianqi-troupe.md): you design a gate where a human approves a plan or a step and later actions must refuse if the approved text changed, or you split work across parallel agents in worktrees
   - Bind an approval to a hash of the exact approved bytes plus every file they reference, and re-check that hash at the moment of action
   - A cleanup that deletes work should refuse in code until a human gate is approved and each branch is provably merged (ancestor, or equal content after squash)
@@ -1098,6 +1122,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Manifest must not re-declare the auto-loaded `hooks/hooks.json` (#51)
   - Rule compliance tally that flags rules to promote into a hook
   - InstructionsLoaded cannot block (README line 62), so detection there must pair with a UserPromptSubmit or PreToolUse arm
+- [kenn-io/roborev](kenn-io-roborev.md): you normalize multi-agent hook payloads fail-closed on malformed tool input JSON
+  - Fail closed whenever normalized MCP or host hook tool arguments cannot be decoded as JSON, and bound background-task tools (`manage_task`) on read-only reviewer subagents
+- [kenryu42/cc-safety-net](kenryu42-cc-safety-net.md): you normalize multi-host PreToolUse payloads across Claude Code and Google Antigravity background tasks
+  - Route Antigravity `manage_task` `send_input` payloads through the `Bash` gate pipeline and restrict read-only subagents (`tedy-reviewer`) to `manage_task` `list` and `status` only
 - [KKKKhazix/agent-autoloop](kkkkhazix-agent-autoloop.md): Designing unattended agent runs that must stop for a human decision on risky actions, or weighing prompt-listed ask rules against enforced gates.
   - A risky-action list given to the model as an instruction leaks (2 of 15 runs even with the list), so irreversible steps need an enforced gate
   - Split capability
@@ -1241,6 +1269,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
   - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
+  - Lint skill, shared, and agent Markdown for whitespace-preceded `` !`cmd` `` load-time shell placeholders (even inside Markdown code spans and fences) while allowing `` `select!` `` closing backticks and `\\!\`cmd\`` backslash escapes (`#1932` at `8925569d`)
 - [agentclientprotocol/agent-client-protocol](agent-client-protocol.md): you integrate with ACP hosts (Antigravity ACP, T3 Code, Zed), track subagent completion state, or aggregate parent and subagent usage/cost telemetry
   - Bind approvals to exact command+target fingerprints, wait on subagent completion messages rather than parent turn return, and never sum ACP descendant `cost_usd` fields onto ancestor session costs
 - [agentskills/agentskills](agentskills.md): you validate SKILL.md frontmatter portability across multi-vendor coding agents or budget skill instruction size
@@ -1253,6 +1282,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every proposed CLAUDE.md line carries a one-line Why and lands only after the user approves it, and an audit flags stale commands (S31, S25)
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
+  - Isolate every hook and pin `git` subprocess with `GIT_OPTIONAL_LOCKS=0` and `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false -c diff.ignoreSubmodules=all -c log.showSignature=false` (`gitutil.py` at `66903919`) so non-ASCII paths are never C-octal-quoted, `.git/index.lock` is never contended, and untrusted worktree hooks/submodules never execute
 - [arthurcavallari/agy-plugin-porter](agy-plugin-porter.md): you write an Antigravity hook shim across CLI and Desktop IDE, handle stringified MCP arguments or Windows hook commands, or audit Stop hook loop guards
   - Parse stringified JSON `Arguments` on `call_mcp_tool` and fail closed when malformed so deferred MCP tool calls cannot bypass `host-write-gate`
   - Guard `Stop` continuation nudges with `Number(raw?.executionNum ?? 0) > 0` alongside `continuationActive === true`
@@ -1287,6 +1317,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A harness that models the client hides the breakage it exists to catch (S27)
   - CI installs exactly the pinned version and fails when the CI pin and the profile pin differ (S27)
   - The drift lane against the latest release is report-only
+- [kenn-io/roborev](kenn-io-roborev.md): you normalize multi-agent hook payloads fail-closed on malformed tool input JSON
+  - Fail closed whenever normalized MCP or host hook tool arguments cannot be decoded as JSON, and bound background-task tools (`manage_task`) on read-only reviewer subagents
+- [kenryu42/cc-safety-net](kenryu42-cc-safety-net.md): you normalize multi-host PreToolUse payloads across Claude Code and Google Antigravity background tasks
+  - Route Antigravity `manage_task` `send_input` payloads through the `Bash` gate pipeline and restrict read-only subagents (`tedy-reviewer`) to `manage_task` `list` and `status` only
 - [KKKKhazix/agent-autoloop](kkkkhazix-agent-autoloop.md): Designing unattended agent runs that must stop for a human decision on risky actions, or weighing prompt-listed ask rules against enforced gates.
   - A risky-action list given to the model as an instruction leaks (2 of 15 runs even with the list), so irreversible steps need an enforced gate
   - Split capability
@@ -1332,6 +1366,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Keep user-facing roles inline rather than stacking multi-mode subtask trees, preserve active role identity across compaction, and never rely on stateful shell prompt escape sequences
 - [ryoppippi/ccusage](ccusage.md): you aggregate local coding-agent JSONL transcripts by model, cache-hit rate, and time window without running a background telemetry daemon
   - Aggregate per-model token spend, prompt-cache hit ratio, and tool/planner error counts directly from `mtime`-filtered Claude Code and Antigravity JSONL transcripts on demand
+- [singhharsh1708/kitbash](singhharsh1708-kitbash.md): you enforce standing versus lazy context token budgets or strip UTF-8 BOMs from cross-OS skill and hook inputs
+  - Separate standing description cost (`< 1,024` chars) from lazy body caps (`<= 9,000` chars) and strip UTF-8 BOMs (`0xfeff`) before parsing frontmatter or hook JSON
 - [SWE-agent/mini-swe-agent](mini-swe-agent.md): you design stateless bash execution loops, subprocess process-group timeouts, or eval cost/truncation accounting without heavyweight agent frameworks
   - Prefer stateless subprocess execution with process-group reaping, non-interactive `PAGER=cat` defaults, and append-only cache-friendly history over stateful PTY daemons
 - [thedotmack/claude-mem](thedotmack-claude-mem.md): you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
@@ -1438,6 +1474,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A regression case built from a failure must be shown to fail on its own source run, or it stays a draft, and it asserts tool names rather than the recorded (buggy) arguments
   - Give a gate four outcomes
   - Make test doubles fail closed
+- [kenn-io/roborev](kenn-io-roborev.md): you normalize multi-agent hook payloads fail-closed on malformed tool input JSON
+  - Fail closed whenever normalized MCP or host hook tool arguments cannot be decoded as JSON, and bound background-task tools (`manage_task`) on read-only reviewer subagents
 - [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
   - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory"
   - Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline
@@ -1523,6 +1561,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## release: versioning, changelogs, distribution and published docs
 
+- [alifurkangokce/driftlint](alifurkangokce-driftlint.md): you verify that commands, paths and twin instruction files referenced in CLAUDE.md, AGENTS.md and skills still exist on disk
+  - Cross-check every `npm run <script>` in maintainer docs, specs, workflows and advisor playbooks against `package.json` `scripts` during `kit-ctl.mjs check`
 - [anthropics/claude-agent-sdk-python](claude-agent-sdk-python.md): you keep a release and CI standard in which each rule names the check that enforces it
   - A rule of the standard names the check that enforces it, and the check names what it cannot see (S23)
   - Exemptions live in the check, each with its reason, and "do not skip or weaken the check" is part of the rule (S2, S25)
@@ -1632,6 +1672,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Count in the unit the platform counts, and say which (S32, Q8, Q9)
   - A size rule must count only what is loaded, and its page must match its code (S32, S8)
   - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules)
+  - Lint skill, shared, and agent Markdown for whitespace-preceded `` !`cmd` `` load-time shell placeholders (even inside Markdown code spans and fences) while allowing `` `select!` `` closing backticks and `\\!\`cmd\`` backslash escapes (`#1932` at `8925569d`)
 - [agentclientprotocol/agent-client-protocol](agent-client-protocol.md): you integrate with ACP hosts (Antigravity ACP, T3 Code, Zed), track subagent completion state, or aggregate parent and subagent usage/cost telemetry
   - Bind approvals to exact command+target fingerprints, wait on subagent completion messages rather than parent turn return, and never sum ACP descendant `cost_usd` fields onto ancestor session costs
 - [Arcanum-Sec/SpikeStrip](arcanum-sec-spikestrip.md): you decide how an agent that reads untrusted source (a teammate's PR, a scanned site) should treat comments, or how a reversible bulk edit keeps a private undo record
@@ -1683,6 +1724,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - When a level must be shown to a non-technical reader, derive it from a fixed adjustment table, apply at most one adjustment per finding, and never lower takeover or data-access findings
   - Check every new dependency name against its registry before trusting it, since agents invent names that attackers then register
   - Repo-local agent permission files are an audit target, not only a push target
+- [gwatts/claude-compound-bash](gwatts-claude-compound-bash.md): you parse compound shell commands, prefix redirects or heredocs in a PreToolUse Bash gate
+  - Strip statement-leading redirects (including `<<TAG`, `<<-TAG`, and spaced `<< TAG` heredocs) before resolving the command word while remembering leading stdin feeds for bare interpreters
 - [huggingface/safeagents](huggingface-safeagents.md): guarding agent tool calls at the model API boundary (undeclared tools, exfiltration to hosts the user never named, attacks on the guard itself), or rolling out a new guard in observe mode first
   - A guard must refuse calls that would weaken the guard itself (stop it, switch it to observe, edit its log), checked before every other rule
   - Match on the decoded value the tool will run, not the raw wire string
@@ -1706,6 +1749,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Manifest must not re-declare the auto-loaded `hooks/hooks.json` (#51)
   - Rule compliance tally that flags rules to promote into a hook
   - InstructionsLoaded cannot block (README line 62), so detection there must pair with a UserPromptSubmit or PreToolUse arm
+- [kenryu42/cc-safety-net](kenryu42-cc-safety-net.md): you normalize multi-host PreToolUse payloads across Claude Code and Google Antigravity background tasks
+  - Route Antigravity `manage_task` `send_input` payloads through the `Bash` gate pipeline and restrict read-only subagents (`tedy-reviewer`) to `manage_task` `list` and `status` only
 - [lemonadesaltbagel/veil](lemonadesaltbagel-veil.md): keeping personal data or secrets out of model requests while the agent still runs commands and edits against real values
   - Rewriting what the model sees through PostToolUse `updatedToolOutput` works
   - Turning a placeholder back into data inside a shell command turns data into code. Escape it for every quoting layer, and if escaping is impossible, leave the token so the command fails safe

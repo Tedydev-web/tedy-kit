@@ -18,8 +18,15 @@ const MAX_PATCH = 64 * 1024 * 1024;
 const PATCH = ["log", "-p", "-U0", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
 const SHOWN = 5;
 
+const SAFE_GIT_FLAGS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-c", "diff.ignoreSubmodules=all", "-c", "log.showSignature=false"];
+
 function git(dir, args, maxBuffer = MAX_PATCH) {
-  return execFileSync("git", ["-C", dir, "-c", "core.quotePath=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer });
+  return execFileSync("git", ["-C", dir, ...SAFE_GIT_FLAGS, ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    maxBuffer,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+  });
 }
 
 function tryGit(dir, args) {

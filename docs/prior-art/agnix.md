@@ -2,7 +2,7 @@
 name: agent-sh/agnix
 pinned: https://github.com/agent-sh/agnix/tree/5b6ae3aafccb1158cd91f2c4eb83d394e45ab587
 license: MIT OR Apache-2.0
-studied: 2026-12-04
+studied: 2026-12-06
 channel: github
 domains: agent-skills, cost, platform, guardrails, security
 use-when: you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads
@@ -55,6 +55,8 @@ Closed issues sorted by comments are mostly bot "Spec Drift Detected" and "Tool 
   - Broke: `promptCacheTtl` and `subagentPromptCacheTtl` values went unchecked. Fixed: enum validation only; which TTL pays off is not judged.
 - https://github.com/google-antigravity/antigravity-cli/issues/1400 "In headless print mode (`-p` / `--print`), `agy` loads `.agents/hooks.json` (and plugin `hooks.json`) from a workspace and runs its `SessionStart` / `PreInvocation` handlers as shell commands"
   - Broke: untrusted PR checkouts with `.agents/hooks.json` (or its `.agent/`, `_agents/`, `_agent/` aliases) run arbitrary commands in `agy -p` and `agy acp` without a trust prompt. Fixed in `tedy-kit` (ADR 0066) across `review-worktree.mjs`, `profile-guard-gate.mjs` and `pushed-claude-settings.mjs`.
+- https://github.com/agent-sh/agnix/issues/1932 "The preprocessor is not Markdown-aware: it runs a placeholder wherever it starts a line or follows whitespace"
+  - Broke: unescaped `` !`cmd` `` tokens in `SKILL.md` execute shell commands at skill load time in Claude Code. Fixed in `tedy-kit` (ADR 0075) via `skillShellInjectionErrors` in `plugin/lib/kit-checks.mjs`.
 
 ## Lessons
 - A footprint limit fails a run only when its severity and the exit policy say so (S32, Q7, Q8, Q9): main.rs lines 763-765, claude_md.rs lines 612-616, claude_ext.rs lines 575-579. Touches plugin/tests/skill-size.test.mjs:12 (a plain `node:test` assert, always failing) and plugin/lib/kit-checks.mjs:123 (description error, always failing); overlap, the kit is stricter than agnix by default; none.
@@ -64,3 +66,4 @@ Closed issues sorted by comments are mostly bot "Spec Drift Detected" and "Tool 
 - A size rule must count only what is loaded, and its page must match its code (S32, S8): issue 1738 (gitignored payload counted), PR 887 (doc said 500, code 200), changelog line 962 (rule run on the wrong client). Touches plugin/tests/skill-size.test.mjs:9 (`readdirSync(SKILLS)` picks the skill files) and docs/adr/0006-rules-size-budget.md:16; overlap; none.
 - Not covered: hook output size or repetition (Q10; no Claude `additionalContext` rule), whether a cache TTL pays off (Q1; CC-SET-026/027 check the enum only), plugin skills in the listing total, duplicated blocks across always-on files (Q7).
 - Restudied on 2026-12-04 at `5b6ae3aa` for Antigravity (`AGY-*` and `XP-*` rules): guard `~/.gemini/antigravity-cli/{settings,keybindings}.json` and all four workspace customization folder aliases (`.agents`, `.agent`, `_agents`, `_agent`) plus `.antigravity-plugin/`, quote agent `description` YAML strings (`AGY-AG-001`), strip `argument-hint` in compiled skills (`XP-SK-001`), write `~/` portable paths in `~/.gemini/GEMINI.md` (`XP-003`), and recursively measure `@[label](path)` imports (`AGY-RL-003`): touches `plugin/gates/profile-guard-gate.mjs:290`, `plugin/lib/review-worktree.mjs:6` and `plugin/lib/antigravity-build.mjs:60`; gaps closed in ADR 0066; low cost.
+- Lint skill, shared, and agent Markdown for whitespace-preceded `` !`cmd` `` load-time shell placeholders (even inside Markdown code spans and fences) while allowing `` `select!` `` closing backticks and `\\!\`cmd\`` backslash escapes (`#1932` at `8925569d`): touches `plugin/lib/kit-checks.mjs:216`; closed in ADR 0075.

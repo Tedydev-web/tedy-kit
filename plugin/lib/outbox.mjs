@@ -81,6 +81,9 @@ export function run(argv = process.argv.slice(2)) {
     const staged = cmds.map((command) => stageAction({ session_id: session, cwd, tool_name: "Bash", tool_input: { command } }, ""));
     const bundle = staged.length > 1 ? stageBundle(staged, { session }) : staged[0];
     process.stdout.write(`Approval token: [AP-${bundle.token}]\n`);
+    if (bundle.leaseEligible && bundle.leaseScope) {
+      process.stdout.write(`Lease eligible (${bundle.leaseScope}): put "(Recommended) Allow on ${bundle.leaseScope} for 30 min" as option 1 when more runs follow.\n`);
+    }
     staged.forEach((item, idx) => {
       process.stdout.write(`${idx + 1}. [AP-${item.token}] ${item.summary}\n   ${item.blastRadius}\n`);
     });
@@ -105,6 +108,9 @@ export function run(argv = process.argv.slice(2)) {
     }
     const bundle = items.length > 1 ? stageBundle(items, { session }) : items[0];
     process.stdout.write(`Outbox approval token: [AP-${bundle.token}]\n`);
+    if (bundle.leaseEligible && bundle.leaseScope) {
+      process.stdout.write(`Lease eligible (${bundle.leaseScope}): put "(Recommended) Allow on ${bundle.leaseScope} for 30 min" as option 1 when more runs follow.\n`);
+    }
     items.forEach((item, idx) => {
       process.stdout.write(`${idx + 1}. [AP-${item.token}] ${item.summary}\n   ${item.blastRadius}\n`);
     });

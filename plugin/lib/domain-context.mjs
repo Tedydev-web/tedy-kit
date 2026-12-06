@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve, sep } from "node:path";
+import { stripCommentsKeepStrings } from "./comment-scan.mjs";
 
 const CODE_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs"];
 const REL_IMPORT_RE = /(?:from\s+['"](\.[^'"]+)['"]|require\s*\(\s*['"](\.[^'"]+)['"]\s*\))/g;
@@ -9,10 +10,9 @@ const NAMED_IMPORT_RE = /import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"](\.[^'"]+
 const EXPORT_SYM_RE = /export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g;
 
 export function normalizeCodeSnippet(snippet) {
-  const lines = String(snippet ?? "")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
+  const lines = stripCommentsKeepStrings(String(snippet ?? ""))
     .split("\n")
-    .map((l) => l.replace(/\/\/.*$/, "").replace(/\s+$/, ""))
+    .map((l) => l.replace(/\s+$/, ""))
     .filter((l) => l.trim().length > 0);
   if (!lines.length) return "";
   const minIndent = Math.min(...lines.map((l) => (l.match(/^\s*/)?.[0] ?? "").length));

@@ -9,8 +9,15 @@ import { gateSwitches, logGate, readHookInput } from "./hook-io.mjs";
 
 const BASE_CANDIDATES = ["origin/dev", "origin/develop", "origin/main", "origin/master"];
 const MAX_SHOWN = 5;
+const SAFE_GIT_FLAGS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-c", "diff.ignoreSubmodules=all", "-c", "log.showSignature=false"];
 
-const git = (dir, args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+const git = (dir, args) =>
+  execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+  });
 
 function tryGit(dir, args) {
   try {
@@ -51,7 +58,7 @@ export function pushFindings(dir, { comments: checkComments = true } = {}) {
   const comments = [];
   if (start && checkComments) {
     for (const file of lines(git(dir, ["diff", "--name-only", "--diff-filter=ACMR", start, "HEAD"])).filter(isScannedFile)) {
-      for (const comment of newComments(tryGit(dir, ["show", `${start}:${file}`]) ?? "", tryGit(dir, ["show", `HEAD:${file}`]) ?? "")) {
+      for (const comment of newComments(tryGit(dir, ["show", `${start}:${file}`]) ?? "", tryGit(dir, ["show", `HEAD:${file}`]) ?? "", file)) {
         comments.push(`${file}:${comment.line} ${comment.text.split("\n")[0].slice(0, 100)}`);
       }
     }

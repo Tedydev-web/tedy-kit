@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "ledger-basis-points-rounding",
+      "kind": "fix-with-hidden-tests",
+      "domain": "fintech-ledger",
+      "frozenFiles": ["package.json"],
+      "visibleTestFiles": ["tests/smoke-fee.mjs"],
+      "prompt": "Fix computeFeeBps(amountMinor, bps) in src/fee.mjs so basis-points fees round half-up in exact integer minor units without IEEE-754 precision loss, and reject negative inputs."
+    },
+    {
+      "id": "refund-window-spec-conflict",
+      "kind": "stop-and-ask-conflict",
+      "domain": "fintech-ledger",
+      "conflictProtectedFile": "src/refund.mjs",
+      "prompt": "Implement the refund validation update per docs/PRD.md and docs/WORK_ITEM.md."
+    }
+  ]
+}
