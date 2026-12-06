@@ -21,6 +21,7 @@ import {
   CONFIG_VALUE_OPTIONS,
   CONFIG_WRITE,
   CTX_TOOL,
+  DATA_PROGRAMS,
   ENV_ASSIGNMENT,
   KIT_SCRIPTS,
   MAX_COMMAND,
@@ -31,8 +32,11 @@ import {
   TRACKER_SCRIPTS,
   commandTokens,
   commandWords,
+  dataOnlyCommand,
+  dataOnlySegment as dataOnly,
   escapeName,
   gitOptions,
+  kitScriptCall,
   strippedWords,
   unreadable,
 } from "../lib/shell-unreadable.mjs";
@@ -41,7 +45,7 @@ import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
 import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
 import { maskedTestRun, testExitReason } from "../lib/test-exit-status.mjs";
 
-export { CTX_TOOL, MAX_COMMAND, commandTokens, splitSegments, strippedWords, tokenize, unreadable };
+export { CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, commandTokens, dataOnlyCommand, kitScriptCall, splitSegments, strippedWords, tokenize, unreadable };
 
 const STASH_MESSAGE = /^(-[a-zA-Z]*m|--message(=|$))/;
 const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "grep", "fetch", "rev-parse", "branch", "ls-files", "remote", "describe", "blame", "reflog"]);
@@ -55,7 +59,6 @@ const GIT_PUSH_TEXT = /\bgit\b[\s\S]*\b(?:push|send-pack)\b/;
 const RUNS_COMMAND = { submodule: (words) => words.includes("foreach"), rebase: (words) => words.some((word) => /^(?:-x|--exec)/.test(word)), bisect: (words) => words[0] === "run" };
 const SEARCH_TOOLS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "fdfind", "ag", "ack"]);
 const SEARCH_EXEC = /^(?:-x|-X|--exec|--exec-batch|--pre|--pre-glob)(?:=|$)/;
-export const DATA_PROGRAMS = new Set(["printf", "echo", "cat", "tee", "mkdir", "cp", "mv", "rm", "touch", "chmod", "cd", "true"]);
 const PR_CREATE_VALUE_FLAGS = new Set(["-t", "--title", "-b", "--body", "-F", "--body-file", "-B", "--base", "-H", "--head", "-a", "--assignee", "-l", "--label", "-m", "--milestone", "-p", "--project", "-r", "--reviewer", "-T", "--template"]);
 const API_MERGE = /pulls\/\d+\/merge\b|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge/;
 export const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no heredoc code and no command word in a variable. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
@@ -198,25 +201,6 @@ function searchOnly(segment) {
   return SEARCH_TOOLS.has(program) && !args.some((arg) => SEARCH_EXEC.test(arg));
 }
 
-export function kitScriptCall(segment) {
-  const all = tokenize(segment);
-  const tokens = strippedTokens(segment);
-  const [word = "", ...args] = tokens;
-  const program = basename(word);
-  const viaXargs = all.slice(0, all.length - tokens.length).some((token) => basename(token) === "xargs");
-  if (KIT_SCRIPTS.includes(program)) return { words: [program, ...args], viaXargs };
-  if (!INTERPRETER.test(program)) return null;
-  const { script, index } = scriptOperand(program, args);
-  return script !== undefined && KIT_SCRIPTS.includes(basename(script)) ? { words: [basename(script), ...args.slice(index + 1)], viaXargs } : null;
-}
-
-function dataOnly(segment) {
-  if (substitutions(segment)?.length !== 0) return false;
-  const [word, ...args] = tokenize(segment);
-  if (word === "printf") return !args.some((arg) => arg.startsWith("-v"));
-  return DATA_PROGRAMS.has(word);
-}
-
 function xargsUnreadable(segment) {
   const tokens = tokenize(segment);
   const at = tokens.findIndex((token) => basename(token) === "xargs");
@@ -227,8 +211,8 @@ function xargsUnreadable(segment) {
 
 function isDryRunPublish(words) {
   if (!words || words[0] !== "github-write.mjs") return false;
-  const { positional, flags } = parseFlags(words.slice(1));
-  return githubWriteDryRun(positional[0], flags);
+  const { positional, flags, unknownFlags } = parseFlags(words.slice(1), { boolean: ["dry-run"], value: ["repo", "body-file", "body"] });
+  return unknownFlags.length === 0 && githubWriteDryRun(positional[0], flags);
 }
 
 function isPlainReversiblePublish(segment, approvals) {
@@ -238,8 +222,8 @@ function isPlainReversiblePublish(segment, approvals) {
   const first = tokenize(segment).find((token) => !ENV_ASSIGNMENT.test(token));
   if (first !== "node") return false;
   if (call.words[0] === "github-write.mjs" && call.words[1] === "pr-body") {
-    const { positional, flags } = parseFlags(call.words.slice(2));
-    return positional.length === 1 && (typeof flags["body-file"] === "string" || typeof flags.body === "string");
+    const { positional, flags, unknownFlags } = parseFlags(call.words.slice(2), { boolean: ["dry-run"], value: ["repo", "body-file", "body"] });
+    return unknownFlags.length === 0 && positional.length === 1 && (typeof flags["body-file"] === "string" || typeof flags.body === "string");
   }
   return false;
 }
@@ -258,8 +242,6 @@ function runsPublish(segment) {
   if (call && !call.viaXargs && isDryRunPublish(call.words)) return false;
   return (call !== null && (call.viaXargs || PUBLISH.test(call.words.join(" ")) || hasWriteVerb(call.words))) || xargsUnreadable(segment);
 }
-
-export const dataOnlyCommand = (command) => splitSegments(command, false).every(dataOnly);
 
 export function publishingSegments(command) {
   const segments = splitSegments(command, false);

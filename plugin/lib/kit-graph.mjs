@@ -280,7 +280,7 @@ export function scanModuleAndContractEdges(repo) {
     for (const m of text.matchAll(/\bimport\(\s*["'](\.[^"']+\.mjs)["']\s*\)/g)) {
       const resolved = relative(repo, resolve(dirname(abs), m[1]));
       if (existsSync(join(repo, resolved))) {
-        addEdge(fromRel, resolved, fromRel.startsWith("plugin/tests/") ? "tests" : "imports");
+        addEdge(fromRel, resolved, fromRel.startsWith("plugin/tests/") ? "tests" : "dynamic-imports");
       }
     }
     if (fromRel.startsWith("plugin/lib/")) {
@@ -481,8 +481,9 @@ export function queryImpact(graph, rawTarget) {
   }
 
   const primary = matchingPaths.has(resolvedTarget) ? resolvedTarget : [...matchingPaths][0] ?? resolvedTarget;
-  const directImporters = graph.moduleEdges.filter((e) => e.to === primary && e.kind === "imports").map((e) => e.from);
-  const callees = graph.moduleEdges.filter((e) => e.from === primary && (e.kind === "imports" || e.kind === "markdown-ref" || e.kind === "cli-call")).map((e) => `${e.to} (${e.kind})`);
+  const isCodeImport = (kind) => kind === "imports" || kind === "dynamic-imports";
+  const directImporters = graph.moduleEdges.filter((e) => e.to === primary && isCodeImport(e.kind)).map((e) => e.from);
+  const callees = graph.moduleEdges.filter((e) => e.from === primary && (isCodeImport(e.kind) || e.kind === "markdown-ref" || e.kind === "cli-call")).map((e) => `${e.to} (${e.kind})`);
   const skillAndDocCallers = graph.moduleEdges.filter((e) => e.to === primary && (e.kind === "markdown-ref" || e.kind === "cli-call")).map((e) => `${e.from} (${e.kind})`);
   const livingSpecs = graph.moduleEdges.filter((e) => e.to === primary && e.kind === "specifies").map((e) => e.from);
 
@@ -491,7 +492,7 @@ export function queryImpact(graph, rawTarget) {
   while (queue.length) {
     const cur = queue.shift();
     for (const e of graph.moduleEdges) {
-      if (e.to === cur && e.from !== primary && (e.kind === "imports" || e.kind === "cli-call") && !e.from.startsWith("plugin/tests/") && !transitive.has(e.from)) {
+      if (e.to === cur && e.from !== primary && (isCodeImport(e.kind) || e.kind === "cli-call") && !e.from.startsWith("plugin/tests/") && !transitive.has(e.from)) {
         transitive.add(e.from);
         queue.push(e.from);
       }
@@ -758,9 +759,9 @@ export function findStronglyConnectedComponents(nodeCount, edges) {
   return components;
 }
 
-export function cyclicModuleComponents(moduleEdges = []) {
+export function cyclicModuleComponents(moduleEdges = [], { includeDeferred = false } = {}) {
   const list = Array.isArray(moduleEdges) ? moduleEdges : (moduleEdges?.moduleEdges ?? []);
-  const importEdges = list.filter((e) => e.kind === "imports");
+  const importEdges = list.filter((e) => e.kind === "imports" || (includeDeferred && e.kind === "dynamic-imports"));
   const nodeIndex = new Map();
   const nodes = [];
   const idOf = (p) => {

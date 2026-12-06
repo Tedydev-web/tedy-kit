@@ -1,6 +1,6 @@
 ---
 name: devops
-description: Work as the project's DevOps engineer and solution architect in the user's style - assess its infrastructure, design a target architecture with options and an ADR, build IaC, pipelines and configs as draft PRs, operate deploys and secrets through the kit's infra runner, review infra changes, and run an incident. Use for "assess the infra", "design the deploy", "promote to staging", "secret set", "is it safe to deploy", "prod is down", a Jenkinsfile, compose, Terraform, Kubernetes or IAM change, or the same request in any language. Not for app feature code (that is /tedy:dev) or drafting comments on a teammate's PR (that is /tedy:review-pr).
+description: Use for infrastructure, deployment architecture, CI/CD pipelines, secrets or live incidents in any language - "assess the infra", "design the deploy", "promote to staging", "secret set", "is it safe to deploy", "prod is down", or a Jenkinsfile, compose, Terraform, Kubernetes or IAM change. Not for app feature code (that is /tedy:dev) or drafting comments on a teammate's PR (that is /tedy:review-pr).
 argument-hint: "assess | design <goal> | build <change> | operate <command> <map>/<env> | review <PR or diff> | incident <symptom>"
 ---
 

@@ -6,8 +6,10 @@ import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 
 export const MAX_UNBOUNDED_BYTES = 2 * 1024 * 1024;
+export const MAX_VISUAL_MEDIA_BYTES = 25 * 1024 * 1024;
 const BOUND_FLAGS = /^(?:-[nc]\d*|-\d+|--(?:lines|bytes)(?:=|$))/;
-const MEDIA_BINARY_EXT = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|pdf|mp4|webm|mov|wav|mp3|zip|tar|gz|sqlite3?|db|wasm)$/i;
+const NON_VISUAL_BINARY_EXT = /\.(?:sqlite3?|db|wal|shm|wasm|zip|tar|tgz|gz|bz2|xz|7z|rar|jar|exe|dll|so|dylib|bin|pyc|class|o|a)$/i;
+const VISUAL_MEDIA_EXT = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|pdf|mp4|webm|mov|wav|mp3)$/i;
 const STDOUT_FILE_REDIRECT = /^(?:1?>>?\|?|&>>?)/;
 
 function formatMegabytes(bytes) {
@@ -23,20 +25,27 @@ function fileSize(path) {
   }
 }
 
-export function evaluate(input, { maxBytes = MAX_UNBOUNDED_BYTES } = {}) {
+export function evaluate(input, options = {}) {
+  const maxBytes = options.maxBytes ?? MAX_UNBOUNDED_BYTES;
+  const maxMediaBytes = options.maxMediaBytes ?? (options.maxBytes !== undefined ? options.maxBytes : MAX_VISUAL_MEDIA_BYTES);
   const tool = String(input?.tool_name ?? "");
   const cwd = input?.cwd ?? process.cwd();
   const toolInput = input?.tool_input ?? {};
   if (tool === "Read") {
-    if (typeof toolInput.limit === "number" && toolInput.limit > 0) return null;
     const rawPath = toolInput.file_path;
     if (typeof rawPath !== "string" || !rawPath) return null;
     const resolved = resolve(cwd, expandHome(rawPath));
     const size = fileSize(resolved);
-    if (size <= maxBytes) return null;
-    if (MEDIA_BINARY_EXT.test(rawPath)) {
-      return `tedy context-firewall: ${rawPath} (${formatMegabytes(size)}) exceeds the context size ceiling for binary or media assets. Inspect metadata, extract text, or downscale the asset instead of reading raw bytes into context.`;
+    if (size === 0) return null;
+    if (NON_VISUAL_BINARY_EXT.test(rawPath)) {
+      return `tedy context-firewall: ${rawPath} is a non-visual binary or database archive (${formatMegabytes(size)}). Query metadata, schema, or archive entries via CLI instead of reading raw binary bytes into context.`;
     }
+    if (VISUAL_MEDIA_EXT.test(rawPath)) {
+      if (size <= maxMediaBytes) return null;
+      return `tedy context-firewall: ${rawPath} (${formatMegabytes(size)}) exceeds the ${formatMegabytes(maxMediaBytes)} visual media ceiling. Downscale or extract specific pages instead of reading raw bytes into context.`;
+    }
+    if (typeof toolInput.limit === "number" && toolInput.limit > 0) return null;
+    if (size <= maxBytes) return null;
     return `tedy context-firewall: reading all of ${rawPath} (${formatMegabytes(size)}) without a line bound would flood the session context. Narrow it first with Grep (-n) to locate lines, then call Read with explicit offset and limit.`;
   }
   if (tool !== "Bash" && tool !== "Monitor") return null;

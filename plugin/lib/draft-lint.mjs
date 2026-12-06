@@ -9,7 +9,6 @@ import { nodeId } from "./source-pin-links.mjs";
 import { secretShaped } from "./public-scan.mjs";
 import { findUnsafeUnicode } from "./unicode-safety.mjs";
 import { describePin, pinSourcesOf, recordPins, writeReadPins } from "./source-pins.mjs";
-import { carryDraft } from "./draft-carry.mjs";
 import { prdLocator } from "./prd-section.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
@@ -22,8 +21,8 @@ export const SPEC_HEADER = /^SPEC (\S+\.md):(\d+):$/;
 const FOREIGN_SCRIPT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 const MENTION = /(?<![\w.@/+-])@[A-Za-z0-9][\w-]*/;
 const COMMENT_RULES = {
-  vi: { ending: "ạ.", fillers: /anh ơi|cảm ơn|thank/i, fillerHint: 'drop openers and fillers such as "Anh ơi" or "cảm ơn"', userSees: 'vd "app hiện đang theo Figma"' },
-  en: { ending: ".", fillers: /^\W*(hi|hey|hello)\b|\bthanks?\b|thank you|\b(?:i hope this helps|certainly!|great question|happy to help|let me know if you have any questions)/i, fillerHint: 'drop openers and chatbot fillers such as "Hi", "thanks", or "I hope this helps"', userSees: 'e.g. "the app follows Figma today"' },
+  vi: { ending: "ạ.", fillers: /anh ơi|cảm ơn|thank|hy vọng[^\n]{0,20}giúp|chắc chắn rồi|câu hỏi rất hay|rất vui được hỗ trợ|nếu cần thêm[^\n]{0,20}cứ báo/i, fillerHint: 'drop openers and chatbot fillers such as "Anh ơi", "cảm ơn", or "hy vọng giúp"', userSees: 'vd "app hiện đang theo Figma"' },
+  en: { ending: ".", fillers: /^\W*(hi|hey|hello)\b|\bthanks?\b|thank you|\b(?:i hope this helps|certainly!|great question|happy to help|let me know if you have any questions|as an ai\b|delve into|here is the updated)/i, fillerHint: 'drop openers and chatbot fillers such as "Hi", "thanks", or "I hope this helps"', userSees: 'e.g. "the app follows Figma today"' },
 };
 
 export function commentRules(lang) {
@@ -276,6 +275,7 @@ async function main([kind, file, ...flags]) {
   if (kind === "carry" && file) {
     const repo = repoOf(flag);
     if (!repo) throw new Error("carry needs --repo <owner/repo>, the repository the review goes to");
+    const { carryDraft } = await import("./draft-carry.mjs");
     const { code, line } = carryDraft(file, repo);
     console.log(line);
     return code;

@@ -82,10 +82,27 @@ export function spendByModel(entries, since) {
   const totals = {};
   for (const entry of dedupeUsageEntries(entries, since)) {
     const model = String(entry.model || "unknown").trim() || "unknown";
-    const row = (totals[model] ??= { calls: 0, unpricedCalls: 0, input: 0, cacheRead: 0, output: 0, cacheHitPct: 0, errors: 0 });
+    const row = (totals[model] ??= {
+      calls: 0,
+      subagentCalls: 0,
+      sawtoothCalls: 0,
+      unpricedCalls: 0,
+      input: 0,
+      cacheWrite: 0,
+      cacheRead: 0,
+      output: 0,
+      cacheHitPct: 0,
+      errors: 0,
+    });
+    const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
+    const inp = (Number(entry.usage?.input_tokens) || 0) + cw;
+    const cr = Number(entry.usage?.cache_read_input_tokens) || 0;
     row.calls += 1;
-    row.input += (Number(entry.usage?.input_tokens) || 0) + (Number(entry.usage?.cache_creation_input_tokens) || 0);
-    row.cacheRead += Number(entry.usage?.cache_read_input_tokens) || 0;
+    if (entry.isSubagent) row.subagentCalls += 1;
+    if (inp + cr > 200_000 && cw > 0) row.sawtoothCalls += 1;
+    row.input += inp;
+    row.cacheWrite += cw;
+    row.cacheRead += cr;
     row.output += Number(entry.usage?.output_tokens) || 0;
     row.errors += Number(entry.errors) || 0;
     if (entry.costUsd > 0) row.costUsd = Number(((row.costUsd ?? 0) + entry.costUsd).toFixed(6));
@@ -124,8 +141,10 @@ export async function transcriptEntries(since, root, agyBrains) {
   let skipped = 0;
   for (const file of existsSync(claudeRoot) ? listing(claudeRoot) : []) {
     if (statSync(file).mtimeMs < since) continue;
+    const fileIsSubagent = file.includes("/subagents/") || file.split("/").pop().startsWith("agent-");
     let lastItem = null;
     for await (const line of transcriptLines(file)) {
+      if (line.length > 524_288 && !line.includes('"usage"')) continue;
       const usage = line.includes('"usage"');
       const userLine = line.includes('"type":"user"');
       if (!usage && !userLine) continue;
@@ -137,14 +156,17 @@ export async function transcriptEntries(since, root, agyBrains) {
         continue;
       }
       if (entry.type === "assistant" && entry.message?.id && entry.message.usage) {
+        const subFlag = Boolean(fileIsSubagent || entry.isSidechain === true);
         if (lastItem && lastItem.id === entry.message.id) {
           lastItem.usage = entry.message.usage;
+          if (subFlag) lastItem.isSubagent = true;
         } else {
           lastItem = {
             id: entry.message.id,
             at: entry.timestamp,
             cwd: entry.cwd ?? "",
             model: entry.message.model ?? "unknown",
+            isSubagent: subFlag,
             errors: 0,
             usage: entry.message.usage,
           };
@@ -295,9 +317,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "",
     "## Model telemetry (tokens, cache hit %, and errors by model)",
     "",
-    "| model | calls | unpriced | input and cache write | cache read | cache hit % | output | errors |",
-    "|---|---|---|---|---|---|---|---|",
-    ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} | ${row.unpricedCalls ?? 0} | ${row.input} | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
+    "| model | calls (sub) | unpriced | input and cache write | cache write (>200K) | cache read | cache hit % | output | errors |",
+    "|---|---|---|---|---|---|---|---|---|",
+    ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} (${row.subagentCalls ?? 0}) | ${row.unpricedCalls ?? 0} | ${row.input} | ${row.cacheWrite ?? 0} (${row.sawtoothCalls ?? 0}) | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
     "",
     "## Earlier-work references (typed prompts)",
     "",

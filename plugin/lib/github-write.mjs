@@ -373,7 +373,11 @@ const USAGE = `usage:
 
 async function main(input) {
   const [command, ...args] = input;
-  const { positional, flags } = parseFlags(args);
+  const { positional, flags, unknownFlags } = parseFlags(args, { boolean: ["dry-run"], value: ["repo", "body-file", "body"] });
+  if (unknownFlags.length) {
+    console.error(`github-write: unknown or incomplete flag ${unknownFlags[0]}; nothing written\n${USAGE}`);
+    return 2;
+  }
   if ("dry-run" in flags && !githubWriteDryRun(command, flags)) {
     console.error(`github-write: --dry-run is a bare flag of ${GITHUB_WRITE_DRY_RUN_VERBS.join(" and ")} only; nothing written`);
     return 2;

@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Test one change in the running app as an independent tester - take a work item, a branch or a commit, hand the run to a fresh-context agent that checks it against the task and the spec through the repository's verify recipe, and report pass, fail or not-run for each check with an evidence file. Use when the user asks to test, QA or verify a task, a branch or a fix in the app, in any language. Not for a teammate's PR (that is /tedy:review-pr and its run question), fixing what fails or writing unit tests (that is /tedy:dev), or cross-checking sources by reading (that is /tedy:reconcile).
+description: Use when the user asks in any language to QA, test or verify a task, a branch, a commit or a fix in the running app through the repository's verify recipe with a captured evidence file. Not for a teammate's PR (that is /tedy:review-pr and its run question), fixing what fails or writing unit tests (that is /tedy:dev), or cross-checking sources by reading (that is /tedy:reconcile).
 argument-hint: "<work item | branch | commit>"
 ---
 

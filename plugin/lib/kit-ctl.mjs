@@ -5,6 +5,7 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
 import { formatKitAudit, runKitAudit } from "./kit-audit.mjs";
 import { kitPackageScripts, kitSkillMarkdownFiles, livingSpecCoverageErrors, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
+import { compareCountedBaseline, runGovernanceChecks } from "./kit-governance-checks.mjs";
 import { buildKitGraph, checkAdrSymmetry, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact } from "./kit-graph.mjs";
 import { renderKitMapHtml } from "./kit-graph-html.mjs";
 import { evaluateKillCriteria, ruleOverlapWarnings as rawRuleOverlapWarnings, traceSlice } from "./kit-telemetry.mjs";
@@ -19,7 +20,7 @@ const GUARD = "if (process.argv[1] && import.meta.url === pathToFileURL(process.
 const KEBAB = /^[a-z][a-z0-9-]{1,48}$/;
 const SKIP_SCAN_DIRS = new Set(["results", "node_modules", ".git"]);
 const ROOT_SCAN_DOCS = ["README.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", ".claude-plugin/marketplace.json"];
-const MAX_KNOWN_SCC_CYCLES = 4;
+const MAX_KNOWN_SCC_CYCLES = 0;
 
 function defaultRepo() {
   const cwd = process.cwd();
@@ -165,8 +166,8 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
         errors.push(`${m.graph} is out of sync with disk/ADRs (run kit-ctl.mjs graph-write)`);
       }
       const cycles = cyclicModuleComponents(freshGraph);
-      if (cycles.length > MAX_KNOWN_SCC_CYCLES) {
-        errors.push(`new cyclic module import (${cycles.length} > ${MAX_KNOWN_SCC_CYCLES}): ${cycles.map((c) => c.join(" -> ")).join("; ")}`);
+      for (const msg of compareCountedBaseline(cycles.length, MAX_KNOWN_SCC_CYCLES, "cyclic module imports")) {
+        errors.push(`${msg}${cycles.length ? `: ${cycles.map((c) => c.join(" -> ")).join("; ")}` : ""}`);
       }
     }
   }
@@ -266,7 +267,7 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
       if (!txt.startsWith("# ")) errors.push(`living spec ${specRel} must start with an H1 heading`);
     }
   }
-  errors.push(...livingSpecCoverageErrors(m, specEntries));
+  errors.push(...livingSpecCoverageErrors(m, specEntries, { repo }));
 
   for (const docRel of m.maintainer?.instructions ?? []) {
     const abs = resolveInsideRepo(repo, docRel);
@@ -291,7 +292,7 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
     }
   }
 
-  errors.push(...skillShellInjectionErrors(kitSkillMarkdownFiles(repo)), ...packageScriptReferenceErrors(kitPackageScripts(repo)));
+  errors.push(...skillShellInjectionErrors(kitSkillMarkdownFiles(repo)), ...packageScriptReferenceErrors(kitPackageScripts(repo)), ...runGovernanceChecks(repo, m));
   return errors;
 }
 

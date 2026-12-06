@@ -12,15 +12,28 @@ export const REASON =
 const UNREADABLE_DEFERRED =
   "tedy gate: could not read the tool name inside this deferred MCP tool_call, so it was not checked. Allow it only if the user asked for it.";
 
-const DELEGATE_TOOLS = new Set(["delegate_task", "create_threads", "t3_thread_launch", "t3_thread_handoff", "t3_mcp_server_update"]);
+const DELEGATE_TOOLS = new Set([
+  "delegate_task",
+  "create_threads",
+  "t3_thread_launch",
+  "t3_thread_handoff",
+  "t3_thread_send",
+  "t3_thread_send_attachments",
+  "schedule_task",
+  "t3_mcp_server_update",
+]);
 const ELEVATED_MODES = new Set(["full-access", "auto", "auto-accept-edits"]);
 const HOOKED_PROVIDERS = /^(?:claude|anthropic|antigravity|gemini)/i;
 const DANGEROUS_TASK_RE = /\b(?:git\s+push\b[^\n;&|]*(?:-f\b|--force(?:-with-lease|-if-includes)?\b)|gh\s+pr\s+(?:merge|ready)\b|release\.mjs|infra-run\.mjs)\b/;
 
 const SUBAGENT_DELEGATE_REASON =
-  "tedy gate: read-only reviewer and isolated test-runner subagents may not spawn delegated T3 tasks, launch threads, or update MCP servers.";
+  "tedy gate: read-only reviewer and isolated test-runner subagents may not spawn delegated T3 tasks, launch or message threads, schedule tasks, or update MCP servers.";
 const MCP_UPDATE_REASON =
   "tedy gate: this updates T3 Code's MCP server configuration. Allow it only if the user asked for this exact MCP server change in this turn.";
+const THREAD_SEND_REASON =
+  "tedy gate: this sends instructions into another T3 thread whose provider or runtime permissions are not bound to this session. Allow it only if the user asked to message that thread.";
+const SCHEDULE_REASON =
+  "tedy gate: this schedules a background T3 task or opens a webhook trigger. Allow it only if the user asked to create or update this schedule.";
 const DELEGATE_ASK_REASON =
   "tedy gate: this delegates work to an external provider outside the kit's hooks, with elevated runtime permissions, or with a one-way push/merge/release instruction. Allow it only if the user asked for it.";
 
@@ -49,11 +62,17 @@ export function evaluate(toolName, toolInput, agentType = "") {
       return { deny: true, target: targetName, reason: SUBAGENT_DELEGATE_REASON };
     }
     if (inner === "t3_mcp_server_update") return { ask: true, target: targetName, reason: MCP_UPDATE_REASON };
+    if (inner === "t3_thread_send" || inner === "t3_thread_send_attachments") {
+      return { ask: true, target: targetName, reason: THREAD_SEND_REASON };
+    }
+    if (inner === "schedule_task") {
+      return { ask: true, target: targetName, reason: SCHEDULE_REASON };
+    }
     const specs = [innerInput, ...(Array.isArray(innerInput?.threads) ? innerInput.threads : [])].filter((item) => item && typeof item === "object");
     for (const spec of specs) {
       const mode = String(spec?.runtimeMode ?? "").trim();
       const driver = String(spec?.target?.driverKind ?? spec?.target?.providerInstanceId ?? "").trim();
-      const taskText = String(spec?.task ?? spec?.prompt ?? "");
+      const taskText = String(spec?.task ?? spec?.prompt ?? spec?.message ?? "");
       if (ELEVATED_MODES.has(mode) || (driver && !HOOKED_PROVIDERS.test(driver)) || DANGEROUS_TASK_RE.test(taskText)) {
         return { ask: true, target: targetName, reason: DELEGATE_ASK_REASON };
       }

@@ -9,6 +9,15 @@ const ANY_IMPORT_RE = /(?:from\s+['"]([^'"]+)['"]|require\s*\(\s*['"]([^'"]+)['"
 const NAMED_IMPORT_RE = /import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]([^'"]+)['"]/g;
 const EXPORT_SYM_RE = /export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g;
 const SAFE_GIT = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false"];
+const EXTERNAL_EVIDENCE_RE = /(?:\bPRD\b|\bEPIC\s+\d+|\bUC_[A-Z0-9_]+\b|\bFigma\b|node-id=)/i;
+const EXPORT_CONDITIONS = ["source", "types", "import", "module", "default", "require", "node", "browser"];
+
+const gitEnv = () => ({
+  ...process.env,
+  GIT_OPTIONAL_LOCKS: "0",
+  GIT_NO_LAZY_FETCH: "1",
+  GIT_ALLOW_PROTOCOL: "",
+});
 
 export function normalizeCodeSnippet(snippet) {
   const lines = stripCommentsKeepStrings(String(snippet ?? ""))
@@ -47,7 +56,7 @@ function readRepoText(repoDir, relPath, ref = "") {
       return execFileSync("git", [...SAFE_GIT, "-C", resolve(repoDir), "--no-replace-objects", "show", `${ref}:${safe.rel}`], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
-        env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+        env: gitEnv(),
       });
     } catch {}
   }
@@ -75,21 +84,36 @@ function readRepoBlobsBatch(repoDir, ref, relPaths) {
       input,
       maxBuffer: 64 * 1024 * 1024,
       stdio: ["pipe", "pipe", "ignore"],
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      env: gitEnv(),
     });
     let pos = 0;
+    let desynced = false;
     for (const item of valid) {
       const nl = buf.indexOf(10, pos);
-      if (nl === -1) break;
+      if (nl === -1) {
+        desynced = true;
+        break;
+      }
       const header = buf.subarray(pos, nl).toString("utf8");
       pos = nl + 1;
       if (header.endsWith(" missing")) continue;
       const parts = header.split(" ");
       const size = Number(parts[2] ?? 0);
-      if (parts[1] === "blob" && Number.isFinite(size) && pos + size <= buf.length) {
+      if (!Number.isFinite(size) || size < 0 || pos + size > buf.length || (pos + size < buf.length && buf[pos + size] !== 10)) {
+        desynced = true;
+        break;
+      }
+      if (parts[1] === "blob") {
         out.set(item.rel, buf.subarray(pos, pos + size).toString("utf8"));
       }
       pos += size + 1;
+    }
+    if (desynced) {
+      for (const item of valid) {
+        if (out.has(item.rel)) continue;
+        const t = readRepoText(repoDir, item.rel, ref);
+        if (t !== null) out.set(item.rel, t);
+      }
     }
     return out;
   } catch {
@@ -110,42 +134,127 @@ function parseJsoncSafe(raw) {
   }
 }
 
-function loadAliasRules(repoDir, ref, trackedSet = null) {
+function resolveExportTargetValue(value, depth = 0) {
+  if (depth > 6) return undefined;
+  if (value === null) return null;
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const hit = resolveExportTargetValue(item, depth + 1);
+      if (hit !== undefined) return hit;
+    }
+    return undefined;
+  }
+  if (value && typeof value === "object") {
+    for (const cond of EXPORT_CONDITIONS) {
+      if (cond in value) {
+        const hit = resolveExportTargetValue(value[cond], depth + 1);
+        if (hit !== undefined) return hit;
+      }
+    }
+    for (const v of Object.values(value)) {
+      const hit = resolveExportTargetValue(v, depth + 1);
+      if (hit !== undefined) return hit;
+    }
+  }
+  return undefined;
+}
+
+function mapDistToSourceTargets(rawTarget) {
+  const clean = String(rawTarget).replace(/\.(?:d\.[cm]?ts|[cm]?js|jsx)$/, "");
+  const srcMapped = clean.replace(/^\.\/(?:dist|build|lib)\//, "./src/");
+  return srcMapped !== clean ? [srcMapped, clean] : [clean];
+}
+
+function createModuleResolver(repoDir, ref, trackedSet = null) {
   const root = resolve(repoDir);
-  const rules = [];
+  const cfgFileCache = new Map();
+  const dirConfigCache = new Map();
+
   const loadTsConfig = (relFile, depth = 0) => {
-    if (depth > 4) return null;
+    if (depth > 5) return null;
+    if (cfgFileCache.has(relFile)) return cfgFileCache.get(relFile);
     const raw = readRepoText(root, relFile, ref);
-    if (!raw) return null;
+    if (!raw) {
+      cfgFileCache.set(relFile, null);
+      return null;
+    }
     const parsed = parseJsoncSafe(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    let baseOpts = {};
+    if (!parsed || typeof parsed !== "object") {
+      cfgFileCache.set(relFile, null);
+      return null;
+    }
+    let inherited = { baseUrlDir: null, rules: [] };
     if (typeof parsed.extends === "string" && parsed.extends.startsWith(".")) {
-      const extRel = relative(root, resolve(dirname(join(root, relFile)), parsed.extends.endsWith(".json") ? parsed.extends : `${parsed.extends}.json`)).split(sep).join("/");
-      baseOpts = loadTsConfig(extRel, depth + 1) ?? {};
+      const extPath = resolve(dirname(join(root, relFile)), parsed.extends.endsWith(".json") ? parsed.extends : `${parsed.extends}.json`);
+      if (extPath.startsWith(`${root}${sep}`)) {
+        const extRel = relative(root, extPath).split(sep).join("/");
+        inherited = loadTsConfig(extRel, depth + 1) ?? inherited;
+      }
     }
     const ownOpts = parsed.compilerOptions ?? {};
     const cfgDir = dirname(join(root, relFile));
-    const baseDir = ownOpts.baseUrl ? resolve(cfgDir, ownOpts.baseUrl) : baseOpts.baseDir ?? cfgDir;
-    return { baseDir, paths: { ...(baseOpts.paths ?? {}), ...(ownOpts.paths ?? {}) } };
-  };
-
-  for (const cfgName of ["tsconfig.json", "tsconfig.base.json", "jsconfig.json"]) {
-    const cfg = loadTsConfig(cfgName);
-    if (!cfg?.paths) continue;
-    for (const [pattern, targets] of Object.entries(cfg.paths)) {
-      if (!Array.isArray(targets)) continue;
-      const starIdx = pattern.indexOf("*");
-      for (const target of targets) {
-        if (typeof target !== "string") continue;
-        rules.push({ pattern, starIdx, baseDir: cfg.baseDir, target });
+    const baseUrlDir = typeof ownOpts.baseUrl === "string" ? resolve(cfgDir, ownOpts.baseUrl) : inherited.baseUrlDir;
+    const ownPathsBaseDir = baseUrlDir ?? cfgDir;
+    const ownPatterns = new Set();
+    const ownRules = [];
+    if (ownOpts.paths && typeof ownOpts.paths === "object") {
+      for (const [pattern, targets] of Object.entries(ownOpts.paths)) {
+        if (!Array.isArray(targets)) continue;
+        ownPatterns.add(pattern);
+        const starIdx = pattern.indexOf("*");
+        for (const target of targets) {
+          if (typeof target !== "string") continue;
+          ownRules.push({ pattern, starIdx, baseDir: ownPathsBaseDir, target });
+        }
       }
     }
-  }
+    const mergedRules = [...ownRules, ...inherited.rules.filter((r) => !ownPatterns.has(r.pattern))];
+    const out = { baseUrlDir, rules: mergedRules };
+    cfgFileCache.set(relFile, out);
+    return out;
+  };
 
+  const configForImporter = (importerRel) => {
+    let cur = dirname(importerRel).replace(/\\/g, "/");
+    if (!cur || cur === ".") cur = "";
+    const visited = [];
+    for (;;) {
+      if (dirConfigCache.has(cur)) {
+        const cached = dirConfigCache.get(cur);
+        for (const v of visited) dirConfigCache.set(v, cached);
+        return cached;
+      }
+      visited.push(cur);
+      const names = cur === "" ? ["tsconfig.json", "tsconfig.base.json", "jsconfig.json"] : ["tsconfig.json", "tsconfig.app.json", "jsconfig.json"];
+      for (const name of names) {
+        const relCfg = cur ? `${cur}/${name}` : name;
+        const loaded = loadTsConfig(relCfg);
+        if (loaded && (loaded.rules.length > 0 || loaded.baseUrlDir)) {
+          for (const v of visited) dirConfigCache.set(v, loaded);
+          return loaded;
+        }
+      }
+      if (cur === "") break;
+      const slash = cur.lastIndexOf("/");
+      cur = slash === -1 ? "" : cur.slice(0, slash);
+    }
+    const empty = { baseUrlDir: null, rules: [] };
+    for (const v of visited) dirConfigCache.set(v, empty);
+    return empty;
+  };
+
+  const wsRules = [];
+  const rootPkg = parseJsoncSafe(readRepoText(root, "package.json", ref));
+  const rawWorkspaces = Array.isArray(rootPkg?.workspaces)
+    ? rootPkg.workspaces
+    : Array.isArray(rootPkg?.workspaces?.packages)
+      ? rootPkg.workspaces.packages
+      : [];
+  const wsRoots = [...new Set(["packages", "apps", "libs", "services", ...rawWorkspaces.map((w) => String(w).replace(/\/\*+$/, "").replace(/^\.\//, "")).filter((w) => w && !w.includes("*"))])];
   const pkgRels = trackedSet?.size
-    ? [...trackedSet].filter((p) => /^(?:packages|apps)\/[^/]+\/package\.json$/.test(p))
-    : ["packages", "apps"].flatMap((wsRoot) => {
+    ? [...trackedSet].filter((p) => wsRoots.some((r) => p.startsWith(`${r}/`) && p.endsWith("/package.json") && p.split("/").length === r.split("/").length + 2))
+    : wsRoots.flatMap((wsRoot) => {
         const fullWs = join(root, wsRoot);
         if (!existsSync(fullWs)) return [];
         try {
@@ -154,16 +263,81 @@ function loadAliasRules(repoDir, ref, trackedSet = null) {
           return [];
         }
       });
+
   for (const pkgRel of pkgRels) {
     const pkg = parseJsoncSafe(readRepoText(root, pkgRel, ref));
-    if (!pkg?.name) continue;
+    if (!pkg?.name || typeof pkg.name !== "string") continue;
     const pkgDir = join(root, dirname(pkgRel));
-    const expRoot = typeof pkg.exports === "string" ? pkg.exports : pkg.exports?.["."]?.import ?? pkg.exports?.["."]?.default ?? pkg.source ?? pkg.main ?? "src/index";
-    const srcMapped = String(expRoot).replace(/^\.\/dist\//, "./src/").replace(/\.(?:[cm]?js|d\.ts)$/, "");
-    rules.push({ pattern: pkg.name, starIdx: -1, baseDir: pkgDir, target: srcMapped });
-    rules.push({ pattern: `${pkg.name}/*`, starIdx: pkg.name.length + 1, baseDir: pkgDir, target: "src/*" });
+    const exportsField = pkg.exports;
+    if (exportsField && typeof exportsField === "object" && !Array.isArray(exportsField)) {
+      const keys = Object.keys(exportsField);
+      const isSubpathMap = keys.some((k) => k === "." || k.startsWith("./"));
+      if (isSubpathMap) {
+        const orderedKeys = [...keys].sort((a, b) => b.length - a.length);
+        for (const subKey of orderedKeys) {
+          if (subKey !== "." && !subKey.startsWith("./")) continue;
+          const pattern = subKey === "." ? pkg.name : `${pkg.name}/${subKey.slice(2)}`;
+          const starIdx = pattern.indexOf("*");
+          const resolvedTarget = resolveExportTargetValue(exportsField[subKey]);
+          if (resolvedTarget === null) {
+            wsRules.push({ pattern, starIdx, baseDir: pkgDir, target: "", blocked: true });
+            continue;
+          }
+          if (typeof resolvedTarget === "string") {
+            for (const candidateTarget of mapDistToSourceTargets(resolvedTarget)) {
+              wsRules.push({ pattern, starIdx, baseDir: pkgDir, target: candidateTarget });
+            }
+          }
+        }
+        continue;
+      }
+      const rootCond = resolveExportTargetValue(exportsField);
+      if (typeof rootCond === "string") {
+        for (const candidateTarget of mapDistToSourceTargets(rootCond)) {
+          wsRules.push({ pattern: pkg.name, starIdx: -1, baseDir: pkgDir, target: candidateTarget });
+        }
+      }
+      continue;
+    }
+    const fallbackRoot = typeof exportsField === "string" ? exportsField : pkg.source ?? pkg.module ?? pkg.main ?? "src/index";
+    for (const candidateTarget of mapDistToSourceTargets(fallbackRoot)) {
+      wsRules.push({ pattern: pkg.name, starIdx: -1, baseDir: pkgDir, target: candidateTarget });
+    }
+    if (exportsField === undefined) {
+      wsRules.push({ pattern: `${pkg.name}/*`, starIdx: pkg.name.length + 1, baseDir: pkgDir, target: "src/*" });
+      wsRules.push({ pattern: `${pkg.name}/*`, starIdx: pkg.name.length + 1, baseDir: pkgDir, target: "*" });
+    }
   }
-  return rules;
+
+  return (importerRel, spec) => {
+    if (spec.startsWith(".")) {
+      const baseDir = dirname(join(root, importerRel));
+      return matchCandidateFile(root, resolve(baseDir, spec), trackedSet);
+    }
+    const { baseUrlDir, rules: tsRules } = configForImporter(importerRel);
+    for (const rule of [...tsRules, ...wsRules]) {
+      if (rule.starIdx === -1) {
+        if (spec !== rule.pattern) continue;
+        if (rule.blocked) return null;
+        const hit = matchCandidateFile(root, resolve(rule.baseDir, rule.target), trackedSet);
+        if (hit) return hit;
+      } else {
+        const prefix = rule.pattern.slice(0, rule.starIdx);
+        const suffix = rule.pattern.slice(rule.starIdx + 1);
+        if (spec.length < prefix.length + suffix.length || !spec.startsWith(prefix) || !spec.endsWith(suffix)) continue;
+        if (rule.blocked) return null;
+        const mid = spec.slice(prefix.length, spec.length - suffix.length);
+        const mapped = rule.target.replace("*", mid);
+        const hit = matchCandidateFile(root, resolve(rule.baseDir, mapped), trackedSet);
+        if (hit) return hit;
+      }
+    }
+    if (baseUrlDir && !spec.startsWith("@") && !spec.startsWith("node:")) {
+      const hit = matchCandidateFile(root, resolve(baseUrlDir, spec), trackedSet);
+      if (hit) return hit;
+    }
+    return null;
+  };
 }
 
 function matchCandidateFile(root, rawTarget, trackedSet) {
@@ -181,28 +355,20 @@ function matchCandidateFile(root, rawTarget, trackedSet) {
   return null;
 }
 
-function resolveModuleSpecifier(repoDir, importerRel, spec, trackedSet, aliasRules) {
-  const root = resolve(repoDir);
-  if (spec.startsWith(".")) {
-    const baseDir = dirname(join(root, importerRel));
-    return matchCandidateFile(root, resolve(baseDir, spec), trackedSet);
+function detectStaticUncertainties(relPath, codeText) {
+  const cleaned = stripCommentsKeepStrings(String(codeText ?? ""));
+  const out = [];
+  if (/\b(?:import|require)\s*\(\s*(?!['"`][^'"`$]*['"`]\s*\))[^)]+\)/.test(cleaned)) {
+    out.push(`${relPath}: dynamic import/require expression; runtime target not statically resolved`.slice(0, 140));
   }
-  for (const rule of aliasRules) {
-    if (rule.starIdx === -1) {
-      if (spec !== rule.pattern) continue;
-      const hit = matchCandidateFile(root, resolve(rule.baseDir, rule.target), trackedSet);
-      if (hit) return hit;
-    } else {
-      const prefix = rule.pattern.slice(0, rule.starIdx);
-      const suffix = rule.pattern.slice(rule.starIdx + 1);
-      if (spec.length < prefix.length + suffix.length || !spec.startsWith(prefix) || !spec.endsWith(suffix)) continue;
-      const mid = spec.slice(prefix.length, spec.length - suffix.length);
-      const mapped = rule.target.replace("*", mid);
-      const hit = matchCandidateFile(root, resolve(rule.baseDir, mapped), trackedSet);
-      if (hit) return hit;
-    }
+  const ev = /\.(?:emit|on|once|publish|subscribe)\s*\(\s*['"`]([^'"`]{1,36})['"`]/.exec(cleaned);
+  if (ev) {
+    out.push(`${relPath}: event-bus dispatch ("${ev[1]}"); trace subscribers and publishers`.slice(0, 140));
   }
-  return null;
+  if (/@(?:Injectable|Inject|Controller|EventPattern|MessagePattern)\b|\bReflect\.(?:getMetadata|defineMetadata|apply)\b|\bcontainer\.(?:resolve|get)\s*\(/.test(cleaned)) {
+    out.push(`${relPath}: DI/reflection metadata wiring; verify container bindings`.slice(0, 140));
+  }
+  return out;
 }
 
 function compactSignaturePreview(text, symbols = []) {
@@ -225,14 +391,14 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
   const root = resolve(repoDir);
   const changedRaw = execFileSync("git", [...SAFE_GIT, "-C", root, "diff", "--no-ext-diff", "--name-only", `${base}...${head}`, "--"], {
     encoding: "utf8",
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+    env: gitEnv(),
   });
   let trackedSet = null;
   try {
     const treeFiles = execFileSync("git", [...SAFE_GIT, "-C", root, "ls-tree", "-r", "--name-only", head], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      env: gitEnv(),
     });
     trackedSet = new Set(treeFiles.split("\n").map((s) => s.trim()).filter(Boolean));
   } catch {}
@@ -255,10 +421,11 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     if (sym && !entry.symbols.includes(sym)) entry.symbols.push(sym);
   };
 
-  const aliasRules = loadAliasRules(root, head, trackedSet);
+  const resolveSpec = createModuleResolver(root, head, trackedSet);
   const headBlobs = readRepoBlobsBatch(root, head, changedFiles);
   const baseBlobs = readRepoBlobsBatch(root, base, changedFiles);
   const exportedByChanged = [];
+  const uncertaintySet = new Set();
   for (const rel of changedFiles) {
     const baseSrc = baseBlobs.get(rel);
     if (baseSrc) {
@@ -268,6 +435,9 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     }
     const src = headBlobs.get(rel) ?? readRepoText(root, rel, head);
     if (src === null) continue;
+    for (const note of detectStaticUncertainties(rel, src)) {
+      if (uncertaintySet.size < 8) uncertaintySet.add(note);
+    }
     const namedBySpec = new Map();
     for (const m of src.matchAll(NAMED_IMPORT_RE)) {
       const syms = m[1]
@@ -278,7 +448,7 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     }
     for (const m of src.matchAll(ANY_IMPORT_RE)) {
       const spec = m[1] || m[2];
-      const targetRel = resolveModuleSpecifier(root, rel, spec, trackedSet, aliasRules);
+      const targetRel = resolveSpec(rel, spec);
       if (!targetRel) continue;
       const syms = namedBySpec.get(spec) ?? [];
       if (syms.length) syms.forEach((s) => addNeighbor(targetRel, "feeder", s));
@@ -294,7 +464,7 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
       const hits = execFileSync("git", [...SAFE_GIT, "-C", root, "grep", "-l", "-w", "-F", sym, head, "--"], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
-        env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+        env: gitEnv(),
       })
         .split("\n")
         .map((s) => s.trim().replace(/^[^:]+:/, ""))
@@ -323,26 +493,47 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
   return {
     changedFiles,
     neighbors,
+    uncertainties: [...uncertaintySet],
     tokenEstimate: Math.ceil(usedChars / 4),
   };
 }
 
-export function verifyFindingQuotes(repoDir, findings = [], { ref = "" } = {}) {
+function matchesWindowQuote(text, lineNum, quote, radiusBefore = 3, radiusAfter = 2) {
+  if (text === null || !quote || !Number.isInteger(lineNum) || lineNum < 1) return false;
+  const lines = text.split("\n");
+  if (lineNum > lines.length) return false;
+  const start = Math.max(0, lineNum - radiusBefore);
+  const end = Math.min(lines.length, lineNum + radiusAfter);
+  const windowNorm = lines
+    .slice(start, end)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return windowNorm.includes(quote);
+}
+
+export function verifyFindingQuotes(repoDir, findings = [], { ref = "", baseRef = "" } = {}) {
   const root = resolve(repoDir);
   return findings.map((f) => {
     const quote = String(f?.quote ?? "").replace(/\s+/g, " ").trim();
     const lineNum = Number(f?.line ?? 0);
-    const text = quote && Number.isInteger(lineNum) && lineNum >= 1 ? readRepoText(root, f?.path, ref) : null;
-    if (text === null) return { ...f, quoteVerified: false };
-    const lines = text.split("\n");
-    if (lineNum < 1 || lineNum > lines.length) return { ...f, quoteVerified: false };
-    const start = Math.max(0, lineNum - 3);
-    const end = Math.min(lines.length, lineNum + 2);
-    const windowNorm = lines
-      .slice(start, end)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-    return { ...f, quoteVerified: windowNorm.includes(quote) };
+    const evidenceText = String(f?.evidence ?? "").trim();
+    if (!quote && (f?.evidenceSource === "external" || EXTERNAL_EVIDENCE_RE.test(evidenceText))) {
+      return { ...f, quoteVerified: "external" };
+    }
+    if (!quote || !Number.isInteger(lineNum) || lineNum < 1) {
+      return { ...f, quoteVerified: false };
+    }
+    const headText = readRepoText(root, f?.path, ref);
+    if (matchesWindowQuote(headText, lineNum, quote, 3, 2)) {
+      return { ...f, quoteVerified: true };
+    }
+    if (baseRef) {
+      const baseText = readRepoText(root, f?.path, baseRef);
+      if (matchesWindowQuote(baseText, lineNum, quote, 5, 5)) {
+        return { ...f, quoteVerified: "base" };
+      }
+    }
+    return { ...f, quoteVerified: false };
   });
 }

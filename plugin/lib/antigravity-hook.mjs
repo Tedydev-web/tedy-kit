@@ -13,7 +13,7 @@ import { loadConfig } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { pushFailed, pushFindings, pushTargets, reportText } from "./push-report.mjs";
 import { recordRunApprovals } from "./review-run-approval.mjs";
-import { BLOCK_CAP, activeRole, agendaNotice, approvalNotice, buildCompactionCarryover, configWarning, decideNudge, languageReminder, waitingNotice } from "./session-hooks.mjs";
+import { BLOCK_CAP, activeRole, agendaNotice, approvalNotice, buildCompactionCarryover, configWarning, decideNudge, languageReminder, sessionStartBodyRoom, waitingNotice } from "./session-hooks.mjs";
 
 const ROLE_MAP = new Map([
   ["reviewer", "tedy:reviewer"],
@@ -33,9 +33,12 @@ const SPAWN_TOOLS = new Set([
   "swarm",
   "run_workflow",
   "mcp_t3-code_delegate_task",
+  "mcp_t3-code_schedule_task",
   "mcp_t3-code_create_threads",
   "mcp_t3-code_t3_thread_launch",
   "mcp_t3-code_t3_thread_handoff",
+  "mcp_t3-code_t3_thread_send",
+  "mcp_t3-code_t3_thread_send_attachments",
   "mcp_t3-code_t3_mcp_server_update",
 ]);
 
@@ -465,7 +468,10 @@ function handleSessionStart(raw) {
     try {
       lang = languageReminder(loadConfig().language.chat, "agy");
     } catch {}
-    const parts = [configWarning(), approvalNotice(), agenda, resolved && waitingNotice(resolved.map, BLOCK_CAP - agenda.length), lang].filter(Boolean).map(rewriteForAgy);
+    const cfgWarn = configWarning();
+    const appNotice = approvalNotice();
+    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda, lang], BLOCK_CAP);
+    const parts = [cfgWarn, appNotice, agenda, resolved && waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
     if (!parts.length) return {};
     return { injectSteps: [{ systemMessage: { systemMessage: parts.join("\n\n") } }] };
   } catch (error) {

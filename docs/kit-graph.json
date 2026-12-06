@@ -3392,14 +3392,14 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve `A1` comprehensive 5-wave deep distillation across 29 practical projects / 31 concrete codebases stacked on `ADR 0075`—closing 8 live security/gate/parser blind spots across Bash array-subscript command execution, JSON-escaped secret redaction, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, bare-hex/URL-password/Unicode-Bidi/Tag/repo-trap scans, T3 orchestration MCP gating, and `<state>/locks` self-removal hints; adding zero-dep `tsconfig`/`exports`/`base`-symbol resolution, CSR Tarjan SCC cycle checks, suppression-pragma detection, and mechanical review precision filters; shipping incremental `node:sqlite` FTS5 `tedy session search`, `tedy kb get`, and compaction decision carryover; and adding `studio.mjs canvas --prev`, `$0` loopback `--wire-probe`, 3-state `naive` trap-taken eval calibration, and `$0` 9-skill `owner` routing evals). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
       "decisionBullets": [
-        "**Gate, redaction, Unicode, lock, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/gates/reviewer-gate.mjs`, `plugin/lib/api-request.mjs`, `plugin/lib/comment-scan.m",
-        "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`), redacts JSON-escaped `\\n`/`\\t`/`\\r` secrets + `--token`/`Cookie:` + bare 64-hex + `URL_PASS",
-        "**Zero-daemon `tsconfig`/workspace blast radius, CSR Tarjan SCC, suppression-pragma guard, and review precision (`plugin/lib/domain-context.mjs`, `plugin/lib/kit-graph.mjs`, `plugi",
-        "Resolves `tsconfig.json`/`jsconfig.json` `paths` + `extends` and workspace `package.json` `exports` (`dist/` -> `src/`), batches `git --no-replace-objects cat-file --batch` blob re",
-        "**Incremental `node:sqlite` FTS5 `tedy session search`, `tedy kb get`, unpriced model tracking, and compaction carryover (`plugin/lib/session-search.mjs`, `plugin/lib/tedy-cli.mjs`",
-        "Indexes Claude + Antigravity/T3 transcripts incrementally by `(mtime_ms, size_bytes)` in `<state>/session-search.sqlite` (`tedy session search|stats`, excluding subagents by defaul"
+        "**Gate, redaction, Unicode, lock, CLI contract, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/lib/cli-flags.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/gates/rev",
+        "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`); enforces schema-validated CLI flags (`unknownFlags` fail-closed exit `2` in `cli-flags.mjs`",
+        "**Zero-daemon nearest-`tsconfig`/conditional-`exports` blast radius, zero-cycle ESM graph, static governance gates, and Markdown-ready review precision (`plugin/lib/domain-context.",
+        "Walks upward per importer to nearest `tsconfig`/`jsconfig` (keeping `baseUrlDir` distinct from `paths`), resolves conditional/subpath workspace `exports` (honoring `null` blocks), ",
+        "**Full-stream per-turn `node:sqlite` FTS5 `tedy session search|around`, mechanical compaction anchors, and cache-write/subagent cost attribution (`plugin/lib/session-search.mjs`, `",
+        "Streams full JSONL transcripts in 64 KB chunks (dropping the 512 KB tail truncation), indexes per-turn user/assistant/tool-path rows (`SCHEMA_VERSION = \"2\"`) with redact-before-ind"
       ],
       "predecessors": [
         {
@@ -3433,16 +3433,22 @@
         "plugin/evals/verified/tasks.json",
         "plugin/gates/context-firewall-gate.mjs",
         "plugin/gates/host-write-gate.mjs",
+        "plugin/gates/infra-secrets-gate.mjs",
         "plugin/gates/profile-guard-gate.mjs",
         "plugin/gates/reviewer-gate.mjs",
         "plugin/hooks/hooks.json",
+        "plugin/lib/action-grant.mjs",
         "plugin/lib/antigravity-hook.mjs",
         "plugin/lib/api-request.mjs",
+        "plugin/lib/canonical-json.mjs",
+        "plugin/lib/cli-flags.mjs",
         "plugin/lib/cli-registry.mjs",
         "plugin/lib/comment-scan.mjs",
         "plugin/lib/compat-check.mjs",
+        "plugin/lib/domain-check.mjs",
         "plugin/lib/domain-context.mjs",
         "plugin/lib/draft-lint.mjs",
+        "plugin/lib/evidence.mjs",
         "plugin/lib/gate-dispatch.mjs",
         "plugin/lib/github-write.mjs",
         "plugin/lib/hook-io.mjs",
@@ -3452,9 +3458,13 @@
         "plugin/lib/kit-checks.mjs",
         "plugin/lib/kit-ctl.mjs",
         "plugin/lib/kit-digest.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
         "plugin/lib/kit-graph.mjs",
         "plugin/lib/pr-execution-surface.mjs",
+        "plugin/lib/prd-section.mjs",
+        "plugin/lib/prior-art-index.mjs",
         "plugin/lib/prior-art-sweep.mjs",
+        "plugin/lib/prior-art-verify.mjs",
         "plugin/lib/profile-guard-code.mjs",
         "plugin/lib/public-scan.mjs",
         "plugin/lib/push-report.mjs",
@@ -3472,7 +3482,7 @@
         "plugin/lib/unicode-safety.mjs",
         "plugin/lib/verified-eval.mjs",
         "plugin/lib/weakened-tests.mjs",
-        "plugin/shared/app-run.md",
+        "plugin/shared/decision-points.md",
         "plugin/shared/reconcile-flow.md",
         "plugin/trackers/github/cli.mjs",
         "plugin/trackers/openproject/cli.mjs"
@@ -6990,9 +7000,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/infra-secrets-gate.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0064",
+      "totalAdrs": 8,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0064",
         "0041",
         "0040",
@@ -7389,9 +7400,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/action-grant.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0075",
+      "totalAdrs": 3,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0067"
       ],
@@ -7575,6 +7587,24 @@
       "headAdr": "0040",
       "governingAdrs": [
         "0040"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/canonical-json.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/cli-flags.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -7789,9 +7819,10 @@
       ]
     },
     "plugin/lib/domain-check.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0075",
+      "totalAdrs": 4,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0075",
         "0074",
         "0073"
@@ -7872,9 +7903,11 @@
       "historicalAdrs": []
     },
     "plugin/lib/evidence.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0054",
-      "governingAdrs": [],
+      "totalAdrs": 4,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0054",
@@ -8528,6 +8561,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/lib/kit-governance-checks.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/kit-graph-html.mjs": {
       "totalAdrs": 1,
       "headAdr": "0070",
@@ -8744,9 +8786,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/prd-section.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0030",
+      "totalAdrs": 4,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0030"
       ],
       "partiallyAmendedAdrs": [
@@ -8769,9 +8812,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/prior-art-index.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0069",
+      "totalAdrs": 5,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0069",
         "0023"
       ],
@@ -8831,9 +8875,11 @@
       "historicalAdrs": []
     },
     "plugin/lib/prior-art-verify.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0009",
-      "governingAdrs": [],
+      "totalAdrs": 2,
+      "headAdr": "0076",
+      "governingAdrs": [
+        "0076"
+      ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": [
         "0009"
@@ -10514,10 +10560,9 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 5,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0073",
       "governingAdrs": [
-        "0076",
         "0073",
         "0068",
         "0064",
@@ -10554,9 +10599,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 15,
-      "headAdr": "0069",
+      "totalAdrs": 16,
+      "headAdr": "0076",
       "governingAdrs": [
+        "0076",
         "0069",
         "0067",
         "0064",
@@ -16368,6 +16414,16 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/cli-flags.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/lib/outbox.mjs",
       "kind": "specifies"
     },
@@ -16464,6 +16520,11 @@
     {
       "from": "docs/specs/cross-host.md",
       "to": "plugin/lib/session-search.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/cross-host.md",
+      "to": "plugin/lib/studio-render.mjs",
       "kind": "specifies"
     },
     {
@@ -16568,6 +16629,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/lib/kit-graph-html.mjs",
       "kind": "specifies"
     },
@@ -16594,6 +16660,11 @@
     {
       "from": "docs/specs/extensibility.md",
       "to": "plugin/lib/project-map.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/record-lock.mjs",
       "kind": "specifies"
     },
     {
@@ -16823,6 +16894,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/test-exit-status.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/scripts/antigravity-hook.mjs",
       "kind": "specifies"
     },
@@ -16834,6 +16910,26 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/scripts/infra-run.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/scripts/pr-env-names.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/scripts/pr-execution-surface.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/scripts/review-worktree.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/scripts/verify-secret.mjs",
       "kind": "specifies"
     },
     {
@@ -16908,6 +17004,11 @@
     },
     {
       "from": "docs/specs/research-governance.md",
+      "to": "plugin/scripts/public-scan.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
       "to": "plugin/scripts/release.mjs",
       "kind": "specifies"
     },
@@ -16963,6 +17064,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/canonical-json.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/lib/domain-check.mjs",
       "kind": "specifies"
     },
@@ -16978,6 +17084,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/lib/review-precision.mjs",
       "kind": "specifies"
     },
@@ -16988,7 +17099,17 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/scripts/domain-check.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/scripts/draft-lint.mjs",
       "kind": "specifies"
     },
     {
@@ -17003,12 +17124,37 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/scripts/lens-yield.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/scripts/merged-sweep.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/scripts/op-status.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/scripts/prd-section.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/scripts/project-state.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/scripts/review-calibration.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/scripts/task-lint.mjs",
       "kind": "specifies"
     },
     {
@@ -17453,6 +17599,11 @@
     },
     {
       "from": "plugin/gates/infra-secrets-gate.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/infra-secrets-gate.mjs",
       "to": "plugin/lib/gate-log-call.mjs",
       "kind": "imports"
     },
@@ -17543,11 +17694,6 @@
     },
     {
       "from": "plugin/gates/publish-quote-gate.mjs",
-      "to": "plugin/gates/git-gate.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/gates/publish-quote-gate.mjs",
       "to": "plugin/lib/cli-flags.mjs",
       "kind": "imports"
     },
@@ -17564,6 +17710,16 @@
     {
       "from": "plugin/gates/publish-quote-gate.mjs",
       "to": "plugin/lib/publish-batch.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/publish-quote-gate.mjs",
+      "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/publish-quote-gate.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
       "kind": "imports"
     },
     {
@@ -17833,12 +17989,27 @@
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/lib/tracker.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/antigravity-build.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/approval-load.mjs",
       "kind": "cli-call"
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/compat-check.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/doc-comment-file.mjs",
       "kind": "cli-call"
     },
     {
@@ -17858,7 +18029,22 @@
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/evidence.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/figma-comments.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/figma-read.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/gdoc-comments.mjs",
       "kind": "cli-call"
     },
     {
@@ -17898,12 +18084,32 @@
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/lens-yield.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/merged-sweep.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/op-status.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/outbox.mjs",
       "kind": "cli-call"
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/pending.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/pr-env-names.mjs",
       "kind": "cli-call"
     },
     {
@@ -17928,6 +18134,11 @@
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/prior-art-verify.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/profile.mjs",
       "kind": "cli-call"
     },
@@ -17938,7 +18149,27 @@
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/project-state.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/public-scan.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/publish-batch.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/release.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/research-repeat-count.mjs",
       "kind": "cli-call"
     },
     {
@@ -17948,7 +18179,17 @@
     },
     {
       "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/review-worktree.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/studio.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/task-lint.mjs",
       "kind": "cli-call"
     },
     {
@@ -17964,6 +18205,16 @@
     {
       "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/undo.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/verify-secret.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/cli-registry.mjs",
+      "to": "plugin/scripts/weakened-tests.mjs",
       "kind": "cli-call"
     },
     {
@@ -18174,7 +18425,7 @@
     {
       "from": "plugin/lib/draft-lint.mjs",
       "to": "plugin/lib/draft-carry.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/draft-lint.mjs",
@@ -18258,6 +18509,11 @@
     },
     {
       "from": "plugin/lib/evidence.mjs",
+      "to": "plugin/lib/canonical-json.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/evidence.mjs",
       "to": "plugin/lib/cli-exit.mjs",
       "kind": "imports"
     },
@@ -18293,6 +18549,11 @@
     },
     {
       "from": "plugin/lib/figma-comments.mjs",
+      "to": "plugin/lib/canonical-json.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/figma-comments.mjs",
       "to": "plugin/lib/cli-exit.mjs",
       "kind": "imports"
     },
@@ -18304,7 +18565,7 @@
     {
       "from": "plugin/lib/figma-comments.mjs",
       "to": "plugin/lib/figma-read.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/figma-comments.mjs",
@@ -18344,7 +18605,7 @@
     {
       "from": "plugin/lib/figma-read.mjs",
       "to": "plugin/lib/figma-changes.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/figma-read.mjs",
@@ -18374,7 +18635,7 @@
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/infra-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
@@ -18893,6 +19154,11 @@
     },
     {
       "from": "plugin/lib/kit-ctl.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-ctl.mjs",
       "to": "plugin/lib/kit-graph-html.mjs",
       "kind": "imports"
     },
@@ -18950,6 +19216,191 @@
       "from": "plugin/lib/kit-digest.mjs",
       "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/kit-checks.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/publish-approval-settings.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/tracker.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/antigravity-build.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/doc-comment-file.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/domain-check.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/draft-lint.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/dual-host-smoke.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/evidence.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/figma-comments.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/figma-read.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/gdoc-comments.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/github-write.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/handoff.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/infra-run.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/kb-search.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/kit-ctl.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/lens-yield.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/op-status.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/outbox.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/pending.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/prd-section.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/prior-art-index.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/prior-art-sweep.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/profile.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/project-map.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/project-state.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/public-scan.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/review-calibration.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/review-worktree.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/studio.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/undo.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/scripts/verify-secret.mjs",
+      "kind": "cli-call"
     },
     {
       "from": "plugin/lib/kit-telemetry.mjs",
@@ -19134,11 +19585,16 @@
     {
       "from": "plugin/lib/prd-section.mjs",
       "to": "plugin/lib/project-map.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/prior-art-sweep.mjs",
       "to": "plugin/lib/cli-exit.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/prior-art-sweep.mjs",
+      "to": "plugin/lib/prior-art-index.mjs",
       "kind": "imports"
     },
     {
@@ -19574,7 +20030,7 @@
     {
       "from": "plugin/lib/review-calibration-settled.mjs",
       "to": "plugin/lib/review-calibration-sources.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/review-calibration-settled.mjs",
@@ -19614,12 +20070,12 @@
     {
       "from": "plugin/lib/review-calibration.mjs",
       "to": "plugin/lib/review-calibration-record.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/review-calibration.mjs",
       "to": "plugin/lib/review-calibration-settled.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/review-precision.mjs",
@@ -19764,12 +20220,12 @@
     {
       "from": "plugin/lib/source-pins.mjs",
       "to": "plugin/lib/figma-comments.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/source-pins.mjs",
       "to": "plugin/lib/gdoc-comments.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/source-pins.mjs",
@@ -20793,7 +21249,7 @@
     },
     {
       "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
-      "to": "plugin/lib/script-contracts.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
       "kind": "cli-call"
     },
     {
@@ -24567,6 +25023,186 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/evals/verified/tasks.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/gates/context-firewall-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/gates/host-write-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/gates/infra-secrets-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/canonical-json.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/cli-flags.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/compat-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/domain-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/draft-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/evidence.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/host-sync.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/kb-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/kit-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/kit-digest.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/kit-graph.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/pr-execution-surface.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/prd-section.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/prior-art-index.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/prior-art-verify.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/record-lock.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/session-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/studio-render.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/task-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/test-exit-status.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-deep-calibration-upgrade.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
       "to": "plugin/gates/context-firewall-gate.mjs",
       "kind": "tests"
@@ -24764,7 +25400,7 @@
     {
       "from": "plugin/trackers/github/adapter.mjs",
       "to": "plugin/trackers/github/status.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/trackers/github/cli.mjs",
@@ -24894,7 +25530,7 @@
     {
       "from": "plugin/trackers/openproject/adapter.mjs",
       "to": "plugin/trackers/openproject/status.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/trackers/openproject/cli.mjs",
@@ -24979,6 +25615,11 @@
     {
       "from": "plugin/trackers/openproject/client.mjs",
       "to": "plugin/lib/api-request.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/client.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {

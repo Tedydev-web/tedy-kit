@@ -1,6 +1,6 @@
 ---
 name: dev
-description: Implement one tracker task, bug report or change request end to end in the user's style (reconcile its scope, build, verify on the commit, independent review, commit) or rebut an external review (Gemini, bots, colleagues) claim by claim. Use for "implement task 21298", "implement", "fix per the task", a bug report or broken behaviour ("users cannot sign in"), a change request in a project repository, in any language, or a pasted external review of the user's own PR. Not for reviewing a teammate's PR, infrastructure work, or a question that changes no code.
+description: Use when asked in any language to implement a tracker task, fix a bug report or broken behaviour ("users cannot sign in"), apply a feature or change request in a project repository's source code, debug a pasted stack trace or failing test, or rebut external review comments (Gemini, bots, colleagues) on the user's own PR. Not for reviewing a teammate's PR, infrastructure work, or a question that changes no code.
 argument-hint: "<task id or URL | description> | rebut <pasted review or PR URL>"
 ---
 

@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { existsSync, openSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SECRET_SHAPE } from "./api-request.mjs";
 import { clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
+import { canonicalSha256 } from "./canonical-json.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
@@ -52,6 +54,22 @@ export function specLines(dir) {
   const ids = [...new Set([...readFileSync(spec, "utf8").matchAll(/^[\s>#|*`-]*(?:\d+[.)]\s*)?[*`]*(S\d+)\b/gm)].map((match) => match[1]))];
   const checks = existsSync(resolve(dir, "checks.md")) ? readFileSync(resolve(dir, "checks.md"), "utf8") : "";
   return { ids, missing: ids.filter((id) => !new RegExp(`\\b${id}\\b`).test(checks)) };
+}
+
+export function computeEvidenceId(manifest, dir = null) {
+  const media = {};
+  if (dir) {
+    for (const item of list(manifest?.items)) {
+      for (const entry of list(item?.media)) {
+        const path = mediaPath(dir, entry?.file);
+        if (path && existsSync(path) && statSync(path).isFile()) {
+          media[entry.file] = createHash("sha256").update(readFileSync(path)).digest("hex");
+        }
+      }
+    }
+  }
+  const payload = Object.keys(media).length ? { manifest, media } : manifest;
+  return `ev_${canonicalSha256(payload, 24)}`;
 }
 
 export function attachVideos(manifest, dir) {
@@ -274,7 +292,11 @@ ${notRun.length ? `<h2>${escape(fill(text["report.groupNotRun"], { count: notRun
 }
 
 function main(args) {
-  const { positional, flags } = parseFlags(args);
+  const { positional, flags, unknownFlags } = parseFlags(args, { boolean: [], value: ["lang", "repo", "reason"] });
+  if (unknownFlags.length) {
+    process.stderr.write(`evidence: unknown or incomplete flag ${unknownFlags[0]}\nusage: evidence.mjs build|check <manifest.json> [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n`);
+    return 2;
+  }
   const [command, file] = positional;
   const noRecord = (repo) => {
     const sha = commitWithoutBranch(repo);
@@ -330,9 +352,10 @@ function main(args) {
     process.stdout.write(`evidence: no app-run record written: ${failed} item(s) failed, so the fix gets its own run${cleared ? `; the earlier record for ${cleared.branch} is removed` : ""}\n`);
     return 0;
   }
-  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun, report: out });
+  const evidenceId = computeEvidenceId(manifest, dirname(path));
+  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun, report: out, evidenceId });
   if (!key) return noRecord(flags.repo);
-  process.stdout.write(`evidence: recorded for ${key.branch}@${key.sha.slice(0, 8)}\n`);
+  process.stdout.write(`evidence: recorded for ${key.branch}@${key.sha.slice(0, 8)} (${evidenceId})\n`);
   return 0;
 }
 

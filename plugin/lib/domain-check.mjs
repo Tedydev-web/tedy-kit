@@ -7,9 +7,9 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
 import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
-import { verifyReviewerFindings } from "./review-precision.mjs";
+import { parseReviewerMarkdown, stripQuotedSpans, verifyReviewerFindings } from "./review-precision.mjs";
 
-export { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes, verifyReviewerFindings };
+export { buildDiffContextPack, fingerprintFinding, parseReviewerMarkdown, stripQuotedSpans, verifyFindingQuotes, verifyReviewerFindings };
 
 const DEFAULT_HAZARD_RULES = fileURLToPath(new URL("../shared/ast-rules/domain-hazards.yml", import.meta.url));
 
@@ -423,20 +423,39 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
 export function runDomainCheckCli(argv = process.argv.slice(2), { cwd = process.cwd() } = {}) {
   if (argv[0] === "verify-findings") {
     const file = argv[1];
+    const verifyUsage = "usage: domain-check.mjs verify-findings <findings.json|findings.md|-> [--repo <dir>] [--ref <sha>] [--base <sha>] [--lens <bugs|spec|infra|standards>]\n";
     if (!file || file === "--help" || file === "-h") {
-      process.stdout.write("usage: domain-check.mjs verify-findings <findings.json> [--repo <dir>] [--ref <sha>]\n");
+      process.stdout.write(verifyUsage);
       return file ? 0 : 2;
     }
     let vRepo = cwd;
     let vRef = "";
+    let vBase = "";
+    let vLens = "bugs";
     for (let i = 2; i < argv.length; i += 1) {
-      if (argv[i] === "--repo" && argv[i + 1]) vRepo = resolve(cwd, argv[++i]);
-      else if (argv[i] === "--ref" && argv[i + 1]) vRef = argv[++i];
+      if (argv[i] === "--repo" && argv[i + 1] && !argv[i + 1].startsWith("-")) vRepo = resolve(cwd, argv[++i]);
+      else if (argv[i] === "--ref" && argv[i + 1] && !argv[i + 1].startsWith("-")) vRef = argv[++i];
+      else if (argv[i] === "--base" && argv[i + 1] && !argv[i + 1].startsWith("-")) vBase = argv[++i];
+      else if (argv[i] === "--lens" && argv[i + 1] && !argv[i + 1].startsWith("-")) vLens = argv[++i];
+      else {
+        process.stderr.write(verifyUsage);
+        return 2;
+      }
     }
-    const parsed = JSON.parse(readFileSync(resolve(cwd, file), "utf8"));
-    const list = Array.isArray(parsed) ? parsed : parsed?.findings ?? [];
-    process.stdout.write(`${JSON.stringify(verifyReviewerFindings(vRepo, list, { ref: vRef }), null, 2)}\n`);
-    return 0;
+    try {
+      const rawText = file === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(cwd, file), "utf8");
+      const trimmed = rawText.trim();
+      let inputPayload = rawText;
+      if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        const parsed = JSON.parse(trimmed);
+        inputPayload = Array.isArray(parsed) ? parsed : parsed?.findings ?? [];
+      }
+      process.stdout.write(`${JSON.stringify(verifyReviewerFindings(vRepo, inputPayload, { ref: vRef, baseRef: vBase, lens: vLens }), null, 2)}\n`);
+      return 0;
+    } catch (err) {
+      process.stderr.write(`domain-check verify-findings: ${err.message}\n`);
+      return 2;
+    }
   }
   const args = argv[0] === "scan" ? argv.slice(1) : argv;
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
