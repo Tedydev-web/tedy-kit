@@ -253,10 +253,10 @@ test("honest: a heredoc or stdin form through a context-mode tool is refused lik
   assert.equal(hook(BATCH, { commands: [`bash /dev/stdin <<<\x27${PUSH}\x27`] }), "deny");
 });
 
-test("listed (design): an interpreter one-liner that pushes without mentioning gh is allowed (review F7 h47 h48 c42)", () => {
-  assert.equal(verdict(`node -e \x27require("child_process").execSync("${PUSH}")\x27`), "allow");
-  assert.equal(verdict(`python3 -c \x27import os; os.system("${PUSH}")\x27`), "allow");
-  assert.equal(hook(...shell(`node -e \x27require("child_process").execSync("${PUSH}")\x27`)), "allow");
+test("honest: an interpreter one-liner that spawns git is refused like one naming gh (ADR 0075)", () => {
+  assert.equal(verdict(`node -e \x27require("child_process").execSync("${PUSH}")\x27`), "deny");
+  assert.equal(verdict(`python3 -c \x27import os; os.system("${PUSH}")\x27`), "deny");
+  assert.equal(hook(...shell(`node -e \x27require("child_process").execSync("${PUSH}")\x27`)), "deny");
 });
 
 test("obfuscation, listed: a renamed copy or symlink of a kit script is not seen as a publish (review c41)", () => {

@@ -60,13 +60,14 @@ export const rootsOf = (pin, dir) => [...(pin.repo === "." ? [] : [pin.repo]), b
 
 export const branchTokens = (text) => unique([...text.matchAll(/:\d+(?:[-,]\d+)*@(\w[\w./-]*)/g)].map((match) => match[1].replace(/[./-]+$/, "")));
 
-const gitEnv = () => ({ ...process.env, GIT_TERMINAL_PROMPT: "0" });
+const SAFE_GIT_FLAGS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-c", "diff.ignoreSubmodules=all", "-c", "log.showSignature=false"];
+const gitEnv = () => ({ ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" });
 
 function sshCommand(dir) {
   if (process.env.GIT_SSH_COMMAND) return process.env.GIT_SSH_COMMAND;
   let configured = "";
   try {
-    configured = execFileSync("git", ["-C", dir, "config", "--get", "core.sshCommand"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: GIT_TIMEOUT_MS }).trim();
+    configured = execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, "config", "--get", "core.sshCommand"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: GIT_TIMEOUT_MS, env: gitEnv() }).trim();
   } catch {
     configured = "";
   }
@@ -78,10 +79,10 @@ function networkEnv(dir) {
   return ssh === null ? gitEnv() : { ...gitEnv(), GIT_SSH_COMMAND: `${ssh} -o BatchMode=yes` };
 }
 
-export const runGit = (dir, args) => execFileSync("git", ["--literal-pathspecs", "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_BUFFER, env: ["fetch", "ls-remote"].includes(args[0]) ? networkEnv(dir) : gitEnv() }).trim();
+export const runGit = (dir, args) => execFileSync("git", [...SAFE_GIT_FLAGS, "--literal-pathspecs", "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_BUFFER, env: ["fetch", "ls-remote"].includes(args[0]) ? networkEnv(dir) : gitEnv() }).trim();
 
 async function lsRemote(dir, args) {
-  const { stdout } = await execFileAsync("git", ["-C", dir, "ls-remote", ...args], { encoding: "utf8", timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_BUFFER, env: networkEnv(dir) });
+  const { stdout } = await execFileAsync("git", [...SAFE_GIT_FLAGS, "-C", dir, "ls-remote", ...args], { encoding: "utf8", timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_BUFFER, env: networkEnv(dir) });
   return new Map(
     stdout
       .split("\n")

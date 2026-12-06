@@ -1,6 +1,6 @@
 # 0032: Research runs from a question agenda, platform releases open stubs, and dev quality is shown by hidden checks in a contained eval
 
-Status: accepted 2026-11-18. The user decided the direction, the scope and the red-team findings that day; the full record is in the brainstorm report's Appendix D and the plan `plans/261118-0813-tedy-kit-research-agenda-compat-triggers-dev-eval/`. Amended in part by [ADR 0049](0049-a-weekly-research-run-starts-on-a-schedule-and-two-outside-ideas-a-month-may-enter-on-trial.md) (unattended weekly scheduled research run and two-per-month trial lane).
+Status: accepted 2026-11-18. The user decided the direction, the scope and the red-team findings that day; the full record is in the brainstorm report's Appendix D and the plan `plans/261118-0813-tedy-kit-research-agenda-compat-triggers-dev-eval/`. Amended in part by [ADR 0049](0049-a-weekly-research-run-starts-on-a-schedule-and-two-outside-ideas-a-month-may-enter-on-trial.md) (unattended weekly scheduled research run and two-per-month trial lane), and extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (committed `plugin/evals/verified/` fixtures and pure-JS two-sided Beta quadrature).
 
 ## Context
 

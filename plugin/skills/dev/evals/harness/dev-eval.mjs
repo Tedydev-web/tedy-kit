@@ -2,12 +2,17 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { twoSidedBetaCompare } from "../../../../lib/beta-stats.mjs";
 import { STATE_DIR } from "../../../../lib/state-dir.mjs";
+import { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, verifyCommittedFixtures } from "../../../../lib/verified-eval.mjs";
 import { freezeTask } from "./task-freeze.mjs";
 import { runTask } from "./task-run.mjs";
 import { gradeRun, killVerdict, summarize } from "./task-grade.mjs";
 
-const USAGE = "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|no-plugin> <n> --model <id> | grade <id> <kit|no-plugin> <n> --model <id> | report";
+export { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, twoSidedBetaCompare, verifyCommittedFixtures };
+
+const USAGE =
+  "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|no-plugin> <n> --model <id> | grade <id> <kit|no-plugin> <n> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <id> [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--host claude|agy] | report";
 const EVAL_ROOT = "/var/tmp/tedy-eval";
 const taskFile = (id) => join(STATE_DIR, "dev-eval", "tasks", id, "task.json");
 const readTask = (id) => JSON.parse(readFileSync(taskFile(id), "utf8"));
@@ -15,7 +20,14 @@ const readTask = (id) => JSON.parse(readFileSync(taskFile(id), "utf8"));
 export function run(argv = process.argv.slice(2)) {
   const [command, id, arm, n] = argv;
   const model = argv.includes("--model") ? argv[argv.indexOf("--model") + 1] : undefined;
-  const options = { stateDir: STATE_DIR, realHome: homedir(), evalRoot: EVAL_ROOT, model, ceiling: 75, pluginSrc: fileURLToPath(new URL("../../../../", import.meta.url)) };
+  const host = argv.includes("--host") ? argv[argv.indexOf("--host") + 1] : "claude";
+  const traceFile = argv.includes("--trace") ? argv[argv.indexOf("--trace") + 1] : "";
+  const options = { stateDir: STATE_DIR, realHome: homedir(), evalRoot: EVAL_ROOT, model, host, ceiling: 75, pluginSrc: fileURLToPath(new URL("../../../../", import.meta.url)) };
+  if (command === "verified-check") return console.log(JSON.stringify(verifyCommittedFixtures(), null, 2));
+  if (command === "verified-run" && id && arm && argv.includes("--model")) {
+    return console.log(JSON.stringify(runVerifiedTask(id, arm, { host, model, pluginDir: options.pluginSrc }), null, 2));
+  }
+  if (command === "verified-grade" && id && arm) return console.log(JSON.stringify(gradeVerifiedRun(id, arm, { traceFile, host }), null, 2));
   if (command === "freeze" && id) return console.log(JSON.stringify(freezeTask(JSON.parse(readFileSync(id, "utf8")), options), null, 2));
   if (command === "accept" && id) return writeFileSync(taskFile(id), `${JSON.stringify({ ...readTask(id), accepted_by_user: new Date().toISOString().slice(0, 10) }, null, 2)}\n`);
   if ((command === "run" || command === "grade") && id && arm && n && argv.includes("--model")) {

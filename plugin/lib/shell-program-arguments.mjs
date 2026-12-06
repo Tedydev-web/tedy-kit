@@ -5,14 +5,14 @@ const STDIN_SCRIPT = /^(?:-|\/dev\/stdin|\/dev\/fd\/\d+|\/proc\/[^/]+\/fd\/\d+)$
 const GLOB = /[*?[]/;
 const EXPANSION = /[$`]/;
 const REDIRECT = /^\d*(?:[<>](?!\()|&>)/;
-const BARE_REDIRECT = /^\d*(?:<<<|[<>][<>|]?&?|&>>?)$/;
-const STDIN_FEED = /^0?<(?!\()/;
+const BARE_REDIRECT = /^\d*(?:<<<|<<-|[<>][<>|]?&?|&>>?)$/;
+export const STDIN_FEED = /^0?<(?!\()/;
 const NODE_VALUE_FLAGS = new Set(["-r", "-C", "--require", "--import", "--loader", "--experimental-loader", "--input-type", "--conditions", "--env-file", "--title"]);
 const FAMILIES = {
   shell: { value: (arg) => /^[-+][a-zA-Z]*[oO]$/.test(arg) || arg === "--rcfile" || arg === "--init-file", inline: (arg) => /^-[a-zA-Z]*c/.test(arg) },
   python: { value: (arg) => /^-[a-zA-VYZ]*[WX]$/.test(arg) || arg === "--check-hash-based-pycs", inline: (arg) => /^-[a-zA-VYZ]*[cm]/.test(arg) },
-  node: { value: (arg) => NODE_VALUE_FLAGS.has(arg), inline: (arg) => /^(?:-e|-p|-pe|--eval|--print|--test|--run)$|^--(?:eval|print)=/.test(arg) },
-  other: { value: () => false, inline: (arg) => /^(?:-[a-zA-Z]*[eE]|-r|--eval|--print)$|^--(?:eval|print)=/.test(arg) },
+  node: { value: (arg) => NODE_VALUE_FLAGS.has(arg), inline: (arg) => /^(?:-[ep]+|--eval|--print|--test|--run)$|^-(?:e|p|-eval=|-print=)/.test(arg) },
+  other: { value: () => false, inline: (arg) => /^(?:-[a-zA-Z]*[eE]|-r|--eval|--print)|^--(?:eval|print)=/.test(arg) },
 };
 
 function family(program) {
@@ -24,7 +24,7 @@ function family(program) {
 
 export function redirectLength(tokens, at, glued = false, quoted = []) {
   const token = tokens[at] ?? "";
-  if (quoted[at] || /^\d*<<(?!<)/.test(token)) return 0;
+  if (quoted[at]) return 0;
   if (glued && /^\d+$/.test(token) && /^[<>]/.test(tokens[at + 1] ?? "") && !quoted[at + 1]) return 1 + redirectLength(tokens, at + 1, false, quoted);
   if (/^\d*[<>]&-$/.test(token)) return 1;
   if (BARE_REDIRECT.test(token)) return 2;

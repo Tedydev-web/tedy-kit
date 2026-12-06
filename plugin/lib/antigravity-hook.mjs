@@ -25,7 +25,7 @@ const ROLE_MAP = new Map([
 ]);
 
 const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
-const REVIEWER_NATIVE_TOOLS = new Set(["read_file", "view_file", "read_many_files", "grep_search", "find_by_name", "list_dir", "run_command", "manage_task", "send_message"]);
+const REVIEWER_NATIVE_TOOLS = new Set(["read_file", "view_file", "read_many_files", "grep_search", "find_by_name", "list_dir", "run_command", "send_message"]);
 const FIGMA_READ_TOOLS = new Set(["get_metadata", "get_screenshot", "get_design_context"]);
 const SPAWN_TOOLS = new Set(["invoke_subagent", "define_subagent", "swarm", "run_workflow"]);
 
@@ -77,6 +77,10 @@ function resolveHookCwd(raw, args = {}, rawName = "") {
 
 function reviewerAllowsTool(rawName, args) {
   if (REVIEWER_NATIVE_TOOLS.has(rawName)) return true;
+  if (rawName === "manage_task") {
+    const action = String(args?.Action ?? args?.action ?? "").trim().toLowerCase();
+    return action === "list" || action === "status";
+  }
   if (rawName === "call_mcp_tool") {
     return /figma/i.test(String(args?.ServerName ?? "")) && FIGMA_READ_TOOLS.has(String(args?.ToolName ?? ""));
   }
@@ -223,6 +227,9 @@ export function normalizePreToolInput(raw, agentType) {
     agy: raw,
   };
   if (rawName === "run_command") return { ...base, tool_name: "Bash", tool_input: { command: String(args.CommandLine ?? "") } };
+  if (rawName === "manage_task" && String(args.Action ?? args.action ?? "").trim().toLowerCase() === "send_input") {
+    return { ...base, tool_name: "Bash", tool_input: { command: String(args.Input ?? args.input ?? "") } };
+  }
   if (rawName === "read_file" || rawName === "view_file") {
     const start = typeof args.StartLine === "number" ? args.StartLine : undefined;
     const end = typeof args.EndLine === "number" ? args.EndLine : undefined;
@@ -331,7 +338,13 @@ async function handlePreToolUse(raw) {
 
 function tryGitCheck(dir) {
   try {
-    return execFileSync("git", ["-C", dir, "rev-parse", "--is-inside-work-tree"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() === "true";
+    return (
+      execFileSync(
+        "git",
+        ["-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "rev-parse", "--is-inside-work-tree"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
+      ).trim() === "true"
+    );
   } catch {
     return false;
   }

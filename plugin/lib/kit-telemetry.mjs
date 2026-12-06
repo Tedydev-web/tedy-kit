@@ -38,6 +38,19 @@ export function ruleOverlapWarnings(repo, threshold = 0.55) {
   return overlaps;
 }
 
+const DISPATCH_RESOLUTION = new Set(["held-one-way", "granted-one-way", "deny-shape"]);
+
+function isSupersededAsk(row, next) {
+  return (
+    row?.decision === "ask" &&
+    next &&
+    next.hook === "gate-dispatch" &&
+    DISPATCH_RESOLUTION.has(next.decision) &&
+    (next.tool ?? "") === (row.tool ?? "") &&
+    Math.abs(Date.parse(next.at) - Date.parse(row.at)) <= 1000
+  );
+}
+
 export function traceSlice(state = stateDir(), { days = 7, limit = 25, includeApprovalTotals = true, projects, agyBrains } = {}) {
   const cutoffIso = new Date(Date.now() - days * 86_400_000).toISOString();
   const sinceDate = cutoffIso.slice(0, 10);
@@ -49,7 +62,7 @@ export function traceSlice(state = stateDir(), { days = 7, limit = 25, includeAp
       try {
         const row = JSON.parse(line);
         if (typeof row?.at !== "string" || row.at < cutoffIso) continue;
-        if (!["deny", "held-one-way", "ask", "ask-on-error"].includes(row.decision)) continue;
+        if (!["deny", "deny-shape", "held-one-way", "granted-one-way", "ask", "ask-on-error"].includes(row.decision)) continue;
         parsedRows.push(row);
       } catch {}
     }
@@ -58,17 +71,7 @@ export function traceSlice(state = stateDir(), { days = 7, limit = 25, includeAp
   const recentFailures = [];
   for (let i = 0; i < parsedRows.length; i += 1) {
     const row = parsedRows[i];
-    const next = parsedRows[i + 1];
-    if (
-      row.decision === "ask" &&
-      next &&
-      next.hook === "gate-dispatch" &&
-      next.decision === "held-one-way" &&
-      (next.tool ?? "") === (row.tool ?? "") &&
-      Math.abs(Date.parse(next.at) - Date.parse(row.at)) <= 250
-    ) {
-      continue;
-    }
+    if (isSupersededAsk(row, parsedRows[i + 1]) || row.decision === "granted-one-way") continue;
     const key = `${row.hook}:${row.decision}`;
     countsByHook[key] = (countsByHook[key] ?? 0) + 1;
     recentFailures.push({
@@ -122,17 +125,7 @@ function readDedupedGateWindow(state, cutoffIso) {
   const deduped = [];
   for (let i = 0; i < rawRows.length; i += 1) {
     const row = rawRows[i];
-    const next = rawRows[i + 1];
-    if (
-      row.decision === "ask" &&
-      next &&
-      next.hook === "gate-dispatch" &&
-      next.decision === "held-one-way" &&
-      (next.tool ?? "") === (row.tool ?? "") &&
-      Math.abs(Date.parse(next.at) - Date.parse(row.at)) <= 250
-    ) {
-      continue;
-    }
+    if (isSupersededAsk(row, rawRows[i + 1])) continue;
     deduped.push(row);
   }
   return deduped;
@@ -168,6 +161,7 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
     { adr: "0072", id: "tedy-studio", status: "active", observed: { windowDays: 45 }, rule: "archive studio.mjs if cockpit/canvas sees zero invocations across 45d" },
     { adr: "0073", id: "domain-and-ui-check-fp", status: "active", observed: { maxFpRatio: 0.25 }, rule: "narrow or demote domain-check/ui-check rule if false-positive rate exceeds 1 in 4 across 20 runs" },
     { adr: "0074", id: "kit-audit", status: "active", observed: { windowDays: 90 }, rule: "fold tedy audit into release-only test suite if zero regressions are caught across 90d" },
+    { adr: "0075", id: "verified-beta-evals", status: "active", observed: { windowDays: 90 }, rule: "fold verified-eval.mjs into plugin/tests/ as offline fixtures only if plugin/evals/verified/ and twoSidedBetaCompare record zero runs across two model upgrades or 90d" },
   ];
 
   const datedSpecs = [

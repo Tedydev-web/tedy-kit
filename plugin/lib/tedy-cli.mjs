@@ -209,6 +209,8 @@ function runDoctor(args, env = process.env) {
   }
   const json = args.includes("--json");
   const security = args.includes("--security");
+  const profDir = profileDir(env);
+  const initialized = existsSync(join(profDir, "config.json")) || existsSync(join(profDir, "rules.md"));
   const profScript = join(PLUGIN_DIR, "scripts", "profile.mjs");
   const profRun = spawnSync(process.execPath, [profScript, "doctor"], { encoding: "utf8", env });
   const lines = `${profRun.stdout ?? ""}${profRun.stderr ?? ""}`.trim().split("\n").filter(Boolean);
@@ -220,10 +222,12 @@ function runDoctor(args, env = process.env) {
       })
     : [];
   const ok = profRun.status === 0;
+  const state = initialized ? (ok ? "ready" : "degraded") : "uninitialized";
   if (json) {
-    process.stdout.write(`${JSON.stringify({ ok, lines, ...(security ? { securityFindings } : {}) }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ ok, initialized, state, ...(initialized ? {} : { hint: "run tedy init" }), lines, ...(security ? { securityFindings } : {}) }, null, 2)}\n`);
     return ok ? 0 : 1;
   }
+  if (!initialized) process.stdout.write("status: uninitialized — run tedy init\n");
   process.stdout.write(`${lines.join("\n")}\n`);
   if (security) {
     if (!securityFindings.length) process.stdout.write("ok host-security: 0 duplicate symlinks, retired MCPs, or rogue hooks\n");

@@ -1,6 +1,6 @@
 import { basename, resolve } from "node:path";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
-import { INTERPRETER, SHELLS, readsUnreadableCode, redirectLength, variableScriptArguments } from "./shell-program-arguments.mjs";
+import { INTERPRETER, SHELLS, STDIN_FEED, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "./shell-program-arguments.mjs";
 import { tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
@@ -60,7 +60,13 @@ export const CONFIG_WRITE = /^(?:--add|--unset(?:-all)?|--replace-all)$/;
 export const CONFIG_SUBCOMMANDS = new Set(["get", "set", "unset", "list", "edit", "rename-section", "remove-section"]);
 const GITHUB_PATH = /(^|[\s'"`(=,/])\.github(?=[/'"`\s),]|$)/gi;
 const RAW_GITHUB_URL = /https?:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9._~:/?#[\]@!&+,=%-]*/gi;
+const SUBPROCESS_CALL = /\b(?:child_process|execSync|execFileSync|spawnSync|execFile|spawn|fork|subprocess|os\.(?:system|popen|exec\w*|spawn\w*)|Bun\.spawn(?:Sync)?|Deno\.Command)\b|(?<!\.)\b(?:system|exec|shell_exec|popen)\s*\(/;
+const GUARDED_SUBPROCESS_TARGET = /\b(?:git|aws|ssh|scp|sftp|rsync|kubectl|terraform|ansible(?:-playbook)?|pass|gpg2?)\b/;
 const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1"));
+const inlineCodeBlocked = (text) => {
+  const cleaned = text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1");
+  return /\bgh\b|github/i.test(cleaned) || (SUBPROCESS_CALL.test(cleaned) && GUARDED_SUBPROCESS_TARGET.test(cleaned));
+};
 export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
 
 export function strippedWords(segment, keep = new Set()) {
@@ -135,27 +141,31 @@ export function configReads(words) {
 }
 
 export function unreadable(segment, piped = false) {
-  const tokens = strippedTokens(segment);
+  const stripped = strippedWords(segment);
+  const tokens = stripped.tokens;
   const [word = "", ...args] = tokens;
   if (NOT_LITERAL.test(word) || EVAL_WORDS.has(word)) return true;
   const program = basename(word);
   if (/\$'[^']*\\/.test(segment)) return true;
-  const raw = tokenize(segment);
+  const rawQuoted = [];
+  const raw = tokenize(segment, rawQuoted);
+  const leadingStdin = raw.slice(0, raw.length - tokens.length).some((tok, idx) => !rawQuoted[idx] && STDIN_FEED.test(tok));
   if (raw.some((token, index) => RUNNERS.has(basename(token)) && raw.slice(index + 1).some((arg) => /\s/.test(arg) && githubInCode(arg)))) return true;
   const carries = (token) => token.split(/\s+/).some((part) => ["git", "gh"].includes(basename(part)) || SHELLS.has(basename(part)) || INTERPRETER.test(basename(part)));
   if (LOCAL_RUNNERS.has(program) && (program !== "find" || args.some((arg) => FIND_EXEC.test(arg))) && args.some(carries)) return true;
   if (raw.some((token, index) => basename(token) === "flock" && raw.slice(index + 1).some((arg) => arg === "-c" || /^--command(=|$)/.test(arg)))) return true;
   if ((!word || /^\d*[<>]/.test(word)) && raw.some((token, index) => ["sudo", "doas"].includes(basename(token)) && raw.slice(index + 1).some((arg) => SUDO_SHELL.test(arg)))) return true;
-  if (SHELLS.has(program)) return args.some((arg) => /^-[a-zA-Z]*[cs]/.test(arg) || arg === "<<<" || arg === "<") || readsUnreadableCode(program, args, piped);
-  if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped)) return true;
+  if (SHELLS.has(program)) return args.some((arg) => /^-[a-zA-Z]*[cs]/.test(arg) || arg === "<<<" || arg === "<") || readsUnreadableCode(program, args, piped || leadingStdin);
+  if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped || leadingStdin)) return true;
   const variable = INTERPRETER.test(program) ? variableScriptArguments(program, args) : null;
   if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return true;
-  if (INTERPRETER.test(program)) return args.some((arg) => /^(-[a-zA-Z]*[ce][a-zA-Z]*|--eval|--print)$/.test(arg)) && githubInCode(segment);
+  if (INTERPRETER.test(program) && scriptOperand(program, args).inline && !args.some((arg) => arg === "--test" || arg === "--run") && inlineCodeBlocked(segment)) return true;
   if (program === "git") {
-    const { config, configEnv, index } = gitOptions(args, "/");
-    if (NOT_LITERAL.test(args[index] ?? "")) return true;
+    const cleanArgs = withoutRedirects(args, stripped.quoted.slice(1));
+    const { config, configEnv, index } = gitOptions(cleanArgs, "/");
+    if (NOT_LITERAL.test(cleanArgs[index] ?? "")) return true;
     if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return true;
-    if (args[index] === "config" && args.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(args.slice(index + 1))) return true;
+    if (cleanArgs[index] === "config" && cleanArgs.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(cleanArgs.slice(index + 1))) return true;
   }
   return false;
 }

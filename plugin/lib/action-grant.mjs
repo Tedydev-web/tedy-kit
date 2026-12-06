@@ -443,6 +443,7 @@ export function stageBundle(records, { session = "default", state = stateDir(), 
   const dir = stagedDir(state);
   ensurePrivateDir(dir);
   const summary = `${records.length} one-way action${records.length === 1 ? "" : "s"}: ${records.map((item, idx) => `${idx + 1}) ${item.summary}`).join("; ")}`;
+  const sharedScope = records.length > 0 && records.every((item) => item?.leaseEligible && item?.leaseScope && item.leaseScope === records[0].leaseScope) ? records[0].leaseScope : null;
   const record = {
     token,
     fingerprint: bundleDigest,
@@ -450,8 +451,8 @@ export function stageBundle(records, { session = "default", state = stateDir(), 
     session,
     summary,
     blastRadius: "Door: one-way · Combined outbox batch",
-    leaseEligible: false,
-    leaseScope: null,
+    leaseEligible: Boolean(sharedScope),
+    leaseScope: sharedScope,
     createdAt: now,
     expiresAt: now + STAGED_TTL_MS,
   };
@@ -656,7 +657,7 @@ export function holdOrAllow(input, reason, { state = stateDir(), profile = profi
       reason: `tedy gate: autonomous session — one-way door [AP-${staged.token}] (${staged.summary}) is parked in the session outbox. Continue all remaining reversible work; at the end of the run, call \`node <plugin>/scripts/outbox.mjs summary\` and ask once with AskUserQuestion.`,
     };
   }
-  const leaseHint = staged.leaseEligible ? `; or add a "Allow on ${staged.leaseScope} for 30 min" option for non-prod runs` : "";
+  const leaseHint = staged.leaseEligible ? `; or put "(Recommended) Allow on ${staged.leaseScope} for 30 min" first when multiple non-prod runs follow` : "";
   return {
     allow: false,
     token: staged.token,

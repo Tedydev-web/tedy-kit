@@ -171,7 +171,7 @@ export function skillReferenceErrors({ names, scanned }) {
 }
 
 export function sourceCommentErrors({ scripts }) {
-  return scripts.flatMap(({ file, text }) => findComments(text).map((comment) => `${file}:${comment.line}: ${comment.text}`));
+  return scripts.flatMap(({ file, text }) => findComments(text, file).map((comment) => `${file}:${comment.line}: ${comment.text}`));
 }
 
 export function kitSourceFiles(repo) {
@@ -211,4 +211,56 @@ export function kitTestFiles(repo) {
     .filter((file) => file.endsWith(".mjs"))
     .sort()
     .map((file) => ({ file: `plugin/tests/${file}`, text: readFileSync(join(root, file), "utf8") }));
+}
+
+const SKILL_BANG_INJECTION_RE = /(?:^|\s)(!`[^`\n]+`)/;
+
+export function skillShellInjectionErrors(docs) {
+  const errors = [];
+  for (const { file, text } of docs) {
+    String(text ?? "")
+      .split("\n")
+      .forEach((line, idx) => {
+        const hit = SKILL_BANG_INJECTION_RE.exec(line);
+        if (hit) errors.push(`${file}:${idx + 1}: unescaped ${hit[1]} triggers load-time shell execution in Claude Code skills`);
+      });
+  }
+  return errors;
+}
+
+export function kitSkillMarkdownFiles(repo) {
+  return git(repo, "ls-files", "plugin/skills", "plugin/shared", "plugin/agents")
+    .split("\n")
+    .filter((f) => f.endsWith(".md"))
+    .map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") }));
+}
+
+const NPM_RUN_RE = /\bnpm\s+run(?:-script)?\s+([A-Za-z0-9_.:-]+)\b/g;
+
+export function packageScriptReferenceErrors({ scripts = {}, docs = [] }) {
+  const known = new Set(Object.keys(scripts ?? {}));
+  const errors = [];
+  for (const { file, text } of docs) {
+    String(text ?? "")
+      .split("\n")
+      .forEach((line, idx) => {
+        for (const m of line.matchAll(NPM_RUN_RE)) {
+          const name = m[1];
+          if (!known.has(name)) errors.push(`${file}:${idx + 1}: references unknown package.json script "npm run ${name}"`);
+        }
+      });
+  }
+  return errors;
+}
+
+export function kitPackageScripts(repo) {
+  const pkgPath = join(repo, "package.json");
+  const scripts = existsSync(pkgPath) ? (JSON.parse(readFileSync(pkgPath, "utf8")).scripts ?? {}) : {};
+  const tracked = git(repo, "ls-files", "README.md", "AGENTS.md", "CLAUDE.md", "docs/specs", ".github/workflows", "plugin/skills/advisor")
+    .split("\n")
+    .filter((f) => /\.(?:md|ya?ml)$/.test(f));
+  return {
+    scripts,
+    docs: tracked.map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") })),
+  };
 }

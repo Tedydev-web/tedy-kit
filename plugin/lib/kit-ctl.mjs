@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
 import { formatKitAudit, runKitAudit } from "./kit-audit.mjs";
+import { kitPackageScripts, kitSkillMarkdownFiles, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
 import { buildKitGraph, checkAdrSymmetry, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact } from "./kit-graph.mjs";
 import { renderKitMapHtml } from "./kit-graph-html.mjs";
 import { evaluateKillCriteria, ruleOverlapWarnings as rawRuleOverlapWarnings, traceSlice } from "./kit-telemetry.mjs";
@@ -294,6 +295,7 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
     }
   }
 
+  errors.push(...skillShellInjectionErrors(kitSkillMarkdownFiles(repo)), ...packageScriptReferenceErrors(kitPackageScripts(repo)));
   return errors;
 }
 

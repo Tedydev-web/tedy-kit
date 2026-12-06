@@ -13,7 +13,7 @@ Every shipped skill runs inline in the user's main session so the user sees its 
 ## Structural and budget invariants (`plugin/lib/kit-checks.mjs`)
 
 - Every `plugin/skills/*/SKILL.md` stays at or below **9,000 characters** (`plugin/tests/skill-size.test.mjs`), sets no `model:` key in frontmatter, keeps its single-line `description` under 1,024 characters without YAML comment/mapping traps (` #` or `: `), and opens with a `"You ..."` persona paragraph followed by `## Iron laws` and `## Not this skill`.
-- Pairwise skill description word overlap stays below 50% (`similarDescriptionErrors`) so user prompts do not misfire between sibling skills.
+- Pairwise skill description word overlap stays below 50% (`similarDescriptionErrors`) so user prompts do not misfire between sibling skills, unescaped `` !`cmd` `` load-time shell placeholders are rejected (`skillShellInjectionErrors`), and `npm run <script>` references are checked against `package.json` (`packageScriptReferenceErrors`).
 
 ## Isolated verification subagents (`plugin/agents/`)
 
@@ -37,6 +37,6 @@ Enforced mechanically by `plugin/tests/capability-owners.test.mjs` and listed in
 - `plugin/shared/decision-points.md` — approval modes (`strict`, `standard`, `light`), draft presentation and `[AP-<8hex>]` cards.
 
 On-demand craft and domain overlays (`0` idle tokens until loaded by the matching task):
-- `plugin/shared/domain-overlays.md` — engineering invariants for `domain_profile` (`fintech-ledger`, `cex-dex`, `security-critical`) and `topology` (`solo`, `feature-owner`, `multi-team`), paired with `plugin/lib/domain-check.mjs`, `plugin/lib/domain-context.mjs` (indentation-normalized `fingerprintFinding`, 2-hop feeder/caller `buildDiffContextPack`, and `±2`-line `verifyFindingQuotes`), and optional `ast-grep` rules in `plugin/shared/ast-rules/domain-hazards.yml`.
+- `plugin/shared/domain-overlays.md` — engineering invariants for `domain_profile` (`fintech-ledger`, `cex-dex`, `security-critical`) and `topology` (`solo`, `feature-owner`, `multi-team`), paired with `plugin/lib/domain-check.mjs` (lexical string/comment masking, 2-step float taint, and optional standalone `ast-grep` execution on `plugin/shared/ast-rules/domain-hazards.yml`) and `plugin/lib/domain-context.mjs` (URL-safe `fingerprintFinding`, 2-hop feeder/caller `buildDiffContextPack`, and `±2`-line `verifyFindingQuotes`).
 - `plugin/shared/ui-craft.md` — optical typography, anti-slop restraint, interruptible `transform`/`opacity` motion, `@media (prefers-reduced-motion: reduce)`, and `plugin/lib/ui-layout-check.mjs` CDP checks.
 - `plugin/shared/root-cause-debug.md` — two-hypothesis falsification, boundary bisection, synchronized race barriers, two-strike escalation, and red-green-revert proof.

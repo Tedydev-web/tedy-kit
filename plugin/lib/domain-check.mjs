@@ -1,12 +1,16 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { maskStringsAndComments } from "./comment-scan.mjs";
 import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
 
 export { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes };
+
+const DEFAULT_HAZARD_RULES = fileURLToPath(new URL("../shared/ast-rules/domain-hazards.yml", import.meta.url));
 
 const USAGE =
   "usage: domain-check.mjs [scan] [--repo <dir>] [--base <ref>] [--head <ref>] [--domain <web2|fintech-ledger|cex-dex|security-critical>] [--topology <solo|feature-owner|multi-team>] [--context] [--budget <tokens>] [--json] | --help";
@@ -21,6 +25,8 @@ const CRITICAL_PATH = /(?:match|order|settle|ledger|wallet|withdraw|transfer|pay
 
 const MONEY_ID = /\b(?:amount|balance|price|fee|margin|pnl|qty|quantity|wei|satoshi|lamport|cents|principal|payout|credit|debit|totalAmount|fillPrice)\b/i;
 const DIRECT_FLOAT_OP = /\b(?:parseFloat|Number)\s*\(|Math\.(?:round|floor|ceil)\s*\(|\*\s*0\.\d+|\*\s*[1-9]\d*\.\d+/;
+const TAINT_FLOAT_SOURCE = /\bparseFloat\s*\(|Math\.(?:round|floor|ceil)\s*\(|\*\s*0\.\d+|\*\s*[1-9]\d*\.\d+/;
+const MONEY_ASSIGN_LHS = /(?:(?:const|let|var)\s+|[\s,;{])(?:amount|balance|price|fee|margin|pnl|qty|quantity|wei|satoshi|lamport|cents|principal|payout|credit|debit|totalAmount|fillPrice)\b\s*[+\-*/%]?=/i;
 const NON_DET_RNG = /\bMath\.random\s*\(/;
 const SWALLOWED_ERR = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\s*\(\s*\([^)]*\)\s*=>\s*(?:\{\s*\}|null|undefined)\s*\)|\.ok\s*\(\s*\)/;
 const MULTILINE_CATCH_OPEN = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*$/;
@@ -38,10 +44,15 @@ function isPureDisplayToFixed(lineText) {
   return !/\.toFixed\s*\(/.test(stripped) && !DIRECT_FLOAT_OP.test(stripped);
 }
 
-function hasMoneyFloatHazard(lineText) {
+function hasMoneyFloatHazard(lineText, taintedIds = new Set()) {
   if (!MONEY_ID.test(lineText)) return false;
   if (DIRECT_FLOAT_OP.test(lineText)) return true;
   if (/\.toFixed\s*\(/.test(lineText)) return !isPureDisplayToFixed(lineText);
+  if (taintedIds.size > 0 && (MONEY_ASSIGN_LHS.test(lineText) || /[+\-*/%]/.test(lineText))) {
+    for (const id of taintedIds) {
+      if (new RegExp(`\\b${id.replace(/\$/g, "\\$")}\\b`).test(lineText) && !isPureDisplayToFixed(lineText)) return true;
+    }
+  }
   return false;
 }
 
@@ -49,19 +60,20 @@ function readSwallowedMultilineCatch(added, startIdx) {
   const first = added[startIdx];
   const catchMatch = MULTILINE_CATCH_OPEN.exec(first.text);
   if (!catchMatch) return null;
-  let depth = 0;
   const lines = [];
   for (let j = startIdx; j < added.length && j < startIdx + 12; j += 1) {
     if (j > startIdx && added[j].line !== added[j - 1].line + 1) return null;
-    const fullLine = added[j].text;
-    const scanSlice = j === startIdx ? fullLine.slice(catchMatch.index) : fullLine;
-    lines.push(fullLine);
-    for (const ch of scanSlice) {
+    lines.push(added[j].text);
+    const masked = maskStringsAndComments(lines.join("\n").slice(catchMatch.index));
+    let depth = 0;
+    for (const ch of masked) {
       if (ch === "{") depth += 1;
       else if (ch === "}") depth -= 1;
     }
     if (depth === 0 && j > startIdx) {
-      const body = lines.slice(1, -1).join("\n");
+      const openBrace = masked.indexOf("{");
+      const closeBrace = masked.lastIndexOf("}");
+      const body = openBrace !== -1 && closeBrace > openBrace ? masked.slice(openBrace + 1, closeBrace) : "";
       return CATCH_ESCAPE.test(body) ? null : { endIdx: j, snippet: lines.join("\n") };
     }
   }
@@ -117,8 +129,16 @@ export function scanDiffText(patchText, { domainProfile = "web2", topology = "fe
     const isTestOrDoc = TEST_OR_DOC_PATH.test(path);
 
     if (!isTestOrDoc && MONEY_DOMAINS.has(domainProfile)) {
+      const floatTaintedVars = new Map();
       for (const a of f.added) {
-        if (hasMoneyFloatHazard(a.text)) {
+        for (const [id, lineAt] of floatTaintedVars) {
+          if (a.line - lineAt > 25) floatTaintedVars.delete(id);
+        }
+        const decl = /^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(.+)$/.exec(a.text);
+        if (decl && TAINT_FLOAT_SOURCE.test(decl[2]) && !MONEY_ID.test(decl[1])) {
+          floatTaintedVars.set(decl[1], a.line);
+        }
+        if (hasMoneyFloatHazard(a.text, new Set(floatTaintedVars.keys()))) {
           findings.push({
             rule: "float-money-arithmetic",
             severity: "CONFIRMED",
@@ -264,7 +284,59 @@ export function checkCodeownersIntersections(repoDir, changedPaths) {
   return out;
 }
 
-export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainProfile, topology } = {}) {
+export function findAstGrepBinary(env = process.env) {
+  const override = String(env.TEDY_AST_GREP_BIN ?? "").trim();
+  const candidates = override ? [override] : ["ast-grep"];
+  for (const bin of candidates) {
+    try {
+      const res = spawnSync(bin, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 1500 });
+      if (res.status === 0) return bin;
+    } catch {}
+  }
+  return null;
+}
+
+export function scanFilesWithAstGrep(repoDir, relPaths, { astGrepBin = findAstGrepBinary(), ruleFile = DEFAULT_HAZARD_RULES, domainProfile = "fintech-ledger" } = {}) {
+  if (!astGrepBin || !existsSync(ruleFile)) return [];
+  const targets = relPaths.filter((p) => /\.[cm]?[jt]sx?$/i.test(p) && !TEST_OR_DOC_PATH.test(p) && existsSync(join(repoDir, p)));
+  if (!targets.length) return [];
+  try {
+    const res = spawnSync(astGrepBin, ["scan", "--rule", ruleFile, "--json", "--", ...targets], {
+      cwd: repoDir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    });
+    if (res.error || !res.stdout?.trim()) return [];
+    const parsed = JSON.parse(res.stdout);
+    if (!Array.isArray(parsed)) return [];
+    const out = [];
+    for (const hit of parsed) {
+      const rule = String(hit?.ruleId ?? "");
+      const path = String(hit?.file ?? "").replace(/\\/g, "/").replace(/^\.\//, "");
+      const line = Number(hit?.range?.start?.line ?? 0) + 1;
+      const snippet = String(hit?.text ?? "");
+      if (!rule || !path) continue;
+      if (rule === "float-money-arithmetic" && (!MONEY_DOMAINS.has(domainProfile) || isPureDisplayToFixed(snippet))) continue;
+      if (rule === "swallowed-critical-error" && CATCH_ESCAPE.test(maskStringsAndComments(snippet))) continue;
+      if ((rule === "non-deterministic-rng" || rule === "swallowed-critical-error") && !CRITICAL_PATH.test(`${path} ${snippet}`)) continue;
+      out.push({
+        rule,
+        severity: "CONFIRMED",
+        path,
+        line,
+        fingerprint: fingerprintFinding({ rule, path }, snippet),
+        detail: String(hit?.message ?? `${rule} detected by ast-grep`),
+        engine: "ast-grep",
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainProfile, topology, astGrepBin } = {}) {
   if (!base || !head || String(base).startsWith("-") || String(head).startsWith("-")) {
     throw new Error("base and head git refs must be non-empty and must not start with '-'");
   }
@@ -287,6 +359,45 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
   } catch {}
 
   const findings = scanDiffText(patch, { domainProfile: effDomain, topology: effTopology });
+  const resolvedAstBin = astGrepBin !== undefined ? astGrepBin : findAstGrepBinary();
+  if (resolvedAstBin && HIGH_RISK_DOMAINS.has(effDomain)) {
+    const addedLinesByPath = new Map();
+    for (const df of parseUnifiedDiff(patch)) {
+      const p = df.newPath && df.newPath !== "/dev/null" ? df.newPath : df.oldPath || "";
+      if (p) addedLinesByPath.set(p, new Set(df.added.map((x) => x.line)));
+    }
+    const jsChanged = changedPaths.filter((p) => /\.[cm]?[jt]sx?$/i.test(p) && !TEST_OR_DOC_PATH.test(p) && addedLinesByPath.has(p));
+    if (jsChanged.length) {
+      const blobDir = mkdtempSync(join(tmpdir(), "tedy-astgrep-"));
+      try {
+        const materialized = [];
+        for (const rel of jsChanged) {
+          try {
+            const blob = execFileSync(
+              "git",
+              ["-C", repoDir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "show", `${head}:${rel}`],
+              { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 8 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
+            );
+            const full = join(blobDir, rel);
+            mkdirSync(dirname(full), { recursive: true });
+            writeFileSync(full, blob, "utf8");
+            materialized.push(rel);
+          } catch {}
+        }
+        const seen = new Set(findings.map((f) => `${f.rule}:${f.path}:${f.line}`));
+        for (const af of scanFilesWithAstGrep(blobDir, materialized, { astGrepBin: resolvedAstBin, domainProfile: effDomain })) {
+          if (!addedLinesByPath.get(af.path)?.has(af.line)) continue;
+          const key = `${af.rule}:${af.path}:${af.line}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            findings.push(af);
+          }
+        }
+      } finally {
+        rmSync(blobDir, { recursive: true, force: true });
+      }
+    }
+  }
   for (const item of findings) {
     if (item.rule === "deleted-security-guard" && item.line >= 1) {
       try {
