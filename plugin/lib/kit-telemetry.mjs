@@ -162,6 +162,7 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
     { adr: "0073", id: "domain-and-ui-check-fp", status: "active", observed: { maxFpRatio: 0.25 }, rule: "narrow or demote domain-check/ui-check rule if false-positive rate exceeds 1 in 4 across 20 runs" },
     { adr: "0074", id: "kit-audit", status: "active", observed: { windowDays: 90 }, rule: "fold tedy audit into release-only test suite if zero regressions are caught across 90d" },
     { adr: "0075", id: "verified-beta-evals", status: "active", observed: { windowDays: 90 }, rule: "fold verified-eval.mjs into plugin/tests/ as offline fixtures only if plugin/evals/verified/ and twoSidedBetaCompare record zero runs across two model upgrades or 90d" },
+    { adr: "0076", id: "session-search-and-plan-diff", status: "active", observed: { windowDays: 90 }, rule: "fold session-search.mjs into kb-search.mjs and drop studio.mjs canvas --prev if zero invocations are recorded across 90d" },
   ];
 
   const datedSpecs = [

@@ -2,7 +2,7 @@
 name: thedotmack/claude-mem
 pinned: https://github.com/thedotmack/claude-mem/tree/e22c58353b950b15e6e16d98719801224840f046
 license: Apache-2.0
-studied: 2026-11-20
+studied: 2026-12-06
 channel: github
 domains: agent-skills, platform, security, cost
 use-when: you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
@@ -98,6 +98,7 @@ Privacy and redaction (Q5)
   - Always on: it strips `private`, its own `claude-mem-context` and host `system-reminder` and `persisted-output` blocks. Re-injected context is therefore never stored again. Derived: the read covered the stripper, not every ingest call site; the comment at lines 177-180 claims it is "the single choke point".
 - https://github.com/thedotmack/claude-mem/blob/e22c58353b950b15e6e16d98719801224840f046/src/utils/tag-stripping.ts#L37-L39 "A tag is removed only when a real close exists, so an unclosed"
 - https://github.com/thedotmack/claude-mem/blob/e22c58353b950b15e6e16d98719801224840f046/src/utils/tag-stripping.ts#L177-L181 "The single choke point for opt-in secret redaction (CLAUDE_MEM_REDACT_*):"
+- https://github.com/thedotmack/claude-mem/blob/b1887292f0eb8026d74f7c23f32c1ca879291e70/src/utils/redaction.ts#L106 "const ESCAPED_WHITESPACE_OR_WORD_BOUNDARY ="
 - https://github.com/thedotmack/claude-mem/blob/e22c58353b950b15e6e16d98719801224840f046/src/shared/SettingsDefaultsManager.ts#L681 "CLAUDE_MEM_REDACT_ENABLED: 'false',"
 - https://github.com/thedotmack/claude-mem/blob/e22c58353b950b15e6e16d98719801224840f046/src/utils/redaction.ts#L307-L309 "if (!config.enabled || input.length === 0) {"
   - Derived from the two lines above: with the default settings, vendor-key redaction, including `redactForLog` on hook logs (observation.ts lines 65-66), returns its input unchanged. CHANGELOG entries such as "removed before storage" (line 423) describe the behaviour only when the opt-in is on.

@@ -33,7 +33,7 @@ export function readHookInput({ askOnFailure = false, denyOnFailure = false } = 
     return input;
   }
   try {
-    const input = JSON.parse(readFileSync(0, "utf8"));
+    const input = JSON.parse(readFileSync(0, "utf8").replace(/^\uFEFF/, ""));
     call = Object.fromEntries(Object.entries({ session: input?.session_id, tool: input?.tool_name, cwd: input?.cwd }).filter(([, value]) => typeof value === "string"));
     return input;
   } catch {
@@ -148,7 +148,7 @@ export function ask(reason) {
 export function normalizeAgyMcpName(rawName) {
   const name = String(rawName ?? "");
   if (name.startsWith("mcp__") || !name.startsWith("mcp_")) return name;
-  const special = /^mcp_(.+)_(ctx_(?:execute_file|execute|batch_execute|batch|fetch_and_index|index)|tool_call|send_to_user)$/.exec(name);
+  const special = /^mcp_(.+)_(ctx_(?:execute_file|execute|batch_execute|batch|fetch_and_index|index)|tool_call|send_to_user|delegate_task|create_threads|t3_thread_(?:launch|handoff)|t3_mcp_server_update)$/.exec(name);
   if (special) return `mcp__${special[1]}__${special[2]}`;
   const generic = /^mcp_([^_]+)_(.+)$/.exec(name);
   return generic ? `mcp__${generic[1]}__${generic[2]}` : name;
@@ -236,10 +236,12 @@ export function normalizeTranscriptEntries(rawEntries, { compact = false } = {})
       for (let offset = 0; offset < uses.length; offset += 1) {
         const next = rawEntries[index + 1 + offset];
         if (!next || !AGY_RESULT_TYPES.has(next.type)) break;
+        const rawResultOut = next.toolCallResult?.output ?? next.output ?? next.result;
+        const resultContent = typeof rawResultOut === "string" ? rawResultOut : rawResultOut !== undefined ? JSON.stringify(rawResultOut) : "";
         out.push({
           type: "user",
           timestamp: next.created_at ?? entry.created_at,
-          message: { content: [{ type: "tool_result", tool_use_id: uses[offset].id, is_error: next.status !== "DONE" }] },
+          message: { content: [{ type: "tool_result", tool_use_id: uses[offset].id, is_error: next.status !== "DONE", ...(resultContent ? { content: resultContent } : {}) }] },
         });
       }
     }

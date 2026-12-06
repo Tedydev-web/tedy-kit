@@ -7,6 +7,14 @@ const HASH_DIRECTIVE = /^#\s*(?:type:\s*ignore|noqa\b|pragma:\s*no\s*cover|pyrig
 const SQL_DIRECTIVE = /^(--|\/\*+)\s*(?:\+goose\b|migrate:|sqlfluff:|nolint\b|prisma\b)/i;
 const REGEX_AFTER_WORD = new Set(["return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await"]);
 const VALUE_END = new Set([")", "]", "}", '"', "'", "`"]);
+const isLineBreak = (ch) => ch === "\n" || ch === "\r" || ch === "\u2028" || ch === "\u2029";
+
+function nextLineBreak(source, from) {
+  for (let i = from; i < source.length; i += 1) {
+    if (isLineBreak(source[i])) return i;
+  }
+  return -1;
+}
 
 function extOf(path) {
   const raw = String(path ?? "");
@@ -32,28 +40,30 @@ function regexAllowedAt(source, index) {
   return !VALUE_END.has(previous);
 }
 
-function scanCStyle(source, { maskStrings = false, ext = "" } = {}) {
+function scanCStyle(source, { maskStrings = false, ext = "", includeDirectives = false } = {}) {
   const comments = [];
   const out = [];
   const rawBacktick = ext === "go";
   const templateBacktick = !rawBacktick && ext !== "rs" && ext !== "sol" && ext !== "java" && ext !== "cs";
   let index = 0;
   let line = 1;
+  let prevCh = "";
   const emit = (str, mask = false) => {
     for (let i = 0; i < str.length; i += 1) {
       const ch = str[i];
-      if (ch === "\n") line += 1;
-      out.push(mask && ch !== "\n" ? " " : ch);
+      if (isLineBreak(ch) && !(ch === "\n" && prevCh === "\r")) line += 1;
+      prevCh = ch;
+      out.push(mask && !isLineBreak(ch) ? " " : ch);
     }
     index += str.length;
   };
   const record = (startLine, text) => {
-    if (!C_DIRECTIVE.test(text.trim())) comments.push({ line: startLine, text: text.trim() });
+    if (includeDirectives || !C_DIRECTIVE.test(text.trim())) comments.push({ line: startLine, text: text.trim() });
   };
   const skipRegex = () => {
     emit(source[index]);
     let inClass = false;
-    while (index < source.length && source[index] !== "\n") {
+    while (index < source.length && !isLineBreak(source[index])) {
       const char = source[index];
       if (char === "\\") {
         emit(source.slice(index, Math.min(source.length, index + 2)), maskStrings);
@@ -69,7 +79,7 @@ function scanCStyle(source, { maskStrings = false, ext = "" } = {}) {
   };
   const skipQuoted = (quote) => {
     if (ext === "rs" && quote === "'") {
-      const charLit = /^'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'/.exec(source.slice(index));
+      const charLit = /^'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n\r])'/.exec(source.slice(index));
       if (charLit) emit(charLit[0], maskStrings);
       else emit("'");
       return;
@@ -80,7 +90,7 @@ function scanCStyle(source, { maskStrings = false, ext = "" } = {}) {
         emit(source.slice(index, Math.min(source.length, index + 2)), maskStrings);
         continue;
       }
-      if (source[index] === "\n" && quote !== "`") return;
+      if ((source[index] === "\n" || source[index] === "\r") && quote !== "`") return;
       if (quote === "`" && templateBacktick && source[index] === "$" && source[index + 1] === "{") {
         emit("${", maskStrings);
         scanExpr(true);
@@ -99,7 +109,7 @@ function scanCStyle(source, { maskStrings = false, ext = "" } = {}) {
         skipQuoted(char);
       } else if (char === "/" && next === "/") {
         const startLine = line;
-        const end = source.indexOf("\n", index);
+        const end = nextLineBreak(source, index);
         const slice = source.slice(index, end === -1 ? source.length : end);
         emit(slice, true);
         record(startLine, slice);
@@ -127,14 +137,14 @@ function scanCStyle(source, { maskStrings = false, ext = "" } = {}) {
     }
   }
   if (source.startsWith("#!")) {
-    const end = source.indexOf("\n");
+    const end = nextLineBreak(source, 0);
     emit(source.slice(0, end === -1 ? source.length : end), true);
   }
   scanExpr(false);
   return { comments, scrubbed: out.join("") };
 }
 
-function scanHashStyle(source, ext) {
+function scanHashStyle(source, ext, includeDirectives = false) {
   const comments = [];
   const isShell = ext === "sh" || ext === "bash";
   const pendingHeredocs = [];
@@ -235,9 +245,9 @@ function scanHashStyle(source, ext) {
     } else if (ch === "#" && (!isShell || index === 0 || /[\s;&|()]/.test(source[index - 1]))) {
       const startLine = line;
       const start = index;
-      while (index < source.length && source[index] !== "\n") index += 1;
+      while (index < source.length && !isLineBreak(source[index])) index += 1;
       const text = source.slice(start, index).trim();
-      if (!HASH_DIRECTIVE.test(text)) comments.push({ line: startLine, text });
+      if (includeDirectives || !HASH_DIRECTIVE.test(text)) comments.push({ line: startLine, text });
     } else {
       advance(1);
     }
@@ -245,7 +255,7 @@ function scanHashStyle(source, ext) {
   return comments;
 }
 
-function scanSqlStyle(source) {
+function scanSqlStyle(source, includeDirectives = false) {
   const comments = [];
   let index = 0;
   let line = 1;
@@ -272,9 +282,9 @@ function scanSqlStyle(source) {
     } else if (ch === "-" && next === "-") {
       const startLine = line;
       const start = index;
-      while (index < source.length && source[index] !== "\n") advance(1);
+      while (index < source.length && !isLineBreak(source[index])) advance(1);
       const text = source.slice(start, index).trim();
-      if (!SQL_DIRECTIVE.test(text)) comments.push({ line: startLine, text });
+      if (includeDirectives || !SQL_DIRECTIVE.test(text)) comments.push({ line: startLine, text });
     } else if (ch === "/" && next === "*") {
       const startLine = line;
       const start = index;
@@ -282,7 +292,7 @@ function scanSqlStyle(source) {
       while (index < source.length && !(source[index] === "*" && source[index + 1] === "/")) advance(1);
       advance(2);
       const text = source.slice(start, index).trim();
-      if (!SQL_DIRECTIVE.test(text)) comments.push({ line: startLine, text });
+      if (includeDirectives || !SQL_DIRECTIVE.test(text)) comments.push({ line: startLine, text });
     } else {
       advance(1);
     }
@@ -298,12 +308,12 @@ export function maskStringsAndComments(source, ext = "") {
   return scanCStyle(String(source ?? ""), { maskStrings: true, ext }).scrubbed;
 }
 
-export function findComments(source, path = "") {
+export function findComments(source, path = "", { includeDirectives = false } = {}) {
   const text = String(source ?? "");
   const ext = extOf(path);
-  if (HASH_EXTENSIONS.has(ext)) return scanHashStyle(text, ext);
-  if (SQL_EXTENSIONS.has(ext)) return scanSqlStyle(text);
-  return scanCStyle(text, { ext }).comments;
+  if (HASH_EXTENSIONS.has(ext)) return scanHashStyle(text, ext, includeDirectives);
+  if (SQL_EXTENSIONS.has(ext)) return scanSqlStyle(text, includeDirectives);
+  return scanCStyle(text, { ext, includeDirectives }).comments;
 }
 
 export function newComments(before, after, path = "") {

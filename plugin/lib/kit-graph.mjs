@@ -678,6 +678,113 @@ export function formatAdrResult(res) {
   return `${lines.join("\n")}\n`;
 }
 
+export function findStronglyConnectedComponents(nodeCount, edges) {
+  if (nodeCount <= 0) return [];
+  const deg = new Uint32Array(nodeCount);
+  for (let i = 0; i < edges.length; i += 1) {
+    const u = edges[i][0];
+    if (u >= 0 && u < nodeCount) deg[u] += 1;
+  }
+  const head = new Uint32Array(nodeCount + 1);
+  for (let i = 0; i < nodeCount; i += 1) head[i + 1] = head[i] + deg[i];
+  const adj = new Uint32Array(head[nodeCount]);
+  const cursor = new Uint32Array(head);
+  for (let i = 0; i < edges.length; i += 1) {
+    const [u, v] = edges[i];
+    if (u >= 0 && u < nodeCount && v >= 0 && v < nodeCount) {
+      adj[cursor[u]] = v;
+      cursor[u] += 1;
+    }
+  }
+
+  const disc = new Uint32Array(nodeCount);
+  const low = new Uint32Array(nodeCount);
+  const onStack = new Uint8Array(nodeCount);
+  const tarjanStack = new Uint32Array(nodeCount);
+  const callNode = new Uint32Array(nodeCount);
+  const callIter = new Uint32Array(nodeCount);
+  let tarjanTop = 0;
+  let timer = 0;
+  const components = [];
+
+  for (let root = 0; root < nodeCount; root += 1) {
+    if (disc[root] !== 0) continue;
+    let callTop = 0;
+    callNode[0] = root;
+    callIter[0] = head[root];
+    timer += 1;
+    disc[root] = timer;
+    low[root] = timer;
+    tarjanStack[tarjanTop++] = root;
+    onStack[root] = 1;
+
+    while (callTop >= 0) {
+      const u = callNode[callTop];
+      const it = callIter[callTop];
+      if (it < head[u + 1]) {
+        callIter[callTop] = it + 1;
+        const w = adj[it];
+        if (disc[w] === 0) {
+          callTop += 1;
+          callNode[callTop] = w;
+          callIter[callTop] = head[w];
+          timer += 1;
+          disc[w] = timer;
+          low[w] = timer;
+          tarjanStack[tarjanTop++] = w;
+          onStack[w] = 1;
+        } else if (onStack[w]) {
+          if (disc[w] < low[u]) low[u] = disc[w];
+        }
+      } else {
+        if (low[u] === disc[u]) {
+          const scc = [];
+          while (tarjanTop > 0) {
+            const w = tarjanStack[--tarjanTop];
+            onStack[w] = 0;
+            scc.push(w);
+            if (w === u) break;
+          }
+          components.push(scc);
+        }
+        callTop -= 1;
+        if (callTop >= 0) {
+          const parent = callNode[callTop];
+          if (low[u] < low[parent]) low[parent] = low[u];
+        }
+      }
+    }
+  }
+  return components;
+}
+
+export function cyclicModuleComponents(moduleEdges = []) {
+  const list = Array.isArray(moduleEdges) ? moduleEdges : (moduleEdges?.moduleEdges ?? []);
+  const importEdges = list.filter((e) => e.kind === "imports");
+  const nodeIndex = new Map();
+  const nodes = [];
+  const idOf = (p) => {
+    if (nodeIndex.has(p)) return nodeIndex.get(p);
+    const id = nodes.length;
+    nodeIndex.set(p, id);
+    nodes.push(p);
+    return id;
+  };
+  const selfLoops = new Set();
+  const rawPairs = [];
+  for (const e of importEdges) {
+    const u = idOf(e.from);
+    const v = idOf(e.to);
+    if (u === v) selfLoops.add(u);
+    rawPairs.push([u, v]);
+  }
+  const sccs = findStronglyConnectedComponents(nodes.length, rawPairs);
+  return sccs
+    .filter((c) => c.length > 1 || (c.length === 1 && selfLoops.has(c[0])))
+    .map((c) => c.map((idx) => nodes[idx]).sort())
+    .sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 export function formatImpactResult(res) {
   const lines = [
     `impact target: ${res.target}${res.movedFrom ? ` (moved from ${res.movedFrom.from} by ADR ${res.movedFrom.byAdr})` : ""}`,

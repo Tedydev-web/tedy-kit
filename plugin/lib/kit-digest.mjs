@@ -82,13 +82,14 @@ export function spendByModel(entries, since) {
   const totals = {};
   for (const entry of dedupeUsageEntries(entries, since)) {
     const model = String(entry.model || "unknown").trim() || "unknown";
-    const row = (totals[model] ??= { calls: 0, input: 0, cacheRead: 0, output: 0, cacheHitPct: 0, errors: 0 });
+    const row = (totals[model] ??= { calls: 0, unpricedCalls: 0, input: 0, cacheRead: 0, output: 0, cacheHitPct: 0, errors: 0 });
     row.calls += 1;
     row.input += (Number(entry.usage?.input_tokens) || 0) + (Number(entry.usage?.cache_creation_input_tokens) || 0);
     row.cacheRead += Number(entry.usage?.cache_read_input_tokens) || 0;
     row.output += Number(entry.usage?.output_tokens) || 0;
     row.errors += Number(entry.errors) || 0;
     if (entry.costUsd > 0) row.costUsd = Number(((row.costUsd ?? 0) + entry.costUsd).toFixed(6));
+    else if (!entry.isSubagent) row.unpricedCalls += 1;
   }
   for (const row of Object.values(totals)) {
     const promptTotal = row.input + row.cacheRead;
@@ -294,9 +295,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "",
     "## Model telemetry (tokens, cache hit %, and errors by model)",
     "",
-    "| model | calls | input and cache write | cache read | cache hit % | output | errors |",
-    "|---|---|---|---|---|---|---|",
-    ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} | ${row.input} | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
+    "| model | calls | unpriced | input and cache write | cache read | cache hit % | output | errors |",
+    "|---|---|---|---|---|---|---|---|",
+    ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} | ${row.unpricedCalls ?? 0} | ${row.input} | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
     "",
     "## Earlier-work references (typed prompts)",
     "",

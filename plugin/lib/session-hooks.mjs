@@ -6,6 +6,7 @@ import { currentTurn, logGate, readHookInput, readTranscriptTail, toolUses } fro
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
+import { secretShaped } from "./public-scan.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
 export const PROSE_QUESTION = /(\?\s*$)|(anh (muốn|chọn|có muốn|thấy sao|quyết)|em (làm|tiếp tục|tiến hành)[^.]{0,40}(không|ko)\b|được không|nhé\?)/i;
@@ -151,12 +152,68 @@ export const languageReminder = (language, host = "claude") => {
   return `Chat language: ${language}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.`;
 };
 
+export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
+  if (!Array.isArray(entries) || !entries.length) return "";
+  const askMap = new Map();
+  const settled = [];
+  const drafts = new Set();
+  const prs = new Set();
+
+  for (const entry of entries) {
+    const content = entry?.message?.content;
+    if (!Array.isArray(content)) continue;
+    for (const part of content) {
+      if (part?.type === "tool_use") {
+        const name = String(part.name ?? "");
+        const inp = part.input ?? {};
+        if (name === "AskUserQuestion" && part.id) {
+          const qs = Array.isArray(inp.questions) ? inp.questions.map((q) => String(q?.question ?? "").trim()).filter(Boolean) : [];
+          askMap.set(part.id, qs.join(" / ").slice(0, 120) || "decision");
+        }
+        for (const rawPath of [inp.file_path, inp.path, inp.Path, inp.TargetFile, inp.AbsolutePath]) {
+          if (typeof rawPath === "string" && rawPath.includes("plans/drafts/")) {
+            const idx = rawPath.indexOf("plans/drafts/");
+            drafts.add(rawPath.slice(idx));
+          }
+        }
+        const cmd = String(inp.command ?? "");
+        if (cmd) {
+          for (const dm of cmd.matchAll(/\b(plans\/drafts\/[\w./-]+\.md)\b/g)) drafts.add(dm[1]);
+          for (const pm of cmd.matchAll(/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g)) prs.add(`#${pm[1]}`);
+          for (const gm of cmd.matchAll(/\bgithub-write\.mjs\s+(?:pr-body|reply)\s+(\d+)\b/g)) prs.add(`#${gm[1]}`);
+        }
+      } else if (part?.type === "tool_result" && part.tool_use_id && askMap.has(part.tool_use_id)) {
+        const qText = askMap.get(part.tool_use_id);
+        const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
+        const cleanAns = rawAns.replace(/\s+/g, " ").trim().slice(0, 140);
+        if (cleanAns && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
+      }
+    }
+  }
+
+  const lines = [];
+  if (settled.length) lines.push(`Settled user decisions this session: ${settled.slice(-4).join(" | ")}`);
+  if (prs.size) lines.push(`Touched PR(s): ${[...prs].slice(-4).join(", ")}`);
+  if (drafts.size) lines.push(`Active draft path(s): ${[...drafts].slice(-5).join(", ")}`);
+  if (lines.length) {
+    lines.push('Past-session memory: run `node <plugin>/scripts/tedy.mjs session search "<keywords>"` before re-asking settled context.');
+  }
+  const joined = lines.filter((l) => !secretShaped(l)).join("\n");
+  return joined.length <= maxChars ? joined : `${joined.slice(0, maxChars - 3)}...`;
+}
+
 function runRoleReminder() {
   const input = readHookInput();
   const lines = [];
   try {
-    const role = activeRole(readTranscriptTail(input.transcript_path, 4_000_000));
-    lines.push(role ? `Active role before compaction: /${role}. Its iron laws sit at the top of that skill; invoke /${role} again before the next request of the same kind.` : "", reloadHint(input.transcript_path, statSync(HOOKS_FILE).mtimeMs));
+    const tail = readTranscriptTail(input.transcript_path, 4_000_000);
+    const role = activeRole(tail);
+    const carry = buildCompactionCarryover(tail);
+    lines.push(
+      role ? `Active role before compaction: /${role}. Its iron laws sit at the top of that skill; invoke /${role} again before the next request of the same kind.` : "",
+      carry,
+      reloadHint(input.transcript_path, statSync(HOOKS_FILE).mtimeMs),
+    );
   } catch (error) {
     logGate({ hook: "role-reminder", decision: "skip-on-error", error: error.message });
   }

@@ -1,0 +1,22 @@
+---
+name: DietrichGebert/ponytail
+pinned: https://github.com/DietrichGebert/ponytail/tree/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10
+license: MIT
+studied: 2026-12-06
+channel: github
+domains: cost, evals, ai-models
+use-when: you measure whether an always-on ruleset or skill saves or increases spend across reasoning and non-reasoning models
+---
+
+# DietrichGebert/ponytail
+
+Studied on 2026-12-06 at `ebd8654c`. Minimalist coding ruleset whose cross-provider benchmark (`benchmarks/results/2026-06-17-cost-verification.md`) demonstrates that a ruleset saving 42-75% on Claude reverses on newer OpenAI reasoning models (`26%` to `39%` more expensive) because standing input tokens plus extra reasoning tokens outweigh shorter code output.
+
+## Evidence
+- https://github.com/DietrichGebert/ponytail/blob/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10/benchmarks/results/2026-06-17-cost-verification.md#L12-L14 "gpt-5.4-mini is **26% more expensive** and the newest top model **gpt-5.5 is"
+
+## Issues and changelog
+- Unpriced model aliases in cost tables silently report `$0.00` spend on new model releases unless `unpricedCalls` is tracked alongside USD totals, and one-sided evals miss skill reactance (`TREATMENT_WORSE`).
+
+## Lessons
+- Track `unpricedCalls` explicitly per model in `kit-digest.mjs` (`spendByModel`) so new model IDs never masquerade as `$0` spend, and pair cost tracking with two-sided `TREATMENT_WORSE` checks (`beta-stats.mjs`): touches `plugin/lib/kit-digest.mjs:25`; gap closed in ADR 0076; low cost.

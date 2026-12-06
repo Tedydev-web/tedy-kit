@@ -144,7 +144,8 @@ test("a lock that cannot be released still lets the other locks go, keeps the wr
   );
   assert.equal(failed.error?.message, "the write failed");
   assert.equal(existsSync(lockPath("t11:b")), false);
-  assert.match(failed.stderr, /^warning: the lock for t11:a could not be released \(EISDIR[^\n]*\); remove [^\n]+\.lock if the next write on t11:a refuses$/m);
+  assert.match(failed.stderr, /^warning: the lock for t11:a could not be released \(EISDIR[^\n]*\); stale locks clear automatically once the holding PID exits$/m);
+  assert.equal(failed.stderr.includes("remove "), false);
   const passed = await captured(() =>
     withRecords(["t12:a", "t12:b"], async () => {
       breakLock("t12:a");

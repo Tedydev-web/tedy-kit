@@ -4,26 +4,28 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 55 entries
-- ai-models: 5 entries
-- backend: 6 entries
+- agent-skills: 59 entries
+- ai-models: 6 entries
+- backend: 8 entries
 - blockchain: 2 entries
-- cost: 38 entries
-- evals: 31 entries
-- frontend: 2 entries
-- governance: 30 entries
-- guardrails: 49 entries
+- cost: 41 entries
+- evals: 34 entries
+- frontend: 3 entries
+- governance: 36 entries
+- guardrails: 53 entries
 - infra: 6 entries
-- platform: 35 entries
-- product-pm: 7 entries
+- platform: 37 entries
+- product-pm: 9 entries
 - qa: 18 entries
 - release: 12 entries
-- research: 7 entries
-- security: 31 entries
-- testing: 25 entries
+- research: 9 entries
+- security: 35 entries
+- testing: 29 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
+- [addyosmani/agent-skills](addyosmani-agent-skills.md): you test skill routing descriptions for false-positive collisions using negative prompts that declare which sibling skill must outrank the target
+  - Score positive and negative prompts with explicit `owner` outranking assertions across all 9 kit skills at `$0` API cost
 - [agent-ecosystem/skill-validator](skill-validator.md): you validate a skill package's structure, links and token counts
   - A body budget that only warns needs an exit policy that fails it (S32, Q9)
   - Count the on-demand text separately from the body, per file and in total (S32, Q9)
@@ -58,6 +60,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Isolate every hook and pin `git` subprocess with `GIT_OPTIONAL_LOCKS=0` and `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false -c diff.ignoreSubmodules=all -c log.showSignature=false` (`gitutil.py` at `66903919`) so non-ASCII paths are never C-octal-quoted, `.git/index.lock` is never contended, and untrusted worktree hooks/submodules never execute
 - [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
   - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
+  - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
+- [blader/humanizer](blader-humanizer.md): you strip AI drafting leftovers and chatbot wrappers from PR comments, Doc/Figma notes, or human-facing drafts
+  - Reject chatbot wrapper leftovers and unsafe Bidi/Tag/mid-word zero-width Unicode mechanically in `draft-lint.mjs` before PR/Doc/Figma drafts reach user approval
 - [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
   - Replace ad-hoc prose session handoffs with a mechanically validated 5-section Markdown artifact (`Settled Decisions`, `Tried and Failed`, `Live Git and PR State`, `First Safe Step`, `Artifact Pointers`) checked for secret redaction
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
@@ -162,6 +167,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
 - [MiniMax-AI/mcode-stack](minimax-ai-mcode-stack.md): Tuning how review findings are allowed to block (evidence ladder, refuting verifier, round cap) or writing a checklist skill about subagent splits, long commands or per-turn context.
   - Gate blocking on how a finding was proven, not on a label
@@ -188,6 +194,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+  - Index local session transcripts in an incremental SQLite FTS5 store (`tedy session search`) and carry settled `AskUserQuestion` decisions across compaction (`buildCompactionCarryover`)
 - [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, a plan or review that names the cases nobody wrote down, or skill-writing discipline
   - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L235`)
   - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)
@@ -242,6 +249,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scope writes per repo at the network layer, with reads open and push allowed only to configured repos
   - Review the plan once, revise once, then carry unresolved issues forward, with no unbounded review loop
   - A learning-only commit must touch only knowledge paths, else the run fails
+- [ruvnet/ruflo](ruvnet-ruflo.md): you evaluate multi-agent swarm claims, self-learning hook telemetry, or benchmark multipliers
+  - Enforce 3-state eval calibration (`base` fail, `naive` trap-taken fail, `reference` pass) and verify hook liveness directly from `gate-log.jsonl` and `permission_denials` instead of trusting synthetic telemetry
+  - Not taken
 - [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
   - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
   - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
@@ -287,6 +297,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+- [titanwings/distilly](titanwings-distilly.md): you screen primary sources mechanically and reject generic hub URLs, challenge pages, or ungrounded synthesis
+  - Reject non-Atom HTML-200 arXiv responses (`<!DOCTYPE html>` challenge pages) and `is_retracted
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 - [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5
@@ -320,6 +332,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## ai-models: model generations, their traits, and choosing or switching models
 
+- [DietrichGebert/ponytail](dietrichgebert-ponytail.md): you measure whether an always-on ruleset or skill saves or increases spend across reasoning and non-reasoning models
+  - Track `unpricedCalls` explicitly per model in `kit-digest.mjs` (`spendByModel`) so new model IDs never masquerade as `$0` spend, and pair cost tracking with two-sided `TREATMENT_WORSE` checks (`beta-stats.mjs`)
 - [fagenorn/nix-config](nix-config.md): you hold each agent's model and effort to a declared matrix
   - Pin each agent's `model` and `effort` against one declared matrix and fail on drift or omission (Q20, S32)
   - Pin the exact set of agents that omit CLAUDE.md, so adding or dropping the flag is a visible test change (Q16, S32)
@@ -363,6 +377,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - The pass rates quoted for this set elsewhere are not in the repository at this commit.
 - [tigerbeetle/tigerbeetle](tigerbeetle.md): you architect financial ledgers, wallets, CEX settlement, or high-integrity state machines requiring explicit upper bounds, integer overflow guards, paired positive/negative assertions, and deterministic simulation testing
   - Require explicit capacity/timeout upper bounds, integer/fixed-point conservation invariants, paired positive+negative assertions, and deterministic clock/RNG seams whenever `/tedy:advisor` designs financial ledgers, wallets, or CEX matching/settlement services
+- [tirth8205/code-review-graph](tirth8205-code-review-graph.md): you resolve TypeScript paths and workspace package exports for diff blast-radius checks, split camelCase subwords for SQLite FTS5, or evaluate code-graph token claims
+  - Resolve `tsconfig.json`/`jsconfig.json` `paths` + `extends`, workspace `package.json` `exports` (`dist/` -> `src/`), and `base`-blob deleted exports in `domain-context.mjs` without a persistent graph daemon
+  - Append deduplicated camelCase/PascalCase subwords into FTS5 index columns so `unicode61` matches `context` or `pack` inside `buildDiffContextPack`
+  - Not taken
+- [tt-a1i/archify](tt-a1i-archify.md): you detect cyclic module dependencies without call-stack recursion, batch git blob reads in a single subprocess, or scrub secrets before emitting standalone HTML
+  - Detect strongly connected module cycles iteratively over `Uint32Array` CSR adjacency arrays in `kit-graph.mjs` and fail `kit-ctl.mjs check` on new cycles
+  - Batch historical blob reads through one `git --no-replace-objects cat-file --batch` subprocess instead of `O(N)` `git show` spawns
+  - Refuse standalone HTML canvas generation when input Markdown contains secret-shaped credentials
 
 ## blockchain: wallets, exchanges, chains and smart contracts
 
@@ -440,6 +462,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
   - Subagent and SDK switches pass unexamined, so a model pinned on a spawned agent is outside this guard (Q4, Q20)
+- [DietrichGebert/ponytail](dietrichgebert-ponytail.md): you measure whether an always-on ruleset or skill saves or increases spend across reasoning and non-reasoning models
+  - Track `unpricedCalls` explicitly per model in `kit-digest.mjs` (`spendByModel`) so new model IDs never masquerade as `$0` spend, and pair cost tracking with two-sided `TREATMENT_WORSE` checks (`beta-stats.mjs`)
 - [dshakes/compass](compass.md): you set up hooks, a guardrail policy and a spend gate for Claude Code
   - Each guardrail rule is ablated against a labelled corpus and classed load-bearing, unmeasured, broken or inconclusive; CI fails on any broken rule or on unmeasured rules above a floor of 0, an unparseable ablation is inconclusive rather than a finding, and nothing is deleted automatically (S31, S10)
   - CI runs the MCP pin check and the doctor (also run in CI) runs the vendor manifest drift check (S12, S15, S5)
@@ -448,6 +472,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Shell commands are normalised (quotes, `$HOME`, `~`, rm flags in any form) before the PreToolUse policy matches them, untrusted text is decoded (base64, invisible characters, homoglyphs) for injection matching, and the sandbox refuses to run unconfined when no backend exists (S26)
   - A negative-fixture test that nothing runs proves nothing (S8)
   - A cap on fix attempts and a class sweep after a fix are skill prose here (S29, S17)
+- [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
+  - Not taken
 - [EmadMokhtar/skill-evaluator](skill-evaluator.md): you score SKILL.md cases on assertions, trajectory and a token or cost budget
   - A limit whose figure is unknown fails as not evaluated, never passes on a 0 (S32, S8)
   - A per-case token and cost budget is a default evaluator, and a case over it fails the gate at `min_pass_rate` 1.0 with a non-zero exit (S32, Q24)
@@ -491,6 +517,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
 - [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
   - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
@@ -558,6 +585,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A measurement tool is checked against the provider's own counts before its splits are trusted, and states which part is exact (S8, S24)
   - Tests assert relationships, not token numbers, so a tokenizer or model change does not break them (S30)
   - A price fallback that assumes one provider's multipliers is a silent wrong answer; resolve per provider and pin it with a regression test (S24)
+- [tirth8205/code-review-graph](tirth8205-code-review-graph.md): you resolve TypeScript paths and workspace package exports for diff blast-radius checks, split camelCase subwords for SQLite FTS5, or evaluate code-graph token claims
+  - Resolve `tsconfig.json`/`jsconfig.json` `paths` + `extends`, workspace `package.json` `exports` (`dist/` -> `src/`), and `base`-blob deleted exports in `domain-context.mjs` without a persistent graph daemon
+  - Append deduplicated camelCase/PascalCase subwords into FTS5 index columns so `unicode61` matches `context` or `pack` inside `buildDiffContextPack`
+  - Not taken
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 - [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5
@@ -576,6 +607,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## evals: measuring agent behaviour with scenarios, baselines, arms and judges
 
+- [addyosmani/agent-skills](addyosmani-agent-skills.md): you test skill routing descriptions for false-positive collisions using negative prompts that declare which sibling skill must outrank the target
+  - Score positive and negative prompts with explicit `owner` outranking assertions across all 9 kit skills at `$0` API cost
 - [affaan-m/ECC](affaan-m-ecc.md): you design a PreToolUse guard that must fail closed, or measure whether a gate changes outcomes at all
   - An eval where every arm passes measures nothing; prove the task can fail before trusting the result
   - Add a placebo arm that applies the same interruption with generic content, so an effect is attributed to what the kit says and not to stopping the agent (lines 16-18)
@@ -607,6 +640,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Knowledge or rule updates go through an exact path allow-list authorized after the user's yes, and refusing them does not block the main work
   - Harness changes are proposed as candidates in a worktree confined to owned paths, scored by a separate benchmark, and promoted only by a human
   - Hash any page an agent must read back byte-for-byte in binary mode; text mode broke it on Windows
+- [DietrichGebert/ponytail](dietrichgebert-ponytail.md): you measure whether an always-on ruleset or skill saves or increases spend across reasoning and non-reasoning models
+  - Track `unpricedCalls` explicitly per model in `kit-digest.mjs` (`spendByModel`) so new model IDs never masquerade as `$0` spend, and pair cost tracking with two-sided `TREATMENT_WORSE` checks (`beta-stats.mjs`)
 - [edonadei/caliper](edonadei-caliper.md): you evaluate whether a skill activates and earns its context: k runs, an ablated control, and assertions on which skill should win a prompt
   - Headline the raw single-run success rate, not pass@k, which shows a 1-in-3 skill as about 70%
   - An eval earns its keep only if the ablated control fails tasks the full run passes and the full run still fails sometimes
@@ -694,10 +729,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+  - Index local session transcripts in an incremental SQLite FTS5 store (`tedy session search`) and carry settled `AskUserQuestion` decisions across compaction (`buildCompactionCarryover`)
 - [openqodex/openqodex](openqodex.md): you verify reviewer source quotes deterministically (`±2` line window), compare planted-bug vs real-PR recall, or prevent fail-open `incomplete` review receipts
   - Verify reviewer source quotes mechanically within a `±2` line window (`verifyFindingQuotes`), never treat planted-bug scores as real-PR proof, and keep errored/`BLOCKED` reviewer lenses fail-visible (`ADR 0057`)
 - [promptfoo/promptfoo](promptfoo.md): you build deterministic coding-agent red-team corpora (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`), trajectory assertions, or DAG architecture ratchets
   - Reject installing Promptfoo's monorepo runner; replay deterministic coding-agent red-team vectors (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`) and architecture ratchets directly inside `tedy audit`
+- [ruvnet/ruflo](ruvnet-ruflo.md): you evaluate multi-agent swarm claims, self-learning hook telemetry, or benchmark multipliers
+  - Enforce 3-state eval calibration (`base` fail, `naive` trap-taken fail, `reference` pass) and verify hook liveness directly from `gate-log.jsonl` and `permission_denials` instead of trusting synthetic telemetry
+  - Not taken
 - [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
   - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
   - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
@@ -755,6 +794,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 - [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
   - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
+  - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
+- [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
+  - Not taken
 - [ngocanhnckh/renderlint](ngocanhnckh-renderlint.md): you gate an agent's UI work on a rendered check, or design a Stop hook that keeps the agent working until a check passes without trapping it
   - A Stop-hook gate needs a block cap that hands back to the user naming what is left, re-arms only on new changes, and fails open on its own crash
   - Each lint rule gets a defect fixture that must produce exactly its errors and clean fixtures that must stay silent, and a false positive is fixed by adding a clean fixture
@@ -777,6 +819,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Text written into a SKILL.md or command file from outside input must be scanned for load-time shell syntax
   - Edit the user's Claude settings without a lossy JSON round-trip
   - Rule drafts built from fixed templates plus validated tokens keep observation text and paths out of anything shared
+- [backnotprop/pstack](backnotprop-pstack.md): you turn recurring agent mistakes into architectural or lint invariants instead of piling up prompt prose
+  - Flag newly added type/lint suppression pragmas (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `biome-ignore`, `# type
 - [biomejs/biome](biomejs-biome.md): you design lint/gate suppression records or calibration dismissals that require specific rule IDs, non-placeholder reasons, and unused-suppression anti-rot checks
   - Require rule-specific IDs, reject placeholder explanation strings, and flag unused suppressions/exemptions whenever the underlying leak or violation count drops
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
@@ -811,6 +855,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Shell commands are normalised (quotes, `$HOME`, `~`, rm flags in any form) before the PreToolUse policy matches them, untrusted text is decoded (base64, invisible characters, homoglyphs) for injection matching, and the sandbox refuses to run unconfined when no backend exists (S26)
   - A negative-fixture test that nothing runs proves nothing (S8)
   - A cap on fix attempts and a class sweep after a fix are skill prose here (S29, S17)
+- [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
+  - Not taken
 - [erensrtky/cogit](erensrtky-cogit.md): linking code commits back to the user request and agent reasoning that produced them, so a line can be traced to its "why" without trusting the agent to remember a rule
   - Link a commit to its request with a git-hook-written trailer, not an agent-remembered rule, so it survives rebase and clone
   - "Considered and rejected" options are part of the record and surface per line on demand
@@ -872,7 +918,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
+- [morluto/rea](morluto-rea.md): you design one-way shrink-only quality ratchets or automated architecture checks that catch undocumented modules and duplicate headings
+  - Enforce full living-spec coverage across `agents`, `hooks`, `trackers`, `deployers`, and duplicate Markdown headings in `kit-ctl.mjs check`
 - [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
   - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
   - A dev reply that says only "no" is not a dismissal. Require a reason, and default to still open when unsure
@@ -890,6 +939,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Vacuous-assert scan (`assert x == x`, `assertTrue(True)`, pass-only bodies) as a cheap check behind "fail on an assertion"
   - Refuse to freeze a spec with no structured AC rows
   - A signature the agent can compute is integrity, not human approval; human approval must come from a channel the agent cannot drive
+- [paperclipai/paperclip](paperclipai-paperclip.md): you reconcile interrupted agent executions or guard cross-thread and cross-provider task delegation boundaries
+  - Gate cross-thread and cross-provider delegation tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`) in `host-write-gate.mjs` while keeping role skills inline (`ADR 0023`) instead of running a persistent control-plane server
 - [Q00/ouroboros](ouroboros.md): you run a spec-first agent workflow whose CI gates each name the rule they enforce
   - A grandfather list is checked against the base branch's copy, so an entry can be removed or its budget lowered but never added or raised, and the gate fails when it cannot read the base copy (S2, S25)
   - A defect class found at one call site is grepped across the tree, fixed everywhere, then locked by a CI guard whose test helpers import the guard's own logic (S17, S4)
@@ -899,6 +950,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A command the harness runs on its own authority is refused unless it tokenises with no shell metacharacters, then runs as a direct argv inside the workspace (S26)
   - A skill whose tool is missing stops and says so instead of doing the work by hand, and a setting the user did not raise is not asked about (S7, S29)
   - A gate that checks only that a measurement section is present says so in its own header, and the release fails when the built package version differs from the tag (S10, S15, S23)
+- [ruvnet/ruflo](ruvnet-ruflo.md): you evaluate multi-agent swarm claims, self-learning hook telemetry, or benchmark multipliers
+  - Enforce 3-state eval calibration (`base` fail, `naive` trap-taken fail, `reference` pass) and verify hook liveness directly from `gate-log.jsonl` and `permission_denials` instead of trusting synthetic telemetry
+  - Not taken
 - [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
   - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
   - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
@@ -916,6 +970,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [stanford-iris-lab/meta-harness](meta-harness.md): you evolve an agent harness using raw execution traces instead of LLM-compressed summaries, isolate prompt vs code confounds, or separate out-of-process evaluation from candidate code
   - Feed harness evolution raw failure traces (`kit-ctl.mjs trace-slice` over `gate-log.jsonl` and `approval-load`) rather than LLM-compressed summaries of past sessions
   - Isolate prompt/skill edits from deterministic code/gate edits when evaluating harness changes so regressions are attributable to one mechanism
+- [tt-a1i/archify](tt-a1i-archify.md): you detect cyclic module dependencies without call-stack recursion, batch git blob reads in a single subprocess, or scrub secrets before emitting standalone HTML
+  - Detect strongly connected module cycles iteratively over `Uint32Array` CSR adjacency arrays in `kit-graph.mjs` and fail `kit-ctl.mjs check` on new cycles
+  - Batch historical blob reads through one `git --no-replace-objects cat-file --batch` subprocess instead of `O(N)` `git show` spawns
+  - Refuse standalone HTML canvas generation when input Markdown contains secret-shaped credentials
 - [twpayne/chezmoi](chezmoi.md): you synchronize compiled host configurations and plugin bundles across developer machines and detect manual drift without fragile nested symlink farms
   - Record SHA256 hashes of deployed host files (`<state>/target-hashes.json`) and verify both file integrity and T3 provider links in `tedy sync --check`
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
@@ -1013,6 +1071,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A run with skips is not green, and the count comes from the runner's summary
   - Drive every gate with the payload Claude Code sends (v3.38.0)
   - P1 (test written and run red before the fix)
+- [backnotprop/pstack](backnotprop-pstack.md): you turn recurring agent mistakes into architectural or lint invariants instead of piling up prompt prose
+  - Flag newly added type/lint suppression pragmas (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `biome-ignore`, `# type
 - [Bil0000/Hill-Climb](bil0000-hill-climb.md): designing any agent loop that must not pass by editing its own tests, checks or runner config
   - Lock the test runner config (`vitest.config.*`, `pytest.ini`), not just test files, or a step goes green by running fewer tests
   - Score and commit the same tree
@@ -1047,6 +1107,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface, zero-test refusal
   - Surface, skipped-check rule
   - Surface, silent skip and retries
+- [chhoumann/t3-pstack](chhoumann-t3-pstack.md): you guard T3 Code orchestration MCP tools across main and subagent sessions or resolve T3CODE_HOME provider directories
+  - Honor `T3CODE_HOME` in `profile-guard-gate.mjs` and gate T3 orchestration tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`, `t3_mcp_server_update`) in `host-write-gate.mjs` with hard subagent `deny` and main-session `ask` on cross-provider, elevated `runtimeMode`, or one-way thread/MCP mutations
 - [cleartax/jira-lint](cleartax-jira-lint.md): you lint PRs for a Jira key and decide which PRs are exempt
   - Exemption by branch pattern or author is a repository-wide rule, so a single PR cannot record why it has no ticket
 - [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
@@ -1090,6 +1152,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface, runtime presence
   - Surface, result tally
   - Surface, runner forgery scan
+- [gastownhall/beads](gastownhall-beads.md): you write lock-conflict refusal messages that batch agents read, or protect lock files from self-service deletion
+  - Remove the `remove ${path}` self-delete hint from `record-lock.mjs` and hard-deny agent Bash/Write/Edit access to `<state>/locks` in `profile-guard-gate.mjs`
 - [gitleaks/gitleaks](gitleaks-gitleaks.md): you weigh scanning outgoing commits for secrets, or how to live with a pattern scanner's false positives
   - A history scan is `git log -p` over a commit range with a pattern list on the added lines
   - A pattern scanner that refuses needs a way to pass a known test value
@@ -1144,12 +1208,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
 - [mokevnin/dev-quality-gates](mokevnin-dev-quality-gates.md): choosing lint, format, security or dependency gates for a project an agent works in, and proving each one can fail before trusting it
   - A check never seen failing is not known to work; introduce a real violation, see non-zero, revert
   - One aggregate command shared by hook and CI so the two cannot drift
   - Registry entries require rationale, limitations, sources and a review date, with a freshness job
   - A stated inclusion rule that only reviewers apply is a claim, not a gate; record which rules are scripted
+- [morluto/rea](morluto-rea.md): you design one-way shrink-only quality ratchets or automated architecture checks that catch undocumented modules and duplicate headings
+  - Enforce full living-spec coverage across `agents`, `hooks`, `trackers`, `deployers`, and duplicate Markdown headings in `kit-ctl.mjs check`
 - [mralexivy/AutoMode](mralexivy-automode.md): Deciding from a change's paths and wording when work needs a stronger model or an independent review, or keeping a keyword list from over-triggering review.
   - Base review triggers on hard evidence (edited paths, operations, a production target), and let topic words or a judge alone reach only the level below, because a word list sent 14 of 16 benchmark runs to review
   - Match risky surfaces by path shape, not bare words (`db/schema`, not any `schema.py`)
@@ -1176,6 +1243,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+  - Index local session transcripts in an incremental SQLite FTS5 store (`tedy session search`) and carry settled `AskUserQuestion` decisions across compaction (`buildCompactionCarryover`)
 - [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
   - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
 - [openqodex/openqodex](openqodex.md): you verify reviewer source quotes deterministically (`±2` line window), compare planted-bug vs real-PR recall, or prevent fail-open `incomplete` review receipts
@@ -1289,6 +1357,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Keep `hooks.json` commands unquoted and relative (`node ./scripts/antigravity-hook.mjs <Event>`) and never emit `{}` on `PreToolUse`
 - [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
   - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
+  - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
+- [chhoumann/t3-pstack](chhoumann-t3-pstack.md): you guard T3 Code orchestration MCP tools across main and subagent sessions or resolve T3CODE_HOME provider directories
+  - Honor `T3CODE_HOME` in `profile-guard-gate.mjs` and gate T3 orchestration tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`, `t3_mcp_server_update`) in `host-write-gate.mjs` with hard subagent `deny` and main-session `ask` on cross-provider, elevated `runtimeMode`, or one-way thread/MCP mutations
 - [dbrownjave/claude-token-saver](claude-token-saver.md): a model switch in the middle of a session would throw away a warm prompt cache
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
@@ -1330,6 +1401,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
+  - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
 - [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
   - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
@@ -1350,6 +1422,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generated bundles are scanned for a planted sentinel secret, so a literal secret value can never reach a build (S14)
   - A moved file keeps a pointer shim
   - Plan, review and receipt per ticket is a docs convention, not a check (S21, S20)
+- [paperclipai/paperclip](paperclipai-paperclip.md): you reconcile interrupted agent executions or guard cross-thread and cross-provider task delegation boundaries
+  - Gate cross-thread and cross-provider delegation tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`) in `host-write-gate.mjs` while keeping role skills inline (`ADR 0023`) instead of running a persistent control-plane server
 - [renovatebot/renovate](renovatebot-renovate.md): you put several hosts or trackers behind one interface and let some of them lack an operation
   - One interface per kind of host, with optional members for what not every host supports, keeps the core free of host names
 - [retif/claudecode-linter](claudecode-linter.md): you lint plugins, skills, agents and hooks against the current Claude Code contract
@@ -1409,8 +1483,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## product-pm: requirements, trackers, reviews of specs and design
 
+- [blader/humanizer](blader-humanizer.md): you strip AI drafting leftovers and chatbot wrappers from PR comments, Doc/Figma notes, or human-facing drafts
+  - Reject chatbot wrapper leftovers and unsafe Bidi/Tag/mid-word zero-width Unicode mechanically in `draft-lint.mjs` before PR/Doc/Figma drafts reach user approval
 - [cleartax/jira-lint](cleartax-jira-lint.md): you lint PRs for a Jira key and decide which PRs are exempt
   - Exemption by branch pattern or author is a repository-wide rule, so a single PR cannot record why it has no ticket
+- [gastownhall/beads](gastownhall-beads.md): you write lock-conflict refusal messages that batch agents read, or protect lock files from self-service deletion
+  - Remove the `remove ${path}` self-delete hint from `record-lock.mjs` and hard-deny agent Bash/Write/Edit access to `<state>/locks` in `profile-guard-gate.mjs`
 - [git-bug/git-bug](git-bug.md): you bridge one local model of work items to several external trackers
   - A missing capability is the absence of a member plus one named refusal at the call site, not a separate manifest
 - [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while some projects add a tracker
@@ -1656,6 +1734,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [stanford-oval/storm](storm.md): you design multi-angle discovery queries, track uncited evidence leads, or assign deterministic integer citation IDs to raw URLs so models never retype links
   - Assign deterministic `[S1..Sn]` citation IDs to deduplicated candidate URLs in `candidates.json` during collection so synthesis never retypes or hallucinates URLs
   - Expand research topics across practitioner, academic, and analogical outsider vocabularies without running multi-turn persona dialogue loops
+- [tirth8205/code-review-graph](tirth8205-code-review-graph.md): you resolve TypeScript paths and workspace package exports for diff blast-radius checks, split camelCase subwords for SQLite FTS5, or evaluate code-graph token claims
+  - Resolve `tsconfig.json`/`jsconfig.json` `paths` + `extends`, workspace `package.json` `exports` (`dist/` -> `src/`), and `base`-blob deleted exports in `domain-context.mjs` without a persistent graph daemon
+  - Append deduplicated camelCase/PascalCase subwords into FTS5 index columns so `unicode61` matches `context` or `pack` inside `buildDiffContextPack`
+  - Not taken
+- [titanwings/distilly](titanwings-distilly.md): you screen primary sources mechanically and reject generic hub URLs, challenge pages, or ungrounded synthesis
+  - Reject non-Atom HTML-200 arXiv responses (`<!DOCTYPE html>` challenge pages) and `is_retracted
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 - [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5
@@ -1699,6 +1783,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Incremental re-review with unresolved findings carried forward
   - Dedupe by same file and same body at any line, never by `path:line`
   - Benchmark under the product's own defaults, and pre-register criteria with run noise stated
+- [chhoumann/t3-pstack](chhoumann-t3-pstack.md): you guard T3 Code orchestration MCP tools across main and subagent sessions or resolve T3CODE_HOME provider directories
+  - Honor `T3CODE_HOME` in `profile-guard-gate.mjs` and gate T3 orchestration tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`, `t3_mcp_server_update`) in `host-write-gate.mjs` with hard subagent `deny` and main-session `ask` on cross-provider, elevated `runtimeMode`, or one-way thread/MCP mutations
 - [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
   - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
@@ -1715,6 +1801,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - The owner measured that the skills add about nothing where a benchmark exists, at 12 to 15 thousand tokens per agent
   - Not taken
   - Not taken
+- [gastownhall/beads](gastownhall-beads.md): you write lock-conflict refusal messages that batch agents read, or protect lock files from self-service deletion
+  - Remove the `remove ${path}` self-delete hint from `record-lock.mjs` and hard-deny agent Bash/Write/Edit access to `<state>/locks` in `profile-guard-gate.mjs`
 - [gitleaks/gitleaks](gitleaks-gitleaks.md): you weigh scanning outgoing commits for secrets, or how to live with a pattern scanner's false positives
   - A history scan is `git log -p` over a commit range with a pattern list on the added lines
   - A pattern scanner that refuses needs a way to pass a known test value
@@ -1767,10 +1855,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+  - Index local session transcripts in an incremental SQLite FTS5 store (`tedy session search`) and carry settled `AskUserQuestion` decisions across compaction (`buildCompactionCarryover`)
 - [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
   - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
 - [openqodex/openqodex](openqodex.md): you verify reviewer source quotes deterministically (`±2` line window), compare planted-bug vs real-PR recall, or prevent fail-open `incomplete` review receipts
   - Verify reviewer source quotes mechanically within a `±2` line window (`verifyFindingQuotes`), never treat planted-bug scores as real-PR proof, and keep errored/`BLOCKED` reviewer lenses fail-visible (`ADR 0057`)
+- [paperclipai/paperclip](paperclipai-paperclip.md): you reconcile interrupted agent executions or guard cross-thread and cross-provider task delegation boundaries
+  - Gate cross-thread and cross-provider delegation tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`) in `host-write-gate.mjs` while keeping role skills inline (`ADR 0023`) instead of running a persistent control-plane server
 - [promptfoo/promptfoo](promptfoo.md): you build deterministic coding-agent red-team corpora (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`), trajectory assertions, or DAG architecture ratchets
   - Reject installing Promptfoo's monorepo runner; replay deterministic coding-agent red-team vectors (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`) and architecture ratchets directly inside `tedy audit`
 - [rolodato/dotenv-safe](rolodato-dotenv-safe.md): a check must tell whether an environment holds every env name the code needs
@@ -1804,6 +1895,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Require explicit capacity/timeout upper bounds, integer/fixed-point conservation invariants, paired positive+negative assertions, and deterministic clock/RNG seams whenever `/tedy:advisor` designs financial ledgers, wallets, or CEX matching/settlement services
 - [trailofbits/skills](trailofbits-skills.md): you separate deterministic stdlib fact collection from LLM security/architecture judgment, grade evals on execution artifacts rather than transcripts, or design high-assurance differential review overlays
   - Separate deterministic stdlib fact collection (`prior-art-sweep.mjs`, `kit-ctl.mjs inspect|trace-slice`) from LLM architectural synthesis, and grade harness changes on verified artifacts and test exits rather than persuasive prose
+- [tt-a1i/archify](tt-a1i-archify.md): you detect cyclic module dependencies without call-stack recursion, batch git blob reads in a single subprocess, or scrub secrets before emitting standalone HTML
+  - Detect strongly connected module cycles iteratively over `Uint32Array` CSR adjacency arrays in `kit-graph.mjs` and fail `kit-ctl.mjs check` on new cycles
+  - Batch historical blob reads through one `git --no-replace-objects cat-file --batch` subprocess instead of `O(N)` `git show` spawns
+  - Refuse standalone HTML canvas generation when input Markdown contains secret-shaped credentials
 - [vercel-labs/agent-browser](vercel-labs-agent-browser.md): an agent drives a web app through a browser CLI and you decide how it signs in, where its screenshots and videos land, and what counts as proof of a defect
   - A secret typed as a command argument sits in the process list while the command runs; the tool's vault takes it from standard input and signs in by name
   - One browser session per task, named on every command
@@ -1815,6 +1910,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## testing: test-first work, verification and tests that can fail
 
+- [addyosmani/agent-skills](addyosmani-agent-skills.md): you test skill routing descriptions for false-positive collisions using negative prompts that declare which sibling skill must outrank the target
+  - Score positive and negative prompts with explicit `owner` outranking assertions across all 9 kit skills at `$0` API cost
 - [Aider-AI/aider](aider-repomap.md): you pack cross-file symbol signatures (upstream feeders and downstream callers) around a diff within a strict token budget
   - Build a bounded **local 2-hop ego-graph** (distance-1 upstream feeders/imports + distance-1 downstream callers) around changed symbols rather than global monorepo PageRank, and slice rendered signatures to fit a fixed token budget
 - [ast-grep/ast-grep](ast-grep.md): you write structural AST lint/hazard rules (`inside`, `has`, `not`, `stopBy`) to eliminate regex false positives without adding native Node N-API dependencies
@@ -1826,6 +1923,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A run with skips is not green, and the count comes from the runner's summary
   - Drive every gate with the payload Claude Code sends (v3.38.0)
   - P1 (test written and run red before the fix)
+- [backnotprop/pstack](backnotprop-pstack.md): you turn recurring agent mistakes into architectural or lint invariants instead of piling up prompt prose
+  - Flag newly added type/lint suppression pragmas (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `biome-ignore`, `# type
 - [Bil0000/Hill-Climb](bil0000-hill-climb.md): designing any agent loop that must not pass by editing its own tests, checks or runner config
   - Lock the test runner config (`vitest.config.*`, `pytest.ini`), not just test files, or a step goes green by running fewer tests
   - Score and commit the same tree
@@ -1923,6 +2022,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
   - Not taken
+- [morluto/rea](morluto-rea.md): you design one-way shrink-only quality ratchets or automated architecture checks that catch undocumented modules and duplicate headings
+  - Enforce full living-spec coverage across `agents`, `hooks`, `trackers`, `deployers`, and duplicate Markdown headings in `kit-ctl.mjs check`
 - [nautechsystems/nautilus_trader](nautilus-trader.md): you design or review CEX/DEX orderbooks, multi-leg settlement flows, fixed-precision financial arithmetic, or deterministic simulation harnesses
   - Enforce exact fixed-precision `Decimal` / integer base-unit types, deterministic orderbook invariants (`best_bid <= best_ask`), and all-or-neither multi-leg barriers in CEX/DEX code
 - [nizos/tdd-guard](nizos-tdd-guard.md): you want a hook that blocks an agent from skipping tests or over-implementing
@@ -1944,6 +2045,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - An errored eval run stays in the denominator
   - An eval result that decides code is written next to the decision
   - A pipe into `tail` or `head` replaces a run's exit status with the filter's; this project warns after the run, and only when the kept output also shows a failure
+  - Index local session transcripts in an incremental SQLite FTS5 store (`tedy session search`) and carry settled `AskUserQuestion` decisions across compaction (`buildCompactionCarryover`)
 - [obra/superpowers](superpowers.md): you need test-first work, fresh verification evidence before claiming done, a plan or review that names the cases nobody wrote down, or skill-writing discipline
   - One implementation subagent at a time (`skills/subagent-driven-development/SKILL.md#L235`)
   - Test-first, proven red, keyed to an observable predicate (bug fix or logic change, not copy or styling)
@@ -1972,6 +2074,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
 - [tigerbeetle/tigerbeetle](tigerbeetle.md): you architect financial ledgers, wallets, CEX settlement, or high-integrity state machines requiring explicit upper bounds, integer overflow guards, paired positive/negative assertions, and deterministic simulation testing
   - Require explicit capacity/timeout upper bounds, integer/fixed-point conservation invariants, paired positive+negative assertions, and deterministic clock/RNG seams whenever `/tedy:advisor` designs financial ledgers, wallets, or CEX matching/settlement services
+- [tirth8205/code-review-graph](tirth8205-code-review-graph.md): you resolve TypeScript paths and workspace package exports for diff blast-radius checks, split camelCase subwords for SQLite FTS5, or evaluate code-graph token claims
+  - Resolve `tsconfig.json`/`jsconfig.json` `paths` + `extends`, workspace `package.json` `exports` (`dist/` -> `src/`), and `base`-blob deleted exports in `domain-context.mjs` without a persistent graph daemon
+  - Append deduplicated camelCase/PascalCase subwords into FTS5 index columns so `unicode61` matches `context` or `pack` inside `buildDiffContextPack`
+  - Not taken
 - [unclebob/ub-mode](ub-mode.md): someone proposes adopting a famous author's principle checklist skill, CRAP/duplication/mutation thresholds, or "push to main" autonomy in an agent coding workflow
   - Prose-only gate
   - Stub-out and mutation checks

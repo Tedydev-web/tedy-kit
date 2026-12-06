@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isScannedFile, newComments } from "./comment-scan.mjs";
 import { CTX_TOOL, bashInputs, classify } from "../gates/git-gate.mjs";
@@ -52,8 +54,33 @@ function rangeStart(dir) {
   return best && git(dir, ["merge-base", best.ref, "HEAD"]).trim();
 }
 
+function hiddenIndexDrift(dir) {
+  const v = tryGit(dir, ["ls-files", "-v"]);
+  if (!v) return [];
+  const sparse = tryGit(dir, ["config", "--bool", "core.sparseCheckout"])?.trim() === "true";
+  const masked = [];
+  for (const raw of v.split("\n")) {
+    if (!/^[Shscrm]\s+/.test(raw)) continue;
+    if (sparse && raw.startsWith("S ")) continue;
+    masked.push(raw.slice(2).trim());
+  }
+  if (!masked.length) return [];
+  const drifted = [];
+  for (const rel of masked) {
+    const headBlob = tryGit(dir, ["show", `HEAD:${rel}`]);
+    if (headBlob === null) continue;
+    try {
+      const diskText = readFileSync(join(dir, rel), "utf8");
+      if (diskText !== headBlob) drifted.push(`S ${rel} (skip-worktree or assume-unchanged modified)`);
+    } catch {
+      drifted.push(`S ${rel} (skip-worktree or assume-unchanged missing)`);
+    }
+  }
+  return drifted;
+}
+
 export function pushFindings(dir, { comments: checkComments = true } = {}) {
-  const dirty = lines(git(dir, ["status", "--porcelain", "--untracked-files=no"]));
+  const dirty = [...lines(git(dir, ["status", "--porcelain", "--untracked-files=no"])), ...hiddenIndexDrift(dir)];
   const start = rangeStart(dir);
   const comments = [];
   if (start && checkComments) {

@@ -13,7 +13,7 @@ import { loadConfig } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { pushFailed, pushFindings, pushTargets, reportText } from "./push-report.mjs";
 import { recordRunApprovals } from "./review-run-approval.mjs";
-import { BLOCK_CAP, activeRole, agendaNotice, approvalNotice, configWarning, decideNudge, languageReminder, waitingNotice } from "./session-hooks.mjs";
+import { BLOCK_CAP, activeRole, agendaNotice, approvalNotice, buildCompactionCarryover, configWarning, decideNudge, languageReminder, waitingNotice } from "./session-hooks.mjs";
 
 const ROLE_MAP = new Map([
   ["reviewer", "tedy:reviewer"],
@@ -27,7 +27,17 @@ const ROLE_MAP = new Map([
 const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const REVIEWER_NATIVE_TOOLS = new Set(["read_file", "view_file", "read_many_files", "grep_search", "find_by_name", "list_dir", "run_command", "send_message"]);
 const FIGMA_READ_TOOLS = new Set(["get_metadata", "get_screenshot", "get_design_context"]);
-const SPAWN_TOOLS = new Set(["invoke_subagent", "define_subagent", "swarm", "run_workflow"]);
+const SPAWN_TOOLS = new Set([
+  "invoke_subagent",
+  "define_subagent",
+  "swarm",
+  "run_workflow",
+  "mcp_t3-code_delegate_task",
+  "mcp_t3-code_create_threads",
+  "mcp_t3-code_t3_thread_launch",
+  "mcp_t3-code_t3_thread_handoff",
+  "mcp_t3-code_t3_mcp_server_update",
+]);
 
 const subagentsDir = (state = STATE_DIR) => join(state, "agy-subagents");
 const compactionsDir = (state = STATE_DIR) => join(state, "agy-compactions");
@@ -488,11 +498,14 @@ function handlePreInvocation(raw) {
     renameSync(tmp, stateFile);
 
     const lines = [];
-    const role = activeRole(readTranscriptTail(raw?.transcriptPath, 4_000_000));
+    const tail = readTranscriptTail(raw?.transcriptPath, 4_000_000);
+    const role = activeRole(tail);
     if (role) {
       const agyRole = role.replace("tedy:", "tedy-");
       lines.push(`Active role before compaction: /${agyRole}. Read ${PLUGIN_ROOT}/skills/${agyRole}/SKILL.md again before the next step of the same kind so its iron laws stay loaded.`);
     }
+    const carry = buildCompactionCarryover(tail);
+    if (carry) lines.push(carry);
     try {
       lines.push(languageReminder(loadConfig().language.chat, "agy"));
     } catch {}

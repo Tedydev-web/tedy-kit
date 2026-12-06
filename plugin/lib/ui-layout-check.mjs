@@ -345,7 +345,7 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       deviceScaleFactor: 1,
       mobile: viewportWidth <= 480,
     }, timeoutMs);
-    await sendCdp(ws, seq++, "Page.navigate", { url: targetUrl }, timeoutMs);
+    const navRes = await sendCdp(ws, seq++, "Page.navigate", { url: targetUrl }, timeoutMs);
 
     const readyDeadline = Date.now() + timeoutMs;
     while (Date.now() < readyDeadline) {
@@ -354,12 +354,20 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       await new Promise((r) => setTimeout(r, 50));
     }
 
+    const locRes = await sendCdp(ws, seq++, "Runtime.evaluate", { expression: "String(location.href)", returnByValue: true }, timeoutMs);
+    const locHref = String(locRes?.result?.value ?? "");
+    const navIssues = [];
+    if (navRes?.errorText || locHref.startsWith("chrome-error://")) {
+      navIssues.push({ kind: "navigation-error", detail: navRes?.errorText || locHref });
+    }
+
     const evalRes = await sendCdp(ws, seq++, "Runtime.evaluate", {
       expression: buildDomAuditExpression(),
       returnByValue: true,
     }, timeoutMs);
     const val = evalRes?.result?.value ?? { viewport: { width: viewportWidth, height: viewportHeight }, issues: [] };
-    return { ok: val.issues.length === 0, targetUrl, viewport: val.viewport, issues: val.issues };
+    const allIssues = [...navIssues, ...(val.issues ?? [])];
+    return { ok: allIssues.length === 0, targetUrl, viewport: val.viewport, issues: allIssues };
   } finally {
     try {
       if (ws && ws.readyState === WebSocket.OPEN) ws.close();

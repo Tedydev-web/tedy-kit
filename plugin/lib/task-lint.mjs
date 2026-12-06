@@ -4,6 +4,7 @@ import { chatLanguage, labels } from "./labels.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { secretShaped } from "./public-scan.mjs";
+import { findUnsafeUnicode } from "./unicode-safety.mjs";
 
 const REQUIRED = {
   epic: [["outcome"], ["context"], ["acceptance criteria"], ["definition of done"]],
@@ -103,14 +104,17 @@ export function trackerRules(map) {
   };
 }
 
-export function lintWorkPackage({ type, subject = "", description = "", estimate }, { language = "en", subjectTag = COMPONENT_TAG, taskWordCeiling = WORD_CEILING.task, storyWordCeiling = WORD_CEILING["user story"], epicWordCeiling = WORD_CEILING.epic } = {}) {
+export function lintWorkPackage({ type, subject = "", description = "", estimate, fields }, { language = "en", subjectTag = COMPONENT_TAG, taskWordCeiling = WORD_CEILING.task, storyWordCeiling = WORD_CEILING["user story"], epicWordCeiling = WORD_CEILING.epic } = {}) {
   const kind = String(type ?? "").trim().toLowerCase();
-  if (!REQUIRED[kind]) return [];
   const findings = [];
   const block = (rule, message) => findings.push({ severity: "BLOCK", rule, message });
   const warn = (rule, message) => findings.push({ severity: "WARN", rule, message });
+  const fieldValues = fields && typeof fields === "object" ? Object.values(fields).filter((v) => typeof v === "string").join("\n") : "";
+  const combinedText = `${subject}\n${description}\n${fieldValues}`;
+  if (combinedText.split("\n").some(secretShaped)) block("credential", "credential-shaped text in the subject or description; remove it");
+  if (findUnsafeUnicode(combinedText).length) block("unsafe-unicode", "invisible or bidirectional Unicode control characters in the work item; remove them");
+  if (!REQUIRED[kind]) return findings;
   const found = sections(description);
-  if (`${subject}\n${description}`.split("\n").some(secretShaped)) block("credential", "credential-shaped text in the subject or description; remove it");
   if (!description.trim()) block("desc-missing", `no description; the ${kind} template is mandatory`);
   else {
     for (const alternatives of REQUIRED[kind]) {

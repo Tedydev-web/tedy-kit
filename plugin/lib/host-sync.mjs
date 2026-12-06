@@ -199,6 +199,26 @@ export function auditHostSecurity({ gemini, t3Providers, claudeSettings }) {
     }
   }
 
+  const agyConfigCandidates = [join(gemini, "config", "config.json")];
+  if (t3Providers && existsSync(t3Providers)) {
+    for (const entry of readdirSync(t3Providers, { withFileTypes: true })) {
+      if (entry.isDirectory()) agyConfigCandidates.push(join(t3Providers, entry.name, "config", "config.json"));
+    }
+  }
+  const seenConfigs = new Set();
+  for (const cfgPath of agyConfigCandidates) {
+    if (!existsSync(cfgPath)) continue;
+    try {
+      const realCfg = realpathSync(cfgPath);
+      if (seenConfigs.has(realCfg)) continue;
+      seenConfigs.add(realCfg);
+      const parsed = JSON.parse(readFileSync(cfgPath, "utf8"));
+      if (parsed?.plugins?.tedy?.enabled === false) {
+        findings.push({ kind: "disabled-kit-plugin", host: "antigravity", path: cfgPath });
+      }
+    } catch {}
+  }
+
   if (claudeSettings && existsSync(claudeSettings)) {
     try {
       const parsed = JSON.parse(readFileSync(claudeSettings, "utf8"));

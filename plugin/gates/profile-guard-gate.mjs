@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { TRUSTED_FAST_PATH_BASES, inside, real, resolveTrustedCli } from "../lib/cli-registry.mjs";
 import { callFields, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { WRITE_CALL, codeChanges, foldLiteralConcat, namesInCode } from "../lib/profile-guard-code.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { inProjects, isTierFile, tierEditCheck, valueAt } from "../lib/deploy-tier-edits.mjs";
@@ -41,17 +42,12 @@ const TARGET_VALUE = /^--target-directory=/;
 const NO_TARGET_FLAG = /^(?:-[a-zA-Z]*T[a-zA-Z]*|--no-target-directory)$/;
 const UNKNOWN_LEAF = /[*?[{$]/;
 const RUN_END = new Set([";", "+", ":::", "::::"]);
-const WRITE_CALL = /\b(?:writeFile|writeTextFile|appendFile|copyFile|rename|unlink|truncate|rm|cp)(?:Sync)?\s*\(|\b(?:createWriteStream|write_text|write_bytes|file_put_contents)\s*\(|(?:\b|_)dump\s*\((?![^;\n]{0,200}sys\.stdout)|\b(?:shutil\.(?:copy\w*|move|rmtree)|os\.(?:replace|remove))\s*\(|\bopen(?:Sync)?\s*\([^;\n]{0,300}?,\s*(?:mode\s*=\s*)?['"][rbt]*[wax+][rwaxbt+]*['"]\s*[,)]|(?<!stdout|stderr|stdout\.buffer|stderr\.buffer)\.write\s*\(/;
-const MUTATES_OR_SPAWNS = new RegExp(
-  `${WRITE_CALL.source}|\\b(?:chmod|chown|utimes|lutimes|link|symlink|mkdir|mkdtemp)(?:Sync)?\\s*\\(|\\b(?:promises|fsPromises)\\s*\\.\\s*(?:writeFile|appendFile|copyFile|rename|unlink|truncate|rm|cp|chmod|chown|link|symlink|open)\\b|\\b(?:Bun\\.write|Deno\\.(?:writeFile|writeTextFile|remove|rename|copyFile|chmod|symlink|link)(?:Sync)?)\\s*\\(|\\.(?:unlink|rmdir|rename|replace|chmod|touch|symlink_to|hardlink_to)\\s*\\(|\\b(?:os\\.(?:chmod|chown|unlink|rename|link|symlink|system|popen|exec\\w*|spawn\\w*)|subprocess\\.|child_process|execSync|execFileSync|spawnSync|execFile|spawn)\\b`,
-);
-const READ_CALLS = new Set(["readFileSync", "existsSync", "statSync", "lstatSync", "readdirSync", "require", "open"]);
-const ALLOWED_KW = new Set(["encoding", "errors", "mode"]);
 const NAME_GAP = "[\\s'\"`,/+()]{1,12}";
 
 export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
 export const geminiDir = (env = process.env) => env.TEDY_GEMINI_DIR || join(homedir(), ".gemini");
-export const t3ProvidersDir = (env = process.env) => env.TEDY_T3_PROVIDERS_DIR || join(homedir(), ".t3", "userdata", "providers", "antigravity");
+export const t3ProvidersDir = (env = process.env) =>
+  env.TEDY_T3_PROVIDERS_DIR || join(env.T3CODE_HOME ? resolve(expandHome(env.T3CODE_HOME)) : join(homedir(), ".t3"), "userdata", "providers", "antigravity");
 
 export const REASON =
   "tedy gate: this changes the profile config or rules, or moves the release worktree the live plugin runs from. Allow it only if the user asked for this exact change in this turn.";
@@ -84,6 +80,7 @@ function checkGuardedWriteTarget(dir, targetArg, ctx, { deleting = false } = {})
   const resolved = resolve(dir, expandHome(targetArg));
   const candidates = [resolved, real(resolved), realFile(resolved)];
   if (candidates.some((t) => touchesGrants(t, ctx.grantsRoots))) return { reason: GRANTS_REASON };
+  if (candidates.some((t) => touchesGrants(t, ctx.locksRoots, deleting))) return { reason: LOCKS_REASON };
   if (candidates.some((t) => ctx.guarded.has(t) || inside(ctx.releaseRoot, t))) return { reason: REASON };
   if (candidates.some((t) => ctx.files.has(t))) return { reason: SETTINGS_REASON };
   if (candidates.some((t) => isAgyTarget(t, ctx.agy, { deleting }))) return { reason: AGY_SETTINGS_REASON };
@@ -115,7 +112,7 @@ function checkStudioArgs(dir, args, ctx) {
   if (hit) return hit;
   if (args[0] === "cockpit" && !sawOut && !sawRepo) return checkGuardedWriteTarget(dir, join(dir, "plans/reports/kit-cockpit.html"), ctx);
   if (args[0] === "canvas" && !sawOut) {
-    const src = args.slice(1).find((a, idx, arr) => !a.startsWith("-") && arr[idx - 1] !== "--title");
+    const src = args.slice(1).find((a, idx, arr) => !a.startsWith("-") && arr[idx - 1] !== "--title" && arr[idx - 1] !== "--prev");
     if (src) return checkGuardedWriteTarget(dir, `${src.replace(/\.(?:md|markdown)$/i, "")}.canvas.html`, ctx);
   }
   return null;
@@ -189,6 +186,9 @@ export const SIDE_FILE_REASON =
 
 export const GRANTS_REASON =
   "tedy gate: files under <state>/grants/ hold one-time action grants, staged outbox records and turn intents minted only by kit hooks; tools may not read, list, search, edit or write them.";
+
+export const LOCKS_REASON =
+  "tedy gate: files under <state>/locks/ coordinate atomic kit writes and auto-expire when stale; tools may not manually delete, edit or overwrite lock files.";
 
 const weakenReason = (found) =>
   `tedy gate: this edit weakens a project map (${found.join("; ")}), so the gates and roles that read it would check less. Allow it only if the user asked for this exact change in this turn.`;
@@ -270,66 +270,6 @@ const writesInline = (tokens, patterns) => {
   return first !== -1 && tokens.slice(first + 1).some((arg) => patterns.some((pattern) => pattern.test(arg)) && WRITE_CALL.test(arg));
 };
 
-const openReadsOnly = (inner) => {
-  const comma = inner.indexOf(",");
-  if (comma === -1) return true;
-  const tail = inner.slice(comma + 1).trim();
-  return !/['"][rbt]*[wax+]/i.test(tail) && /^(?:(?:mode\s*=\s*)?['"][rbt]+['"]|(?:encoding|errors)\s*=\s*['"][^'"]*['"])(?:\s*,\s*(?:encoding|errors)\s*=\s*['"][^'"]*['"])?$/.test(tail);
-};
-
-function stripReadCalls(text) {
-  const stack = [];
-  const spans = [];
-  for (let at = 0; at < text.length; at += 1) {
-    const ch = text[at];
-    if (ch === "'" || ch === '"' || ch === "`") {
-      at += 1;
-      while (at < text.length && text[at] !== ch) {
-        if (text[at] === "\\") at += 1;
-        else if (ch === "`" && text[at] === "$" && text[at + 1] === "{" && stack.length) stack.at(-1).dirty = true;
-        at += 1;
-      }
-      continue;
-    }
-    if (ch === "(") {
-      let end = at;
-      while (end > 0 && /\s/.test(text[end - 1])) end -= 1;
-      let start = end;
-      while (start > 0 && /\w/.test(text[start - 1])) start -= 1;
-      stack.push({ start, open: at, id: text.slice(start, end), dirty: false });
-      continue;
-    }
-    if (ch === "=" && stack.length && !/[=!<>]/.test(text[at - 1] ?? "") && !/[=>]/.test(text[at + 1] ?? "")) {
-      let end = at;
-      while (end > 0 && /\s/.test(text[end - 1])) end -= 1;
-      let start = end;
-      while (start > 0 && /\w/.test(text[start - 1])) start -= 1;
-      if (!ALLOWED_KW.has(text.slice(start, end))) stack.at(-1).dirty = true;
-      continue;
-    }
-    if (ch === ")" && stack.length) {
-      const frame = stack.pop();
-      const inner = text.slice(frame.open + 1, at);
-      if (READ_CALLS.has(frame.id) && !frame.dirty && !MUTATES_OR_SPAWNS.test(inner) && (frame.id !== "open" || openReadsOnly(inner))) {
-        spans.push([frame.start, at + 1]);
-      } else if (frame.dirty && stack.length) {
-        stack.at(-1).dirty = true;
-      }
-    }
-  }
-  if (!spans.length) return text;
-  spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-  let out = "";
-  let cursor = 0;
-  for (const [start, end] of spans) {
-    if (end <= cursor) continue;
-    if (start > cursor) out += text.slice(cursor, start);
-    out += " ";
-    cursor = end;
-  }
-  return out + text.slice(cursor);
-}
-
 function commonGitDir(repoRoot) {
   try {
     const dotGit = join(repoRoot, ".git");
@@ -345,38 +285,6 @@ function isTrustedKitPath(path, kitGit) {
   return Boolean(idx > 0 && kitGit && commonGitDir(path.slice(0, idx)) === kitGit);
 }
 
-function foldLiteralConcat(text) {
-  let out = String(text ?? "");
-  for (let pass = 0; pass < 4; pass += 1) {
-    const next = out.replace(/(['"`])([^'"`\\]{0,200})\1\s*\+\s*(['"`])([^'"`\\]{0,200})\3/g, "$1$2$4$1");
-    if (next === out) break;
-    out = next;
-  }
-  return out;
-}
-
-function readLocalScriptBundle(entryPath) {
-  const baseDir = dirname(entryPath);
-  const boundary = dirname(baseDir);
-  let combined = readFileSync(entryPath, "utf8");
-  const jsSpecs = [...combined.matchAll(/(?:(?:\bfrom|\bimport)\s+|\b(?:require|import)\s*\(\s*)(['"])(\.\.?\/[^'"]+)\1/g)].map((m) => m[2]);
-  const pySpecs = entryPath.endsWith(".py") ? [...combined.matchAll(/^\s*(?:from\s+\.?([A-Za-z_]\w*)\s+import|import\s+([A-Za-z_]\w*))/gm)].map((m) => `./${m[1] ?? m[2]}`) : [];
-  for (const rel of [...new Set([...jsSpecs, ...pySpecs])].slice(0, 6)) {
-    for (const ext of ["", ".mjs", ".js", ".cjs", ".ts", ".py"]) {
-      const dep = resolve(baseDir, `${rel}${ext}`);
-      try {
-        if (dep !== entryPath && inside(boundary, dep) && statSync(dep).isFile()) { combined += `\n${readFileSync(dep, "utf8")}`; break; }
-      } catch {}
-    }
-  }
-  return foldLiteralConcat(combined);
-}
-
-function codeChanges(text, named) {
-  const stripped = stripReadCalls(foldLiteralConcat(text));
-  return named(stripped) && MUTATES_OR_SPAWNS.test(stripped);
-}
-
 function interpreterInspectable(dir, tokens, command) {
   const [program, ...args] = command;
   if (!program || !INTERPRETER.test(basename(program))) return false;
@@ -388,30 +296,6 @@ function interpreterInspectable(dir, tokens, command) {
     return statSync(resolve(dir, expandHome(script))).isFile();
   } catch {
     return false;
-  }
-}
-
-function namesInCode(dir, command, named, trusted = () => false, checkRaw = false) {
-  const [program, ...args] = command;
-  if (!program || !(INTERPRETER.test(program) || SHELLS.has(program))) return false;
-  const shell = SHELLS.has(program);
-  const check = (text) => (shell || checkRaw ? named(foldLiteralConcat(text)) : codeChanges(text, named));
-  if (args.some(check)) return true;
-  const { script, index, inline } = scriptOperand(program, args);
-  if (inline && !shell) return check(args.join("\n"));
-  if (script === undefined || script === "-") return false;
-  const path = resolve(dir, expandHome(script));
-  if (trusted(real(path))) return false;
-  try {
-    if (!statSync(path).isFile()) return false;
-  } catch {
-    return false;
-  }
-  try {
-    const body = readLocalScriptBundle(path);
-    return shell || checkRaw ? named(body) : codeChanges(`${body}\n${args.slice(index + 1).join("\n")}`, named);
-  } catch {
-    return true;
   }
 }
 
@@ -573,7 +457,9 @@ const WEAKENING_SET = (profile, [name = "", key = "", value = ""]) =>
   /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value)) || changesTrackerValue(profile, name, key, value) || weakensDomainOrTopology(profile, name, key, value);
 
 const GRANTS_MENTION = /[\\/]grants[\\/](?:(?:AP-[0-9a-f]{8}|lease-[0-9a-f]{12})\.json|(?:staged|outbox|turn-intents)(?:[\\/]|$))|[\\/]\.local[\\/]state[\\/]tedy[\\/]grants(?:[\\/'"`\s)]|$)/;
+const LOCKS_MENTION = /[\\/]locks[\\/][0-9a-f]{16}\.lock\b|[\\/]\.local[\\/]state[\\/]tedy[\\/]locks(?:[\\/'"`\s)]|$)/;
 const grantsCodeMention = (text, grantsRoots) => GRANTS_MENTION.test(text) || grantsRoots.some((root) => text.includes(root));
+const locksCodeMention = (text, locksRoots) => LOCKS_MENTION.test(text) || locksRoots.some((root) => text.includes(root));
 
 function touchesGrants(target, grantsRoots, recursive = false) {
   return grantsRoots.some((root) => inside(root, target) || (recursive && inside(target, root)));
@@ -583,6 +469,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   const cwd = input.cwd ?? process.cwd();
   const grantsRaw = resolve(state, "grants");
   const grantsRoots = [...new Set([grantsRaw, real(grantsRaw), realFile(grantsRaw)])];
+  const locksRaw = resolve(state, "locks");
+  const locksRoots = [...new Set([locksRaw, real(locksRaw), realFile(locksRaw)])];
   const guarded = new Set(GUARDED_FILES.flatMap((name) => [real(join(profile, name)), realFile(join(profile, name))]));
   const settingsFiles = [settings, join(dirname(settings), "settings.local.json")];
   const files = new Set([...settingsFiles, ...settingsFiles.map(real), ...settingsFiles.map(realFile)]);
@@ -609,6 +497,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     const resolved = resolve(cwd, expandHome(path));
     const targets = [resolved, real(resolved), realFile(resolved)];
     if (targets.some((target) => touchesGrants(target, grantsRoots))) return GRANTS_REASON;
+    if (targets.some((target) => touchesGrants(target, locksRoots))) return LOCKS_REASON;
     if (targets.some((target) => guarded.has(target))) return REASON;
     if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
     if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
@@ -622,6 +511,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       const resolved = resolve(cwd, expandHome(raw));
       const targets = [resolved, real(resolved), realFile(resolved)];
       if (targets.some((target) => touchesGrants(target, grantsRoots, true))) return GRANTS_REASON;
+      if (targets.some((target) => touchesGrants(target, locksRoots, true))) return LOCKS_REASON;
       if (targets.some((target) => guarded.has(target))) return REASON;
       if (targets.some((target) => files.has(target))) return SETTINGS_REASON;
       if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
@@ -630,6 +520,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && input.tool_input?.language !== "shell" && typeof code === "string") {
     const foldedCode = foldLiteralConcat(code);
     if (grantsCodeMention(foldedCode, grantsRoots)) return GRANTS_REASON;
+    if (codeChanges(code, (text) => locksCodeMention(text, locksRoots))) return LOCKS_REASON;
     if (codeChanges(code, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)))) return SETTINGS_REASON;
     if (codeChanges(code, (text) => agyCodeMentions(text, agy))) return AGY_SETTINGS_REASON;
     if (codeChanges(code, (text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects")))) return UNDIFFABLE_TIER_REASON;
@@ -647,8 +538,14 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (tokens.some((token) => spellings(token).some((form) => [resolve(dir, expandHome(form)), real(resolve(dir, expandHome(form))), realFile(resolve(dir, expandHome(form)))].some((target) => touchesGrants(target, grantsRoots))))) return GRANTS_REASON;
       const command = commandTokens(text);
       if (namesInCode(dir, command, (body) => grantsCodeMention(body, grantsRoots), trustedKit, true)) return GRANTS_REASON;
+      const readsForLocks = readsOnly(dir, command, GIT_READS);
+      const prog0 = basename(command[0] ?? "");
+      const lastPosIdx = prog0 === "mv" ? tokens.findLastIndex((t) => !t.startsWith("-") && !OUTPUT_REDIRECT.test(t)) : -1;
+      const deletesLocksAt = (at) => (["rm", "rmdir", "unlink", "shred", "trash", "trash-put"].includes(prog0) && !OUTPUT_REDIRECT.test(tokens[at])) || (prog0 === "mv" && at !== lastPosIdx) || (prog0 === "find" && command.some((c) => /^-(?:delete|exec|execdir|ok|okdir)$/.test(c)));
+      if (tokens.some((token, at) => (!readsForLocks || writtenAt(tokens, at)) && spellings(token).some((form) => [resolve(dir, expandHome(form)), real(resolve(dir, expandHome(form))), realFile(resolve(dir, expandHome(form)))].some((target) => touchesGrants(target, locksRoots, deletesLocksAt(at)))))) return LOCKS_REASON;
+      if (namesInCode(dir, command, (body) => locksCodeMention(body, locksRoots), trustedKit)) return LOCKS_REASON;
       if (movesRelease(dir, tokens, releaseRoot)) return REASON;
-      const ctlVerdict = classifyTrustedTedyOrCtl(dir, command, tokens, { places, guarded, files, agy, grantsRoots, releaseRoot });
+      const ctlVerdict = classifyTrustedTedyOrCtl(dir, command, tokens, { places, guarded, files, agy, grantsRoots, locksRoots, releaseRoot });
       if (ctlVerdict?.reason) return ctlVerdict.reason;
       if (ctlVerdict?.tier) { tierChange = stronger(tierChange, ctlVerdict.tier); if (!tokens.some((t) => OUTPUT_REDIRECT.test(t))) continue; }
       if (ctlVerdict?.read) continue;
@@ -675,7 +572,7 @@ export function run() {
   const input = readHookInput({ askOnFailure: true });
   try {
     const reason = evaluate(input);
-    if (reason === GRANTS_REASON) {
+    if (reason === GRANTS_REASON || reason === LOCKS_REASON) {
       logGate({ hook: "profile-guard-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd, ...callFields(input), reason: head(reason) });
       deny(reason);
     } else if (reason) {

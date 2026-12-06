@@ -13,6 +13,7 @@ import { waitingText } from "./pending.mjs";
 import { initProfile, profileDir } from "./profile.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS, plannedPermissions, readSettings, unchanged, writePermissions } from "./publish-approval-settings.mjs";
+import { runSessionCli } from "./session-search.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
@@ -31,7 +32,8 @@ const HELP_TEXT = [
   "  release [--check] [--rollback] <vX.Y.Z> Smoke-test, tag, push, and sync live release",
   "",
   "Knowledge, Graph & Research:",
-  "  kb <search|agenda|stats|rebuild> ...    Instant node:sqlite FTS5 BM25 search across cards/notes/ADRs",
+  "  kb <search|agenda|get|stats|rebuild>    Instant node:sqlite FTS5 BM25 search across cards/notes/ADRs",
+  "  session <search|stats> ...              Search past Claude Code & Antigravity session transcripts",
   "  adr <id|path|topic> [--json]            Query ADR authority, lineage, and file overlaps",
   "  impact <path|id> [--json]               Query cross-layer ESM + Markdown/CLI blast radius",
   "  inspect [--topic <q>] [--json]          Inspect component budgets, TTL staleness, and gate friction",
@@ -289,6 +291,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     return 0;
   }
   if (cmd === "kb") return runKbCli(rest, { state: stateDir(env), cwd: process.cwd(), env });
+  if (cmd === "session") return runSessionCli(rest, { env });
   if (cmd === "handoff") return runHandoffCli(rest, { cwd: process.cwd() });
   if (cmd === "status") {
     if (rest.includes("--help") || rest.includes("-h")) {

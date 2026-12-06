@@ -1,7 +1,9 @@
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { archive, draftFiles, stub } from "./pending.mjs";
 import { resolveMap } from "./project-map.mjs";
@@ -182,8 +184,85 @@ async function inspectSingleHost(repo, isAgy, { noNetwork = false, deps = {} } =
   }
 }
 
+export async function probeRuntimeWireSchemas({
+  hosts = [{ host: "claude", cmd: "claude", args: ["-p", "--no-session-persistence", "--setting-sources", "project", "ping"] }],
+  timeoutMs = 8000,
+} = {}) {
+  const results = [];
+  for (const spec of hosts) {
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-wire-probe-"));
+    let capturedPayload = null;
+    const server = createServer((req, res) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        try {
+          capturedPayload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        } catch {}
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "wire-probe-complete" } }));
+      });
+    });
+    try {
+      await new Promise((resolveListen, rejectListen) => {
+        server.once("error", rejectListen);
+        server.listen(0, "127.0.0.1", resolveListen);
+      });
+      const port = server.address().port;
+      const baseUrl = `http://127.0.0.1:${port}`;
+      await new Promise((resolveProc) => {
+        const child = spawn(spec.cmd, spec.args ?? [], {
+          cwd: scratch,
+          env: {
+            ...process.env,
+            HOME: scratch,
+            ANTHROPIC_BASE_URL: baseUrl,
+            ANTHROPIC_API_KEY: "stub",
+            GEMINI_API_BASE_URL: baseUrl,
+            GOOGLE_GEMINI_BASE_URL: baseUrl,
+            GEMINI_API_KEY: "stub",
+          },
+          stdio: "ignore",
+        });
+        const timer = setTimeout(() => {
+          try {
+            child.kill("SIGKILL");
+          } catch {}
+          resolveProc();
+        }, timeoutMs);
+        child.on("error", () => {
+          clearTimeout(timer);
+          resolveProc();
+        });
+        child.on("close", () => {
+          clearTimeout(timer);
+          resolveProc();
+        });
+      });
+      const rawTools = Array.isArray(capturedPayload?.tools)
+        ? capturedPayload.tools.flatMap((t) => (Array.isArray(t?.functionDeclarations) ? t.functionDeclarations : [t]))
+        : [];
+      const capturedTools = rawTools.map((t) => t?.name).filter(Boolean);
+      const toolSchemas = Object.fromEntries(
+        rawTools
+          .filter((t) => t?.name)
+          .map((t) => [t.name, Object.keys(t.input_schema?.properties ?? t.parameters?.properties ?? {}).sort()]),
+      );
+      results.push({ host: spec.host, ok: capturedTools.length > 0, capturedTools, toolSchemas });
+    } catch (err) {
+      results.push({ host: spec.host, ok: false, capturedTools: [], toolSchemas: {}, error: err.message });
+    } finally {
+      try {
+        server.close();
+      } catch {}
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }
+  return { ok: results.every((r) => r.ok), hosts: results };
+}
+
 export async function check(argv = process.argv.slice(2), deps = {}) {
-  const usage = "usage: compat-check.mjs --repo <tedy-kit checkout> [--agy | --all] [--check] [--no-network] [--json] [--handled <x.y.z>]";
+  const usage = "usage: compat-check.mjs --repo <tedy-kit checkout> [--agy | --all] [--check] [--wire-probe] [--no-network] [--json] [--handled <x.y.z>]";
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
     console.log(usage);
     return 0;
@@ -192,6 +271,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   let isAgy = false;
   let runAll = false;
   let readOnly = false;
+  let wireProbe = false;
   let noNetwork = false;
   let json = false;
   let handledVer = null;
@@ -203,12 +283,25 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     } else if (arg === "--agy") isAgy = true;
     else if (arg === "--all") runAll = true;
     else if (arg === "--check") readOnly = true;
+    else if (arg === "--wire-probe") wireProbe = true;
     else if (arg === "--no-network") noNetwork = true;
     else if (arg === "--json") json = true;
     else {
       console.error(usage);
       return 2;
     }
+  }
+  const defaultWireSpecs = () => {
+    const specs = [];
+    if (runAll || !isAgy) specs.push({ host: "claude", cmd: "claude", args: ["-p", "--no-session-persistence", "--setting-sources", "project", "ping"] });
+    if (runAll || isAgy) specs.push({ host: "agy", cmd: "agy", args: ["-p", "ping"] });
+    return specs;
+  };
+  if (wireProbe && !readOnly && !runAll) {
+    const probe = await probeRuntimeWireSchemas({ hosts: defaultWireSpecs() });
+    if (json) console.log(JSON.stringify(probe, null, 2));
+    else for (const h of probe.hosts) console.log(`${h.host} wire-probe: ok=${h.ok} tools=[${h.capturedTools.join(",")}]`);
+    return probe.ok ? 0 : 1;
   }
   if (!repo || (runAll && (handledVer !== null || isAgy))) {
     console.error(usage);
@@ -220,9 +313,15 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     for (const flag of targets) {
       hosts.push(await inspectSingleHost(repo, flag, { noNetwork, deps }));
     }
-    if (json) console.log(JSON.stringify({ ok: hosts.every((h) => !h.error), hosts }, null, 2));
-    else for (const h of hosts) console.log(`${h.host}: installed=${h.installed ?? "n/a"}, stamp=${h.stamp ?? "n/a"}, inSync=${h.inSync}`);
-    return hosts.every((h) => !h.error) ? 0 : 1;
+    const probe = wireProbe ? await probeRuntimeWireSchemas({ hosts: defaultWireSpecs() }) : null;
+    const stampsOk = hosts.every((h) => !h.error);
+    const overallOk = stampsOk && (!probe || probe.ok);
+    if (json) console.log(JSON.stringify({ ok: overallOk, hosts, ...(probe ? { wireProbe: probe } : {}) }, null, 2));
+    else {
+      for (const h of hosts) console.log(`${h.host}: installed=${h.installed ?? "n/a"}, stamp=${h.stamp ?? "n/a"}, inSync=${h.inSync}`);
+      if (probe) for (const h of probe.hosts) console.log(`${h.host} wire-probe: ok=${h.ok} tools=[${h.capturedTools.join(",")}]`);
+    }
+    return overallOk ? 0 : 1;
   }
   const hostName = isAgy ? "Antigravity" : "Claude Code";
   const releaseLabel = isAgy ? "an Antigravity release" : "a Claude Code release";

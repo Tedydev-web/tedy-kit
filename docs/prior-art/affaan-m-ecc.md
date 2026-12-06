@@ -2,7 +2,7 @@
 name: affaan-m/ECC
 pinned: https://github.com/affaan-m/ECC/tree/b38be6a7f6350964d59328b52f0624e1d1d552d1
 license: MIT
-studied: 2026-11-03
+studied: 2026-12-06
 channel: github
 domains: guardrails, evals, platform
 use-when: you design a PreToolUse guard that must fail closed, or measure whether a gate changes outcomes at all
@@ -28,6 +28,7 @@ ECC (formerly `affaan-m/everything-claude-code`, which GitHub now redirects here
 - https://github.com/affaan-m/ECC/blob/b38be6a7f6350964d59328b52f0624e1d1d552d1/docs/gateguard/question-effectiveness.md#L171 "Every arm passed every trial on every scenario."
 - https://github.com/affaan-m/ECC/blob/b38be6a7f6350964d59328b52f0624e1d1d552d1/docs/gateguard/question-effectiveness.md#L180 "`gate` spends about 45% more turns and 28% more tokens than `off`"
 - https://github.com/affaan-m/ECC/blob/b38be6a7f6350964d59328b52f0624e1d1d552d1/agents/code-reviewer.md#L3 "MUST BE USED for all code changes."
+- https://github.com/affaan-m/everything-claude-code/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/CHANGELOG.md#L35 "- GateGuard no longer passes an edit as comment-only when its text contains U+2028, U+2029, or U+0085"
 
 ## Issues and changelog
 - https://github.com/affaan-m/ECC/issues/1454 "expected string, received array"

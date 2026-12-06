@@ -6,7 +6,9 @@ import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 
 export const MAX_UNBOUNDED_BYTES = 2 * 1024 * 1024;
-const BOUND_FLAGS = /^(?:-[nc]\d*|--(?:lines|bytes)(?:=|$))/;
+const BOUND_FLAGS = /^(?:-[nc]\d*|-\d+|--(?:lines|bytes)(?:=|$))/;
+const MEDIA_BINARY_EXT = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|pdf|mp4|webm|mov|wav|mp3|zip|tar|gz|sqlite3?|db|wasm)$/i;
+const STDOUT_FILE_REDIRECT = /^(?:1?>>?\|?|&>>?)/;
 
 function formatMegabytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -32,6 +34,9 @@ export function evaluate(input, { maxBytes = MAX_UNBOUNDED_BYTES } = {}) {
     const resolved = resolve(cwd, expandHome(rawPath));
     const size = fileSize(resolved);
     if (size <= maxBytes) return null;
+    if (MEDIA_BINARY_EXT.test(rawPath)) {
+      return `tedy context-firewall: ${rawPath} (${formatMegabytes(size)}) exceeds the context size ceiling for binary or media assets. Inspect metadata, extract text, or downscale the asset instead of reading raw bytes into context.`;
+    }
     return `tedy context-firewall: reading all of ${rawPath} (${formatMegabytes(size)}) without a line bound would flood the session context. Narrow it first with Grep (-n) to locate lines, then call Read with explicit offset and limit.`;
   }
   if (tool !== "Bash" && tool !== "Monitor") return null;
@@ -44,6 +49,12 @@ export function evaluate(input, { maxBytes = MAX_UNBOUNDED_BYTES } = {}) {
     const pipedIntoNext = parts[index + 1]?.piped === true;
     if (pipedIntoNext) continue;
     const tokens = tokenize(part.text);
+    const hasStdoutFileRedirect = tokens.some((tok, idx) => {
+      if (!STDOUT_FILE_REDIRECT.test(tok) || /^1?>&[12]$/.test(tok)) return false;
+      const dest = tok.replace(STDOUT_FILE_REDIRECT, "") || tokens[idx + 1] || "";
+      return Boolean(dest) && dest !== "/dev/stdout";
+    });
+    if (hasStdoutFileRedirect) continue;
     const prog = basename(tokens[0] ?? "");
     if (prog !== "cat" && prog !== "head" && prog !== "tail") continue;
     if ((prog === "head" || prog === "tail") && tokens.slice(1).some((token) => BOUND_FLAGS.test(token))) continue;

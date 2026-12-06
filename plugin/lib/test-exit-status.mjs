@@ -54,7 +54,7 @@ export function maskedTestRun(command, tokensOf = plainTokens) {
   return null;
 }
 
-const TO_FILE = 'write the output to a file and print the status: `<test command> > /tmp/test.log 2>&1; echo "exit=$?"; tail -n 40 /tmp/test.log`';
+const TO_FILE = 'write the output to a file and print the status plus head/tail: `<test command> > /tmp/test.log 2>&1; echo "exit=$?"; head -n 20 /tmp/test.log; tail -n 40 /tmp/test.log`';
 
 export function testExitReason({ pipeline, sink, onlyTail }) {
   const fix = onlyTail ? `Put \`set -o pipefail;\` in front of the command, or ${TO_FILE}.` : `Here \`set -o pipefail\` would not help (head closes the pipe and the run exits 141; a filter with no match exits 1), so ${TO_FILE}.`;

@@ -5,7 +5,7 @@ This page states how `tedy-kit` separates engine code from personal configuratio
 ## Central profile and workspace markers
 
 - **Profile directory (`plugin/lib/profile.mjs`):** Resolved from `TEDY_PROFILE_DIR`, then absolute `XDG_CONFIG_HOME/tedy`, defaulting to `~/.config/tedy`. Holds `config.json` (personal gate switches and chat language), `rules.md` (<= 6,400 bytes), `projects/<name>.json` (validated against `plugin/shared/project-map.schema.json`, including `domain_profile` and `topology`), optional `infra.json` (validated against `plugin/shared/infra.schema.json`), optional `style/*.md` overrides (`resolveShared`), and optional `public-denylist.txt`.
-- **State directory (`plugin/lib/state-dir.mjs`):** Resolved from `TEDY_STATE_DIR`, then absolute `XDG_STATE_HOME/tedy`, defaulting to `~/.local/state/tedy`. Holds `gate-log.jsonl`, `grants/` (`0700`, hard-denied to agent tools), `undo/`, `review-runs/`, `agy-subagents/`, `agy-compactions/`, `deploy-tiers/`, and `release-tag`.
+- **State directory (`plugin/lib/state-dir.mjs`):** Resolved from `TEDY_STATE_DIR`, then absolute `XDG_STATE_HOME/tedy`, defaulting to `~/.local/state/tedy`. Holds `gate-log.jsonl`, `grants/` (`0700`, hard-denied on all agent reads and writes), `locks/` (`0700`, hard-denied on all agent edits, writes, redirects, moves, and deletions), `session-search.sqlite`, `undo/`, `review-runs/`, `agy-subagents/`, `agy-compactions/`, `deploy-tiers/`, and `release-tag`.
 - **Project resolution (`plugin/lib/project-map.mjs`):** Maps stay central in `<profile>/projects/` while workspace roots carry a gitignored `.tedy.json` marker (`{"project": "<name>"}`), preventing untrusted repository files from supplying gate or tier configuration.
 
 ## Tracker port and packs (`plugin/trackers/`)
