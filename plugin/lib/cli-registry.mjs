@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INTERPRETER, scriptOperand } from "./shell-program-arguments.mjs";
 import { expandHome } from "./shell-segments.mjs";
+import { trackerWriters } from "./tracker.mjs";
 
 const KIT_ROOT = real(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -12,6 +13,58 @@ export function real(path) {
     return realpathSync(path);
   } catch {
     return path;
+  }
+}
+
+export function realDeep(path) {
+  const full = resolve(String(path ?? ""));
+  const tail = [];
+  let cur = full;
+  for (let depth = 0; depth < 48; depth += 1) {
+    if (existsSync(cur)) return tail.length ? join(real(cur), ...tail.reverse()) : real(cur);
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    tail.push(basename(cur));
+    cur = parent;
+  }
+  return full;
+}
+
+export function collectInodes(dir, maxDepth = 2) {
+  const out = new Set();
+  const walk = (cur, depth) => {
+    if (depth > maxDepth || !existsSync(cur)) return;
+    let entries = [];
+    try {
+      const rootSt = statSync(cur, { bigint: true });
+      if (rootSt.isFile() && rootSt.dev !== 0n && rootSt.ino !== 0n) {
+        out.add(`${rootSt.dev}:${rootSt.ino}`);
+        return;
+      }
+      entries = readdirSync(cur, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const child = join(cur, entry.name);
+      try {
+        const st = statSync(child, { bigint: true });
+        if (st.isFile() && st.dev !== 0n && st.ino !== 0n) out.add(`${st.dev}:${st.ino}`);
+        else if (st.isDirectory()) walk(child, depth + 1);
+      } catch {}
+    }
+  };
+  walk(dir, 0);
+  return out;
+}
+
+export function sharesInode(targetPath, inodeSet) {
+  if (!inodeSet || inodeSet.size === 0 || !targetPath) return false;
+  try {
+    const st = statSync(targetPath, { bigint: true });
+    return st.isFile() && st.dev !== 0n && st.ino !== 0n && inodeSet.has(`${st.dev}:${st.ino}`);
+  } catch {
+    return false;
   }
 }
 
@@ -65,8 +118,10 @@ export function isReadOnlyTedyArgs(args) {
   if (args.length === 2 && (args[1] === "--help" || args[1] === "-h")) return true;
   if (sub === "ui-check") return isSafeLocalUiCheckArgs(args.slice(1));
   if (sub === "kb") return ["search", "agenda", "get", "stats", "--help", "-h"].includes(args[1] ?? "--help");
-  if (sub === "session") return ["search", "stats", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "session") return ["search", "around", "stats", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "handoff") return ["list", "check", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "outbox") return ["summary", "list", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "undo") return ["list", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "sync") return args.includes("--check");
   if (sub === "compat") return args.includes("--check") && !args.includes("--handled") && !args.includes("--wire-probe");
   if (sub === "studio") return ["--help", "-h", "help"].includes(args[1] ?? "--help");
@@ -86,52 +141,86 @@ export function isProfileGuardReadTedyArgs(args) {
   return false;
 }
 
+const HELP_ONLY = ["--help", "-h"];
+const TRACKER_CAPABILITIES = Object.fromEntries(
+  trackerWriters().map((adapter) => [
+    adapter.cli,
+    {
+      id: adapter.cli.slice(0, -4),
+      readVerbs: [...(adapter.readVerbs ?? []), ...HELP_ONLY],
+      effects: { writesState: true, networkWrite: true, mutatesHost: false },
+    },
+  ]),
+);
+
 export const CLI_CAPABILITIES = {
-  "project-map.mjs": { id: "project-map", readVerbs: ["get", "resolve", "missing", "doctor", "explain", "schema", "discover"], reviewerVerbs: ["resolve", "missing", "get"] },
-  "pending.mjs": { id: "pending", readVerbs: ["list"] },
-  "draft-lint.mjs": { id: "draft-lint", readVerbs: ["check"] },
-  "infra-run.mjs": { id: "infra-run", readVerbs: ["read", "preview"] },
-  "outbox.mjs": { id: "outbox", readVerbs: ["summary", "list", "stage", "clear"] },
-  "undo.mjs": { id: "undo", readVerbs: ["list"] },
-  "dual-host-smoke.mjs": { id: "dual-host-smoke", readVerbs: ["check"] },
-  "kit-ctl.mjs": { id: "kit-ctl", readVerbs: ["check", "inspect", "trace-slice", "adr", "impact", "audit"], forbidReadFlags: ["--repo"], trustedFastPath: true },
-  "kb-search.mjs": { id: "kb-search", readVerbs: ["search", "agenda", "get", "stats", "--help", "-h"], reviewerVerbs: ["search", "agenda", "get", "stats"], forbidReadFlags: ["--repo"], trustedFastPath: true },
-  "handoff.mjs": { id: "handoff", readVerbs: ["list", "check", "--help", "-h"], trustedFastPath: true },
-  "profile.mjs": { id: "profile", readVerbs: ["doctor", "show", "path"] },
-  "prior-art-index.mjs": { id: "prior-art-index", readVerbs: ["check"] },
-  "studio.mjs": { id: "studio", readVerbs: ["--help", "-h", "help"], trustedFastPath: true },
-  "approval-load.mjs": { id: "approval-load", readVerbs: "*" },
-  "pr-execution-surface.mjs": { id: "pr-execution-surface", readVerbs: "*" },
-  "labels.mjs": { id: "labels", readVerbs: "*" },
-  "github-write.mjs": { id: "github-write", readPredicate: (args) => args.includes("--dry-run") },
-  "publish-batch.mjs": {
-    id: "publish-batch",
-    readPredicate: (args) =>
-      (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) ||
-      ((args.includes("--summary") || args.some((a) => a === "--moves" || a.startsWith("--moves="))) &&
-        !args.some((a) => a === "--shows" || a.startsWith("--shows="))),
-  },
-  "prior-art-sweep.mjs": { id: "prior-art-sweep", readPredicate: (args) => args.length === 1 && ["--list-domains", "--help", "-h"].includes(args[0]), trustedFastPath: true },
-  "compat-check.mjs": { id: "compat-check", readPredicate: (args) => args.length === 1 && ["--help", "-h"].includes(args[0]), trustedFastPath: true },
-  "kit-digest.mjs": { id: "kit-digest", readPredicate: (args) => args.length === 1 && ["--help", "-h"].includes(args[0]), trustedFastPath: true },
+  ...TRACKER_CAPABILITIES,
+  "antigravity-build.mjs": { id: "antigravity-build", readPredicate: (args) => args.includes("--check") || (args.length === 1 && HELP_ONLY.includes(args[0])), effects: { writesState: false, networkWrite: false, mutatesHost: true } },
+  "approval-load.mjs": { id: "approval-load", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "compat-check.mjs": { id: "compat-check", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "doc-comment-file.mjs": { id: "doc-comment-file", readVerbs: HELP_ONLY, effects: { writesState: true, networkWrite: true, mutatesHost: false } },
   "domain-check.mjs": {
     id: "domain-check",
     readPredicate: (args) => !args.some((a) => a === "--repo" || a.startsWith("--repo=")),
     reviewerVerbs: ["scan", "verify-findings"],
     reviewerPredicate: (args) => !args.some((a) => a === "--repo" || a.startsWith("--repo=")),
     trustedFastPath: true,
+    effects: { writesState: false, networkWrite: false, mutatesHost: false },
   },
+  "draft-lint.mjs": { id: "draft-lint", readVerbs: HELP_ONLY, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "dual-host-smoke.mjs": { id: "dual-host-smoke", readVerbs: ["check", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "evidence.mjs": { id: "evidence", readVerbs: ["check", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "figma-comments.mjs": { id: "figma-comments", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
+  "figma-read.mjs": { id: "figma-read", readVerbs: ["text", "style", "props", "diff", "versions", ...HELP_ONLY], reviewerVerbs: ["text", "style", "props", "diff", "versions"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "gdoc-comments.mjs": { id: "gdoc-comments", readVerbs: ["list", "changed", "export", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
+  "github-write.mjs": { id: "github-write", readPredicate: (args) => args.includes("--dry-run") || (args.length === 1 && HELP_ONLY.includes(args[0])), effects: { writesState: true, networkWrite: true, mutatesHost: false } },
+  "handoff.mjs": { id: "handoff", readVerbs: ["list", "check", ...HELP_ONLY], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "infra-run.mjs": { id: "infra-run", readVerbs: ["read", "preview", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
+  "kb-search.mjs": { id: "kb-search", readVerbs: ["search", "agenda", "get", "stats", ...HELP_ONLY], reviewerVerbs: ["search", "agenda", "get", "stats"], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "kit-ctl.mjs": { id: "kit-ctl", readVerbs: ["check", "inspect", "trace-slice", "adr", "impact", "audit", ...HELP_ONLY], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "kit-digest.mjs": { id: "kit-digest", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "labels.mjs": { id: "labels", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "lens-yield.mjs": { id: "lens-yield", readVerbs: ["report", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "merged-sweep.mjs": { id: "merged-sweep", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), effects: { writesState: true, networkWrite: true, mutatesHost: false } },
+  "op-status.mjs": { id: "op-status", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "outbox.mjs": { id: "outbox", readVerbs: ["summary", "list", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "pending.mjs": { id: "pending", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "pr-env-names.mjs": { id: "pr-env-names", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "pr-execution-surface.mjs": { id: "pr-execution-surface", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "prd-section.mjs": { id: "prd-section", readVerbs: ["find", "index", ...HELP_ONLY], reviewerVerbs: ["find", "index"], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "prior-art-index.mjs": { id: "prior-art-index", readVerbs: ["check", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "prior-art-sweep.mjs": { id: "prior-art-sweep", readPredicate: (args) => args.length === 1 && ["--list-domains", ...HELP_ONLY].includes(args[0]), trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "prior-art-verify.mjs": { id: "prior-art-verify", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "profile.mjs": { id: "profile", readVerbs: ["doctor", "show", "path", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: true } },
+  "project-map.mjs": { id: "project-map", readVerbs: ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", ...HELP_ONLY], reviewerVerbs: ["resolve", "missing", "get"], effects: { writesState: false, networkWrite: false, mutatesHost: true } },
+  "project-state.mjs": { id: "project-state", readVerbs: ["get", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "public-scan.mjs": { id: "public-scan", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "publish-batch.mjs": {
+    id: "publish-batch",
+    readPredicate: (args) =>
+      (args.length === 1 && HELP_ONLY.includes(args[0])) ||
+      ((args.includes("--summary") || args.some((a) => a === "--moves" || a.startsWith("--moves="))) &&
+        !args.some((a) => a === "--shows" || a.startsWith("--shows="))),
+    effects: { writesState: true, networkWrite: true, mutatesHost: false },
+  },
+  "release.mjs": { id: "release", readPredicate: (args) => args.includes("--check") || (args.length === 1 && HELP_ONLY.includes(args[0])), effects: { writesState: true, networkWrite: true, mutatesHost: true } },
+  "research-repeat-count.mjs": { id: "research-repeat-count", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "review-calibration.mjs": { id: "review-calibration", readVerbs: ["match", "stale", ...HELP_ONLY], reviewerVerbs: ["match", "stale"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "review-worktree.mjs": { id: "review-worktree", readVerbs: ["path", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "studio.mjs": { id: "studio", readVerbs: [...HELP_ONLY, "help"], trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "task-lint.mjs": { id: "task-lint", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "tedy.mjs": { id: "tedy", readPredicate: isReadOnlyTedyArgs, profileGuardReadPredicate: isProfileGuardReadTedyArgs, forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: true, networkWrite: true, mutatesHost: true } },
+  "tedy-cli.mjs": { id: "tedy-cli", readPredicate: isReadOnlyTedyArgs, profileGuardReadPredicate: isProfileGuardReadTedyArgs, forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: true, networkWrite: true, mutatesHost: true } },
   "ui-layout-check.mjs": {
     id: "ui-layout-check",
     readPredicate: isSafeLocalUiCheckArgs,
     profileGuardReadPredicate: (args) => !args.some((a) => a === "--chrome" || a.startsWith("--chrome=")),
     trustedFastPath: true,
+    effects: { writesState: false, networkWrite: false, mutatesHost: false },
   },
-  "prd-section.mjs": { id: "prd-section", reviewerVerbs: ["find", "index"] },
-  "figma-read.mjs": { id: "figma-read", reviewerVerbs: ["text", "style", "props", "diff", "versions"] },
-  "review-calibration.mjs": { id: "review-calibration", reviewerVerbs: ["match", "stale"] },
-  "tedy.mjs": { id: "tedy", readPredicate: isReadOnlyTedyArgs, profileGuardReadPredicate: isProfileGuardReadTedyArgs, forbidReadFlags: ["--repo"], trustedFastPath: true },
-  "tedy-cli.mjs": { id: "tedy-cli", readPredicate: isReadOnlyTedyArgs, profileGuardReadPredicate: isProfileGuardReadTedyArgs, forbidReadFlags: ["--repo"], trustedFastPath: true },
+  "undo.mjs": { id: "undo", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
+  "verify-secret.mjs": { id: "verify-secret", readVerbs: HELP_ONLY, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "weakened-tests.mjs": { id: "weakened-tests", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
 };
 
 export const TRUSTED_FAST_PATH_BASES = new Set(

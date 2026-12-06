@@ -1,6 +1,6 @@
 ---
 name: pm
-description: Work as the project's PM in the user's style - turn a reconcile into a gaps ledger, draft Google Doc and Figma comments and tracker tasks, post them after approval, and check replies. Use when asked in any language to create or change tracker tasks (status, assignee, estimate, rollback), comment on the PRD Doc or Figma, check replies, or cross-check PRD against Figma for the PM. Not for writing code.
+description: Use when asked in any language to work as the project's PM to create or update tracker tasks (status, assignee, estimate, rollback), turn a gaps ledger into work items, draft or check replies on Google Doc PRD and Figma comments, or cross-check PRD against Figma for the PM. Not for writing code.
 argument-hint: "<scope: epic | UC | Figma node | rule> | replies | tasks <scope>"
 ---
 

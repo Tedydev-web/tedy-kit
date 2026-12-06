@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { isUserPrompt, readTranscriptTail } from "./hook-io.mjs";
+import { isUserPrompt, logGate, readTranscriptTail } from "./hook-io.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -79,7 +79,9 @@ function collectBatchFileHashes(batchPath, baseDir) {
         }
       }
     }
-  } catch {}
+  } catch (err) {
+    if (err?.code !== "ENOENT") logGate({ hook: "action-grant", decision: "warn", reason: `batch hash read skipped: ${err?.code || "invalid-json"}` });
+  }
   return hashes;
 }
 
@@ -223,7 +225,9 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
               const map = JSON.parse(readFileSync(join(profile, "projects", `${mapName}.json`), "utf8"));
               tier = map?.deploy?.environments?.[envName]?.tier ?? null;
             }
-          } catch {}
+          } catch (err) {
+            if (err?.code !== "ENOENT") tier = null;
+          }
         }
         const cls = record?.cls ?? "M";
         const leaseEligible = Boolean(tier && tier !== "prod" && cls !== "D");
@@ -299,7 +303,9 @@ function updateAutonomousState(promptText, session, state, now) {
     const saved = JSON.parse(readFileSync(file, "utf8"));
     if (typeof saved?.expiresAt === "number" && saved.expiresAt > now) return true;
     rmSync(file, { force: true });
-  } catch {}
+  } catch {
+    rmSync(file, { force: true });
+  }
   return false;
 }
 
@@ -428,7 +434,9 @@ export function stageAction(input, reason, { state = stateDir(), profile = profi
     try {
       const existing = JSON.parse(readFileSync(outboxFile, "utf8"));
       items = (Array.isArray(existing?.items) ? existing.items : []).filter((item) => item.expiresAt > now && item.fingerprint !== fingerprint);
-    } catch {}
+    } catch {
+      items = [];
+    }
   }
   items.push(record);
   writeAtomicJson(outboxFile, { session, updatedAt: now, items });
@@ -489,7 +497,9 @@ export function consumeActionGrant(input, { state = stateDir(), now = Date.now()
         const box = JSON.parse(readFileSync(oFile, "utf8"));
         const kept = (Array.isArray(box?.items) ? box.items : []).filter((item) => item.fingerprint !== fingerprint);
         writeAtomicJson(oFile, { ...box, updatedAt: now, items: kept });
-      } catch {}
+      } catch {
+        rmSync(oFile, { force: true });
+      }
     }
     return { allow: true, via: "grant", token: grant.token };
   }
@@ -509,7 +519,9 @@ export function hasInfraLease(input, { state = stateDir(), profile = profileDir(
       return { allow: true, via: "lease", scope: details.leaseScope };
     }
     rmSync(file, { force: true });
-  } catch {}
+  } catch {
+    rmSync(file, { force: true });
+  }
   return null;
 }
 

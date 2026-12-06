@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolveMap } from "../../lib/project-map.mjs";
 import { secretShaped } from "../../lib/public-scan.mjs";
-import { findUnsafeUnicode } from "../../lib/unicode-safety.mjs";
+import { findUnsafeUnicode, stripTerminalControls } from "../../lib/unicode-safety.mjs";
 import { approvalLines, renderRollbackItem } from "../../lib/publish-approval-render.mjs";
 import { withRecords } from "../../lib/record-lock.mjs";
 import { describePin } from "../../lib/source-pins.mjs";
@@ -16,7 +16,7 @@ const NUMBER = /^\d+$/;
 const NOT_HERE = { priority: "GitHub issues have no priority; use a label", estimate: "the estimate lives in the issue body; update it through a drafts file", start: "the start date lives in the issue body; update it through a drafts file", due: "the due date lives in the issue body; update it through a drafts file" };
 const USAGE = "usage: github-issues.mjs get <n> [--comments] [--sub-issues] [--parent] | get <api path> | list [--parent <n>] [--assignee <login>] [--status open|closed|<label>] [--type <name>] | preview <drafts.json> [--pinned-at <ledger>] | apply <drafts.json> | set <n> [--status <open|closed|label>] [--assignee <login>] [--apply --lock <status>] | comment <n> --body-file <file> [--pinned-at <ledger>] [--apply] | relation <from> <to> --type parent|relates|blocks [--apply] | pr-body <n> | rollback [--apply]; every command takes --repo <owner/name> to override the map's tracker.repo";
 
-const lineOf = (issue, labels) => `#${issue.number} ${typeOf(issue)} [${statusOf(issue, labels)}] ${(issue.assignees ?? []).map((one) => one.login).join(",") || "unassigned"} ${issue.milestone?.title ?? "-"} ${issue.title}`;
+const lineOf = (issue, labels) => stripTerminalControls(`#${issue.number} ${typeOf(issue)} [${statusOf(issue, labels)}] ${(issue.assignees ?? []).map((one) => one.login).join(",") || "unassigned"} ${issue.milestone?.title ?? "-"} ${issue.title}`);
 const writeLine = (repo, what, rerun) => `WRITE → github.com · ${repo} : ${what}; run again with ${rerun}`;
 
 function get(repo, target, flags) {
@@ -201,7 +201,7 @@ async function main(input) {
   const record = (number) => `github:${repo.toLowerCase()}:issue:${number}`;
   const writing = (keys, write) => withRecords(flags.apply === undefined ? [] : keys, write);
   if (command === "get" && target) {
-    for (const path of get(repo, target, flags)) console.log(JSON.stringify(api(path), null, 1));
+    for (const path of get(repo, target, flags)) console.log(stripTerminalControls(JSON.stringify(api(path), null, 1)));
     return 0;
   }
   if (command === "list") return list(repo, flags, labels);

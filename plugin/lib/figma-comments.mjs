@@ -59,15 +59,9 @@ export function client(flags) {
   return clients.get(file);
 }
 
-export const canonicalJson = (value) =>
-  Array.isArray(value)
-    ? `[${value.map(canonicalJson).join(",")}]`
-    : value && typeof value === "object"
-      ? `{${Object.keys(value)
-          .sort()
-          .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
-          .join(",")}}`
-      : JSON.stringify(value);
+import { canonicalJson } from "./canonical-json.mjs";
+
+export { canonicalJson };
 
 const fileRead = (figma) => {
   figma.read ??= { lastModified: null, nodes: new Map() };

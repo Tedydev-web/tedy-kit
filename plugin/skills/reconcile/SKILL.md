@@ -1,6 +1,6 @@
 ---
 name: reconcile
-description: Cross-check one scope (an epic, a use case, a rule in words, or a PR) across the PRD, Figma, backend, contract, frontend and PM demo into a mismatch table with a raise list. Use when the user asks to reconcile or cross-check the PRD against code. Not for drafting line comments on a PR (that is /tedy:review-pr) or for changing code.
+description: Use when the user asks in any language to reconcile or cross-check an epic, use case, business rule or PR scope across PRD, Figma, backend contract, frontend and PM demo to surface a mismatch table and raise list. Not for drafting line comments on a PR (that is /tedy:review-pr) or for changing code.
 argument-hint: "<epic | UC_XX_nn | rule in words | PR number>"
 ---
 

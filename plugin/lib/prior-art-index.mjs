@@ -26,6 +26,32 @@ export const CHANNELS = ["github", "docs", "blog", "reddit", "x", "youtube", "fa
 
 const CARD = /^---\n(?:(?!---\n)[^\n]*\n)*?name: /;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PLATFORM_HOSTS = new Set([
+  "github.com", "www.github.com", "x.com", "www.x.com", "twitter.com", "www.twitter.com",
+  "reddit.com", "www.reddit.com", "old.reddit.com", "news.ycombinator.com",
+  "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
+  "medium.com", "www.medium.com", "substack.com", "dev.to",
+  "arxiv.org", "export.arxiv.org", "npmjs.com", "www.npmjs.com",
+  "lobste.rs", "google.com", "www.google.com", "bing.com", "www.bing.com",
+  "facebook.com", "www.facebook.com", "linkedin.com", "www.linkedin.com", "stackoverflow.com",
+]);
+
+export function isGenericNonSpecificUrl(rawLine) {
+  const token = String(rawLine ?? "").trim().split(/\s+/)[0];
+  if (!/^https?:\/\//i.test(token)) return false;
+  let parsed;
+  try {
+    parsed = new URL(token);
+  } catch {
+    return true;
+  }
+  const host = parsed.hostname.toLowerCase();
+  const path = parsed.pathname.replace(/\/+$/, "");
+  if (!path && !parsed.search && !parsed.hash && PLATFORM_HOSTS.has(host)) return true;
+  if (/^\/(?:search|explore|trending|topics|hashtag|tag|tags)(?:\/|$)/i.test(path)) return true;
+  if ((host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") && path === "/results") return true;
+  return false;
+}
 
 const split = (text) => {
   const [, front = "", body = ""] = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
@@ -116,6 +142,9 @@ export function entryErrors(entries) {
     else if (!TIERS.includes(entry.tier)) errors.push(`${id}: tier must be one of ${TIERS.join(", ")}`);
     if (!DATE.test(entry.read ?? "")) errors.push(`${id}: read must be the YYYY-MM-DD the sources were read`);
     if (!entry.sources.length) errors.push(`${id}: no source URL under ## Sources`);
+    for (const source of entry.sources) {
+      if (isGenericNonSpecificUrl(source)) errors.push(`${id}: source URL "${source.split(/\s+/)[0]}" is a generic hub or search page; cite the specific item URL`);
+    }
     if (entry.place === "public" && !entry.sources.some((source) => source.startsWith("http"))) errors.push(`${id}: a public note needs a public source URL`);
     return errors;
   });

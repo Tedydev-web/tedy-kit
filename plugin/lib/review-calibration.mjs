@@ -178,8 +178,11 @@ const USAGE = 'usage: review-calibration.mjs match|stamp (--diff <file> | --base
 
 async function main(input) {
   const [command, ...args] = input;
-  const { flags } = parseFlags(args);
-  if (!["match", "stamp", "stale", "record"].includes(command)) {
+  const { flags, unknownFlags } = parseFlags(args, {
+    boolean: [],
+    value: ["diff", "base", "head", "file", "source", "kind", "title", "trigger", "decision", "pin", "revisit", "days", "today"],
+  });
+  if (unknownFlags.length || !["match", "stamp", "stale", "record"].includes(command)) {
     console.error(USAGE);
     return 2;
   }

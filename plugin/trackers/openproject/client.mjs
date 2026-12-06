@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { requestJson } from "../../lib/api-request.mjs";
+import { stripTerminalControls } from "../../lib/unicode-safety.mjs";
 
 const RESERVED = /^_/;
 const CHECK_LINE = /^\s*[-*]\s*\[[ xX]\]\s*(.+?)\s*$/;
@@ -188,7 +189,10 @@ export function workPackageFilters({ parent, assignee, status, type }, refs) {
   return filters;
 }
 
-export const workPackageLine = (wp) => `#${wp.id} ${wp._links.type?.title ?? "?"} [${wp._links.status?.title ?? "?"}] ${wp._links.assignee?.title ?? "unassigned"} ${wp.startDate ?? "-"}..${wp.dueDate ?? wp.date ?? "-"} ${wp.subject}`;
+export const workPackageLine = (wp) =>
+  stripTerminalControls(
+    `#${wp.id} ${wp._links.type?.title ?? "?"} [${wp._links.status?.title ?? "?"}] ${wp._links.assignee?.title ?? "unassigned"} ${wp.startDate ?? "-"}..${wp.dueDate ?? wp.date ?? "-"} ${wp.subject}`,
+  );
 
 export function foreignActivity(activity, me) {
   const author = activity._links?.user?.href;

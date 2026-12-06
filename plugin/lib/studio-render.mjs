@@ -5,6 +5,14 @@ function safeJsonPayload(obj) {
   return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
 }
 
+function escapeHtml(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function assertNoSecretsInCanvas(text, label) {
   const lines = String(text ?? "").split("\n");
   for (let idx = 0; idx < lines.length; idx += 1) {
@@ -14,9 +22,18 @@ function assertNoSecretsInCanvas(text, label) {
   }
 }
 
+function normalizeAnchorText(text) {
+  return String(text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function computeBlockAnchorHash(kind, text) {
+  return createHash("sha256").update(`${kind}:${normalizeAnchorText(text)}`).digest("hex").slice(0, 12);
+}
+
 export function parseMarkdownBlocks(markdown) {
   const lines = String(markdown ?? "").replace(/\r\n/g, "\n").split("\n");
   const blocks = [];
+  const headingStack = [];
   let i = 0;
   if (lines[0]?.trim() === "---") {
     let closeIdx = -1;
@@ -28,6 +45,15 @@ export function parseMarkdownBlocks(markdown) {
     }
     if (closeIdx !== -1) i = closeIdx + 1;
   }
+  const pushBlock = (raw) => {
+    const parentHeading = headingStack.map((h) => h.text).join(" > ");
+    blocks.push({
+      ...raw,
+      parentHeading,
+      normText: normalizeAnchorText(raw.text),
+      anchorHash: computeBlockAnchorHash(raw.kind, raw.text),
+    });
+  };
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) {
@@ -51,22 +77,25 @@ export function parseMarkdownBlocks(markdown) {
         buf.push(lines[i]);
         i += 1;
       }
-      blocks.push({ id: `B${blocks.length + 1}`, kind: "code", lang, startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
+      pushBlock({ id: `B${blocks.length + 1}`, kind: "code", lang, startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
       continue;
     }
     if (/^#{1,6}\s+/.test(line)) {
       const level = line.match(/^#+/)[0].length;
-      blocks.push({ id: `B${blocks.length + 1}`, kind: "heading", level, startLine, endLine: startLine, lineLabel: `L${startLine}`, text: line.replace(/^#{1,6}\s+/, "").trim() });
+      const text = line.replace(/^#{1,6}\s+/, "").trim();
+      while (headingStack.length && headingStack.at(-1).level >= level) headingStack.pop();
+      pushBlock({ id: `B${blocks.length + 1}`, kind: "heading", level, startLine, endLine: startLine, lineLabel: `L${startLine}`, text });
+      headingStack.push({ level, text });
       i += 1;
       continue;
     }
     if (/^\s*(?:[-*+]|\d+\.)\s+/.test(line)) {
       const buf = [];
-      while (i < lines.length && (lines[i].trim() !== "" && (/^\s*(?:[-*+]|\d+\.)\s+/.test(lines[i]) || /^\s{2,}\S/.test(lines[i])))) {
+      while (i < lines.length && lines[i].trim() !== "" && (/^\s*(?:[-*+]|\d+\.)\s+/.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) {
         buf.push(lines[i]);
         i += 1;
       }
-      blocks.push({ id: `B${blocks.length + 1}`, kind: "list", startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
+      pushBlock({ id: `B${blocks.length + 1}`, kind: "list", startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
       continue;
     }
     if (line.trim().startsWith("|")) {
@@ -75,7 +104,7 @@ export function parseMarkdownBlocks(markdown) {
         buf.push(lines[i]);
         i += 1;
       }
-      blocks.push({ id: `B${blocks.length + 1}`, kind: "table", startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
+      pushBlock({ id: `B${blocks.length + 1}`, kind: "table", startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
       continue;
     }
     const buf = [];
@@ -90,7 +119,7 @@ export function parseMarkdownBlocks(markdown) {
       buf.push(lines[i]);
       i += 1;
     }
-    blocks.push({ id: `B${blocks.length + 1}`, kind: "paragraph", startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
+    pushBlock({ id: `B${blocks.length + 1}`, kind: "paragraph", startLine, endLine: i, lineLabel: startLine === i ? `L${startLine}` : `L${startLine}-L${i}`, text: buf.join("\n") });
   }
   return blocks;
 }
@@ -102,14 +131,14 @@ function tokenizeAtomicSpans(text) {
     atoms.push(m);
     return `\uE000${idx}\uE001`;
   });
-  return masked
-    .split(/(\s+)/)
-    .filter(Boolean)
-    .map((tok) => tok.replace(/\uE000(\d+)\uE001/g, (_, idx) => atoms[Number(idx)] ?? ""));
+  return (masked.match(/\uE000\d+\uE001|[\p{L}\p{M}\p{N}_-]+|\s+|[^\s]/gu) ?? []).map((tok) =>
+    tok.replace(/\uE000(\d+)\uE001/g, (_, idx) => atoms[Number(idx)] ?? ""),
+  );
 }
 
 function blockSimilarity(a, b) {
   if (a.kind !== b.kind) return 0;
+  if (a.kind === "heading" && a.level !== b.level) return 0;
   if (a.text === b.text) return 1;
   const setA = new Set(tokenizeAtomicSpans(a.text).filter((t) => t.trim()));
   const setB = new Set(tokenizeAtomicSpans(b.text).filter((t) => t.trim()));
@@ -119,59 +148,159 @@ function blockSimilarity(a, b) {
   return inter / (setA.size + setB.size - inter);
 }
 
+export function computeInlineWordDiffHtml(prevText, nextText) {
+  const tokA = tokenizeAtomicSpans(prevText);
+  const tokB = tokenizeAtomicSpans(nextText);
+  if (tokA.length > 800 || tokB.length > 800) return "";
+  const m = tokA.length;
+  const n = tokB.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      dp[i][j] = tokA[i] === tokB[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (tokA[i] === tokB[j]) {
+      ops.push({ type: "eq", val: tokA[i] });
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      ops.push({ type: "del", val: tokA[i] });
+      i += 1;
+    } else {
+      ops.push({ type: "ins", val: tokB[j] });
+      j += 1;
+    }
+  }
+  while (i < m) ops.push({ type: "del", val: tokA[i++] });
+  while (j < n) ops.push({ type: "ins", val: tokB[j++] });
+
+  const merged = [];
+  for (let k = 0; k < ops.length; k += 1) {
+    const op = ops[k];
+    const prev = merged.at(-1);
+    if (prev && prev.type === op.type) prev.val += op.val;
+    else if (prev && prev.type !== "eq" && op.type === "eq" && /^\s+$/.test(op.val) && ops[k + 1]?.type === prev.type) {
+      prev.val += op.val;
+    } else {
+      merged.push({ ...op });
+    }
+  }
+  return merged
+    .map((seg) => {
+      const safe = escapeHtml(seg.val).replace(/\n/g, "<br>");
+      if (seg.type === "del") return `<del class="diff-del">${safe}</del>`;
+      if (seg.type === "ins") return `<ins class="diff-ins">${safe}</ins>`;
+      return safe;
+    })
+    .join("");
+}
+
+function computeExactLcsAnchors(prev, next) {
+  const m = prev.length;
+  const n = next.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      dp[i][j] =
+        prev[i].kind === next[j].kind && prev[i].text === next[j].text
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const anchors = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (prev[i].kind === next[j].kind && prev[i].text === next[j].text) {
+      anchors.push([i, j]);
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return anchors;
+}
+
 export function computePlanDiffBlocks(prevMarkdown, nextMarkdown) {
   const prev = parseMarkdownBlocks(prevMarkdown);
   const next = parseMarkdownBlocks(nextMarkdown);
-  const usedPrev = new Set();
-  const matchedNext = next.map((blk) => {
-    const exactIdx = prev.findIndex((p, idx) => !usedPrev.has(idx) && p.kind === blk.kind && p.text === blk.text);
-    if (exactIdx !== -1) {
-      usedPrev.add(exactIdx);
-      return { ...blk, diffStatus: "unchanged", _prevIdx: exactIdx };
-    }
-    let bestIdx = -1;
-    let bestSim = 0;
-    for (let idx = 0; idx < prev.length; idx += 1) {
-      if (usedPrev.has(idx)) continue;
-      const sim = blockSimilarity(prev[idx], blk);
-      if (sim > bestSim) {
-        bestSim = sim;
-        bestIdx = idx;
-      }
-    }
-    if (bestIdx !== -1 && bestSim >= 0.3) {
-      usedPrev.add(bestIdx);
-      return { ...blk, diffStatus: "modified", prevText: prev[bestIdx].text, _prevIdx: bestIdx };
-    }
-    return { ...blk, diffStatus: "added", _prevIdx: -1 };
-  });
-
+  const anchors = [...computeExactLcsAnchors(prev, next), [prev.length, next.length]];
   const merged = [];
-  let emittedPrevCursor = 0;
-  const flushRemovedBefore = (limitIdx) => {
-    while (emittedPrevCursor < limitIdx) {
-      if (!usedPrev.has(emittedPrevCursor)) {
-        const rem = prev[emittedPrevCursor];
-        merged.push({
-          ...rem,
-          id: `DEL-${emittedPrevCursor + 1}`,
-          lineLabel: `prev:${rem.lineLabel}`,
-          diffStatus: "removed",
-        });
-      }
-      emittedPrevCursor += 1;
-    }
-  };
+  let pStart = 0;
+  let nStart = 0;
 
-  for (const item of matchedNext) {
-    if (item._prevIdx >= 0) {
-      flushRemovedBefore(item._prevIdx);
-      emittedPrevCursor = Math.max(emittedPrevCursor, item._prevIdx + 1);
+  for (const [pEnd, nEnd] of anchors) {
+    const pSlice = prev.slice(pStart, pEnd);
+    const nSlice = next.slice(nStart, nEnd);
+    const usedLocalPrev = new Set();
+    const gapNext = nSlice.map((blk) => {
+      let bestLocal = -1;
+      let bestSim = 0;
+      for (let idx = 0; idx < pSlice.length; idx += 1) {
+        if (usedLocalPrev.has(idx)) continue;
+        const sim = blockSimilarity(pSlice[idx], blk);
+        if (sim > bestSim) {
+          bestSim = sim;
+          bestLocal = idx;
+        }
+      }
+      if (bestLocal !== -1 && bestSim >= 0.3) {
+        usedLocalPrev.add(bestLocal);
+        const inlineDiffHtml =
+          blk.kind === "code" || blk.kind === "table"
+            ? ""
+            : computeInlineWordDiffHtml(pSlice[bestLocal].text, blk.text);
+        return {
+          ...blk,
+          diffStatus: "modified",
+          prevText: pSlice[bestLocal].text,
+          ...(inlineDiffHtml ? { inlineDiffHtml } : {}),
+          _localPrev: bestLocal,
+        };
+      }
+      return { ...blk, diffStatus: "added", _localPrev: -1 };
+    });
+
+    let pCursor = 0;
+    const flushLocalRemoved = (limit) => {
+      while (pCursor < limit) {
+        if (!usedLocalPrev.has(pCursor)) {
+          const rem = pSlice[pCursor];
+          merged.push({
+            ...rem,
+            id: `DEL-${pStart + pCursor + 1}`,
+            lineLabel: `prev:${rem.lineLabel}`,
+            diffStatus: "removed",
+          });
+        }
+        pCursor += 1;
+      }
+    };
+
+    for (const item of gapNext) {
+      if (item._localPrev >= 0) {
+        flushLocalRemoved(item._localPrev);
+        pCursor = Math.max(pCursor, item._localPrev + 1);
+      }
+      const { _localPrev, ...clean } = item;
+      merged.push(clean);
     }
-    const { _prevIdx, ...clean } = item;
-    merged.push(clean);
+    flushLocalRemoved(pSlice.length);
+
+    if (pEnd < prev.length && nEnd < next.length) {
+      merged.push({ ...next[nEnd], diffStatus: "unchanged" });
+    }
+    pStart = pEnd + 1;
+    nStart = nEnd + 1;
   }
-  flushRemovedBefore(prev.length);
   return merged;
 }
 
@@ -179,8 +308,9 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
   assertNoSecretsInCanvas(markdown, sourcePath);
   if (prevMarkdown) assertNoSecretsInCanvas(prevMarkdown, `${sourcePath} (prev)`);
   const blocks = prevMarkdown ? computePlanDiffBlocks(prevMarkdown, markdown) : parseMarkdownBlocks(markdown);
+  const pathHash = createHash("sha256").update(String(sourcePath)).digest("hex").slice(0, 12);
   const docHash = createHash("sha256").update(`${sourcePath}\n${markdown}`).digest("hex").slice(0, 12);
-  const payload = safeJsonPayload({ title, sourcePath, docHash, hasDiff: Boolean(prevMarkdown), blocks });
+  const payload = safeJsonPayload({ title, sourcePath, pathHash, docHash, hasDiff: Boolean(prevMarkdown), blocks });
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -196,24 +326,28 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
   h1 { margin:0; font-size:1.1rem; }
   .sub { font-size:0.82rem; color:var(--muted); font-family:ui-monospace,monospace; }
   main { max-width:1040px; margin:1.25rem auto; padding:0 1.25rem; }
+  .outdated-tray { background:#1c1917; border:1px solid var(--chg); border-radius:8px; padding:0.8rem 1rem; margin-bottom:1rem; font-size:0.83rem; }
   .blk { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:0.9rem 1.1rem; margin-bottom:0.75rem; transition:border-color 0.15s; cursor:pointer; }
   .blk:hover { border-color:var(--accent); }
   .blk.has-note { border-left:4px solid var(--accent); }
-  .blk.removed { border-color:var(--cut); opacity:0.8; }
-  .blk-head { display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--muted); margin-bottom:0.35rem; font-family:ui-monospace,monospace; }
+  .blk.removed { border-color:var(--cut); opacity:0.82; }
+  .blk.folded { display:none; }
+  .blk-head { display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--muted); margin-bottom:0.35rem; font-family:ui-monospace,monospace; gap:0.5rem; flex-wrap:wrap; }
   pre { margin:0; overflow-x:auto; background:#0b1120; padding:0.75rem; border-radius:6px; font-size:0.82rem; color:#e2e8f0; }
+  del.diff-del { background:rgba(239,68,68,0.22); color:#fca5a5; text-decoration:line-through; padding:0 2px; border-radius:3px; }
+  ins.diff-ins { background:rgba(16,185,129,0.22); color:#6ee7b7; text-decoration:none; padding:0 2px; border-radius:3px; }
   .editor { margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed var(--border); display:none; }
   .blk.open .editor { display:block; }
   .tags { display:flex; gap:0.4rem; margin-bottom:0.5rem; flex-wrap:wrap; }
-  .tag-btn { background:#0b1120; color:var(--muted); border:1px solid var(--border); border-radius:5px; padding:0.25rem 0.6rem; font-size:0.76rem; cursor:pointer; }
+  .tag-btn { background:#0b1120; color:var(--muted); border:1px solid var(--border); border-radius:5px; padding:0.28rem 0.65rem; min-height:28px; font-size:0.76rem; cursor:pointer; }
   .tag-btn.active[data-tag="APPROVE"] { border-color:var(--ok); color:var(--ok); }
   .tag-btn.active[data-tag="CHANGE"] { border-color:var(--chg); color:var(--chg); }
   .tag-btn.active[data-tag="QUESTION"] { border-color:var(--ask); color:var(--ask); }
   .tag-btn.active[data-tag="CUT"] { border-color:var(--cut); color:var(--cut); }
   textarea { width:100%; min-height:64px; background:#0b1120; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.5rem; font-family:inherit; font-size:0.85rem; }
-  footer { position:fixed; bottom:0; left:0; right:0; background:#0b1120; border-top:1px solid var(--border); padding:0.75rem 1.75rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; }
-  .act-btn { background:var(--accent); color:#0f172a; font-weight:600; border:none; border-radius:6px; padding:0.45rem 0.95rem; cursor:pointer; font-size:0.85rem; }
-  .sec-btn { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.85rem; cursor:pointer; font-size:0.85rem; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:#0b1120; border-top:1px solid var(--border); padding:0.75rem 1.75rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+  .act-btn { background:var(--accent); color:#0f172a; font-weight:600; border:none; border-radius:6px; padding:0.45rem 0.95rem; min-height:32px; cursor:pointer; font-size:0.85rem; }
+  .sec-btn { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.85rem; min-height:32px; cursor:pointer; font-size:0.85rem; }
 </style>
 </head>
 <body>
@@ -222,9 +356,15 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
     <h1 id="doc-title"></h1>
     <div class="sub" id="doc-sub"></div>
   </div>
-  <div class="sub">Click any block to annotate · Zero-daemon static HTML</div>
+  <div style="display:flex;gap:0.6rem;align-items:center;">
+    <button class="sec-btn" id="fold-btn" type="button" style="display:none;">Fold Unchanged</button>
+    <div class="sub">Click any block to annotate · Zero-daemon static HTML</div>
+  </div>
 </header>
-<main id="blocks"></main>
+<main>
+  <div id="outdated-box"></div>
+  <div id="blocks"></div>
+</main>
 <footer>
   <div class="sub" id="summary">0 annotations</div>
   <div style="display:flex;gap:0.5rem;">
@@ -236,16 +376,95 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
 <script id="canvas-data" type="application/json">${payload}</script>
 <script>
   const data = JSON.parse(document.getElementById("canvas-data").textContent);
-  const storeKey = "tedy_canvas_" + data.docHash;
+  const storeKey = "tedy_canvas_path_" + data.pathHash;
+  let foldUnchanged = false;
+  let storedRecords = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(storeKey) || "[]");
+    storedRecords = Array.isArray(raw) ? raw : [];
+  } catch {}
+
+  function jaccardNorm(a, b) {
+    const sa = new Set(String(a || "").split(/\\s+/).filter(Boolean));
+    const sb = new Set(String(b || "").split(/\\s+/).filter(Boolean));
+    if (!sa.size || !sb.size) return 0;
+    let inter = 0;
+    for (const w of sa) if (sb.has(w)) inter++;
+    return inter / (sa.size + sb.size - inter);
+  }
+
   let notes = {};
-  try { notes = JSON.parse(localStorage.getItem(storeKey) || "{}"); } catch {}
+  let outdatedNotes = [];
+  function reanchorStoredNotes() {
+    notes = {};
+    outdatedNotes = [];
+    const claimed = new Set();
+    for (const rec of storedRecords) {
+      if (!rec || (!rec.tag && !(rec.comment || "").trim())) continue;
+      let targetIdx = -1;
+      let bestDist = Infinity;
+      data.blocks.forEach((b, idx) => {
+        if (claimed.has(b.id) || b.diffStatus === "removed") return;
+        if (rec.anchorHash && b.anchorHash === rec.anchorHash) {
+          const dist = Math.abs(idx - (rec.orderIdx ?? idx));
+          if (dist < bestDist) { bestDist = dist; targetIdx = idx; }
+        }
+      });
+      if (targetIdx === -1 && rec.normText) {
+        let bestSim = 0;
+        data.blocks.forEach((b, idx) => {
+          if (claimed.has(b.id) || b.diffStatus === "removed" || (rec.kind && b.kind !== rec.kind)) return;
+          const sim = jaccardNorm(rec.normText, b.normText);
+          if (sim >= 0.45 && sim > bestSim) { bestSim = sim; targetIdx = idx; }
+        });
+      }
+      if (targetIdx !== -1) {
+        const blk = data.blocks[targetIdx];
+        claimed.add(blk.id);
+        notes[blk.id] = { tag: rec.tag || "", comment: rec.comment || "" };
+      } else {
+        outdatedNotes.push(rec);
+      }
+    }
+  }
+  reanchorStoredNotes();
+
   document.getElementById("doc-title").textContent = data.title;
   document.getElementById("doc-sub").textContent = data.sourcePath + " (" + data.blocks.length + " blocks)";
+  if (data.hasDiff) {
+    const foldBtn = document.getElementById("fold-btn");
+    foldBtn.style.display = "inline-flex";
+    foldBtn.addEventListener("click", () => {
+      foldUnchanged = !foldUnchanged;
+      foldBtn.textContent = foldUnchanged ? "Show All Blocks" : "Fold Unchanged";
+      render();
+    });
+  }
+
   function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-  function save() { try { localStorage.setItem(storeKey, JSON.stringify(notes)); } catch {} updateFooter(); }
+  function persistCurrentNotes() {
+    const nextRecords = [];
+    data.blocks.forEach((b, idx) => {
+      const n = notes[b.id];
+      if (!n || (!n.tag && !(n.comment || "").trim())) return;
+      nextRecords.push({
+        anchorHash: b.anchorHash,
+        normText: b.normText,
+        kind: b.kind,
+        preview: b.text.split("\\n")[0].slice(0, 90),
+        orderIdx: idx,
+        tag: n.tag || "",
+        comment: n.comment || "",
+      });
+    });
+    for (const old of outdatedNotes) nextRecords.push(old);
+    storedRecords = nextRecords;
+    try { localStorage.setItem(storeKey, JSON.stringify(storedRecords)); } catch {}
+    updateFooter();
+  }
   function updateFooter() {
     const active = Object.values(notes).filter(n => n && (n.tag || (n.comment && n.comment.trim())));
-    document.getElementById("summary").textContent = active.length + " block(s) annotated";
+    document.getElementById("summary").textContent = active.length + " block(s) annotated" + (outdatedNotes.length ? " · " + outdatedNotes.length + " outdated" : "");
   }
   function inlineCode(s) {
     const str = String(s ?? "");
@@ -262,23 +481,59 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
       const n = notes[b.id];
       if (!n || (!n.tag && !(n.comment || "").trim())) continue;
       const preview = b.text.split("\\n")[0].slice(0, 90);
-      const loc = b.lineLabel || b.id;
+      const loc = (b.lineLabel || b.id) + (b.parentHeading ? " [" + b.parentHeading + "]" : "");
       lines.push("- **[" + (n.tag || "NOTE") + "] " + loc + "** (" + inlineCode(preview) + "): " + (n.comment || "").trim());
+    }
+    for (const old of outdatedNotes) {
+      lines.push("- **[OUTDATED:" + (old.tag || "NOTE") + "]** (" + inlineCode(old.preview || "") + "): " + (old.comment || "").trim());
     }
     if (lines.length === 2) lines.push("- Approved as written (no block changes requested).");
     return lines.join("\\n") + "\\n";
   }
   function render() {
+    const outBox = document.getElementById("outdated-box");
+    outBox.innerHTML = outdatedNotes.length
+      ? '<div class="outdated-tray"><strong>Notes from previous revision ([OUTDATED] — block was removed or rewritten):</strong><ul>' +
+        outdatedNotes.map((o, idx) => '<li><code>[' + esc(o.tag || "NOTE") + ']</code> ' + esc(o.preview || "") + " — " + esc(o.comment || "") + ' <button type="button" class="tag-btn" data-dismiss="' + idx + '">Dismiss</button></li>').join("") +
+        "</ul></div>"
+      : "";
+    outBox.querySelectorAll("[data-dismiss]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        outdatedNotes.splice(Number(btn.dataset.dismiss), 1);
+        persistCurrentNotes();
+        render();
+      });
+    });
+
+    const visibleHeadings = new Set();
+    if (foldUnchanged) {
+      data.blocks.forEach((b) => {
+        const hasNote = Boolean(notes[b.id]?.tag || (notes[b.id]?.comment || "").trim());
+        if ((b.diffStatus && b.diffStatus !== "unchanged") || hasNote) {
+          if (b.parentHeading) {
+            const parts = b.parentHeading.split(" > ");
+            for (let k = 1; k <= parts.length; k += 1) visibleHeadings.add(parts.slice(0, k).join(" > "));
+          }
+        }
+      });
+    }
+
     const root = document.getElementById("blocks");
     root.innerHTML = data.blocks.map(b => {
       const n = notes[b.id] || { tag: "", comment: "" };
       const has = Boolean(n.tag || (n.comment && n.comment.trim()));
+      const shouldFold = foldUnchanged && b.diffStatus === "unchanged" && !has && !(b.kind === "heading" && visibleHeadings.has(b.parentHeading ? b.parentHeading + " > " + b.text : b.text));
       const loc = b.lineLabel || "";
+      const crumb = b.parentHeading ? " · " + esc(b.parentHeading) : "";
       const diffBadge = b.diffStatus && b.diffStatus !== "unchanged" ? " · [" + b.diffStatus.toUpperCase() + "]" : "";
-      const prevBox = b.prevText ? '<pre style="opacity:0.75;margin-bottom:0.5rem;border-left:3px solid var(--chg);">Previous:\\n' + esc(b.prevText) + '</pre>' : "";
-      const body = b.kind === "code" || b.kind === "table" ? "<pre>" + esc(b.text) + "</pre>" : "<div>" + esc(b.text).replace(/\\n/g, "<br>") + "</div>";
-      return '<div class="blk' + (has ? " has-note" : "") + (b.diffStatus === "removed" ? " removed" : "") + '" data-id="' + b.id + '">' +
-        '<div class="blk-head"><span>' + b.id + (loc ? " (" + loc + ")" : "") + " · " + b.kind + diffBadge + '</span><span>' + esc(n.tag || "click to annotate") + '</span></div>' +
+      const prevBox = b.prevText && !b.inlineDiffHtml ? '<pre style="opacity:0.75;margin-bottom:0.5rem;border-left:3px solid var(--chg);">Previous:\\n' + esc(b.prevText) + '</pre>' : "";
+      const body = b.inlineDiffHtml
+        ? "<div>" + b.inlineDiffHtml + "</div>"
+        : b.kind === "code" || b.kind === "table"
+          ? "<pre>" + esc(b.text) + "</pre>"
+          : "<div>" + esc(b.text).replace(/\\n/g, "<br>") + "</div>";
+      return '<div class="blk' + (has ? " has-note" : "") + (b.diffStatus === "removed" ? " removed" : "") + (shouldFold ? " folded" : "") + '" data-id="' + b.id + '">' +
+        '<div class="blk-head"><span>' + b.id + (loc ? " (" + loc + ")" : "") + " · " + b.kind + crumb + diffBadge + '</span><span>' + esc(n.tag || "click to annotate") + '</span></div>' +
         prevBox +
         body +
         '<div class="editor" onclick="event.stopPropagation()">' +
@@ -292,11 +547,12 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
       el.addEventListener("click", () => el.classList.toggle("open"));
     });
     root.querySelectorAll(".tag-btn").forEach(btn => {
+      if (!btn.dataset.id) return;
       btn.addEventListener("click", () => {
         const id = btn.dataset.id; const tag = btn.dataset.tag;
         notes[id] = notes[id] || { tag: "", comment: "" };
         notes[id].tag = notes[id].tag === tag ? "" : tag;
-        save(); render();
+        persistCurrentNotes(); render();
         document.querySelector('.blk[data-id="' + id + '"]')?.classList.add("open");
       });
     });
@@ -305,7 +561,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
         const id = ta.dataset.id;
         notes[id] = notes[id] || { tag: "", comment: "" };
         notes[id].comment = ta.value;
-        save();
+        persistCurrentNotes();
       });
     });
     updateFooter();
@@ -323,7 +579,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
     a.download = "canvas-feedback-" + data.docHash + ".md";
     a.click();
   });
-  document.getElementById("clear-btn").addEventListener("click", () => { notes = {}; save(); render(); });
+  document.getElementById("clear-btn").addEventListener("click", () => { notes = {}; outdatedNotes = []; storedRecords = []; try { localStorage.removeItem(storeKey); } catch {} render(); });
   render();
 </script>
 </body>
@@ -347,7 +603,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
   .pills { display:flex; gap:0.5rem; flex-wrap:wrap; font-size:0.8rem; color:var(--muted); }
   .pill { background:var(--panel); border:1px solid var(--border); padding:0.2rem 0.65rem; border-radius:999px; }
   nav { display:flex; gap:0.5rem; padding:0.75rem 1.75rem; background:#111827; border-bottom:1px solid var(--border); flex-wrap:wrap; }
-  button.tab { background:var(--panel); color:var(--text); border:1px solid var(--border); padding:0.38rem 0.85rem; border-radius:6px; cursor:pointer; font-size:0.84rem; }
+  button.tab { background:var(--panel); color:var(--text); border:1px solid var(--border); padding:0.38rem 0.85rem; min-height:30px; border-radius:6px; cursor:pointer; font-size:0.84rem; }
   button.tab.active { border-color:var(--accent); color:var(--accent); font-weight:600; }
   main { max-width:1360px; margin:1.25rem auto; padding:0 1.5rem; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1rem; margin-bottom:1rem; }
@@ -399,9 +655,9 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
     }
     if (tab === "models") {
       const rows = Object.entries(d.models || {}).sort((a,b) => num(b[1]?.output) - num(a[1]?.output)).map(([m, r]) =>
-        "<tr><td><code>" + esc(m) + "</code></td><td>" + num(r?.calls) + "</td><td>" + num(r?.unpricedCalls) + "</td><td>" + num(r?.input) + "</td><td>" + num(r?.cacheRead) + "</td><td>" + num(r?.cacheHitPct) + "%</td><td>" + num(r?.output) + "</td><td>" + num(r?.errors) + "</td></tr>"
+        "<tr><td><code>" + esc(m) + "</code></td><td>" + num(r?.calls) + " (" + num(r?.subagentCalls) + " sub)</td><td>" + num(r?.unpricedCalls) + "</td><td>" + num(r?.cacheWrite) + " (" + num(r?.sawtoothCalls) + " >200K)</td><td>" + num(r?.cacheRead) + "</td><td>" + num(r?.cacheHitPct) + "%</td><td>" + num(r?.output) + "</td><td>" + num(r?.errors) + "</td></tr>"
       ).join("") || "<tr><td colspan='8'>No transcript model entries in window</td></tr>";
-      el.innerHTML = '<div class="card"><h2>7-Day Per-Model Token, Cache-Hit & Error Telemetry</h2><table><thead><tr><th>Model</th><th>Calls</th><th>Unpriced</th><th>Input+Write</th><th>Cache Read</th><th>Cache Hit %</th><th>Output</th><th>Errors</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      el.innerHTML = '<div class="card"><h2>7-Day Per-Model Token, Cache-Write Sawtooth & Error Telemetry</h2><table><thead><tr><th>Model</th><th>Calls (Sub)</th><th>Unpriced</th><th>Cache Write (>200K)</th><th>Cache Read</th><th>Cache Hit %</th><th>Output</th><th>Errors</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
       return;
     }
     const adrs = [...(d.graph?.adrs || [])].reverse().map(a =>

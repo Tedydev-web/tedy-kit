@@ -2,9 +2,10 @@ import { closeSync, existsSync, fstatSync, openSync, readFileSync, statSync } fr
 import { basename, dirname, join, resolve } from "node:path";
 import { githubWriteDryRun, parseFlags } from "../lib/cli-flags.mjs";
 import { parseDraft } from "../lib/draft-lint.mjs";
-import { classify, dataOnlyCommand, kitScriptCall, splitSegments, tokenize } from "./git-gate.mjs";
 import { readTranscriptTail, resolveTranscriptPath } from "../lib/hook-io.mjs";
 import { itemCommand, parseArgs, readBatch, shownSummary } from "../lib/publish-batch.mjs";
+import { expandHome, splitSegments, tokenize } from "../lib/shell-segments.mjs";
+import { commandTokens, dataOnlyCommand, kitScriptCall } from "../lib/shell-unreadable.mjs";
 
 const SCRIPT = /github-write\.mjs$/;
 const PUBLISH_COMMANDS = new Set(["post", "reply", "edit"]);
@@ -22,9 +23,9 @@ export function publishes(command, cwd, read) {
   let dir = cwd;
   const data = dataOnlyCommand(command);
   for (const segment of splitSegments(command)) {
-    const action = classify(segment, dir);
-    if (action.kind === "cd") {
-      dir = action.dir;
+    const [program, ...progArgs] = commandTokens(segment);
+    if (program === "cd") {
+      dir = resolve(dir, expandHome(progArgs[0] ?? "~"));
       continue;
     }
     const tokens = tokenize(segment);

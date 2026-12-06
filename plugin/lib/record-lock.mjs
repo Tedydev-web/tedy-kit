@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, readlinkSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, constants, fstatSync, linkSync, mkdirSync, openSync, readFileSync, readlinkSync, readSync, renameSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { logGate, logRefusal } from "./hook-io.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 const FOREIGN_LOCK_MS = 30 * 60 * 1000;
+const OPEN_NOFOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 
 const digest = (key) => createHash("sha256").update(key).digest("hex").slice(0, 16);
 
@@ -28,6 +30,7 @@ const startOf = (pid) =>
   });
 
 const OWN_NS = fromProc(() => readlinkSync("/proc/self/ns/pid"));
+const OWN_HOST = hostname();
 const OWN_START = startOf(process.pid);
 const COMMAND = [basename(process.argv[1] ?? "") || "node", process.argv[2]].filter(Boolean).join(" ");
 
@@ -42,15 +45,27 @@ function alive(pid) {
   }
 }
 
+function readFdText(fd, size) {
+  const cap = Math.min(Math.max(Number(size) || 4096, 256), 65_536);
+  const buf = Buffer.alloc(cap);
+  const bytes = readSync(fd, buf, 0, cap, 0);
+  return buf.subarray(0, bytes).toString("utf8");
+}
+
 function readLock(path) {
+  let fd;
   let text;
   let mtimeMs;
   try {
-    text = readFileSync(path, "utf8");
-    mtimeMs = statSync(path).mtimeMs;
+    fd = openSync(path, OPEN_NOFOLLOW);
+    const st = fstatSync(fd);
+    mtimeMs = st.mtimeMs;
+    text = readFdText(fd, st.size);
   } catch (error) {
-    if (error.code === "ENOENT") return null;
+    if (error.code === "ENOENT" || error.code === "ELOOP") return null;
     throw error;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
   let lock = null;
   try {
@@ -62,10 +77,12 @@ function readLock(path) {
   return { text, mtimeMs, lock };
 }
 
-function stale({ lock, mtimeMs }, now) {
-  if (!lock || lock.ns !== OWN_NS) return now - mtimeMs > FOREIGN_LOCK_MS;
-  if (!alive(lock.pid)) return true;
-  const live = typeof lock.start === "string" ? startOf(lock.pid) : null;
+export function isStaleLock({ lock, mtimeMs }, now, { ownNs = OWN_NS, ownHost = OWN_HOST, isAlive = alive, pidStart = startOf } = {}) {
+  if (!lock) return now - mtimeMs > FOREIGN_LOCK_MS;
+  const sameMachine = ownNs !== null ? lock.ns === ownNs : Boolean(lock.host && lock.host === ownHost);
+  if (!sameMachine) return now - mtimeMs > FOREIGN_LOCK_MS;
+  if (!isAlive(lock.pid)) return true;
+  const live = ownNs !== null && typeof lock.start === "string" ? pidStart(lock.pid) : null;
   return live !== null && live !== lock.start;
 }
 
@@ -85,14 +102,50 @@ function create(path, content) {
   return true;
 }
 
-function unlinkIfSame(path, text) {
-  if (readLock(path)?.text !== text) return false;
+export function unlinkIfSame(path, text) {
+  let fd;
+  let origSt;
+  let currentText;
   try {
-    unlinkSync(path);
+    fd = openSync(path, OPEN_NOFOLLOW);
+    origSt = fstatSync(fd, { bigint: true });
+    currentText = readFdText(fd, Number(origSt.size));
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    if (error.code === "ENOENT" || error.code === "ELOOP") return false;
+    throw error;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
-  return true;
+  if (currentText !== text) return false;
+  const aside = `${path}.reclaim.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    renameSync(path, aside);
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  }
+  try {
+    const movedSt = statSync(aside, { bigint: true });
+    const movedText = readFileSync(aside, "utf8");
+    const sameInode = origSt.dev === 0n ? movedText === text : movedSt.dev === origSt.dev && movedSt.ino === origSt.ino && movedText === text;
+    if (!sameInode) {
+      try {
+        linkSync(aside, path);
+      } catch {}
+      try {
+        unlinkSync(aside);
+      } catch {}
+      return false;
+    }
+    unlinkSync(aside);
+    return true;
+  } catch (error) {
+    try {
+      unlinkSync(aside);
+    } catch {}
+    if (error.code === "ENOENT") return false;
+    throw error;
+  }
 }
 
 const heldRefusal = (key, held) =>
@@ -101,10 +154,10 @@ const heldRefusal = (key, held) =>
 function tryAcquire(key, state) {
   const path = lockPath(key, state);
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const content = JSON.stringify({ key, pid: process.pid, ns: OWN_NS, start: OWN_START, at: new Date().toISOString(), command: COMMAND });
+  const content = JSON.stringify({ key, pid: process.pid, ns: OWN_NS, host: OWN_HOST, start: OWN_START, at: new Date().toISOString(), command: COMMAND });
   if (create(path, content)) return { path, content };
   const held = readLock(path);
-  if ((held === null || (stale(held, Date.now()) && unlinkIfSame(path, held.text))) && create(path, content)) return { path, content };
+  if ((held === null || (isStaleLock(held, Date.now()) && unlinkIfSame(path, held.text))) && create(path, content)) return { path, content };
   return { held: readLock(path) ?? held };
 }
 

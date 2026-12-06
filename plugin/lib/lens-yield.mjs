@@ -194,7 +194,11 @@ const USAGE = "usage: lens-yield.mjs report [--projects <dir>] [--drafts <dir>] 
 
 function main(input) {
   const [command, ...args] = input;
-  const { positional, flags } = parseFlags(args);
+  const { positional, flags, unknownFlags } = parseFlags(args, { boolean: [], value: ["projects", "drafts", "replies", "repo", "classes"] });
+  if (unknownFlags.length) {
+    console.error(USAGE);
+    return 2;
+  }
   if (command === "report") return report(flags);
   if (command === "replies") return replies(positional[0], flags);
   console.error(USAGE);

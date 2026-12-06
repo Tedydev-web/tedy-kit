@@ -1,8 +1,10 @@
 import { basename, resolve } from "node:path";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { INTERPRETER, SHELLS, STDIN_FEED, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "./shell-program-arguments.mjs";
-import { tokenize } from "./shell-segments.mjs";
+import { splitSegments, substitutions, tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
+
+export const DATA_PROGRAMS = new Set(["printf", "echo", "cat", "tee", "mkdir", "cp", "mv", "rm", "touch", "chmod", "cd", "true"]);
 
 export const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 export const WRAPPERS = new Map([
@@ -105,6 +107,27 @@ export function commandWords(segment, keep) {
 }
 
 export const commandTokens = (segment, keep) => commandWords(segment, keep).tokens;
+
+export function kitScriptCall(segment) {
+  const all = tokenize(segment);
+  const tokens = strippedTokens(segment);
+  const [word = "", ...args] = tokens;
+  const program = basename(word);
+  const viaXargs = all.slice(0, all.length - tokens.length).some((token) => basename(token) === "xargs");
+  if (KIT_SCRIPTS.includes(program)) return { words: [program, ...args], viaXargs };
+  if (!INTERPRETER.test(program)) return null;
+  const { script, index } = scriptOperand(program, args);
+  return script !== undefined && KIT_SCRIPTS.includes(basename(script)) ? { words: [basename(script), ...args.slice(index + 1)], viaXargs } : null;
+}
+
+export function dataOnlySegment(segment) {
+  if (substitutions(segment)?.length !== 0) return false;
+  const [word, ...args] = tokenize(segment);
+  if (word === "printf") return !args.some((arg) => arg.startsWith("-v"));
+  return DATA_PROGRAMS.has(word);
+}
+
+export const dataOnlyCommand = (command) => splitSegments(command, false).every(dataOnlySegment);
 
 export function gitOptions(args, cwd) {
   let dir = cwd;

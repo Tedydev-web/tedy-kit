@@ -204,7 +204,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scope re-review to prior findings (#2112)
   - Fresh evidence before any completion claim
   - Rules reach subagents only through the dispatch prompt (#237)
-  - Description trap
+  - Description workflow-summary trap (`skills/writing-skills/SKILL.md#L95`)
   - Prefer a gate over prose (#384)
   - Name the inputs or failure modes the spec implies and no test exercises, and pin each with a test (Review Focus)
   - The reviewer lists every behaviour it set aside as outside the plan or spec, and the caller rules on each line
@@ -1591,7 +1591,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scope re-review to prior findings (#2112)
   - Fresh evidence before any completion claim
   - Rules reach subagents only through the dispatch prompt (#237)
-  - Description trap
+  - Description workflow-summary trap (`skills/writing-skills/SKILL.md#L95`)
   - Prefer a gate over prose (#384)
   - Name the inputs or failure modes the spec implies and no test exercises, and pin each with a test (Review Focus)
   - The reviewer lists every behaviour it set aside as outside the plan or spec, and the caller rules on each line
@@ -2055,7 +2055,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scope re-review to prior findings (#2112)
   - Fresh evidence before any completion claim
   - Rules reach subagents only through the dispatch prompt (#237)
-  - Description trap
+  - Description workflow-summary trap (`skills/writing-skills/SKILL.md#L95`)
   - Prefer a gate over prose (#384)
   - Name the inputs or failure modes the spec implies and no test exercises, and pin each with a test (Review Focus)
   - The reviewer lists every behaviour it set aside as outside the plan or spec, and the caller rules on each line

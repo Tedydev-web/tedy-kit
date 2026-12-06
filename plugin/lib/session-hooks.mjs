@@ -155,38 +155,77 @@ export const languageReminder = (language, host = "claude") => {
 export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (!Array.isArray(entries) || !entries.length) return "";
   const askMap = new Map();
+  let lastAgyQuestion = "";
   const settled = [];
   const drafts = new Set();
   const prs = new Set();
+  const commits = new Set();
+  const touchedFiles = new Set();
+  const errorCodes = new Set();
+
+  const scanTextAnchors = (txt) => {
+    const str = String(txt ?? "");
+    if (!str) return;
+    for (const dm of str.matchAll(/\b(plans\/drafts\/[\w./-]+\.md)\b/g)) drafts.add(dm[1]);
+    for (const pm of str.matchAll(/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g)) prs.add(`#${pm[1]}`);
+    for (const gm of str.matchAll(/\bgithub-write\.mjs\s+(?:pr-body|reply)\s+(\d+)\b/g)) prs.add(`#${gm[1]}`);
+    for (const cm of str.matchAll(/\b(?:\[[\w./-]+\s+([0-9a-f]{7,12})\]|HEAD is now at ([0-9a-f]{7,12}))/g)) commits.add(cm[1] || cm[2]);
+    for (const em of str.matchAll(/\b(ERR_[A-Z0-9_]+|E(?:NOENT|ACCES|PERM|EXIST|PIPE|TIMEDOUT)|(?:Type|Syntax|Reference|Assertion)Error)\b/g)) errorCodes.add(em[1]);
+  };
+
+  const recordPath = (rawPath) => {
+    if (typeof rawPath !== "string" || !rawPath) return;
+    if (rawPath.includes("plans/drafts/")) {
+      drafts.add(rawPath.slice(rawPath.indexOf("plans/drafts/")));
+      return;
+    }
+    const clean = rawPath.split("/").slice(-3).join("/");
+    if (clean && !clean.startsWith(".")) touchedFiles.add(clean);
+  };
 
   for (const entry of entries) {
+    if (Array.isArray(entry?.tool_calls)) {
+      for (const tc of entry.tool_calls) {
+        const tName = String(tc?.name ?? "");
+        const args = tc?.args ?? {};
+        if (tName === "ask_question" || tName === "AskUserQuestion") {
+          const qs = Array.isArray(args.questions) ? args.questions.map((q) => String(q?.question ?? "").trim()).filter(Boolean) : [];
+          lastAgyQuestion = qs.join(" / ").slice(0, 120) || "decision";
+          if (tc.id) askMap.set(tc.id, lastAgyQuestion);
+        }
+        for (const p of [args.Path, args.file_path, args.path, args.TargetFile]) recordPath(p);
+        scanTextAnchors(args.CommandLine ?? args.command ?? "");
+      }
+    }
+    if ((entry?.type === "TOOL_EXECUTION" || entry?.type === "TOOL_OUTPUT" || entry?.type === "GENERIC" || entry?.source === "TOOL") && lastAgyQuestion) {
+      const out = String(entry?.output ?? entry?.result ?? entry?.content ?? "");
+      if (/\bA1\s*:/.test(out)) {
+        const cleanAns = out.replace(/^Duration:[^\n]*\n?/i, "").replace(/\s+/g, " ").trim().slice(0, 140);
+        if (cleanAns && !secretShaped(cleanAns)) settled.push(`${lastAgyQuestion} -> ${cleanAns}`);
+        lastAgyQuestion = "";
+      }
+      scanTextAnchors(out.slice(0, 2000));
+    }
     const content = entry?.message?.content;
     if (!Array.isArray(content)) continue;
     for (const part of content) {
       if (part?.type === "tool_use") {
         const name = String(part.name ?? "");
         const inp = part.input ?? {};
-        if (name === "AskUserQuestion" && part.id) {
+        if ((name === "AskUserQuestion" || name === "ask_question") && part.id) {
           const qs = Array.isArray(inp.questions) ? inp.questions.map((q) => String(q?.question ?? "").trim()).filter(Boolean) : [];
           askMap.set(part.id, qs.join(" / ").slice(0, 120) || "decision");
         }
-        for (const rawPath of [inp.file_path, inp.path, inp.Path, inp.TargetFile, inp.AbsolutePath]) {
-          if (typeof rawPath === "string" && rawPath.includes("plans/drafts/")) {
-            const idx = rawPath.indexOf("plans/drafts/");
-            drafts.add(rawPath.slice(idx));
-          }
-        }
-        const cmd = String(inp.command ?? "");
-        if (cmd) {
-          for (const dm of cmd.matchAll(/\b(plans\/drafts\/[\w./-]+\.md)\b/g)) drafts.add(dm[1]);
-          for (const pm of cmd.matchAll(/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g)) prs.add(`#${pm[1]}`);
-          for (const gm of cmd.matchAll(/\bgithub-write\.mjs\s+(?:pr-body|reply)\s+(\d+)\b/g)) prs.add(`#${gm[1]}`);
-        }
-      } else if (part?.type === "tool_result" && part.tool_use_id && askMap.has(part.tool_use_id)) {
-        const qText = askMap.get(part.tool_use_id);
+        for (const rawPath of [inp.file_path, inp.path, inp.Path, inp.TargetFile, inp.AbsolutePath]) recordPath(rawPath);
+        scanTextAnchors(inp.command ?? inp.CommandLine ?? "");
+      } else if (part?.type === "tool_result") {
         const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
-        const cleanAns = rawAns.replace(/\s+/g, " ").trim().slice(0, 140);
-        if (cleanAns && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
+        if (part.tool_use_id && askMap.has(part.tool_use_id)) {
+          const qText = askMap.get(part.tool_use_id);
+          const cleanAns = rawAns.replace(/\s+/g, " ").trim().slice(0, 140);
+          if (cleanAns && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
+        }
+        scanTextAnchors(rawAns.slice(0, 2000));
       }
     }
   }
@@ -195,6 +234,14 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (settled.length) lines.push(`Settled user decisions this session: ${settled.slice(-4).join(" | ")}`);
   if (prs.size) lines.push(`Touched PR(s): ${[...prs].slice(-4).join(", ")}`);
   if (drafts.size) lines.push(`Active draft path(s): ${[...drafts].slice(-5).join(", ")}`);
+  const anchorParts = [
+    commits.size ? `commits=[${[...commits].slice(-4).join(",")}]` : "",
+    touchedFiles.size ? `files=[${[...touchedFiles].slice(-5).join(",")}]` : "",
+    errorCodes.size ? `errors=[${[...errorCodes].slice(-4).join(",")}]` : "",
+  ].filter(Boolean);
+  if (anchorParts.length && (settled.length || prs.size || drafts.size || commits.size || errorCodes.size)) {
+    lines.push(`Mechanical session anchors: ${anchorParts.join(" · ")}`);
+  }
   if (lines.length) {
     lines.push('Past-session memory: run `node <plugin>/scripts/tedy.mjs session search "<keywords>"` before re-asking settled context.');
   }
@@ -263,6 +310,13 @@ export function waitingNotice(map, cap = BLOCK_CAP) {
 
 export const BLOCK_CAP = 3000;
 
+export function sessionStartBodyRoom(prefixParts = [], cap = BLOCK_CAP) {
+  const used = prefixParts
+    .filter(Boolean)
+    .reduce((sum, part) => sum + String(part).length + 2, 0);
+  return Math.max(240, cap - used);
+}
+
 function capped(cap, text) {
   if (text.length <= cap) return text;
   const tail = `\n- … more; ${MORE}`;
@@ -286,8 +340,11 @@ function runPendingHandoffs() {
     }
     const cwd = input.cwd ?? process.cwd();
     const resolved = resolveMap(cwd);
+    const cfgWarn = configWarning();
+    const appNotice = approvalNotice();
     const agenda = agendaNotice(cwd);
-    const notice = [configWarning(), approvalNotice(), agenda, resolved && waitingNotice(resolved.map, BLOCK_CAP - agenda.length)].filter(Boolean).join("\n\n");
+    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda], BLOCK_CAP);
+    const notice = [cfgWarn, appNotice, agenda, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
     if (notice) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: notice } }));
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "skip-on-error", error: error.message });

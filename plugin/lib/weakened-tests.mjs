@@ -109,8 +109,8 @@ export function weakenedTests(repo, base) {
 }
 
 export function run() {
-  const { flags } = parseFlags(process.argv.slice(2));
-  if (!flags.base) {
+  const { flags, unknownFlags } = parseFlags(process.argv.slice(2), { boolean: [], value: ["base"] });
+  if (unknownFlags.length || !flags.base) {
     console.error("usage: weakened-tests.mjs --base <integration branch>");
     return exitAfterOutput(2);
   }
