@@ -303,7 +303,7 @@ export function scanModuleAndContractEdges(repo) {
         const resolved = relative(repo, resolve(dirname(abs), m[1]));
         if (existsSync(join(repo, resolved))) addEdge(fromRel, resolved, "tests");
       }
-      for (const m of text.matchAll(/["']((?:plugin|scripts|docs\/specs)\/[A-Za-z0-9_./-]+\.(?:mjs|md|json))["']/g)) {
+      for (const m of text.matchAll(/["']((?:plugin|scripts|docs\/specs)\/[A-Za-z0-9_./-]+\.(?:mjs|md|json|sh|yml))["']/g)) {
         if (existsSync(join(repo, m[1]))) addEdge(fromRel, m[1], "tests");
       }
     }
@@ -319,13 +319,13 @@ export function scanModuleAndContractEdges(repo) {
   for (const abs of mdAndJsonFiles) {
     const fromRel = relative(repo, abs);
     const text = readFileSync(abs, "utf8");
-    for (const m of text.matchAll(/(?:\$\{CLAUDE_PLUGIN_ROOT\}|<plugin>)\/([A-Za-z0-9_./-]+\.(?:mjs|md|json))/g)) {
+    for (const m of text.matchAll(/(?:\$\{CLAUDE_PLUGIN_ROOT\}|<plugin>)\/([A-Za-z0-9_./-]+\.(?:mjs|md|json|sh|yml))/g)) {
       const target = `plugin/${m[1]}`;
       if (existsSync(join(repo, target))) {
         addEdge(fromRel, target, target.endsWith(".mjs") ? "cli-call" : "markdown-ref");
       }
     }
-    for (const m of text.matchAll(/\b((?:plugin|scripts|docs\/specs)\/[A-Za-z0-9_./-]+\.(?:mjs|md|json))\b/g)) {
+    for (const m of text.matchAll(/\b((?:plugin|scripts|docs\/specs)\/[A-Za-z0-9_./-]+\.(?:mjs|md|json|sh|yml))\b/g)) {
       if (existsSync(join(repo, m[1]))) {
         const kind = fromRel.startsWith("docs/specs/") ? "specifies" : m[1].endsWith(".mjs") ? "cli-call" : "markdown-ref";
         addEdge(fromRel, m[1], kind);

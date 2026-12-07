@@ -80,6 +80,7 @@ export const FIXED_CEILINGS_REGISTRY = Object.freeze([
   { id: "approved-grant-ttl-ms", file: "plugin/lib/action-grant.mjs", symbol: "GRANT_TTL_MS", expected: "15 * 60 * 1000", taxonomy: "grant-ttl", spec: "docs/specs/approvals.md", specRe: /\b15 minutes\b/, reason: "Expire one-use approved AP grants after 15 minutes" },
   { id: "non-prod-lease-ttl-ms", file: "plugin/lib/action-grant.mjs", symbol: "LEASE_TTL_MS", expected: "30 * 60 * 1000", taxonomy: "grant-ttl", spec: "docs/specs/approvals.md", specRe: /\b30-minute\b/, reason: "Expire scoped non-prod infra leases after 30 minutes" },
   { id: "gemini-inline-cap-bytes", file: "plugin/lib/antigravity-build.mjs", symbol: "GEMINI_CAP_BYTES", expected: "24_000", taxonomy: "context-budget", reason: "Respect Antigravity 24 KB GEMINI.md inline ceiling" },
+  { id: "prd-shard-threshold-bytes", file: "plugin/lib/prd-section.mjs", symbol: "SHARD_THRESHOLD_BYTES", expected: "50 * 1024", taxonomy: "context-budget", spec: "docs/specs/extensibility.md", specRe: /\b50 KB\b/, reason: "Shard oversized PRD/spec documents above 50 KB into line-indexed TOC chunks" },
   { id: "fixture-http-body-bytes", file: "plugin/lib/anthropic-model-fixture.mjs", symbol: "MAX_BODY_BYTES", expected: "2 * 1024 * 1024", taxonomy: "security-bound", reason: "Reject oversized loopback fixture requests >2 MiB with HTTP 413" },
 ]);
 

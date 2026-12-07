@@ -4,7 +4,12 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildAntigravityPlugin, compileRulesForAgy } from "./antigravity-build.mjs";
-import { validateFourStageWitness } from "./eval-rubric-harness.mjs";
+import {
+  estimateAaNoiseFloor,
+  materializeReadOnlyGraderSnapshot,
+  validateFourStageWitness,
+  verifyReadOnlyGraderSnapshot,
+} from "./eval-rubric-harness.mjs";
 import { weakening } from "./weakened-tests.mjs";
 
 export {
@@ -12,15 +17,23 @@ export {
   aggregateRunStats,
   auditCandidateBlinding,
   checkUnplantedZeroReport,
+  clearsNoiseFloor,
+  createPreEditSnapshot,
+  estimateAaNoiseFloor,
   gradeTemporalDag,
+  materializeReadOnlyGraderSnapshot,
   projectBlindedPair,
   reconcileSwappedPairJudgment,
+  removeReadOnlySnapshot,
+  rollbackToSnapshot,
   runPlantADefectAudit,
   scoreCanaryTriggerMatrix,
   scorePassAtKAndPassAllK,
   stageCanaryTriggerMatrix,
   summarizeDagHookPromotions,
   validateFourStageWitness,
+  verifyReadOnlyGraderSnapshot,
+  withAutoRollback,
 } from "./eval-rubric-harness.mjs";
 
 const VERIFIED_DIR = fileURLToPath(new URL("../evals/verified", import.meta.url));
@@ -332,6 +345,48 @@ export function verifyCommittedFixturesWitness(verifiedDir = VERIFIED_DIR) {
     }
   }
   return { ok: failures.length === 0, checked: results.length, failures, results };
+}
+
+export function verifyGrader({ verifiedDir = VERIFIED_DIR, materializeDir = null } = {}) {
+  const fixtures = verifyCommittedFixtures(verifiedDir);
+  const witness = verifyCommittedFixturesWitness(verifiedDir);
+  let snapshot = null;
+  let snapshotVerification = null;
+  if (materializeDir && fixtures.ok && witness.ok) {
+    snapshot = materializeReadOnlyGraderSnapshot(verifiedDir, materializeDir);
+    snapshotVerification = verifyReadOnlyGraderSnapshot(snapshot.snapshotDir, { expectedTreeSha256: snapshot.manifest.treeSha256 });
+  }
+  const ok = fixtures.ok && witness.ok && (!materializeDir || Boolean(snapshotVerification?.ok));
+  return {
+    ok,
+    fixtures,
+    witness,
+    snapshot: snapshot ? { snapshotDir: snapshot.snapshotDir, manifestPath: snapshot.manifestPath, treeSha256: snapshot.manifest.treeSha256, fileCount: snapshot.manifest.fileCount } : null,
+    snapshotVerification,
+  };
+}
+
+export function formatVerifyGraderSummary(res) {
+  const snap = res.snapshot ? `, materialized=${res.snapshot.snapshotDir} sha256:${res.snapshot.treeSha256.slice(0, 12)}` : "";
+  return `verify-grader: ${res.ok ? "ok" : "FAIL"} (fixtures=${res.fixtures.checked}, witness=${res.witness.checked}${snap})\n`;
+}
+
+export function runAaNoiseFiles(paths) {
+  const readArm = (p) => {
+    const raw = JSON.parse(readFileSync(resolve(p), "utf8"));
+    return Array.isArray(raw) ? raw : Array.isArray(raw?.runs) ? raw.runs : raw;
+  };
+  const first = readArm(paths[0]);
+  const noise =
+    paths.length === 2
+      ? estimateAaNoiseFloor(first, readArm(paths[1]))
+      : first && !Array.isArray(first) && Array.isArray(first.arm1) && Array.isArray(first.arm2)
+        ? estimateAaNoiseFloor(first.arm1, first.arm2)
+        : estimateAaNoiseFloor(first);
+  const summary = noise.ok
+    ? `aa-noise: n=(${noise.n1},${noise.n2}) mean=(${noise.meanA1.toFixed(4)},${noise.meanA2.toFixed(4)}) observedDelta=${noise.observedDelta.toFixed(4)} seDiff=${noise.seDiff.toFixed(4)} minSignal=${noise.minSignalThreshold.toFixed(4)}\n`
+    : `aa-noise: ${noise.reason}\n`;
+  return { noise, summary };
 }
 
 const PASS_AUTH_ENV = [

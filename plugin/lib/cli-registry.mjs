@@ -113,7 +113,7 @@ export function isSafeLocalUiCheckArgs(args) {
       i += 1;
       continue;
     }
-    if (a.startsWith("--width=") || a.startsWith("--height=") || a === "--json") continue;
+    if (a.startsWith("--width=") || a.startsWith("--height=") || a === "--json" || a === "--tma") continue;
     if (!a.startsWith("-") && !target) {
       target = a;
       continue;
@@ -140,6 +140,7 @@ const TEDY_PURE_READ_TOP = new Set([
   "impact",
   "trace-slice",
   "audit",
+  "aa-noise",
   "domain-check",
 ]);
 
@@ -210,7 +211,7 @@ export const CLI_CAPABILITIES = {
   "handoff.mjs": { id: "handoff", readVerbs: ["list", "check", ...HELP_ONLY], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "infra-run.mjs": { id: "infra-run", readVerbs: ["read", "preview", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
   "kb-search.mjs": { id: "kb-search", readVerbs: ["search", "agenda", "get", "stats", ...HELP_ONLY], reviewerVerbs: ["search", "agenda", "get", "stats"], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
-  "kit-ctl.mjs": { id: "kit-ctl", readVerbs: ["check", "inspect", "trace-slice", "adr", "impact", "audit", ...HELP_ONLY], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "kit-ctl.mjs": { id: "kit-ctl", readVerbs: ["check", "inspect", "trace-slice", "adr", "impact", "audit", "aa-noise", ...HELP_ONLY], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "kit-digest.mjs": { id: "kit-digest", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "labels.mjs": { id: "labels", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "lens-yield.mjs": { id: "lens-yield", readVerbs: ["report", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
@@ -220,7 +221,7 @@ export const CLI_CAPABILITIES = {
   "pending.mjs": { id: "pending", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "pr-env-names.mjs": { id: "pr-env-names", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "pr-execution-surface.mjs": { id: "pr-execution-surface", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
-  "prd-section.mjs": { id: "prd-section", readVerbs: ["find", "index", ...HELP_ONLY], reviewerVerbs: ["find", "index"], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "prd-section.mjs": { id: "prd-section", readVerbs: ["find", "index", "shard", ...HELP_ONLY], reviewerVerbs: ["find", "index", "shard"], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "prior-art-index.mjs": { id: "prior-art-index", readVerbs: ["check", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "prior-art-sweep.mjs": { id: "prior-art-sweep", readPredicate: (args) => args.length === 1 && ["--list-domains", ...HELP_ONLY].includes(args[0]), trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "prior-art-verify.mjs": { id: "prior-art-verify", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), effects: { writesState: false, networkWrite: false, mutatesHost: false } },

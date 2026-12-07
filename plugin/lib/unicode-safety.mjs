@@ -39,7 +39,7 @@ export function findUnsafeUnicode(text) {
   return hits;
 }
 
-const ANSI_AND_CTRL_RE = /\x1B(?:\[[0-?]*[ -/]*[@-~]|\]8;[^\x07\x1B\r\n\s;]*;[^\x07\x1B\r\n\s]*(?:\x07|\x1B\\)|[@-Z\\-_])|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g;
+const ANSI_AND_CTRL_RE = /\x1B(?:\[[0-?]*[ -/]*[@-~]|\][0-9]*;[^\x07\x1B\r\n]{0,2048}(?:\x07|\x1B\\)|[@-Z\\-_])|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g;
 const INVISIBLE_FORMAT_RE = /[\u061C\u115F\u1160\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\u3164\uFEFF\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
 
 export function stripTerminalControls(text) {

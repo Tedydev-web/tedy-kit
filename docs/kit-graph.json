@@ -3920,7 +3920,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-07 (user decisions: ship Track 4 — the final track of the 100%-manifest 29-project distillation approved in-thread — adding a zero-dependency loopback Anthropic `/v1/messages` SSE/JSON model fixture for `$0` offline Claude smoke verification, deterministic blinding/swapped-pair/pass@k-vs-pass^k/canary-matrix/plant-a-defect/temporal-DAG/`EVAL_REPORT_UNPLANTED_ZERO`/4-stage-Witness eval primitives in `plugin/lib/eval-rubric-harness.mjs` + `plugin/lib/verified-eval.mjs`, a 4-invariant dual-host packaging/upgrade/uninstall acceptance suite in `plugin/lib/distribution-acceptance.mjs`, and per-cwd/default session isolation for `plugin/lib/outbox.mjs` + `plugin/lib/action-grant.mjs` while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (closing pre-existing wildcard `session === \"default\"` grant/staged asymmetry in `plugin/lib/action-grant.mjs`).",
+      "statusLine": "Status: accepted 2026-12-07 (user decisions: ship Track 4 — the final track of the 100%-manifest 29-project distillation approved in-thread — adding a zero-dependency loopback Anthropic `/v1/messages` SSE/JSON model fixture for `$0` offline Claude smoke verification, deterministic blinding/swapped-pair/pass@k-vs-pass^k/canary-matrix/plant-a-defect/temporal-DAG/`EVAL_REPORT_UNPLANTED_ZERO`/4-stage-Witness eval primitives in `plugin/lib/eval-rubric-harness.mjs` + `plugin/lib/verified-eval.mjs`, a 4-invariant dual-host packaging/upgrade/uninstall acceptance suite in `plugin/lib/distribution-acceptance.mjs`, and per-cwd/default session isolation for `plugin/lib/outbox.mjs` + `plugin/lib/action-grant.mjs` while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (closing pre-existing wildcard `session === \"default\"` grant/staged asymmetry in `plugin/lib/action-grant.mjs`) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md) (Track 6 `0444` read-only grader materialization, `A/A` noise-floor estimator, and pre-edit auto-rollback).",
       "decisionBullets": [
         "**Zero-dep loopback Anthropic fixture (`plugin/lib/anthropic-model-fixture.mjs` + `plugin/lib/dual-host-smoke.mjs` `fixture-smoke`).**",
         "Bind strictly to `127.0.0.1:0`, enforce an immediate `2 MiB` body cap (`413`), strip transport auth/secret/session headers before recording incoming payloads (`claude-incoming-N.js",
@@ -3955,6 +3955,10 @@
         {
           "id": "0082",
           "kind": "extends"
+        },
+        {
+          "id": "0083",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -3983,7 +3987,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 5 covering the first three high-leverage remaining `L2–L4` distillation clusters across context/cache protection, security boundaries, static egress/availability/ceiling governance, and structural graph/pinning precision while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md).",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 5 covering the first three high-leverage remaining `L2–L4` distillation clusters across context/cache protection, security boundaries, static egress/availability/ceiling governance, and structural graph/pinning precision while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md). Extended by [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md) (wiring `plugin/lib/line-ranges.mjs` into lossless PRD sharding and `plugin/lib/process-safety.mjs` into headless Chrome cleanup).",
       "decisionBullets": [
         "**Dual-host hook spill, host surface detection, shell RC protection, default-session closure, and PID-reuse safety:**",
         "Extend `plugin/lib/hook-io.mjs` with `pruneStaleHookSpills` (7-day TTL cleanup with `ENOENT`-only ignore inside `spillHookOutput`), shared `isT3Host`, and `detectRuntimeHost` (`t3-",
@@ -4010,7 +4014,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0083",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0082"
       ],
@@ -4030,6 +4039,54 @@
         "plugin/lib/session-hooks.mjs",
         "plugin/lib/shell-segments.mjs",
         "plugin/lib/source-pins.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0083",
+      "file": "docs/adr/0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md",
+      "title": "Track 6 — Untrusted PR sanitization, `BLOCKED`/fork merge-readiness guards, read-only worktree audit, lossless PRD sharding, WCAG 2.2 AA CDP auditing, `0600` resumable HITL wizard, and eval snapshot/A/A noise hardening",
+      "date": "2026-12-07",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 6 covering the final three high-leverage `L2–L4` distillation clusters across PR/worktree/PRD sharding, WCAG 2.2 AA accessibility and frozen `0600` HITL devops runbooks, and tamper-evident eval grader snapshots, A/A noise-floor gating, and pre-edit auto-rollback while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md).",
+      "decisionBullets": [
+        "**PR sanitization, merge-readiness/fork guards, read-only worktree audit, and lossless PRD sharding:**",
+        "Extend `plugin/lib/unicode-safety.mjs` (`stripTerminalControls`) to strip OSC sequences and 2-byte ESC introducer/ST markers (keeping inner DCS payload text visible to injection sc",
+        "Add `plugin/lib/pr-safety.mjs` exporting `stripHiddenHtmlComments`, `sanitizeUntrustedPrText`, `sanitizePrCommentBody`, and `assessPrMergeReadiness` (flagging `cross_repository_for",
+        "Extend `plugin/lib/pending.mjs` with strictly read-only `auditWorktrees` detecting squash-merged branches via `git diff` + `git patch-id --stable` (zero `.git/objects/` mutation) a",
+        "Extend `plugin/lib/prd-section.mjs` with `SHARD_THRESHOLD_BYTES` (`50 * 1024`), `shardDocumentLossless` (fence-aware heading splitting with line-range pins from `plugin/lib/line-ra",
+        "**Automated WCAG 2.2 AA CDP auditing, `safeStopPid` wiring, and `0600` resumable HITL wizard:**"
+      ],
+      "predecessors": [
+        {
+          "id": "0081",
+          "kind": "extends"
+        },
+        {
+          "id": "0082",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0083"
+      ],
+      "livePaths": [
+        "plugin/gates/profile-guard-gate.mjs",
+        "plugin/lib/eval-rubric-harness.mjs",
+        "plugin/lib/kit-ctl.mjs",
+        "plugin/lib/lens-yield.mjs",
+        "plugin/lib/line-ranges.mjs",
+        "plugin/lib/pending.mjs",
+        "plugin/lib/pr-safety.mjs",
+        "plugin/lib/prd-section.mjs",
+        "plugin/lib/process-safety.mjs",
+        "plugin/lib/ui-layout-check.mjs",
+        "plugin/lib/unicode-safety.mjs",
+        "plugin/lib/verified-eval.mjs",
+        "plugin/shared/hitl-wizard.sh",
+        "plugin/skills/devops/references/operate.md"
       ],
       "historicalPaths": []
     }
@@ -4916,6 +4973,18 @@
       "target": "0081",
       "kind": "extends",
       "clause": "Extended by [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (closing pre-existing wildcard `session === \"default\"` grant/staged "
+    },
+    {
+      "source": "0083",
+      "target": "0081",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (closing pre-existing wildcard `session === \"default\"` grant/staged "
+    },
+    {
+      "source": "0083",
+      "target": "0082",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md) (wiring `plugin/lib/line-ranges.mjs` into lossless PRD sharding and `plugin/lib/pr"
     }
   ],
   "movedPaths": {
@@ -7783,9 +7852,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/profile-guard-gate.mjs": {
-      "totalAdrs": 26,
-      "headAdr": "0082",
+      "totalAdrs": 27,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0082",
         "0079",
         "0078",
@@ -8709,9 +8779,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/eval-rubric-harness.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0081",
+      "totalAdrs": 2,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0081"
       ],
       "partiallyAmendedAdrs": [],
@@ -9356,9 +9427,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-ctl.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0079",
+      "totalAdrs": 9,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0079",
         "0078",
         "0076",
@@ -9502,9 +9574,10 @@
       ]
     },
     "plugin/lib/lens-yield.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0029",
+      "totalAdrs": 3,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0029"
       ],
       "partiallyAmendedAdrs": [
@@ -9522,9 +9595,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/line-ranges.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0082",
+      "totalAdrs": 2,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0082"
       ],
       "partiallyAmendedAdrs": [],
@@ -9596,9 +9670,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pending.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0078",
+      "totalAdrs": 8,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0078",
         "0071",
         "0023"
@@ -9650,10 +9725,20 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
-    "plugin/lib/prd-section.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0076",
+    "plugin/lib/pr-safety.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/prd-section.mjs": {
+      "totalAdrs": 5,
+      "headAdr": "0083",
+      "governingAdrs": [
+        "0083",
         "0076",
         "0030"
       ],
@@ -9797,9 +9882,10 @@
       ]
     },
     "plugin/lib/process-safety.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0082",
+      "totalAdrs": 2,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0082"
       ],
       "partiallyAmendedAdrs": [],
@@ -10889,9 +10975,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/ui-layout-check.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0078",
+      "totalAdrs": 4,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0078",
         "0076",
         "0073"
@@ -10909,9 +10996,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/unicode-safety.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0078",
+      "totalAdrs": 3,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0078",
         "0076"
       ],
@@ -10919,9 +11007,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0081",
+      "totalAdrs": 5,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0081",
         "0077",
         "0076",
@@ -11596,6 +11685,15 @@
       "governingAdrs": [
         "0080",
         "0073"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/shared/hitl-wizard.sh": {
+      "totalAdrs": 1,
+      "headAdr": "0083",
+      "governingAdrs": [
+        "0083"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -13110,9 +13208,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/operate.md": {
-      "totalAdrs": 6,
-      "headAdr": "0061",
+      "totalAdrs": 7,
+      "headAdr": "0083",
       "governingAdrs": [
+        "0083",
         "0061",
         "0059",
         "0029"
@@ -17772,6 +17871,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/eval-rubric-harness.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/lib/handoff.mjs",
       "kind": "specifies"
     },
@@ -17812,7 +17916,27 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/line-ranges.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/lib/pending.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/pr-safety.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/prd-section.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/process-safety.mjs",
       "kind": "specifies"
     },
     {
@@ -17867,6 +17991,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/scripts/github-issues.mjs",
       "kind": "specifies"
     },
@@ -17878,6 +18007,11 @@
     {
       "from": "docs/specs/extensibility.md",
       "to": "plugin/shared/agent-core.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
+      "to": "plugin/shared/hitl-wizard.sh",
       "kind": "specifies"
     },
     {
@@ -18373,6 +18507,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/shared/app-run.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/shared/ast-rules/domain-hazards.yml",
       "kind": "specifies"
     },
     {
@@ -20516,6 +20655,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/kit-ctl.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/kit-digest.mjs",
       "to": "plugin/lib/agy-transcripts.mjs",
       "kind": "imports"
@@ -20797,6 +20941,11 @@
     },
     {
       "from": "plugin/lib/lens-yield.mjs",
+      "to": "plugin/lib/pr-safety.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/lens-yield.mjs",
       "to": "plugin/lib/project-map.mjs",
       "kind": "imports"
     },
@@ -20922,6 +21071,11 @@
     },
     {
       "from": "plugin/lib/pending.mjs",
+      "to": "plugin/lib/pr-safety.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pending.mjs",
       "to": "plugin/lib/project-map.mjs",
       "kind": "imports"
     },
@@ -20951,8 +21105,18 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/pr-safety.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/prd-section.mjs",
       "to": "plugin/lib/api-request.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/prd-section.mjs",
+      "to": "plugin/lib/line-ranges.mjs",
       "kind": "imports"
     },
     {
@@ -21928,6 +22092,11 @@
     {
       "from": "plugin/lib/ui-layout-check.mjs",
       "to": "plugin/lib/prior-art-sweep.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/ui-layout-check.mjs",
+      "to": "plugin/lib/process-safety.mjs",
       "kind": "imports"
     },
     {
@@ -23138,6 +23307,11 @@
     {
       "from": "plugin/skills/devops/references/operate.md",
       "to": "plugin/shared/decision-points.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/devops/references/operate.md",
+      "to": "plugin/shared/hitl-wizard.sh",
       "kind": "markdown-ref"
     },
     {
@@ -27222,6 +27396,11 @@
     },
     {
       "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/shared/ast-rules/domain-hazards.yml",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
@@ -27447,6 +27626,61 @@
     },
     {
       "from": "plugin/tests/v055-track5-spill-invariants-and-cycle-witness.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/gates/review-run-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/pending.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/pr-safety.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/prd-section.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/script-contracts.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/ui-layout-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

@@ -65,34 +65,39 @@ export const RELEASE_REASON =
 
 const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
 const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
-const KIT_CTL_VALUE_FLAGS = new Set(["--repo", "--topic", "--days", "--limit", "--seed", "--runs"]);
+const KIT_CTL_VALUE_FLAGS = new Set(["--repo", "--topic", "--days", "--limit", "--seed", "--runs", "--materialize"]);
 
 function kitCtlPositionals(args) {
   const pos = [];
   let repoArg = null;
+  let materializeArg = null;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === "--repo") repoArg = args[++i] ?? null;
     else if (a.startsWith("--repo=")) repoArg = a.slice("--repo=".length);
+    else if (a === "--materialize") materializeArg = args[++i] ?? null;
+    else if (a.startsWith("--materialize=")) materializeArg = a.slice("--materialize=".length);
     else if (KIT_CTL_VALUE_FLAGS.has(a)) i += 1;
     else if (!a.startsWith("-")) pos.push(a);
   }
-  return { pos, repoArg };
+  return { pos, repoArg, materializeArg };
 }
 
 function checkGuardedWriteTarget(dir, targetArg, ctx, { deleting = false } = {}) {
   if (!targetArg) return null;
   const resolved = resolve(dir, expandHome(targetArg));
   const candidates = [resolved, real(resolved), realFile(resolved)];
-  if (candidates.some((t) => touchesGrants(t, ctx.grantsRoots))) return { reason: GRANTS_REASON };
+  const hitsTarget = (target, protectedPath) => target === protectedPath || (deleting && inside(target, protectedPath));
+  const hitsSubtree = (target, rootPath) => inside(rootPath, target) || (deleting && inside(target, rootPath));
+  if (candidates.some((t) => touchesGrants(t, ctx.grantsRoots, deleting))) return { reason: GRANTS_REASON };
   if (candidates.some((t) => touchesGrants(t, ctx.locksRoots, deleting))) return { reason: LOCKS_REASON };
-  if (candidates.some((t) => ctx.guarded.has(t) || inside(ctx.releaseRoot, t))) return { reason: REASON };
-  if (candidates.some((t) => ctx.files.has(t))) return { reason: SETTINGS_REASON };
-  if (candidates.some((t) => isAgyTarget(t, ctx.agy, { deleting }))) return { reason: AGY_SETTINGS_REASON };
-  if (candidates.some((t) => ctx.shellRcFiles?.has(t))) return { reason: SHELL_RC_REASON };
-  if (candidates.some((t) => t === ctx.places.killSwitch)) return { tier: KILL_SWITCH_REASON };
-  if (candidates.some((t) => inside(ctx.places.records, t))) return { tier: TIER_RECORD_REASON };
-  if (candidates.some((t) => isTierFile(ctx.places.profile, t) || inProjects(ctx.places.profile, t))) return { tier: UNDIFFABLE_TIER_REASON };
+  if (candidates.some((t) => [...ctx.guarded].some((g) => hitsTarget(t, g)) || hitsSubtree(t, ctx.releaseRoot))) return { reason: REASON };
+  if (candidates.some((t) => [...ctx.files].some((f) => hitsTarget(t, f)))) return { reason: SETTINGS_REASON };
+  if (candidates.some((t) => isAgyTarget(t, ctx.agy, { deleting, recursiveDelete: deleting }))) return { reason: AGY_SETTINGS_REASON };
+  if (candidates.some((t) => [...(ctx.shellRcFiles ?? [])].some((f) => hitsTarget(t, f)))) return { reason: SHELL_RC_REASON };
+  if (candidates.some((t) => hitsTarget(t, ctx.places.killSwitch))) return { tier: KILL_SWITCH_REASON };
+  if (candidates.some((t) => hitsSubtree(t, ctx.places.records))) return { tier: TIER_RECORD_REASON };
+  if (candidates.some((t) => isTierFile(ctx.places.profile, t) || inProjects(ctx.places.profile, t) || hitsSubtree(t, ctx.places.profile))) return { tier: UNDIFFABLE_TIER_REASON };
   return null;
 }
 
@@ -144,10 +149,14 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
     if (verb === "map" && subArgs[1] === "set" && WEAKENING_SET(ctx.places.profile, subArgs.slice(2, 5))) return { tier: UNDIFFABLE_TIER_REASON };
   }
 
-  if (scriptBase === "kit-ctl.mjs" || (isTedy && ["map-html", "graph-write", "scaffold", "delete"].includes(verb))) {
-    const { pos, repoArg } = kitCtlPositionals(subArgs);
+  if (scriptBase === "kit-ctl.mjs" || (isTedy && ["map-html", "graph-write", "scaffold", "delete", "verify-grader"].includes(verb))) {
+    const { pos, repoArg, materializeArg } = kitCtlPositionals(subArgs);
     if (pos[0] === "map-html") {
       const hit = checkGuardedWriteTarget(dir, pos[1], ctx);
+      if (hit) return hit;
+    }
+    if (materializeArg) {
+      const hit = checkGuardedWriteTarget(dir, materializeArg, ctx, { deleting: true });
       if (hit) return hit;
     }
     if ((isTedy || ["graph-write", "scaffold", "delete"].includes(pos[0] ?? "")) && repoArg) {
@@ -407,14 +416,16 @@ function agySettingsPlaces(gemini, t3Providers) {
   return { exact, subtrees, parents, t3Roots };
 }
 
-function isAgyTarget(target, agy, { deleting = false } = {}) {
+function isAgyTarget(target, agy, { deleting = false, recursiveDelete = false } = {}) {
   if (agy.exact.has(target)) return true;
   if (agy.subtrees.some((sub) => inside(sub, target))) return true;
   if (WORKSPACE_AGY_EXEC.test(target)) return true;
   if (deleting && agy.parents.has(target)) return true;
+  if (recursiveDelete && [...agy.parents].some((p) => inside(target, p))) return true;
   for (const root of agy.t3Roots) {
     if (!inside(root, target) || target === root) continue;
     const rel = target.slice(root.length + 1).split(sep);
+    if (recursiveDelete && rel.length === 1) return true;
     if (rel[1] === "config") return true;
     if (rel.length === 2 && (rel[1] === "GEMINI.md" || rel[1] === "AGENTS.md" || rel[1] === "settings.json" || rel[1] === "settings.local.json")) return true;
     if (rel.length === 3 && rel[1] === "antigravity-acp" && (rel[2] === "settings.json" || rel[2] === "settings.local.json")) return true;

@@ -5,9 +5,42 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { validatePublicUrl } from "./prior-art-sweep.mjs";
+import { readProcessStartTicks, safeStopPid } from "./process-safety.mjs";
 
 const USAGE =
-  "usage: ui-layout-check.mjs <url-or-html-file> [--width <px>] [--height <px>] [--chrome <bin>] [--json] | --help";
+  "usage: ui-layout-check.mjs <url-or-html-file> [--width <px>] [--height <px>] [--tma] [--chrome <bin>] [--json] | --help";
+
+export const WCAG_CRITERIA_MAP = Object.freeze({
+  "missing-html-lang": { criterion: "3.1.1", level: "A", title: "Language of Page" },
+  "missing-img-alt": { criterion: "1.1.1", level: "A", title: "Non-text Content" },
+  "low-contrast": { criterion: "1.4.3", level: "AA", title: "Contrast (Minimum)" },
+  "unlabeled-control": { criterion: "4.1.2", level: "A", title: "Name, Role, Value" },
+  "invalid-aria-ref": { criterion: "4.1.2", level: "A", title: "Name, Role, Value" },
+  "duplicate-id": { criterion: "1.3.1", level: "A", title: "Info and Relationships" },
+  "skipped-heading-level": { criterion: "1.3.1", level: "A", title: "Info and Relationships" },
+  "positive-tabindex": { criterion: "2.4.3", level: "A", title: "Focus Order" },
+  "focus-outline-suppressed": { criterion: "2.4.7", level: "AA", title: "Focus Visible" },
+  "keyboard-trap": { criterion: "2.1.2", level: "A", title: "No Keyboard Trap" },
+  "small-tap-target": { criterion: "2.5.8", level: "AA", title: "Target Size (Minimum)" },
+  "crowded-tap-target": { criterion: "2.5.8", level: "AA", title: "Target Size (Minimum)" },
+  "horizontal-overflow": { criterion: "1.4.10", level: "AA", title: "Reflow" },
+  "clipped-text": { criterion: "1.4.4", level: "AA", title: "Resize Text" },
+});
+
+export function summarizeWcagAudit(result) {
+  const issues = Array.isArray(result?.issues) ? result.issues : [];
+  const byCriterion = {};
+  for (const iss of issues) {
+    const meta = WCAG_CRITERIA_MAP[iss?.kind] ?? { criterion: "other", level: "AA", title: iss?.kind || "unknown" };
+    const key = `${meta.criterion} (${meta.level}) ${meta.title}`;
+    byCriterion[key] = (byCriterion[key] ?? 0) + 1;
+  }
+  return {
+    ok: Boolean(result?.ok),
+    totalIssues: issues.length,
+    byCriterion,
+  };
+}
 
 const CHROME_CANDIDATES = [
   "/usr/bin/google-chrome",
@@ -58,8 +91,13 @@ export function computeWcagContrast(fgRgba, bgRgba) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-export function buildDomAuditExpression() {
+export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false } = {}) {
+  const effectiveMinTap = tma ? Math.max(44, Number(minTapTargetPx) || 44) : Math.max(1, Number(minTapTargetPx) || 24);
+  const tapLabel = tma ? `${effectiveMinTap}x${effectiveMinTap}px TMA/mobile minimum` : `${effectiveMinTap}x${effectiveMinTap}px WCAG 2.2 minimum`;
   return `(() => {
+    const MIN_TAP_PX = ${effectiveMinTap};
+    const TAP_LABEL = ${JSON.stringify(tapLabel)};
+    const IS_TMA = ${Boolean(tma)};
     const canvas = document.createElement("canvas");
     canvas.width = 1;
     canvas.height = 1;
@@ -196,15 +234,77 @@ export function buildDomAuditExpression() {
         issues.push({ kind: "positive-tabindex", selector: selectorOf(el), detail: "tabindex=" + ti + " disrupts natural keyboard focus order (WCAG 2.4.3)" });
       }
     }
-    for (const el of document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, [role="button"]')) {
+    const idCounts = new Map();
+    for (const el of document.querySelectorAll("[id]")) {
+      const rawId = (el.getAttribute("id") || "").trim();
+      if (!rawId) continue;
+      idCounts.set(rawId, (idCounts.get(rawId) || 0) + 1);
+    }
+    for (const [idVal, count] of idCounts) {
+      if (count > 1) {
+        issues.push({ kind: "duplicate-id", selector: "#" + idVal, detail: "duplicate id='" + idVal + "' appears " + count + " times (WCAG 1.3.1)" });
+      }
+    }
+    for (const el of document.querySelectorAll("[aria-labelledby], [aria-describedby], [aria-controls], [aria-owns]")) {
+      if (!isVisible(el)) continue;
+      for (const attr of ["aria-labelledby", "aria-describedby", "aria-controls", "aria-owns"]) {
+        const val = (el.getAttribute(attr) || "").trim();
+        if (!val) continue;
+        const missing = val.split(/\\s+/).filter((refId) => refId && !document.getElementById(refId));
+        if (missing.length) {
+          issues.push({ kind: "invalid-aria-ref", selector: selectorOf(el), detail: attr + " references missing id(s): " + missing.join(", ") + " (WCAG 4.1.2)" });
+        }
+      }
+    }
+    let prevHeadingLevel = 0;
+    for (const h of document.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+      if (!isVisible(h)) continue;
+      const lvl = Number(h.tagName.slice(1));
+      if (prevHeadingLevel > 0 && lvl > prevHeadingLevel + 1) {
+        issues.push({ kind: "skipped-heading-level", selector: selectorOf(h), detail: "heading jumps from h" + prevHeadingLevel + " to h" + lvl + " (WCAG 1.3.1)" });
+      }
+      prevHeadingLevel = lvl;
+    }
+    for (const dlg of document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]')) {
+      if (!isVisible(dlg)) continue;
+      const focusables = Array.from(dlg.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]')).filter((el) => {
+        if (!isVisible(el)) return false;
+        if (el.matches(":disabled")) return false;
+        const ti = el.hasAttribute("tabindex") ? parseInt(el.getAttribute("tabindex") || "", 10) : 0;
+        return !Number.isFinite(ti) || ti >= 0;
+      });
+      if (focusables.length === 0) {
+        issues.push({ kind: "keyboard-trap", selector: selectorOf(dlg), detail: "visible modal/dialog has zero focusable escape or dismiss controls (WCAG 2.1.2)" });
+      }
+    }
+    const interactiveRects = [];
+    for (const el of document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [tabindex="0"]')) {
       if (!isVisible(el)) continue;
       const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0 && (r.width < 24 || r.height < 24)) {
-        issues.push({ kind: "small-tap-target", selector: selectorOf(el), detail: Math.round(r.width) + "x" + Math.round(r.height) + "px (< 24x24px WCAG 2.2 minimum)" });
+      if (r.width > 0 && r.height > 0) {
+        interactiveRects.push({ el, r });
+        if (r.width < MIN_TAP_PX || r.height < MIN_TAP_PX) {
+          issues.push({ kind: "small-tap-target", selector: selectorOf(el), detail: Math.round(r.width) + "x" + Math.round(r.height) + "px (< " + TAP_LABEL + ")" });
+        }
       }
       const tag = el.tagName.toLowerCase();
       if ((tag === "button" || tag === "a" || tag === "input" || tag === "select" || tag === "textarea" || el.getAttribute("role") === "button") && !accessibleName(el)) {
         issues.push({ kind: "unlabeled-control", selector: selectorOf(el), detail: "interactive control has no accessible name (WCAG 4.1.2)" });
+      }
+    }
+    if (IS_TMA) {
+      for (let i = 0; i < interactiveRects.length; i += 1) {
+        for (let j = i + 1; j < interactiveRects.length; j += 1) {
+          const a = interactiveRects[i].r;
+          const b = interactiveRects[j].r;
+          const dx = Math.max(0, Math.max(b.left - a.right, a.left - b.right));
+          const dy = Math.max(0, Math.max(b.top - a.bottom, a.top - b.bottom));
+          const gap = Math.hypot(dx, dy);
+          if (gap < 8) {
+            issues.push({ kind: "crowded-tap-target", selector: selectorOf(interactiveRects[i].el), detail: "adjacent tap targets separated by " + Math.round(gap) + "px (< 8px TMA spacing)" });
+            break;
+          }
+        }
       }
     }
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -301,7 +401,7 @@ export async function resolveTargetSpec(targetArg, cwd = process.cwd()) {
   return { url: pathToFileURL(abs).href, mode: "file", hostRules: null };
 }
 
-export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinary(), viewportWidth = 1280, viewportHeight = 800, timeoutMs = 15000 } = {}) {
+export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinary(), viewportWidth = 1280, viewportHeight = 800, timeoutMs = 15000, tma = false, minTapTargetPx = 24 } = {}) {
   if (!chromeBin || !existsSync(chromeBin)) throw new Error("no Chrome/Chromium binary found for headless UI audit");
   const targetSpec = typeof targetInput === "string" ? await resolveTargetSpec(targetInput) : targetInput;
   const targetUrl = targetSpec.url;
@@ -322,6 +422,7 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
+  const chromeStartTicks = child.pid ? readProcessStartTicks(child.pid) : null;
   const exited = new Promise((r) => child.once("close", (code, sig) => r({ code, sig })));
 
   let ws = null;
@@ -424,18 +525,99 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
     }
 
     const evalRes = await sendCdp(ws, seq++, "Runtime.evaluate", {
-      expression: buildDomAuditExpression(),
+      expression: buildDomAuditExpression({ minTapTargetPx, tma }),
       returnByValue: true,
     }, timeoutMs);
     const val = evalRes?.result?.value ?? { viewport: { width: viewportWidth, height: viewportHeight }, issues: [] };
-    const allIssues = [...navIssues, ...(val.issues ?? [])];
-    return { ok: allIssues.length === 0, targetUrl, viewport: val.viewport, issues: allIssues };
+    const prepFocusRes = await sendCdp(ws, seq++, "Runtime.evaluate", {
+      expression: `(() => {
+        if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") document.activeElement.blur();
+        function visibleNode(el) {
+          if (!el || el.nodeType !== 1 || el.getClientRects().length === 0) return false;
+          let cur = el;
+          while (cur && cur.nodeType === 1) {
+            if (cur.hasAttribute("hidden")) return false;
+            const st = getComputedStyle(cur);
+            if (st.display === "none" || st.visibility === "hidden" || st.visibility === "collapse" || Number(st.opacity) <= 0) return false;
+            cur = cur.parentElement;
+          }
+          return true;
+        }
+        const nodes = Array.from(document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]')).filter((el) => {
+          if (!visibleNode(el) || el.matches(":disabled")) return false;
+          const ti = el.hasAttribute("tabindex") ? parseInt(el.getAttribute("tabindex") || "", 10) : 0;
+          return !Number.isFinite(ti) || ti >= 0;
+        });
+        const wm = new WeakMap();
+        for (const el of nodes) {
+          const st = getComputedStyle(el);
+          wm.set(el, { boxShadow: st.boxShadow, borderColor: st.borderColor, backgroundColor: st.backgroundColor });
+        }
+        window.__tedyUnfocused = wm;
+        return nodes.length;
+      })()`,
+      returnByValue: true,
+    }, timeoutMs);
+    const focusableCount = Number(prepFocusRes?.result?.value ?? 0);
+    const keyboardIssues = [];
+    if (focusableCount >= 1) {
+      const seenActive = [];
+      const reportedFocus = new Set();
+      const maxTabs = Math.min(Math.max(focusableCount + 3, 4), 14);
+      for (let step = 0; step < maxTabs; step += 1) {
+        await sendCdp(ws, seq++, "Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 }, timeoutMs);
+        await sendCdp(ws, seq++, "Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 }, timeoutMs);
+        const probeRes = await sendCdp(ws, seq++, "Runtime.evaluate", {
+          expression: `(() => {
+            const el = document.activeElement;
+            if (!el || el === document.body || el === document.documentElement) return { key: "", selector: "", suppressed: false };
+            const id = el.id ? "#" + el.id : "";
+            const cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\\s+/).slice(0, 2).join(".") : "";
+            const selector = el.tagName.toLowerCase() + id + cls;
+            const key = selector + "::" + Array.from(document.querySelectorAll("*")).indexOf(el);
+            const after = getComputedStyle(el);
+            const before = window.__tedyUnfocused ? window.__tedyUnfocused.get(el) : null;
+            const transparentOutline = after.outlineColor === "transparent" || /^rgba\\([^)]+,\\s*0(?:\\.0+)?\\)$/.test(after.outlineColor || "");
+            const noOutline = after.outlineStyle === "none" || parseFloat(after.outlineWidth || "0") === 0 || transparentOutline;
+            const sameVisual = before && after.boxShadow === before.boxShadow && after.borderColor === before.borderColor && after.backgroundColor === before.backgroundColor;
+            return { key, selector, suppressed: Boolean(noOutline && sameVisual) };
+          })()`,
+          returnByValue: true,
+        }, timeoutMs);
+        const info = probeRes?.result?.value ?? { key: "", selector: "", suppressed: false };
+        seenActive.push(info.key);
+        if (info.suppressed && info.key && !reportedFocus.has(info.key)) {
+          reportedFocus.add(info.key);
+          keyboardIssues.push({
+            kind: "focus-outline-suppressed",
+            selector: info.selector,
+            detail: "keyboard-focused control shows no visible outline or focus style change (WCAG 2.4.7)",
+          });
+        }
+      }
+      if (focusableCount >= 2 && seenActive.length >= 3) {
+        for (let i = 0; i <= seenActive.length - 3; i += 1) {
+          if (seenActive[i] && seenActive[i] === seenActive[i + 1] && seenActive[i + 1] === seenActive[i + 2]) {
+            keyboardIssues.push({
+              kind: "keyboard-trap",
+              selector: seenActive[i].split("::")[0],
+              detail: "Tab navigation stayed stuck on the same element across 3 consecutive presses despite multiple focusable controls (WCAG 2.1.2)",
+            });
+            break;
+          }
+        }
+      }
+      await sendCdp(ws, seq++, "Runtime.evaluate", { expression: "delete window.__tedyUnfocused; true", returnByValue: true }, timeoutMs);
+    }
+    const allIssues = [...navIssues, ...(val.issues ?? []), ...keyboardIssues];
+    return { ok: allIssues.length === 0, targetUrl, viewport: val.viewport, tma, issues: allIssues };
   } finally {
     try {
       if (ws && ws.readyState === WebSocket.OPEN) ws.close();
     } catch {}
     try {
-      child.kill("SIGKILL");
+      if (child.pid && chromeStartTicks) safeStopPid(child.pid, chromeStartTicks, { signal: "SIGKILL" });
+      else child.kill("SIGKILL");
     } catch {}
     await exited;
     rmSync(profileScratch, { recursive: true, force: true });
@@ -453,10 +635,11 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd() }
     return 0;
   }
   let target = "";
-  let viewportWidth = 1280;
-  let viewportHeight = 800;
+  let viewportWidth = null;
+  let viewportHeight = null;
   let chromeBin;
   let json = false;
+  let tma = false;
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--width" && argv[i + 1]) viewportWidth = Number(argv[++i]);
@@ -465,6 +648,7 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd() }
     else if (a.startsWith("--height=")) viewportHeight = Number(a.slice(9));
     else if (a === "--chrome" && argv[i + 1]) chromeBin = argv[++i];
     else if (a.startsWith("--chrome=")) chromeBin = a.slice(9);
+    else if (a === "--tma") tma = true;
     else if (a === "--json") json = true;
     else if (!a.startsWith("-") && !target) target = a;
     else {
@@ -472,12 +656,14 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd() }
       return 2;
     }
   }
-  if (!target || !Number.isFinite(viewportWidth) || viewportWidth < 200 || !Number.isFinite(viewportHeight) || viewportHeight < 200) {
+  const finalWidth = viewportWidth ?? (tma ? 390 : 1280);
+  const finalHeight = viewportHeight ?? (tma ? 844 : 800);
+  if (!target || !Number.isFinite(finalWidth) || finalWidth < 200 || !Number.isFinite(finalHeight) || finalHeight < 200) {
     process.stderr.write(`${USAGE}\n`);
     return 2;
   }
   const spec = await resolveTargetSpec(target, cwd);
-  const res = await auditUrlWithCdp(spec, { chromeBin, viewportWidth, viewportHeight });
+  const res = await auditUrlWithCdp(spec, { chromeBin, viewportWidth: finalWidth, viewportHeight: finalHeight, tma });
   if (json) {
     process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
   } else if (res.ok) {

@@ -273,3 +273,43 @@ export function skillStocktake(repo, { state = stateDir(), days = 7, longDays = 
     loopStatus: { healthy: staleLocks.length === 0 && lockErrors.length === 0, staleLocks, lockErrors },
   };
 }
+
+export function formatKitInspect(info) {
+  return (
+    [
+      `tedy-kit v${info.version} (claude >= ${info.hosts.claude.minVersion}, agy >= ${info.hosts.antigravity.minVersion})`,
+      `components: ${info.counts.skills} skills, ${info.counts.agents} agents, ${info.counts.gates} gates, ${info.counts.hooks} hooks, ${info.counts.clis} CLIs, ${info.counts.trackers} trackers, ${info.counts.deployers} deployers, ${info.counts.specs} specs, ${info.counts.publicCards} public cards`,
+      `overlays: privatePriorArt=${info.overlays.privatePriorArt}, personalDenylist=${info.overlays.personalDenylist} | stale TTL entries: ${info.staleKnowledgeCount}`,
+      ...(info.staleKnowledgeError ? [`stale TTL error: ${info.staleKnowledgeError}`] : []),
+      `tightest skills: ${info.skillBudgets.slice(0, 4).map((s) => `${s.id} (${s.chars}/${s.capChars}, ${s.headroom} left)`).join(", ")}`,
+      `7d gate friction: ${Object.entries(info.recentGateFriction).map(([k, v]) => `${k}=${v}`).join(", ") || "none"}`,
+      ...(info.ruleOverlaps.length ? [`rule overlaps: ${info.ruleOverlaps.join(" | ")}`] : []),
+      ...(info.topicMatches
+        ? [
+            `ADR-0007 matches: ${info.topicMatches.rejectedAdr0007.length}`,
+            ...info.topicMatches.rejectedAdr0007.map((l) => `  ${l}`),
+            `living spec matches: ${info.topicMatches.livingSpecs.length}`,
+            ...info.topicMatches.livingSpecs.slice(0, 5).map((l) => `  ${l}`),
+            `public prior-art matches: ${info.topicMatches.publicPriorArt.length}`,
+            ...info.topicMatches.publicPriorArt.slice(0, 5).map((l) => `  ${l}`),
+            ...(info.overlays.privatePriorArt
+              ? [
+                  `private agenda/index matches: ${info.topicMatches.privateAgenda.length} agenda, ${info.topicMatches.privateIndex.length} notes`,
+                  ...info.topicMatches.privateAgenda.slice(0, 4).map((l) => `  ${l}`),
+                ]
+              : []),
+          ]
+        : []),
+    ].join("\n") + "\n"
+  );
+}
+
+export function formatTraceSlice(slice) {
+  return (
+    [
+      `window: ${slice.windowDays}d (since ${slice.since})`,
+      `counts: ${Object.entries(slice.countsByHook).map(([k, v]) => `${k}=${v}`).join(", ") || "none"}`,
+      ...slice.rawFailureEvents.map((e) => `  [${e.at}] ${e.hook} (${e.decision}) ${e.tool}: ${e.reason}`),
+    ].join("\n") + "\n"
+  );
+}

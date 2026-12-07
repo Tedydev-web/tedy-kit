@@ -317,7 +317,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     else process.stdout.write(`${text || "Nothing waits on the user."}\n`);
     return 0;
   }
-  if (["check", "inspect", "adr", "impact", "audit", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {
+  if (["check", "inspect", "adr", "impact", "audit", "verify-grader", "aa-noise", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {
     return delegateScript("kit-ctl.mjs", [cmd, ...rest], env);
   }
   if (cmd === "sweep") return delegateScript("prior-art-sweep.mjs", rest, env);

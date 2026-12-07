@@ -52,7 +52,7 @@ Every write is one preview and one approval. Quote the preview's environment, ti
 
 ## Prod refusals
 
-On a prod-tier environment, or on any implicit or unknown target, the gate and the runner both refuse an IAM change, a destroy, a DNS record change and a host file edit. Draft the exact command and its preview for the user to run by hand, in `plans/drafts/devops-handoff-<slug>.md`, with the read that verifies it and its rollback. Examples: `terraform plan -destroy` before `terraform destroy`; the change batch file and a `list-resource-record-sets` read before a DNS change; a diff of the host file before an edit. On dev and staging the same commands take the write path above.
+On a prod-tier environment, or on any implicit or unknown target, the gate and the runner both refuse an IAM change, a destroy, a DNS record change and a host file edit. Draft the exact command and its preview for the user to run by hand, in `plans/drafts/devops-handoff-<slug>.md`, with the read that verifies it and its rollback. Examples: `terraform plan -destroy` before `terraform destroy`; the change batch file and a `list-resource-record-sets` read before a DNS change; a diff of the host file before an edit. For multi-step manual prod runbooks, wrap commands with the frozen `0600` resumable HITL template at `${CLAUDE_PLUGIN_ROOT}/shared/hitl-wizard.sh` (`install -m 0600` before customizing; it enforces `umask 077`, refuses symlink or loose-mode state files, supports `--dry-run`, and resumes from the last completed step). On dev and staging the same commands take the write path above.
 
 ## Report
 
