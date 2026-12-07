@@ -67,6 +67,14 @@ Run both once per change, before the full read. A hit goes into the findings rep
 - **Prior work.** Search for the same outcome outside this change: `gh pr list --state all --search "<two or three terms from the title, branch and added symbols>" --json number,title,state,mergedAt,headRefName --limit 20`, `git log origin/<integration branch> --oneline -20 --grep "<term>"`, and `git grep` on the integration branch for the routes, keys, hooks and components the change adds. Existing code or a merged PR that already does what this change adds is a finding: two implementations of one rule drift apart. An open PR on the same outcome is a finding unless this change says it replaces it. Leave out the change under review.
 - **Need.** Every behaviour the change adds traces to a PRD rule, a tracker task or a reported bug. A behaviour none of them asks for (a setting nobody requested, an abstraction with one caller, a feature outside the task) is a finding that names what was added and that no source asks for it. Whether such a behaviour is wanted is the PM's call: it goes to the user as an open question in the findings report, never as a comment telling the author to remove it.
 
+## Altitude, error map, TypeScript craft & suppression audit
+
+- **Altitude check:** Before writing 5+ line-level nits on the same file, step up one altitude: if the diff is patching symptoms at the wrong layer (duplicating validation across controllers instead of enforcing at the schema boundary, or scattering null-guards instead of fixing the producer), raise one structural finding instead of repetitive line comments.
+- **Re-review focus:** Follow `references/follow-up.md` (`Re-review`) and `reviewer.md` to scope round 2+ strictly to newly modified hunks (`<last>..<head>`) and their blast-radius callers rather than repeating settled threads.
+- **Error & Rescue Map:** For every non-trivial I/O, DB transaction, webhook, or external API call added in the diff, trace four cells: `Failure mode -> Caught or propagated? -> User-visible state -> Retry/idempotency safety`. Flag any path that drops errors silently, reports success on partial writes, or retries a non-idempotent side effect.
+- **TypeScript boundary craft:** On TypeScript PRs, check discriminated unions, `Schema <-> Type` parity, narrowing rungs, and `any`/assertion escapes against `<plugin>/shared/typescript-craft.md`.
+- **Suppression & silence audit:** Inspect every newly added `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `biome-ignore`, `istanbul ignore`, `c8 ignore`, `nosemgrep`, `gitleaks:allow`, or empty `catch {}`. Classify each as either a justified narrow tool-boundary escape or a defect-masking suppression (the latter is a `CONFIRMED` finding).
+
 ## React and Telegram Mini Apps
 
 - `initDataUnsafe` used for an authorization decision instead of the server-verified `initData`.
@@ -75,6 +83,7 @@ Run both once per change, before the full read. A hit goes into the findings rep
 - `dangerouslySetInnerHTML` or `href={value}` fed from user or API data.
 - An effect whose fetch can resolve after its inputs changed and overwrite newer state (missing cleanup flag or abort), or an effect with missing dependencies.
 - A failed request that shows the same screen as an empty result or a loading state.
+- **Click-path UI state audit:** Beyond the async-effect and error-vs-empty checks above, inspect interactive screens for (1) double-submit races on unlocked buttons, (2) optimistic updates without rollback on server error, (3) lost form/filter state across sibling re-renders or pagination, and (4) broken keyboard/focus traps or clipped sticky bars on modals/drawers.
 
 ## NestJS
 

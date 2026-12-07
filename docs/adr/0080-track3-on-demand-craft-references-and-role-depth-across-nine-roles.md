@@ -1,0 +1,62 @@
+# 0080: Track 3 — On-demand engineering craft references and role depth across all nine skills (`0` idle tokens)
+
+Status: accepted 2026-12-07 (user decision: approve 5-line Track 3 plan from the 100%-manifest 29-project distillation delivering on-demand TypeScript/SQL/debugging/testing/rebuttal craft for `/tedy:dev`, review precision & domain/agentic overlays for `/tedy:review-pr` + `tedy:reviewer`, architectural deepening/council/prose-deletion discipline for `/tedy:advisor`, evidence-tier/server-sovereignty/WebKit/iOS/motion craft for `/tedy:tester` + `ui-craft.md`, OWASP perimeter/Terraform/CI-00..CI-09/K8s/IAM/OTel upgrades for `/tedy:devops`, and Converse-Check/questionnaire/duplicate-proof issue/ketchup/`HEAD`-drift handoff upgrades for `/tedy:pm`, `/tedy:reconcile`, `/tedy:pending`, and `handoff.mjs`, while keeping every `SKILL.md` under `9,000` characters with `0` idle token growth). Extends [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md).
+
+## Context
+
+Tracks 1 (`v0.51.0`, [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md)) and 2 (`v0.52.0`, [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md)) closed the mechanical safety, lexer, scanning, architecture, caching, and search gaps distilled from the 29-project Wave 1 + Wave 2 audit. The remaining high-leverage gap lived in the **on-demand craft playbooks** loaded by the nine inline skills and two verification subagents:
+
+1. Putting deep stack craft into always-loaded `CLAUDE.md` or `SKILL.md` files would violate the `9,000`-char skill budget and inflate prompt-cache base tokens on unrelated tasks.
+2. Keeping deep domain playbooks in single-owner `plugin/shared/*.md` and `plugin/skills/*/references/*.md` files delivers `0` idle tokens until a task enters that exact phase (TypeScript modeling, SQL `EXPLAIN ANALYZE`, root-cause debugging, PR review, Web3/fintech/agentic audits, mobile Safari/TMA QA, OWASP perimeter/Terraform/CI-00..CI-09/K8s/OTel DevOps, or PM discovery & session catch-up).
+3. `plugin/lib/handoff.mjs` validated the 5 handoff sections but did not scrub `GIT_*` env vars, record an optional `Reversals and Do-Not-Repeat` section, or warn when repository `HEAD` had drifted since the handoff was written.
+
+## Decision
+
+1. **`/tedy:dev` & `plugin/shared/` on-demand craft (`plugin/shared/typescript-craft.md`, `plugin/skills/dev/references/performance-and-benchmarks.md`, `plugin/shared/root-cause-debug.md`, `plugin/skills/dev/references/flaky-and-property-tests.md`, `plugin/skills/dev/references/rebut.md`, `plugin/skills/dev/SKILL.md`):**
+   - Create `plugin/shared/typescript-craft.md` (constructive discriminated-union modeling, `Schema <-> Type` locking, 5-rung narrowing ladder, explicit module return types) and `plugin/skills/dev/references/performance-and-benchmarks.md` (paired measurement checklist, `BEGIN READ ONLY` + `statement_timeout` `EXPLAIN (ANALYZE, BUFFERS)` 3-signal diagnosis, Node/frontend hot-path traps).
+   - Upgrade `plugin/shared/root-cause-debug.md` (red-command gate, `[DEBUG-<hex>]` scoped probes, 2-strike attack-the-premise escalation, 10-rung ladder), `plugin/skills/dev/references/flaky-and-property-tests.md` (Test Value Bar, 1-condition mutation check, loopback digital twins, differential oracle + 25% clock-tie coverage, formal verification selector), and `plugin/skills/dev/references/rebut.md` (bot-triage hygiene + `git range-diff` for updated/rebased PRs).
+2. **`/tedy:review-pr`, `tedy:reviewer`, `plugin/shared/reviewer-reply.md` & `plugin/shared/domain-overlays.md` (`plugin/agents/reviewer.md`, `plugin/shared/reviewer-reply.md`, `plugin/lib/review-precision.mjs`, `plugin/skills/review-pr/references/stack-checks.md`, `plugin/shared/domain-overlays.md`, `plugin/skills/advisor/references/domain-and-topology-overlays.md`):**
+   - Upgrade `plugin/agents/reviewer.md` with clean-eyes reading order, a 12-item LLM false-positive blocklist (aligned with the `spec`-lens Need check), and a mandatory `Declined to judge:` output line wired into `plugin/shared/reviewer-reply.md` and `plugin/lib/review-precision.mjs` (`parseReviewerDeclined` + `verifyReviewerFindings`).
+   - Upgrade `plugin/skills/review-pr/references/stack-checks.md` with Altitude checks, `typescript-craft.md` pointer, Error & Rescue Map, Suppression & Silence Audit, and Click-Path UI State Audit.
+   - Expand `plugin/shared/domain-overlays.md` with 10 fintech/ledger/Web3 invariants (including Idempotency Key contract and 7 PostgreSQL `READ COMMITTED` race traps), WebSocket/GraphQL & SSR multi-user isolation checks, OWASP Agentic Top 10 (`ASI01–ASI10`) quick triage, and `Class A -> B -> C` escalation matrix, and point `plugin/skills/advisor/references/domain-and-topology-overlays.md` directly at `<plugin>/shared/domain-overlays.md` as the single owner.
+3. **`/tedy:advisor` architecture & harness evolution playbooks (`plugin/skills/advisor/references/system-and-role-design.md`, `plugin/skills/advisor/references/kit-and-model-evolution.md`):**
+   - Add Design It Twice, Expand–Contract, 3 software-factory brakes, anti-anchoring `hollow-yes` filter, Blind Cold-Reader Brief, 6-axis clean-room council with Strong Kleene 3-value logic, 5 `paperclip-lite` distributed coordination primitives, and 3-layer prompt caching + anti-privilege-laundering compaction invariants.
+   - Add the 4-grounds deletion discipline for standing rules, controlled technical prose (`ASD-STE100` imperative discipline), Match the Form to the Failure + No-Prose 3-Branch Rule, and offline reflection coach workflow.
+4. **`/tedy:tester`, `plugin/shared/ui-craft.md` & `/tedy:devops` (`plugin/shared/app-run.md`, `plugin/agents/test-runner.md`, `plugin/shared/browser-driver.md`, `plugin/shared/ui-craft.md`, `plugin/skills/devops/references/web-perimeter-owasp-2025.md`, `plugin/skills/devops/references/terraform-and-iac.md`, `plugin/skills/devops/references/index.md`, `plugin/skills/devops/references/cicd-and-supply-chain.md`, `plugin/skills/devops/references/kubernetes-and-helm.md`, `plugin/skills/devops/references/aws-iam-backup-and-dr.md`, `plugin/skills/devops/references/observability-and-alerts.md`, `plugin/skills/devops/references/validators.md`):**
+   - Add server process sovereignty (`health.commit == HEAD`, `EADDRINUSE` fail-loud), caller-side `reproduce 2x` (baseline vs patched, keeping `tedy:test-runner` strictly read-only), anti-causal-upgrade rule, 4 explicit evidence tiers, post-`fill`/`select` readback, `.local` mDNS avoidance, and `2000px` vision screenshot cap.
+   - Add frequency-based motion budget (`100+/day = 0 ms`), real WebKit/iOS Safari & Telegram Mini App WebView invariants (`100dvh`, `safe-area-inset-*`, `font-size >= 16px`), and prototype `LOGIC` vs `UI` separation in `plugin/shared/ui-craft.md`.
+   - Create `web-perimeter-owasp-2025.md` and `terraform-and-iac.md` wired in `plugin/skills/devops/references/index.md`, and upgrade `cicd-and-supply-chain.md` (`CI-00..CI-09` + `zizmor` + `land-and-deploy`), `kubernetes-and-helm.md` (`securityContext` + PDB + `NetworkPolicy` + graceful drain), `aws-iam-backup-and-dr.md` (OIDC/STS bounds + cross-account immutable Object Lock + DR tiers), `observability-and-alerts.md` (OTel wide events + `s6`/Tailscale `Host: localhost` guard), and `validators.md`.
+5. **`/tedy:pm`, `/tedy:reconcile`, `/tedy:pending` & `plugin/lib/handoff.mjs` (`plugin/shared/reconcile-flow.md`, `plugin/skills/pm/references/discovery-and-issue-hygiene.md`, `plugin/skills/pm/SKILL.md`, `plugin/skills/pending/SKILL.md`, `plugin/lib/handoff.mjs`):**
+   - Add Converse-Check, Unit Tests for English, and `Not applicable` vs `Not verified` separation to `plugin/shared/reconcile-flow.md`; create `plugin/skills/pm/references/discovery-and-issue-hygiene.md` (structured `to-questionnaire` + 2-phase duplicate-proof issue creation); add catch-up (`ketchup`) orientation to `plugin/skills/pending/SKILL.md`.
+   - Harden `plugin/lib/handoff.mjs` with `SAFE_GIT_FLAGS` + `scrubGitEnv`, strict CLI flag validation (preserving prose starting with `-`), optional `--reversal` (`## Reversals and Do-Not-Repeat`), 12-char `Head SHA:` recording, repo-contained `checkHandoffHeadDrift`, and `extractHandoffSummary` surfaced by `handoff.mjs check`.
+   - **Kill criterion:** Prune or merge any newly added Track 3 reference file that shows `0` reads across 60 days of session transcripts (`tedy session search`) and tool-read traces or causes cross-host parity or skill-size regressions.
+
+## Consequences
+
+- Keeps all 9 `SKILL.md` files strictly under `9,000` characters (`0` idle token bloat on normal sessions), `0` npm runtime dependencies, `47` top-level CLIs, `0` SCC cycles, and `0` source comments.
+- Clean-room license firewall preserved (`Imbad0202/academic-research-skills` contributed abstract 6-axis evaluation and Strong Kleene principles only, with zero copied prose or checklists).
+
+## Prior art
+
+- mattpocock/skills (MIT, studied 2026-12-04, via github)
+  - card: mattpocock-skills
+  - https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/productivity/writing-for-agents/SKILL.md#L79 "Cache what the agent cannot find by looking"
+  - Lesson: keep SKILL.md lean and push high-signal non-obvious craft into on-demand references while dropping instructions models already follow natively.
+  - Taken: on-demand `plugin/shared/typescript-craft.md`, `plugin/skills/dev/references/performance-and-benchmarks.md`, `plugin/skills/pm/references/discovery-and-issue-hygiene.md`, and 4-grounds deletion discipline in `plugin/skills/advisor/references/kit-and-model-evolution.md`.
+- garrytan/gstack (MIT, studied 2026-12-06, via github)
+  - card: gstack
+  - https://github.com/garrytan/gstack/blob/c197a139b7eba04aa3a7a937bfcd1019bff224fb/docs/test-value-bar.md#L3-L4 "a test earns its place by protecting behavior that a real regression would break. Test count is not a goal."
+  - Lesson: codify explicit test-value and gate-suppression bars alongside bounded skill budgets so tests and reviews target real regressions instead of prose ceremony.
+  - Taken: Test Value Bar in `plugin/skills/dev/references/flaky-and-property-tests.md`, Suppression & Silence Audit in `plugin/skills/review-pr/references/stack-checks.md`, and `land-and-deploy` verification in `plugin/skills/devops/references/cicd-and-supply-chain.md`.
+- obra/superpowers (MIT, studied 2026-12-01, via github)
+  - card: superpowers
+  - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development/writing-good-tests.md#L168 "A mutation nothing catches marks the behavior as unprotected"
+  - Lesson: pair root-cause debugging and test authoring with mutation checks, explicit fresh-evidence tiers, and reviewer `Declined to judge` transparency.
+  - Taken: 1-condition mutation check in `plugin/skills/dev/references/flaky-and-property-tests.md`, `Declined to judge:` in `plugin/agents/reviewer.md`, and evidence tiers + `reproduce 2x` in `plugin/shared/app-run.md`.
+- r/ClaudeCode community discussion on bundling domain knowledge in skills (community post, studied 2026-12-07, via reddit)
+  - https://www.reddit.com/r/ClaudeCode/comments/1uheeyu/do_you_guys_use_skills/ "Skills are perfect to bundle domain knowledge about a project"
+  - Lesson: progressive-disclosure skill references encode deep domain checklists cleanly without bloating base system instructions across unrelated sessions.
+  - Taken: on-demand craft overlays across all 9 roles (`plugin/shared/typescript-craft.md`, `plugin/skills/devops/references/web-perimeter-owasp-2025.md`, `plugin/skills/devops/references/terraform-and-iac.md`, and `plugin/lib/handoff.mjs` `HEAD`-drift + reversal tracking).
+sweep-receipt: sha256:b00c20c319ee365e5a4bb20653ea49d797f23e147a4a5d239387988625fa701f (github, repo_issues, x:need_login, x_fallback, reddit:timeout, reddit_fallback, web, youtube, last30days, hn, arxiv, openalex, lobsters, feeds, 121 hits)
+
+position: none (adds on-demand craft references and handoff drift metadata; inherits ADR 0023 inline-role deviation and ADR 0061 single-owner placement without changing role coordination)

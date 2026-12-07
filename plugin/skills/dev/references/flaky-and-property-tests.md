@@ -1,5 +1,14 @@
 # Flaky and property tests
 
+## Test value bar & mutation check
+
+A test earns its place only when it asserts observable contract behaviour (outputs, persisted state, HTTP status, emitted errors) rather than private implementation steps or mocks returning canned mock values.
+
+- **1-condition mutation check:** Flip one load-bearing condition or boundary (`>` to `>=`, remove an ownership predicate, drop a rounding step) in the touched production code and confirm the test fails; a test that stays green under that mutation tests nothing.
+- **Loopback digital twins over brittle stubs:** When testing retries, timeouts, redirects, TLS/headers, or SQL transactions, bind a real ephemeral loopback server (`127.0.0.1:0`) or temporary SQLite/local DB instead of mocking client internals.
+- **Differential oracle & clock-tie coverage:** When optimizing or refactoring an algorithm (matching, fee math, diffing, query ranking), compare outputs against a small brute-force reference oracle across seeded inputs; for event-ordering suites, force at least `25%` identical-timestamp (`clock-tie`) pairs so tie-breaking determinism is proven rather than hidden by strictly increasing timestamps.
+- **Formal verification selector (`fintech-ledger` / `cex-dex`):** For multi-step custody, escrow, or state-machine protocols where interleavings matter more than single examples, propose bounded stateful simulation (seeded random action sequences checking conservation invariants after every step) or model checking only where the repository already supports it.
+
 ## Property and round-trip tests (step 4)
 
 When the diff touches money, decimals, encode/decode or idempotency (amount math, unit or decimal conversion, formatting and parsing of amounts, serializing and parsing a payload, a credit or webhook that must apply once), propose a property or round-trip test next to the example test of the red step: parse after format returns the input, a sum of parts equals the whole, applying the same credit twice equals applying it once.

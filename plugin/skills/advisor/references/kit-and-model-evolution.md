@@ -22,6 +22,11 @@ Always start with live introspection (`node scripts/kit-ctl.mjs inspect --topic 
 4. **Invocation-Causality & Saturation Pivot (`Lopopolo` + `claude.dev`):**
    - An evaluation pass where the modified skill, reference, or CLI was never read/invoked in the transcript is **`UNINFORMATIVE`**, never evidence of improvement.
    - When a benchmark's baseline pass rate reaches `>=95%`, stop hillclimbing quality on that set; either build an intrinsically hard human-curated set (`<80%` baseline) or optimize **token cost, turn count, and approval friction** at equal pass rate.
+5. **Four-Grounds Deletion Discipline, Controlled Prose & Offline Reflection Coach:**
+   - *Delete standing rules on four grounds:* Remove a rule from `AGENTS.md`, `CLAUDE.md`, or a skill whenever (1) a linter, schema, test, or gate already enforces it mechanically, (2) the current frontier model passes its replay fixture natively without the rule, (3) a newer ADR or living spec supersedes it, or (4) 90 days of traces show zero triggers. **Write history in ADRs, not the present in rules** — living specs state current truth while dated ADRs hold historical rationale.
+   - *Controlled technical prose (`ASD-STE100` discipline):* Ban vague hedges (`should`, `try to`, `consider`, `as appropriate`) in operational contracts; write verifiable imperatives (`must`, `never`, `when X, run Y`).
+   - *Match the Form to the Failure & No-Prose 3-Branch Rule:* Use prose only for irreducible judgment, ordered checklists for procedures, tables for routing, and code for invariants; if a prose rule fails twice, choose one of three branches — convert it to a **CLI check**, a **JSON/type schema**, or a **PreToolUse gate** — never add a third paragraph of emphasis.
+   - *Offline reflection coach:* Review weekly raw digests and `trace-slice` outputs offline to propose at most one deletion or gate promotion per cycle; never allow an agent to self-edit its own standing rules online during task execution.
 
 ## 3. Cross-Generation Model & Cost Calibration Matrix
 
