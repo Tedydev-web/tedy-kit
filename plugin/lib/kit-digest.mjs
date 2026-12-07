@@ -82,26 +82,38 @@ export function spendByModel(entries, since) {
   const totals = {};
   for (const entry of dedupeUsageEntries(entries, since)) {
     const model = String(entry.model || "unknown").trim() || "unknown";
+    if (model === "<synthetic>") continue;
     const row = (totals[model] ??= {
       calls: 0,
       subagentCalls: 0,
       sawtoothCalls: 0,
+      ctxOver250k: 0,
+      ctxOver400k: 0,
       unpricedCalls: 0,
       input: 0,
       cacheWrite: 0,
+      ephemeral5m: 0,
+      ephemeral1h: 0,
       cacheRead: 0,
       output: 0,
       cacheHitPct: 0,
       errors: 0,
     });
     const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
+    const e5m = Number(entry.usage?.cache_creation?.ephemeral_5m_input_tokens) || 0;
+    const e1h = Number(entry.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
     const inp = (Number(entry.usage?.input_tokens) || 0) + cw;
     const cr = Number(entry.usage?.cache_read_input_tokens) || 0;
+    const ctx = inp + cr;
     row.calls += 1;
     if (entry.isSubagent) row.subagentCalls += 1;
-    if (inp + cr > 200_000 && cw > 0) row.sawtoothCalls += 1;
+    if (ctx > 200_000 && cw > 0) row.sawtoothCalls += 1;
+    if (ctx > 250_000) row.ctxOver250k += 1;
+    if (ctx > 400_000) row.ctxOver400k += 1;
     row.input += inp;
     row.cacheWrite += cw;
+    row.ephemeral5m += e5m;
+    row.ephemeral1h += e1h;
     row.cacheRead += cr;
     row.output += Number(entry.usage?.output_tokens) || 0;
     row.errors += Number(entry.errors) || 0;
@@ -113,6 +125,140 @@ export function spendByModel(entries, since) {
     row.cacheHitPct = promptTotal > 0 ? Math.round((100 * row.cacheRead) / promptTotal) : 0;
   }
   return totals;
+}
+
+const TTL_5M_MS = 300_000;
+const TTL_1H_MS = 3_600_000;
+const TTL_1H_BREAKEVEN_GW = 0.625;
+const DROP_MIN_CACHE_READ = 8_000;
+const CLAUDE_WARM_DROP_MIN_CW = 50_000;
+
+function emptyTtlBucket() {
+  return { calls: 0, ephemeral5m: 0, ephemeral1h: 0, cacheRead: 0, rescued1hReads: 0, gwRatio: 0 };
+}
+
+export function cacheForensics(entries, since) {
+  const deduped = dedupeUsageEntries(entries, since);
+  let syntheticSkipped = 0;
+  const sessions = new Map();
+  const main = emptyTtlBucket();
+  const subagents = emptyTtlBucket();
+  const subagentByType = {};
+  const ceiling = { over200k: 0, over250k: 0, over400k: 0 };
+  const drops = {
+    compactions: 0,
+    warmDrops: 0,
+    coldDrops: 0,
+    modelSwitchDrops: 0,
+    thinkingSwitchDrops: 0,
+    realModelSwitches: 0,
+    thinkingSwitches: 0,
+    agyWarmCollapse: 0,
+    agyRetroHits: 0,
+  };
+
+  for (let order = 0; order < deduped.length; order += 1) {
+    const entry = deduped[order];
+    const model = String(entry.model || "unknown").trim() || "unknown";
+    if (model === "<synthetic>") {
+      syntheticSkipped += 1;
+      continue;
+    }
+    const key = String(entry.sessionKey || `${entry.host ?? "claude"}:${entry.isSubagent ? "sub" : "main"}:${entry.cwd ?? ""}`);
+    let list = sessions.get(key);
+    if (!list) {
+      list = [];
+      sessions.set(key, list);
+    }
+    list.push({ entry, model, order, ts: Date.parse(entry.at) || 0 });
+  }
+
+  for (const list of sessions.values()) {
+    list.sort((a, b) => a.ts - b.ts || a.order - b.order);
+    let prev = null;
+    let hadAgyCollapse = false;
+    for (const item of list) {
+      const { entry, model, ts } = item;
+      const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
+      const e5m = Number(entry.usage?.cache_creation?.ephemeral_5m_input_tokens) || 0;
+      const e1h = Number(entry.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
+      const inp = (Number(entry.usage?.input_tokens) || 0) + cw;
+      const cr = Number(entry.usage?.cache_read_input_tokens) || 0;
+      const ctx = inp + cr;
+      if (ctx > 200_000) ceiling.over200k += 1;
+      if (ctx > 250_000) ceiling.over250k += 1;
+      if (ctx > 400_000) ceiling.over400k += 1;
+
+      const bucket = entry.isSubagent ? subagents : main;
+      bucket.calls += 1;
+      bucket.ephemeral5m += e5m;
+      bucket.ephemeral1h += e1h;
+      bucket.cacheRead += cr;
+
+      let typeBucket = null;
+      if (entry.isSubagent) {
+        const subType = String(entry.subagentType || (entry.host === "agy" ? "agy-subagent" : "claude-subagent"));
+        typeBucket = subagentByType[subType] ??= emptyTtlBucket();
+        typeBucket.calls += 1;
+        typeBucket.ephemeral5m += e5m;
+        typeBucket.ephemeral1h += e1h;
+        typeBucket.cacheRead += cr;
+      }
+
+      if (prev) {
+        const gapMs = ts > prev.ts ? ts - prev.ts : 0;
+        const modelChanged = prev.model !== model;
+        const thinkingChanged = Boolean(prev.thinkingLevel && entry.thinkingLevel && prev.thinkingLevel !== entry.thinkingLevel);
+        if (modelChanged) drops.realModelSwitches += 1;
+        if (thinkingChanged) drops.thinkingSwitches += 1;
+        if (gapMs > TTL_5M_MS && gapMs <= TTL_1H_MS && cr > 0 && prev.used1h) {
+          bucket.rescued1hReads += cr;
+          if (typeBucket) typeBucket.rescued1hReads += cr;
+        }
+        if (entry.host === "agy" && hadAgyCollapse && cr > 0) {
+          drops.agyRetroHits += 1;
+          hadAgyCollapse = false;
+        }
+        if (entry.host === "agy") {
+          if (prev.cr >= DROP_MIN_CACHE_READ && cr < prev.cr * 0.5) {
+            if (entry.afterCompaction) {
+              drops.compactions += 1;
+            } else if (modelChanged) {
+              drops.modelSwitchDrops += 1;
+            } else if (thinkingChanged) {
+              drops.thinkingSwitchDrops += 1;
+            } else if (gapMs >= TTL_5M_MS) {
+              drops.coldDrops += 1;
+            } else {
+              drops.warmDrops += 1;
+              drops.agyWarmCollapse += 1;
+              if (cr === 0) hadAgyCollapse = true;
+            }
+          }
+        } else {
+          const halfDrop = prev.cr >= DROP_MIN_CACHE_READ && cr < prev.cr * 0.5;
+          if (entry.afterCompaction && halfDrop) {
+            drops.compactions += 1;
+          } else if (modelChanged && halfDrop) {
+            drops.modelSwitchDrops += 1;
+          } else if (thinkingChanged && halfDrop) {
+            drops.thinkingSwitchDrops += 1;
+          } else if ((gapMs > TTL_1H_MS || (gapMs > TTL_5M_MS && !prev.used1h)) && halfDrop) {
+            drops.coldDrops += 1;
+          } else if (!entry.afterCompaction && !modelChanged && gapMs < TTL_5M_MS && (cw >= CLAUDE_WARM_DROP_MIN_CW || halfDrop)) {
+            drops.warmDrops += 1;
+          }
+        }
+      }
+      prev = { model, ts, cr, used1h: e1h > 0 || (prev?.used1h && e5m === 0), thinkingLevel: entry.thinkingLevel ?? null };
+    }
+  }
+
+  for (const b of [main, subagents, ...Object.values(subagentByType)]) {
+    b.gwRatio = b.ephemeral1h > 0 ? Number((b.rescued1hReads / b.ephemeral1h).toFixed(3)) : 0;
+  }
+
+  return { syntheticSkipped, breakEvenGw: TTL_1H_BREAKEVEN_GW, ttlEconomics: { main, subagents, subagentByType }, drops, ceiling };
 }
 
 const listing = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? listing(join(dir, entry.name)) : entry.name.endsWith(".jsonl") ? [join(dir, entry.name)] : []));
@@ -142,12 +288,25 @@ export async function transcriptEntries(since, root, agyBrains) {
   for (const file of existsSync(claudeRoot) ? listing(claudeRoot) : []) {
     if (statSync(file).mtimeMs < since) continue;
     const fileIsSubagent = file.includes("/subagents/") || file.split("/").pop().startsWith("agent-");
+    let subagentType = fileIsSubagent ? "claude-subagent" : null;
+    if (fileIsSubagent) {
+      const metaFile = file.replace(/\.jsonl$/, ".meta.json");
+      if (existsSync(metaFile)) {
+        try {
+          const meta = JSON.parse(readFileSync(metaFile, "utf8"));
+          const rawType = meta?.agentType ?? meta?.subagentType ?? meta?.type ?? "";
+          if (typeof rawType === "string" && rawType.trim()) subagentType = rawType.trim();
+        } catch {}
+      }
+    }
     let lastItem = null;
+    let pendingCompaction = false;
     for await (const line of transcriptLines(file)) {
-      if (line.length > 524_288 && !line.includes('"usage"')) continue;
+      if (line.length > 524_288 && !line.includes('"usage"') && !line.includes("compact_boundary") && !line.includes("isCompactSummary")) continue;
       const usage = line.includes('"usage"');
       const userLine = line.includes('"type":"user"');
-      if (!usage && !userLine) continue;
+      const compactMark = line.includes("compact_boundary") || line.includes("isCompactSummary");
+      if (!usage && !userLine && !compactMark) continue;
       let entry;
       try {
         entry = JSON.parse(line);
@@ -155,21 +314,30 @@ export async function transcriptEntries(since, root, agyBrains) {
         if (usage) skipped += 1;
         continue;
       }
+      if ((entry.type === "system" && entry.subtype === "compact_boundary") || entry.isCompactSummary === true) {
+        pendingCompaction = true;
+      }
       if (entry.type === "assistant" && entry.message?.id && entry.message.usage) {
         const subFlag = Boolean(fileIsSubagent || entry.isSidechain === true);
         if (lastItem && lastItem.id === entry.message.id) {
           lastItem.usage = entry.message.usage;
           if (subFlag) lastItem.isSubagent = true;
         } else {
+          const isSynthetic = (entry.message.model ?? "unknown") === "<synthetic>";
           lastItem = {
             id: entry.message.id,
             at: entry.timestamp,
             cwd: entry.cwd ?? "",
+            host: "claude",
+            sessionKey: `claude:${file}:${subFlag ? "sub" : "main"}`,
             model: entry.message.model ?? "unknown",
             isSubagent: subFlag,
+            ...(subFlag ? { subagentType: subagentType ?? "sidechain" } : {}),
+            ...(pendingCompaction && !isSynthetic ? { afterCompaction: true } : {}),
             errors: 0,
             usage: entry.message.usage,
           };
+          if (!isSynthetic) pendingCompaction = false;
           items.push(lastItem);
         }
       }
@@ -183,8 +351,9 @@ export async function transcriptEntries(since, root, agyBrains) {
   }
   for (const { file, convId, compact, isSubagent } of listAgyTranscriptFiles(effectiveAgyBrains, since)) {
     let sessionCwd = "";
+    let pendingCheckpoint = false;
     for await (const line of transcriptLines(file)) {
-      if (!line.includes('"created_at"')) continue;
+      if (!line.includes('"created_at"') && !line.includes('"CHECKPOINT"')) continue;
       let entry;
       try {
         entry = JSON.parse(line);
@@ -193,6 +362,10 @@ export async function transcriptEntries(since, root, agyBrains) {
       }
       const inferred = inferAgyCwdFromEntry(entry, compact);
       if (inferred) sessionCwd = inferred;
+      if (entry.type === "CHECKPOINT") {
+        pendingCheckpoint = true;
+        continue;
+      }
       if (!isSubagent && entry.type === "USER_INPUT" && entry.source === "USER_EXPLICIT") {
         const text = extractAgyUserPrompt(entry.content);
         if (text && typeof entry.created_at === "string") prompts.push({ at: entry.created_at, cwd: sessionCwd, text });
@@ -201,8 +374,13 @@ export async function transcriptEntries(since, root, agyBrains) {
           id: `agy:${convId}:${entry.step_index ?? entry.created_at}`,
           at: entry.created_at,
           cwd: sessionCwd,
+          host: "agy",
+          sessionKey: `agy:${convId}`,
           model: entry.model ?? "agy-unknown",
           isSubagent: Boolean(isSubagent),
+          ...(isSubagent ? { subagentType: "agy-subagent" } : {}),
+          ...(pendingCheckpoint ? { afterCompaction: true } : {}),
+          ...(entry.thinking_level || entry.thinkingLevel ? { thinkingLevel: String(entry.thinking_level ?? entry.thinkingLevel) } : {}),
           costUsd: isSubagent ? 0 : Number(entry.cost_usd ?? entry.total_cost_usd ?? 0),
           errors: entry.status === "ERROR" ? 1 : 0,
           usage: {
@@ -212,6 +390,7 @@ export async function transcriptEntries(since, root, agyBrains) {
             output_tokens: entry.output_tokens ?? 0,
           },
         });
+        pendingCheckpoint = false;
       }
     }
   }
@@ -284,6 +463,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const transcripts = await d.entries(since);
   const spend = spendBy(transcripts.items, since, owner);
   const models = spendByModel(transcripts.items, since);
+  const forensics = cacheForensics(transcripts.items, since);
   const earlier = earlierWork(transcripts.prompts ?? [], since, owner);
   const earlierCounts = Object.entries(earlier.counts).sort(([, a], [, b]) => b - a).map(([name, count]) => `${name} ${count}`).join(", ");
   const output = Object.values(spend).reduce((sum, row) => sum + row.output, 0);
@@ -320,6 +500,12 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "| model | calls (sub) | unpriced | input and cache write | cache write (>200K) | cache read | cache hit % | output | errors |",
     "|---|---|---|---|---|---|---|---|---|",
     ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} (${row.subagentCalls ?? 0}) | ${row.unpricedCalls ?? 0} | ${row.input} | ${row.cacheWrite ?? 0} (${row.sawtoothCalls ?? 0}) | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
+    "",
+    "## Cache forensics (TTL G/W, drops, and context ceiling)",
+    "",
+    `TTL 1h G/W (break-even ${forensics.breakEvenGw}): main=${forensics.ttlEconomics.main.gwRatio} (1hW=${forensics.ttlEconomics.main.ephemeral1h}, rescued=${forensics.ttlEconomics.main.rescued1hReads}), subagents=${forensics.ttlEconomics.subagents.gwRatio} (1hW=${forensics.ttlEconomics.subagents.ephemeral1h}, rescued=${forensics.ttlEconomics.subagents.rescued1hReads}).`,
+    `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops}, coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches}, agyCollapse=${forensics.drops.agyWarmCollapse} (retroHits=${forensics.drops.agyRetroHits}).`,
+    `Context ceiling: >200K=${forensics.ceiling.over200k}, >250K=${forensics.ceiling.over250k}, >400K=${forensics.ceiling.over400k}, syntheticSkipped=${forensics.syntheticSkipped}.`,
     "",
     "## Earlier-work references (typed prompts)",
     "",

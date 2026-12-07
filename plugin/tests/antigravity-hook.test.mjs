@@ -501,7 +501,7 @@ test("Antigravity PreToolUse allows clean pushes, draft PRs and infra-run read, 
     },
     { state, profile },
   );
-  assert.deepEqual(allowedMainPush.out, { decision: "allow" });
+  assert.deepEqual(allowedMainPush.out, { decision: "auto_approve" });
 });
 
 test("hardened cross-surface parity: compact double-encoded transcripts, O(1) subagent descriptors, Desktop IDE tools, file:// URIs, executionNum Stop guard, BOM/argv[2] fail-closed, and bundled review-run-gate", () => {

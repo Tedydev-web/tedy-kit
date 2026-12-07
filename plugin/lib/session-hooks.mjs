@@ -183,6 +183,13 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     if (clean && !clean.startsWith(".")) touchedFiles.add(clean);
   };
 
+  const cleanAskAnswer = (raw) =>
+    String(raw ?? "")
+      .replace(/^(?:(?:Created|Completed)\s+At|Duration):[^\n]*\n?/gim, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 140);
+
   for (const entry of entries) {
     if (Array.isArray(entry?.tool_calls)) {
       for (const tc of entry.tool_calls) {
@@ -197,10 +204,10 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         scanTextAnchors(args.CommandLine ?? args.command ?? "");
       }
     }
-    if ((entry?.type === "TOOL_EXECUTION" || entry?.type === "TOOL_OUTPUT" || entry?.type === "GENERIC" || entry?.source === "TOOL") && lastAgyQuestion) {
+    if ((entry?.type === "TOOL_EXECUTION" || entry?.type === "TOOL_OUTPUT" || entry?.type === "GENERIC" || entry?.type === "ASK_QUESTION" || entry?.source === "TOOL") && lastAgyQuestion) {
       const out = String(entry?.output ?? entry?.result ?? entry?.content ?? "");
       if (/\bA1\s*:/.test(out)) {
-        const cleanAns = out.replace(/^Duration:[^\n]*\n?/i, "").replace(/\s+/g, " ").trim().slice(0, 140);
+        const cleanAns = cleanAskAnswer(out);
         if (cleanAns && !secretShaped(cleanAns)) settled.push(`${lastAgyQuestion} -> ${cleanAns}`);
         lastAgyQuestion = "";
       }
@@ -222,7 +229,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
         if (part.tool_use_id && askMap.has(part.tool_use_id)) {
           const qText = askMap.get(part.tool_use_id);
-          const cleanAns = rawAns.replace(/\s+/g, " ").trim().slice(0, 140);
+          const cleanAns = cleanAskAnswer(rawAns);
           if (cleanAns && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
         }
         scanTextAnchors(rawAns.slice(0, 2000));
@@ -252,9 +259,10 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
 function runRoleReminder() {
   const input = readHookInput();
   const lines = [];
+  let role = null;
   try {
     const tail = readTranscriptTail(input.transcript_path, 4_000_000);
-    const role = activeRole(tail);
+    role = activeRole(tail);
     const carry = buildCompactionCarryover(tail);
     lines.push(
       role ? `Active role before compaction: /${role}. Its iron laws sit at the top of that skill; invoke /${role} again before the next request of the same kind.` : "",
@@ -270,6 +278,7 @@ function runRoleReminder() {
     logGate({ hook: "role-reminder", decision: "skip-on-error", error: error.message });
   }
   const text = lines.filter(Boolean).join("\n");
+  logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, session: input.session_id });
   if (text) process.stdout.write(text);
 }
 

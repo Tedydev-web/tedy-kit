@@ -1,4 +1,5 @@
 import { basename, resolve } from "node:path";
+import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { INTERPRETER, SHELLS, STDIN_FEED, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "./shell-program-arguments.mjs";
 import { splitSegments, substitutions, tokenize } from "./shell-segments.mjs";
@@ -69,7 +70,7 @@ const inlineCodeBlocked = (text) => {
   const cleaned = text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1");
   return /\bgh\b|github/i.test(cleaned) || (SUBPROCESS_CALL.test(cleaned) && GUARDED_SUBPROCESS_TARGET.test(cleaned));
 };
-export const CTX_TOOL = /__ctx_(execute|execute_file|batch_execute|batch)$/;
+export { CTX_TOOL };
 
 export function strippedWords(segment, keep = new Set()) {
   const quoted = [];

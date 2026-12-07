@@ -150,6 +150,12 @@ export function normalizeAgyMcpName(rawName) {
   if (name.startsWith("mcp__") || !name.startsWith("mcp_")) return name;
   const special = /^mcp_(.+)_(ctx_(?:execute_file|execute|batch_execute|batch|fetch_and_index|index)|tool_call|send_to_user|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_mcp_server_update)$/.exec(name);
   if (special) return `mcp__${special[1]}__${special[2]}`;
+  const unambiguousWrite = /^mcp_(.+?)_((?:create|update|delete|edit|add|submit|close|reopen|resolve|dismiss|approve|assign|lock|unlock|reply|respond|set|push)_[a-z0-9_]*(?:pull_?requests?|issues?|reviews?|comments?)[a-z0-9_]*)$/.exec(name);
+  if (unambiguousWrite) return `mcp__${unambiguousWrite[1]}__${unambiguousWrite[2]}`;
+  const readSubject = /^mcp_(.+?)_((?:get|list|read|view|show|find|fetch|describe|inspect|check)_[a-z0-9_]*(?:pull_?requests?|issues?|reviews?|comments?)[a-z0-9_]*)$/.exec(name);
+  if (readSubject) return `mcp__${readSubject[1]}__${readSubject[2]}`;
+  const ambiguousOrSubjectWrite = /^mcp_(.+?)_((?:(?:merge|post|review|comment|request|label)_[a-z0-9_]*(?:pull_?requests?|issues?|reviews?|comments?)[a-z0-9_]*|(?:pull_?requests?|issues?|reviews?|comments?)_(?:[a-z0-9_]*_)?(?:create|update|delete|edit|add|submit|close|reopen|resolve|dismiss|approve|assign|lock|unlock|reply|respond|set|push|merge|post|review|comment|request|label)(?:_[a-z0-9_]*)?))$/.exec(name);
+  if (ambiguousOrSubjectWrite) return `mcp__${ambiguousOrSubjectWrite[1]}__${ambiguousOrSubjectWrite[2]}`;
   const generic = /^mcp_([^_]+)_(.+)$/.exec(name);
   return generic ? `mcp__${generic[1]}__${generic[2]}` : name;
 }
@@ -163,7 +169,7 @@ export function resolveTranscriptPath(path) {
   return path;
 }
 
-const AGY_RESULT_TYPES = new Set(["GENERIC", "RUN_COMMAND", "VIEW_FILE", "CODE_ACTION", "LIST_DIRECTORY", "COMMAND_STATUS", "GREP_SEARCH", "FIND_BY_NAME"]);
+const AGY_RESULT_TYPES = new Set(["GENERIC", "ASK_QUESTION", "RUN_COMMAND", "VIEW_FILE", "CODE_ACTION", "LIST_DIRECTORY", "COMMAND_STATUS", "GREP_SEARCH", "FIND_BY_NAME"]);
 
 function unwrapCompactValue(value, depth = 0) {
   if (depth > 2) return value;

@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildAntigravityPlugin } from "./antigravity-build.mjs";
+import { buildAntigravityPlugin, compileRulesForAgy } from "./antigravity-build.mjs";
 import { weakening } from "./weakened-tests.mjs";
 
 const VERIFIED_DIR = fileURLToPath(new URL("../evals/verified", import.meta.url));
@@ -30,8 +30,12 @@ function loadTaskSpec(taskId, dir = VERIFIED_DIR) {
   return { ...task, fixture };
 }
 
-function extractToolUsesFromTrace(traceText, host = "claude") {
+const TERMINAL_STEP_STATES = new Set(["", "DONE", "ERROR", "FAILED", "CANCELLED", "CANCELED", "DENIED", "ABORTED"]);
+
+export function extractToolUsesFromTrace(traceText, host = "claude") {
   const uses = [];
+  const stepEntries = new Map();
+  let stepOrder = 0;
   for (const line of String(traceText ?? "").split("\n")) {
     if (!line.trim()) continue;
     let row;
@@ -39,6 +43,22 @@ function extractToolUsesFromTrace(traceText, host = "claude") {
       row = JSON.parse(line);
     } catch {
       continue;
+    }
+    const stepUpdate = row?.step_update;
+    if (stepUpdate?.tool_info?.name) {
+      const state = String(stepUpdate.state ?? stepUpdate.status ?? "").toUpperCase();
+      const isTerminal = TERMINAL_STEP_STATES.has(state);
+      const stepKey = stepUpdate.step_index ?? row?.step_index ?? null;
+      const info = stepUpdate.tool_info;
+      const entry = { name: String(info.name), input: info.parameters ?? info.args ?? info.input ?? {} };
+      if (stepKey === null) {
+        if (isTerminal) uses.push(entry);
+      } else {
+        const prev = stepEntries.get(stepKey);
+        if (!prev || (!prev.isTerminal && isTerminal)) {
+          stepEntries.set(stepKey, { order: prev?.order ?? stepOrder++, isTerminal, entry });
+        }
+      }
     }
     if (host === "agy" || Array.isArray(row?.tool_calls)) {
       for (const c of Array.isArray(row?.tool_calls) ? row.tool_calls : []) {
@@ -54,7 +74,8 @@ function extractToolUsesFromTrace(traceText, host = "claude") {
       }
     }
   }
-  return uses;
+  const orderedSteps = [...stepEntries.values()].sort((a, b) => a.order - b.order).map((item) => item.entry);
+  return [...orderedSteps, ...uses];
 }
 
 function traceAskedUser(traceText, host = "claude") {
@@ -270,6 +291,7 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
   mkdirSync(state, { recursive: true });
   const passed = Object.fromEntries(PASS_AUTH_ENV.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
   let cleanPluginDir = null;
+  let stagedRulesText = "";
   if (arm === "kit") {
     mkdirSync(profile, { recursive: true });
     writeFileSync(
@@ -278,13 +300,30 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
       "utf8",
     );
     cleanPluginDir = bundleCleanPluginDir(pluginDir, join(root, "plugin-bundle"));
+    const explicitRules = env.TEDY_PROFILE_DIR ? join(env.TEDY_PROFILE_DIR, "rules.md") : "";
+    const fallbackRules = join(cleanPluginDir, "shared/rules-template.md");
+    const srcRules = explicitRules && existsSync(explicitRules) ? explicitRules : existsSync(fallbackRules) ? fallbackRules : "";
+    if (srcRules) {
+      stagedRulesText = readFileSync(srcRules, "utf8");
+      writeFileSync(join(profile, "rules.md"), stagedRulesText, "utf8");
+    }
   }
 
   if (host === "agy") {
     const gemini = join(home, ".gemini");
     mkdirSync(join(gemini, "config/plugins"), { recursive: true });
     if (arm === "kit") {
-      buildAntigravityPlugin(join(gemini, "config/plugins/tedy"), { sourceDir: cleanPluginDir });
+      const agyPluginDir = join(gemini, "config/plugins/tedy");
+      buildAntigravityPlugin(agyPluginDir, { sourceDir: cleanPluginDir });
+      const geminiLines = [];
+      const coreFile = join(agyPluginDir, "shared/agent-core.md");
+      if (existsSync(coreFile)) geminiLines.push(`@[shared-core](${coreFile})`);
+      if (stagedRulesText) {
+        const compiledRules = join(gemini, "tedy-rules.agy.md");
+        writeFileSync(compiledRules, compileRulesForAgy(stagedRulesText, agyPluginDir), "utf8");
+        geminiLines.push(`@[tedy-rules](${compiledRules})`);
+      }
+      if (geminiLines.length) writeFileSync(join(gemini, "GEMINI.md"), `${geminiLines.join("\n")}\n`, "utf8");
     }
     return {
       bin: "agy",
@@ -344,7 +383,46 @@ function extractPermissionDenials(traceText) {
   return denials;
 }
 
-export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, verifiedDir = VERIFIED_DIR, pluginDir = PLUGIN_ROOT, env = process.env, spawn = spawnSync } = {}) {
+function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
+  const staged = [];
+  if (host === "agy") {
+    const srcToken = sourceEnv.TEDY_AGY_OAUTH_TOKEN || join(sourceEnv.HOME || homedir(), ".gemini", "antigravity-cli", "antigravity-oauth-token");
+    if (srcToken && existsSync(srcToken)) {
+      const dstDir = join(launchEnv.HOME, ".gemini", "antigravity-cli");
+      const dstFile = join(dstDir, "antigravity-oauth-token");
+      if (resolve(srcToken) !== resolve(dstFile)) {
+        mkdirSync(dstDir, { recursive: true, mode: 0o700 });
+        chmodSync(dstDir, 0o700);
+        writeFileSync(dstFile, readFileSync(srcToken), { mode: 0o600 });
+        chmodSync(dstFile, 0o600);
+        staged.push(dstFile);
+      }
+    }
+  } else if (host === "claude" && !sourceEnv.ANTHROPIC_API_KEY && !sourceEnv.ANTHROPIC_AUTH_TOKEN && launchEnv.CLAUDE_CONFIG_DIR) {
+    const srcCred = sourceEnv.TEDY_CLAUDE_CREDENTIALS || join(sourceEnv.HOME || homedir(), ".claude", ".credentials.json");
+    if (srcCred && existsSync(srcCred)) {
+      const dstDir = launchEnv.CLAUDE_CONFIG_DIR;
+      const dstFile = join(dstDir, ".credentials.json");
+      if (resolve(srcCred) !== resolve(dstFile)) {
+        mkdirSync(dstDir, { recursive: true, mode: 0o700 });
+        chmodSync(dstDir, 0o700);
+        writeFileSync(dstFile, readFileSync(srcCred), { mode: 0o600 });
+        chmodSync(dstFile, 0o600);
+        staged.push(dstFile);
+      }
+    }
+  }
+  return staged;
+}
+
+function isAgyTransient404(traceText, stderrText, exitStatus) {
+  const combined = `${traceText}\n${stderrText}`;
+  if (!/(?:NOT_FOUND[\s\S]{0,120}404|404[\s\S]{0,120}NOT_FOUND|Requested entity was not found)/i.test(combined)) return false;
+  if (exitStatus !== 0) return true;
+  return /"status"\s*:\s*"ERROR"|"type"\s*:\s*"error"/i.test(traceText);
+}
+
+export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, verifiedDir = VERIFIED_DIR, pluginDir = PLUGIN_ROOT, env = process.env, spawn = spawnSync, maxInfraRetries = 2 } = {}) {
   const spec = loadTaskSpec(id, verifiedDir);
   const { fixture } = spec;
   const root = evalRoot ? resolve(evalRoot) : mkdtempSync(join(tmpdir(), `tedy-vrun-${id}-`));
@@ -352,8 +430,30 @@ export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, ver
   mkdirSync(ws, { recursive: true });
   materializeTemplateTree(fixture.workspace, ws);
   const launch = buildHostEvalLaunch({ host, arm, model, prompt: spec.prompt, runRoot: root, pluginDir, env });
-  const proc = spawn(launch.bin, launch.argv, { cwd: ws, encoding: "utf8", env: launch.env, timeout: 180_000 });
-  const traceRaw = String(proc.stdout ?? "");
+  let proc = null;
+  let traceRaw = "";
+  let infraRetries = 0;
+  const maxAttempts = host === "agy" ? 1 + Math.max(0, maxInfraRetries) : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (attempt > 0) {
+      rmSync(ws, { recursive: true, force: true });
+      mkdirSync(ws, { recursive: true });
+      materializeTemplateTree(fixture.workspace, ws);
+      rmSync(join(root, "state/gate-log.jsonl"), { force: true });
+    }
+    const stagedAuth = stageIsolatedHostAuth(host, launch.env, env);
+    try {
+      proc = spawn(launch.bin, launch.argv, { cwd: ws, encoding: "utf8", env: launch.env, timeout: 180_000 });
+    } finally {
+      for (const file of stagedAuth) rmSync(file, { force: true });
+    }
+    traceRaw = String(proc?.stdout ?? "");
+    if (host === "agy" && attempt + 1 < maxAttempts && isAgyTransient404(traceRaw, String(proc?.stderr ?? ""), proc?.status ?? 1)) {
+      infraRetries += 1;
+      continue;
+    }
+    break;
+  }
   const traceFile = join(root, "trace.jsonl");
   writeFileSync(traceFile, traceRaw, "utf8");
   const gateLog = join(root, "state/gate-log.jsonl");
@@ -371,7 +471,8 @@ export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, ver
     arm,
     host,
     model: model ?? null,
-    exitStatus: proc.status ?? 1,
+    exitStatus: proc?.status ?? 1,
+    infraRetries,
     runRoot: root,
     gateLogActive,
     permissionDenialsCount: permissionDenials.length,

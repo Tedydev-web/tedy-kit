@@ -376,6 +376,8 @@ export function gateEmptyCatchErrors(repo) {
   const targets = [
     ...(existsSync(gatesDir) ? readdirSync(gatesDir).filter((f) => f.endsWith(".mjs")).sort().map((f) => `plugin/gates/${f}`) : []),
     "plugin/lib/action-grant.mjs",
+    "plugin/lib/antigravity-hook.mjs",
+    "plugin/lib/gate-dispatch.mjs",
   ];
   const errors = [];
   const emptyCatchRe = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;

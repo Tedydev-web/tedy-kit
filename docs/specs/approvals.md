@@ -17,7 +17,7 @@ This page states how `tedy-kit` classifies every action into three tiers so rout
 
 ### Tier 1 — Agent-facing denies (fixable by the agent without asking the user)
 
-- Sloppy command wrappers around kit publish/infra scripts (`hiddenPublish`), `Bash`/`ctx_execute` edits on `infra.json` or project maps (use `Edit`/`Write` or `project-map.mjs set`), unbounded >2 MB reads (`context-firewall-gate.mjs`), comments in source code (`no-comments-gate.mjs`), and unquoted publish payloads (`publish-quote-gate.mjs`) return `deny` with recovery instructions directed at the agent.
+- Sloppy command wrappers around kit publish/infra scripts (`hiddenPublish`), `Bash`/`ctx_execute` edits on `infra.json` or project maps (use `Edit`/`Write` or `project-map.mjs set`), unbounded `>512 KB` data/index or `>2 MB` source reads (`context-firewall-gate.mjs`), comments in source code (`no-comments-gate.mjs`), and unquoted publish payloads (`publish-quote-gate.mjs`) return `deny` with recovery instructions directed at the agent.
 
 ### Tier 2 — One-way doors (`plugin/lib/action-grant.mjs` and `plugin/lib/outbox.mjs`)
 
