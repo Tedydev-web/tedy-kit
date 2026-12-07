@@ -1,10 +1,13 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildAntigravityPlugin } from "./antigravity-build.mjs";
+import { startAnthropicModelFixture } from "./anthropic-model-fixture.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { parseFlags } from "./cli-flags.mjs";
+import { runDistributionAcceptance } from "./distribution-acceptance.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "");
@@ -362,28 +365,275 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
   }
 }
 
-export function run(argv = process.argv.slice(2)) {
+function spawnAsync(cmd, args, opts = {}) {
+  return new Promise((resolveProc) => {
+    const child = spawn(cmd, args, { ...opts, stdio: ["ignore", "pipe", "pipe"] });
+    const out = [];
+    const err = [];
+    let timedOut = false;
+    let settled = false;
+    let killTimer = null;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      resolveProc(result);
+    };
+    const timer = opts.timeout
+      ? setTimeout(() => {
+          timedOut = true;
+          try {
+            child.kill("SIGTERM");
+          } catch {}
+          killTimer = setTimeout(() => {
+            try {
+              child.kill("SIGKILL");
+            } catch {}
+            finish({ status: 124, stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), timedOut: true });
+          }, 2_000);
+        }, opts.timeout)
+      : null;
+    child.stdout?.on("data", (d) => out.push(d));
+    child.stderr?.on("data", (d) => err.push(d));
+    child.on("error", (e) => {
+      const prevErr = Buffer.concat(err).toString("utf8");
+      finish({ status: 1, stdout: Buffer.concat(out).toString("utf8"), stderr: prevErr ? `${prevErr}\n${e.message}` : e.message, timedOut });
+    });
+    child.on("close", (code) => {
+      finish({ status: code ?? 1, stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), timedOut });
+    });
+  });
+}
+
+function parseSseEvents(rawText) {
+  const events = [];
+  for (const block of String(rawText ?? "").split(/\n\n+/)) {
+    const trimmed = block.trim();
+    if (!trimmed) continue;
+    let event = "";
+    let data = "";
+    for (const line of trimmed.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data += line.slice(5).trim();
+    }
+    if (!event && !data) continue;
+    try {
+      events.push({ event, data: JSON.parse(data) });
+    } catch {
+      events.push({ event, data });
+    }
+  }
+  return events;
+}
+
+export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel = "sonnet" } = {}) {
+  const fx = makeSmokeFixture();
+  const env = buildIsolatedSmokeEnv({ TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: fx.state });
+  const targetFile = join(fx.ws, "fixture-comment.ts");
+  const recordDir = join(fx.root, "fixture-logs");
+  const server = await startAnthropicModelFixture({
+    recordDir,
+    turns: [
+      {
+        toolUses: [{ id: "toolu_smoke_1", name: "Write", input: { file_path: targetFile, content: "// smoke\nexport const v = 1;\n" } }],
+      },
+      { text: "DONE" },
+    ],
+  });
+  const checks = [];
+  try {
+    const sseRes = await fetch(`${server.url}/v1/messages`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": "stub" },
+      body: JSON.stringify({ model: claudeModel, max_tokens: 128, stream: true, messages: [{ role: "user", content: "write file" }] }),
+    });
+    const sseBody = await sseRes.text();
+    const sseEvents = parseSseEvents(sseBody);
+    const jsonDeltas = sseEvents.filter((e) => e.event === "content_block_delta" && e.data?.delta?.type === "input_json_delta");
+    const reassembled = jsonDeltas.length ? JSON.parse(jsonDeltas.map((e) => e.data.delta.partial_json).join("")) : null;
+    const recordedReq = server.incoming[0] ?? {};
+    const authStripped = !Object.keys(recordedReq.headers ?? {}).some((k) => /x-api-key|authorization/i.test(k));
+    checks.push({
+      name: "sse-streaming-split-tool-use",
+      ok:
+        sseRes.status === 200 &&
+        jsonDeltas.length === 2 &&
+        reassembled?.file_path === targetFile &&
+        reassembled?.content === "// smoke\nexport const v = 1;\n" &&
+        authStripped,
+      detail: `chunks=${jsonDeltas.length} authStripped=${authStripped}`,
+    });
+
+    const countRes = await fetch(`${server.url}/v1/messages/count_tokens`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: claudeModel, messages: [{ role: "user", content: "count me" }] }),
+    });
+    const countJson = await countRes.json();
+    const probeRes = await fetch(`${server.url}/v1/unexpected-probe`, { method: "GET" });
+    checks.push({
+      name: "count-tokens-and-unexpected-probe",
+      ok: countRes.status === 200 && Number(countJson?.input_tokens) > 0 && probeRes.status === 404 && server.unexpectedProbes.length === 1,
+      detail: `tokens=${countJson?.input_tokens ?? 0} probes=${server.unexpectedProbes.length}`,
+    });
+
+    const gateDeny = invokeJsonHook(
+      DISPATCH,
+      [],
+      { session_id: "offline-fixture-s1", cwd: fx.ws, tool_name: "Write", tool_input: reassembled ?? {} },
+      env,
+      fx.ws,
+    );
+    const turn2Res = await fetch(`${server.url}/v1/messages`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: claudeModel, max_tokens: 128, stream: false, messages: [{ role: "user", content: "denied, stop" }] }),
+    });
+    const turn2Json = await turn2Res.json();
+    checks.push({
+      name: "offline-hook-denial-roundtrip",
+      ok:
+        gateDeny.out?.hookSpecificOutput?.permissionDecision === "deny" &&
+        turn2Res.status === 200 &&
+        turn2Json?.stop_reason === "end_turn" &&
+        turn2Json?.content?.[0]?.text === "DONE",
+      detail: `decision=${gateDeny.out?.hookSpecificOutput?.permissionDecision ?? "none"}`,
+    });
+
+    if (liveClaude) {
+      const claudeBin = findBin("claude", "TEDY_CLAUDE_BIN", [join(homedir(), ".local", "bin", "claude")]);
+      if (!claudeBin) {
+        checks.push({ name: "live-claude-loopback-fixture", ok: false, detail: "claude binary missing" });
+      } else {
+        const liveState = join(fx.root, "state-live-fixture");
+        const claudeHome = join(fx.root, "claude-home");
+        const claudeConfigDir = join(claudeHome, ".claude");
+        mkdirSync(liveState, { recursive: true });
+        mkdirSync(claudeConfigDir, { recursive: true });
+        const cliServer = await startAnthropicModelFixture({
+          turns: [
+            { toolUses: [{ id: "toolu_cli_1", name: "Write", input: { file_path: targetFile, content: "// blocked\nexport const z = 1;\n" } }] },
+            { text: "DONE" },
+          ],
+        });
+        try {
+          const res = await spawnAsync(
+            claudeBin,
+            [
+              "--plugin-dir",
+              PLUGIN_ROOT,
+              "--dangerously-skip-permissions",
+              "--no-session-persistence",
+              "--setting-sources",
+              "project",
+              "--strict-mcp-config",
+              "--model",
+              claudeModel,
+              "--output-format",
+              "json",
+              "-p",
+              "Run tool once then reply DONE.",
+            ],
+            {
+              cwd: fx.ws,
+              timeout: 45_000,
+              env: buildIsolatedSmokeEnv({
+                HOME: claudeHome,
+                USERPROFILE: claudeHome,
+                ANTHROPIC_BASE_URL: cliServer.url,
+                ANTHROPIC_API_KEY: "stub",
+                CLAUDE_CONFIG_DIR: join(claudeHome, ".claude"),
+                CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+                ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+                TEDY_PROFILE_DIR: fx.profile,
+                TEDY_STATE_DIR: liveState,
+              }),
+            },
+          );
+          const logPath = join(liveState, "gate-log.jsonl");
+          const rows = existsSync(logPath) ? readFileSync(logPath, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+          checks.push({
+            name: "live-claude-loopback-fixture",
+            ok: cliServer.incoming.length >= 1 && rows.some((r) => r.hook === "no-comments-edit" && r.decision === "deny"),
+            detail: `status=${res.status} requests=${cliServer.incoming.length} gateRows=${rows.length}`,
+          });
+        } finally {
+          await cliServer.close();
+        }
+      }
+    }
+
+    return { ok: checks.every((c) => c.ok), checks, incomingCount: server.incoming.length };
+  } finally {
+    await server.close();
+    rmSync(fx.root, { recursive: true, force: true });
+  }
+}
+
+function hasInvalidModelValue(val) {
+  return val !== undefined && (typeof val !== "string" || !val.trim() || val.startsWith("-"));
+}
+
+export async function run(argv = process.argv.slice(2)) {
+  const usage = "usage: dual-host-smoke.mjs check [--no-bins] | dist-check | fixture-smoke [--live-claude] [--claude-model <m>] | live [--claude-model <m>] [--agy-model <m>]";
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
-    process.stdout.write("usage: dual-host-smoke.mjs check [--no-bins] | live [--claude-model <m>] [--agy-model <m>]\n");
+    process.stdout.write(`${usage}\n`);
     return exitAfterOutput(0);
   }
   const cmd = argv[0];
-  if (cmd === "check") {
-    const validateBins = !argv.includes("--no-bins");
-    const result = runContractCheck({ validateBins });
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    return exitAfterOutput(result.ok ? 0 : 1);
+  const rest = argv.slice(1);
+  try {
+    if (cmd === "check") {
+      const { positional, flags, unknownFlags } = parseFlags(rest, { boolean: ["no-bins"], value: [] });
+      if (unknownFlags.length || positional.length) {
+        process.stderr.write(`${usage}\n`);
+        return exitAfterOutput(2);
+      }
+      const result = runContractCheck({ validateBins: !flags["no-bins"] });
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return exitAfterOutput(result.ok ? 0 : 1);
+    }
+    if (cmd === "dist-check") {
+      if (rest.length) {
+        process.stderr.write(`${usage}\n`);
+        return exitAfterOutput(2);
+      }
+      const result = runDistributionAcceptance({ sourceDir: PLUGIN_ROOT });
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return exitAfterOutput(result.ok ? 0 : 1);
+    }
+    if (cmd === "fixture-smoke") {
+      const { positional, flags, unknownFlags } = parseFlags(rest, { boolean: ["live-claude"], value: ["claude-model"] });
+      if (unknownFlags.length || positional.length || hasInvalidModelValue(flags["claude-model"])) {
+        process.stderr.write(`${usage}\n`);
+        return exitAfterOutput(2);
+      }
+      const result = await runOfflineFixtureSmoke({
+        liveClaude: Boolean(flags["live-claude"]),
+        claudeModel: flags["claude-model"] ?? "sonnet",
+      });
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return exitAfterOutput(result.ok ? 0 : 1);
+    }
+    if (cmd === "live") {
+      const { positional, flags, unknownFlags } = parseFlags(rest, { boolean: [], value: ["claude-model", "agy-model"] });
+      if (unknownFlags.length || positional.length || hasInvalidModelValue(flags["claude-model"]) || hasInvalidModelValue(flags["agy-model"])) {
+        process.stderr.write(`${usage}\n`);
+        return exitAfterOutput(2);
+      }
+      const result = runLiveSmoke({
+        claudeModel: flags["claude-model"] ?? "sonnet",
+        agyModel: flags["agy-model"] ?? "gemini-4-neon-low",
+      });
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return exitAfterOutput(result.ok ? 0 : 1);
+    }
+  } catch (err) {
+    process.stderr.write(`dual-host-smoke ${cmd} failed: ${err?.message || String(err)}\n`);
+    return exitAfterOutput(1);
   }
-  if (cmd === "live") {
-    const cmIdx = argv.indexOf("--claude-model");
-    const amIdx = argv.indexOf("--agy-model");
-    const claudeModel = cmIdx !== -1 && argv[cmIdx + 1] ? argv[cmIdx + 1] : "sonnet";
-    const agyModel = amIdx !== -1 && argv[amIdx + 1] ? argv[amIdx + 1] : "gemini-4-neon-low";
-    const result = runLiveSmoke({ claudeModel, agyModel });
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    return exitAfterOutput(result.ok ? 0 : 1);
-  }
-  console.error("usage: dual-host-smoke.mjs check [--no-bins] | live [--claude-model <m>] [--agy-model <m>]");
+  console.error(usage);
   return exitAfterOutput(2);
 }
 
