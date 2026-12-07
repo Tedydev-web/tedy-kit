@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { approvalLoad } from "./approval-load.mjs";
 import { profileDir } from "./profile-config.mjs";
+import { isStaleLock } from "./record-lock.mjs";
 import { stateDir } from "./state-dir.mjs";
 
 const STOP_WORDS = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "only", "when", "never", "every", "before", "after", "through"]);
@@ -181,4 +182,94 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
   }));
 
   return { today, standing, datedReviews };
+}
+
+export function skillStocktake(repo, { state = stateDir(), days = 7, longDays = 30, today = new Date().toISOString().slice(0, 10), staleLockMs = 60_000, nowMs = Date.now() } = {}) {
+  const root = resolve(repo);
+  const manifestFile = join(root, "kit.manifest.json");
+  const skills = existsSync(manifestFile) ? (JSON.parse(readFileSync(manifestFile, "utf8")).skills ?? []).map((s) => s.id) : [];
+  const dayStr = String(today ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayStr)) {
+    throw new Error(`skillStocktake: invalid today date "${today}" (expected YYYY-MM-DD)`);
+  }
+  const endIso = `${dayStr}T23:59:59.999Z`;
+  const endMs = Date.parse(endIso);
+  if (!Number.isFinite(endMs)) {
+    throw new Error(`skillStocktake: unparseable today date "${today}"`);
+  }
+  const cut7 = new Date(endMs - days * 86_400_000).toISOString();
+  const cut30 = new Date(endMs - longDays * 86_400_000).toISOString();
+  const rows30 = readDedupedGateWindow(state, cut30);
+  const hits7 = new Map(skills.map((id) => [id, 0]));
+  const hits30 = new Map(skills.map((id) => [id, 0]));
+  const skillRe = /(?:tedy[:-]|skills\/(?:tedy-)?)([a-z][a-z0-9-]*)/g;
+  for (const row of rows30) {
+    if (typeof row?.at === "string" && row.at > endIso) continue;
+    const raw = `${row?.role ?? ""} ${row?.skill ?? ""} ${row?.file ?? ""} ${row?.path ?? ""} ${row?.command ?? ""}`;
+    const seen = new Set();
+    for (const m of raw.matchAll(skillRe)) {
+      if (hits30.has(m[1])) seen.add(m[1]);
+    }
+    for (const id of seen) {
+      hits30.set(id, (hits30.get(id) ?? 0) + 1);
+      if (typeof row?.at === "string" && row.at >= cut7) {
+        hits7.set(id, (hits7.get(id) ?? 0) + 1);
+      }
+    }
+  }
+  const active7d = [];
+  const quiet30d = [];
+  const dormant = [];
+  const bySkill = {};
+  for (const id of skills) {
+    const c7 = hits7.get(id) ?? 0;
+    const c30 = hits30.get(id) ?? 0;
+    const tier = c7 > 0 ? "active-7d" : c30 > 0 ? "quiet-30d" : "dormant";
+    bySkill[id] = { tier, hits7d: c7, hits30d: c30 };
+    if (tier === "active-7d") active7d.push(id);
+    else if (tier === "quiet-30d") quiet30d.push(id);
+    else dormant.push(id);
+  }
+  const locksDir = join(state, "locks");
+  const staleLocks = [];
+  const lockErrors = [];
+  if (existsSync(locksDir)) {
+    let lockNames = [];
+    try {
+      lockNames = readdirSync(locksDir).filter((n) => n.endsWith(".lock")).sort();
+    } catch (err) {
+      lockErrors.push(`locks: ${err?.code || err?.message || "readdir-error"}`);
+    }
+    for (const name of lockNames) {
+      const full = join(locksDir, name);
+      try {
+        const st = statSync(full);
+        const ageMs = Math.max(0, nowMs - st.mtimeMs);
+        let parsedLock = null;
+        try {
+          const parsed = JSON.parse(readFileSync(full, "utf8"));
+          if (Number.isInteger(parsed?.pid) && parsed.pid > 0) parsedLock = parsed;
+        } catch (parseErr) {
+          if (parseErr?.code && parseErr.code !== "ENOENT") {
+            lockErrors.push(`${name}: ${parseErr.code}`);
+            continue;
+          }
+        }
+        const stale = parsedLock ? isStaleLock({ lock: parsedLock, mtimeMs: st.mtimeMs }, nowMs) : ageMs >= staleLockMs;
+        if (stale) staleLocks.push({ name, ageSeconds: Math.round(ageMs / 1000) });
+      } catch (err) {
+        if (err?.code === "ENOENT") continue;
+        lockErrors.push(`${name}: ${err?.code || err?.message || "stat-error"}`);
+      }
+    }
+  }
+  return {
+    today: dayStr,
+    windows: { shortDays: days, longDays },
+    active7d,
+    quiet30d,
+    dormant,
+    bySkill,
+    loopStatus: { healthy: staleLocks.length === 0 && lockErrors.length === 0, staleLocks, lockErrors },
+  };
 }

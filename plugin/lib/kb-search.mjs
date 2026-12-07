@@ -73,117 +73,149 @@ function computeStaleInfo(domainsStr, dateStr, todayIso) {
   return ageDays > ttl ? { date: dateStr, ttlDays: ttl, ageDays } : null;
 }
 
+export function estimateTokensMultilingual(text) {
+  const str = String(text ?? "");
+  if (!str) return 0;
+  let tokens = 0;
+  const cjk = str.match(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/g);
+  if (cjk) tokens += cjk.length * 1.5;
+  const withoutCjk = str.replace(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/g, " ");
+  const words = withoutCjk.match(/[\p{L}\p{N}_-]+|[^\s\p{L}\p{N}_-]+/gu) ?? [];
+  for (const w of words) {
+    if (/[^\x00-\x7f]/.test(w)) {
+      tokens += Math.max(1.8, w.length * 0.55);
+    } else if (/^[\w-]+$/.test(w)) {
+      tokens += w.length <= 4 ? 1 : Math.ceil(w.length / 3.8);
+    } else {
+      tokens += Math.max(0.5, w.length * 0.5);
+    }
+  }
+  return Math.max(1, Math.ceil(tokens));
+}
+
 function collectDocuments(repo, todayIso) {
   const docs = [];
+  const readErrors = [];
   const hash = createHash("sha256");
   const recordStat = (abs, rel) => {
     const st = statSync(abs);
     hash.update(`${rel}:${st.mtimeMs}:${st.size}\n`);
   };
+  const safeRead = (abs, rel) => {
+    try {
+      const content = readFileSync(abs, "utf8");
+      recordStat(abs, rel);
+      return content;
+    } catch (err) {
+      readErrors.push(`${rel}: ${err?.code || err?.message || "read-error"}`);
+      return null;
+    }
+  };
+  const safeReaddir = (dir, rel) => {
+    if (!existsSync(dir)) return [];
+    try {
+      return readdirSync(dir);
+    } catch (err) {
+      readErrors.push(`${rel}: ${err?.code || err?.message || "readdir-error"}`);
+      return [];
+    }
+  };
 
   const paDir = join(repo, "docs/prior-art");
-  if (existsSync(paDir)) {
-    for (const f of readdirSync(paDir).filter((n) => n.endsWith(".md") && !SKIP_PRIOR_ART.has(n)).sort()) {
-      const abs = join(paDir, f);
-      const rel = `docs/prior-art/${f}`;
-      recordStat(abs, rel);
-      const raw = readFileSync(abs, "utf8");
-      const { meta, body } = parseFrontmatter(raw);
-      const slug = basename(f, ".md");
-      const date = meta.studied || "";
-      const stale = computeStaleInfo(meta.domains, date, todayIso);
-      docs.push({
-        id: `card:${slug}`,
-        slug,
-        kind: "card",
-        title: meta.name || slug,
-        domains: meta.domains || "",
-        path: rel,
-        date,
-        stale: stale ? `${stale.date}>${stale.ttlDays}d` : "",
-        summary: (meta["use-when"] || body.replace(/\s+/g, " ").trim()).slice(0, 260),
-        body: `${meta["use-when"] || ""}\n${body}`,
-      });
-    }
+  for (const f of safeReaddir(paDir, "docs/prior-art").filter((n) => n.endsWith(".md") && !SKIP_PRIOR_ART.has(n)).sort()) {
+    const abs = join(paDir, f);
+    const rel = `docs/prior-art/${f}`;
+    const raw = safeRead(abs, rel);
+    if (raw === null) continue;
+    const { meta, body } = parseFrontmatter(raw);
+    const slug = basename(f, ".md");
+    const date = meta.studied || "";
+    const stale = computeStaleInfo(meta.domains, date, todayIso);
+    docs.push({
+      id: `card:${slug}`,
+      slug,
+      kind: "card",
+      title: meta.name || slug,
+      domains: meta.domains || "",
+      path: rel,
+      date,
+      stale: stale ? `${stale.date}>${stale.ttlDays}d` : "",
+      summary: (meta["use-when"] || body.replace(/\s+/g, " ").trim()).slice(0, 260),
+      body: `${meta["use-when"] || ""}\n${body}`,
+    });
   }
 
   const notesDir = join(repo, "docs/prior-art/private/notes");
-  if (existsSync(notesDir)) {
-    for (const f of readdirSync(notesDir).filter((n) => n.endsWith(".md")).sort()) {
-      const abs = join(notesDir, f);
-      const rel = `docs/prior-art/private/notes/${f}`;
-      recordStat(abs, rel);
-      const raw = readFileSync(abs, "utf8");
-      const { meta, body } = parseFrontmatter(raw);
-      const slug = basename(f, ".md");
-      const date = meta.read || meta.studied || "";
-      const stale = computeStaleInfo(meta.domains, date, todayIso);
-      docs.push({
-        id: `note:${slug}`,
-        slug,
-        kind: "note",
-        title: meta.title || slug,
-        domains: meta.domains || "",
-        path: rel,
-        date,
-        stale: stale ? `${stale.date}>${stale.ttlDays}d` : "",
-        summary: (meta.title || body.replace(/\s+/g, " ").trim()).slice(0, 260),
-        body,
-      });
-    }
+  for (const f of safeReaddir(notesDir, "docs/prior-art/private/notes").filter((n) => n.endsWith(".md")).sort()) {
+    const abs = join(notesDir, f);
+    const rel = `docs/prior-art/private/notes/${f}`;
+    const raw = safeRead(abs, rel);
+    if (raw === null) continue;
+    const { meta, body } = parseFrontmatter(raw);
+    const slug = basename(f, ".md");
+    const date = meta.read || meta.studied || "";
+    const stale = computeStaleInfo(meta.domains, date, todayIso);
+    docs.push({
+      id: `note:${slug}`,
+      slug,
+      kind: "note",
+      title: meta.title || slug,
+      domains: meta.domains || "",
+      path: rel,
+      date,
+      stale: stale ? `${stale.date}>${stale.ttlDays}d` : "",
+      summary: (meta.title || body.replace(/\s+/g, " ").trim()).slice(0, 260),
+      body,
+    });
   }
 
   const adrDir = join(repo, "docs/adr");
-  if (existsSync(adrDir)) {
-    for (const f of readdirSync(adrDir).filter((n) => /^\d{4}-.*\.md$/.test(n)).sort()) {
-      const abs = join(adrDir, f);
-      const rel = `docs/adr/${f}`;
-      recordStat(abs, rel);
-      const raw = readFileSync(abs, "utf8");
-      const rec = parseAdrRecord(f, raw);
-      docs.push({
-        id: `ADR-${rec.id}`,
-        slug: basename(f, ".md"),
-        kind: "adr",
-        title: `ADR ${rec.id} [${rec.authority}]: ${rec.title}`,
-        domains: rec.position || "governance",
-        path: rel,
-        date: rec.date || "",
-        stale: rec.authority === "superseded" || rec.authority === "archived" ? rec.authority : "",
-        summary: (rec.decisionBullets[0] || rec.statusLine).slice(0, 260),
-        body: `${rec.statusLine}\n${rec.decisionBullets.join("\n")}\n${raw}`,
-      });
-    }
+  for (const f of safeReaddir(adrDir, "docs/adr").filter((n) => /^\d{4}-.*\.md$/.test(n)).sort()) {
+    const abs = join(adrDir, f);
+    const rel = `docs/adr/${f}`;
+    const raw = safeRead(abs, rel);
+    if (raw === null) continue;
+    const rec = parseAdrRecord(f, raw);
+    docs.push({
+      id: `ADR-${rec.id}`,
+      slug: basename(f, ".md"),
+      kind: "adr",
+      title: `ADR ${rec.id} [${rec.authority}]: ${rec.title}`,
+      domains: rec.position || "governance",
+      path: rel,
+      date: rec.date || "",
+      stale: rec.authority === "superseded" || rec.authority === "archived" ? rec.authority : "",
+      summary: (rec.decisionBullets[0] || rec.statusLine).slice(0, 260),
+      body: `${rec.statusLine}\n${rec.decisionBullets.join("\n")}\n${raw}`,
+    });
   }
 
   const specsDir = join(repo, "docs/specs");
-  if (existsSync(specsDir)) {
-    for (const f of readdirSync(specsDir).filter((n) => n.endsWith(".md")).sort()) {
-      const abs = join(specsDir, f);
-      const rel = `docs/specs/${f}`;
-      recordStat(abs, rel);
-      const raw = readFileSync(abs, "utf8");
-      const slug = basename(f, ".md");
-      const heading = (raw.split("\n")[0] ?? "").replace(/^#\s*/, "").trim() || slug;
-      docs.push({
-        id: `spec:${slug}`,
-        slug,
-        kind: "spec",
-        title: heading,
-        domains: slug,
-        path: rel,
-        date: "",
-        stale: "",
-        summary: raw.split("\n").slice(1, 6).join(" ").replace(/\s+/g, " ").trim().slice(0, 260),
-        body: raw,
-      });
-    }
+  for (const f of safeReaddir(specsDir, "docs/specs").filter((n) => n.endsWith(".md")).sort()) {
+    const abs = join(specsDir, f);
+    const rel = `docs/specs/${f}`;
+    const raw = safeRead(abs, rel);
+    if (raw === null) continue;
+    const slug = basename(f, ".md");
+    const heading = (raw.split("\n")[0] ?? "").replace(/^#\s*/, "").trim() || slug;
+    docs.push({
+      id: `spec:${slug}`,
+      slug,
+      kind: "spec",
+      title: heading,
+      domains: slug,
+      path: rel,
+      date: "",
+      stale: "",
+      summary: raw.split("\n").slice(1, 6).join(" ").replace(/\s+/g, " ").trim().slice(0, 260),
+      body: raw,
+    });
   }
 
   const agendaFile = join(repo, "docs/prior-art/private/agenda.md");
   if (existsSync(agendaFile)) {
-    recordStat(agendaFile, "docs/prior-art/private/agenda.md");
-    const lines = readFileSync(agendaFile, "utf8").split("\n");
+    const rawAgenda = safeRead(agendaFile, "docs/prior-art/private/agenda.md");
+    const lines = rawAgenda === null ? [] : rawAgenda.split("\n");
     lines.forEach((line, idx) => {
       if (!/^\| *Q\d+ *\|/.test(line)) return;
       const cols = line.split("|").slice(1, -1).map((c) => c.trim());
@@ -204,7 +236,10 @@ function collectDocuments(repo, todayIso) {
     });
   }
 
-  return { docs, fingerprint: `${todayIso}:${hash.digest("hex")}` };
+  if (readErrors.length > 0) {
+    hash.update(`__errors__:${readErrors.join("|")}\n`);
+  }
+  return { docs, fingerprint: `${todayIso}:${readErrors.length > 0 ? "incomplete:" : ""}${hash.digest("hex")}`, readErrors };
 }
 
 const KB_STOP_WORDS = new Set([
@@ -269,7 +304,7 @@ function openMemoryDb(docs, fingerprint) {
 }
 
 function openSyncedDb(repo, state, todayIso, forceRebuild = false) {
-  const { docs, fingerprint } = collectDocuments(repo, todayIso);
+  const { docs, fingerprint, readErrors } = collectDocuments(repo, todayIso);
   const dbPath = join(state, "kb-fts.sqlite");
   try {
     mkdirSync(state, { recursive: true });
@@ -279,10 +314,47 @@ function openSyncedDb(repo, state, todayIso, forceRebuild = false) {
     const hasMeta = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='kb_meta'").get();
     const savedFp = hasMeta ? db.prepare("SELECT v FROM kb_meta WHERE k='fingerprint'").get()?.v : null;
     if (savedFp !== fingerprint) populateDb(db, docs, fingerprint);
-    return { db, docCount: docs.length, dbPath, docs, fingerprint };
-  } catch {
-    return { ...openMemoryDb(docs, fingerprint), docs, fingerprint };
+    return { db, docCount: docs.length, dbPath, docs, fingerprint, readErrors, degradedToMemory: false };
+  } catch (err) {
+    return {
+      ...openMemoryDb(docs, fingerprint),
+      docs,
+      fingerprint,
+      readErrors: [...readErrors, `db:${err?.code || err?.message || "fallback-memory"}`],
+      degradedToMemory: true,
+    };
   }
+}
+
+function normalizeTierQuery(rawQuery) {
+  const plain = String(rawQuery ?? "").trim().replace(/[đĐ]/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const exactLower = plain.toLowerCase();
+  const splitCamel = plain.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+  const cleanTokens = splitCamel
+    .replace(/[^\p{L}\p{N}\s_-]+/gu, " ")
+    .toLowerCase()
+    .split(/\s+/)
+    .map((t) => t.replace(/^[-_]+|[-_]+$/g, ""))
+    .filter((t) => t.length >= 2);
+  const meaningful = cleanTokens.filter((t) => !KB_STOP_WORDS.has(t));
+  const queryTokens = meaningful.length > 0 ? meaningful : cleanTokens;
+  return { exactLower, queryTokens };
+}
+
+export function classifyKbTier(row, rawQueryLower, queryTokens, fromFallback) {
+  const idLower = String(row.id ?? "").toLowerCase();
+  const slugLower = String(row.slug ?? "").toLowerCase();
+  const titleFold = foldVietnameseD(String(row.title ?? "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const exact = String(rawQueryLower ?? "").trim().toLowerCase();
+  const tokens = Array.isArray(queryTokens) ? queryTokens : normalizeTierQuery(rawQueryLower).queryTokens;
+  const adrNorm = /^(?:adr[\s:-]*)?(\d{4})$/.exec(exact)?.[1];
+  if (exact && (idLower === exact || slugLower === exact || (adrNorm && idLower === `adr-${adrNorm}`))) {
+    return 1;
+  }
+  if ((exact && titleFold.includes(exact)) || (tokens.length > 0 && tokens.every((t) => titleFold.includes(t)))) {
+    return 2;
+  }
+  return fromFallback ? 4 : 3;
 }
 
 export function queryKnowledgeBase(
@@ -291,6 +363,7 @@ export function queryKnowledgeBase(
   { state = stateDir(), domain = "", kind = "", freshOnly = false, limit = 8, today = new Date().toISOString().slice(0, 10), forceRebuild = false } = {},
 ) {
   const q = buildFtsQuery(rawQuery);
+  const { exactLower: rawQueryLower, queryTokens } = normalizeTierQuery(rawQuery);
   const executeOn = (db) => {
     if (!q) return [];
     const sql = `
@@ -301,13 +374,13 @@ export function queryKnowledgeBase(
       ORDER BY rank ASC
       LIMIT 80
     `;
-    let rows = db.prepare(sql).all(q.andExpr);
+    let rows = db.prepare(sql).all(q.andExpr).map((r) => ({ ...r, _fallback: false }));
     if (rows.length < Math.min(3, limit) && q.andExpr !== q.orExpr) {
       const seen = new Set(rows.map((r) => r.id));
       for (const extra of db.prepare(sql).all(q.orExpr)) {
         if (!seen.has(extra.id)) {
           seen.add(extra.id);
-          rows.push(extra);
+          rows.push({ ...extra, _fallback: true });
         }
       }
     }
@@ -316,9 +389,13 @@ export function queryKnowledgeBase(
 
   let handle = openSyncedDb(repo, state, today, forceRebuild);
   let rows = [];
+  let degraded = handle.degradedToMemory;
+  const readErrors = [...(handle.readErrors ?? [])];
   try {
     rows = executeOn(handle.db);
-  } catch {
+  } catch (err) {
+    degraded = true;
+    readErrors.push(`query:${err?.message || "fallback-memory"}`);
     try {
       handle.db.close();
     } catch {}
@@ -334,9 +411,12 @@ export function queryKnowledgeBase(
   const kindLower = kind.trim().toLowerCase();
   const filtered = rows
     .filter((r) => (!kindLower || r.kind === kindLower) && (!domLower || r.domains.toLowerCase().includes(domLower)) && (!freshOnly || !r.stale))
+    .map((r) => ({ ...r, tier: classifyKbTier(r, rawQueryLower, queryTokens, r._fallback) }))
+    .sort((a, b) => a.tier - b.tier || a.rank - b.rank)
     .slice(0, limit)
-    .map(({ rank, ...rest }) => ({ ...rest, score: Number((-rank).toFixed(4)) }));
-  return { query: rawQuery, totalIndexed: handle.docCount, dbPath: handle.dbPath, hits: filtered, results: filtered };
+    .map(({ rank, _fallback, ...rest }) => ({ ...rest, score: Number((-rank).toFixed(4)) }));
+  const status = readErrors.length > 0 || degraded ? "INCOMPLETE" : "COMPLETE";
+  return { query: rawQuery, status, readErrors, totalIndexed: handle.docCount, dbPath: handle.dbPath, hits: filtered, results: filtered };
 }
 
 export function getKnowledgeDoc(
@@ -344,10 +424,11 @@ export function getKnowledgeDoc(
   ids = [],
   { maxBytes = 65_536, today = new Date().toISOString().slice(0, 10) } = {},
 ) {
-  const { docs } = collectDocuments(repo, today);
+  const { docs, readErrors } = collectDocuments(repo, today);
   const wanted = Array.isArray(ids) ? ids.map((s) => String(s).trim()).filter(Boolean) : [String(ids).trim()].filter(Boolean);
   const out = [];
   let used = 0;
+  let estimatedTokens = 0;
   let truncated = false;
   for (const qId of wanted) {
     const lower = qId.toLowerCase();
@@ -371,21 +452,24 @@ export function getKnowledgeDoc(
       content = sliceBytes > 0 ? `${prefix}${marker}` : rawBuf.subarray(0, remaining).toString("utf8").replace(/\uFFFD+$/, "");
       truncated = true;
     }
+    const docTokens = estimateTokensMultilingual(content);
     used += Buffer.byteLength(content, "utf8");
-    out.push({ id: doc.id, slug: doc.slug, kind: doc.kind, path: doc.path, title: doc.title, stale: doc.stale, content });
+    estimatedTokens += docTokens;
+    out.push({ id: doc.id, slug: doc.slug, kind: doc.kind, path: doc.path, title: doc.title, stale: doc.stale, estimatedTokens: docTokens, content });
   }
-  return { docs: out, truncated, usedBytes: used };
+  return { docs: out, truncated, usedBytes: used, estimatedTokens, status: readErrors.length > 0 ? "INCOMPLETE" : "COMPLETE", readErrors };
 }
 
 export function kbStats(repo = resolveDefaultKbRepo(), { state = stateDir(), today = new Date().toISOString().slice(0, 10), forceRebuild = false } = {}) {
-  const { db, docCount, dbPath } = openSyncedDb(repo, state, today, forceRebuild);
+  const { db, docCount, dbPath, readErrors, degradedToMemory } = openSyncedDb(repo, state, today, forceRebuild);
   try {
     const byKind = {};
     for (const row of db.prepare("SELECT kind, COUNT(*) AS cnt FROM kb_fts GROUP BY kind").all()) {
       byKind[row.kind] = Number(row.cnt);
     }
     const staleCount = Number(db.prepare("SELECT COUNT(*) AS cnt FROM kb_fts WHERE stale != ''").get()?.cnt ?? 0);
-    return { totalIndexed: docCount, dbPath, byKind, staleCount };
+    const status = readErrors.length > 0 || degradedToMemory ? "INCOMPLETE" : "COMPLETE";
+    return { totalIndexed: docCount, dbPath, status, readErrors, byKind, staleCount };
   } finally {
     db.close();
   }
@@ -420,7 +504,10 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
   if (sub === "stats" || sub === "rebuild") {
     const stats = kbStats(resolvedRepo, { state, forceRebuild: sub === "rebuild" });
     if (json) process.stdout.write(`${JSON.stringify(stats, null, 2)}\n`);
-    else process.stdout.write(`kb index (${stats.dbPath}): ${stats.totalIndexed} entries (${Object.entries(stats.byKind).map(([k, v]) => `${k}=${v}`).join(", ")}, stale/historical=${stats.staleCount})\n`);
+    else {
+      const warn = stats.status === "INCOMPLETE" ? ` [INCOMPLETE: ${stats.readErrors.length} read error(s)]` : "";
+      process.stdout.write(`kb index (${stats.dbPath}): ${stats.totalIndexed} entries (${Object.entries(stats.byKind).map(([k, v]) => `${k}=${v}`).join(", ")}, stale/historical=${stats.staleCount})${warn}\n`);
+    }
     return 0;
   }
   if (sub === "get") {
@@ -444,8 +531,12 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
     return 0;
   }
   if (!res.hits.length) {
-    process.stdout.write(`kb: 0 matches for "${res.query}" (indexed ${res.totalIndexed} entries)\n`);
+    const warn = res.status === "INCOMPLETE" ? ` [INCOMPLETE: ${res.readErrors.length} read error(s)]` : "";
+    process.stdout.write(`kb: 0 matches for "${res.query}" (indexed ${res.totalIndexed} entries)${warn}\n`);
     return 0;
+  }
+  if (res.status === "INCOMPLETE") {
+    process.stdout.write(`[INCOMPLETE: ${res.readErrors.length} read error(s)]\n`);
   }
   for (const h of res.hits) {
     const flag = h.stale ? ` [${h.stale.includes(">") ? `STALE ${h.stale}` : h.stale.toUpperCase()}]` : "";

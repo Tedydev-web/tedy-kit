@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { CLI_CAPABILITIES } from "./cli-registry.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
 import { isScaffoldStubCli, kitSkills } from "./kit-checks.mjs";
+import { moduleBoundaryErrors, moduleConcentrationMetrics } from "./kit-graph.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { trackerWriters } from "./tracker.mjs";
 import { evaluateSkillRoutingLexical } from "./verified-eval.mjs";
@@ -42,7 +43,7 @@ const EXTRA_CLI_VERBS = {
   "review-calibration.mjs": ["match", "record", "stale", "stamp"],
   "review-worktree.mjs": ["create", "remove", "path"],
   "session-search.mjs": ["search", "around", "stats"],
-  "studio.mjs": ["cockpit", "canvas", "help"],
+  "studio.mjs": ["cockpit", "canvas", "risk-map", "help"],
   "tedy-cli.mjs": ["init", "sync", "doctor", "compat", "clean-host", "uninstall", "release", "kb", "session", "adr", "impact", "inspect", "check", "graph-write", "map-html", "audit", "trace-slice", "sweep", "studio", "status", "handoff", "outbox", "undo", "map", "domain-check", "ui-check", "digest", "version", "help"],
   "undo.mjs": ["list", "pop"],
   "verify-secret.mjs": ["init", "set", "run"],
@@ -85,6 +86,296 @@ export function compareCountedBaseline(current, baseline, label) {
   if (current < baseline) return [`${label} shrank (${current} < ${baseline}); lower the baseline constant to ${current}`];
   return [];
 }
+
+export function compareFileBaselines(currentMap, baselineMap, label) {
+  const errors = [];
+  const files = [...new Set([...Object.keys(currentMap ?? {}), ...Object.keys(baselineMap ?? {})])].sort();
+  for (const file of files) {
+    const cur = Number(currentMap?.[file] ?? 0);
+    const base = Number(baselineMap?.[file] ?? 0);
+    if (cur > base) {
+      errors.push(`${label} [${file}] grew (${cur} > ${base}); fix the new violation`);
+    } else if (cur < base) {
+      errors.push(`${label} [${file}] shrank (${cur} < ${base}); lower its baseline entry to ${cur}`);
+    }
+  }
+  return errors;
+}
+
+const AGY_ONLY_TOOL_RE = /\b(?:ask_question|run_command|write_file|edit_file|invoke_subagent|manage_task)\b/;
+const UNPORTABLE_CLAUDE_VAR_RE = /\$(?:\{CLAUDE_(?!PLUGIN_ROOT\b)[A-Z0-9_]+\}|CLAUDE_(?!PLUGIN_ROOT\b)[A-Z0-9_]+\b)/g;
+const BRACED_OR_QUOTED_POS_ARG_RE = /\$\{[1-9]\}|`\$[1-9]`/;
+const BARE_POS_ARG_RE = /(?:^|[\s"'=])(\$[1-9])(?=$|[\s"'`.,;:/)|>])/g;
+const CURRENCY_PREFIX_RE = /\b(?:about|around|costs?|price|priced|pay|paid|spend|spent|budget|worth|under|over|below|above|per|usd|only|roughly|~)\s*$/i;
+const CURRENCY_SUFFIX_RE = /^\s*(?:[-–—]\s*\$?\d|\/|\b(?:per|each|a\s+(?:day|week|month|year|run)|usd|dollars?|bucks?|cents?)\b)/i;
+
+function hasPositionalArgPlaceholder(line) {
+  if (BRACED_OR_QUOTED_POS_ARG_RE.test(line)) return true;
+  for (const m of line.matchAll(BARE_POS_ARG_RE)) {
+    const start = m.index + m[0].length - m[1].length;
+    const before = line.slice(Math.max(0, start - 24), start);
+    const after = line.slice(start + m[1].length, start + m[1].length + 24);
+    if (CURRENCY_PREFIX_RE.test(before) || CURRENCY_SUFFIX_RE.test(after)) continue;
+    return true;
+  }
+  return false;
+}
+
+export function crossHostSkillCompatErrors(repo) {
+  const errors = [];
+  const targets = [];
+  for (const s of kitSkills(repo)) {
+    targets.push({ rel: `plugin/skills/${s.name}/SKILL.md`, text: s.text });
+    const refsDir = join(repo, "plugin/skills", s.name, "references");
+    if (existsSync(refsDir)) {
+      for (const rf of readdirSync(refsDir).filter((f) => f.endsWith(".md")).sort()) {
+        targets.push({ rel: `plugin/skills/${s.name}/references/${rf}`, text: readFileSync(join(refsDir, rf), "utf8") });
+      }
+    }
+  }
+  if (existsSync(join(repo, "plugin/agents"))) {
+    for (const f of readdirSync(join(repo, "plugin/agents")).filter((n) => n.endsWith(".md")).sort()) {
+      targets.push({ rel: `plugin/agents/${f}`, text: readFileSync(join(repo, "plugin/agents", f), "utf8") });
+    }
+  }
+  for (const { rel, text } of targets) {
+    text.split("\n").forEach((line, idx) => {
+      const agy = AGY_ONLY_TOOL_RE.exec(line);
+      if (agy) errors.push(`${rel}:${idx + 1}: canonical Claude file references Antigravity-only tool "${agy[0]}"`);
+      for (const m of line.matchAll(UNPORTABLE_CLAUDE_VAR_RE)) {
+        errors.push(`${rel}:${idx + 1}: uses unportable host variable "${m[0]}" (only \${CLAUDE_PLUGIN_ROOT} compiles cross-host)`);
+      }
+      if (hasPositionalArgPlaceholder(line)) {
+        errors.push(`${rel}:${idx + 1}: uses raw positional shell placeholder ($1..$9) which does not expand portably across hosts`);
+      }
+    });
+  }
+  return errors;
+}
+
+const SPEC_NUMERIC_CONTRACTS = [
+  { file: "plugin/lib/hook-io.mjs", constName: "MAX_HOOK_STDIN_BYTES", expectedCode: "1_048_576", spec: "docs/specs/gates.md", specRe: /\b1 MiB\b/ },
+  { file: "plugin/lib/antigravity-hook.mjs", constName: "HOOK_TIMEOUT_MS", expectedCode: "3000", spec: "docs/specs/gates.md", specRe: /\b3,000 ms\b/ },
+  { file: "plugin/gates/context-firewall-gate.mjs", constName: "MAX_UNBOUNDED_DATA_BYTES", expectedCode: "512 * 1024", spec: "docs/specs/gates.md", specRe: /\b512 KB\b/ },
+  { file: "plugin/gates/context-firewall-gate.mjs", constName: "MAX_UNBOUNDED_BYTES", expectedCode: "2 * 1024 * 1024", spec: "docs/specs/gates.md", specRe: /\b2 MB\b/ },
+  { file: "plugin/gates/context-firewall-gate.mjs", constName: "MAX_VISUAL_MEDIA_BYTES", expectedCode: "25 * 1024 * 1024", spec: "docs/specs/gates.md", specRe: /\b25 MiB\b/ },
+  { file: "plugin/lib/action-grant.mjs", constName: "GRANT_TTL_MS", expectedCode: "15 * 60 * 1000", spec: "docs/specs/approvals.md", specRe: /\b15 minutes\b/ },
+  { file: "plugin/lib/action-grant.mjs", constName: "LEASE_TTL_MS", expectedCode: "30 * 60 * 1000", spec: "docs/specs/approvals.md", specRe: /\b30-minute\b/ },
+  { file: "plugin/lib/action-grant.mjs", constName: "STAGED_TTL_MS", expectedCode: "7 * 24 * 60 * 60 * 1000", spec: "docs/specs/approvals.md", specRe: /\b7 days\b/ },
+];
+
+export function specNumericSymmetryErrors(repo) {
+  const errors = [];
+  for (const item of SPEC_NUMERIC_CONTRACTS) {
+    const codeAbs = join(repo, item.file);
+    const specAbs = join(repo, item.spec);
+    if (!existsSync(codeAbs)) {
+      errors.push(`spec-numeric-symmetry: missing contracted code file ${item.file}`);
+      continue;
+    }
+    if (!existsSync(specAbs)) {
+      errors.push(`spec-numeric-symmetry: missing contracted spec file ${item.spec}`);
+      continue;
+    }
+    const codeText = readFileSync(codeAbs, "utf8");
+    const specText = readFileSync(specAbs, "utf8");
+    const constRe = new RegExp(`export\\s+const\\s+${item.constName}\\s*=\\s*([^;]+);`);
+    const m = constRe.exec(codeText);
+    if (!m) {
+      errors.push(`${item.file}: missing exported constant ${item.constName} required by ${item.spec}`);
+      continue;
+    }
+    if (m[1].trim() !== item.expectedCode) {
+      errors.push(`${item.file}: ${item.constName} is "${m[1].trim()}", drifted from contract "${item.expectedCode}" in ${item.spec}`);
+    }
+    if (!item.specRe.test(specText)) {
+      errors.push(`${item.spec}: missing documented limit matching ${item.file} (${item.constName})`);
+    }
+  }
+  return errors;
+}
+
+const DISJOINT_DELIM_GROUP_RE = /^\((?:\?:)?\[((?:\\.|[^\]\\])+)\][+*](\\?[./,:;-])\)$/;
+
+function charClassMatchesDelim(charClass, delim) {
+  if (charClass.startsWith("^")) return true;
+  try {
+    return new RegExp(`[${charClass}]`).test(delim);
+  } catch {
+    return true;
+  }
+}
+
+function isDisjointDelimitedGroup(groupText) {
+  const m = DISJOINT_DELIM_GROUP_RE.exec(groupText);
+  if (!m) return false;
+  const delim = m[2].startsWith("\\") ? m[2].slice(1) : m[2];
+  return !charClassMatchesDelim(m[1], delim);
+}
+
+function readUnboundedQuantifierLen(src, pos) {
+  const ch = src[pos];
+  if (ch === "+" || ch === "*") return 1;
+  if (ch === "{") {
+    const m = /^\{\d+,\d*\}/.exec(src.slice(pos));
+    if (m) return m[0].length;
+  }
+  return 0;
+}
+
+function hasNestedQuantifierStack(rawSource) {
+  const src = maskSafeDelimitedGroups(String(rawSource ?? ""));
+  const stack = [{ hasQuant: false }];
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (ch === "[") {
+      i += 1;
+      while (i < src.length && src[i] !== "]") {
+        if (src[i] === "\\") i += 1;
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === "(") {
+      stack.push({ hasQuant: false });
+      continue;
+    }
+    if (ch === ")") {
+      const top = stack.length > 1 ? stack.pop() : { hasQuant: false };
+      const qLen = readUnboundedQuantifierLen(src, i + 1);
+      if (qLen > 0) {
+        if (top.hasQuant) return true;
+        stack[stack.length - 1].hasQuant = true;
+        i += qLen;
+      } else if (top.hasQuant) {
+        stack[stack.length - 1].hasQuant = true;
+      }
+      continue;
+    }
+    const qLen = readUnboundedQuantifierLen(src, i);
+    if (qLen > 0) {
+      stack[stack.length - 1].hasQuant = true;
+      i += qLen - 1;
+    }
+  }
+  return false;
+}
+
+function maskSafeDelimitedGroups(src) {
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    if (src[i] === "\\") {
+      out += src.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (src[i] === "[") {
+      let j = i + 1;
+      while (j < src.length && src[j] !== "]") {
+        j += src[j] === "\\" ? 2 : 1;
+      }
+      out += src.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    if (src[i] === "(") {
+      let depth = 1;
+      let j = i + 1;
+      while (j < src.length && depth > 0) {
+        if (src[j] === "\\") {
+          j += 2;
+          continue;
+        }
+        if (src[j] === "[") {
+          j += 1;
+          while (j < src.length && src[j] !== "]") j += src[j] === "\\" ? 2 : 1;
+          j += 1;
+          continue;
+        }
+        if (src[j] === "(") depth += 1;
+        else if (src[j] === ")") depth -= 1;
+        j += 1;
+      }
+      const grp = src.slice(i, j);
+      if (isDisjointDelimitedGroup(grp)) {
+        out += "X";
+        i = j;
+        continue;
+      }
+    }
+    out += src[i];
+    i += 1;
+  }
+  return out;
+}
+
+export function staticRedosPatternErrors(entries) {
+  const errors = [];
+  for (const { name, source } of entries) {
+    if (hasNestedQuantifierStack(source)) {
+      errors.push(`static ReDoS hazard in regex "${name}": nested quantifier detected`);
+    }
+  }
+  return errors;
+}
+
+function extractConstRegexFromLine(line) {
+  const head = /^\s*(?:export\s+)?const\s+([A-Z0-9_]+)\s*=\s*\//.exec(line);
+  if (!head) return null;
+  let inClass = false;
+  let i = head[0].length;
+  while (i < line.length) {
+    const ch = line[i];
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (ch === "[") inClass = true;
+    else if (ch === "]" && inClass) inClass = false;
+    else if (ch === "/" && !inClass) {
+      const rest = line.slice(i + 1);
+      if (/^[a-z]*\s*;?\s*$/.test(rest)) {
+        return { id: head[1], source: line.slice(head[0].length, i) };
+      }
+      return null;
+    }
+    i += 1;
+  }
+  return null;
+}
+
+function scanRepoCriticalRegexes(repo) {
+  const collected = [];
+  for (const rel of [
+    "plugin/lib/api-request.mjs",
+    "plugin/lib/public-scan.mjs",
+    "plugin/lib/domain-check.mjs",
+    "plugin/lib/domain-check-rules.mjs",
+    "plugin/lib/prior-art-sweep.mjs",
+  ]) {
+    const abs = join(repo, rel);
+    if (!existsSync(abs)) continue;
+    const lines = readFileSync(abs, "utf8").split("\n");
+    lines.forEach((line, idx) => {
+      const m = extractConstRegexFromLine(line);
+      if (m) collected.push({ name: `${rel}:${idx + 1} (${m.id})`, source: m.source });
+    });
+  }
+  return staticRedosPatternErrors(collected);
+}
+
+const CORE_MODULE_HOTSPOT_BASELINE = Object.freeze({
+  "plugin/lib/project-map.mjs": 38,
+  "plugin/gates/git-gate.mjs": 26,
+  "plugin/lib/gate-dispatch.mjs": 20,
+  "plugin/lib/tracker.mjs": 15,
+  "plugin/lib/gate-log-call.mjs": 12,
+});
 
 export function cliCapabilityCoverageErrors(repo, manifest) {
   const errors = [];
@@ -396,6 +687,15 @@ export function gateEmptyCatchErrors(repo) {
 
 export function runGovernanceChecks(repo, manifest) {
   const routing = evaluateSkillRoutingLexical(repo);
+  const graphPath = manifest?.graph ? join(repo, manifest.graph) : "";
+  const graph = graphPath && existsSync(graphPath) ? JSON.parse(readFileSync(graphPath, "utf8")) : null;
+  const boundaryErrors = graph ? moduleBoundaryErrors(graph) : [];
+  const hotspotMap = Object.fromEntries(
+    (graph ? moduleConcentrationMetrics(graph).hotspots : [])
+      .filter((h) => h.file.startsWith("plugin/lib/") || h.file.startsWith("plugin/gates/"))
+      .map((h) => [h.file, h.fanIn + h.fanOut]),
+  );
+  const concentrationErrors = graph ? compareFileBaselines(hotspotMap, CORE_MODULE_HOTSPOT_BASELINE, "module-concentration-hotspot") : [];
   return [
     ...cliCapabilityCoverageErrors(repo, manifest),
     ...cliVerbReferenceErrors(repo),
@@ -403,6 +703,11 @@ export function runGovernanceChecks(repo, manifest) {
     ...hooksJsonIntegrityErrors(repo, manifest),
     ...rulesEnforcementLedgerErrors(repo),
     ...gateEmptyCatchErrors(repo),
+    ...boundaryErrors,
+    ...concentrationErrors,
+    ...crossHostSkillCompatErrors(repo),
+    ...specNumericSymmetryErrors(repo),
+    ...scanRepoCriticalRegexes(repo),
     ...routing.failures.map((f) => `skill-routing: ${f}`),
   ];
 }

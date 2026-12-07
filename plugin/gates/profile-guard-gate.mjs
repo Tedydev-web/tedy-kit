@@ -111,6 +111,7 @@ function checkStudioArgs(dir, args, ctx) {
   const { hit, sawOut, sawRepo } = checkOutAndRepoFlags(dir, args, ctx);
   if (hit) return hit;
   if (args[0] === "cockpit" && !sawOut && !sawRepo) return checkGuardedWriteTarget(dir, join(dir, "plans/reports/kit-cockpit.html"), ctx);
+  if (args[0] === "risk-map" && !sawOut && !sawRepo) return checkGuardedWriteTarget(dir, join(dir, "plans/reports/pr-risk-map.html"), ctx);
   if (args[0] === "canvas" && !sawOut) {
     const src = args.slice(1).find((a, idx, arr) => !a.startsWith("-") && arr[idx - 1] !== "--title" && arr[idx - 1] !== "--prev");
     if (src) return checkGuardedWriteTarget(dir, `${src.replace(/\.(?:md|markdown)$/i, "")}.canvas.html`, ctx);

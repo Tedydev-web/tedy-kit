@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
+import { CORS_CREDENTIALS, CORS_WILDCARD, scanStackSecurityRules, shouldKeepAstGrepHit, WORKFLOW_PATH } from "./domain-check-rules.mjs";
 import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { parseReviewerMarkdown, stripQuotedSpans, verifyReviewerFindings } from "./review-precision.mjs";
@@ -88,11 +89,13 @@ function parseUnifiedDiff(patchText) {
   let inHeader = false;
   let oldLine = 0;
   let newLine = 0;
+  let hunkIndex = 0;
   for (const raw of String(patchText ?? "").split("\n")) {
     if (raw.startsWith("diff --git ")) {
       current = { oldPath: null, newPath: null, added: [], removed: [] };
       files.push(current);
       inHeader = true;
+      hunkIndex = 0;
       continue;
     }
     if (!current) continue;
@@ -109,11 +112,12 @@ function parseUnifiedDiff(patchText) {
       inHeader = false;
       oldLine = Number(hunk[1]);
       newLine = Number(hunk[2]);
+      hunkIndex += 1;
       continue;
     }
     if (inHeader) continue;
     if (raw.startsWith("+")) {
-      current.added.push({ line: newLine, text: raw.slice(1) });
+      current.added.push({ line: newLine, text: raw.slice(1), hunkIndex });
       newLine += 1;
     } else if (raw.startsWith("-")) {
       current.removed.push({ line: oldLine, text: raw.slice(1) });
@@ -126,7 +130,7 @@ function parseUnifiedDiff(patchText) {
   return files;
 }
 
-export function scanDiffText(patchText, { domainProfile = "web2", topology = "feature-owner" } = {}) {
+export function scanDiffText(patchText, { domainProfile = "web2", topology = "feature-owner", fileContents = null } = {}) {
   const findings = [];
   const files = parseUnifiedDiff(patchText);
   for (const f of files) {
@@ -211,6 +215,20 @@ export function scanDiffText(patchText, { domainProfile = "web2", topology = "fe
           });
         }
       }
+    }
+
+    if (!isTestOrDoc) {
+      const fullFileText = fileContents instanceof Map ? (fileContents.get(path) ?? null) : null;
+      findings.push(
+        ...scanStackSecurityRules(f, {
+          path,
+          domainProfile,
+          highRiskDomains: HIGH_RISK_DOMAINS,
+          criticalPath: CRITICAL_PATH,
+          migrationPath: MIGRATION_PATH,
+          fullFileText,
+        }),
+      );
     }
 
     if ((topology === "multi-team" || MONEY_DOMAINS.has(domainProfile)) && MIGRATION_PATH.test(path)) {
@@ -326,9 +344,13 @@ export function scanFilesWithAstGrep(repoDir, relPaths, { astGrepBin = findAstGr
       if (rule === "float-money-arithmetic" && (!MONEY_DOMAINS.has(domainProfile) || isPureDisplayToFixed(snippet))) continue;
       if (rule === "swallowed-critical-error" && CATCH_ESCAPE.test(maskStringsAndComments(snippet))) continue;
       if ((rule === "non-deterministic-rng" || rule === "swallowed-critical-error") && !CRITICAL_PATH.test(`${path} ${snippet}`)) continue;
+      const fullPath = join(repoDir, path);
+      const fileText = existsSync(fullPath) ? readFileSync(fullPath, "utf8") : snippet;
+      if (!shouldKeepAstGrepHit({ rule, path, snippet, fileText, domainProfile })) continue;
+      const hitSeverity = String(hit?.severity ?? "").toLowerCase() === "warning" ? "LEAD" : "CONFIRMED";
       out.push({
         rule,
-        severity: "CONFIRMED",
+        severity: hitSeverity,
         path,
         line,
         fingerprint: fingerprintFinding({ rule, path }, snippet),
@@ -365,7 +387,24 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
     if (mb) mergeBase = mb;
   } catch {}
 
-  const findings = scanDiffText(patch, { domainProfile: effDomain, topology: effTopology });
+  const parsedDiff = parseUnifiedDiff(patch);
+  const fileContents = new Map();
+  for (const df of parsedDiff) {
+    const rel = df.newPath && df.newPath !== "/dev/null" ? df.newPath : df.oldPath || "";
+    if (!rel) continue;
+    const needsFullContext = WORKFLOW_PATH.test(rel) || df.added.some((a) => CORS_WILDCARD.test(a.text) || CORS_CREDENTIALS.test(a.text));
+    if (!needsFullContext) continue;
+    try {
+      const blob = execFileSync(
+        "git",
+        [...SAFE_GIT_FLAGS, "-C", repoDir, "show", `${head}:${rel}`],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 2 * 1024 * 1024, env: cleanGitEnv },
+      );
+      fileContents.set(rel, blob);
+    } catch {}
+  }
+
+  const findings = scanDiffText(patch, { domainProfile: effDomain, topology: effTopology, fileContents });
   const resolvedAstBin = astGrepBin !== undefined ? astGrepBin : findAstGrepBinary();
   if (resolvedAstBin && HIGH_RISK_DOMAINS.has(effDomain)) {
     const addedLinesByPath = new Map();

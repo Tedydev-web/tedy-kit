@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AGENT_KEYS, SKILL_KEYS, docReferenceErrors, frontMatterKeyErrors, hookEventErrors, kitAgents, kitHookEvents, kitTestFiles, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, similarDescriptionErrors, skillDescriptionErrors, skillReferenceErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors, testProcessExecPathErrors } from "../lib/kit-checks.mjs";
+import { AGENT_KEYS, SKILL_KEYS, assessDocFreshness, docReferenceErrors, frontMatterKeyErrors, hookEventErrors, kitAgents, kitHookEvents, kitTestFiles, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, similarDescriptionErrors, skillDescriptionErrors, skillReferenceErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors, testProcessExecPathErrors } from "../lib/kit-checks.mjs";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -228,4 +228,11 @@ test("every test spawns Node through process.execPath instead of looking up a ba
     'a.test.mjs:1: spawns "node" from PATH instead of process.execPath',
   ]);
   assert.deepEqual(testProcessExecPathErrors(kitTestFiles(REPO)), []);
+});
+
+test("assessDocFreshness returns a valid tri-state verdict on repo paths and cant-tell on empty paths", () => {
+  const res = assessDocFreshness(REPO, "docs/specs/extensibility.md", "plugin/lib/kit-checks.mjs");
+  assert.ok(["current", "stale", "cant-tell"].includes(res.status), res.status);
+  assert.equal(assessDocFreshness(REPO, "", "plugin/lib/kit-checks.mjs").status, "cant-tell");
+  assert.equal(assessDocFreshness(REPO, "docs/specs/extensibility.md", "").status, "cant-tell");
 });

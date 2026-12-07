@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { buildDiffContextPack, scanRepoRange } from "./domain-check.mjs";
 import { verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo } from "./kb-search.mjs";
 import { inspectKit } from "./kit-ctl.mjs";
@@ -11,11 +12,11 @@ import { waitingText } from "./pending.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { stateDir } from "./state-dir.mjs";
-import { computePlanDiffBlocks, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml } from "./studio-render.mjs";
+import { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml } from "./studio-render.mjs";
 
-export { computePlanDiffBlocks, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml };
+export { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml };
 
-const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--json] | --help";
+const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--json] | --help";
 
 export async function generateCockpit({ repo, outFile, includeTranscripts = true, env = process.env, cwd = process.cwd() } = {}) {
   const kitRepo = repo ? resolve(repo) : resolveDefaultKbRepo(cwd, env);
@@ -88,6 +89,48 @@ export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {
   return 0;
 }
 
+export function runStudioRiskMap(args, { cwd = process.cwd() } = {}) {
+  let repo = cwd;
+  let base = "HEAD~1";
+  let head = "HEAD";
+  let domainProfile;
+  let topology;
+  let outFile = "";
+  let title = "";
+  let json = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    const next = args[i + 1];
+    const hasVal = Boolean(next) && !next.startsWith("-");
+    if (a === "--repo" && hasVal) repo = resolve(cwd, args[++i]);
+    else if (a === "--base" && hasVal) base = args[++i];
+    else if (a === "--head" && hasVal) head = args[++i];
+    else if (a === "--domain" && hasVal) domainProfile = args[++i];
+    else if (a === "--topology" && hasVal) topology = args[++i];
+    else if (a === "--out" && hasVal) outFile = args[++i];
+    else if (a === "--title" && hasVal) title = args[++i];
+    else if (a === "--json") json = true;
+    else {
+      process.stderr.write(`${USAGE}\n`);
+      return 2;
+    }
+  }
+  try {
+    const scanResult = scanRepoRange(repo, { base, head, domainProfile, topology });
+    const contextPack = buildDiffContextPack(repo, { base, head, maxTokens: 1500 });
+    const target = outFile ? resolve(cwd, outFile) : join(repo, "plans/reports/pr-risk-map.html");
+    const html = renderPrRiskMapHtml({ title: title || `PR Risk Map (${base}...${head})`, base, head, scanResult, contextPack });
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, html, "utf8");
+    if (json) process.stdout.write(`${JSON.stringify({ ok: true, file: target, findings: scanResult.findings.length }, null, 2)}\n`);
+    else process.stdout.write(`wrote ${target}\n`);
+    return 0;
+  } catch (err) {
+    process.stderr.write(`studio risk-map: ${err?.message || err}\n`);
+    return 2;
+  }
+}
+
 export function runStudioCli(argv = process.argv.slice(2), { cwd = process.cwd(), env = process.env } = {}) {
   const [sub = "--help", ...rest] = argv;
   if (sub === "--help" || sub === "-h" || sub === "help") {
@@ -96,6 +139,9 @@ export function runStudioCli(argv = process.argv.slice(2), { cwd = process.cwd()
   }
   if (sub === "canvas") {
     return runStudioCanvas(rest, { cwd });
+  }
+  if (sub === "risk-map") {
+    return runStudioRiskMap(rest, { cwd });
   }
   if (sub !== "cockpit") {
     process.stderr.write(`${USAGE}\n`);

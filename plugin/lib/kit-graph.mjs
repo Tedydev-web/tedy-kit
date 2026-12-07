@@ -838,6 +838,98 @@ export function shortestDirectedCycle(sccNodes, moduleEdges = [], { includeDefer
   return best ?? [...members, members[0]];
 }
 
+const LEAF_MODULES = new Set([
+  "plugin/lib/source-tokens.mjs",
+  "plugin/lib/safe-git-env.mjs",
+  "plugin/lib/unicode-safety.mjs",
+  "plugin/lib/canonical-json.mjs",
+]);
+
+const SHARED_KERNEL_MODULES = new Set([
+  "plugin/lib/hook-io.mjs",
+  "plugin/lib/state-dir.mjs",
+  "plugin/lib/profile-config.mjs",
+  "plugin/lib/safe-git-env.mjs",
+  "plugin/lib/cli-exit.mjs",
+  "plugin/lib/shell-segments.mjs",
+  "plugin/lib/unicode-safety.mjs",
+]);
+
+export function moduleBoundaryErrors(moduleEdges = []) {
+  const list = Array.isArray(moduleEdges) ? moduleEdges : (moduleEdges?.moduleEdges ?? []);
+  const errors = [];
+  for (const e of list) {
+    if (e.kind !== "imports" && e.kind !== "dynamic-imports") continue;
+    const from = String(e.from ?? "");
+    const to = String(e.to ?? "");
+    if (!from || !to) continue;
+    if (
+      (from.startsWith("plugin/lib/") ||
+        from.startsWith("plugin/gates/") ||
+        from.startsWith("plugin/scripts/") ||
+        from.startsWith("plugin/trackers/") ||
+        from.startsWith("plugin/deployers/") ||
+        from.startsWith("scripts/") ||
+        from.startsWith("bin/")) &&
+      to.startsWith("plugin/tests/")
+    ) {
+      errors.push(`module boundary violation: runtime module "${from}" imports test file "${to}"`);
+    }
+    if (LEAF_MODULES.has(from) && to.startsWith("plugin/")) {
+      errors.push(`module boundary violation: leaf module "${from}" must have 0 local plugin imports (imports "${to}")`);
+    }
+    const trackerTarget = /^plugin\/trackers\/([^/]+)\//.exec(to);
+    if (trackerTarget) {
+      const pack = trackerTarget[1];
+      const allowed =
+        from === "plugin/lib/tracker.mjs" ||
+        from.startsWith(`plugin/trackers/${pack}/`) ||
+        from.startsWith("plugin/scripts/") ||
+        from.startsWith("plugin/tests/");
+      if (!allowed) {
+        errors.push(`module boundary violation: "${from}" imports tracker pack "${to}" directly instead of plugin/lib/tracker.mjs`);
+      }
+    }
+    const deployerTarget = /^plugin\/deployers\/([^/]+)\//.exec(to);
+    if (deployerTarget) {
+      const pack = deployerTarget[1];
+      const allowed =
+        from === "plugin/lib/deployers.mjs" ||
+        from === "plugin/lib/deployer-meta.mjs" ||
+        from.startsWith(`plugin/deployers/${pack}/`) ||
+        from.startsWith("plugin/tests/");
+      if (!allowed) {
+        errors.push(`module boundary violation: "${from}" imports deployer pack "${to}" directly instead of plugin/lib/deployers.mjs`);
+      }
+    }
+  }
+  return errors.sort(cmp);
+}
+
+export function moduleConcentrationMetrics(moduleEdges = []) {
+  const list = Array.isArray(moduleEdges) ? moduleEdges : (moduleEdges?.moduleEdges ?? []);
+  const fanIn = new Map();
+  const fanOut = new Map();
+  for (const e of list) {
+    if (e.kind !== "imports" && e.kind !== "dynamic-imports") continue;
+    if (!String(e.from ?? "").startsWith("plugin/") || !String(e.to ?? "").startsWith("plugin/")) continue;
+    if (String(e.from).startsWith("plugin/tests/")) continue;
+    fanOut.set(e.from, (fanOut.get(e.from) ?? 0) + 1);
+    fanIn.set(e.to, (fanIn.get(e.to) ?? 0) + 1);
+  }
+  const nodes = [...new Set([...fanIn.keys(), ...fanOut.keys()])].sort(cmp);
+  const rows = nodes.map((file) => ({
+    file,
+    fanIn: fanIn.get(file) ?? 0,
+    fanOut: fanOut.get(file) ?? 0,
+    sharedKernelExempt: SHARED_KERNEL_MODULES.has(file),
+  }));
+  const hotspots = rows
+    .filter((r) => !r.sharedKernelExempt && (r.fanIn >= 12 || r.fanOut >= 14))
+    .sort((a, b) => b.fanIn + b.fanOut - (a.fanIn + a.fanOut) || cmp(a.file, b.file));
+  return { totalModules: rows.length, hotspots, rows };
+}
+
 export function formatImpactResult(res) {
   const lines = [
     `impact target: ${res.target}${res.movedFrom ? ` (moved from ${res.movedFrom.from} by ADR ${res.movedFrom.byAdr})` : ""}`,

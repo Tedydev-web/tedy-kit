@@ -3440,7 +3440,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map).",
       "decisionBullets": [
         "**Gate, redaction, Unicode, lock, CLI contract, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/lib/cli-flags.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/gates/rev",
         "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`); enforces schema-validated CLI flags (`unknownFlags` fail-closed exit `2` in `cli-flags.mjs`",
@@ -3478,6 +3478,10 @@
         },
         {
           "id": "0078",
+          "kind": "extends"
+        },
+        {
+          "id": "0079",
           "kind": "extends"
         }
       ],
@@ -3553,7 +3557,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-07 (user decisions: execute all 13 Challenger-hardened `v0.52` items `V052-01`–`V052-10` and `V052-12`–`V052-14` stacked above [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), deferring `V052-11` (`agent-core.md` rewrite), `L3`/`L4` probes (`PreModelSwitch`, `PreCompact`, `metadata.user_markdown`, `PreToolUse.overwrite`), and personal `~/.claude/` host edits to a separate post-PR review proposal). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 bugfixes).",
+      "statusLine": "Status: accepted 2026-12-07 (user decisions: execute all 13 Challenger-hardened `v0.52` items `V052-01`–`V052-10` and `V052-12`–`V052-14` stacked above [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), deferring `V052-11` (`agent-core.md` rewrite), `L3`/`L4` probes (`PreModelSwitch`, `PreCompact`, `metadata.user_markdown`, `PreToolUse.overwrite`), and personal `~/.claude/` host edits to a separate post-PR review proposal). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 bugfixes) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (counterfactual cache cost, proxy-family shifts, and 7-dimension transcript forensics).",
       "decisionBullets": [
         "**O(1) Antigravity `CHECKPOINT` compaction recovery and `ASK_QUESTION` carryover (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/hook-io.mjs`, `plugin/lib/session-hooks.mjs`, `plug",
         "Scan a `128 KB` tail of compact `transcript.jsonl` (never `transcript_full.jsonl` when compact exists) with a raw `\"CHECKPOINT\"` substring check before any `JSON.parse`; load `read",
@@ -3591,6 +3595,10 @@
       "successors": [
         {
           "id": "0078",
+          "kind": "extends"
+        },
+        {
+          "id": "0079",
           "kind": "extends"
         }
       ],
@@ -3634,7 +3642,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 1 plan from the 100%-manifest 29-project distillation covering all 20 verified `v0.50.0` live bugs, zero-dependency `source-tokens` lexer, PEM/shadow-copy/redirect redaction hardening, dirty-tree/worktree/batch/dual-host gate hardening, deterministic graph sorting and BFS shortest-cycle witness, bidirectional living-spec and heading-anchor checks, and strict release re-tag and single-tag rollback). Extends [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md).",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 1 plan from the 100%-manifest 29-project distillation covering all 20 verified `v0.50.0` live bugs, zero-dependency `source-tokens` lexer, PEM/shadow-copy/redirect redaction hardening, dirty-tree/worktree/batch/dual-host gate hardening, deterministic graph sorting and BFS shortest-cycle witness, bidirectional living-spec and heading-anchor checks, and strict release re-tag and single-tag rollback). Extends [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md). Extended by [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map).",
       "decisionBullets": [
         "**Zero-dependency JS/TS lexer and scanning fixes (`plugin/lib/source-tokens.mjs`, `plugin/lib/safe-git-env.mjs`, `plugin/lib/comment-scan.mjs`, `plugin/lib/domain-check.mjs`, `plug",
         "Extract `scanCStyleSource` into `plugin/lib/source-tokens.mjs` tracking control-flow parens, block-vs-object braces (including class/object methods and TypeScript generic/return-ty",
@@ -3657,7 +3665,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0079",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0078"
       ],
@@ -3701,6 +3714,62 @@
         "plugin/skills/review-pr/references/follow-up.md",
         "plugin/skills/review-pr/references/stack-checks.md",
         "plugin/skills/review-pr/references/status-after-merge.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0079",
+      "file": "docs/adr/0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md",
+      "title": "Track 2 — Multi-domain static security scanning, `0 ms` architectural boundary and ReDoS governance, counterfactual cache/transcript forensics, tiered incomplete-aware search, and Studio PR Risk Map",
+      "date": "2026-12-07",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 2 plan from the 100%-manifest 29-project distillation covering universal web2/TMA/Web3/workflow/config-protection static scanning, `0 ms` architectural boundary/concentration/cross-host/numeric-symmetry/static-ReDoS/doc-freshness governance, counterfactual cache cost & 7-dimension transcript forensics, 7d/30d skill stocktake & stale-lock loop status, discrete tiered KB search & `INCOMPLETE` read-error signaling, multilingual token estimation, `ETag`/`304` + IDNA2008 sweep hardening, adversarial Studio word-diff fixes, and static PR Risk Map HTML). Extends [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md).",
+      "decisionBullets": [
+        "**Multi-domain static security rules (`plugin/lib/domain-check.mjs`, `plugin/lib/domain-check-rules.mjs`, `plugin/shared/ast-rules/domain-hazards.yml`):**",
+        "Add 13 deterministic comment-aware diff rules covering Next.js `x-middleware-subrequest` (CVE-2025-29927, excluding defensive header-strip calls), unverified `jwt.decode` / `alg:no",
+        "Mirror structural TypeScript patterns (`raw-sql-or-nosql-injection`, `jwt-unverified-auth`, `keccak-sha3-confusion`, `tma-postmessage-or-initdata-unsafe`) in `plugin/shared/ast-rul",
+        "**Static `0 ms` architecture and drift checks (`plugin/lib/kit-graph.mjs`, `plugin/lib/kit-governance-checks.mjs`, `plugin/lib/kit-checks.mjs`):**",
+        "Add `moduleBoundaryErrors` (port-only imports for `plugin/trackers/*` and per-pack `plugin/deployers/*`, `0` local imports on leaf modules, no runtime imports from `plugin/tests/*`",
+        "Add `compareFileBaselines` (wired to per-file shrink-only `moduleConcentrationMetrics` hotspot baselines), `crossHostSkillCompatErrors` (skills, references, and agents), `specNumer"
+      ],
+      "predecessors": [
+        {
+          "id": "0076",
+          "kind": "extends"
+        },
+        {
+          "id": "0077",
+          "kind": "extends"
+        },
+        {
+          "id": "0078",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0079"
+      ],
+      "livePaths": [
+        "kit.manifest.json",
+        "plugin/gates/profile-guard-gate.mjs",
+        "plugin/lib/domain-check-rules.mjs",
+        "plugin/lib/domain-check.mjs",
+        "plugin/lib/kb-search.mjs",
+        "plugin/lib/kit-audit.mjs",
+        "plugin/lib/kit-checks.mjs",
+        "plugin/lib/kit-ctl.mjs",
+        "plugin/lib/kit-digest.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/kit-graph.mjs",
+        "plugin/lib/kit-telemetry.mjs",
+        "plugin/lib/prior-art-sweep.mjs",
+        "plugin/lib/session-search.mjs",
+        "plugin/lib/studio-render.mjs",
+        "plugin/lib/studio.mjs",
+        "plugin/shared/ast-rules/domain-hazards.yml",
+        "plugin/tests/kit-checks.test.mjs"
       ],
       "historicalPaths": []
     }
@@ -4497,6 +4566,24 @@
       "target": "0077",
       "kind": "extends",
       "clause": "Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 b"
+    },
+    {
+      "source": "0079",
+      "target": "0076",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `M"
+    },
+    {
+      "source": "0079",
+      "target": "0077",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 b"
+    },
+    {
+      "source": "0079",
+      "target": "0078",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance"
     }
   ],
   "movedPaths": {
@@ -6789,9 +6876,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 7,
-      "headAdr": "0078",
+      "totalAdrs": 8,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0078",
         "0077",
         "0076",
@@ -7360,9 +7448,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/profile-guard-gate.mjs": {
-      "totalAdrs": 24,
-      "headAdr": "0078",
+      "totalAdrs": 25,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0078",
         "0077",
         "0076",
@@ -8150,10 +8239,20 @@
         "0015"
       ]
     },
-    "plugin/lib/domain-check.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0078",
+    "plugin/lib/domain-check-rules.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/domain-check.mjs": {
+      "totalAdrs": 6,
+      "headAdr": "0079",
+      "governingAdrs": [
+        "0079",
         "0078",
         "0076",
         "0075",
@@ -8830,9 +8929,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kb-search.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0076",
         "0071"
       ],
@@ -8840,9 +8940,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0076",
         "0075",
         "0074"
@@ -8851,9 +8952,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-checks.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0078",
+      "totalAdrs": 7,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0078",
         "0076",
         "0075",
@@ -8871,9 +8973,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-ctl.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0078",
+      "totalAdrs": 8,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0078",
         "0076",
         "0075",
@@ -8886,9 +8989,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-digest.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0077",
+      "totalAdrs": 8,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0077",
         "0076",
         "0074",
@@ -8909,9 +9013,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0077",
+      "totalAdrs": 3,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0077",
         "0076"
       ],
@@ -8929,9 +9034,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-graph.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0078",
+      "totalAdrs": 6,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0078",
         "0076",
         "0074",
@@ -8942,9 +9048,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-telemetry.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0075",
+      "totalAdrs": 3,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0075",
         "0074"
       ],
@@ -9188,9 +9295,10 @@
       ]
     },
     "plugin/lib/prior-art-sweep.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0076",
+      "totalAdrs": 7,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0076",
         "0074",
         "0072",
@@ -10140,9 +10248,10 @@
       ]
     },
     "plugin/lib/session-search.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0076",
+      "totalAdrs": 2,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0076"
       ],
       "partiallyAmendedAdrs": [],
@@ -10272,9 +10381,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio-render.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0078",
+      "totalAdrs": 4,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0078",
         "0076",
         "0072"
@@ -10283,9 +10393,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0076",
         "0072"
       ],
@@ -10985,9 +11096,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/ast-rules/domain-hazards.yml": {
-      "totalAdrs": 2,
-      "headAdr": "0075",
+      "totalAdrs": 3,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0075",
         "0074"
       ],
@@ -14630,9 +14742,10 @@
       "historicalAdrs": []
     },
     "plugin/tests/kit-checks.test.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0069",
+      "totalAdrs": 5,
+      "headAdr": "0079",
       "governingAdrs": [
+        "0079",
         "0069",
         "0023"
       ],
@@ -17142,6 +17255,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/domain-check-rules.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/lib/domain-check.mjs",
       "kind": "specifies"
     },
@@ -17633,6 +17751,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/lib/canonical-json.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/domain-check-rules.mjs",
       "kind": "specifies"
     },
     {
@@ -18981,6 +19104,16 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/domain-check-rules.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/domain-check-rules.mjs",
+      "to": "plugin/lib/domain-context.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/domain-check.mjs",
       "to": "plugin/lib/cli-exit.mjs",
       "kind": "imports"
@@ -18988,6 +19121,11 @@
     {
       "from": "plugin/lib/domain-check.mjs",
       "to": "plugin/lib/comment-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/domain-check.mjs",
+      "to": "plugin/lib/domain-check-rules.mjs",
       "kind": "imports"
     },
     {
@@ -19761,6 +19899,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/kit-checks.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/kit-ctl.mjs",
       "to": "plugin/lib/cli-exit.mjs",
       "kind": "imports"
@@ -19858,6 +20001,11 @@
     {
       "from": "plugin/lib/kit-governance-checks.mjs",
       "to": "plugin/lib/kit-checks.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/kit-graph.mjs",
       "kind": "imports"
     },
     {
@@ -20038,6 +20186,11 @@
     {
       "from": "plugin/lib/kit-telemetry.mjs",
       "to": "plugin/lib/profile-config.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-telemetry.mjs",
+      "to": "plugin/lib/record-lock.mjs",
       "kind": "imports"
     },
     {
@@ -20243,6 +20396,16 @@
     {
       "from": "plugin/lib/prior-art-sweep.mjs",
       "to": "plugin/lib/prior-art-index.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/prior-art-sweep.mjs",
+      "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/prior-art-sweep.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {
@@ -20958,6 +21121,11 @@
     {
       "from": "plugin/lib/studio.mjs",
       "to": "plugin/lib/cli-exit.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/studio.mjs",
+      "to": "plugin/lib/domain-check.mjs",
       "kind": "imports"
     },
     {
@@ -23942,6 +24110,11 @@
     },
     {
       "from": "plugin/tests/kit-checks.test.mjs",
+      "to": "docs/specs/extensibility.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/kit-checks.test.mjs",
       "to": "plugin/agents/reviewer.md",
       "kind": "tests"
     },
@@ -26333,6 +26506,116 @@
     {
       "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/deployers/amplify-pointer/pack.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/domain-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/kb-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/kit-audit.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/kit-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/kit-digest.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/kit-graph.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/kit-telemetry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/prior-art-sweep.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/session-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/source-tokens.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/studio-render.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/studio.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/lib/ui-layout-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/scripts/studio.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/trackers/github/adapter.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
+      "to": "plugin/trackers/github/cli.mjs",
       "kind": "tests"
     },
     {

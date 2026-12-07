@@ -123,6 +123,7 @@ export function spendByModel(entries, since) {
   for (const row of Object.values(totals)) {
     const promptTotal = row.input + row.cacheRead;
     row.cacheHitPct = promptTotal > 0 ? Math.round((100 * row.cacheRead) / promptTotal) : 0;
+    row.uncachedToOutputRatio = row.output > 0 ? Number((row.input / row.output).toFixed(2)) : 0;
   }
   return totals;
 }
@@ -132,6 +133,20 @@ const TTL_1H_MS = 3_600_000;
 const TTL_1H_BREAKEVEN_GW = 0.625;
 const DROP_MIN_CACHE_READ = 8_000;
 const CLAUDE_WARM_DROP_MIN_CW = 50_000;
+
+function messageIdFamily(id) {
+  const s = String(id ?? "").trim();
+  if (!s) return null;
+  if (s.startsWith("msg_bdrk_")) return "bedrock";
+  if (s.startsWith("msg_vrtx_")) return "vertex";
+  if (s.startsWith("msg_")) return "anthropic";
+  if (s.startsWith("chatcmpl-")) return "openai-compat";
+  if (s.startsWith("resp_")) return "openai-responses";
+  if (s.startsWith("agy:")) return "agy";
+  if (s.startsWith("gen-") || s.startsWith("gemini-")) return "gemini";
+  if (s.startsWith("litellm")) return "litellm";
+  return null;
+}
 
 function emptyTtlBucket() {
   return { calls: 0, ephemeral5m: 0, ephemeral1h: 0, cacheRead: 0, rescued1hReads: 0, gwRatio: 0 };
@@ -155,7 +170,12 @@ export function cacheForensics(entries, since) {
     thinkingSwitches: 0,
     agyWarmCollapse: 0,
     agyRetroHits: 0,
+    proxyFamilyShifts: 0,
   };
+  let coldExtraTokens = 0;
+  let coldExtraUncached = 0;
+  let coldExtraWrite5m = 0;
+  let coldExtraWrite1h = 0;
 
   for (let order = 0; order < deduped.length; order += 1) {
     const entry = deduped[order];
@@ -170,7 +190,7 @@ export function cacheForensics(entries, since) {
       list = [];
       sessions.set(key, list);
     }
-    list.push({ entry, model, order, ts: Date.parse(entry.at) || 0 });
+    list.push({ entry, model, order, ts: Date.parse(entry.at) || 0, idFamily: messageIdFamily(entry.id) });
   }
 
   for (const list of sessions.values()) {
@@ -178,11 +198,12 @@ export function cacheForensics(entries, since) {
     let prev = null;
     let hadAgyCollapse = false;
     for (const item of list) {
-      const { entry, model, ts } = item;
+      const { entry, model, ts, idFamily } = item;
       const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
       const e5m = Number(entry.usage?.cache_creation?.ephemeral_5m_input_tokens) || 0;
       const e1h = Number(entry.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
-      const inp = (Number(entry.usage?.input_tokens) || 0) + cw;
+      const rawInp = Number(entry.usage?.input_tokens) || 0;
+      const inp = rawInp + cw;
       const cr = Number(entry.usage?.cache_read_input_tokens) || 0;
       const ctx = inp + cr;
       if (ctx > 200_000) ceiling.over200k += 1;
@@ -209,6 +230,7 @@ export function cacheForensics(entries, since) {
         const gapMs = ts > prev.ts ? ts - prev.ts : 0;
         const modelChanged = prev.model !== model;
         const thinkingChanged = Boolean(prev.thinkingLevel && entry.thinkingLevel && prev.thinkingLevel !== entry.thinkingLevel);
+        if (prev.idFamily && idFamily && prev.idFamily !== idFamily) drops.proxyFamilyShifts += 1;
         if (modelChanged) drops.realModelSwitches += 1;
         if (thinkingChanged) drops.thinkingSwitches += 1;
         if (gapMs > TTL_5M_MS && gapMs <= TTL_1H_MS && cr > 0 && prev.used1h) {
@@ -229,9 +251,17 @@ export function cacheForensics(entries, since) {
               drops.thinkingSwitchDrops += 1;
             } else if (gapMs >= TTL_5M_MS) {
               drops.coldDrops += 1;
+              coldExtraTokens += inp;
+              coldExtraUncached += rawInp;
+              coldExtraWrite1h += e1h;
+              coldExtraWrite5m += Math.max(0, cw - e1h);
             } else {
               drops.warmDrops += 1;
               drops.agyWarmCollapse += 1;
+              coldExtraTokens += inp;
+              coldExtraUncached += rawInp;
+              coldExtraWrite1h += e1h;
+              coldExtraWrite5m += Math.max(0, cw - e1h);
               if (cr === 0) hadAgyCollapse = true;
             }
           }
@@ -245,12 +275,20 @@ export function cacheForensics(entries, since) {
             drops.thinkingSwitchDrops += 1;
           } else if ((gapMs > TTL_1H_MS || (gapMs > TTL_5M_MS && !prev.used1h)) && halfDrop) {
             drops.coldDrops += 1;
+            coldExtraTokens += inp;
+            coldExtraUncached += rawInp;
+            coldExtraWrite1h += e1h;
+            coldExtraWrite5m += Math.max(0, cw - e1h);
           } else if (!entry.afterCompaction && !modelChanged && gapMs < TTL_5M_MS && (cw >= CLAUDE_WARM_DROP_MIN_CW || halfDrop)) {
             drops.warmDrops += 1;
+            coldExtraTokens += inp;
+            coldExtraUncached += rawInp;
+            coldExtraWrite1h += e1h;
+            coldExtraWrite5m += Math.max(0, cw - e1h);
           }
         }
       }
-      prev = { model, ts, cr, used1h: e1h > 0 || (prev?.used1h && e5m === 0), thinkingLevel: entry.thinkingLevel ?? null };
+      prev = { model, ts, cr, idFamily, used1h: e1h > 0 || (prev?.used1h && e5m === 0), thinkingLevel: entry.thinkingLevel ?? null };
     }
   }
 
@@ -258,7 +296,107 @@ export function cacheForensics(entries, since) {
     b.gwRatio = b.ephemeral1h > 0 ? Number((b.rescued1hReads / b.ephemeral1h).toFixed(3)) : 0;
   }
 
-  return { syntheticSkipped, breakEvenGw: TTL_1H_BREAKEVEN_GW, ttlEconomics: { main, subagents, subagentByType }, drops, ceiling };
+  return {
+    syntheticSkipped,
+    breakEvenGw: TTL_1H_BREAKEVEN_GW,
+    ttlEconomics: { main, subagents, subagentByType },
+    drops,
+    ceiling,
+    coldExtraTokens,
+    coldExtraBreakdown: { uncached: coldExtraUncached, write5m: coldExtraWrite5m, write1h: coldExtraWrite1h },
+  };
+}
+
+export function compareCacheCost(entries, since) {
+  const deduped = dedupeUsageEntries(entries, since).filter((e) => String(e.model || "") !== "<synthetic>");
+  const forensics = cacheForensics(deduped, since);
+  let uncachedInput = 0;
+  let cacheWrite = 0;
+  let cacheWrite1h = 0;
+  let cacheRead = 0;
+  let output = 0;
+  for (const e of deduped) {
+    uncachedInput += Number(e.usage?.input_tokens) || 0;
+    const cw = Number(e.usage?.cache_creation_input_tokens) || 0;
+    const e1h = Number(e.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
+    cacheWrite += cw;
+    cacheWrite1h += Math.min(cw, e1h);
+    cacheRead += Number(e.usage?.cache_read_input_tokens) || 0;
+    output += Number(e.usage?.output_tokens) || 0;
+  }
+  const cacheWrite5m = Math.max(0, cacheWrite - cacheWrite1h);
+  const totalPrompt = uncachedInput + cacheWrite + cacheRead;
+  const effectiveCachedUnits = uncachedInput + cacheWrite5m * 1.25 + cacheWrite1h * 2.0 + cacheRead * 0.1;
+  const savingsPct = totalPrompt > 0 ? Number((((totalPrompt - effectiveCachedUnits) / totalPrompt) * 100).toFixed(1)) : 0;
+  const uncachedToOutputRatio = output > 0 ? Number(((uncachedInput + cacheWrite) / output).toFixed(2)) : 0;
+  const b = forensics.coldExtraBreakdown;
+  const coldExtraSpendUnits = Math.round(b.uncached * 0.9 + b.write5m * 1.15 + b.write1h * 1.9);
+  return {
+    calls: deduped.length,
+    uncachedInput,
+    cacheWrite,
+    cacheWrite5m,
+    cacheWrite1h,
+    cacheRead,
+    output,
+    uncachedToOutputRatio,
+    savingsPct,
+    coldExtraTokens: forensics.coldExtraTokens,
+    coldExtraSpendUnits,
+    warmDrops: forensics.drops.warmDrops,
+    coldDrops: forensics.drops.coldDrops,
+    proxyFamilyShifts: forensics.drops.proxyFamilyShifts,
+  };
+}
+
+export function transcriptForensics(entries, since) {
+  const deduped = dedupeUsageEntries(entries, since).filter((e) => String(e.model || "") !== "<synthetic>");
+  const fx = cacheForensics(deduped, since);
+  const cost = compareCacheCost(deduped, since);
+  const totalCalls = deduped.length;
+  const subagentCalls = deduped.filter((e) => e.isSubagent).length;
+  const errorCalls = deduped.filter((e) => (Number(e.errors) || 0) > 0).length;
+  const errorRate = totalCalls > 0 ? Number((errorCalls / totalCalls).toFixed(3)) : 0;
+  const subagentShare = totalCalls > 0 ? Number((subagentCalls / totalCalls).toFixed(3)) : 0;
+  const warmDropRate = totalCalls > 0 ? Number((fx.drops.warmDrops / totalCalls).toFixed(3)) : 0;
+  return {
+    totalCalls,
+    dimensions: {
+      cacheStability: {
+        status: fx.drops.warmDrops >= 5 || warmDropRate > 0.15 ? "critical" : fx.drops.warmDrops > 0 ? "warn" : "ok",
+        warmDrops: fx.drops.warmDrops,
+        coldDrops: fx.drops.coldDrops,
+        savingsPct: cost.savingsPct,
+      },
+      contextPressure: {
+        status: fx.ceiling.over400k > 0 ? "critical" : fx.ceiling.over250k > 0 ? "warn" : "ok",
+        ...fx.ceiling,
+      },
+      errorBurst: {
+        status: errorRate >= 0.25 ? "critical" : errorRate >= 0.1 ? "warn" : "ok",
+        errorCalls,
+        errorRate,
+      },
+      compactionChurn: {
+        status: fx.drops.compactions >= 4 ? "warn" : "ok",
+        compactions: fx.drops.compactions,
+      },
+      subagentFanout: {
+        status: subagentShare > 0.65 && subagentCalls >= 20 ? "warn" : "ok",
+        subagentCalls,
+        subagentShare,
+      },
+      modelThinkingDrift: {
+        status: fx.drops.modelSwitchDrops + fx.drops.thinkingSwitchDrops > 0 ? "warn" : "ok",
+        modelSwitchDrops: fx.drops.modelSwitchDrops,
+        thinkingSwitchDrops: fx.drops.thinkingSwitchDrops,
+      },
+      proxyShift: {
+        status: fx.drops.proxyFamilyShifts > 0 ? "warn" : "ok",
+        proxyFamilyShifts: fx.drops.proxyFamilyShifts,
+      },
+    },
+  };
 }
 
 const listing = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? listing(join(dir, entry.name)) : entry.name.endsWith(".jsonl") ? [join(dir, entry.name)] : []));
@@ -464,6 +602,11 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const spend = spendBy(transcripts.items, since, owner);
   const models = spendByModel(transcripts.items, since);
   const forensics = cacheForensics(transcripts.items, since);
+  const cacheCost = compareCacheCost(transcripts.items, since);
+  const txForensics = transcriptForensics(transcripts.items, since);
+  const txDimSummary = Object.entries(txForensics.dimensions)
+    .map(([k, v]) => `${k}=${v.status}`)
+    .join(", ");
   const earlier = earlierWork(transcripts.prompts ?? [], since, owner);
   const earlierCounts = Object.entries(earlier.counts).sort(([, a], [, b]) => b - a).map(([name, count]) => `${name} ${count}`).join(", ");
   const output = Object.values(spend).reduce((sum, row) => sum + row.output, 0);
@@ -504,7 +647,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "## Cache forensics (TTL G/W, drops, and context ceiling)",
     "",
     `TTL 1h G/W (break-even ${forensics.breakEvenGw}): main=${forensics.ttlEconomics.main.gwRatio} (1hW=${forensics.ttlEconomics.main.ephemeral1h}, rescued=${forensics.ttlEconomics.main.rescued1hReads}), subagents=${forensics.ttlEconomics.subagents.gwRatio} (1hW=${forensics.ttlEconomics.subagents.ephemeral1h}, rescued=${forensics.ttlEconomics.subagents.rescued1hReads}).`,
-    `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops}, coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches}, agyCollapse=${forensics.drops.agyWarmCollapse} (retroHits=${forensics.drops.agyRetroHits}).`,
+    `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops}, coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches}, proxyShifts=${forensics.drops.proxyFamilyShifts}, agyCollapse=${forensics.drops.agyWarmCollapse} (retroHits=${forensics.drops.agyRetroHits}).`,
+    `Counterfactual cache cost: savings=${cacheCost.savingsPct}%, (uncached+cacheWrite)/output=${cacheCost.uncachedToOutputRatio}, coldExtraTokens=${cacheCost.coldExtraTokens}, coldExtraSpendUnits=${cacheCost.coldExtraSpendUnits}.`,
+    `Transcript forensics (7 dimensions): ${txDimSummary}.`,
     `Context ceiling: >200K=${forensics.ceiling.over200k}, >250K=${forensics.ceiling.over250k}, >400K=${forensics.ceiling.over400k}, syntheticSkipped=${forensics.syntheticSkipped}.`,
     "",
     "## Earlier-work references (typed prompts)",
