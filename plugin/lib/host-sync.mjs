@@ -28,7 +28,7 @@ export function computeTargetHashes({ gemini, t3Providers }) {
       hashes[`config/plugins/tedy/${rel}`] = sha256File(join(pluginDir, rel));
     }
   }
-  for (const topFile of ["GEMINI.md", "tedy-rules.agy.md"]) {
+  for (const topFile of ["GEMINI.md", "tedy-rules.agy.md", "shared-core.agy.md"]) {
     const abs = join(gDir, topFile);
     if (existsSync(abs) && lstatSync(abs).isFile()) {
       hashes[topFile] = sha256File(abs);
@@ -396,10 +396,11 @@ export function uninstallHostTargets({ gemini, t3Providers, state, dryRun = fals
   const removed = [];
   const pluginDir = join(gDir, "config", "plugins", "tedy");
   const compiledRules = join(gDir, "tedy-rules.agy.md");
+  const compiledCore = join(gDir, "shared-core.agy.md");
   const geminiMd = join(gDir, "GEMINI.md");
   const hashesFile = join(state, "target-hashes.json");
 
-  for (const p of [pluginDir, compiledRules, hashesFile]) {
+  for (const p of [pluginDir, compiledRules, compiledCore, hashesFile]) {
     if (existsSync(p)) {
       if (!dryRun) rmSync(p, { recursive: true, force: true });
       removed.push(p);

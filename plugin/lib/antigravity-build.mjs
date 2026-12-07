@@ -207,7 +207,7 @@ export function buildBundleMap(sourceDir, targetDir) {
       SessionStart: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs SessionStart", timeout: 15 }],
       PreInvocation: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PreInvocation", timeout: 10 }],
       PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PreToolUse", timeout: 60 }] }],
-      PostToolUse: [{ matcher: "run_command|invoke_subagent|ask_question", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PostToolUse", timeout: 15 }] }],
+      PostToolUse: [{ matcher: "run_command|invoke_subagent|ask_question|call_mcp_tool|mcp_.*_ctx_(execute|execute_file|batch_execute|batch)", hooks: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs PostToolUse", timeout: 15 }] }],
       Stop: [{ type: "command", command: "node ./scripts/antigravity-hook.mjs Stop", timeout: 15 }],
     },
   };
@@ -410,9 +410,10 @@ export function syncAntigravity({
   gemini = geminiDir(),
   t3Providers = t3ProvidersDir(),
   profile = profileDir(),
-  sharedCoreFile = join(homedir(), ".agents", "shared-core.md"),
+  sharedCoreFile,
   env = process.env,
 } = {}) {
+  const effectiveSharedCore = sharedCoreFile ?? (env.TEDY_SHARED_CORE || join(homedir(), ".agents", "shared-core.md"));
   const src = sourceDir !== undefined ? resolveClaudeSource(sourceDir, {}) ?? resolve(sourceDir) : resolveClaudeSource(DEFAULT_SOURCE, env);
   if (!src || !existsSync(join(src, ".claude-plugin", "plugin.json"))) {
     throw new Error("cannot locate canonical plugin source (.claude-plugin/plugin.json)");
@@ -439,9 +440,15 @@ export function syncAntigravity({
         .filter((line) => line.trim() && !/^@\[(?:shared-core|tedy-rules)\]\(/.test(line.trim()))
     : [];
   const managedLines = [];
+  const compiledCoreFile = join(gDir, "shared-core.agy.md");
   const fallbackCoreFile = join(pluginTarget, "shared", "agent-core.md");
-  const resolvedCoreFile = existsSync(sharedCoreFile) ? sharedCoreFile : existsSync(fallbackCoreFile) ? fallbackCoreFile : null;
-  if (resolvedCoreFile) managedLines.push(`@[shared-core](${toPortableHomePath(resolvedCoreFile)})`);
+  if (existsSync(effectiveSharedCore)) {
+    writeFileSync(compiledCoreFile, compileRulesForAgy(readFileSync(effectiveSharedCore, "utf8"), toPortableHomePath(pluginTarget)), "utf8");
+    managedLines.push(`@[shared-core](${toPortableHomePath(compiledCoreFile)})`);
+  } else {
+    if (existsSync(compiledCoreFile)) rmSync(compiledCoreFile, { force: true });
+    if (existsSync(fallbackCoreFile)) managedLines.push(`@[shared-core](${toPortableHomePath(fallbackCoreFile)})`);
+  }
   if (existsSync(compiledRulesFile)) managedLines.push(`@[tedy-rules](${toPortableHomePath(compiledRulesFile)})`);
   const nextGeminiMd = `${[...managedLines, ...existingLines].join("\n")}\n`;
   writeFileSync(geminiMd, nextGeminiMd, "utf8");

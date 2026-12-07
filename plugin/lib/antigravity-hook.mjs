@@ -2,18 +2,10 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CTX_TOOL, bashInputs } from "../gates/git-gate.mjs";
-import { recordActionGrants } from "./action-grant.mjs";
-import { dispatchPreToolUse } from "./gate-dispatch.mjs";
-import { commandHead } from "./gate-log-call.mjs";
+import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
 import { STATE_DIR, gateSwitches, logGate, normalizeAgyMcpName, readTranscriptTail, resolveTranscriptPath } from "./hook-io.mjs";
-import { loadConfig } from "./profile-config.mjs";
-import { resolveMap } from "./project-map.mjs";
-import { pushFailed, pushFindings, pushTargets, reportText } from "./push-report.mjs";
-import { recordRunApprovals } from "./review-run-approval.mjs";
-import { BLOCK_CAP, activeRole, agendaNotice, approvalNotice, buildCompactionCarryover, configWarning, decideNudge, languageReminder, sessionStartBodyRoom, waitingNotice } from "./session-hooks.mjs";
 
 const ROLE_MAP = new Map([
   ["reviewer", "tedy:reviewer"],
@@ -27,6 +19,9 @@ const ROLE_MAP = new Map([
 const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const REVIEWER_NATIVE_TOOLS = new Set(["read_file", "view_file", "read_many_files", "grep_search", "find_by_name", "list_dir", "run_command", "send_message"]);
 const FIGMA_READ_TOOLS = new Set(["get_metadata", "get_screenshot", "get_design_context"]);
+const INERT_MAIN_TOOLS = new Set(["update_steps", "ask_question", "send_message"]);
+const TESTER_BLOCKED_RESOURCE_TOOLS = new Set(["list_resources", "read_resource"]);
+const CHECKPOINT_TAIL_BYTES = 131_072;
 const SPAWN_TOOLS = new Set([
   "invoke_subagent",
   "define_subagent",
@@ -55,7 +50,8 @@ function cleanFilePath(value) {
   if (!/^file:\/\//i.test(value)) return value;
   try {
     return fileURLToPath(value);
-  } catch {
+  } catch (error) {
+    logGate({ hook: "antigravity-hook", decision: "invalid-file-uri", error: error.message });
     return value;
   }
 }
@@ -66,7 +62,8 @@ function parseMcpArguments(rawArgs) {
     try {
       const parsed = JSON.parse(rawArgs);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
-    } catch {
+    } catch (error) {
+      logGate({ hook: "antigravity-hook", decision: "invalid-mcp-args", error: error.message });
       return null;
     }
   }
@@ -99,6 +96,35 @@ function reviewerAllowsTool(rawName, args) {
   }
   const mcp = /^mcp_(.+)_(get_metadata|get_screenshot|get_design_context)$/.exec(rawName);
   return Boolean(mcp && /figma/i.test(mcp[1]));
+}
+
+function testerAllowsTool(rawName, args) {
+  if (SPAWN_TOOLS.has(rawName) || TESTER_BLOCKED_RESOURCE_TOOLS.has(rawName)) return false;
+  if (rawName === "call_mcp_tool") {
+    const server = String(args?.ServerName ?? "");
+    const tool = String(args?.ToolName ?? "");
+    if (/figma/i.test(server) && FIGMA_READ_TOOLS.has(tool)) return true;
+    if (/t3-code/i.test(server)) {
+      if (tool === "request_secret") return true;
+      if (tool === "tool_call") {
+        const inner = parseMcpArguments(args?.Arguments ?? args?.arguments);
+        return Boolean(inner && String(inner.name ?? "").trim() === "request_secret");
+      }
+    }
+    return false;
+  }
+  if (rawName.startsWith("mcp_")) {
+    const figma = /^mcp_(.+)_(get_metadata|get_screenshot|get_design_context)$/.exec(rawName);
+    if (figma && /figma/i.test(figma[1])) return true;
+    const secret = /^mcp_(.+)_request_secret$/.exec(rawName);
+    if (secret && /t3-code/i.test(secret[1])) return true;
+    const deferred = /^mcp_(.+)_tool_call$/.exec(rawName);
+    if (deferred && /t3-code/i.test(deferred[1])) {
+      return String(args?.name ?? "").trim() === "request_secret";
+    }
+    return false;
+  }
+  return true;
 }
 
 function saveSubagentRole(subId, agentType, rootConversationId, state = STATE_DIR) {
@@ -137,17 +163,21 @@ function lookupNativeSubagentDescriptor(raw) {
   for (const parentId of parentIds) {
     const descPath = join(brainDir, parentId, ".system_generated", "subagents", `${subId}.json`);
     if (!existsSync(descPath)) continue;
+    let desc;
     try {
-      const desc = JSON.parse(readFileSync(descPath, "utf8"));
-      const typeName = desc?.subagentDescriptor?.typeName ?? desc?.typeName ?? desc?.spec?.typeName ?? "";
-      const mapped = ROLE_MAP.get(String(typeName));
-      if (mapped) return mapped;
-    } catch {}
+      desc = JSON.parse(readFileSync(descPath, "utf8"));
+    } catch (error) {
+      logGate({ hook: "antigravity-hook", decision: "corrupt-subagent-descriptor", path: descPath, error: error.message });
+      throw new Error(`corrupt subagent descriptor ${descPath}: ${error.message}`);
+    }
+    const typeName = desc?.subagentDescriptor?.typeName ?? desc?.typeName ?? desc?.spec?.typeName ?? "";
+    const mapped = ROLE_MAP.get(String(typeName));
+    if (mapped) return mapped;
   }
   return null;
 }
 
-function readTailLines(path, maxBytes = 2_000_000) {
+function readTailChunk(path, maxBytes) {
   let fd;
   try {
     fd = openSync(path, "r");
@@ -155,14 +185,56 @@ function readTailLines(path, maxBytes = 2_000_000) {
     const len = Math.min(size, maxBytes);
     const buf = Buffer.alloc(len);
     readSync(fd, buf, 0, len, size - len);
-    const lines = buf.toString("utf8").split("\n");
-    if (len < size) lines.shift();
-    return lines.filter(Boolean);
-  } catch {
+    return { text: buf.toString("utf8"), truncated: len < size };
+  } catch (error) {
+    logGate({ hook: "antigravity-hook", decision: "tail-read-failed", path, error: error.message });
     return null;
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
+}
+
+function readTailLines(path, maxBytes = 2_000_000) {
+  const chunk = readTailChunk(path, maxBytes);
+  if (!chunk) return null;
+  const lines = chunk.text.split("\n");
+  if (chunk.truncated) lines.shift();
+  return lines.filter(Boolean);
+}
+
+function compactTranscriptPath(transcriptPath) {
+  if (typeof transcriptPath !== "string" || !transcriptPath) return "";
+  if (basename(transcriptPath) === "transcript_full.jsonl") {
+    const compact = join(dirname(transcriptPath), "transcript.jsonl");
+    if (existsSync(compact)) return compact;
+  }
+  return transcriptPath;
+}
+
+function findLatestCheckpointDigest(transcriptPath) {
+  const target = compactTranscriptPath(transcriptPath);
+  if (!target || !existsSync(target)) return null;
+  const chunk = readTailChunk(target, CHECKPOINT_TAIL_BYTES);
+  if (!chunk || !chunk.text.includes('"CHECKPOINT"')) return null;
+  const lines = chunk.text.split("\n");
+  if (chunk.truncated) lines.shift();
+  let loggedError = false;
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = lines[index];
+    if (!line || !line.includes('"CHECKPOINT"')) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row?.type === "CHECKPOINT") {
+        return `checkpoint:${row.step_index ?? ""}:${row.created_at ?? ""}`;
+      }
+    } catch (error) {
+      if (!loggedError) {
+        logGate({ hook: "role-reminder", decision: "checkpoint-parse-skip", error: error.message });
+        loggedError = true;
+      }
+    }
+  }
+  return null;
 }
 
 function lookupSubagentInParentTranscript(raw) {
@@ -171,6 +243,7 @@ function lookupSubagentInParentTranscript(raw) {
   if (typeof path !== "string" || !path || !subId) return null;
   const brainDir = dirname(dirname(dirname(dirname(path))));
   const parentIds = [...new Set([raw?.parentConversationId, raw?.rootConversationId].filter((id) => typeof id === "string" && id && !/[/\\]/.test(id)))];
+  let loggedParseError = false;
   for (const parentId of parentIds) {
     const rootLogs = join(brainDir, parentId, ".system_generated", "logs");
     const candidate = resolveTranscriptPath(join(rootLogs, "transcript.jsonl"));
@@ -181,7 +254,11 @@ function lookupSubagentInParentTranscript(raw) {
       let row;
       try {
         row = JSON.parse(lines[index]);
-      } catch {
+      } catch (error) {
+        if (!loggedParseError) {
+          logGate({ hook: "antigravity-hook", decision: "transcript-parse-skip", error: error.message });
+          loggedParseError = true;
+        }
         continue;
       }
       if (row?.type !== "PLANNER_RESPONSE" || !Array.isArray(row.tool_calls)) continue;
@@ -191,7 +268,11 @@ function lookupSubagentInParentTranscript(raw) {
         let next;
         try {
           next = JSON.parse(lines[index + offset]);
-        } catch {
+        } catch (error) {
+          if (!loggedParseError) {
+            logGate({ hook: "antigravity-hook", decision: "transcript-parse-skip", error: error.message });
+            loggedParseError = true;
+          }
           continue;
         }
         if (next?.type === "USER_INPUT" || next?.type === "PLANNER_RESPONSE") break;
@@ -217,10 +298,14 @@ export function resolveSubagentType(raw, state = STATE_DIR) {
   if (fromDescriptor) return fromDescriptor;
   const file = join(subagentsDir(state), `${raw.conversationId}.json`);
   if (existsSync(file)) {
+    let saved;
     try {
-      const saved = JSON.parse(readFileSync(file, "utf8"));
-      if (typeof saved?.agent_type === "string") return saved.agent_type;
-    } catch {}
+      saved = JSON.parse(readFileSync(file, "utf8"));
+    } catch (error) {
+      logGate({ hook: "antigravity-hook", decision: "corrupt-subagent-state", path: file, error: error.message });
+      throw new Error(`corrupt subagent state ${file}: ${error.message}`);
+    }
+    if (typeof saved?.agent_type === "string") return saved.agent_type;
   }
   const fromParent = lookupSubagentInParentTranscript(raw);
   if (fromParent) saveSubagentRole(raw.conversationId, fromParent, raw.rootConversationId ?? raw.parentConversationId, state);
@@ -319,6 +404,9 @@ async function handlePreToolUse(raw) {
     logGate({ hook: "antigravity-hook", decision: "deny-empty-tool", session: raw?.conversationId });
     return { decision: "deny", reason: "tedy gate: missing tool name in Antigravity PreToolUse payload, so the call is refused." };
   }
+  if (!isSubagent(raw) && !raw?.agentName && INERT_MAIN_TOOLS.has(rawName)) {
+    return { decision: "allow" };
+  }
   const args = raw?.toolCall?.args && typeof raw.toolCall.args === "object" ? raw.toolCall.args : {};
   const agentType = resolveSubagentType(raw);
   if (agentType === "tedy:reviewer" && !reviewerAllowsTool(rawName, args)) {
@@ -326,8 +414,10 @@ async function handlePreToolUse(raw) {
     logGate({ hook: "reviewer-gate", decision: "deny", agent: raw?.conversationId, tool: rawName, cwd: raw?.cwd, reason });
     return { decision: "deny", reason };
   }
-  if (agentType === "tedy:test-runner" && SPAWN_TOOLS.has(rawName)) {
-    const reason = rewriteForAgy(`tedy tester gate: "${rawName}" is refused because the test-runner runs in one isolated context and never spawns subagents.`);
+  if (agentType === "tedy:test-runner" && !testerAllowsTool(rawName, args)) {
+    const reason = SPAWN_TOOLS.has(rawName)
+      ? rewriteForAgy(`tedy tester gate: "${rawName}" is refused because the test-runner runs in one isolated context and never spawns subagents.`)
+      : rewriteForAgy(`tedy tester gate: MCP tool "${rawName}" is refused for test-runner. Only Figma read tools and t3-code request_secret are allowed.`);
     logGate({ hook: "tester-gate", decision: "deny", agent: raw?.conversationId, tool: rawName, cwd: raw?.cwd, reason });
     return { decision: "deny", reason };
   }
@@ -335,6 +425,7 @@ async function handlePreToolUse(raw) {
   if (input.invalidMcpArguments) {
     return { decision: "deny", reason: "tedy gate: call_mcp_tool Arguments could not be parsed as JSON, so the call is refused." };
   }
+  const { dispatchPreToolUse } = await import("./gate-dispatch.mjs");
   if (rawName === "read_many_files") {
     const rawList = Array.isArray(args.Paths ?? args.paths) ? (args.Paths ?? args.paths) : [args.Path ?? ""];
     const paths = rawList.length ? rawList.map(cleanFilePath) : [""];
@@ -346,6 +437,7 @@ async function handlePreToolUse(raw) {
   }
   const verdict = await dispatchPreToolUse(input);
   if (verdict.kind === "deny") return { decision: "deny", reason: rewriteForAgy(verdict.reason) };
+  if (verdict.kind === "allow" && !agentType && !isSubagent(raw) && !raw?.agentName) return { decision: "auto_approve" };
   return { decision: "allow" };
 }
 
@@ -358,7 +450,8 @@ function tryGitCheck(dir) {
         { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
       ).trim() === "true"
     );
-  } catch {
+  } catch (error) {
+    logGate({ hook: "push-report", decision: "git-check-skipped", dir, error: error.message });
     return false;
   }
 }
@@ -372,7 +465,8 @@ function readFileHead(path, maxBytes = 512) {
     const buf = Buffer.alloc(len);
     readSync(fd, buf, 0, len, 0);
     return buf.toString("utf8");
-  } catch {
+  } catch (error) {
+    logGate({ hook: "push-report", decision: "step-head-read-failed", path, error: error.message });
     return "";
   } finally {
     if (fd !== undefined) closeSync(fd);
@@ -397,7 +491,7 @@ function recoverAgyStepOutput(raw) {
   };
 }
 
-function handlePostToolUse(raw) {
+async function handlePostToolUse(raw) {
   const rawName = String(raw?.toolCall?.name ?? "");
   if (rawName === "invoke_subagent") {
     recordSpawnedSubagents(raw);
@@ -405,6 +499,10 @@ function handlePostToolUse(raw) {
   }
   if (rawName === "ask_question") {
     try {
+      const [{ recordRunApprovals }, { recordActionGrants }] = await Promise.all([
+        import("./review-run-approval.mjs"),
+        import("./action-grant.mjs"),
+      ]);
       const payload = {
         session_id: raw.conversationId,
         agy: raw,
@@ -424,6 +522,11 @@ function handlePostToolUse(raw) {
   }
   const normalized = normalizePreToolInput(raw, null);
   if (normalized.tool_name !== "Bash" && !CTX_TOOL.test(normalized.tool_name)) return {};
+  const [{ bashInputs }, { commandHead }, { pushFailed, pushFindings, pushTargets, reportText }] = await Promise.all([
+    import("../gates/git-gate.mjs"),
+    import("./gate-log-call.mjs"),
+    import("./push-report.mjs"),
+  ]);
   const { inputs = [] } = bashInputs(normalized);
   const command = inputs.map((item) => item.tool_input?.command ?? "").join("\n");
   const targets = [...new Set(inputs.flatMap((item) => pushTargets(item.tool_input?.command ?? "", item.cwd ?? process.cwd())))];
@@ -458,20 +561,27 @@ function rewriteForAgy(text) {
     .replace(/\/tedy:([a-z0-9-]+)/g, "/tedy-$1");
 }
 
-function handleSessionStart(raw) {
+async function handleSessionStart(raw) {
   if (isSubagent(raw)) return {};
   try {
+    const [{ loadConfig }, { resolveMap }, sessionHooks] = await Promise.all([
+      import("./profile-config.mjs"),
+      import("./project-map.mjs"),
+      import("./session-hooks.mjs"),
+    ]);
     const cwd = resolveHookCwd(raw);
     const resolved = resolveMap(cwd);
-    const agenda = agendaNotice(cwd);
+    const agenda = sessionHooks.agendaNotice(cwd);
     let lang = "";
     try {
-      lang = languageReminder(loadConfig().language.chat, "agy");
-    } catch {}
-    const cfgWarn = configWarning();
-    const appNotice = approvalNotice();
-    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda, lang], BLOCK_CAP);
-    const parts = [cfgWarn, appNotice, agenda, resolved && waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
+      lang = sessionHooks.languageReminder(loadConfig().language.chat, "agy");
+    } catch (error) {
+      logGate({ hook: "session-start", decision: "config-read-error", session: raw?.conversationId, error: error.message });
+    }
+    const cfgWarn = sessionHooks.configWarning();
+    const appNotice = sessionHooks.approvalNotice();
+    const waitingCap = sessionHooks.sessionStartBodyRoom([cfgWarn, appNotice, agenda, lang], sessionHooks.BLOCK_CAP);
+    const parts = [cfgWarn, appNotice, agenda, resolved && sessionHooks.waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
     if (!parts.length) return {};
     return { injectSteps: [{ systemMessage: { systemMessage: parts.join("\n\n") } }] };
   } catch (error) {
@@ -480,15 +590,17 @@ function handleSessionStart(raw) {
   }
 }
 
-function handlePreInvocation(raw) {
+async function handlePreInvocation(raw) {
   if (isSubagent(raw)) return {};
   const lastInput = String(raw?.lastUserInput ?? "");
-  if (!lastInput.includes("<CONTEXT_SUMMARY>")) return {};
+  const checkpointKey = findLatestCheckpointDigest(raw?.transcriptPath);
+  const hasSummaryTag = lastInput.includes("<CONTEXT_SUMMARY>");
+  if (!checkpointKey && !hasSummaryTag) return {};
   const convId = String(raw?.conversationId ?? "").replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 96);
   if (!convId) return {};
   try {
-    const summarySlice = lastInput.slice(0, 2048);
-    const digest = createHash("sha256").update(`${convId}:${summarySlice}`).digest("hex").slice(0, 16);
+    const digestSource = checkpointKey ? `${convId}:${checkpointKey}` : `${convId}:${lastInput.slice(0, 2048)}`;
+    const digest = createHash("sha256").update(digestSource).digest("hex").slice(0, 16);
     const dir = compactionsDir();
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     chmodSync(dir, 0o700);
@@ -497,12 +609,14 @@ function handlePreInvocation(raw) {
       try {
         const prev = JSON.parse(readFileSync(stateFile, "utf8"));
         if (prev?.digest === digest) return {};
-      } catch {}
+      } catch (error) {
+        logGate({ hook: "role-reminder", decision: "state-read-error", session: raw?.conversationId, error: error.message });
+      }
     }
-    const tmp = `${stateFile}.tmp-${process.pid}`;
-    writeFileSync(tmp, `${JSON.stringify({ digest, at: Date.now() })}\n`, { mode: 0o600 });
-    renameSync(tmp, stateFile);
-
+    const [{ loadConfig }, { activeRole, buildCompactionCarryover, languageReminder }] = await Promise.all([
+      import("./profile-config.mjs"),
+      import("./session-hooks.mjs"),
+    ]);
     const lines = [];
     const tail = readTranscriptTail(raw?.transcriptPath, 4_000_000);
     const role = activeRole(tail);
@@ -514,9 +628,14 @@ function handlePreInvocation(raw) {
     if (carry) lines.push(carry);
     try {
       lines.push(languageReminder(loadConfig().language.chat, "agy"));
-    } catch {}
+    } catch (error) {
+      logGate({ hook: "role-reminder", decision: "config-read-error", session: raw?.conversationId, error: error.message });
+    }
     const text = lines.filter(Boolean).map(rewriteForAgy).join("\n\n");
-    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", role: role ?? null, session: raw?.conversationId });
+    const tmp = `${stateFile}.tmp-${process.pid}`;
+    writeFileSync(tmp, `${JSON.stringify({ digest, via: checkpointKey ? "checkpoint" : "summary-tag", at: Date.now() })}\n`, { mode: 0o600 });
+    renameSync(tmp, stateFile);
+    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", via: checkpointKey ? "checkpoint" : "summary-tag", role: role ?? null, session: raw?.conversationId });
     if (!text) return {};
     return { injectSteps: [{ systemMessage: { systemMessage: text } }] };
   } catch (error) {
@@ -525,7 +644,7 @@ function handlePreInvocation(raw) {
   }
 }
 
-function handleStop(raw) {
+async function handleStop(raw) {
   if (
     isSubagent(raw) ||
     raw?.fullyIdle === false ||
@@ -536,6 +655,7 @@ function handleStop(raw) {
     return { decision: "allow" };
   }
   try {
+    const { decideNudge } = await import("./session-hooks.mjs");
     const decision = decideNudge(readTranscriptTail(raw?.transcriptPath), false, raw?.finalModelOutput);
     logGate({ hook: "decision-nudge", decision: decision.nudge ? "nudge" : "pass", why: decision.why, tail: decision.tail, session: raw?.conversationId });
     return decision.nudge ? { decision: "continue", reason: rewriteForAgy(decision.text) } : { decision: "allow" };
@@ -550,8 +670,8 @@ export async function dispatchAntigravityHook(rawText, eventArg = "") {
   let raw;
   try {
     raw = JSON.parse(cleanText);
-  } catch {
-    logGate({ hook: "antigravity-hook", decision: "hook-input-unreadable", event: eventArg || undefined });
+  } catch (error) {
+    logGate({ hook: "antigravity-hook", decision: "hook-input-unreadable", event: eventArg || undefined, error: error.message });
     return { decision: "deny", reason: "tedy gate: could not read this Antigravity hook payload, so the call is refused." };
   }
   const event = String(eventArg || raw?.hookEventName || (raw?.toolCall ? "PreToolUse" : ""));
@@ -563,10 +683,10 @@ export async function dispatchAntigravityHook(rawText, eventArg = "") {
   }
   try {
     if (event === "PreToolUse") return await handlePreToolUse(raw);
-    if (event === "PostToolUse") return handlePostToolUse(raw);
-    if (event === "SessionStart") return handleSessionStart(raw);
-    if (event === "PreInvocation") return handlePreInvocation(raw);
-    if (event === "Stop") return handleStop(raw);
+    if (event === "PostToolUse") return await handlePostToolUse(raw);
+    if (event === "SessionStart") return await handleSessionStart(raw);
+    if (event === "PreInvocation") return await handlePreInvocation(raw);
+    if (event === "Stop") return await handleStop(raw);
     return {};
   } catch (error) {
     logGate({ hook: "antigravity-hook", decision: "deny-on-error", event, session: raw.conversationId, error: error.message });
@@ -581,7 +701,13 @@ export async function run(argv = process.argv.slice(2)) {
   const failClosed = (error) => {
     try {
       logGate({ hook: "antigravity-hook", decision: "fatal-exception", event: eventArg || undefined, error: error?.message ?? String(error) });
-    } catch {}
+    } catch (logError) {
+      try {
+        process.stderr.write(`tedy antigravity-hook fatal log error: ${logError?.message ?? String(logError)}\n`);
+      } catch (stderrError) {
+        void stderrError;
+      }
+    }
     if (!eventArg || eventArg === "PreToolUse") {
       process.stdout.write(JSON.stringify({ decision: "deny", reason: "tedy gate: unexpected internal hook exception, so this tool call is refused." }));
     } else if (eventArg === "Stop") {
@@ -596,7 +722,12 @@ export async function run(argv = process.argv.slice(2)) {
   let rawText = "";
   try {
     rawText = readFileSync(0, "utf8");
-  } catch {
+  } catch (error) {
+    try {
+      process.stderr.write(`tedy antigravity-hook stdin error: ${error?.message ?? String(error)}\n`);
+    } catch (stderrError) {
+      void stderrError;
+    }
     process.stdout.write(JSON.stringify({ decision: "deny", reason: "tedy gate: could not read hook stdin, so this tool call is refused." }));
     return;
   }

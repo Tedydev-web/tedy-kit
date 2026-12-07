@@ -110,6 +110,7 @@
     "docs/specs/gates.md",
     "docs/specs/approvals.md",
     "docs/specs/cross-host.md",
+    "docs/specs/caching-and-context.md",
     "docs/specs/roles.md",
     "docs/specs/extensibility.md",
     "docs/specs/research-governance.md"

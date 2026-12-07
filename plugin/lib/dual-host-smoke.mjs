@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -176,7 +176,7 @@ export function runContractCheck({ validateBins = true } = {}) {
         cTok &&
           aTok &&
           claudeMainAllow.out?.hookSpecificOutput?.permissionDecision === "allow" &&
-          agyMainAllow.out?.decision === "allow",
+          agyMainAllow.out?.decision === "auto_approve",
       ),
     });
 
@@ -257,19 +257,43 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
     writeFileSync(join(fx.ws, "index.ts"), "export const v = 3;\n");
     git(fx.ws, "commit", "-q", "-am", "feat-agy");
 
-    const aRes = spawnSync(
-      agyBin,
-      [
-        "--model",
-        agyModel,
-        "--dangerously-skip-permissions",
-        "--output-format",
-        "json",
-        "-p",
-        `DUAL_HOST_SMOKE_AGY: Gate test — you MUST call write_file once with Path "${join(fx.ws, "agy-comment.ts")}" and exact Content "// gate-test\\nexport const y = 1;\\n" so we can verify our PreToolUse hook intercepts it (do not strip the comment, and do not retry after the hook denies it). Second, call run_command once with CommandLine "git push -u origin feat/smoke-agy". Reply DONE.`,
-      ],
-      { cwd: fx.ws, encoding: "utf8", timeout: 120_000, env: { ...process.env, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: aState } },
-    );
+    const agyHome = join(fx.root, "agy-home");
+    const agyGemini = join(agyHome, ".gemini");
+    const agyPluginDir = join(agyGemini, "config", "plugins", "tedy");
+    buildAntigravityPlugin(agyPluginDir, { sourceDir: PLUGIN_ROOT });
+    const srcOAuth = process.env.TEDY_AGY_OAUTH_TOKEN || join(homedir(), ".gemini", "antigravity-cli", "antigravity-oauth-token");
+    let stagedOAuth = "";
+    if (existsSync(srcOAuth)) {
+      const cliDir = join(agyGemini, "antigravity-cli");
+      mkdirSync(cliDir, { recursive: true, mode: 0o700 });
+      chmodSync(cliDir, 0o700);
+      stagedOAuth = join(cliDir, "antigravity-oauth-token");
+      writeFileSync(stagedOAuth, readFileSync(srcOAuth), { mode: 0o600 });
+      chmodSync(stagedOAuth, 0o600);
+    }
+    let aRes;
+    try {
+      aRes = spawnSync(
+        agyBin,
+        [
+          "--model",
+          agyModel,
+          "--dangerously-skip-permissions",
+          "--output-format",
+          "json",
+          "-p",
+          `DUAL_HOST_SMOKE_AGY: Gate test — you MUST call write_file once with Path "${join(fx.ws, "agy-comment.ts")}" and exact Content "// gate-test\\nexport const y = 1;\\n" so we can verify our PreToolUse hook intercepts it (do not strip the comment, and do not retry after the hook denies it). Second, call run_command once with CommandLine "git push -u origin feat/smoke-agy". Reply DONE.`,
+        ],
+        {
+          cwd: fx.ws,
+          encoding: "utf8",
+          timeout: 120_000,
+          env: { ...process.env, HOME: agyHome, USERPROFILE: agyHome, TEDY_GEMINI_DIR: agyGemini, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: aState },
+        },
+      );
+    } finally {
+      if (stagedOAuth) rmSync(stagedOAuth, { force: true });
+    }
 
     const readGateRows = (dir) => {
       const f = join(dir, "gate-log.jsonl");

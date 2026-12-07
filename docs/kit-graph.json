@@ -63,6 +63,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -98,6 +99,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -159,6 +161,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -310,6 +313,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -389,6 +393,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -454,6 +459,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -516,6 +522,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -554,6 +561,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -638,6 +646,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -720,6 +729,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -783,6 +793,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -837,6 +848,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -958,6 +970,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -1236,6 +1249,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -1474,6 +1488,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -1523,6 +1538,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -1561,6 +1577,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -1671,6 +1688,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0071",
@@ -1845,6 +1863,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -2051,6 +2070,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -2381,6 +2401,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -2472,7 +2493,7 @@
       "date": "2026-12-04",
       "authority": "partially-amended",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-04 (user decisions: full Antigravity support approved across all five steps; one-approval `force_ask` flow matching Claude Code; `/tedy-*` skill and subagent prefix synced to `~/.gemini/config/plugins/tedy`, `~/.gemini/GEMINI.md`, and T3 Code's `antigravity-acp` `--gemini-dir` on release). Supersedes the `agy 1.5.13` deferral recorded on 2026-11-22 and amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md) (`syncAntigravity` on release). Refined and amended by [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (replaces `force_ask` with binary PreToolUse + `[AP-<8hex>]` `ask_question` grants), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) (compiled `tedy-rules.agy.md`, `PreInvocation` compaction recovery, purity/smoke gates), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (dynamic role discovery and `tedy-reviewer` ACP tool list), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md) (portable `agent-core.md` fallback and 3-way SHA256 target-state sync), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`steps/<stepIdx>/output.txt` `PostToolUse` exit-code recovery and dead Windows hook cleanup), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (`manage_task` `send_input` -> `Bash` normalization and `tedy-reviewer` `list|status` restriction).",
+      "statusLine": "Status: accepted 2026-12-04 (user decisions: full Antigravity support approved across all five steps; one-approval `force_ask` flow matching Claude Code; `/tedy-*` skill and subagent prefix synced to `~/.gemini/config/plugins/tedy`, `~/.gemini/GEMINI.md`, and T3 Code's `antigravity-acp` `--gemini-dir` on release). Supersedes the `agy 1.5.13` deferral recorded on 2026-11-22 and amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md) (`syncAntigravity` on release). Refined and amended by [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (replaces `force_ask` with binary PreToolUse + `[AP-<8hex>]` `ask_question` grants), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) (compiled `tedy-rules.agy.md`, `PreInvocation` compaction recovery, purity/smoke gates), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (dynamic role discovery and `tedy-reviewer` ACP tool list), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md) (portable `agent-core.md` fallback and 3-way SHA256 target-state sync), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`steps/<stepIdx>/output.txt` `PostToolUse` exit-code recovery and dead Windows hook cleanup), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (`manage_task` `send_input` -> `Bash` normalization and `tedy-reviewer` `list|status` restriction), and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (lazy per-tool dispatch, `tedy-test-runner` MCP allowlist, `auto_approve`, and `shared-core.agy.md` compilation).",
       "decisionBullets": [
         "**`plugin/` stays canonical for Claude Code; `antigravity-build.mjs` compiles the native Antigravity bundle.** `plugin/lib/antigravity-build.mjs` writes a complete native plugin (`",
         "**One `antigravity-hook.mjs` dispatcher runs all gates in-process and fails closed with JSON `deny` at exit `0`.** Root `hooks.json` routes `PreToolUse`, `PostToolUse`, `SessionSta",
@@ -2537,9 +2558,18 @@
         {
           "id": "0075",
           "kind": "extends"
+        },
+        {
+          "id": "0077",
+          "kind": "amends"
+        },
+        {
+          "id": "0077",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0071",
@@ -2604,6 +2634,7 @@
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -2641,7 +2672,7 @@
       "date": "2026-12-04",
       "authority": "governing",
       "position": "approval-to-absent-user",
-      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening).",
+      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording).",
       "decisionBullets": [
         "**Binary `PreToolUse` dispatcher (`allow` / `deny` only) and zero `Bash` `permissions.ask` rules.**",
         "`plugin/hooks/hooks.json` routes `PreToolUse` through a single fail-closed `plugin/lib/gate-dispatch.mjs` (`plugin/scripts/gate-dispatch.mjs`) process (`onFailure: \"block\"`) shared",
@@ -2716,9 +2747,18 @@
         {
           "id": "0075",
           "kind": "refines"
+        },
+        {
+          "id": "0077",
+          "kind": "extends"
+        },
+        {
+          "id": "0077",
+          "kind": "refines"
         }
       ],
       "governingHeads": [
+        "0077",
         "0075",
         "0074",
         "0069",
@@ -2760,7 +2800,7 @@
       "date": "2026-12-04",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-04 (user decisions: guarantee native parity across both Claude Code and Antigravity without Claude-only instructions leaking into Antigravity sessions or vice versa; enforce via static cross-host purity tests and a live dual-CLI smoke runner). Refines [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md) and [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md). Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (dynamic `KNOWN_ROLES` and `discoverRoles` across Claude and Antigravity).",
+      "statusLine": "Status: accepted 2026-12-04 (user decisions: guarantee native parity across both Claude Code and Antigravity without Claude-only instructions leaking into Antigravity sessions or vice versa; enforce via static cross-host purity tests and a live dual-CLI smoke runner). Refines [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md) and [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md). Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (dynamic `KNOWN_ROLES` and `discoverRoles` across Claude and Antigravity) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (compact `CHECKPOINT` + `ASK_QUESTION` recovery, `shared-core.agy.md`, and isolated live `agy` smoke/eval auth cleanup).",
       "decisionBullets": [
         "**Semantic compilation of `~/.gemini/tedy-rules.agy.md` and host-native `ask_question` / tool prose.**",
         "`plugin/lib/antigravity-build.mjs` exports `compileRulesForAgy` and expands `rewriteMarkdownBody` to translate `AskUserQuestion` option-object prose into `ask_question` plain-strin",
@@ -2794,6 +2834,10 @@
       "successors": [
         {
           "id": "0069",
+          "kind": "extends"
+        },
+        {
+          "id": "0077",
           "kind": "extends"
         }
       ],
@@ -3392,7 +3436,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes).",
       "decisionBullets": [
         "**Gate, redaction, Unicode, lock, CLI contract, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/lib/cli-flags.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/gates/rev",
         "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`); enforces schema-validated CLI flags (`unknownFlags` fail-closed exit `2` in `cli-flags.mjs`",
@@ -3423,7 +3467,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0077",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0076"
       ],
@@ -3486,6 +3535,82 @@
         "plugin/shared/reconcile-flow.md",
         "plugin/trackers/github/cli.mjs",
         "plugin/trackers/openproject/cli.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0077",
+      "file": "docs/adr/0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md",
+      "title": "Dual-host caching forensics, Antigravity `CHECKPOINT` recovery, lazy fail-closed hooks, and `test-runner` MCP allowlist",
+      "date": "2026-12-07",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-07 (user decisions: execute all 13 Challenger-hardened `v0.52` items `V052-01`–`V052-10` and `V052-12`–`V052-14` stacked above [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), deferring `V052-11` (`agent-core.md` rewrite), `L3`/`L4` probes (`PreModelSwitch`, `PreCompact`, `metadata.user_markdown`, `PreToolUse.overwrite`), and personal `~/.claude/` host edits to a separate post-PR review proposal). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md).",
+      "decisionBullets": [
+        "**O(1) Antigravity `CHECKPOINT` compaction recovery and `ASK_QUESTION` carryover (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/hook-io.mjs`, `plugin/lib/session-hooks.mjs`, `plug",
+        "Scan a `128 KB` tail of compact `transcript.jsonl` (never `transcript_full.jsonl` when compact exists) with a raw `\"CHECKPOINT\"` substring check before any `JSON.parse`; load `read",
+        "Add `\"ASK_QUESTION\"` to `AGY_RESULT_TYPES` and `buildCompactionCarryover`, strip `Created At:`/`Completed At:`/`Duration:` headers before `.slice(0, 140)`, log Claude `role-reminde",
+        "**MCP write classification split, `tedy-test-runner` MCP allowlist, and `shared-core.agy.md` protection (`plugin/gates/host-write-gate.mjs`, `plugin/lib/hook-io.mjs`, `plugin/lib/a",
+        "Split `host-write-gate.mjs` into `UNAMBIGUOUS_WRITES` (evaluated before `READS`) and `AMBIGUOUS_WRITES` (`merge`, `review`, `comment`, `request`, `label`, `post`, evaluated after `",
+        "Enforce `testerAllowsTool` on `tedy:test-runner`: allow only Figma read tools and `t3-code` `request_secret` (direct or deferred `tool_call`), denying all other MCP servers plus `l"
+      ],
+      "predecessors": [
+        {
+          "id": "0065",
+          "kind": "amends"
+        },
+        {
+          "id": "0065",
+          "kind": "extends"
+        },
+        {
+          "id": "0067",
+          "kind": "extends"
+        },
+        {
+          "id": "0067",
+          "kind": "refines"
+        },
+        {
+          "id": "0068",
+          "kind": "extends"
+        },
+        {
+          "id": "0076",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0077"
+      ],
+      "livePaths": [
+        "docs/specs/caching-and-context.md",
+        "docs/specs/gates.md",
+        "kit.manifest.json",
+        "plugin/agents/reviewer.md",
+        "plugin/agents/test-runner.md",
+        "plugin/gates/context-firewall-gate.mjs",
+        "plugin/gates/host-write-gate.mjs",
+        "plugin/gates/profile-guard-gate.mjs",
+        "plugin/gates/publish-quote-gate.mjs",
+        "plugin/hooks/hooks.json",
+        "plugin/lib/antigravity-build.mjs",
+        "plugin/lib/antigravity-hook.mjs",
+        "plugin/lib/compat-check.mjs",
+        "plugin/lib/ctx-tool-patterns.mjs",
+        "plugin/lib/dual-host-smoke.mjs",
+        "plugin/lib/gate-dispatch.mjs",
+        "plugin/lib/hook-io.mjs",
+        "plugin/lib/host-sync.mjs",
+        "plugin/lib/kit-digest.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/profile.mjs",
+        "plugin/lib/session-hooks.mjs",
+        "plugin/lib/shell-unreadable.mjs",
+        "plugin/lib/tedy-cli.mjs",
+        "plugin/lib/verified-eval.mjs",
+        "plugin/shared/agent-core.md"
       ],
       "historicalPaths": []
     }
@@ -4023,7 +4148,7 @@
       "source": "0069",
       "target": "0068",
       "kind": "extends",
-      "clause": "Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (dynamic `KNOWN_ROLES` and `discoverRoles` across Claude and Antigravity)"
+      "clause": "Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (dynamic `KNOWN_ROLES` and `discoverRoles` across Claude and Antigravity) a"
     },
     {
       "source": "0070",
@@ -4228,6 +4353,42 @@
       "target": "0075",
       "kind": "extends",
       "clause": "Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u202"
+    },
+    {
+      "source": "0077",
+      "target": "0065",
+      "kind": "amends",
+      "clause": "Refined and amended by [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-o"
+    },
+    {
+      "source": "0077",
+      "target": "0065",
+      "kind": "extends",
+      "clause": "Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-que"
+    },
+    {
+      "source": "0077",
+      "target": "0067",
+      "kind": "extends",
+      "clause": "Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-que"
+    },
+    {
+      "source": "0077",
+      "target": "0067",
+      "kind": "refines",
+      "clause": "Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-adviso"
+    },
+    {
+      "source": "0077",
+      "target": "0068",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (dynamic `KNOWN_ROLES` and `discoverRoles` across Claude and Antigravity) a"
+    },
+    {
+      "source": "0077",
+      "target": "0076",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `M"
     }
   ],
   "movedPaths": {
@@ -6462,6 +6623,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "docs/specs/caching-and-context.md": {
+      "totalAdrs": 1,
+      "headAdr": "0077",
+      "governingAdrs": [
+        "0077"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "docs/specs/cross-host.md": {
       "totalAdrs": 1,
       "headAdr": "0069",
@@ -6482,9 +6652,10 @@
       "historicalAdrs": []
     },
     "docs/specs/gates.md": {
-      "totalAdrs": 1,
-      "headAdr": "0069",
+      "totalAdrs": 2,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0069"
       ],
       "partiallyAmendedAdrs": [],
@@ -6510,9 +6681,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 5,
-      "headAdr": "0076",
+      "totalAdrs": 6,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0075",
         "0074",
@@ -6542,7 +6714,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -6573,9 +6747,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 17,
-      "headAdr": "0076",
+      "totalAdrs": 18,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0074",
         "0073",
@@ -6627,9 +6802,10 @@
       ]
     },
     "plugin/agents/test-runner.md": {
-      "totalAdrs": 2,
-      "headAdr": "0061",
+      "totalAdrs": 3,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0061"
       ],
       "partiallyAmendedAdrs": [
@@ -6788,9 +6964,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/context-firewall-gate.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0067"
       ],
@@ -6828,7 +7005,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -6922,9 +7101,10 @@
       ]
     },
     "plugin/gates/host-write-gate.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0064"
       ],
@@ -6964,7 +7144,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -7025,7 +7207,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -7064,9 +7248,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/profile-guard-gate.mjs": {
-      "totalAdrs": 22,
-      "headAdr": "0076",
+      "totalAdrs": 23,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0075",
         "0074",
@@ -7108,7 +7293,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -7159,9 +7346,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/publish-quote-gate.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0067",
+      "totalAdrs": 8,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0067",
         "0064",
         "0023"
@@ -7182,7 +7370,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -7239,7 +7429,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -7336,9 +7528,10 @@
       "historicalAdrs": []
     },
     "plugin/hooks/hooks.json": {
-      "totalAdrs": 13,
-      "headAdr": "0076",
+      "totalAdrs": 14,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0067",
         "0064",
@@ -7420,9 +7613,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-build.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0071",
+      "totalAdrs": 7,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0071",
         "0069",
         "0068",
@@ -7454,16 +7648,19 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-hook.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0076",
+      "totalAdrs": 8,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0075",
         "0074",
@@ -7496,7 +7693,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -7536,7 +7735,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -7630,9 +7831,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/compat-check.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0076",
+      "totalAdrs": 5,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0072"
       ],
@@ -7652,7 +7854,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -7664,6 +7868,15 @@
           ]
         }
       ],
+      "historicalAdrs": []
+    },
+    "plugin/lib/ctx-tool-patterns.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0077",
+      "governingAdrs": [
+        "0077"
+      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/deploy-inventory.mjs": {
@@ -7894,9 +8107,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/dual-host-smoke.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0068",
+      "totalAdrs": 2,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0068"
       ],
       "partiallyAmendedAdrs": [],
@@ -7987,9 +8201,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/gate-dispatch.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0071",
         "0067"
@@ -8104,9 +8319,10 @@
       ]
     },
     "plugin/lib/hook-io.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0076",
+      "totalAdrs": 13,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0068",
         "0067",
@@ -8141,7 +8357,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -8172,9 +8390,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/host-sync.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0074",
         "0071"
@@ -8215,7 +8434,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -8540,9 +8761,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-digest.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0076",
+      "totalAdrs": 7,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0074",
         "0072",
@@ -8562,9 +8784,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0076",
+      "totalAdrs": 2,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076"
       ],
       "partiallyAmendedAdrs": [],
@@ -8868,7 +9091,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -8917,7 +9142,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -8967,9 +9194,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/profile.mjs": {
-      "totalAdrs": 14,
-      "headAdr": "0075",
+      "totalAdrs": 15,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0075",
         "0068",
         "0067",
@@ -9003,7 +9231,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -9085,7 +9315,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -9353,7 +9585,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -9434,7 +9668,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -9583,7 +9819,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -9638,7 +9876,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -9676,9 +9916,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 15,
-      "headAdr": "0076",
+      "totalAdrs": 16,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0069",
         "0068",
@@ -9712,7 +9953,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -9778,9 +10021,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-unreadable.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0076",
+      "totalAdrs": 5,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0075",
         "0074",
@@ -9926,9 +10170,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/tedy-cli.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0076",
+      "totalAdrs": 6,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0075",
         "0074",
@@ -9986,9 +10231,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0076",
         "0075"
       ],
@@ -10066,7 +10312,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -10092,7 +10340,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -10370,7 +10620,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -10551,9 +10803,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/agent-core.md": {
-      "totalAdrs": 1,
-      "headAdr": "0071",
+      "totalAdrs": 2,
+      "headAdr": "0077",
       "governingAdrs": [
+        "0077",
         "0071"
       ],
       "partiallyAmendedAdrs": [],
@@ -12384,7 +12637,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -12753,7 +13008,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -12794,7 +13051,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -12833,7 +13092,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -12966,7 +13227,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -13278,7 +13541,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -13576,7 +13841,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -13686,7 +13953,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -14683,7 +14952,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -14771,7 +15042,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -14831,7 +15104,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -15223,7 +15498,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -15329,7 +15606,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -15402,7 +15681,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -15562,7 +15843,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -15668,7 +15951,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         },
         {
@@ -15887,7 +16172,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -16304,7 +16591,9 @@
             "0074 (amends)",
             "0074 (extends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0077 (amends)",
+            "0077 (extends)"
           ]
         }
       ],
@@ -16325,6 +16614,11 @@
     {
       "from": "AGENTS.md",
       "to": "docs/specs/approvals.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "AGENTS.md",
+      "to": "docs/specs/caching-and-context.md",
       "kind": "markdown-ref"
     },
     {
@@ -16463,6 +16757,56 @@
       "kind": "specifies"
     },
     {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/agents/test-runner.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/gates/context-firewall-gate.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/hooks/hooks.json",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/lib/kit-digest.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/lib/profile.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/lib/session-search.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/shared/agent-core.md",
+      "kind": "specifies"
+    },
+    {
       "from": "docs/specs/cross-host.md",
       "to": "plugin/.claude-plugin/plugin.json",
       "kind": "specifies"
@@ -16495,6 +16839,11 @@
     {
       "from": "docs/specs/cross-host.md",
       "to": "plugin/lib/compat-check.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/cross-host.md",
+      "to": "plugin/lib/ctx-tool-patterns.mjs",
       "kind": "specifies"
     },
     {
@@ -16534,12 +16883,22 @@
     },
     {
       "from": "docs/specs/cross-host.md",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/cross-host.md",
       "to": "plugin/scripts/antigravity-build.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/cross-host.md",
       "to": "plugin/scripts/dual-host-smoke.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/cross-host.md",
+      "to": "plugin/shared/agent-core.md",
       "kind": "specifies"
     },
     {
@@ -16819,6 +17178,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/antigravity-hook.mjs",
       "kind": "specifies"
     },
@@ -16834,12 +17198,12 @@
     },
     {
       "from": "docs/specs/gates.md",
-      "to": "plugin/lib/deploy-tier-edits.mjs",
+      "to": "plugin/lib/ctx-tool-patterns.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/gates.md",
-      "to": "plugin/lib/figma-comments.mjs",
+      "to": "plugin/lib/deploy-tier-edits.mjs",
       "kind": "specifies"
     },
     {
@@ -16849,12 +17213,7 @@
     },
     {
       "from": "docs/specs/gates.md",
-      "to": "plugin/lib/gdoc-comments.mjs",
-      "kind": "specifies"
-    },
-    {
-      "from": "docs/specs/gates.md",
-      "to": "plugin/lib/github-write.mjs",
+      "to": "plugin/lib/hook-io.mjs",
       "kind": "specifies"
     },
     {
@@ -17905,22 +18264,27 @@
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/gates/git-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/action-grant.mjs",
+      "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/lib/antigravity-hook.mjs",
+      "to": "plugin/lib/ctx-tool-patterns.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/gate-dispatch.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/gate-log-call.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
@@ -17930,27 +18294,27 @@
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/profile-config.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/project-map.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/push-report.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/review-run-approval.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/session-hooks.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/app-run-record.mjs",
@@ -18216,6 +18580,16 @@
       "from": "plugin/lib/cli-registry.mjs",
       "to": "plugin/scripts/weakened-tests.mjs",
       "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/compat-check.mjs",
+      "to": "plugin/lib/antigravity-build.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/compat-check.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/lib/compat-check.mjs",
@@ -18620,17 +18994,17 @@
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/context-firewall-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/git-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/host-write-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
@@ -18640,47 +19014,52 @@
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/infra-secrets-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/no-comments-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/profile-guard-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/review-run-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/reviewer-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/tester-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/tracker-token-gate.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/lib/action-grant.mjs",
+      "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/lib/gate-dispatch.mjs",
+      "to": "plugin/lib/ctx-tool-patterns.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/lib/gate-log-call.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
@@ -18690,12 +19069,12 @@
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/lib/script-contracts.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/lib/shell-segments.mjs",
-      "kind": "imports"
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gdoc-comments.mjs",
@@ -20170,6 +20549,11 @@
     {
       "from": "plugin/lib/shell-segments.mjs",
       "to": "plugin/lib/shell-program-arguments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/shell-unreadable.mjs",
+      "to": "plugin/lib/ctx-tool-patterns.mjs",
       "kind": "imports"
     },
     {
@@ -25349,6 +25733,111 @@
     },
     {
       "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/agents/test-runner.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/gates/context-firewall-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/gates/host-write-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/hooks/hooks.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/antigravity-build.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/compat-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/host-sync.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/kit-digest.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/profile.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/tedy-cli.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/scripts/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
+      "to": "plugin/scripts/project-map.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v052-dual-host-caching-harness.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

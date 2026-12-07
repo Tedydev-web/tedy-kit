@@ -1,10 +1,12 @@
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { buildAntigravityPlugin, resolveClaudeSource } from "./antigravity-build.mjs";
+import { normalizePreToolInput } from "./antigravity-hook.mjs";
 import { archive, draftFiles, stub } from "./pending.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS } from "./publish-approval-settings.mjs";
@@ -227,6 +229,75 @@ function sanitizedWireProbeEnv(scratch, baseUrl, baseEnv = process.env) {
   };
 }
 
+const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+function probeAgyLocalContract(spec, timeoutMs = 15_000, baseEnv = process.env) {
+  const scratch = mkdtempSync(join(tmpdir(), "tedy-agy-contract-probe-"));
+  try {
+    let targetBundle = "";
+    if (existsSync(join(PLUGIN_ROOT, "plugin.json")) && !existsSync(join(PLUGIN_ROOT, ".claude-plugin", "plugin.json"))) {
+      targetBundle = PLUGIN_ROOT;
+    } else {
+      const src = resolveClaudeSource(PLUGIN_ROOT, baseEnv);
+      if (!src || !existsSync(join(src, ".claude-plugin", "plugin.json"))) {
+        return { host: "agy", mode: "plugin-validate-and-hook-contract", ok: false, capturedTools: [], toolSchemas: {}, contractErrors: [], error: "cannot locate canonical plugin source or Antigravity bundle" };
+      }
+      targetBundle = join(scratch, "tedy");
+      buildAntigravityPlugin(targetBundle, { sourceDir: src });
+    }
+    const validateCmd = spec.cmd ?? "agy";
+    const validateArgs = Array.isArray(spec.validateArgs) ? spec.validateArgs : ["plugin", "validate", targetBundle, "--strict", "--json"];
+    const val = spawnSync(validateCmd, validateArgs, { encoding: "utf8", timeout: timeoutMs, env: baseEnv });
+    let validateOk = val.status === 0;
+    let validateError = "";
+    if (!validateOk) {
+      validateError = String(val.stderr || val.stdout || val.error?.message || `exit ${val.status}`).trim().slice(0, 240);
+    } else {
+      try {
+        const parsed = JSON.parse(String(val.stdout || "{}"));
+        const errs = Number(parsed?.summary?.errors ?? parsed?.errors?.length ?? 0);
+        const warns = Number(parsed?.summary?.warnings ?? parsed?.warnings?.length ?? 0);
+        const findings = Array.isArray(parsed?.findings) ? parsed.findings : Array.isArray(parsed?.diagnostics) ? parsed.diagnostics : Array.isArray(parsed?.issues) ? parsed.issues : [];
+        if (errs > 0 || warns > 0 || findings.length > 0) {
+          validateOk = false;
+          validateError = `agy plugin validate reported ${errs} error(s), ${warns} warning(s), ${findings.length} finding(s)`;
+        }
+      } catch (err) {
+        validateOk = false;
+        validateError = `could not parse agy plugin validate output: ${err.message}`;
+      }
+    }
+    const sampleTools = {
+      run_command: { args: { CommandLine: "echo ok" }, expectTool: "Bash", expectField: "command" },
+      read_file: { args: { Path: "/tmp/a.txt" }, expectTool: "Read", expectField: "file_path" },
+      edit_file: { args: { Path: "/tmp/a.txt", Target: "a", Replacement: "b" }, expectTool: "Edit", expectField: "file_path" },
+      write_file: { args: { Path: "/tmp/a.txt", Content: "x" }, expectTool: "Write", expectField: "file_path" },
+    };
+    const contractErrors = [];
+    const toolSchemas = {};
+    for (const [rawName, check] of Object.entries(sampleTools)) {
+      const normalized = normalizePreToolInput({ conversationId: "probe", cwd: scratch, toolCall: { id: "p1", name: rawName, args: check.args } }, null);
+      toolSchemas[rawName] = Object.keys(check.args).sort();
+      if (normalized.tool_name !== check.expectTool || !normalized.tool_input?.[check.expectField]) {
+        contractErrors.push(`${rawName}: expected ${check.expectTool}.${check.expectField}, got ${normalized.tool_name}`);
+      }
+    }
+    return {
+      host: "agy",
+      mode: "plugin-validate-and-hook-contract",
+      ok: validateOk && contractErrors.length === 0,
+      capturedTools: Object.keys(sampleTools),
+      toolSchemas,
+      contractErrors,
+      ...(validateError ? { error: validateError } : {}),
+    };
+  } catch (err) {
+    return { host: "agy", mode: "plugin-validate-and-hook-contract", ok: false, capturedTools: [], toolSchemas: {}, contractErrors: [], error: err.message };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 export async function probeRuntimeWireSchemas({
   hosts = [{ host: "claude", cmd: "claude", args: ["-p", "--no-session-persistence", "--setting-sources", "project", "ping"] }],
   timeoutMs = 8000,
@@ -234,6 +305,10 @@ export async function probeRuntimeWireSchemas({
 } = {}) {
   const results = [];
   for (const spec of hosts) {
+    if (spec.host === "agy" && (spec.cmd === "agy" || spec.mode === "local-contract")) {
+      results.push(probeAgyLocalContract(spec, Math.max(timeoutMs, 15_000), baseEnv));
+      continue;
+    }
     const scratch = mkdtempSync(join(tmpdir(), "tedy-wire-probe-"));
     let capturedPayload = null;
     const server = createServer((req, res) => {
@@ -376,7 +451,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
       hosts.push(await inspectSingleHost(repo, flag, { noNetwork, deps }));
     }
     const probe = wireProbe ? await probeRuntimeWireSchemas({ hosts: defaultWireSpecs() }) : null;
-    const stampsOk = hosts.every((h) => !h.error);
+    const stampsOk = hosts.every((h) => !h.error && h.inSync);
     const overallOk = stampsOk && (!probe || probe.ok);
     if (json) console.log(JSON.stringify({ ok: overallOk, hosts, ...(probe ? { wireProbe: probe } : {}) }, null, 2));
     else {

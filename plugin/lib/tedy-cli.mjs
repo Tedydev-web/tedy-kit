@@ -108,21 +108,28 @@ function updateClaudeMdImports(claudeMd, canonicalCore, rulesPath) {
   writeFileSync(claudeMd, `${updated.join("\n")}\n`, "utf8");
 }
 
-function computeSourceProblems({ srcDir, gemini, profile }) {
+function computeSourceProblems({ srcDir, gemini, profile, sharedCore }) {
   const problems = [];
   const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
   if (srcDir && existsSync(join(srcDir, ".claude-plugin", "plugin.json")) && existsSync(pluginTarget)) {
     const bundleProblems = checkAntigravityPlugin(pluginTarget, { sourceDir: srcDir });
     for (const p of bundleProblems) problems.push(`source-drift:${p}`);
   }
+  const home = homedir();
+  const portablePlugin = pluginTarget.startsWith(`${home}/`) ? `~/${pluginTarget.slice(home.length + 1)}` : pluginTarget;
   const rulesFile = join(profile, "rules.md");
   const compiledRulesFile = join(resolve(gemini), "tedy-rules.agy.md");
   if (existsSync(rulesFile) && existsSync(compiledRulesFile)) {
-    const home = homedir();
-    const portablePlugin = pluginTarget.startsWith(`${home}/`) ? `~/${pluginTarget.slice(home.length + 1)}` : pluginTarget;
     const expectedCompiled = compileRulesForAgy(readFileSync(rulesFile, "utf8"), portablePlugin);
     if (readFileSync(compiledRulesFile, "utf8") !== expectedCompiled) {
       problems.push("source-drift:tedy-rules.agy.md differs from profile/rules.md");
+    }
+  }
+  const compiledCoreFile = join(resolve(gemini), "shared-core.agy.md");
+  if (sharedCore && existsSync(sharedCore)) {
+    const expectedCore = compileRulesForAgy(readFileSync(sharedCore, "utf8"), portablePlugin);
+    if (!existsSync(compiledCoreFile) || readFileSync(compiledCoreFile, "utf8") !== expectedCore) {
+      problems.push("source-drift:shared-core.agy.md differs from shared-core.md");
     }
   }
   return problems;
@@ -190,7 +197,7 @@ function runSync(args, env = process.env) {
   const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
 
   if (checkOnly) {
-    const sourceProblems = computeSourceProblems({ srcDir, gemini, profile });
+    const sourceProblems = computeSourceProblems({ srcDir, gemini, profile, sharedCore });
     const res = verifyTargetSync({ state, gemini, t3Providers, sourceProblems });
     if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     else if (res.ok) process.stdout.write("tedy sync --check: ok (0 drifted files, 0 unlinked T3 providers)\n");

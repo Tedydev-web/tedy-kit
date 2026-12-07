@@ -249,28 +249,75 @@ function agyPluginCheck(gemini, env = process.env) {
   return [true, `${pluginPath} at ${version}`];
 }
 
-function agyGeminiMdCheck(gemini, profile) {
+function agyGeminiMdCheck(gemini, profile, env = process.env) {
   const file = join(gemini, "GEMINI.md");
   const info = geminiMdInlinedInfo(file);
   if (!info.exists) return [false, `missing ${file}; run profile.mjs antigravity-sync`];
   if (info.missing.length) return [false, `missing import target(s) in ${file}: ${info.missing.join(", ")}`];
+  const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
+  const home = homedir();
+  const portableTarget = pluginTarget.startsWith(`${home}/`) ? `~${pluginTarget.slice(home.length)}` : pluginTarget;
   const rulesPath = resolve(join(profile, "rules.md"));
   const compiledRulesPath = resolve(join(gemini, "tedy-rules.agy.md"));
   if (existsSync(rulesPath)) {
     const importsRules = info.imports.some((imp) => resolve(imp.path) === compiledRulesPath || resolve(imp.path) === rulesPath);
     if (!importsRules) return [false, `${file} does not import ${compiledRulesPath}; run profile.mjs antigravity-sync`];
     if (info.imports.some((imp) => resolve(imp.path) === compiledRulesPath) && existsSync(compiledRulesPath)) {
-      const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
-      const home = homedir();
-      const portableTarget = pluginTarget.startsWith(`${home}/`) ? `~${pluginTarget.slice(home.length)}` : pluginTarget;
       const expected = compileRulesForAgy(readFileSync(rulesPath, "utf8"), portableTarget);
       if (readFileSync(compiledRulesPath, "utf8") !== expected) {
         return [false, `${compiledRulesPath} is out of sync with ${rulesPath}; run profile.mjs antigravity-sync`];
       }
     }
   }
+  const sharedCorePath = env.TEDY_SHARED_CORE ? resolve(env.TEDY_SHARED_CORE) : resolve(join(env.HOME || home, ".agents", "shared-core.md"));
+  const compiledCorePath = resolve(join(gemini, "shared-core.agy.md"));
+  if (existsSync(sharedCorePath)) {
+    const importsCompiledCore = info.imports.some((imp) => resolve(imp.path) === compiledCorePath);
+    if (!importsCompiledCore) return [false, `${file} does not import ${compiledCorePath}; run profile.mjs antigravity-sync`];
+    if (!existsSync(compiledCorePath)) return [false, `missing ${compiledCorePath}; run profile.mjs antigravity-sync`];
+    const expectedCore = compileRulesForAgy(readFileSync(sharedCorePath, "utf8"), portableTarget);
+    if (readFileSync(compiledCorePath, "utf8") !== expectedCore) {
+      return [false, `${compiledCorePath} is out of sync with ${sharedCorePath}; run profile.mjs antigravity-sync`];
+    }
+  }
   if (info.bytes > AGY_RULES_CAP) return [false, `${info.bytes} bytes inlined, over ${AGY_RULES_CAP}`];
   return [true, `${info.imports.length} import(s), ${info.bytes} bytes`];
+}
+
+const MEMORY_LINE_WARN = 180;
+const MEMORY_BYTES_WARN = 22_528;
+const RETIRED_MEMORY_PLUGINS = /\b(claude-mem|context-mode)\b/gi;
+
+export function memoryHygieneWarnings(env = process.env) {
+  const warnings = [];
+  const projectsRoot = env.TEDY_CLAUDE_PROJECTS_DIR || join(env.HOME || homedir(), ".claude", "projects");
+  if (!existsSync(projectsRoot)) return warnings;
+  let entries;
+  try {
+    entries = readdirSync(projectsRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return warnings;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const memFile = join(projectsRoot, entry.name, "memory", "MEMORY.md");
+    if (!existsSync(memFile)) continue;
+    try {
+      const raw = readFileSync(memFile, "utf8");
+      const bytes = Buffer.byteLength(raw, "utf8");
+      const lineCount = raw ? raw.replace(/\r?\n$/, "").split("\n").length : 0;
+      if (lineCount > MEMORY_LINE_WARN || bytes > MEMORY_BYTES_WARN) {
+        warnings.push(
+          `warn memory-hygiene: ${memFile} has ${lineCount} lines (${(bytes / 1024).toFixed(1)} KB), approaching Claude Code's 200-line/25 KB truncation cap; trim index and move details into topic files`,
+        );
+      }
+      const retired = [...new Set([...raw.matchAll(RETIRED_MEMORY_PLUGINS)].map((m) => m[1].toLowerCase()))].sort();
+      if (retired.length) {
+        warnings.push(`warn memory-hygiene: ${memFile} still references retired plugin (${retired.join(", ")}); remove stale pointers`);
+      }
+    } catch {}
+  }
+  return warnings;
 }
 
 function agyT3LinksCheck(gemini, t3Providers) {
@@ -389,10 +436,19 @@ function doctor(dir, env = process.env) {
   if (existsSync(gemini) || Boolean(env.TEDY_AGY_VERSION)) {
     check("agy-version", agyVersion(env));
     check("agy-plugin", agyPluginCheck(gemini, env));
-    check("agy-gemini-md", agyGeminiMdCheck(gemini, dir));
+    check("agy-gemini-md", agyGeminiMdCheck(gemini, dir, env));
     check("agy-t3-links", agyT3LinksCheck(gemini, t3Providers));
     check("agy-settings-guard", agySettingsGuardCheck(gemini, t3Providers));
   }
+  const sharedCorePath = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
+  const claudeSrc = resolveClaudeSource(undefined, env);
+  const kitAgentCore = claudeSrc ? join(claudeSrc, "shared", "agent-core.md") : existsSync(join(SHARED, "..", ".claude-plugin", "plugin.json")) ? join(SHARED, "agent-core.md") : null;
+  if (kitAgentCore && existsSync(sharedCorePath) && existsSync(kitAgentCore)) {
+    if (readFileSync(sharedCorePath, "utf8") !== readFileSync(kitAgentCore, "utf8")) {
+      lines.push(`warn shared-core: ${sharedCorePath} differs from ${kitAgentCore}; review drift and run tedy sync`);
+    }
+  }
+  for (const w of memoryHygieneWarnings(env)) lines.push(w);
   if (existsSync(join(dir, "rules.md"))) {
     const size = statSync(join(dir, "rules.md")).size;
     check("rules-size", [size <= RULES_BUDGET, `${size} bytes${size > RULES_BUDGET ? `, over ${RULES_BUDGET}` : ""}`]);
