@@ -16,12 +16,13 @@ Derived from: `devops-skills-encode-routing-contract-mistakes-and-validators` (c
 | Dockerfile | `hadolint <Dockerfile>` | pinned bases, apt hygiene, shell form | `docker run --rm -i hadolint/hadolint:<pinned version> < Dockerfile` |
 | Image | `trivy image --severity HIGH,CRITICAL --exit-code 1 <image>@<digest>`; `syft <image>@<digest> -o cyclonedx-json` | known CVEs at the stated threshold, an SBOM for the exact digest | `docker run --rm aquasec/trivy:<pinned version> image ...`, `anchore/syft:<pinned version>` |
 | Jenkinsfile | the Jenkins declarative linter: `curl -X POST -F "jenkinsfile=<Jenkinsfile" <jenkins>/pipeline-model-converter/validate` through the kit runner, read-only | declarative syntax | a replay on a branch build, run by the owner; never on the promote job |
-| GitHub Actions | `actionlint` | workflow syntax, expressions, shellcheck of `run:` | `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:<pinned version>` |
+| GitHub Actions | `actionlint`; `zizmor .github/workflows` | workflow syntax, expressions, shellcheck of `run:`, permissions/pinning security audit | `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:<pinned version>` |
 | Shell | `shellcheck -S warning <file>` | quoting, `set -e` pitfalls, unsafe expansions | `docker run --rm -v "$PWD":/mnt koalaman/shellcheck:<pinned version> <file>` |
 | Prometheus rules | `promtool check rules <file>`; `promtool test rules <test>`; `amtool check-config <alertmanager.yml>` | rule syntax and expected firing | `docker run --rm --entrypoint promtool prom/prometheus:<pinned version> ...` |
 | IAM policy | `aws accessanalyzer validate-policy --policy-type IDENTITY_POLICY --policy-document file://<policy>.json` under the read profile | grammar, security warnings, unused or wrong actions | report the policy as unvalidated; never guess action names from API names |
 | sshd | `sshd -t`, then `sshd -T` read through the runner; `ssh-audit <host>` | the effective config, not the file | report "Cannot Determine" for the effective config |
 | TLS | `testssl.sh <host>`; an `openssl s_client -connect <host>:443 -servername <host>` expiry check inside a script | protocol, cipher, expiry | the openssl check alone |
+| Perimeter headers | `curl -sSI https://<host>/` (and an authenticated `/api/` endpoint) | live HSTS, CSP, cookie flags, CORS response | inspect reverse-proxy config (`nginx -T` / Traefik labels) |
 
 ## Checklist
 

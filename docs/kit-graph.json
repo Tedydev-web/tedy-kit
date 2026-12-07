@@ -2332,7 +2332,7 @@
       "date": "2026-12-01",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan \"one owner page per capability the roles share\", approved as \"Duyệt cả 5 dòng\"). Keeps ADR 0023 (roles run inline and never run as each other), ADR 0050 decision 5 (review-pr and the reviewer agent do not run `figma-read changes`) and ADR 0054 (the `tedy:test-runner` agent, not the tester skill, is the shared app-run engine). Decision 2 moves the page that ADR 0054 decision 15 names, `plugin/skills/dev/references/browser-driver.md`, to `plugin/shared/browser-driver.md`, together with the app-run page of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) it sits beside; the page's content and ADR 0054's design stay as they were. Decision 2 also reverses where ADR 0033 decision 4 kept the app-run page (\"`running-the-app.md` stays in dev's references, since dev's SKILL.md is at its size cap\"); that reason still holds, since the page stays out of dev's SKILL.md, which shrank. Neither point was stated when the ADR was accepted; both were added on 2026-12-02 after the maintainer asked, and the maintainer chose to keep the move (\"Giữ việc dời, ghi vào 0061\").",
+      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan \"one owner page per capability the roles share\", approved as \"Duyệt cả 5 dòng\"). Keeps ADR 0023 (roles run inline and never run as each other), ADR 0050 decision 5 (review-pr and the reviewer agent do not run `figma-read changes`) and ADR 0054 (the `tedy:test-runner` agent, not the tester skill, is the shared app-run engine). Decision 2 moves the page that ADR 0054 decision 15 names, `plugin/skills/dev/references/browser-driver.md`, to `plugin/shared/browser-driver.md`, together with the app-run page of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) it sits beside; the page's content and ADR 0054's design stay as they were. Decision 2 also reverses where ADR 0033 decision 4 kept the app-run page (\"`running-the-app.md` stays in dev's references, since dev's SKILL.md is at its size cap\"); that reason still holds, since the page stays out of dev's SKILL.md, which shrank. Neither point was stated when the ADR was accepted; both were added on 2026-12-02 after the maintainer asked, and the maintainer chose to keep the move (\"Giữ việc dời, ghi vào 0061\"). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle token growth).",
       "decisionBullets": [
         "**One owner page per shared capability.** Work several roles share is written once, in `plugin/shared/` or an agent. A role page points at it by its plugin path and keeps only its ",
         "**The app-run page moves** to `shared/app-run.md`, with `shared/browser-driver.md` beside it.",
@@ -2359,7 +2359,12 @@
           "kind": "amends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0080",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0061"
       ],
@@ -3440,7 +3445,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map) and [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills).",
       "decisionBullets": [
         "**Gate, redaction, Unicode, lock, CLI contract, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/lib/cli-flags.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/gates/rev",
         "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`); enforces schema-validated CLI flags (`unknownFlags` fail-closed exit `2` in `cli-flags.mjs`",
@@ -3482,6 +3487,10 @@
         },
         {
           "id": "0079",
+          "kind": "extends"
+        },
+        {
+          "id": "0080",
           "kind": "extends"
         }
       ],
@@ -3724,7 +3733,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 2 plan from the 100%-manifest 29-project distillation covering universal web2/TMA/Web3/workflow/config-protection static scanning, `0 ms` architectural boundary/concentration/cross-host/numeric-symmetry/static-ReDoS/doc-freshness governance, counterfactual cache cost & 7-dimension transcript forensics, 7d/30d skill stocktake & stale-lock loop status, discrete tiered KB search & `INCOMPLETE` read-error signaling, multilingual token estimation, `ETag`/`304` + IDNA2008 sweep hardening, adversarial Studio word-diff fixes, and static PR Risk Map HTML). Extends [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md).",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 2 plan from the 100%-manifest 29-project distillation covering universal web2/TMA/Web3/workflow/config-protection static scanning, `0 ms` architectural boundary/concentration/cross-host/numeric-symmetry/static-ReDoS/doc-freshness governance, counterfactual cache cost & 7-dimension transcript forensics, 7d/30d skill stocktake & stale-lock loop status, discrete tiered KB search & `INCOMPLETE` read-error signaling, multilingual token estimation, `ETag`/`304` + IDNA2008 sweep hardening, adversarial Studio word-diff fixes, and static PR Risk Map HTML). Extends [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills).",
       "decisionBullets": [
         "**Multi-domain static security rules (`plugin/lib/domain-check.mjs`, `plugin/lib/domain-check-rules.mjs`, `plugin/shared/ast-rules/domain-hazards.yml`):**",
         "Add 13 deterministic comment-aware diff rules covering Next.js `x-middleware-subrequest` (CVE-2025-29927, excluding defensive header-strip calls), unverified `jwt.decode` / `alg:no",
@@ -3747,7 +3756,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0080",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0079"
       ],
@@ -3770,6 +3784,76 @@
         "plugin/lib/studio.mjs",
         "plugin/shared/ast-rules/domain-hazards.yml",
         "plugin/tests/kit-checks.test.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0080",
+      "file": "docs/adr/0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md",
+      "title": "Track 3 — On-demand engineering craft references and role depth across all nine skills (`0` idle tokens)",
+      "date": "2026-12-07",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 3 plan from the 100%-manifest 29-project distillation delivering on-demand TypeScript/SQL/debugging/testing/rebuttal craft for `/tedy:dev`, review precision & domain/agentic overlays for `/tedy:review-pr` + `tedy:reviewer`, architectural deepening/council/prose-deletion discipline for `/tedy:advisor`, evidence-tier/server-sovereignty/WebKit/iOS/motion craft for `/tedy:tester` + `ui-craft.md`, OWASP perimeter/Terraform/CI-00..CI-09/K8s/IAM/OTel upgrades for `/tedy:devops`, and Converse-Check/questionnaire/duplicate-proof issue/ketchup/`HEAD`-drift handoff upgrades for `/tedy:pm`, `/tedy:reconcile`, `/tedy:pending`, and `handoff.mjs`, while keeping every `SKILL.md` under `9,000` characters with `0` idle token growth). Extends [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md).",
+      "decisionBullets": [
+        "**`/tedy:dev` & `plugin/shared/` on-demand craft (`plugin/shared/typescript-craft.md`, `plugin/skills/dev/references/performance-and-benchmarks.md`, `plugin/shared/root-cause-debug",
+        "Create `plugin/shared/typescript-craft.md` (constructive discriminated-union modeling, `Schema <-> Type` locking, 5-rung narrowing ladder, explicit module return types) and `plugin",
+        "Upgrade `plugin/shared/root-cause-debug.md` (red-command gate, `[DEBUG-<hex>]` scoped probes, 2-strike attack-the-premise escalation, 10-rung ladder), `plugin/skills/dev/references",
+        "**`/tedy:review-pr`, `tedy:reviewer`, `plugin/shared/reviewer-reply.md` & `plugin/shared/domain-overlays.md` (`plugin/agents/reviewer.md`, `plugin/shared/reviewer-reply.md`, `plugi",
+        "Upgrade `plugin/agents/reviewer.md` with clean-eyes reading order, a 12-item LLM false-positive blocklist (aligned with the `spec`-lens Need check), and a mandatory `Declined to ju",
+        "Upgrade `plugin/skills/review-pr/references/stack-checks.md` with Altitude checks, `typescript-craft.md` pointer, Error & Rescue Map, Suppression & Silence Audit, and Click-Path UI"
+      ],
+      "predecessors": [
+        {
+          "id": "0061",
+          "kind": "extends"
+        },
+        {
+          "id": "0076",
+          "kind": "extends"
+        },
+        {
+          "id": "0079",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0080"
+      ],
+      "livePaths": [
+        "plugin/agents/reviewer.md",
+        "plugin/agents/test-runner.md",
+        "plugin/lib/handoff.mjs",
+        "plugin/lib/review-precision.mjs",
+        "plugin/shared/",
+        "plugin/shared/app-run.md",
+        "plugin/shared/browser-driver.md",
+        "plugin/shared/domain-overlays.md",
+        "plugin/shared/reconcile-flow.md",
+        "plugin/shared/reviewer-reply.md",
+        "plugin/shared/root-cause-debug.md",
+        "plugin/shared/typescript-craft.md",
+        "plugin/shared/ui-craft.md",
+        "plugin/skills/advisor/references/domain-and-topology-overlays.md",
+        "plugin/skills/advisor/references/kit-and-model-evolution.md",
+        "plugin/skills/advisor/references/system-and-role-design.md",
+        "plugin/skills/dev/SKILL.md",
+        "plugin/skills/dev/references/flaky-and-property-tests.md",
+        "plugin/skills/dev/references/performance-and-benchmarks.md",
+        "plugin/skills/dev/references/rebut.md",
+        "plugin/skills/devops/references/aws-iam-backup-and-dr.md",
+        "plugin/skills/devops/references/cicd-and-supply-chain.md",
+        "plugin/skills/devops/references/index.md",
+        "plugin/skills/devops/references/kubernetes-and-helm.md",
+        "plugin/skills/devops/references/observability-and-alerts.md",
+        "plugin/skills/devops/references/terraform-and-iac.md",
+        "plugin/skills/devops/references/validators.md",
+        "plugin/skills/devops/references/web-perimeter-owasp-2025.md",
+        "plugin/skills/pending/SKILL.md",
+        "plugin/skills/pm/SKILL.md",
+        "plugin/skills/pm/references/discovery-and-issue-hygiene.md",
+        "plugin/skills/review-pr/references/stack-checks.md"
       ],
       "historicalPaths": []
     }
@@ -4584,6 +4668,24 @@
       "target": "0078",
       "kind": "extends",
       "clause": "Extended by [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance"
+    },
+    {
+      "source": "0080",
+      "target": "0061",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle t"
+    },
+    {
+      "source": "0080",
+      "target": "0076",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `M"
+    },
+    {
+      "source": "0080",
+      "target": "0079",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills)"
     }
   ],
   "movedPaths": {
@@ -6944,9 +7046,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 19,
-      "headAdr": "0078",
+      "totalAdrs": 20,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0078",
         "0077",
         "0076",
@@ -7000,9 +7103,10 @@
       ]
     },
     "plugin/agents/test-runner.md": {
-      "totalAdrs": 3,
-      "headAdr": "0077",
+      "totalAdrs": 4,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0077",
         "0061"
       ],
@@ -8529,9 +8633,10 @@
       ]
     },
     "plugin/lib/handoff.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0071",
+      "totalAdrs": 3,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0071"
       ],
       "partiallyAmendedAdrs": [],
@@ -10032,9 +10137,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-precision.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0076",
+      "totalAdrs": 2,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0076"
       ],
       "partiallyAmendedAdrs": [],
@@ -11065,9 +11171,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/": {
-      "totalAdrs": 1,
-      "headAdr": "0061",
+      "totalAdrs": 2,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0061"
       ],
       "partiallyAmendedAdrs": [],
@@ -11084,9 +11191,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 4,
-      "headAdr": "0073",
+      "totalAdrs": 5,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0073",
         "0068",
         "0064",
@@ -11107,9 +11215,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/browser-driver.md": {
-      "totalAdrs": 3,
-      "headAdr": "0064",
+      "totalAdrs": 4,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0064",
         "0061"
       ],
@@ -11169,9 +11278,10 @@
       ]
     },
     "plugin/shared/domain-overlays.md": {
-      "totalAdrs": 1,
-      "headAdr": "0073",
+      "totalAdrs": 2,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0073"
       ],
       "partiallyAmendedAdrs": [],
@@ -11351,9 +11461,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/reconcile-flow.md": {
-      "totalAdrs": 12,
-      "headAdr": "0076",
+      "totalAdrs": 13,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0076",
         "0061",
         "0057",
@@ -11399,9 +11510,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/reviewer-reply.md": {
-      "totalAdrs": 2,
-      "headAdr": "0063",
+      "totalAdrs": 3,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0063",
         "0057"
       ],
@@ -11409,9 +11521,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/root-cause-debug.md": {
-      "totalAdrs": 1,
-      "headAdr": "0073",
+      "totalAdrs": 2,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0073"
       ],
       "partiallyAmendedAdrs": [],
@@ -11690,10 +11803,20 @@
       ],
       "historicalAdrs": []
     },
-    "plugin/shared/ui-craft.md": {
+    "plugin/shared/typescript-craft.md": {
       "totalAdrs": 1,
-      "headAdr": "0073",
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/shared/ui-craft.md": {
+      "totalAdrs": 2,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080",
         "0073"
       ],
       "partiallyAmendedAdrs": [],
@@ -11720,18 +11843,20 @@
       "historicalAdrs": []
     },
     "plugin/skills/advisor/references/domain-and-topology-overlays.md": {
-      "totalAdrs": 1,
-      "headAdr": "0069",
+      "totalAdrs": 2,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0069"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/skills/advisor/references/kit-and-model-evolution.md": {
-      "totalAdrs": 2,
-      "headAdr": "0070",
+      "totalAdrs": 3,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0070",
         "0069"
       ],
@@ -11748,18 +11873,20 @@
       "historicalAdrs": []
     },
     "plugin/skills/advisor/references/system-and-role-design.md": {
-      "totalAdrs": 1,
-      "headAdr": "0069",
+      "totalAdrs": 2,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0069"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/skills/dev/SKILL.md": {
-      "totalAdrs": 19,
-      "headAdr": "0073",
+      "totalAdrs": 20,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0073",
         "0063",
         "0061",
@@ -11972,9 +12099,11 @@
       "historicalAdrs": []
     },
     "plugin/skills/dev/references/flaky-and-property-tests.md": {
-      "totalAdrs": 2,
-      "headAdr": "0034",
-      "governingAdrs": [],
+      "totalAdrs": 3,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
@@ -12040,6 +12169,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/skills/dev/references/performance-and-benchmarks.md": {
+      "totalAdrs": 1,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/skills/dev/references/pr-body-refresh.md": {
       "totalAdrs": 6,
       "headAdr": "0025",
@@ -12079,9 +12217,10 @@
       ]
     },
     "plugin/skills/dev/references/rebut.md": {
-      "totalAdrs": 7,
-      "headAdr": "0064",
+      "totalAdrs": 8,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0064",
         "0057",
         "0031",
@@ -12535,9 +12674,11 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/aws-iam-backup-and-dr.md": {
-      "totalAdrs": 1,
-      "headAdr": "0028",
-      "governingAdrs": [],
+      "totalAdrs": 2,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -12549,9 +12690,11 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/cicd-and-supply-chain.md": {
-      "totalAdrs": 1,
-      "headAdr": "0028",
-      "governingAdrs": [],
+      "totalAdrs": 2,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -12591,9 +12734,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/index.md": {
-      "totalAdrs": 2,
-      "headAdr": "0029",
+      "totalAdrs": 3,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0029"
       ],
       "partiallyAmendedAdrs": [
@@ -12607,9 +12751,11 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/kubernetes-and-helm.md": {
-      "totalAdrs": 1,
-      "headAdr": "0028",
-      "governingAdrs": [],
+      "totalAdrs": 2,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -12635,9 +12781,11 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/observability-and-alerts.md": {
-      "totalAdrs": 1,
-      "headAdr": "0028",
-      "governingAdrs": [],
+      "totalAdrs": 2,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -12713,10 +12861,20 @@
       ],
       "historicalAdrs": []
     },
-    "plugin/skills/devops/references/validators.md": {
-      "totalAdrs": 2,
-      "headAdr": "0064",
+    "plugin/skills/devops/references/terraform-and-iac.md": {
+      "totalAdrs": 1,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/skills/devops/references/validators.md": {
+      "totalAdrs": 3,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080",
         "0064"
       ],
       "partiallyAmendedAdrs": [
@@ -12743,10 +12901,20 @@
       ],
       "historicalAdrs": []
     },
-    "plugin/skills/pending/SKILL.md": {
-      "totalAdrs": 7,
-      "headAdr": "0023",
+    "plugin/skills/devops/references/web-perimeter-owasp-2025.md": {
+      "totalAdrs": 1,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/skills/pending/SKILL.md": {
+      "totalAdrs": 8,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -12769,9 +12937,10 @@
       ]
     },
     "plugin/skills/pm/SKILL.md": {
-      "totalAdrs": 15,
-      "headAdr": "0067",
+      "totalAdrs": 16,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0067",
         "0064",
         "0050",
@@ -12856,6 +13025,15 @@
       "historicalAdrs": [
         "0020"
       ]
+    },
+    "plugin/skills/pm/references/discovery-and-issue-hygiene.md": {
+      "totalAdrs": 1,
+      "headAdr": "0080",
+      "governingAdrs": [
+        "0080"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
     },
     "plugin/skills/reconcile/SKILL.md": {
       "totalAdrs": 4,
@@ -13110,9 +13288,10 @@
       ]
     },
     "plugin/skills/review-pr/references/stack-checks.md": {
-      "totalAdrs": 8,
-      "headAdr": "0078",
+      "totalAdrs": 9,
+      "headAdr": "0080",
       "governingAdrs": [
+        "0080",
         "0078",
         "0073",
         "0064",
@@ -17915,6 +18094,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/shared/typescript-craft.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/shared/ui-craft.md",
       "kind": "specifies"
     },
@@ -17926,6 +18110,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/skills/dev/SKILL.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/skills/dev/references/performance-and-benchmarks.md",
       "kind": "specifies"
     },
     {
@@ -19581,6 +19770,11 @@
     {
       "from": "plugin/lib/handoff.mjs",
       "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/handoff.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -22164,6 +22358,11 @@
       "kind": "markdown-ref"
     },
     {
+      "from": "plugin/skills/advisor/references/domain-and-topology-overlays.md",
+      "to": "plugin/shared/domain-overlays.md",
+      "kind": "markdown-ref"
+    },
+    {
       "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
       "to": "plugin/lib/cli-registry.mjs",
       "kind": "cli-call"
@@ -22265,6 +22464,11 @@
     },
     {
       "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/typescript-craft.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
       "to": "plugin/shared/ui-craft.md",
       "kind": "markdown-ref"
     },
@@ -22281,6 +22485,11 @@
     {
       "from": "plugin/skills/dev/SKILL.md",
       "to": "plugin/skills/dev/references/opening-the-pr.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/performance-and-benchmarks.md",
       "kind": "markdown-ref"
     },
     {
@@ -22545,6 +22754,11 @@
     },
     {
       "from": "plugin/skills/pending/SKILL.md",
+      "to": "plugin/scripts/handoff.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pending/SKILL.md",
       "to": "plugin/scripts/pending.mjs",
       "kind": "cli-call"
     },
@@ -22619,6 +22833,11 @@
       "kind": "markdown-ref"
     },
     {
+      "from": "plugin/skills/pm/SKILL.md",
+      "to": "plugin/skills/pm/references/discovery-and-issue-hygiene.md",
+      "kind": "markdown-ref"
+    },
+    {
       "from": "plugin/skills/pm/references/comment-channels.md",
       "to": "plugin/scripts/doc-comment-file.mjs",
       "kind": "cli-call"
@@ -22632,6 +22851,11 @@
       "from": "plugin/skills/pm/references/comment-channels.md",
       "to": "plugin/scripts/gdoc-comments.mjs",
       "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pm/references/discovery-and-issue-hygiene.md",
+      "to": "plugin/shared/reconcile-flow.md",
+      "kind": "markdown-ref"
     },
     {
       "from": "plugin/skills/reconcile/SKILL.md",
@@ -22806,6 +23030,11 @@
     {
       "from": "plugin/skills/review-pr/references/stack-checks.md",
       "to": "plugin/shared/standing-decisions.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/references/stack-checks.md",
+      "to": "plugin/shared/typescript-craft.md",
       "kind": "markdown-ref"
     },
     {
@@ -26616,6 +26845,116 @@
     {
       "from": "plugin/tests/v052-track2-domain-arch-forensics-studio.test.mjs",
       "to": "plugin/trackers/github/cli.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "docs/specs/roles.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/lib/handoff.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/lib/review-precision.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/scripts/handoff.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/shared/browser-driver.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/shared/domain-overlays.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/shared/reconcile-flow.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/shared/reviewer-reply.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/shared/typescript-craft.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/shared/ui-craft.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/dev/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/dev/references/performance-and-benchmarks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/devops/references/index.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/devops/references/terraform-and-iac.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/devops/references/web-perimeter-owasp-2025.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/pending/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/pm/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/pm/references/discovery-and-issue-hygiene.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/skills/review-pr/references/stack-checks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v053-track3-craft-and-handoff.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {

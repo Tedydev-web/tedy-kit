@@ -41,7 +41,7 @@ A gate checks your Bash commands and your file writes. `git` and `gh` run as rea
 
 ## Verdicts
 
-- `pass`: you saw what the check says must be seen, in media or a response you cite.
+- `pass`: you saw what the check says must be seen, in media or a response you cite (`Tier 1` live UI/DOM or `Tier 2` real API/persisted state). Never upgrade an HTTP `200` or absence of console error into a `pass` without verifying the exact expected output or state change.
 - `fail`: you saw something else. Quote the source's words beside what was seen, and give the steps a user takes to see it. Do not name a cause in the code and do not propose a fix.
 - `not-run`: the run could not reach it. Give what stopped it and what you tried to reach it. It is not a pass.
 

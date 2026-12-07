@@ -40,10 +40,22 @@ function extractEvidenceQuote(evidenceRaw, findingPath) {
   return { quote: "", evidenceSource: "none" };
 }
 
+export function parseReviewerDeclined(markdown) {
+  const full = String(markdown ?? "").replace(/\r\n/g, "\n");
+  const m = /^#{0,3}\s*Declined\s+to\s+judge\s*:\s*([\s\S]*?)(?=^#{0,3}\s*(?:Read|Status|Pre-existing)\s*:|\n\n|$)/im.exec(full);
+  if (!m) return [];
+  const raw = m[1].trim();
+  if (!raw || /^none\.?$/i.test(raw)) return [];
+  return raw
+    .split("\n")
+    .map((line) => line.replace(/^\s*[-*]\s*/, "").trim())
+    .filter((line) => line && !/^none\.?$/i.test(line));
+}
+
 export function parseReviewerMarkdown(markdown, { lens = "bugs" } = {}) {
   const full = String(markdown ?? "").replace(/\r\n/g, "\n");
-  const preIdx = full.search(/^#{0,3}\s*Pre-existing\s*:/im);
-  const activeText = preIdx === -1 ? full : full.slice(0, preIdx);
+  const stopIdx = full.search(/^#{0,3}\s*(?:Pre-existing|Declined\s+to\s+judge)\s*:/im);
+  const activeText = stopIdx === -1 ? full : full.slice(0, stopIdx);
   const headerRe = /^###\s+(\d+)\.\s*(?:\[(bugs|spec|infra|standards)\]\s*)?(CONFIRMED|PLAUSIBLE)\s*[·|-]\s*`?([^`:\s]+):(\d+)(?:-\d+)?`?\s*$/gm;
   const matches = [...activeText.matchAll(headerRe)];
   const findings = [];
@@ -98,7 +110,9 @@ function jaccardSimilarity(setA, setB) {
 const normQuote = (q) => String(q ?? "").replace(/\s+/g, " ").trim();
 
 export function verifyReviewerFindings(repoDir, findingsInput = [], { ref = "", baseRef = "", lens = "bugs" } = {}) {
-  const rawFindings = typeof findingsInput === "string" ? parseReviewerMarkdown(findingsInput, { lens }) : findingsInput;
+  const isMd = typeof findingsInput === "string";
+  const rawFindings = isMd ? parseReviewerMarkdown(findingsInput, { lens }) : findingsInput;
+  const declinedToJudge = isMd ? parseReviewerDeclined(findingsInput) : [];
   const checked = verifyFindingQuotes(repoDir, rawFindings, { ref, baseRef });
   const kept = [];
   const demoted = [];
@@ -163,6 +177,7 @@ export function verifyReviewerFindings(repoDir, findingsInput = [], { ref = "", 
     demoted,
     needsEvidence,
     retracted,
+    declinedToJudge,
     auditLines: retracted.map((r) => r.auditLine),
   };
 }

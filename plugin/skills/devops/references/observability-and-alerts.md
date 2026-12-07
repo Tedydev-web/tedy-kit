@@ -13,13 +13,16 @@ Derived from: `slo-alerts-use-multiwindow-burn-rates-not-durations`, `agents-wea
 | Alert rules with no Alertmanager or receiver | Say the alerts go nowhere; add routing and a runbook link per page | A rule that reaches no one is not monitoring |
 | Monitoring on the monitored host | Add an off-host check (an external uptime probe) and a dead-man's switch on the alert pipeline | When the host dies, its monitoring dies with it |
 | A diff that removes or relaxes an alert | Route it to a human | Agents weaken monitoring and misreport it |
+| Structured tracing & OpenTelemetry (`wide events`) | Emit one canonical structured wide event/span per request (`trace_id`, `tenant_id`, `route`, `status`, `duration_ms`, `db_ms`, `error_class`, zero secrets/PII) instead of scattered unstructured debug log lines | High-cardinality wide events answer arbitrary production questions in one query without blowing log storage |
+| Supervised containers (`s6`) & private mesh probes (Tailscale / reverse proxies) | Verify PID-1 supervision propagates child crash exits (rather than silently respawning a broken worker while health returns 200) and confirm health probes/reverse proxies preserve or allowlist the expected `Host` header (`Host: localhost` vs public vhost) | Silent supervisor respawn and mismatched `Host: localhost` checks hide live outages during post-deploy smoke runs |
 
 ## Checklist
 
 1. Each page has a user symptom, a runbook link and a receiver.
 2. An external probe exists for each public entry point.
 3. A dead-man's switch proves the alert pipeline is alive.
-4. Monitoring UIs are not published on the host's public ports and do not use default credentials.
+4. Request paths emit structured high-cardinality wide events/OTel spans with zero secrets/PII, and supervisor/mesh health checks verify real dependency health with matching `Host` headers.
+5. Monitoring UIs are not published on the host's public ports and do not use default credentials.
 
 ## Model mistakes
 

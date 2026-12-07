@@ -13,8 +13,20 @@ Load on demand when building, polishing, or reviewing frontend screens, componen
 - **Animate only `transform` and `opacity`:** Never animate `width`, `height`, `top`, `left`, or `box-shadow` on main-thread layout paths.
 - **Asymmetric, interruptible transitions:** Entrances use crisp ease-out (`160ms–220ms`, `cubic-bezier(0.16, 1, 0.3, 1)`), exits are faster (`120ms–160ms`), and CSS transitions remain preferred over non-interruptible keyframes on hover/press/sheet interactions so rapid reversal never snaps.
 - **Mandatory `@media (prefers-reduced-motion: reduce)`:** Collapse spatial translation/scale motion to instant or `<=120ms` opacity cross-fade whenever motion utilities or custom animations are added.
+- **Frequency-based motion budget:** Match animation duration to interaction frequency rather than animating everything equally:
 
-## 3. Deterministic DOM & WCAG Verification (`ui-layout-check.mjs`)
+| Interaction frequency | Examples | Motion budget |
+|---|---|---|
+| `100+/day` (high-frequency workhorse) | Search filter, tab switch, sort, row select, form submit | `0 ms` (instant; zero decorative motion) |
+| `10–50/day` (navigation / disclosure) | Drawer, popover, modal, accordion | `140–180 ms` ease-out (`transform`/`opacity` only) |
+| `<5/day` (rare milestone) | Onboarding reveal, confirmation feedback | `<= 240 ms` restrained transition; collapse under `prefers-reduced-motion` |
+
+## 3. Real WebKit / iOS Safari, In-App WebView & Prototype Discipline
+
+- **iOS Safari & Telegram Mini App WebView invariants:** Use dynamic viewport units (`100dvh` / `svh`) and `env(safe-area-inset-top|bottom)` instead of raw `100vh` so bottom sheets and sticky bars do not hide behind mobile toolbars or home indicators; keep `<input>`/`<select>`/`<textarea>` `font-size >= 16px` to prevent forced iOS Safari viewport zoom on focus; verify sticky footers with the soft keyboard open; avoid heavy `backdrop-filter` over long scroll containers and control overscroll bounce explicitly (`overscroll-behavior: contain`).
+- **Prototype `LOGIC` vs `UI` separation:** When authoring clickable HTML prototypes or static mockups, isolate mock data and stubbed handlers clearly as `LOGIC (mock-only)` separate from final `UI` tokens/layout/states so implementation (`/tedy:dev`) never copies prototype stubs into production code paths.
+
+## 4. Deterministic DOM & WCAG Verification (`ui-layout-check.mjs`)
 
 After rendering a changed screen or standalone HTML deliverable, verify geometry and color contrast mechanically across desktop (`1280x800`) and mobile (`390x844`) viewports:
 

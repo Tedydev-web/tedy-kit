@@ -1,6 +1,6 @@
 # Playbook 3 — Domain Specialization & Team-Topology Overlays
 
-Generic "Senior Web2" patterns cause catastrophic defects in financial, cryptographic, exchange, security, and multi-team environments. Apply the matching overlay(s) below whenever advising, reviewing architecture, or generating role standards for a target project.
+Generic "Senior Web2" patterns cause catastrophic defects in financial, cryptographic, exchange, security, and multi-team environments. Always load the single-owner engineering invariant baseline at `<plugin>/shared/domain-overlays.md` first (covering the 10 fintech/ledger/Web3 invariants, 7 PostgreSQL `READ COMMITTED` race traps, WebSocket/GraphQL/SSR isolation, OWASP Agentic Top 10 `ASI01–ASI10`, `Class A -> B -> C` escalation, and `domain-check.mjs scan`), then apply the advisory and greenfield design extensions below.
 
 ## 1. Fintech, Wallets & Double-Entry Ledgers (`TigerStyle` Overlay)
 
