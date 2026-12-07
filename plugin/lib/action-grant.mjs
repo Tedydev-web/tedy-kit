@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { isUserPrompt, logGate, readTranscriptTail } from "./hook-io.mjs";
 import { profileDir } from "./profile-config.mjs";
@@ -28,6 +28,85 @@ export const grantsDir = (state = stateDir()) => join(state, "grants");
 export const stagedDir = (state = stateDir()) => join(grantsDir(state), "staged");
 export const outboxDir = (state = stateDir()) => join(grantsDir(state), "outbox");
 export const intentsDir = (state = stateDir()) => join(grantsDir(state), "turn-intents");
+
+export function canonicalCwd(cwd) {
+  const abs = resolve(cwd || process.cwd());
+  try {
+    return realpathSync(abs);
+  } catch {
+    return abs;
+  }
+}
+
+const ACTIVE_LOCK_STALE_MS = 5_000;
+const LOCK_SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
+
+function withActiveLock(oDir, fn) {
+  ensurePrivateDir(oDir);
+  const lockFile = join(oDir, "_active.lock");
+  let acquired = false;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const fd = openSync(lockFile, "wx", 0o600);
+      try {
+        writeFileSync(fd, `${process.pid}\n`);
+      } finally {
+        closeSync(fd);
+      }
+      acquired = true;
+      break;
+    } catch (err) {
+      if (err?.code !== "EEXIST") break;
+      try {
+        if (Date.now() - statSync(lockFile).mtimeMs > ACTIVE_LOCK_STALE_MS) {
+          rmSync(lockFile, { force: true });
+          continue;
+        }
+      } catch (statErr) {
+        if (statErr?.code === "ENOENT") continue;
+      }
+      Atomics.wait(LOCK_SLEEP_BUF, 0, 0, 10);
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    if (acquired) rmSync(lockFile, { force: true });
+  }
+}
+
+export function pruneActiveSession(session, { state = stateDir(), now = Date.now() } = {}) {
+  if (!session || session === "default") return;
+  const oDir = outboxDir(state);
+  const activeFile = join(oDir, "_active.json");
+  if (!existsSync(activeFile)) return;
+  withActiveLock(oDir, () => {
+    if (!existsSync(activeFile)) return;
+    try {
+      const prev = JSON.parse(readFileSync(activeFile, "utf8"));
+      const byCwd = {};
+      if (prev?.byCwd && typeof prev.byCwd === "object") {
+        for (const [dirKey, entry] of Object.entries(prev.byCwd)) {
+          if (entry && entry.session !== session && typeof entry.updatedAt === "number" && now - entry.updatedAt < STAGED_TTL_MS && entry.session) {
+            byCwd[dirKey] = entry;
+          }
+        }
+      }
+      const remaining = Object.entries(byCwd).sort((a, b) => (b[1]?.updatedAt ?? 0) - (a[1]?.updatedAt ?? 0));
+      if (!remaining.length && prev?.session === session) {
+        rmSync(activeFile, { force: true });
+        return;
+      }
+      const nextTop = remaining[0];
+      const topSession = prev?.session === session ? nextTop?.[1]?.session ?? "default" : prev?.session ?? "default";
+      const topCwd = prev?.session === session ? nextTop?.[0] ?? null : prev?.cwd ?? null;
+      const topUpdated = prev?.session === session ? nextTop?.[1]?.updatedAt ?? now : prev?.updatedAt ?? now;
+      writeAtomicJson(activeFile, { session: topSession, cwd: topCwd, updatedAt: topUpdated, byCwd: Object.fromEntries(remaining) });
+    } catch {
+      rmSync(activeFile, { force: true });
+    }
+  });
+}
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const stripRecommended = (label) => String(label ?? "").replace(/^\(Recommended\)\s+|\s+\(Recommended\)$/g, "").trim();
@@ -404,13 +483,14 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
   return null;
 }
 
-export function stageAction(input, reason, { state = stateDir(), profile = profileDir(), now = Date.now(), extraFingerprints = [], anyOf = false } = {}) {
+export function stageAction(input, reason, { state = stateDir(), profile = profileDir(), now = Date.now(), extraFingerprints = [], anyOf = false, addToOutbox = true } = {}) {
   const session = rootSession(input);
   const { fingerprint, token, command, target, cwd } = actionFingerprint(input, { state });
   const fingerprints = [...new Set([fingerprint, ...extraFingerprints])];
   const details = describeOneWayDoor(input, reason, { state, profile });
   const dir = stagedDir(state);
   ensurePrivateDir(dir);
+  const normCwd = canonicalCwd(cwd);
   const record = {
     token,
     fingerprint,
@@ -423,6 +503,7 @@ export function stageAction(input, reason, { state = stateDir(), profile = profi
     leaseScope: details.leaseScope,
     command: command ?? null,
     target: target ?? null,
+    cwd: normCwd,
     createdAt: now,
     expiresAt: now + STAGED_TTL_MS,
   };
@@ -430,20 +511,44 @@ export function stageAction(input, reason, { state = stateDir(), profile = profi
   const oDir = outboxDir(state);
   ensurePrivateDir(oDir);
   if (session !== "default") {
-    writeAtomicJson(join(oDir, "_active.json"), { session, cwd, updatedAt: now });
+    withActiveLock(oDir, () => {
+      const activeFile = join(oDir, "_active.json");
+      let byCwd = {};
+      if (existsSync(activeFile)) {
+        try {
+          const prev = JSON.parse(readFileSync(activeFile, "utf8"));
+          if (prev?.byCwd && typeof prev.byCwd === "object") {
+            for (const [dirKey, entry] of Object.entries(prev.byCwd)) {
+              if (entry && typeof entry.updatedAt === "number" && now - entry.updatedAt < STAGED_TTL_MS && entry.session) {
+                byCwd[dirKey] = entry;
+              }
+            }
+          }
+        } catch {
+          byCwd = {};
+        }
+      }
+      byCwd[normCwd] = { session, updatedAt: now };
+      const prunedEntries = Object.entries(byCwd)
+        .sort((a, b) => (b[1]?.updatedAt ?? 0) - (a[1]?.updatedAt ?? 0))
+        .slice(0, 32);
+      writeAtomicJson(activeFile, { session, cwd: normCwd, updatedAt: now, byCwd: Object.fromEntries(prunedEntries) });
+    });
   }
-  const outboxFile = join(oDir, `${session}.json`);
-  let items = [];
-  if (existsSync(outboxFile)) {
-    try {
-      const existing = JSON.parse(readFileSync(outboxFile, "utf8"));
-      items = (Array.isArray(existing?.items) ? existing.items : []).filter((item) => item.expiresAt > now && item.fingerprint !== fingerprint);
-    } catch {
-      items = [];
+  if (addToOutbox) {
+    const outboxFile = join(oDir, `${session}.json`);
+    let items = [];
+    if (existsSync(outboxFile)) {
+      try {
+        const existing = JSON.parse(readFileSync(outboxFile, "utf8"));
+        items = (Array.isArray(existing?.items) ? existing.items : []).filter((item) => item.expiresAt > now && item.fingerprint !== fingerprint);
+      } catch {
+        items = [];
+      }
     }
+    items.push(record);
+    writeAtomicJson(outboxFile, { session, cwd: normCwd, updatedAt: now, items });
   }
-  items.push(record);
-  writeAtomicJson(outboxFile, { session, updatedAt: now, items });
   return record;
 }
 
@@ -521,8 +626,9 @@ export function consumeActionGrant(input, { state = stateDir(), now = Date.now()
     const remaining = grant.anyOf ? [] : list.filter((entry) => entry !== fingerprint);
     if (remaining.length === 0) rmSync(file, { force: true });
     else writeAtomicJson(file, { ...grant, fingerprints: remaining });
-    const oFile = join(outboxDir(state), `${session}.json`);
-    if (existsSync(oFile)) {
+    const outboxFiles = new Set([join(outboxDir(state), `${session}.json`), join(outboxDir(state), "default.json")]);
+    for (const oFile of outboxFiles) {
+      if (!existsSync(oFile)) continue;
       try {
         const box = JSON.parse(readFileSync(oFile, "utf8"));
         const kept = (Array.isArray(box?.items) ? box.items : []).filter((item) => item.fingerprint !== fingerprint);

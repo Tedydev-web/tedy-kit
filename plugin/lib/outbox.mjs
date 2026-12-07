@@ -1,34 +1,66 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { STAGED_TTL_MS, outboxDir, stageAction, stageBundle } from "./action-grant.mjs";
+import { STAGED_TTL_MS, canonicalCwd, outboxDir, pruneActiveSession, stageAction, stageBundle } from "./action-grant.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { stateDir } from "./state-dir.mjs";
 
 const sanitizeSession = (value) => String(value ?? "").replace(/[^A-Za-z0-9_.-]/g, "_") || "default";
 
-function resolveOutboxSession(explicit, { state = stateDir(), verb = "summary", now = Date.now() } = {}) {
+function cwdMatchesScope(cwd, recordedCwd) {
+  if (!cwd || !recordedCwd) return false;
+  const a = canonicalCwd(cwd);
+  const b = canonicalCwd(recordedCwd);
+  return a === b || (b !== "/" && a.startsWith(`${b}/`));
+}
+
+function resolveOutboxSession(explicit, { state = stateDir(), verb = "summary", cwd = process.cwd(), now = Date.now() } = {}) {
   if (explicit) return sanitizeSession(explicit);
+  if (verb === "stage") return "default";
   const dir = outboxDir(state);
   if (!existsSync(dir)) return "default";
+  const normCwd = canonicalCwd(cwd);
   try {
     const activeFile = join(dir, "_active.json");
     if (existsSync(activeFile)) {
       const active = JSON.parse(readFileSync(activeFile, "utf8"));
-      const candidate = sanitizeSession(active?.session);
-      if (candidate !== "default") {
-        if (verb === "stage" && typeof active?.updatedAt === "number" && now - active.updatedAt < STAGED_TTL_MS) return candidate;
-        if (verb !== "stage" && existsSync(join(dir, `${candidate}.json`))) return candidate;
+      const byCwd = active?.byCwd && typeof active.byCwd === "object" ? active.byCwd : null;
+      if (byCwd) {
+        const freshEntries = Object.entries(byCwd).filter(
+          ([, entry]) => entry?.session && typeof entry?.updatedAt === "number" && now - entry.updatedAt < STAGED_TTL_MS,
+        );
+        const exact = byCwd[normCwd];
+        const exactCandidate = sanitizeSession(exact?.session);
+        if (exact && typeof exact.updatedAt === "number" && now - exact.updatedAt < STAGED_TTL_MS && exactCandidate !== "default" && existsSync(join(dir, `${exactCandidate}.json`))) {
+          return exactCandidate;
+        }
+        const scopedMatches = freshEntries
+          .filter(([recordedDir]) => cwdMatchesScope(normCwd, recordedDir))
+          .sort((a, b) => canonicalCwd(b[0]).length - canonicalCwd(a[0]).length || (b[1]?.updatedAt ?? 0) - (a[1]?.updatedAt ?? 0));
+        for (const [, entry] of scopedMatches) {
+          const scopedCandidate = sanitizeSession(entry.session);
+          if (scopedCandidate !== "default" && existsSync(join(dir, `${scopedCandidate}.json`))) {
+            return scopedCandidate;
+          }
+        }
+        return "default";
       }
+      const candidate = sanitizeSession(active?.session);
+      const activeFresh = typeof active?.updatedAt !== "number" || now - active.updatedAt < STAGED_TTL_MS;
+      if (activeFresh && candidate !== "default" && existsSync(join(dir, `${candidate}.json`))) {
+        if (!active?.cwd || cwdMatchesScope(normCwd, active.cwd)) return candidate;
+        return "default";
+      }
+      return "default";
     }
   } catch {}
-  if (verb === "stage") return "default";
   let bestSession = "default";
   let bestTime = -1;
   try {
     for (const name of readdirSync(dir)) {
       if (!name.endsWith(".json") || name.startsWith("_")) continue;
       const parsed = JSON.parse(readFileSync(join(dir, name), "utf8"));
+      if (parsed?.cwd && !cwdMatchesScope(normCwd, parsed.cwd)) continue;
       const activeItems = (Array.isArray(parsed?.items) ? parsed.items : []).filter((item) => typeof item?.expiresAt === "number" && item.expiresAt > now);
       if (!activeItems.length) continue;
       const updated = Number(parsed?.updatedAt ?? 0);
@@ -57,7 +89,7 @@ function parseCli(argv, state = stateDir()) {
     else if (token === "--session" && rest[index + 1]) explicitSession = rest[(index += 1)];
     else if (token === "--cwd" && rest[index + 1]) cwd = resolve(rest[(index += 1)]);
   }
-  return { verb, cmds, session: resolveOutboxSession(explicitSession, { state, verb }), cwd };
+  return { verb, cmds, explicitSession, session: resolveOutboxSession(explicitSession, { state, verb, cwd }), cwd };
 }
 
 export function loadOutbox(session = "default", { state = stateDir(), now = Date.now() } = {}) {
@@ -72,14 +104,16 @@ export function loadOutbox(session = "default", { state = stateDir(), now = Date
 }
 
 export function run(argv = process.argv.slice(2)) {
-  const { verb, cmds, session, cwd } = parseCli(argv);
+  const state = stateDir();
+  const { verb, cmds, explicitSession, session, cwd } = parseCli(argv, state);
   if (verb === "stage") {
     if (!cmds.length) {
       process.stderr.write("usage: outbox.mjs stage --cmd \"<command>\" [--cmd \"<command2>\"] [--cwd <dir>] [--session <id>]\n");
       return exitAfterOutput(2);
     }
-    const staged = cmds.map((command) => stageAction({ session_id: session, cwd, tool_name: "Bash", tool_input: { command } }, ""));
-    const bundle = staged.length > 1 ? stageBundle(staged, { session }) : staged[0];
+    const addToOutbox = Boolean(explicitSession);
+    const staged = cmds.map((command) => stageAction({ session_id: session, cwd, tool_name: "Bash", tool_input: { command } }, "", { state, addToOutbox }));
+    const bundle = staged.length > 1 ? stageBundle(staged, { session, state }) : staged[0];
     process.stdout.write(`Approval token: [AP-${bundle.token}]\n`);
     if (bundle.leaseEligible && bundle.leaseScope) {
       process.stdout.write(`Lease eligible (${bundle.leaseScope}): put "(Recommended) Allow on ${bundle.leaseScope} for 30 min" as option 1 when more runs follow.\n`);
@@ -90,7 +124,7 @@ export function run(argv = process.argv.slice(2)) {
     return exitAfterOutput(0);
   }
   if (verb === "list") {
-    const items = loadOutbox(session);
+    const items = loadOutbox(session, { state });
     if (!items.length) {
       process.stdout.write("outbox: empty\n");
       return exitAfterOutput(0);
@@ -101,12 +135,12 @@ export function run(argv = process.argv.slice(2)) {
     return exitAfterOutput(0);
   }
   if (verb === "summary") {
-    const items = loadOutbox(session);
+    const items = loadOutbox(session, { state });
     if (!items.length) {
       process.stdout.write("outbox: empty\n");
       return exitAfterOutput(0);
     }
-    const bundle = items.length > 1 ? stageBundle(items, { session }) : items[0];
+    const bundle = items.length > 1 ? stageBundle(items, { session, state }) : items[0];
     process.stdout.write(`Outbox approval token: [AP-${bundle.token}]\n`);
     if (bundle.leaseEligible && bundle.leaseScope) {
       process.stdout.write(`Lease eligible (${bundle.leaseScope}): put "(Recommended) Allow on ${bundle.leaseScope} for 30 min" as option 1 when more runs follow.\n`);
@@ -117,7 +151,8 @@ export function run(argv = process.argv.slice(2)) {
     return exitAfterOutput(0);
   }
   if (verb === "clear") {
-    rmSync(join(outboxDir(), `${session}.json`), { force: true });
+    rmSync(join(outboxDir(state), `${session}.json`), { force: true });
+    pruneActiveSession(session, { state });
     process.stdout.write("outbox: cleared\n");
     return exitAfterOutput(0);
   }

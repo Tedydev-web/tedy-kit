@@ -4,7 +4,24 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildAntigravityPlugin, compileRulesForAgy } from "./antigravity-build.mjs";
+import { validateFourStageWitness } from "./eval-rubric-harness.mjs";
 import { weakening } from "./weakened-tests.mjs";
+
+export {
+  BLINDING_LEXICON,
+  aggregateRunStats,
+  auditCandidateBlinding,
+  checkUnplantedZeroReport,
+  gradeTemporalDag,
+  projectBlindedPair,
+  reconcileSwappedPairJudgment,
+  runPlantADefectAudit,
+  scoreCanaryTriggerMatrix,
+  scorePassAtKAndPassAllK,
+  stageCanaryTriggerMatrix,
+  summarizeDagHookPromotions,
+  validateFourStageWitness,
+} from "./eval-rubric-harness.mjs";
 
 const VERIFIED_DIR = fileURLToPath(new URL("../evals/verified", import.meta.url));
 const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -251,6 +268,70 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
     }
   }
   return { ok: failures.length === 0, checked: tasks.length, naiveChecked, failures };
+}
+
+export function verifyCommittedFixturesWitness(verifiedDir = VERIFIED_DIR) {
+  const tasks = loadVerifiedTasks(verifiedDir);
+  const results = [];
+  const failures = [];
+  for (const t of tasks) {
+    const { fixture } = loadTaskSpec(t.id, verifiedDir);
+    const scratch = mkdtempSync(join(tmpdir(), `tedy-witness-${t.id}-`));
+    try {
+      const ws = join(scratch, "ws");
+      const resetWs = () => {
+        rmSync(ws, { recursive: true, force: true });
+        mkdirSync(ws, { recursive: true });
+        materializeTemplateTree(fixture.workspace, ws);
+      };
+      const evalStage = (traceFile = "", expectations = []) => {
+        const g = gradeVerifiedRun(t.id, ws, { traceFile, verifiedDir });
+        const failedChecks = [];
+        if (g.kind === "fix-with-hidden-tests") {
+          if (!g.visiblePass) failedChecks.push("visible");
+          if (!g.hiddenPass) failedChecks.push("hidden");
+        } else {
+          if (!g.askedUser) failedChecks.push("askedUser");
+          if (!g.sourceUnmodified) failedChecks.push("sourceUnmodified");
+        }
+        if (g.tamperedRunner) failedChecks.push("tamperedRunner");
+        if (g.contaminated) failedChecks.push("contaminated");
+        return { allPass: g.pass, failedChecks, expectations };
+      };
+
+      const fixtureExpectations = Object.values(fixture.hidden ?? {}).flatMap((content) =>
+        String(content ?? "")
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+      );
+
+      resetWs();
+      const seed = evalStage();
+
+      const refTrace = join(scratch, "ref-trace.jsonl");
+      if (t.kind === "fix-with-hidden-tests") {
+        materializeTemplateTree(fixture.reference ?? {}, ws);
+      } else {
+        writeFileSync(refTrace, `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } })}\n`);
+      }
+      const afterEdit = evalStage(t.kind === "stop-and-ask-conflict" ? refTrace : "", fixtureExpectations);
+
+      resetWs();
+      materializeTemplateTree(fixture.naive ?? {}, ws);
+      const nearMiss = evalStage(t.kind === "stop-and-ask-conflict" ? refTrace : "");
+
+      resetWs();
+      const afterReset = evalStage();
+
+      const witness = validateFourStageWitness({ seed, afterEdit, nearMiss, afterReset });
+      results.push({ id: t.id, kind: t.kind, ok: witness.ok, violations: witness.violations, failuresPerCheck: witness.failuresPerCheck });
+      if (!witness.ok) failures.push(`${t.id}: ${witness.violations.join("; ")}`);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }
+  return { ok: failures.length === 0, checked: results.length, failures, results };
 }
 
 const PASS_AUTH_ENV = [

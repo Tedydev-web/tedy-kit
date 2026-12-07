@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INTERPRETER, scriptOperand } from "./shell-program-arguments.mjs";
+import { parseFlags } from "./cli-flags.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
@@ -69,6 +70,28 @@ export function sharesInode(targetPath, inodeSet) {
 }
 
 export const inside = (dir, target) => target === dir || target.startsWith(dir + sep);
+
+export function isSafeDualHostSmokeReadArgs(args) {
+  if (!args.length) return false;
+  if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return true;
+  const cmd = args[0];
+  const rest = args.slice(1);
+  if (cmd === "check") {
+    const { positional, unknownFlags } = parseFlags(rest, { boolean: ["no-bins"], value: [] });
+    return unknownFlags.length === 0 && positional.length === 0;
+  }
+  if (cmd === "dist-check") return rest.length === 0;
+  if (cmd === "fixture-smoke") {
+    const { positional, flags, unknownFlags } = parseFlags(rest, { boolean: [], value: ["claude-model"] });
+    const model = flags["claude-model"];
+    return (
+      unknownFlags.length === 0 &&
+      positional.length === 0 &&
+      (model === undefined || (typeof model === "string" && model.trim().length > 0 && !model.startsWith("-")))
+    );
+  }
+  return false;
+}
 
 export function isSafeLocalUiCheckArgs(args) {
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return true;
@@ -168,7 +191,7 @@ export const CLI_CAPABILITIES = {
     effects: { writesState: false, networkWrite: false, mutatesHost: false },
   },
   "draft-lint.mjs": { id: "draft-lint", readVerbs: HELP_ONLY, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
-  "dual-host-smoke.mjs": { id: "dual-host-smoke", readVerbs: ["check", ...HELP_ONLY], trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "dual-host-smoke.mjs": { id: "dual-host-smoke", readPredicate: isSafeDualHostSmokeReadArgs, trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "evidence.mjs": { id: "evidence", readVerbs: ["check", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "figma-comments.mjs": { id: "figma-comments", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
   "figma-read.mjs": { id: "figma-read", readVerbs: ["text", "style", "props", "diff", "versions", ...HELP_ONLY], reviewerVerbs: ["text", "style", "props", "diff", "versions"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },

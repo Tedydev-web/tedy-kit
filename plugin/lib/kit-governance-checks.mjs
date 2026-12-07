@@ -19,7 +19,7 @@ const EXTRA_CLI_VERBS = {
   "doc-comment-file.mjs": ["post"],
   "domain-check.mjs": ["scan", "verify-findings"],
   "draft-lint.mjs": ["pin-sources", "pr-comment", "carry", "pr-reply", "doc-comment", "figma-comment"],
-  "dual-host-smoke.mjs": ["check", "live"],
+  "dual-host-smoke.mjs": ["check", "dist-check", "fixture-smoke", "live"],
   "evidence.mjs": ["build", "check", "none"],
   "figma-comments.mjs": ["list", "post", "reply", "delete"],
   "figma-read.mjs": ["text", "style", "props", "diff", "versions", "changes", "image", "snapshot"],
