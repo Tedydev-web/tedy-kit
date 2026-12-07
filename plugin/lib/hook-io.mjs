@@ -1,4 +1,4 @@
-import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { redact } from "./api-request.mjs";
@@ -10,6 +10,7 @@ export { STATE_DIR };
 export const MAX_GATE_LOG_BYTES = 5_000_000;
 export const MAX_HOOK_STDIN_BYTES = 1_048_576;
 export const MAX_HOOK_OUTPUT_CHARS = 10_000;
+const HOOK_SPILL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_GUARD_MS = 60_000;
 const SECRET_FIELD_KEY = /^(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret|auth[_-]?token|bearer[_-]?token|token|secret(?:[_-]?key)?|password|passwd|authorization|(?:set-)?cookie|private[_-]?key|x-figma-token|x-api-key|credential)$/i;
 const APPROVAL_TOKEN_RE = /^AP-[0-9a-f]{8}$/i;
@@ -38,13 +39,74 @@ export function readStdinBounded(fd = 0, maxBytes = MAX_HOOK_STDIN_BYTES) {
   return Buffer.concat(chunks, total).toString("utf8");
 }
 
-export function spillHookOutput(text, { stateDir = STATE_DIR, maxChars = MAX_HOOK_OUTPUT_CHARS, prefix = "hook-out" } = {}) {
+export function isT3Host(env = process.env) {
+  if (!env || typeof env !== "object") return false;
+  const entry = String(env.CLAUDE_CODE_ENTRYPOINT ?? "").toLowerCase();
+  if (entry === "t3-code") return true;
+  if (env.T3_CODE || env.T3_ENVIRONMENT_ID || env.T3_THREAD_ID || env.T3_PROVIDER) return true;
+  if (entry) return false;
+  if (env.T3CODE_HOME) return true;
+  return [env.ANTIGRAVITY_CONFIG_DIR, env.GEMINI_CLI_HOME, env.TEDY_T3_PROVIDERS_DIR, env.HOME]
+    .filter((v) => typeof v === "string")
+    .some((v) => /[\\/]\.t3[\\/]userdata[\\/]providers[\\/]/i.test(v));
+}
+
+export function detectRuntimeHost(env = process.env, { defaultSurface = "claude-cli" } = {}) {
+  const e = env && typeof env === "object" ? env : {};
+  const nestedChild = Boolean(String(e.TEDY_TURN_LINEAGE ?? "").trim() || e.CLAUDE_CODE_SUBAGENT || e.ANTIGRAVITY_SUBAGENT);
+  const entry = String(e.CLAUDE_CODE_ENTRYPOINT ?? "").toLowerCase();
+  if (entry === "t3-code" || Boolean(e.T3_CODE || e.T3_ENVIRONMENT_ID || e.T3_THREAD_ID || e.T3_PROVIDER)) {
+    return { surface: "t3-code", nestedChild };
+  }
+  if (defaultSurface !== "antigravity" && entry) {
+    if (entry.includes("desktop") || e.CLAUDE_DESKTOP) return { surface: "claude-desktop", nestedChild };
+    if (entry.includes("vscode") || e.VSCODE_PID || e.TERM_PROGRAM === "vscode") return { surface: "claude-vscode", nestedChild };
+    return { surface: "claude-cli", nestedChild };
+  }
+  if (isT3Host(e)) return { surface: "t3-code", nestedChild };
+  if (e.ANTIGRAVITY_IDE || String(e.ANTIGRAVITY_SURFACE ?? "").toLowerCase() === "ide") {
+    return { surface: "antigravity-ide", nestedChild };
+  }
+  if (e.ANTIGRAVITY_CONFIG_DIR || e.ANTIGRAVITY_CLI || e.GEMINI_CLI_HOME) {
+    return { surface: "antigravity-cli", nestedChild };
+  }
+  if (defaultSurface === "antigravity") return { surface: "antigravity", nestedChild };
+  if (e.CLAUDE_DESKTOP) return { surface: "claude-desktop", nestedChild };
+  if (e.VSCODE_PID || e.TERM_PROGRAM === "vscode") return { surface: "claude-vscode", nestedChild };
+  return { surface: defaultSurface, nestedChild };
+}
+
+export function pruneStaleHookSpills(spillDir, { now = Date.now(), ttlMs = HOOK_SPILL_TTL_MS } = {}) {
+  if (!existsSync(spillDir)) return 0;
+  let removed = 0;
+  try {
+    for (const name of readdirSync(spillDir)) {
+      if (!name.endsWith(".txt")) continue;
+      const full = join(spillDir, name);
+      try {
+        const st = statSync(full);
+        if (now - st.mtimeMs > ttlMs) {
+          rmSync(full, { force: true });
+          removed += 1;
+        }
+      } catch (error) {
+        if (error?.code !== "ENOENT") process.stderr.write(`tedy hook spill prune failed: ${error.message}\n`);
+      }
+    }
+  } catch (error) {
+    if (error?.code !== "ENOENT") process.stderr.write(`tedy hook spill prune failed: ${error.message}\n`);
+  }
+  return removed;
+}
+
+export function spillHookOutput(text, { stateDir = STATE_DIR, maxChars = MAX_HOOK_OUTPUT_CHARS, prefix = "hook-out", now = Date.now() } = {}) {
   const str = String(text ?? "");
   if (str.length <= maxChars) return { text: str, spilled: false, path: null };
   const safe = redact(str);
   if (safe.length <= maxChars) return { text: safe, spilled: false, path: null };
   const spillDir = join(stateDir, "hook-spill");
   mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+  pruneStaleHookSpills(spillDir, { now });
   let filePath = null;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const candidate = join(spillDir, `${prefix}-${Date.now()}-${randomBytes(4).toString("hex")}.txt`);
@@ -268,7 +330,9 @@ function parseMcpArgs(rawArgs) {
     try {
       const parsed = JSON.parse(rawArgs);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
-    } catch {}
+    } catch {
+      return {};
+    }
   }
   return {};
 }

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,16 @@ export function realDeep(path) {
   let cur = full;
   for (let depth = 0; depth < 48; depth += 1) {
     if (existsSync(cur)) return tail.length ? join(real(cur), ...tail.reverse()) : real(cur);
+    try {
+      if (lstatSync(cur).isSymbolicLink()) {
+        const linkTarget = resolve(dirname(cur), readlinkSync(cur));
+        cur = tail.length ? join(linkTarget, ...tail.reverse()) : linkTarget;
+        tail.length = 0;
+        continue;
+      }
+    } catch (error) {
+      if (error?.code !== "ENOENT" && error?.code !== "ENOTDIR") break;
+    }
     const parent = dirname(cur);
     if (parent === cur) break;
     tail.push(basename(cur));

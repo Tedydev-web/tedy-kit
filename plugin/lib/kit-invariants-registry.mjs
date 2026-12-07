@@ -1,0 +1,247 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { scanCStyleSource } from "./source-tokens.mjs";
+
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+const SKIP_DIRS = new Set(["tests", "evals", "node_modules"]);
+const NODE_NET_SPEC = "(?:node:)?(?:http|https|http2|net|tls|dns|dgram)";
+const STATIC_NET_IMPORT_RE = new RegExp(`\\bfrom\\s+["']${NODE_NET_SPEC}["']`, "g");
+const DYNAMIC_NET_IMPORT_RE = new RegExp(`\\bimport\\s*\\(\\s*["']${NODE_NET_SPEC}["']\\s*\\)`, "g");
+const CHILD_PROC_IMPORT_RE = /\bfrom\s+["'](?:node:)?child_process["']|\bimport\s*\(\s*["'](?:node:)?child_process["']\s*\)/g;
+const FETCH_OR_WS_RE = /(?<!\.)\bfetch\s*\(|\bglobalThis\.fetch\b|\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*fetch\b|\bWebSocket\b/;
+const CLI_NET_DIRECT_RE = /(?<!\.)\b(?:execFile|execFileSync|spawn|spawnSync)\s*\(\s*(?:["'](?:gh|curl|rclone|ssh|aws|scp|rsync)["']|(?:claude|agy)Bin\b)/g;
+const CLI_NET_WRAPPER_RE = /(?<!\.)\b(?:exec|execSync|execute)\s*\(\s*["'](?:gh|curl|rclone|ssh|aws|scp|rsync)["']/g;
+const SHELL_NET_EXEC_RE = /(?<!\.)\b(?:exec|execSync)\s*\(\s*["'`][^"'`\n]*\b(?:gh|curl|rclone|ssh|aws|scp|rsync)\b/g;
+const PUBLIC_HTTP_URL_RE = /https:\/\/[a-z0-9.-]+|http:\/\/(?!127\.0\.0\.1\b|localhost\b|\[::1\])[a-z0-9.-]+/i;
+const VALID_SCOPES = new Set(["loopback-only", "outbound-http", "outbound-cli", "outbound-http+cli"]);
+
+export const DATA_FLOWS_INVENTORY = Object.freeze([
+  { path: "plugin/lib/anthropic-model-fixture.mjs", scope: "loopback-only", purpose: "Zero-cost offline Anthropic /v1/messages mock on 127.0.0.1" },
+  { path: "plugin/lib/api-request.mjs", scope: "outbound-http", purpose: "Shared authenticated REST client for registered adapters" },
+  { path: "plugin/lib/compat-check.mjs", scope: "outbound-http", purpose: "Public Claude/Antigravity changelog fetch plus local 127.0.0.1 wire-probe stub" },
+  { path: "plugin/lib/draft-lint.mjs", scope: "outbound-cli", purpose: "Read-only PR metadata checks for draft pinning" },
+  { path: "plugin/lib/dual-host-smoke.mjs", scope: "outbound-http+cli", purpose: "Loopback fetch against anthropic-model-fixture plus optional live claude/agy CLI smoke" },
+  { path: "plugin/lib/figma-read.mjs", scope: "outbound-http", purpose: "Figma rendered node PNG download" },
+  { path: "plugin/lib/gdoc-comments.mjs", scope: "outbound-cli", purpose: "Google Docs/Drive read via rclone" },
+  { path: "plugin/lib/github-write.mjs", scope: "outbound-cli", purpose: "Approved GitHub PR/review/comment API calls via gh" },
+  { path: "plugin/lib/infra-run.mjs", scope: "outbound-cli", purpose: "Classified remote infra CLI execution and AWS identity/SSM readbacks" },
+  { path: "plugin/lib/kit-digest.mjs", scope: "outbound-cli", purpose: "Weekly PR outcome readout via gh" },
+  { path: "plugin/lib/lens-yield.mjs", scope: "outbound-cli", purpose: "Review reply telemetry readout via gh" },
+  { path: "plugin/lib/merged-sweep.mjs", scope: "outbound-cli", purpose: "Merged PR sweep via gh" },
+  { path: "plugin/lib/op-status.mjs", scope: "outbound-cli", purpose: "PR status check via gh" },
+  { path: "plugin/lib/pending.mjs", scope: "outbound-cli", purpose: "Draft PR listing via gh" },
+  { path: "plugin/lib/prior-art-sweep.mjs", scope: "outbound-http", purpose: "SSRF-guarded multi-channel research sweep" },
+  { path: "plugin/lib/prior-art-verify.mjs", scope: "outbound-cli", purpose: "Pinned GitHub blob line excerpt verification via gh api" },
+  { path: "plugin/lib/project-discover.mjs", scope: "outbound-cli", purpose: "Project repository discovery via gh" },
+  { path: "plugin/lib/project-map.mjs", scope: "outbound-http+cli", purpose: "Project map repo metadata resolution via gh plus optional tracker HEAD probe" },
+  { path: "plugin/lib/source-pin-git.mjs", scope: "outbound-cli", purpose: "PR head SHA verification via gh" },
+  { path: "plugin/lib/ui-layout-check.mjs", scope: "loopback-only", purpose: "Headless Chrome DevTools Protocol on 127.0.0.1" },
+  { path: "plugin/lib/undo.mjs", scope: "outbound-cli", purpose: "Reversible PR body/base rollback via gh" },
+]);
+
+const VALID_AVAILABILITY = new Set(["active", "conditional", "absent"]);
+
+export const CONTROL_AVAILABILITY_MATRIX = Object.freeze({
+  gates: Object.freeze({
+    "no-comments-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PreToolUse write/edit comment block" },
+    "context-firewall-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Bounds unbounded data/source/virtual-fs reads" },
+    "git-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Clean feature push allow; one-way door AP grants" },
+    "infra-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Classified remote ops and 30m non-prod lease" },
+    "profile-guard-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Protects profile, settings, grants, locks, shell RC" },
+    "tracker-token-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Blocks raw tracker token exposure in commands" },
+    "infra-secrets-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Blocks raw secret values in infra commands" },
+    "reviewer-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Read-only boundary on tedy-reviewer subagents" },
+    "tester-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "App-run isolation on tedy-test-runner subagents" },
+    "review-run-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Holds app execution during PR review until approved" },
+    "host-write-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Blocks host MCP PR/issue/review/comment writes" },
+    "publish-quote-gate": { claudeCli: "conditional", agyCli: "conditional", agyIde: "conditional", t3Acp: "conditional", note: "Enforced by publish-batch and git-gate when publishQuote enabled" },
+  }),
+  hooks: Object.freeze({
+    "antigravity-hook": { claudeCli: "absent", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Native Antigravity lifecycle & tool dispatcher" },
+    "gate-dispatch": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Shared PreToolUse gate orchestrator" },
+    "push-report": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse push audit and grant revocation on batch fail" },
+    "review-run-approval": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse question parser minting [AP-<8hex>] grants" },
+    "session-hooks": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "SessionStart, compaction recovery, and Stop decision nudge" },
+  }),
+});
+
+const VALID_TAXONOMIES = new Set(["context-budget", "security-bound", "cache-stability", "hook-latency", "grant-ttl"]);
+
+export const FIXED_CEILINGS_REGISTRY = Object.freeze([
+  { id: "hook-stdin-bytes", file: "plugin/lib/hook-io.mjs", symbol: "MAX_HOOK_STDIN_BYTES", expected: "1_048_576", taxonomy: "security-bound", spec: "docs/specs/gates.md", specRe: /\b1 MiB\b/, reason: "Cap hook stdin at 1 MiB to avoid memory exhaustion" },
+  { id: "hook-output-spill-chars", file: "plugin/lib/hook-io.mjs", symbol: "MAX_HOOK_OUTPUT_CHARS", expected: "10_000", taxonomy: "cache-stability", spec: "docs/specs/gates.md", specRe: /\b10,000\b/, reason: "Spill hook output >10K chars so prompt cache prefix stays compact" },
+  { id: "gate-log-rotation-bytes", file: "plugin/lib/hook-io.mjs", symbol: "MAX_GATE_LOG_BYTES", expected: "5_000_000", taxonomy: "security-bound", reason: "Rotate gate-log.jsonl at 5 MB to prevent unbounded disk growth" },
+  { id: "agy-hook-timeout-ms", file: "plugin/lib/antigravity-hook.mjs", symbol: "HOOK_TIMEOUT_MS", expected: "3000", taxonomy: "hook-latency", spec: "docs/specs/gates.md", specRe: /\b3,000 ms\b/, reason: "Fail closed within 3s so Antigravity turns never wedge" },
+  { id: "firewall-source-bytes", file: "plugin/gates/context-firewall-gate.mjs", symbol: "MAX_UNBOUNDED_BYTES", expected: "2 * 1024 * 1024", taxonomy: "context-budget", spec: "docs/specs/gates.md", specRe: /\b2 MB\b/, reason: "Deny unbounded source reads >2 MB" },
+  { id: "firewall-data-bytes", file: "plugin/gates/context-firewall-gate.mjs", symbol: "MAX_UNBOUNDED_DATA_BYTES", expected: "512 * 1024", taxonomy: "context-budget", spec: "docs/specs/gates.md", specRe: /\b512 KB\b/, reason: "Deny unbounded data/index reads >512 KB" },
+  { id: "firewall-media-bytes", file: "plugin/gates/context-firewall-gate.mjs", symbol: "MAX_VISUAL_MEDIA_BYTES", expected: "25 * 1024 * 1024", taxonomy: "context-budget", spec: "docs/specs/gates.md", specRe: /\b25 MiB\b/, reason: "Cap visual media reads at 25 MiB" },
+  { id: "staged-ap-ttl-ms", file: "plugin/lib/action-grant.mjs", symbol: "STAGED_TTL_MS", expected: "7 * 24 * 60 * 60 * 1000", taxonomy: "grant-ttl", spec: "docs/specs/approvals.md", specRe: /\b7 days\b/, reason: "Expire staged AP outbox tokens after 7 days" },
+  { id: "approved-grant-ttl-ms", file: "plugin/lib/action-grant.mjs", symbol: "GRANT_TTL_MS", expected: "15 * 60 * 1000", taxonomy: "grant-ttl", spec: "docs/specs/approvals.md", specRe: /\b15 minutes\b/, reason: "Expire one-use approved AP grants after 15 minutes" },
+  { id: "non-prod-lease-ttl-ms", file: "plugin/lib/action-grant.mjs", symbol: "LEASE_TTL_MS", expected: "30 * 60 * 1000", taxonomy: "grant-ttl", spec: "docs/specs/approvals.md", specRe: /\b30-minute\b/, reason: "Expire scoped non-prod infra leases after 30 minutes" },
+  { id: "gemini-inline-cap-bytes", file: "plugin/lib/antigravity-build.mjs", symbol: "GEMINI_CAP_BYTES", expected: "24_000", taxonomy: "context-budget", reason: "Respect Antigravity 24 KB GEMINI.md inline ceiling" },
+  { id: "fixture-http-body-bytes", file: "plugin/lib/anthropic-model-fixture.mjs", symbol: "MAX_BODY_BYTES", expected: "2 * 1024 * 1024", taxonomy: "security-bound", reason: "Reject oversized loopback fixture requests >2 MiB with HTTP 413" },
+]);
+
+function hasCodeMatch(noComments, masked, re) {
+  re.lastIndex = 0;
+  for (const m of noComments.matchAll(re)) {
+    if (/^[A-Za-z_]/.test(masked.slice(m.index))) return true;
+  }
+  return false;
+}
+
+export function classifyModuleEgress(raw) {
+  const noComments = scanCStyleSource(raw, { maskStrings: false, ext: "mjs" }).scrubbed;
+  const masked = scanCStyleSource(raw, { maskStrings: true, ext: "mjs" }).scrubbed;
+  const netImport = hasCodeMatch(noComments, masked, STATIC_NET_IMPORT_RE) || hasCodeMatch(noComments, masked, DYNAMIC_NET_IMPORT_RE);
+  const httpClient = FETCH_OR_WS_RE.test(masked);
+  const importsChildProc = hasCodeMatch(noComments, masked, CHILD_PROC_IMPORT_RE);
+  const cliNet =
+    hasCodeMatch(noComments, masked, CLI_NET_DIRECT_RE) ||
+    (importsChildProc && (hasCodeMatch(noComments, masked, CLI_NET_WRAPPER_RE) || hasCodeMatch(noComments, masked, SHELL_NET_EXEC_RE)));
+  const publicUrl = PUBLIC_HTTP_URL_RE.test(noComments);
+  return { netImport, httpClient, cliNet, publicUrl, hasEgress: netImport || httpClient || cliNet };
+}
+
+function walkPluginMjs(repo) {
+  const root = join(repo, "plugin");
+  const out = [];
+  if (!existsSync(root)) return out;
+  function visit(dir, rel = "") {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => cmp(a.name, b.name))) {
+      if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
+      const full = join(dir, entry.name);
+      const nextRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) visit(full, nextRel);
+      else if (entry.isFile() && entry.name.endsWith(".mjs")) out.push({ abs: full, rel: `plugin/${nextRel}` });
+    }
+  }
+  visit(root);
+  return out;
+}
+
+function scopeMismatchError(row, sig) {
+  const hasHttp = sig.netImport || sig.httpClient;
+  if (!VALID_SCOPES.has(row.scope)) {
+    return `data-flow-egress: "${row.path}" has invalid scope "${row.scope}"`;
+  }
+  if (row.scope === "loopback-only") {
+    if (sig.cliNet) return `data-flow-egress: "${row.path}" declared loopback-only but invokes network CLI`;
+    if (sig.publicUrl) return `data-flow-egress: "${row.path}" declared loopback-only but references non-loopback HTTP(S) URL`;
+    if (!hasHttp) return `data-flow-egress: "${row.path}" declared loopback-only without HTTP/net usage`;
+  } else if (row.scope === "outbound-http") {
+    if (!hasHttp) return `data-flow-egress: "${row.path}" declared outbound-http without HTTP/net usage`;
+    if (sig.cliNet) return `data-flow-egress: "${row.path}" declared outbound-http but also invokes network CLI (use outbound-http+cli)`;
+  } else if (row.scope === "outbound-cli") {
+    if (!sig.cliNet) return `data-flow-egress: "${row.path}" declared outbound-cli without network CLI usage`;
+    if (hasHttp) return `data-flow-egress: "${row.path}" declared outbound-cli but also uses HTTP/net (use outbound-http+cli)`;
+  } else if (row.scope === "outbound-http+cli") {
+    if (!hasHttp || !sig.cliNet) return `data-flow-egress: "${row.path}" declared outbound-http+cli without both HTTP/net and network CLI usage`;
+  }
+  return null;
+}
+
+export function dataFlowEgressErrors(repo, inventory = DATA_FLOWS_INVENTORY) {
+  const errors = [];
+  const inventoryByPath = new Map();
+  for (const row of inventory) {
+    if (inventoryByPath.has(row.path)) errors.push(`DATA_FLOWS_INVENTORY: duplicate entry "${row.path}"`);
+    inventoryByPath.set(row.path, row);
+  }
+  const detected = new Map();
+  for (const file of walkPluginMjs(repo)) {
+    const raw = readFileSync(file.abs, "utf8");
+    const sig = classifyModuleEgress(raw);
+    if (!sig.hasEgress) continue;
+    detected.set(file.rel, sig);
+    if (file.rel.startsWith("plugin/gates/")) {
+      errors.push(`data-flow-egress: security gate "${file.rel}" must never perform network egress`);
+    } else if (file.rel.startsWith("plugin/deployers/") || file.rel.startsWith("plugin/trackers/")) {
+      continue;
+    } else if (!inventoryByPath.has(file.rel)) {
+      errors.push(`data-flow-egress: undocumented network egress in "${file.rel}"; declare it in DATA_FLOWS_INVENTORY`);
+    }
+  }
+  for (const row of inventory) {
+    if (!existsSync(join(repo, row.path))) {
+      errors.push(`data-flow-egress: DATA_FLOWS_INVENTORY lists missing file "${row.path}"`);
+    } else if (!detected.has(row.path)) {
+      errors.push(`data-flow-egress: stale DATA_FLOWS_INVENTORY entry "${row.path}" no longer performs network egress`);
+    } else {
+      const mismatch = scopeMismatchError(row, detected.get(row.path));
+      if (mismatch) errors.push(mismatch);
+    }
+  }
+  return errors.sort(cmp);
+}
+
+export function controlAvailabilityErrors(repo, manifest) {
+  const errors = [];
+  const surfaces = ["claudeCli", "agyCli", "agyIde", "t3Acp"];
+  for (const kind of ["gates", "hooks"]) {
+    const matrix = CONTROL_AVAILABILITY_MATRIX[kind] ?? {};
+    const manifestIds = new Set((manifest?.[kind] ?? []).map((item) => item.id));
+    for (const id of manifestIds) {
+      const row = matrix[id];
+      if (!row) {
+        errors.push(`control-availability: manifest ${kind.slice(0, -1)} "${id}" missing from CONTROL_AVAILABILITY_MATRIX`);
+        continue;
+      }
+      for (const s of surfaces) {
+        if (!VALID_AVAILABILITY.has(row[s])) {
+          errors.push(`control-availability: "${id}" has invalid ${s} status "${row[s]}"`);
+        }
+      }
+      if (typeof row.note !== "string" || !row.note.trim()) {
+        errors.push(`control-availability: "${id}" must include a non-empty note`);
+      }
+    }
+    for (const id of Object.keys(matrix)) {
+      if (!manifestIds.has(id)) {
+        errors.push(`control-availability: stale ${kind.slice(0, -1)} "${id}" not present in kit.manifest.json`);
+      }
+    }
+  }
+  return errors.sort(cmp);
+}
+
+export function readMaskedConstExpression(raw, symbol, { exportedOnly = false } = {}) {
+  const masked = scanCStyleSource(raw, { maskStrings: true, ext: "mjs" }).scrubbed;
+  const prefix = exportedOnly ? "export\\s+" : "(?:export\\s+)?";
+  const re = new RegExp(`^[ \\t]*${prefix}const\\s+${symbol}\\s*=\\s*([^\\n;]+)(?:;|$)`, "m");
+  const m = re.exec(masked);
+  return m ? m[1].trim() : null;
+}
+
+export function fixedCeilingRegistryErrors(repo, manifest, registry = FIXED_CEILINGS_REGISTRY) {
+  const errors = [];
+  const seenIds = new Set();
+  for (const entry of registry) {
+    if (seenIds.has(entry.id)) errors.push(`fixed-ceilings: duplicate id "${entry.id}"`);
+    seenIds.add(entry.id);
+    if (!VALID_TAXONOMIES.has(entry.taxonomy)) {
+      errors.push(`fixed-ceilings: "${entry.id}" has unknown taxonomy "${entry.taxonomy}"`);
+    }
+    if (typeof entry.reason !== "string" || !entry.reason.trim()) {
+      errors.push(`fixed-ceilings: "${entry.id}" must declare a reason`);
+    }
+    const abs = join(repo, entry.file);
+    if (!existsSync(abs)) {
+      errors.push(`fixed-ceilings: "${entry.id}" references missing file "${entry.file}"`);
+      continue;
+    }
+    const found = readMaskedConstExpression(readFileSync(abs, "utf8"), entry.symbol);
+    if (found === null) {
+      errors.push(`fixed-ceilings: "${entry.id}" missing constant ${entry.symbol} in ${entry.file}`);
+    } else if (found !== entry.expected) {
+      errors.push(`fixed-ceilings: "${entry.id}" drifted in ${entry.file}: found "${found}", expected "${entry.expected}"`);
+    }
+  }
+  for (const skill of manifest?.skills ?? []) {
+    if (!Number.isInteger(skill.capChars) || skill.capChars <= 0 || skill.capChars > 9000) {
+      errors.push(`fixed-ceilings: skill "${skill.id}" capChars (${skill.capChars}) exceeds 9000 ceiling`);
+    }
+  }
+  return errors.sort(cmp);
+}

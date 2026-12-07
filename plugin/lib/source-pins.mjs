@@ -5,6 +5,7 @@ import { STATE_DIR, logRefusal } from "./hook-io.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { mapRepos, pinPullHead, pinRepos, RECHECK, recheckRepos, tipKey } from "./source-pin-git.mjs";
 import { linkedDocs } from "./source-pin-links.mjs";
+export { createLineRangePin, findLineRanges, rangeDigest, splitLines, verifyLineRangePin } from "./line-ranges.mjs";
 
 const unique = (list) => [...new Set(list)];
 

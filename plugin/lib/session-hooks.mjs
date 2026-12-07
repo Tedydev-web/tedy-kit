@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readdirSync
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MORE, waitingText } from "./pending.mjs";
-import { currentTurn, logGate, readHookInput, readTranscriptTail, toolUses } from "./hook-io.mjs";
+import { currentTurn, logGate, readHookInput, readTranscriptTail, spillHookOutput, toolUses } from "./hook-io.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
@@ -86,7 +86,10 @@ function runDecisionNudge() {
   try {
     const decision = decideNudge(readTranscriptTail(input.transcript_path), input.stop_hook_active === true, input.last_assistant_message);
     logGate({ hook: "decision-nudge", decision: decision.nudge ? "nudge" : "pass", why: decision.why, tail: decision.tail, session: input.session_id });
-    if (decision.nudge) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: decision.text } }));
+    if (decision.nudge) {
+      const bounded = spillHookOutput(decision.text, { prefix: "stop-nudge" }).text;
+      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: bounded } }));
+    }
   } catch (error) {
     logGate({ hook: "decision-nudge", decision: "pass-on-error", error: error.message });
   }
@@ -280,7 +283,10 @@ function runRoleReminder() {
   }
   const text = lines.filter(Boolean).join("\n");
   logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, session: input.session_id });
-  if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } }));
+  if (text) {
+    const bounded = spillHookOutput(text, { prefix: "role-reminder" }).text;
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));
+  }
 }
 
 export function configWarning(dir = profileDir()) {
@@ -355,7 +361,10 @@ function runPendingHandoffs() {
     const agenda = agendaNotice(cwd);
     const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda], BLOCK_CAP);
     const notice = [cfgWarn, appNotice, agenda, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
-    if (notice) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: notice } }));
+    if (notice) {
+      const bounded = spillHookOutput(notice, { prefix: "session-start" }).text;
+      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));
+    }
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "skip-on-error", error: error.message });
   }

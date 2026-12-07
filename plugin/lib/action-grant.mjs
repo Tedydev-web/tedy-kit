@@ -591,10 +591,7 @@ export function revokeSessionGrants(session = "default", { state = stateDir(), r
     }
     if (!grant) continue;
     const targetSession = session || "default";
-    const matchesSession =
-      targetSession === "default"
-        ? !grant.session || grant.session === "default"
-        : grant.session === targetSession || !grant.session || grant.session === "default";
+    const matchesSession = (grant.session || "default") === targetSession;
     if (!matchesSession) continue;
     rmSync(file, { force: true });
     revoked += 1;
@@ -620,7 +617,7 @@ export function consumeActionGrant(input, { state = stateDir(), now = Date.now()
       rmSync(file, { force: true });
       continue;
     }
-    if (grant.session && grant.session !== "default" && session !== "default" && grant.session !== session) continue;
+    if ((grant.session || "default") !== session) continue;
     const list = Array.isArray(grant.fingerprints) ? grant.fingerprints : grant.fingerprint ? [grant.fingerprint] : [];
     if (!list.includes(fingerprint)) continue;
     const remaining = grant.anyOf ? [] : list.filter((entry) => entry !== fingerprint);
@@ -762,7 +759,7 @@ export function recordActionGrants(input, { state = stateDir(), now = Date.now()
       rmSync(stagedFile, { force: true });
       continue;
     }
-    if (staged.session && staged.session !== "default" && session !== "default" && staged.session !== session) continue;
+    if (staged.session && staged.session !== "default" && staged.session !== session) continue;
     const effectiveSession = staged.session && staged.session !== "default" ? staged.session : session;
     const grantRecord = {
       token,
