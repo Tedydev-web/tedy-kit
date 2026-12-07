@@ -8,10 +8,11 @@ import { kitPackageScripts, kitSkillMarkdownFiles, livingSpecCoverageErrors, pac
 import { compareCountedBaseline, runGovernanceChecks } from "./kit-governance-checks.mjs";
 import { buildKitGraph, checkAdrSymmetry, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact, shortestDirectedCycle } from "./kit-graph.mjs";
 import { renderKitMapHtml } from "./kit-graph-html.mjs";
-import { evaluateKillCriteria, ruleOverlapWarnings as rawRuleOverlapWarnings, traceSlice } from "./kit-telemetry.mjs";
+import { evaluateKillCriteria, formatKitInspect, formatTraceSlice, ruleOverlapWarnings as rawRuleOverlapWarnings, traceSlice } from "./kit-telemetry.mjs";
 import { kitEntries, volatileStaleEntries } from "./prior-art-index.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { stateDir } from "./state-dir.mjs";
+import { formatVerifyGraderSummary, runAaNoiseFiles, verifyGrader } from "./verified-eval.mjs";
 
 export { evaluateKillCriteria, traceSlice };
 
@@ -562,6 +563,7 @@ function parseCliArgs(argv) {
   let limit = 25;
   let seed = 20261205;
   let runs = 100;
+  let materialize = null;
   const positional = [];
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -571,6 +573,14 @@ function parseCliArgs(argv) {
       if (!next || next.startsWith("-")) return null;
       repo = resolve(next);
       hasRepo = true;
+    } else if (arg === "--materialize") {
+      const next = argv[++i];
+      if (!next || next.startsWith("-")) return null;
+      materialize = resolve(next);
+    } else if (arg.startsWith("--materialize=")) {
+      const next = arg.slice("--materialize=".length);
+      if (!next) return null;
+      materialize = resolve(next);
     } else if (arg === "--topic") {
       const next = argv[++i];
       if (!next || next.startsWith("-")) return null;
@@ -601,11 +611,11 @@ function parseCliArgs(argv) {
       positional.push(arg);
     }
   }
-  return { repo, hasRepo, topic, json, dryRun, days, limit, seed, runs, positional };
+  return { repo, hasRepo, topic, json, dryRun, days, limit, seed, runs, materialize, positional };
 }
 
 const USAGE =
-  "usage: kit-ctl.mjs check [--repo <dir>] | inspect [--topic <words>] [--json] [--repo <dir>] | adr <id|path|topic> [--json] [--repo <dir>] | impact <path|id> [--json] [--repo <dir>] | audit [--seed <n>] [--runs <n>] [--json] [--repo <dir>] | graph-write [--repo <dir>] | map-html <out.html> [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
+  "usage: kit-ctl.mjs check [--repo <dir>] | inspect [--topic <words>] [--json] [--repo <dir>] | adr <id|path|topic> [--json] [--repo <dir>] | impact <path|id> [--json] [--repo <dir>] | audit [--seed <n>] [--runs <n>] [--json] [--repo <dir>] | verify-grader [--materialize <dir>] [--json] [--repo <dir>] | aa-noise <arm1.json> [<arm2.json>] [--json] | graph-write [--repo <dir>] | map-html <out.html> [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
 
 export function run(argv = process.argv.slice(2)) {
   if (argv.length === 0 || (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h"))) {
@@ -618,6 +628,10 @@ export function run(argv = process.argv.slice(2)) {
     return exitAfterOutput(2);
   }
   const [verb, ...rest] = parsed.positional;
+  if (parsed.materialize && verb !== "verify-grader") {
+    console.error(USAGE.trim());
+    return exitAfterOutput(2);
+  }
 
   try {
     if (verb === "check") {
@@ -639,37 +653,7 @@ export function run(argv = process.argv.slice(2)) {
         return exitAfterOutput(2);
       }
       const info = inspectKit(parsed.repo, { topic: parsed.topic });
-      if (parsed.json) {
-        process.stdout.write(`${JSON.stringify(info, null, 2)}\n`);
-      } else {
-        process.stdout.write(
-          [
-            `tedy-kit v${info.version} (claude >= ${info.hosts.claude.minVersion}, agy >= ${info.hosts.antigravity.minVersion})`,
-            `components: ${info.counts.skills} skills, ${info.counts.agents} agents, ${info.counts.gates} gates, ${info.counts.hooks} hooks, ${info.counts.clis} CLIs, ${info.counts.trackers} trackers, ${info.counts.deployers} deployers, ${info.counts.specs} specs, ${info.counts.publicCards} public cards`,
-            `overlays: privatePriorArt=${info.overlays.privatePriorArt}, personalDenylist=${info.overlays.personalDenylist} | stale TTL entries: ${info.staleKnowledgeCount}`,
-            ...(info.staleKnowledgeError ? [`stale TTL error: ${info.staleKnowledgeError}`] : []),
-            `tightest skills: ${info.skillBudgets.slice(0, 4).map((s) => `${s.id} (${s.chars}/${s.capChars}, ${s.headroom} left)`).join(", ")}`,
-            `7d gate friction: ${Object.entries(info.recentGateFriction).map(([k, v]) => `${k}=${v}`).join(", ") || "none"}`,
-            ...(info.ruleOverlaps.length ? [`rule overlaps: ${info.ruleOverlaps.join(" | ")}`] : []),
-            ...(info.topicMatches
-              ? [
-                  `ADR-0007 matches: ${info.topicMatches.rejectedAdr0007.length}`,
-                  ...info.topicMatches.rejectedAdr0007.map((l) => `  ${l}`),
-                  `living spec matches: ${info.topicMatches.livingSpecs.length}`,
-                  ...info.topicMatches.livingSpecs.slice(0, 5).map((l) => `  ${l}`),
-                  `public prior-art matches: ${info.topicMatches.publicPriorArt.length}`,
-                  ...info.topicMatches.publicPriorArt.slice(0, 5).map((l) => `  ${l}`),
-                  ...(info.overlays.privatePriorArt
-                    ? [
-                        `private agenda/index matches: ${info.topicMatches.privateAgenda.length} agenda, ${info.topicMatches.privateIndex.length} notes`,
-                        ...info.topicMatches.privateAgenda.slice(0, 4).map((l) => `  ${l}`),
-                      ]
-                    : []),
-                ]
-              : []),
-          ].join("\n") + "\n",
-        );
-      }
+      process.stdout.write(parsed.json ? `${JSON.stringify(info, null, 2)}\n` : formatKitInspect(info));
       return exitAfterOutput(0);
     }
     if (verb === "adr") {
@@ -701,6 +685,19 @@ export function run(argv = process.argv.slice(2)) {
       process.stdout.write(parsed.json ? `${JSON.stringify(audit, null, 2)}\n` : formatKitAudit(audit));
       return exitAfterOutput(audit.ok ? 0 : 1);
     }
+    if (verb === "verify-grader") {
+      if (rest.length || parsed.dryRun || parsed.topic) { console.error(USAGE.trim()); return exitAfterOutput(2); }
+      const res = verifyGrader({ verifiedDir: join(parsed.repo, "plugin/evals/verified"), materializeDir: parsed.materialize });
+      process.stdout.write(parsed.json ? `${JSON.stringify(res, null, 2)}\n` : formatVerifyGraderSummary(res));
+      return exitAfterOutput(res.ok ? 0 : 1);
+    }
+    if (verb === "aa-noise") {
+      if ((rest.length !== 1 && rest.length !== 2) || parsed.dryRun || parsed.topic) { console.error(USAGE.trim()); return exitAfterOutput(2); }
+      const { noise, summary } = runAaNoiseFiles(rest);
+      if (parsed.json) process.stdout.write(`${JSON.stringify(noise, null, 2)}\n`);
+      else (noise.ok ? process.stdout : process.stderr).write(summary);
+      return exitAfterOutput(noise.ok ? 0 : 1);
+    }
     if (verb === "graph-write") {
       if (rest.length || parsed.dryRun || parsed.topic || parsed.json) {
         console.error(USAGE.trim());
@@ -729,17 +726,7 @@ export function run(argv = process.argv.slice(2)) {
         return exitAfterOutput(2);
       }
       const slice = traceSlice(stateDir(), { days: parsed.days, limit: parsed.limit });
-      if (parsed.json) {
-        process.stdout.write(`${JSON.stringify(slice, null, 2)}\n`);
-      } else {
-        process.stdout.write(
-          [
-            `window: ${slice.windowDays}d (since ${slice.since})`,
-            `counts: ${Object.entries(slice.countsByHook).map(([k, v]) => `${k}=${v}`).join(", ") || "none"}`,
-            ...slice.rawFailureEvents.map((e) => `  [${e.at}] ${e.hook} (${e.decision}) ${e.tool}: ${e.reason}`),
-          ].join("\n") + "\n",
-        );
-      }
+      process.stdout.write(parsed.json ? `${JSON.stringify(slice, null, 2)}\n` : formatTraceSlice(slice));
       return exitAfterOutput(0);
     }
     if (verb === "scaffold") {

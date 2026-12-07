@@ -245,7 +245,7 @@ export function sourceCommentErrors({ scripts }) {
 export function kitSourceFiles(repo) {
   const tracked = git(repo, "ls-files").split("\n").filter(Boolean);
   return {
-    scripts: tracked.filter((file) => /\.(?:mjs|cjs|js)$/.test(file)).map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") })),
+    scripts: tracked.filter((file) => /\.(?:mjs|cjs|js|sh)$/.test(file)).map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") })),
   };
 }
 

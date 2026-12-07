@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseFlags } from "./cli-flags.mjs";
+import { sanitizePrCommentBody } from "./pr-safety.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseDraft } from "./draft-lint.mjs";
 import { loadMaps } from "./project-map.mjs";
@@ -177,7 +178,7 @@ function replies(pr, flags) {
       comment: comment.id,
       path: comment.path,
       line: comment.original_line ?? comment.line,
-      replies: all.filter((reply) => String(reply.in_reply_to_id) === String(comment.id) && reply.user?.login !== me).map((reply) => ({ author: reply.user?.login, at: reply.created_at, body: String(reply.body ?? "").slice(0, 200) })),
+      replies: all.filter((reply) => String(reply.in_reply_to_id) === String(comment.id) && reply.user?.login !== me).map((reply) => ({ author: reply.user?.login, at: reply.created_at, body: sanitizePrCommentBody(reply.body ?? "", { maxChars: 200 }) })),
       ...(classes.has(comment.id) && { class: classes.get(comment.id) }),
     };
     const previous = known.get(`${record.repo}#${record.comment}`);

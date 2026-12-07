@@ -109,7 +109,16 @@ function nodeDirs(args, dirs, here) {
   }
   const file = realPath(resolve(here, expandHome(script)));
   if (MANAGER_FILE.test(file)) return [...dirs, dirname(file), ...preloads];
-  return file.startsWith(`${PLUGIN_ROOT}${sep}`) || isTrustedScriptPath(file, { cwd: here, allowWorktreeCandidates: false }) ? preloads : [dirname(file), ...preloads];
+  const isTrusted = file.startsWith(`${PLUGIN_ROOT}${sep}`) || isTrustedScriptPath(file, { cwd: here, allowWorktreeCandidates: false });
+  if (isTrusted) {
+    const base = basename(file);
+    if ((base === "kit-ctl.mjs" || base === "tedy.mjs" || base === "tedy-cli.mjs") && args.includes("verify-grader")) {
+      const repoTargets = flagValues(args, (flag) => flag === "--repo", here).map(existingDir);
+      return [...dirs, ...preloads, ...repoTargets];
+    }
+    return preloads;
+  }
+  return [dirname(file), ...preloads];
 }
 
 function targetDirs(text, cwd) {

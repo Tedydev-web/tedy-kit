@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { sanitizePrCommentBody } from "./pr-safety.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export const slugOf = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -74,7 +75,7 @@ export function gitWaiting(dir) {
 export function draftPrs(dir) {
   try {
     const out = execFileSync("gh", ["pr", "list", "--draft", "--author", "@me", "--limit", "100", "--json", "number,title,url"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15000, env: scrubGitEnv(process.env) });
-    return { items: JSON.parse(out).map((pr) => `#${pr.number} ${pr.title} ${pr.url}`) };
+    return { items: JSON.parse(out).map((pr) => `#${pr.number} ${sanitizePrCommentBody(pr.title ?? "", { maxChars: 240 })} ${pr.url}`) };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
     return /not a git repository|no git remotes|none of the git remotes/i.test(reason) ? { items: [] } : { items: [], error: reason.trim() };
@@ -168,11 +169,183 @@ function worktreeHasAutostash(wtPath) {
   }
 }
 
-export function worktreeIssues(dir) {
+function resolveDefaultBaseRef(dir) {
+  for (const candidate of ["origin/main", "origin/master", "main", "master"]) {
+    const rev = capture("git", ["-C", dir, "rev-parse", "--verify", "--quiet", candidate], dir)?.trim();
+    if (rev) return candidate;
+  }
+  return null;
+}
+
+function patchIdOfText(patchText, cwd) {
+  if (!patchText || !patchText.trim()) return null;
+  try {
+    const out = execFileSync("git", [...SAFE_GIT_FLAGS, "patch-id", "--stable"], {
+      cwd,
+      input: patchText,
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "ignore"],
+      timeout: 3000,
+      maxBuffer: 16 * 1024 * 1024,
+      env: scrubGitEnv(process.env),
+    }).trim();
+    const id = out.split(/\s+/)[0];
+    return id && /^[0-9a-f]{40}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+const captureDiff = (dir, args) => {
+  try {
+    return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+      maxBuffer: 16 * 1024 * 1024,
+      env: scrubGitEnv(process.env),
+    });
+  } catch {
+    return null;
+  }
+};
+
+function isSquashMergedReadOnly(dir, branchHead, baseRef) {
+  if (!branchHead || !baseRef) return false;
+  const mergeBase = capture("git", ["-C", dir, "merge-base", baseRef, branchHead], dir)?.trim();
+  if (!mergeBase) return false;
+  if (mergeBase === branchHead) return false;
+  const branchDiff = captureDiff(dir, ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", mergeBase, branchHead]);
+  const branchPatchId = patchIdOfText(branchDiff, dir);
+  if (!branchPatchId) return false;
+  const baseCommits = (capture("git", ["-C", dir, "rev-list", "--max-count=50", `${mergeBase}..${baseRef}`], dir) ?? "")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const commitSha of baseCommits) {
+    const commitDiff = captureDiff(dir, ["diff-tree", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", `${commitSha}^`, commitSha]);
+    if (patchIdOfText(commitDiff, dir) === branchPatchId) return true;
+  }
+  return false;
+}
+
+function isAncestorReadOnly(dir, headSha, baseRef) {
+  if (!headSha || !baseRef) return false;
+  try {
+    execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, "merge-base", "--is-ancestor", headSha, baseRef], {
+      cwd: dir,
+      stdio: "ignore",
+      timeout: 3000,
+      env: scrubGitEnv(process.env),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const TRANSCRIPT_TAIL_BYTES = 2 * 1024 * 1024;
+const ACTIVE_TRANSCRIPT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+function readTailText(filePath, maxBytes = TRANSCRIPT_TAIL_BYTES) {
+  let fd;
+  try {
+    fd = openSync(filePath, "r");
+    const size = fstatSync(fd).size;
+    if (size <= 0) return "";
+    const len = Math.min(size, maxBytes);
+    const buf = Buffer.allocUnsafe(len);
+    readSync(fd, buf, 0, len, size - len);
+    return buf.toString("utf8");
+  } catch {
+    return "";
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+function discoverActiveTranscriptPaths(now = Date.now()) {
+  const candidates = [];
+  const cutoff = now - ACTIVE_TRANSCRIPT_WINDOW_MS;
+  const roots = [
+    process.env.TEDY_TRANSCRIPTS_DIR,
+    process.env.TEDY_CLAUDE_PROJECTS_DIR || join(homedir(), ".claude", "projects"),
+    join(homedir(), ".gemini", "antigravity", "brain"),
+  ].filter((d) => typeof d === "string" && d && existsSync(d));
+  const pushIfRecent = (abs) => {
+    try {
+      const st = statSync(abs);
+      if (st.isFile() && st.mtimeMs >= cutoff) candidates.push({ abs, mtimeMs: st.mtimeMs });
+    } catch {
+      return;
+    }
+  };
+  for (const root of roots) {
+    try {
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        const sub = join(root, entry.name);
+        if (entry.isFile() && entry.name.endsWith(".jsonl")) {
+          pushIfRecent(sub);
+        } else if (entry.isDirectory()) {
+          const agyLog = join(sub, ".system_generated", "logs", "transcript.jsonl");
+          if (existsSync(agyLog)) pushIfRecent(agyLog);
+          try {
+            for (const child of readdirSync(sub, { withFileTypes: true })) {
+              if (child.isFile() && child.name.endsWith(".jsonl")) pushIfRecent(join(sub, child.name));
+            }
+          } catch {
+            continue;
+          }
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+  return candidates
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(0, 12)
+    .map((c) => c.abs);
+}
+
+function readTranscriptPinTargets(transcriptPaths) {
+  const list = transcriptPaths === undefined ? discoverActiveTranscriptPaths() : Array.isArray(transcriptPaths) ? transcriptPaths : [];
+  const chunks = [];
+  for (const p of list) {
+    if (typeof p !== "string" || !p || !existsSync(p)) continue;
+    const text = readTailText(p, TRANSCRIPT_TAIL_BYTES);
+    if (text) chunks.push(text);
+  }
+  return chunks;
+}
+
+function mentionsPathWithBoundary(haystack, targetPath) {
+  if (!haystack || !targetPath) return false;
+  const trimmed = targetPath.replace(/[\\/]+$/, "");
+  if (!trimmed) return false;
+  let from = 0;
+  for (;;) {
+    const idx = haystack.indexOf(trimmed, from);
+    if (idx === -1) return false;
+    const prev = idx > 0 ? haystack[idx - 1] : "";
+    const next = idx + trimmed.length < haystack.length ? haystack[idx + trimmed.length] : "";
+    const leftOk = !prev || /[\s"'`=:(,[{]/.test(prev) || haystack.slice(Math.max(0, idx - 7), idx) === "file://";
+    const rightOk = !next || /[\s"'`,;)}\]\\/?#]/.test(next);
+    if (leftOk && rightOk) return true;
+    from = idx + 1;
+  }
+}
+
+export function auditWorktrees(dir, { baseRef = null, transcriptPaths } = {}) {
   const raw = capture("git", ["-C", dir, "worktree", "list", "--porcelain"], dir);
   if (raw === null || !isRepoRoot(dir)) return [];
   const mainReal = realpathSync(dir);
-  const issues = [];
+  const resolvedBase = baseRef ?? resolveDefaultBaseRef(dir);
+  const transcriptContents = readTranscriptPinTargets(transcriptPaths);
+  const liveRelease = process.env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
+  const liveReleaseReal = existsSync(liveRelease) ? realpathSync(liveRelease) : null;
+  const records = [];
   for (const block of raw.trim().split("\n\n")) {
     const lines = block.split("\n");
     const wtPath = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
@@ -184,21 +357,69 @@ export function worktreeIssues(dir) {
     } catch {
       continue;
     }
-    const liveRelease = process.env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
-    const isLiveRelease = existsSync(liveRelease) && wtReal === realpathSync(liveRelease);
+    const branchLine = lines.find((l) => l.startsWith("branch refs/heads/"));
+    const branch = branchLine ? branchLine.slice("branch refs/heads/".length) : null;
+    const head = lines.find((l) => l.startsWith("HEAD "))?.slice("HEAD ".length)?.trim() || null;
+    const isLiveRelease = Boolean(liveReleaseReal && wtReal === liveReleaseReal);
     const isDetached = lines.includes("detached");
-    const dirty = (capture("git", ["-C", wtPath, "status", "--porcelain"], wtPath) ?? "").trim();
+    const locked = lines.some((l) => l === "locked" || l.startsWith("locked "));
+    const statusRaw = capture("git", ["-C", wtPath, "status", "--porcelain"], wtPath);
+    const reflogRaw = capture("git", ["-C", wtPath, "rev-list", "--count", "HEAD", "--not", "--branches", "--tags", "--remotes"], wtPath);
+    const probeFailed = statusRaw === null || reflogRaw === null;
+    const dirty = statusRaw !== null && Boolean(statusRaw.trim());
     const hiddenDrift = worktreeHiddenDrift(wtPath);
     const autostash = worktreeHasAutostash(wtPath);
-    const reflogOnly = Number(capture("git", ["-C", wtPath, "rev-list", "--count", "HEAD", "--not", "--branches", "--tags", "--remotes"], wtPath)?.trim() ?? 0);
-    if (isLiveRelease && !dirty && !hiddenDrift && !autostash && reflogOnly === 0) continue;
+    const reflogOnly = reflogRaw !== null ? Number(reflogRaw.trim() || 0) : 0;
+    const merged = Boolean(!isLiveRelease && branch && head && resolvedBase && isAncestorReadOnly(dir, head, resolvedBase));
+    const squashMerged = Boolean(!isLiveRelease && !merged && branch && head && resolvedBase && isSquashMergedReadOnly(dir, head, resolvedBase));
+    const transcriptPinned = transcriptContents.some((txt) => mentionsPathWithBoundary(txt, wtPath) || mentionsPathWithBoundary(txt, wtReal));
+    const safeToPrune =
+      !isLiveRelease &&
+      !locked &&
+      !probeFailed &&
+      !dirty &&
+      !hiddenDrift &&
+      !autostash &&
+      reflogOnly === 0 &&
+      !transcriptPinned &&
+      (merged || squashMerged);
+    records.push({
+      path: wtPath,
+      realPath: wtReal,
+      branch,
+      head,
+      isLiveRelease,
+      isDetached,
+      locked,
+      probeFailed,
+      dirty,
+      hiddenDrift,
+      autostash,
+      reflogOnly,
+      merged,
+      squashMerged,
+      transcriptPinned,
+      safeToPrune,
+    });
+  }
+  return records;
+}
+
+export function worktreeIssues(dir, opts = {}) {
+  const issues = [];
+  for (const wt of auditWorktrees(dir, opts)) {
+    if (wt.isLiveRelease && !wt.dirty && !wt.hiddenDrift && !wt.autostash && wt.reflogOnly === 0 && !wt.probeFailed) continue;
     const tags = [];
-    if (isDetached) tags.push("detached HEAD");
-    if (dirty) tags.push("dirty working tree");
-    if (hiddenDrift) tags.push("hidden skip-worktree/assume-unchanged drift");
-    if (autostash) tags.push("unapplied MERGE_AUTOSTASH");
-    if (reflogOnly > 0) tags.push(`${reflogOnly} reflog_only commit${reflogOnly === 1 ? "" : "s"}`);
-    if (tags.length) issues.push(`${wtPath} (${tags.join(", ")})`);
+    if (wt.isDetached) tags.push("detached HEAD");
+    if (wt.locked) tags.push("locked");
+    if (wt.probeFailed) tags.push("probe failed");
+    if (wt.dirty) tags.push("dirty working tree");
+    if (wt.hiddenDrift) tags.push("hidden skip-worktree/assume-unchanged drift");
+    if (wt.autostash) tags.push("unapplied MERGE_AUTOSTASH");
+    if (wt.reflogOnly > 0) tags.push(`${wt.reflogOnly} reflog_only commit${wt.reflogOnly === 1 ? "" : "s"}`);
+    if (wt.squashMerged) tags.push("squash-merged");
+    if (wt.transcriptPinned) tags.push("transcript-pinned");
+    if (tags.length) issues.push(`${wt.path} (${tags.join(", ")})`);
   }
   return issues;
 }

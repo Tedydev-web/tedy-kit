@@ -1,7 +1,11 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { send } from "./api-request.mjs";
+import { createLineRangePin, verifyLineRangePin } from "./line-ranges.mjs";
 
 export const MAX_WORDS = 400;
+export const SHARD_THRESHOLD_BYTES = 50 * 1024;
 const MAX_TEXT_HITS = 10;
 const DEFAULT_FIELDS = ["Dependencies", "Description", "Precondition", "Actors", "Trigger", "Ordinary Sequence", "Postcondition", "Exceptions", "Alternate Flows", "Business Rules", "UI Components & Rules", "Error States"];
 export const UC_ID = /UC_[A-Z]{2,}_[A-Z0-9]+/;
@@ -193,6 +197,174 @@ export function quoteCount(quote, text) {
   return cleanLines(text).reduce((count, line) => count + normalise(line).toLowerCase().split(needle).length - 1, 0);
 }
 
+const DEFAULT_SHARD_HEADING_RE = /^(?:#{1,3}\s+(.+)|((?:UC_[A-Z]{2,}_[A-Z0-9]+):\s*\S.*))$/;
+
+function shardSlug(title, index) {
+  const base = String(title ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48);
+  return `${String(index + 1).padStart(2, "0")}-${base || "section"}`;
+}
+
+function splitPreservingNewlines(normalized) {
+  if (!normalized) return [];
+  const rawLines = normalized.split("\n");
+  const hasTrailingNewline = normalized.endsWith("\n");
+  const count = hasTrailingNewline ? rawLines.length - 1 : rawLines.length;
+  const lines = [];
+  for (let i = 0; i < count; i += 1) {
+    const suffix = i < count - 1 || hasTrailingNewline ? "\n" : "";
+    lines.push({ text: rawLines[i], raw: `${rawLines[i]}${suffix}` });
+  }
+  return lines;
+}
+
+export function shardDocumentLossless(text, { maxShardBytes = SHARD_THRESHOLD_BYTES, headingRe = DEFAULT_SHARD_HEADING_RE } = {}) {
+  const normalized = String(text ?? "").replace(/\r\n/g, "\n");
+  const totalBytes = Buffer.byteLength(normalized, "utf8");
+  const sourceSha256 = createHash("sha256").update(normalized, "utf8").digest("hex");
+  const lineEntries = splitPreservingNewlines(normalized);
+  if (!lineEntries.length) {
+    return {
+      needsSharding: false,
+      thresholdBytes: maxShardBytes,
+      totalBytes: 0,
+      totalLines: 0,
+      sourceSha256,
+      shards: [],
+      toc: "# Document TOC (empty)\n",
+    };
+  }
+  const sections = [];
+  let inFence = false;
+  let fenceChar = "";
+  let fenceLen = 0;
+  let current = { title: "Preamble", startIdx: 0, endIdx: 0 };
+
+  const safeHeadingRe = new RegExp(headingRe.source, headingRe.flags.replace(/[gy]/g, ""));
+  for (let i = 0; i < lineEntries.length; i += 1) {
+    const line = lineEntries[i].text;
+    const tickOpen = /^ {0,3}(`{3,})([^`]*)$/.exec(line);
+    const tildeOpen = !tickOpen ? /^ {0,3}(~{3,})(.*)$/.exec(line) : null;
+    if (!inFence && (tickOpen || tildeOpen)) {
+      const m = tickOpen || tildeOpen;
+      inFence = true;
+      fenceChar = m[1][0];
+      fenceLen = m[1].length;
+    } else if (inFence) {
+      const closeMatch = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+      if (closeMatch && closeMatch[1][0] === fenceChar && closeMatch[1].length >= fenceLen) {
+        inFence = false;
+      }
+    } else {
+      const hm = safeHeadingRe.exec(line);
+      if (hm) {
+        const headingTitle = (hm[1] || hm[2] || line).trim();
+        if (i > current.startIdx) {
+          current.endIdx = i - 1;
+          sections.push(current);
+          current = { title: headingTitle, startIdx: i, endIdx: i };
+        } else {
+          current.title = headingTitle;
+        }
+      }
+    }
+    current.endIdx = i;
+  }
+  sections.push(current);
+
+  const boundedSections = [];
+  const cap = Number.isInteger(maxShardBytes) && maxShardBytes > 0 ? maxShardBytes : SHARD_THRESHOLD_BYTES;
+  for (const sec of sections) {
+    let chunkStart = sec.startIdx;
+    let chunkBytes = 0;
+    let part = 0;
+    for (let i = sec.startIdx; i <= sec.endIdx; i += 1) {
+      const lb = Buffer.byteLength(lineEntries[i].raw, "utf8");
+      if (chunkBytes > 0 && chunkBytes + lb > cap) {
+        boundedSections.push({
+          title: part === 0 ? sec.title : `${sec.title} (part ${part + 1})`,
+          startIdx: chunkStart,
+          endIdx: i - 1,
+        });
+        part += 1;
+        chunkStart = i;
+        chunkBytes = lb;
+      } else {
+        chunkBytes += lb;
+      }
+    }
+    boundedSections.push({
+      title: part === 0 ? sec.title : `${sec.title} (part ${part + 1})`,
+      startIdx: chunkStart,
+      endIdx: sec.endIdx,
+    });
+  }
+
+  const shards = boundedSections.map((sec, idx) => {
+    const startLine = sec.startIdx + 1;
+    const endLine = sec.endIdx + 1;
+    const content = lineEntries
+      .slice(sec.startIdx, sec.endIdx + 1)
+      .map((entry) => entry.raw)
+      .join("");
+    const pin = createLineRangePin(normalized, startLine, endLine);
+    return {
+      index: idx + 1,
+      id: shardSlug(sec.title, idx),
+      title: sec.title,
+      startLine,
+      endLine,
+      byteLength: Buffer.byteLength(content, "utf8"),
+      pin,
+      content,
+    };
+  });
+
+  const tocLines = [
+    `# Sharded Document TOC (${shards.length} shards · ${totalBytes} bytes · sha256:${sourceSha256.slice(0, 12)})`,
+    "",
+    "| # | Shard | Section | Lines | Bytes | Pin Digest |",
+    "|---|-------|---------|-------|-------|------------|",
+    ...shards.map((s) => `| ${s.index} | \`${s.id}\` | ${s.title.replace(/\|/g, "\\|")} | L${s.startLine}-L${s.endLine} | ${s.byteLength} | \`${s.pin.digest.slice(0, 12)}\` |`),
+    "",
+  ];
+
+  return {
+    needsSharding: totalBytes > cap,
+    thresholdBytes: cap,
+    totalBytes,
+    totalLines: lineEntries.length,
+    sourceSha256,
+    shards,
+    toc: tocLines.join("\n"),
+  };
+}
+
+export function reconstructShards(shards) {
+  return (Array.isArray(shards) ? shards : []).map((s) => String(s?.content ?? "")).join("");
+}
+
+export function verifyLosslessShards(originalText, shards) {
+  const normalized = String(originalText ?? "").replace(/\r\n/g, "\n");
+  const expectedSha = createHash("sha256").update(normalized, "utf8").digest("hex");
+  const rebuilt = reconstructShards(shards);
+  const rebuiltSha = createHash("sha256").update(rebuilt, "utf8").digest("hex");
+  const errors = [];
+  if (expectedSha !== rebuiltSha) {
+    errors.push(`lossless reconstruction mismatch: expected sha256:${expectedSha.slice(0, 12)}, got ${rebuiltSha.slice(0, 12)}`);
+  }
+  for (const shard of Array.isArray(shards) ? shards : []) {
+    const check = verifyLineRangePin(normalized, shard.pin);
+    if (check.status !== "exact") {
+      errors.push(`shard ${shard.id} pin verification failed: ${check.status}`);
+    }
+  }
+  return { ok: errors.length === 0, expectedSha, rebuiltSha, errors };
+}
+
 export async function fetchTab(doc, tab, { timeout } = {}) {
   const url = `https://docs.google.com/document/d/${encodeURIComponent(doc)}/export?format=txt${tab === undefined ? "" : `&tab=${encodeURIComponent(tab)}`}`;
   const { response, text: body } = await send(url, { method: "GET", redirect: "follow" }, timeout);
@@ -208,11 +380,37 @@ async function workingMap() {
 }
 
 async function main([command, doc, ...args]) {
+  if (command === "shard") {
+    if (!doc || !existsSync(doc)) {
+      console.error("usage: prd-section.mjs shard <file> [--max-bytes <n>] [--json]");
+      process.exit(2);
+    }
+    let maxBytes = SHARD_THRESHOLD_BYTES;
+    let asJson = false;
+    for (let i = 0; i < args.length; i += 1) {
+      if (args[i] === "--json") asJson = true;
+      else if (args[i] === "--max-bytes" && args[i + 1]) maxBytes = Number(args[++i]);
+      else if (args[i].startsWith("--max-bytes=")) maxBytes = Number(args[i].slice(12));
+      else {
+        console.error("usage: prd-section.mjs shard <file> [--max-bytes <n>] [--json]");
+        process.exit(2);
+      }
+    }
+    if (!Number.isInteger(maxBytes) || maxBytes < 256) {
+      console.error("prd-section shard: --max-bytes must be an integer >= 256");
+      process.exit(2);
+    }
+    const raw = readFileSync(doc, "utf8");
+    const result = shardDocumentLossless(raw, { maxShardBytes: maxBytes });
+    if (asJson) console.log(JSON.stringify(result, null, 2));
+    else console.log(result.toc);
+    return;
+  }
   const map = await workingMap();
   const wholeDoc = Boolean(map?.prd?.doc) && !Object.keys(map.prd.tabs ?? {}).length;
   const [tab, ...queryWords] = command === "find" && wholeDoc ? [undefined, ...args] : args;
   if (!["index", "find"].includes(command) || !doc || (command === "index" && args.length > 1) || (command === "find" && !queryWords.length)) {
-    console.error("usage: prd-section.mjs index <doc-id> [<tab-id>] | find <doc-id> [<tab-id>] <UC_XX_nn [BRn|AFn|step n|#n|field]|text>   (find takes no tab id when the project map has prd.doc without prd.tabs; the map's prd.heading and prd.fields set the use case format)");
+    console.error("usage: prd-section.mjs index <doc-id> [<tab-id>] | find <doc-id> [<tab-id>] <UC_XX_nn [BRn|AFn|step n|#n|field]|text> | shard <file> [--max-bytes <n>] [--json]");
     process.exit(2);
   }
   const format = prdFormat(map);
