@@ -128,16 +128,150 @@ export function parseMarkdownBlocks(markdown) {
   return blocks;
 }
 
+const CLIENT_ESC_JS = 'function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }';
+
+function escapeRegexLiteral(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function findExactClosingTicks(src, from, ticks) {
+  let pos = from;
+  while (pos < src.length) {
+    if (src[pos] === "`") {
+      let run = 1;
+      while (src[pos + run] === "`") run += 1;
+      if (run === ticks) return pos;
+      pos += run;
+      continue;
+    }
+    pos += 1;
+  }
+  return -1;
+}
+
 function tokenizeAtomicSpans(text) {
+  const src = String(text ?? "").normalize("NFC");
+  let openMark = "\uE000";
+  let closeMark = "\uE001";
+  let salt = 0;
+  while (src.includes(openMark) || src.includes(closeMark)) {
+    salt += 1;
+    openMark = `\uE000${salt}\uE002`;
+    closeMark = `\uE003${salt}\uE001`;
+  }
   const atoms = [];
-  const masked = String(text ?? "").replace(/`+[^`]+`+|\[[^\]]+\]\([^)\s]+\)/g, (m) => {
-    const idx = atoms.length;
-    atoms.push(m);
-    return `\uE000${idx}\uE001`;
-  });
-  return (masked.match(/\uE000\d+\uE001|[\p{L}\p{M}\p{N}_-]+|\s+|[^\s]/gu) ?? []).map((tok) =>
-    tok.replace(/\uE000(\d+)\uE001/g, (_, idx) => atoms[Number(idx)] ?? ""),
-  );
+  let masked = "";
+  let i = 0;
+  while (i < src.length) {
+    if (src[i] === "`") {
+      let ticks = 1;
+      while (src[i + ticks] === "`") ticks += 1;
+      const close = findExactClosingTicks(src, i + ticks, ticks);
+      if (close !== -1) {
+        const idx = atoms.length;
+        atoms.push(src.slice(i, close + ticks));
+        masked += `${openMark}${idx}${closeMark}`;
+        i = close + ticks;
+        continue;
+      }
+      masked += src.slice(i, i + ticks);
+      i += ticks;
+      continue;
+    }
+    if ((src[i] === "!" && src[i + 1] === "[") || src[i] === "[") {
+      const start = i;
+      let cursor = src[i] === "!" ? i + 2 : i + 1;
+      let bracketDepth = 1;
+      while (cursor < src.length && bracketDepth > 0 && src[cursor] !== "\n") {
+        if (src[cursor] === "\\") {
+          cursor += 2;
+          continue;
+        }
+        if (src[cursor] === "[") bracketDepth += 1;
+        else if (src[cursor] === "]") bracketDepth -= 1;
+        if (bracketDepth > 0) cursor += 1;
+      }
+      if (bracketDepth === 0 && src[cursor] === "]" && src[cursor + 1] === "(") {
+        let p = cursor + 2;
+        let depth = 1;
+        while (p < src.length && depth > 0 && !/\s/.test(src[p])) {
+          if (src[p] === "(") depth += 1;
+          else if (src[p] === ")") depth -= 1;
+          p += 1;
+        }
+        if (depth === 0) {
+          const idx = atoms.length;
+          atoms.push(src.slice(start, p));
+          masked += `${openMark}${idx}${closeMark}`;
+          i = p;
+          continue;
+        }
+      }
+    }
+    masked += src[i];
+    i += 1;
+  }
+  const escOpen = escapeRegexLiteral(openMark);
+  const escClose = escapeRegexLiteral(closeMark);
+  const tokRe = new RegExp(`${escOpen}\\d+${escClose}|\\*\\*|__|~~|[\\p{L}\\p{M}\\p{N}_-]+|\\s+|[^\\s]`, "gu");
+  const restoreRe = new RegExp(`${escOpen}(\\d+)${escClose}`, "g");
+  return (masked.match(tokRe) ?? []).map((tok) => tok.replace(restoreRe, (_, idx) => atoms[Number(idx)] ?? ""));
+}
+
+export function computeTableRowDiffHtml(prevTable, nextTable) {
+  const prevRows = String(prevTable ?? "").normalize("NFC").split("\n");
+  const nextRows = String(nextTable ?? "").normalize("NFC").split("\n");
+  if (prevRows.length > 200 || nextRows.length > 200) return "";
+  const m = prevRows.length;
+  const n = nextRows.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      dp[i][j] = prevRows[i] === nextRows[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (prevRows[i] === nextRows[j]) {
+      ops.push({ type: "eq", text: prevRows[i] });
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      ops.push({ type: "del", text: prevRows[i] });
+      i += 1;
+    } else {
+      ops.push({ type: "ins", text: nextRows[j] });
+      j += 1;
+    }
+  }
+  while (i < m) ops.push({ type: "del", text: prevRows[i++] });
+  while (j < n) ops.push({ type: "ins", text: nextRows[j++] });
+
+  const lines = [];
+  let k = 0;
+  while (k < ops.length) {
+    if (ops[k].type === "eq") {
+      lines.push(escapeHtml(ops[k].text));
+      k += 1;
+      continue;
+    }
+    const dels = [];
+    const ins = [];
+    while (k < ops.length && ops[k].type !== "eq") {
+      if (ops[k].type === "del") dels.push(ops[k].text);
+      else ins.push(ops[k].text);
+      k += 1;
+    }
+    const paired = Math.min(dels.length, ins.length);
+    for (let p = 0; p < paired; p += 1) {
+      lines.push(computeInlineWordDiffHtml(dels[p], ins[p]) || `<del class="diff-del">${escapeHtml(dels[p])}</del><br><ins class="diff-ins">${escapeHtml(ins[p])}</ins>`);
+    }
+    for (let p = paired; p < dels.length; p += 1) lines.push(`<del class="diff-del">${escapeHtml(dels[p])}</del>`);
+    for (let p = paired; p < ins.length; p += 1) lines.push(`<ins class="diff-ins">${escapeHtml(ins[p])}</ins>`);
+  }
+  return `<pre class="table-diff">${lines.join("\n")}</pre>`;
 }
 
 function blockSimilarity(a, b) {
@@ -259,9 +393,11 @@ export function computePlanDiffBlocks(prevMarkdown, nextMarkdown) {
       if (bestLocal !== -1 && bestSim >= 0.3) {
         usedLocalPrev.add(bestLocal);
         const inlineDiffHtml =
-          blk.kind === "code" || blk.kind === "table"
+          blk.kind === "code"
             ? ""
-            : computeInlineWordDiffHtml(pSlice[bestLocal].text, blk.text);
+            : blk.kind === "table"
+              ? computeTableRowDiffHtml(pSlice[bestLocal].text, blk.text)
+              : computeInlineWordDiffHtml(pSlice[bestLocal].text, blk.text);
         return {
           ...blk,
           diffStatus: "modified",
@@ -445,7 +581,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
     });
   }
 
-  function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  ${CLIENT_ESC_JS}
   function persistCurrentNotes() {
     const nextRecords = [];
     data.blocks.forEach((b, idx) => {
@@ -637,7 +773,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
 <script>
   const d = JSON.parse(document.getElementById("cockpit-data").textContent);
   let tab = "overview";
-  function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  ${CLIENT_ESC_JS}
   function num(v) { return Number(v) || 0; }
   document.getElementById("pills").innerHTML = [
     '<span class="pill">v' + esc(d.inspect?.version || "n/a") + '</span>',
@@ -674,6 +810,137 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
     b.classList.add("active"); tab = b.dataset.tab; render();
   }));
   render();
+</script>
+</body>
+</html>\n`;
+}
+
+export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head = "HEAD", scanResult = { findings: [] }, contextPack = null } = {}) {
+  const findings = Array.isArray(scanResult?.findings) ? scanResult.findings : [];
+  const byFile = new Map();
+  for (const f of findings) {
+    const key = String(f.path || "(unknown)");
+    let row = byFile.get(key);
+    if (!row) {
+      row = { path: key, confirmed: 0, lead: 0, rules: [] };
+      byFile.set(key, row);
+    }
+    if (f.severity === "CONFIRMED") row.confirmed += 1;
+    else row.lead += 1;
+    if (!row.rules.includes(f.rule)) row.rules.push(f.rule);
+  }
+  const rawCallers = Array.isArray(contextPack?.callers)
+    ? contextPack.callers
+    : Array.isArray(contextPack?.neighbors)
+      ? contextPack.neighbors.filter((n) => n?.relation === "caller")
+      : [];
+  const callers = rawCallers.map((c) => ({
+    path: String(c?.path ?? c?.file ?? "(unknown)"),
+    symbols: Array.isArray(c?.symbols) ? c.symbols.map(String) : [],
+  }));
+  const uncertainties = Array.isArray(contextPack?.uncertainties) ? contextPack.uncertainties.map(String) : [];
+  const payloadObj = {
+    title,
+    base,
+    head,
+    domainProfile: scanResult?.domainProfile ?? "web2",
+    topology: scanResult?.topology ?? "feature-owner",
+    changedFiles: Number(scanResult?.changedFiles) || 0,
+    findings,
+    heatmap: [...byFile.values()].sort((a, b) => b.confirmed - a.confirmed || b.lead - a.lead || a.path.localeCompare(b.path)),
+    callers,
+    uncertainties,
+  };
+  assertNoSecretsInCanvas(JSON.stringify(payloadObj), "pr-risk-map");
+  const payload = safeJsonPayload(payloadObj);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)} — tedy studio risk-map</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#10b981; --warn:#f59e0b; --crit:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  header { padding:1.15rem 1.75rem; background:#0b1120; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; }
+  h1 { margin:0; font-size:1.15rem; }
+  .sub { font-size:0.82rem; color:var(--muted); font-family:ui-monospace,monospace; }
+  main { max-width:1280px; margin:1.25rem auto; padding:0 1.5rem; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:0.85rem; margin-bottom:1rem; }
+  .kpi { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:0.85rem 1rem; }
+  .kpi .num { font-size:1.4rem; font-weight:700; color:var(--accent); }
+  .kpi .lbl { font-size:0.78rem; color:var(--muted); }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:1rem; }
+  h2 { margin:0 0 0.65rem; font-size:0.95rem; color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:0.83rem; }
+  th, td { text-align:left; padding:0.45rem 0.55rem; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); }
+  .sev-CONFIRMED { color:#fca5a5; font-weight:700; }
+  .sev-LEAD { color:#fcd34d; font-weight:600; }
+  .filter { display:flex; gap:0.5rem; margin-bottom:0.75rem; flex-wrap:wrap; }
+  .f-btn { background:#0b1120; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.35rem 0.8rem; min-height:28px; cursor:pointer; font-size:0.8rem; }
+  .f-btn.active { border-color:var(--accent); color:var(--accent); }
+  ul.unc-list { margin:0; padding-left:1.2rem; font-size:0.83rem; color:var(--muted); }
+  ul.unc-list li { margin-bottom:0.3rem; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="rm-title"></h1><div class="sub" id="rm-sub"></div></div>
+  <div class="sub">Static 0-CDN PR Risk Map</div>
+</header>
+<main>
+  <div class="kpis" id="kpis"></div>
+  <div class="card">
+    <h2>Findings by Risk Tier</h2>
+    <div class="filter">
+      <button type="button" class="f-btn active" data-sev="ALL">All</button>
+      <button type="button" class="f-btn" data-sev="CONFIRMED">CONFIRMED</button>
+      <button type="button" class="f-btn" data-sev="LEAD">LEAD</button>
+    </div>
+    <table><thead><tr><th>Severity</th><th>Rule</th><th>Location</th><th>Detail</th></tr></thead><tbody id="findings-body"></tbody></table>
+  </div>
+  <div class="card"><h2>File Risk Heatmap</h2><table><thead><tr><th>File</th><th>CONFIRMED</th><th>LEAD</th><th>Rules</th></tr></thead><tbody id="heatmap-body"></tbody></table></div>
+  <div class="card"><h2>Blast-Radius Callers</h2><table><thead><tr><th>Caller File</th><th>Referenced Symbols</th></tr></thead><tbody id="callers-body"></tbody></table></div>
+  <div class="card"><h2>Context Pack Uncertainties</h2><ul class="unc-list" id="uncertainties-body"></ul></div>
+</main>
+<script id="risk-map-data" type="application/json">${payload}</script>
+<script>
+  const d = JSON.parse(document.getElementById("risk-map-data").textContent);
+  let sev = "ALL";
+  ${CLIENT_ESC_JS}
+  const confirmed = d.findings.filter(f => f.severity === "CONFIRMED").length;
+  const leads = d.findings.filter(f => f.severity !== "CONFIRMED").length;
+  document.getElementById("rm-title").textContent = d.title;
+  document.getElementById("rm-sub").textContent = d.base + "..." + d.head + " · domain=" + d.domainProfile + " · topology=" + d.topology;
+  document.getElementById("kpis").innerHTML = [
+    [d.changedFiles, "Changed Files"],
+    [confirmed, "CONFIRMED Hazards"],
+    [leads, "LEAD Checks"],
+    [d.heatmap.length, "Flagged Files"],
+    [d.callers.length, "Blast-Radius Callers"],
+  ].map(([n, l]) => '<div class="kpi"><div class="num">' + esc(n) + '</div><div class="lbl">' + esc(l) + '</div></div>').join("");
+  document.getElementById("heatmap-body").innerHTML = d.heatmap.map(r =>
+    '<tr><td><code>' + esc(r.path) + '</code></td><td>' + r.confirmed + '</td><td>' + r.lead + '</td><td>' + esc(r.rules.join(", ")) + '</td></tr>'
+  ).join("") || '<tr><td colspan="4">Clean diff — no risk hotspots.</td></tr>';
+  document.getElementById("callers-body").innerHTML = d.callers.map(c =>
+    '<tr><td><code>' + esc(c.path) + '</code></td><td><code>' + esc(c.symbols.join(", ") || "—") + '</code></td></tr>'
+  ).join("") || '<tr><td colspan="2">No downstream callers detected in diff context pack.</td></tr>';
+  document.getElementById("uncertainties-body").innerHTML = d.uncertainties.map(u =>
+    '<li>' + esc(u) + '</li>'
+  ).join("") || '<li>No context-pack uncertainties reported.</li>';
+  function renderFindings() {
+    const rows = d.findings.filter(f => sev === "ALL" || f.severity === sev);
+    document.getElementById("findings-body").innerHTML = rows.map(f =>
+      '<tr><td class="sev-' + esc(f.severity) + '">' + esc(f.severity) + '</td><td><code>' + esc(f.rule) + '</code></td><td><code>' + esc(f.path) + ':' + (Number(f.line) || 1) + '</code></td><td>' + esc(f.detail) + '</td></tr>'
+    ).join("") || '<tr><td colspan="4">No findings match this filter.</td></tr>';
+  }
+  document.querySelectorAll(".f-btn").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".f-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); sev = b.dataset.sev; renderFindings();
+  }));
+  renderFindings();
 </script>
 </body>
 </html>\n`;

@@ -7,7 +7,7 @@ import { StringDecoder } from "node:string_decoder";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { defaultAgyBrainDirs, listAgyTranscriptFiles } from "./agy-transcripts.mjs";
 import { redact } from "./api-request.mjs";
-import { buildFtsQuery, foldVietnameseD } from "./kb-search.mjs";
+import { buildFtsQuery, estimateTokensMultilingual, foldVietnameseD } from "./kb-search.mjs";
 import { stateDir } from "./state-dir.mjs";
 
 const SCHEMA_VERSION = "2";
@@ -18,6 +18,7 @@ const USER_REQ_RE = /<(?:USER_REQUEST|user_request)>([\s\S]*?)<\/(?:USER_REQUEST
 const WORKSPACE_LINE_RE = /Active Workspaces:\s*\n-\s*(\S+)/;
 const SEARCH_ECHO_RE = /\b(?:session-search\.mjs|tedy(?:\.mjs|-cli\.mjs)?\s+session\s+search)\b/i;
 
+export { estimateTokensMultilingual };
 export const expandSearchTokens = foldVietnameseD;
 export const buildSessionFtsQuery = buildFtsQuery;
 
@@ -42,13 +43,15 @@ function forEachJsonlLine(filePath, onLine) {
     }
     carry += decoder.end();
     if (carry && carry.length <= MAX_LINE_CHARS) onLine(carry);
-  } catch {
+    return { ok: true, error: null };
+  } catch (err) {
+    return { ok: false, error: `${filePath}: ${err?.code || err?.message || "read-error"}` };
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
 }
 
-function discoverTranscriptFiles(home, env = process.env) {
+function discoverTranscriptFiles(home, env = process.env, readErrors = []) {
   const found = [];
   const resolvedHome = resolve(home);
   const defaultHome = resolve(homedir());
@@ -57,7 +60,8 @@ function discoverTranscriptFiles(home, env = process.env) {
     let entries = [];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
+    } catch (err) {
+      readErrors.push(`${dir}: ${err?.code || err?.message || "readdir-error"}`);
       return;
     }
     for (const e of entries) {
@@ -128,7 +132,7 @@ function parseSessionTurns(fileInfo) {
     currentParts = [];
   };
 
-  forEachJsonlLine(fileInfo.path, (line) => {
+  const scanRes = forEachJsonlLine(fileInfo.path, (line) => {
     let row;
     try {
       row = JSON.parse(line);
@@ -195,7 +199,7 @@ function parseSessionTurns(fileInfo) {
 
   if (/^(?:\[cron|<scheduled_task|\/schedule\b)/i.test(firstUserLine)) isCron = true;
   const fallbackSnippet = redact((firstUserLine || turns[0]?.body || "").replace(/\s+/g, " ").trim().slice(0, 220));
-  return { isSub, isCron, lastTs, lineageId, snippet: fallbackSnippet, turns, project: detectedProject };
+  return { isSub, isCron, lastTs, lineageId, snippet: fallbackSnippet, turns, project: detectedProject, readError: scanRes.ok ? null : scanRes.error };
 }
 
 function ensureSessionSchema(db) {
@@ -238,14 +242,19 @@ function ensureSessionSchema(db) {
 }
 
 export function syncSessionIndex({ home = homedir(), state = stateDir(), env = process.env } = {}) {
-  mkdirSync(state, { recursive: true });
   const dbPath = join(state, "session-search.sqlite");
   let db;
+  let degradedToMemory = false;
+  const readErrors = [];
+  let skippedFiles = 0;
   try {
+    mkdirSync(state, { recursive: true });
     db = new DatabaseSync(dbPath);
     db.exec("PRAGMA busy_timeout = 3000; PRAGMA journal_mode = WAL;");
     ensureSessionSchema(db);
-  } catch {
+  } catch (err) {
+    degradedToMemory = true;
+    readErrors.push(`db:${err?.code || err?.message || "fallback-memory"}`);
     try {
       db?.close();
     } catch {}
@@ -254,7 +263,7 @@ export function syncSessionIndex({ home = homedir(), state = stateDir(), env = p
   }
 
   try {
-    const files = discoverTranscriptFiles(home, env);
+    const files = discoverTranscriptFiles(home, env, readErrors);
     const existing = new Map(
       db.prepare("SELECT path, mtime_ms, size FROM session_meta").all().map((r) => [r.path, r]),
     );
@@ -277,12 +286,19 @@ export function syncSessionIndex({ home = homedir(), state = stateDir(), env = p
         let st;
         try {
           st = statSync(f.path);
-        } catch {
+        } catch (err) {
+          skippedFiles += 1;
+          readErrors.push(`${f.path}: ${err?.code || err?.message || "stat-error"}`);
           continue;
         }
         const prev = existing.get(f.path);
         if (prev && prev.mtime_ms === st.mtimeMs && prev.size === st.size) continue;
         const parsed = parseSessionTurns(f);
+        if (parsed.readError) {
+          skippedFiles += 1;
+          readErrors.push(parsed.readError);
+          continue;
+        }
         const effectiveTs = parsed.lastTs || new Date(st.mtimeMs).toISOString();
         delFts.run(f.path);
         insMeta.run(
@@ -310,7 +326,7 @@ export function syncSessionIndex({ home = homedir(), state = stateDir(), env = p
       } catch {}
       throw err;
     }
-    return { db, dbPath };
+    return { db, dbPath, status: readErrors.length > 0 || degradedToMemory ? "INCOMPLETE" : "COMPLETE", readErrors, skippedFiles };
   } catch (err) {
     try {
       db?.close();
@@ -336,10 +352,10 @@ export function searchPastSessions(
   { home = homedir(), state = stateDir(), days = 0, project = "", includeSubagents = false, limit = 8, env = process.env } = {},
 ) {
   const q = buildFtsQuery(rawQuery);
-  const { db, dbPath } = syncSessionIndex({ home, state, env });
+  const { db, dbPath, status, readErrors, skippedFiles } = syncSessionIndex({ home, state, env });
   try {
     const total = Number(db.prepare("SELECT COUNT(*) AS cnt FROM session_meta").get()?.cnt ?? 0);
-    if (!q) return { query: rawQuery, indexedSessions: total, dbPath, results: [] };
+    if (!q) return { query: rawQuery, status, readErrors, skippedFiles, indexedSessions: total, dbPath, results: [] };
     const cutoffIso = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : "";
     const projLower = String(project ?? "").trim().toLowerCase();
     const projLike = `%${projLower}%`;
@@ -415,7 +431,7 @@ export function searchPastSessions(
         score: Number((-adj_rank).toFixed(4)),
       };
     });
-    return { query: rawQuery, indexedSessions: total, dbPath, results };
+    return { query: rawQuery, status, readErrors, skippedFiles, indexedSessions: total, dbPath, results };
   } finally {
     try {
       db.close();
@@ -433,7 +449,12 @@ export function getSessionTurnWindow(sessionId, turnIndex = 1, { radius = 1, hom
     const rows = db
       .prepare("SELECT CAST(turn_idx AS INTEGER) AS turnIndex, turn_ts AS timestamp, body_raw AS body FROM session_turns_fts WHERE path = ? AND CAST(turn_idx AS INTEGER) BETWEEN ? AND ? ORDER BY CAST(turn_idx AS INTEGER) ASC")
       .all(meta.path, minTurn, maxTurn);
-    return { ...meta, turns: rows.map((r) => ({ turnIndex: Number(r.turnIndex), timestamp: r.timestamp, body: redact(r.body) })) };
+    const turns = rows.map((r) => {
+      const body = redact(r.body);
+      return { turnIndex: Number(r.turnIndex), timestamp: r.timestamp, estimatedTokens: estimateTokensMultilingual(body), body };
+    });
+    const estimatedTokens = turns.reduce((sum, t) => sum + t.estimatedTokens, 0);
+    return { ...meta, estimatedTokens, turns };
   } finally {
     try {
       db.close();
@@ -452,13 +473,16 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
   const home = env.HOME || homedir();
   const state = stateDir(env);
   if (sub === "stats") {
-    const { db, dbPath } = syncSessionIndex({ home, state, env });
+    const { db, dbPath, status, readErrors, skippedFiles } = syncSessionIndex({ home, state, env });
     try {
       const total = Number(db.prepare("SELECT COUNT(*) AS cnt FROM session_meta").get()?.cnt ?? 0);
       const subs = Number(db.prepare("SELECT COUNT(*) AS cnt FROM session_meta WHERE is_subagent = 1").get()?.cnt ?? 0);
       const turns = Number(db.prepare("SELECT COUNT(*) AS cnt FROM session_turns_fts").get()?.cnt ?? 0);
-      if (rest.includes("--json")) process.stdout.write(`${JSON.stringify({ dbPath, total, mainSessions: total - subs, subagents: subs, indexedTurns: turns }, null, 2)}\n`);
-      else process.stdout.write(`session index (${dbPath}): ${total - subs} main session(s), ${subs} subagent transcript(s), ${turns} indexed turn(s)\n`);
+      if (rest.includes("--json")) process.stdout.write(`${JSON.stringify({ dbPath, status, readErrors, skippedFiles, total, mainSessions: total - subs, subagents: subs, indexedTurns: turns }, null, 2)}\n`);
+      else {
+        const warn = status === "INCOMPLETE" ? ` [INCOMPLETE: ${skippedFiles} skipped, ${readErrors.length} read error(s)]` : "";
+        process.stdout.write(`session index (${dbPath}): ${total - subs} main session(s), ${subs} subagent transcript(s), ${turns} indexed turn(s)${warn}\n`);
+      }
       return 0;
     } finally {
       try {
@@ -518,8 +542,12 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
     return 0;
   }
   if (!res.results.length) {
-    process.stdout.write(`no matching sessions (${res.indexedSessions} indexed)\n`);
+    const warn = res.status === "INCOMPLETE" ? ` [INCOMPLETE: ${res.skippedFiles} skipped, ${res.readErrors.length} read error(s)]` : "";
+    process.stdout.write(`no matching sessions (${res.indexedSessions} indexed)${warn}\n`);
     return 0;
+  }
+  if (res.status === "INCOMPLETE") {
+    process.stdout.write(`[INCOMPLETE: ${res.skippedFiles} skipped, ${res.readErrors.length} read error(s)]\n`);
   }
   for (const r of res.results) {
     process.stdout.write(`[${r.host}] ${r.timestamp.slice(0, 16)} ${r.sessionId}#T${r.turnIndex} (${r.project}) -> ${r.matchWindow || r.snippet}\n  ${r.path}\n`);

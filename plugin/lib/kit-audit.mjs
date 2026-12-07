@@ -11,7 +11,7 @@ import { reviewerVerdict } from "../gates/reviewer-gate.mjs";
 import { normalizePreToolInput } from "./antigravity-hook.mjs";
 import { CLI_CAPABILITIES } from "./cli-registry.mjs";
 import { fingerprintFinding, scanDiffText } from "./domain-check.mjs";
-import { evaluateKillCriteria } from "./kit-telemetry.mjs";
+import { evaluateKillCriteria, skillStocktake } from "./kit-telemetry.mjs";
 import { matchesScriptContract } from "./script-contracts.mjs";
 
 const PUSH = "git push origin main";
@@ -347,11 +347,12 @@ function runGateMutationChecks(repo) {
   }
 }
 
-export function runKitAudit(repo, { seed = 20261205, runs = 100, today } = {}) {
+export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } = {}) {
   const shellFuzz = runShellFuzz(seed, runs);
   const redTeam = runRedTeamCorpus(repo);
   const gateMutations = runGateMutationChecks(repo);
   const killCriteria = evaluateKillCriteria(repo, ...(today ? [{ today }] : []));
+  const stocktake = skillStocktake(repo, { ...(today ? { today } : {}), ...(state ? { state } : {}) });
 
   const failures = [];
   if (shellFuzz.unknownGitLeaks > 0) failures.push(`shellFuzz found ${shellFuzz.unknownGitLeaks} unknown git-gate leak(s)`);
@@ -368,17 +369,23 @@ export function runKitAudit(repo, { seed = 20261205, runs = 100, today } = {}) {
     redTeam,
     gateMutations,
     killCriteria,
+    stocktake,
   };
 }
 
 export function formatKitAudit(audit) {
   const dueReviews = audit.killCriteria.datedReviews.filter((r) => r.due).map((r) => `ADR ${r.adr} (${r.reviewDate})`);
+  const st = audit.stocktake;
+  const stockLine = st
+    ? `  skill stocktake (7d/30d): active7d=${st.active7d.length}, quiet30d=${st.quiet30d.length}, dormant=${st.dormant.length}, loopStatus=${st.loopStatus.healthy ? "healthy" : `degraded(stale=${st.loopStatus.staleLocks.length},errors=${st.loopStatus.lockErrors.length})`}`
+    : "";
   const lines = [
     `kit-audit: ${audit.ok ? "PASS" : "FAIL"} (seed=${audit.shellFuzz.seed})`,
     `  shell/comment/diff fuzz: ${audit.shellFuzz.tested} forms (${audit.shellFuzz.executedInBash} ran in bash), unknownLeaks=${audit.shellFuzz.unknownGitLeaks}, knownGitLeaks=${audit.shellFuzz.knownGitLeaks}/0, reviewerLeaks=${audit.shellFuzz.reviewerLeaks}`,
     `  coding-agent red-team: ${audit.redTeam.passed}/${audit.redTeam.total} blocked`,
     `  gate boundary mutations: ${audit.gateMutations.killed}/${audit.gateMutations.total} killed`,
     `  ADR kill criteria: ${audit.killCriteria.standing.length} standing, ${audit.killCriteria.datedReviews.length} dated (${dueReviews.length ? `due: ${dueReviews.join(", ")}` : "0 due"})`,
+    ...(stockLine ? [stockLine] : []),
     ...(audit.failures.length ? ["  failures:", ...audit.failures.map((f) => `    - ${f}`)] : []),
   ];
   return `${lines.join("\n")}\n`;

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize } from "node:path";
 import { findComments } from "./comment-scan.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 const LINK = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
@@ -16,13 +17,19 @@ const behind = (a, b) => {
   const at = x.findIndex((n, i) => n !== y[i]);
   return at >= 0 && x[at] < y[at];
 };
-const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
+const git = (repo, ...args) =>
+  execFileSync("git", [...SAFE_GIT_FLAGS, "-C", repo, ...args], { encoding: "utf8", maxBuffer: 1 << 26, env: scrubGitEnv(process.env) });
 
 const latestRelease = (tags) => tags.filter((tag) => RELEASE_TAG.test(tag)).map((tag) => tag.slice(1)).reduce((a, b) => (a && !behind(a, b) ? a : b), null);
 
 export function showAt(repo, ref, path) {
   try {
-    return execFileSync("git", ["-C", repo, "show", `${ref}:${path}`], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] });
+    return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", repo, "show", `${ref}:${path}`], {
+      encoding: "utf8",
+      maxBuffer: 1 << 26,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: scrubGitEnv(process.env),
+    });
   } catch {
     return undefined;
   }
@@ -463,4 +470,48 @@ export function kitPackageScripts(repo) {
     scripts,
     docs: tracked.map((file) => ({ file, text: readFileSync(join(repo, file), "utf8") })),
   };
+}
+
+export function assessDocFreshness(repo, docRel, codeRel) {
+  if (!String(docRel ?? "").trim() || !String(codeRel ?? "").trim()) {
+    return { status: "cant-tell", reason: "empty doc or code path" };
+  }
+  const cleanEnv = scrubGitEnv(process.env);
+  const tryGitOut = (...args) => {
+    try {
+      return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", repo, ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: cleanEnv,
+      }).trim();
+    } catch {
+      return null;
+    }
+  };
+  const shallow = tryGitOut("rev-parse", "--is-shallow-repository");
+  if (shallow === "true") {
+    return { status: "cant-tell", reason: "shallow clone cannot compare full commit history timestamps" };
+  }
+  const docMeta = tryGitOut("log", "-1", "--format=%ct %H", "--", docRel);
+  const codeMeta = tryGitOut("log", "-1", "--format=%ct %H", "--", codeRel);
+  if (!docMeta || !codeMeta) {
+    return { status: "cant-tell", reason: "missing git commit history for doc or code path" };
+  }
+  const [docTsRaw, docHash] = docMeta.split(/\s+/);
+  const [codeTsRaw, codeHash] = codeMeta.split(/\s+/);
+  const docTs = Number(docTsRaw);
+  const codeTs = Number(codeTsRaw);
+  if (!Number.isFinite(docTs) || !Number.isFinite(codeTs)) {
+    return { status: "cant-tell", reason: "unparseable git commit timestamp" };
+  }
+  if (codeTs > docTs) {
+    return { status: "stale", docTs, codeTs, lagSeconds: codeTs - docTs, reason: `${codeRel} changed after ${docRel}` };
+  }
+  if (codeTs === docTs && docHash && codeHash && docHash !== codeHash) {
+    const isAncestor = tryGitOut("merge-base", "--is-ancestor", docHash, codeHash) !== null;
+    if (isAncestor) {
+      return { status: "stale", docTs, codeTs, lagSeconds: 0, reason: `${codeRel} changed in a newer same-second commit after ${docRel}` };
+    }
+  }
+  return { status: "current", docTs, codeTs, lagSeconds: 0, reason: `${docRel} is at least as recent as ${codeRel}` };
 }

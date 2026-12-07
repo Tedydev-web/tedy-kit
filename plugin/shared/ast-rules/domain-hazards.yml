@@ -39,3 +39,43 @@ rule:
       any:
         - kind: throw_statement
         - kind: return_statement
+---
+id: raw-sql-or-nosql-injection
+language: TypeScript
+severity: error
+message: Unsafe raw SQL/NoSQL execution ($queryRawUnsafe, $executeRawUnsafe, $where, or interpolated template query); use parameterized queries.
+rule:
+  any:
+    - pattern: $OBJ.$queryRawUnsafe($$$ARGS)
+    - pattern: $OBJ.$executeRawUnsafe($$$ARGS)
+    - pattern: $OBJ.query(`$$$TPL`)
+    - pattern: $OBJ.raw(`$$$TPL`)
+    - pattern: "{ $where: $VAL }"
+---
+id: jwt-unverified-auth
+language: TypeScript
+severity: error
+message: jwt.decode() does not verify cryptographic signatures; use jwt.verify() on authentication paths.
+rule:
+  pattern: jwt.decode($$$ARGS)
+---
+id: keccak-sha3-confusion
+language: TypeScript
+severity: warning
+message: Node crypto sha3-256 uses NIST FIPS 202 padding, not Ethereum Keccak-256.
+rule:
+  any:
+    - pattern: createHash("sha3-256")
+    - pattern: createHash('sha3-256')
+    - pattern: createHash("SHA3-256")
+    - pattern: createHash('SHA3-256')
+---
+id: tma-postmessage-or-initdata-unsafe
+language: TypeScript
+severity: error
+message: Wildcard postMessage('*') target origin or unverified Telegram initDataUnsafe leaks or trusts untrusted frame/auth data.
+rule:
+  any:
+    - pattern: $WIN.postMessage($MSG, "*")
+    - pattern: $WIN.postMessage($MSG, '*')
+    - pattern: $OBJ.initDataUnsafe

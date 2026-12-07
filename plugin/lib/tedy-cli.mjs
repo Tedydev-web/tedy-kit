@@ -43,7 +43,7 @@ const HELP_TEXT = [
   "  audit [--seed <n>] [--runs <n>] [--json] Run fuzzing, coding-agent red-team, gate mutations, and kill telemetry",
   "  trace-slice [--days <n>] [--json]       Raw gate-log & approval-load slice without LLM compression",
   "  sweep --topic <q> [--domain <d>]        Run multi-channel prior-art discovery sweep (or: sweep subtitle <url>)",
-  "  studio <cockpit|canvas> ...             Generate zero-daemon static HTML Cockpit or Decision Canvas",
+  "  studio <cockpit|canvas|risk-map> ...    Generate static HTML Cockpit, Decision Canvas, or PR Risk Map",
   "",
   "Daily Workflow & Continuity:",
   "  status [--all] [--offline] [--json]     Show actionable pending drafts, dirty worktrees, and scheduled items",

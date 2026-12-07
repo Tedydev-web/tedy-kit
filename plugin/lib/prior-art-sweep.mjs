@@ -10,6 +10,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { isGenericNonSpecificUrl } from "./prior-art-index.mjs";
+import { stateDir } from "./state-dir.mjs";
+import { findUnsafeUnicode } from "./unicode-safety.mjs";
 
 const RADAR_FILE = fileURLToPath(new URL("../shared/radar-sources.json", import.meta.url));
 const USAGE = "usage: prior-art-sweep.mjs --topic <query> [--domain <domain>] [--out <dir>] [--no-http] [--json] | subtitle <url> [--out <file>] | --list-domains | --help";
@@ -85,10 +87,16 @@ export function isPrivateOrReservedIp(ip) {
   return true;
 }
 
-export async function validatePublicUrl(rawUrl, resolveHost = (host) => lookup(host, { all: true })) {
+const CTRL_OR_SOFT_HYPHEN_RE = /[\x00-\x1f\x7f-\x9f\u00ad]/;
+
+export async function validatePublicUrl(rawUrl, resolveHost = (host) => lookup(host, { all: true }), { allowIdn = false } = {}) {
+  const rawStr = String(rawUrl ?? "");
+  if (CTRL_OR_SOFT_HYPHEN_RE.test(rawStr) || findUnsafeUnicode(rawStr).length > 0) {
+    throw new Error(`blocked URL containing control or invisible/bidi characters`);
+  }
   let parsed;
   try {
-    parsed = new URL(rawUrl);
+    parsed = new URL(rawStr);
   } catch {
     throw new Error(`invalid URL: ${rawUrl}`);
   }
@@ -99,6 +107,9 @@ export async function validatePublicUrl(rawUrl, resolveHost = (host) => lookup(h
   const host = rawHost.replace(/\.+$/, "").toLowerCase();
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
     throw new Error(`blocked non-public host: ${host}`);
+  }
+  if (!allowIdn && host.split(".").some((label) => label.startsWith("xn--"))) {
+    throw new Error(`blocked IDNA/punycode hostname (homograph risk): ${host}`);
   }
   const literalFamily = isIP(rawHost);
   if (literalFamily) {
@@ -116,7 +127,7 @@ export async function validatePublicUrl(rawUrl, resolveHost = (host) => lookup(h
   return { url: parsed.toString(), host, address: chosen.address, family: chosen.family || isIP(chosen.address) || 4 };
 }
 
-function requestPinnedUrl(target, timeoutMs) {
+function requestPinnedUrl(target, timeoutMs, extraHeaders = {}) {
   return new Promise((resolvePromise, rejectPromise) => {
     const parsed = new URL(target.url);
     const mod = parsed.protocol === "https:" ? https : http;
@@ -124,7 +135,7 @@ function requestPinnedUrl(target, timeoutMs) {
       parsed,
       {
         method: "GET",
-        headers: { "User-Agent": "tedy-kit-radar/1.0", Accept: "*/*" },
+        headers: { "User-Agent": "tedy-kit-radar/1.0", Accept: "*/*", ...extraHeaders },
         timeout: timeoutMs,
         ...(isIP(target.host)
           ? {}
@@ -142,9 +153,11 @@ function requestPinnedUrl(target, timeoutMs) {
       (res) => {
         const status = res.statusCode ?? 0;
         const location = res.headers.location ?? null;
-        if ([301, 302, 303, 307, 308].includes(status)) {
+        const etag = typeof res.headers.etag === "string" ? res.headers.etag : "";
+        const lastModified = typeof res.headers["last-modified"] === "string" ? res.headers["last-modified"] : "";
+        if ([301, 302, 303, 307, 308].includes(status) || status === 304) {
           res.resume();
-          resolvePromise({ status, ok: false, location, text: "" });
+          resolvePromise({ status, ok: false, location, etag, lastModified, text: "" });
           return;
         }
         const chunks = [];
@@ -162,6 +175,8 @@ function requestPinnedUrl(target, timeoutMs) {
             status,
             ok: status >= 200 && status < 300,
             location: null,
+            etag,
+            lastModified,
             text: Buffer.concat(chunks).toString("utf8"),
           });
         });
@@ -174,32 +189,94 @@ function requestPinnedUrl(target, timeoutMs) {
   });
 }
 
-export async function safeFetchText(rawUrl, { timeoutMs = 8000, maxRedirects = 4, fetchImpl, resolveHost } = {}) {
+function readHttpCache(cacheDir, url, onError) {
+  if (!cacheDir) return null;
+  const key = createHash("sha256").update(String(url)).digest("hex").slice(0, 24);
+  const file = join(cacheDir, `${key}.json`);
+  if (!existsSync(file)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    return typeof parsed?.body === "string" ? { file, ...parsed } : null;
+  } catch (err) {
+    if (err?.code !== "ENOENT") {
+      onError(`cache read warning (${file}): ${err?.code || err?.message || "parse-error"}`);
+    }
+    return null;
+  }
+}
+
+function writeHttpCache(cacheDir, url, { etag, lastModified, body }, onError) {
+  if (!cacheDir || (!etag && !lastModified)) return;
+  try {
+    mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
+    const key = createHash("sha256").update(String(url)).digest("hex").slice(0, 24);
+    writeFileSync(join(cacheDir, `${key}.json`), JSON.stringify({ url, etag: etag || "", lastModified: lastModified || "", body, savedAt: new Date().toISOString() }), { mode: 0o600 });
+  } catch (err) {
+    onError(`cache write warning (${cacheDir}): ${err?.code || err?.message || "write-error"}`);
+  }
+}
+
+export async function safeFetchText(
+  rawUrl,
+  {
+    timeoutMs = 8000,
+    maxRedirects = 4,
+    fetchImpl,
+    resolveHost,
+    cacheDir = "",
+    onCacheError = (msg) => process.stderr.write(`prior-art-sweep: ${msg}\n`),
+  } = {},
+) {
+  const cached = readHttpCache(cacheDir, rawUrl, onCacheError);
+  const condHeaders = {};
+  if (cached?.etag) condHeaders["If-None-Match"] = cached.etag;
+  if (cached?.lastModified) condHeaders["If-Modified-Since"] = cached.lastModified;
   let current = rawUrl;
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const checked = await validatePublicUrl(current, resolveHost);
+    const hopCond = hop === 0 ? condHeaders : {};
     if (fetchImpl) {
       const res = await fetchImpl(checked.url, {
         redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
-        headers: { "User-Agent": "tedy-kit-radar/1.0" },
+        headers: { "User-Agent": "tedy-kit-radar/1.0", ...hopCond },
       });
       if ([301, 302, 303, 307, 308].includes(res.status)) {
-        const loc = res.headers.get("location");
+        const loc = res.headers?.get?.("location");
         if (!loc) throw new Error(`redirect without Location from ${checked.url}`);
         current = new URL(loc, checked.url).toString();
         continue;
       }
+      if (res.status === 304) {
+        if (hop === 0 && cached) return cached.body;
+        throw new Error(`HTTP 304 from ${checked.url}`);
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status} from ${checked.url}`);
-      return await res.text();
+      const text = await res.text();
+      if (hop === 0) {
+        writeHttpCache(
+          cacheDir,
+          rawUrl,
+          { etag: res.headers?.get?.("etag") ?? "", lastModified: res.headers?.get?.("last-modified") ?? "", body: text },
+          onCacheError,
+        );
+      }
+      return text;
     }
-    const res = await requestPinnedUrl(checked, timeoutMs);
+    const res = await requestPinnedUrl(checked, timeoutMs, hopCond);
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       if (!res.location) throw new Error(`redirect without Location from ${checked.url}`);
       current = new URL(res.location, checked.url).toString();
       continue;
     }
+    if (res.status === 304) {
+      if (hop === 0 && cached) return cached.body;
+      throw new Error(`HTTP 304 from ${checked.url}`);
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status} from ${checked.url}`);
+    if (hop === 0) {
+      writeHttpCache(cacheDir, rawUrl, { etag: res.etag, lastModified: res.lastModified, body: res.text }, onCacheError);
+    }
     return res.text;
   }
   throw new Error(`exceeded ${maxRedirects} redirects for ${rawUrl}`);
@@ -448,7 +525,11 @@ export function assignCandidateIds(rawCandidates) {
   return table;
 }
 
-export async function executeSweep(rawTopic, { outDir, domain, includeHttp = true, probeRunner = runProbe, fetcher = safeFetchText, last30BinPath } = {}) {
+export async function executeSweep(
+  rawTopic,
+  { outDir, domain, includeHttp = true, probeRunner = runProbe, fetcher = safeFetchText, last30BinPath, cacheDir = join(stateDir(), "sweep-http-cache") } = {},
+) {
+  const fetchWithCache = (url) => fetcher(url, { cacheDir });
   const safeTopic = String(rawTopic ?? "").replace(/^[-\s]+/, "").trim();
   if (!safeTopic) throw new Error("topic must not be empty");
   const results = [];
@@ -546,7 +627,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
         let hnCount = 0;
         for (const q of hnQueries) {
           const hnUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(q)}&tags=story&hitsPerPage=6`;
-          const raw = await fetcher(hnUrl);
+          const raw = await fetchWithCache(hnUrl);
           rawChunks.push(raw);
           const parsed = parseJsonSafe(raw);
           if (!parsed || typeof parsed !== "object") throw new Error("invalid HN JSON");
@@ -560,7 +641,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
       })().catch((err) => ({ channel: "hn", status: "error", hits: 0, raw: err.message })),
       (async () => {
         const arxivUrl = `https://export.arxiv.org/api/query?search_query=${buildArxivQuery(safeTopic, domainSpec?.arxiv)}&max_results=6`;
-        const raw = await fetcher(arxivUrl);
+        const raw = await fetchWithCache(arxivUrl);
         if (!/<(?:feed|entry)\b/i.test(raw)) throw new Error("non-Atom arXiv response");
         const entries = [...raw.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1]);
         for (const entry of entries) {
@@ -572,7 +653,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
       })().catch((err) => ({ channel: "arxiv", status: "error", hits: 0, raw: err.message })),
       (async () => {
         const oaUrl = `https://api.openalex.org/works?search=${encodeURIComponent(safeTopic)}&per-page=5`;
-        const raw = await fetcher(oaUrl);
+        const raw = await fetchWithCache(oaUrl);
         const parsed = parseJsonSafe(raw);
         if (!parsed || typeof parsed !== "object") throw new Error("invalid OpenAlex JSON");
         const works = (Array.isArray(parsed.results) ? parsed.results : []).filter((w) => w?.is_retracted !== true);
@@ -584,7 +665,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
       })().catch((err) => ({ channel: "openalex", status: "error", hits: 0, raw: err.message })),
       (async () => {
         const lobUrls = LOBSTERS_DOMAIN_URLS[domain] ?? ["https://lobste.rs/t/ai.json", "https://lobste.rs/newest.json"];
-        const raws = await Promise.all(lobUrls.map((u) => fetcher(u)));
+        const raws = await Promise.all(lobUrls.map((u) => fetchWithCache(u)));
         let lobHits = 0;
         for (const raw of raws) {
           const arr = parseJsonSafe(raw);
@@ -612,7 +693,7 @@ export async function executeSweep(rawTopic, { outDir, domain, includeHttp = tru
           const feedOutcomes = await Promise.all(
             domainSpec.feeds.map(async (feedUrl) => {
               try {
-                const raw = await fetcher(feedUrl);
+                const raw = await fetchWithCache(feedUrl);
                 const items = parseFeedItems(raw, terms, feedUrl);
                 return { ok: true, feedUrl, items };
               } catch (err) {
