@@ -4,6 +4,7 @@ import { CLI_CAPABILITIES } from "./cli-registry.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
 import { isScaffoldStubCli, kitSkills } from "./kit-checks.mjs";
 import { moduleBoundaryErrors, moduleConcentrationMetrics } from "./kit-graph.mjs";
+import { FIXED_CEILINGS_REGISTRY, controlAvailabilityErrors, dataFlowEgressErrors, fixedCeilingRegistryErrors, readMaskedConstExpression } from "./kit-invariants-registry.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { trackerWriters } from "./tracker.mjs";
 import { evaluateSkillRoutingLexical } from "./verified-eval.mjs";
@@ -153,20 +154,10 @@ export function crossHostSkillCompatErrors(repo) {
   return errors;
 }
 
-const SPEC_NUMERIC_CONTRACTS = [
-  { file: "plugin/lib/hook-io.mjs", constName: "MAX_HOOK_STDIN_BYTES", expectedCode: "1_048_576", spec: "docs/specs/gates.md", specRe: /\b1 MiB\b/ },
-  { file: "plugin/lib/antigravity-hook.mjs", constName: "HOOK_TIMEOUT_MS", expectedCode: "3000", spec: "docs/specs/gates.md", specRe: /\b3,000 ms\b/ },
-  { file: "plugin/gates/context-firewall-gate.mjs", constName: "MAX_UNBOUNDED_DATA_BYTES", expectedCode: "512 * 1024", spec: "docs/specs/gates.md", specRe: /\b512 KB\b/ },
-  { file: "plugin/gates/context-firewall-gate.mjs", constName: "MAX_UNBOUNDED_BYTES", expectedCode: "2 * 1024 * 1024", spec: "docs/specs/gates.md", specRe: /\b2 MB\b/ },
-  { file: "plugin/gates/context-firewall-gate.mjs", constName: "MAX_VISUAL_MEDIA_BYTES", expectedCode: "25 * 1024 * 1024", spec: "docs/specs/gates.md", specRe: /\b25 MiB\b/ },
-  { file: "plugin/lib/action-grant.mjs", constName: "GRANT_TTL_MS", expectedCode: "15 * 60 * 1000", spec: "docs/specs/approvals.md", specRe: /\b15 minutes\b/ },
-  { file: "plugin/lib/action-grant.mjs", constName: "LEASE_TTL_MS", expectedCode: "30 * 60 * 1000", spec: "docs/specs/approvals.md", specRe: /\b30-minute\b/ },
-  { file: "plugin/lib/action-grant.mjs", constName: "STAGED_TTL_MS", expectedCode: "7 * 24 * 60 * 60 * 1000", spec: "docs/specs/approvals.md", specRe: /\b7 days\b/ },
-];
-
 export function specNumericSymmetryErrors(repo) {
   const errors = [];
-  for (const item of SPEC_NUMERIC_CONTRACTS) {
+  for (const item of FIXED_CEILINGS_REGISTRY) {
+    if (!item.spec || !item.specRe) continue;
     const codeAbs = join(repo, item.file);
     const specAbs = join(repo, item.spec);
     if (!existsSync(codeAbs)) {
@@ -179,17 +170,16 @@ export function specNumericSymmetryErrors(repo) {
     }
     const codeText = readFileSync(codeAbs, "utf8");
     const specText = readFileSync(specAbs, "utf8");
-    const constRe = new RegExp(`export\\s+const\\s+${item.constName}\\s*=\\s*([^;]+);`);
-    const m = constRe.exec(codeText);
-    if (!m) {
-      errors.push(`${item.file}: missing exported constant ${item.constName} required by ${item.spec}`);
+    const found = readMaskedConstExpression(codeText, item.symbol, { exportedOnly: true });
+    if (found === null) {
+      errors.push(`${item.file}: missing exported constant ${item.symbol} required by ${item.spec}`);
       continue;
     }
-    if (m[1].trim() !== item.expectedCode) {
-      errors.push(`${item.file}: ${item.constName} is "${m[1].trim()}", drifted from contract "${item.expectedCode}" in ${item.spec}`);
+    if (found !== item.expected) {
+      errors.push(`${item.file}: ${item.symbol} is "${found}", drifted from contract "${item.expected}" in ${item.spec}`);
     }
     if (!item.specRe.test(specText)) {
-      errors.push(`${item.spec}: missing documented limit matching ${item.file} (${item.constName})`);
+      errors.push(`${item.spec}: missing documented limit matching ${item.file} (${item.symbol})`);
     }
   }
   return errors;
@@ -669,6 +659,7 @@ export function gateEmptyCatchErrors(repo) {
     "plugin/lib/action-grant.mjs",
     "plugin/lib/antigravity-hook.mjs",
     "plugin/lib/gate-dispatch.mjs",
+    "plugin/lib/hook-io.mjs",
   ];
   const errors = [];
   const emptyCatchRe = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
@@ -707,6 +698,9 @@ export function runGovernanceChecks(repo, manifest) {
     ...concentrationErrors,
     ...crossHostSkillCompatErrors(repo),
     ...specNumericSymmetryErrors(repo),
+    ...dataFlowEgressErrors(repo),
+    ...controlAvailabilityErrors(repo, manifest),
+    ...fixedCeilingRegistryErrors(repo, manifest),
     ...scanRepoCriticalRegexes(repo),
     ...routing.failures.map((f) => `skill-routing: ${f}`),
   ];

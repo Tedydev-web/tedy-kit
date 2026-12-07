@@ -1,6 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+export {
+  analyzeImportCycles,
+  compareArchitectureDrift,
+  findPartialInitCandidates,
+  indexPathEdges,
+  partitionSccEdges,
+  shortestDirectedCycle,
+} from "./cycle-witness.mjs";
 
 export const MOVED_ADR_PATHS = {
   "plugin/skills/dev/references/running-the-app.md": { status: "moved", to: "plugin/shared/running-the-app.md", byAdr: "0061" },
@@ -785,57 +793,6 @@ export function cyclicModuleComponents(moduleEdges = [], { includeDeferred = fal
     .filter((c) => c.length > 1 || (c.length === 1 && selfLoops.has(c[0])))
     .map((c) => c.map((idx) => nodes[idx]).sort())
     .sort((a, b) => cmp(a[0], b[0]));
-}
-
-export function shortestDirectedCycle(sccNodes, moduleEdges = [], { includeDeferred = false } = {}) {
-  const members = [...new Set(sccNodes)].sort(cmp);
-  if (!members.length) return [];
-  const memberSet = new Set(members);
-  const list = Array.isArray(moduleEdges) ? moduleEdges : (moduleEdges?.moduleEdges ?? []);
-  const adj = new Map(members.map((node) => [node, []]));
-  for (const e of list) {
-    if (e.kind !== "imports" && !(includeDeferred && e.kind === "dynamic-imports")) continue;
-    if (memberSet.has(e.from) && memberSet.has(e.to)) adj.get(e.from).push(e.to);
-  }
-  for (const [node, nexts] of adj) {
-    const unique = [...new Set(nexts)].sort(cmp);
-    if (unique.includes(node)) return [node, node];
-    adj.set(node, unique);
-  }
-  let best = null;
-  for (const start of members) {
-    const prev = new Map();
-    const queue = [];
-    for (const next of adj.get(start) ?? []) {
-      prev.set(next, start);
-      queue.push(next);
-    }
-    let head = 0;
-    while (head < queue.length) {
-      const cur = queue[head++];
-      if (cur === start) {
-        const path = [start];
-        let step = prev.get(start);
-        while (step !== undefined && step !== start) {
-          path.push(step);
-          step = prev.get(step);
-        }
-        path.push(start);
-        path.reverse();
-        if (!best || path.length < best.length || (path.length === best.length && cmp(path.join("\0"), best.join("\0")) < 0)) {
-          best = path;
-        }
-        break;
-      }
-      for (const next of adj.get(cur) ?? []) {
-        if (!prev.has(next)) {
-          prev.set(next, cur);
-          queue.push(next);
-        }
-      }
-    }
-  }
-  return best ?? [...members, members[0]];
 }
 
 const LEAF_MODULES = new Set([

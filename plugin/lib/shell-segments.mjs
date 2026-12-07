@@ -508,7 +508,13 @@ function findSubstitutions(command, quoted, deep) {
   return bodies;
 }
 
-export const expandHome = (path) => (path === "~" || path.startsWith("~/") ? join(homedir(), path.slice(1)) : path);
+export function expandHome(path) {
+  if (path === "~" || path.startsWith("~/")) return join(homedir(), path.slice(1));
+  if (path === "$HOME" || path === "${HOME}") return homedir();
+  if (path.startsWith("$HOME/")) return join(homedir(), path.slice(6));
+  if (path.startsWith("${HOME}/")) return join(homedir(), path.slice(8));
+  return path;
+}
 
 export function* walkSegments(command, cwd) {
   for (const { text, dir, changesDir } of walkCommands(command, cwd).parts) if (!changesDir) yield { dir, tokens: tokenize(text) };

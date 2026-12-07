@@ -5,19 +5,11 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
-import { MAX_HOOK_STDIN_BYTES, STATE_DIR, gateSwitches, logGate, normalizeAgyMcpName, readStdinBounded, readTranscriptTail, resolveTranscriptPath } from "./hook-io.mjs";
+import { MAX_HOOK_STDIN_BYTES, STATE_DIR, detectRuntimeHost, gateSwitches, isT3Host, logGate, normalizeAgyMcpName, readStdinBounded, readTranscriptTail, resolveTranscriptPath, spillHookOutput } from "./hook-io.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export const HOOK_TIMEOUT_MS = 3000;
-
-export function isT3Host(env = process.env) {
-  if (!env || typeof env !== "object") return false;
-  if (env.T3CODE_HOME || env.T3_CODE || env.T3_ENVIRONMENT_ID || env.T3_THREAD_ID || env.T3_PROVIDER) return true;
-  if (String(env.CLAUDE_CODE_ENTRYPOINT ?? "").toLowerCase() === "t3-code") return true;
-  return [env.ANTIGRAVITY_CONFIG_DIR, env.GEMINI_CLI_HOME, env.TEDY_T3_PROVIDERS_DIR, env.HOME]
-    .filter((v) => typeof v === "string")
-    .some((v) => /[\\/]\.t3[\\/]userdata[\\/]providers[\\/]/i.test(v));
-}
+export { isT3Host };
 
 const ROLE_MAP = new Map([
   ["reviewer", "tedy:reviewer"],
@@ -567,12 +559,12 @@ async function handlePostToolUse(raw) {
     logGate({ hook: "push-report", decision: reports.length ? "reported" : "clean", session: raw.conversationId, command: commandHead(command, normalized.cwd), cwd: normalized.cwd });
     if (!reports.length) return {};
     const base = typeof raw.result === "string" && raw.result ? `${raw.result}\n\n` : "";
-    return { overwriteResult: `${base}${reports.join("\n\n")}` };
+    return { overwriteResult: spillHookOutput(`${base}${reports.join("\n\n")}`, { prefix: "agy-push-report" }).text };
   } catch (error) {
     logGate({ hook: "push-report", decision: "error", session: raw.conversationId, command: commandHead(command, normalized.cwd), error: error.message });
     const fallback = `tedy report could not check this push (${error.message}). Tell the user, and check \`git status\` and the pushed diff by hand.`;
     const base = typeof raw.result === "string" && raw.result ? `${raw.result}\n\n` : "";
-    return { overwriteResult: `${base}${fallback}` };
+    return { overwriteResult: spillHookOutput(`${base}${fallback}`, { prefix: "agy-push-report" }).text };
   }
 }
 
@@ -605,8 +597,10 @@ async function handleSessionStart(raw) {
     const waitingCap = sessionHooks.sessionStartBodyRoom([cfgWarn, appNotice, agenda, lang], sessionHooks.BLOCK_CAP);
     const parts = [cfgWarn, appNotice, agenda, resolved && sessionHooks.waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
     if (!parts.length) return {};
-    logGate({ hook: "session-start", decision: "injected-agy", host: isT3Host() ? "t3-code" : "antigravity", session: raw?.conversationId });
-    return { injectSteps: [{ systemMessage: { systemMessage: parts.join("\n\n") } }] };
+    const hostSurface = detectRuntimeHost(process.env, { defaultSurface: "antigravity" }).surface;
+    const bounded = spillHookOutput(parts.join("\n\n"), { prefix: "agy-session-start" }).text;
+    logGate({ hook: "session-start", decision: "injected-agy", host: hostSurface, session: raw?.conversationId });
+    return { injectSteps: [{ systemMessage: { systemMessage: bounded } }] };
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "skip-on-error", session: raw?.conversationId, error: error.message });
     return {};
@@ -658,9 +652,11 @@ async function handlePreInvocation(raw) {
     const tmp = `${stateFile}.tmp-${process.pid}`;
     writeFileSync(tmp, `${JSON.stringify({ digest, via: checkpointKey ? "checkpoint" : "summary-tag", at: Date.now() })}\n`, { mode: 0o600 });
     renameSync(tmp, stateFile);
-    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", host: isT3Host() ? "t3-code" : "antigravity", via: checkpointKey ? "checkpoint" : "summary-tag", role: role ?? null, session: raw?.conversationId });
+    const hostSurface = detectRuntimeHost(process.env, { defaultSurface: "antigravity" }).surface;
+    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", host: hostSurface, via: checkpointKey ? "checkpoint" : "summary-tag", role: role ?? null, session: raw?.conversationId });
     if (!text) return {};
-    return { injectSteps: [{ systemMessage: { systemMessage: text } }] };
+    const bounded = spillHookOutput(text, { prefix: "agy-role-reminder" }).text;
+    return { injectSteps: [{ systemMessage: { systemMessage: bounded } }] };
   } catch (error) {
     logGate({ hook: "role-reminder", decision: "skip-on-error", session: raw?.conversationId, error: error.message });
     return {};

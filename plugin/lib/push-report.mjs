@@ -7,7 +7,7 @@ import { CTX_TOOL, bashInputs, classify } from "../gates/git-gate.mjs";
 import { walkCommands } from "./shell-segments.mjs";
 import { strings } from "../gates/tracker-token-gate.mjs";
 import { commandHead } from "./gate-log-call.mjs";
-import { gateSwitches, logGate, readHookInput } from "./hook-io.mjs";
+import { gateSwitches, logGate, readHookInput, spillHookOutput } from "./hook-io.mjs";
 import { revokeSessionGrants, rootSession } from "./action-grant.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
@@ -141,10 +141,10 @@ export function run() {
       .map((dir) => reportText(dir, pushFindings(dir, { comments: gateSwitches().noComments !== false })))
       .filter(Boolean);
     logGate({ hook: "push-report", decision: reports.length ? "reported" : "clean", command: commandHead(command, input.cwd), cwd: input.cwd });
-    if (reports.length) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: reports.join("\n\n") } }));
+    if (reports.length) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: spillHookOutput(reports.join("\n\n"), { prefix: "push-report" }).text } }));
   } catch (error) {
     logGate({ hook: "push-report", decision: "error", command: commandHead(command, input.cwd), error: error.message });
-    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `tedy report could not check this push (${error.message}). Tell the user, and check \`git status\` and the pushed diff by hand.` } }));
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: spillHookOutput(`tedy report could not check this push (${error.message}). Tell the user, and check \`git status\` and the pushed diff by hand.`, { prefix: "push-report" }).text } }));
   }
 }
 
