@@ -40,7 +40,18 @@ export function findUnsafeUnicode(text) {
 }
 
 const ANSI_AND_CTRL_RE = /\x1B(?:\[[0-?]*[ -/]*[@-~]|\]8;[^\x07\x1B\r\n\s;]*;[^\x07\x1B\r\n\s]*(?:\x07|\x1B\\)|[@-Z\\-_])|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g;
+const INVISIBLE_FORMAT_RE = /[\u061C\u115F\u1160\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\u3164\uFEFF\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
 
 export function stripTerminalControls(text) {
   return String(text ?? "").replace(ANSI_AND_CTRL_RE, "");
+}
+
+export function stripInvisibleAndControls(text) {
+  return stripTerminalControls(text).replace(INVISIBLE_FORMAT_RE, "");
+}
+
+export function collapseDisplayPadding(text) {
+  return stripInvisibleAndControls(text)
+    .replace(/[ \t]{21,}/g, " [collapsed padding] ")
+    .replace(/(?:\r?\n[ \t]*){4,}/g, "\n\n[collapsed blank lines]\n\n");
 }

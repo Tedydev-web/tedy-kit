@@ -22,8 +22,9 @@ const PREVIEW = new RegExp(`\\b(${TRACKER_CLIS})\\s+(preview|comment|comment-edi
 const PUBLISH = new RegExp(`\\bpublish-batch\\.mjs\\b[^\\n]*--(shows|moves)\\b|\\b(${TRACKER_CLIS})\\s+(apply\\b|[^\\n]*--apply\\b)|\\bgithub-write\\.mjs\\s+(post|reply|edit|pr-body)\\b(?![^\\n]*--dry-run)`);
 
 function visibleTail(text) {
-  const withoutCode = text.replace(/```[\s\S]*?```/g, "");
-  const withoutQuotes = withoutCode.split("\n").filter((line) => !/^\s*>/.test(line)).join("\n");
+  const withoutCode = String(text ?? "").replace(/```[\s\S]*?```/g, "");
+  const withoutHostDiag = withoutCode.replace(/^Shell cwd was reset to [^\n]*$/gm, "");
+  const withoutQuotes = withoutHostDiag.split("\n").filter((line) => !/^\s*>/.test(line)).join("\n");
   return withoutQuotes.trim().slice(-300);
 }
 
@@ -31,7 +32,7 @@ function lastAssistantText(turn) {
   for (let index = turn.length - 1; index >= 0; index -= 1) {
     const entry = turn[index];
     if (entry.type !== "assistant") continue;
-    const texts = (entry.message?.content ?? []).filter((block) => block.type === "text");
+    const texts = (entry.message?.content ?? []).filter((block) => block.type === "text" && typeof block.text === "string" && block.text.trim());
     if (texts.length) return texts[texts.length - 1].text;
   }
   return "";
@@ -279,7 +280,7 @@ function runRoleReminder() {
   }
   const text = lines.filter(Boolean).join("\n");
   logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, session: input.session_id });
-  if (text) process.stdout.write(text);
+  if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } }));
 }
 
 export function configWarning(dir = profileDir()) {

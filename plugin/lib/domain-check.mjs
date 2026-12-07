@@ -8,6 +8,7 @@ import { maskStringsAndComments } from "./comment-scan.mjs";
 import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { parseReviewerMarkdown, stripQuotedSpans, verifyReviewerFindings } from "./review-precision.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export { buildDiffContextPack, fingerprintFinding, parseReviewerMarkdown, stripQuotedSpans, verifyFindingQuotes, verifyReviewerFindings };
 
@@ -84,33 +85,37 @@ function readSwallowedMultilineCatch(added, startIdx) {
 function parseUnifiedDiff(patchText) {
   const files = [];
   let current = null;
+  let inHeader = false;
   let oldLine = 0;
   let newLine = 0;
   for (const raw of String(patchText ?? "").split("\n")) {
     if (raw.startsWith("diff --git ")) {
       current = { oldPath: null, newPath: null, added: [], removed: [] };
       files.push(current);
+      inHeader = true;
       continue;
     }
     if (!current) continue;
-    if (raw.startsWith("--- ")) {
+    if (inHeader && raw.startsWith("--- ")) {
       current.oldPath = raw.slice(4).trim().replace(/^a\//, "");
       continue;
     }
-    if (raw.startsWith("+++ ")) {
+    if (inHeader && raw.startsWith("+++ ")) {
       current.newPath = raw.slice(4).trim().replace(/^b\//, "");
       continue;
     }
     const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
     if (hunk) {
+      inHeader = false;
       oldLine = Number(hunk[1]);
       newLine = Number(hunk[2]);
       continue;
     }
-    if (raw.startsWith("+") && !raw.startsWith("+++")) {
+    if (inHeader) continue;
+    if (raw.startsWith("+")) {
       current.added.push({ line: newLine, text: raw.slice(1) });
       newLine += 1;
-    } else if (raw.startsWith("-") && !raw.startsWith("---")) {
+    } else if (raw.startsWith("-")) {
       current.removed.push({ line: oldLine, text: raw.slice(1) });
       oldLine += 1;
     } else if (raw.startsWith(" ")) {
@@ -346,16 +351,17 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
   const effTopology = topology || resolved?.map?.topology || "feature-owner";
   if (!VALID_DOMAINS.has(effDomain)) throw new Error(`invalid domain profile "${effDomain}"; expected one of ${[...VALID_DOMAINS].join(", ")}`);
   if (!VALID_TOPOLOGIES.has(effTopology)) throw new Error(`invalid topology "${effTopology}"; expected one of ${[...VALID_TOPOLOGIES].join(", ")}`);
+  const cleanGitEnv = scrubGitEnv(process.env);
   const patch = execFileSync(
     "git",
-    ["-C", repoDir, "diff", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "-U0", `${base}...${head}`, "--"],
-    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    [...SAFE_GIT_FLAGS, "-C", repoDir, "diff", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "-U0", `${base}...${head}`, "--"],
+    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, env: cleanGitEnv },
   );
-  const changedRaw = execFileSync("git", ["-C", repoDir, "diff", "--no-ext-diff", "--name-only", `${base}...${head}`, "--"], { encoding: "utf8" });
+  const changedRaw = execFileSync("git", [...SAFE_GIT_FLAGS, "-C", repoDir, "diff", "--no-ext-diff", "--no-textconv", "--name-only", `${base}...${head}`, "--"], { encoding: "utf8", env: cleanGitEnv });
   const changedPaths = changedRaw.split("\n").map((s) => s.trim()).filter(Boolean);
   let mergeBase = base;
   try {
-    const mb = execFileSync("git", ["-C", repoDir, "merge-base", base, head], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const mb = execFileSync("git", [...SAFE_GIT_FLAGS, "-C", repoDir, "merge-base", base, head], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: cleanGitEnv }).trim();
     if (mb) mergeBase = mb;
   } catch {}
 
@@ -376,8 +382,8 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
           try {
             const blob = execFileSync(
               "git",
-              ["-C", repoDir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "show", `${head}:${rel}`],
-              { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 8 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
+              [...SAFE_GIT_FLAGS, "-C", repoDir, "show", `${head}:${rel}`],
+              { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 8 * 1024 * 1024, env: cleanGitEnv },
             );
             const full = join(blobDir, rel);
             mkdirSync(dirname(full), { recursive: true });
@@ -402,9 +408,10 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
   for (const item of findings) {
     if (item.rule === "deleted-security-guard" && item.line >= 1) {
       try {
-        const blame = execFileSync("git", ["-C", repoDir, "blame", "-L", `${item.line},${item.line}`, "--porcelain", mergeBase, "--", item.path], {
+        const blame = execFileSync("git", [...SAFE_GIT_FLAGS, "-C", repoDir, "blame", "-L", `${item.line},${item.line}`, "--porcelain", mergeBase, "--", item.path], {
           encoding: "utf8",
           stdio: ["ignore", "pipe", "ignore"],
+          env: cleanGitEnv,
         });
         const summary = blame.split("\n").find((l) => l.startsWith("summary "))?.slice("summary ".length).trim();
         if (summary) {

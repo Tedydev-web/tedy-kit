@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { pathToFileURL } from "node:url";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export const slugOf = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
@@ -15,7 +16,8 @@ export function stamp(date = new Date()) {
 
 const capture = (command, args, cwd) => {
   try {
-    return execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 3000 });
+    const finalArgs = command === "git" ? [...SAFE_GIT_FLAGS, ...args] : args;
+    return execFileSync(command, finalArgs, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 3000, env: scrubGitEnv(process.env) });
   } catch {
     return null;
   }
@@ -71,7 +73,7 @@ export function gitWaiting(dir) {
 
 export function draftPrs(dir) {
   try {
-    const out = execFileSync("gh", ["pr", "list", "--draft", "--author", "@me", "--limit", "100", "--json", "number,title,url"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15000 });
+    const out = execFileSync("gh", ["pr", "list", "--draft", "--author", "@me", "--limit", "100", "--json", "number,title,url"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15000, env: scrubGitEnv(process.env) });
     return { items: JSON.parse(out).map((pr) => `#${pr.number} ${pr.title} ${pr.url}`) };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
@@ -136,6 +138,36 @@ export function parseDraftDueDate(filePath, text = "") {
   return null;
 }
 
+function worktreeHiddenDrift(wtPath) {
+  const raw = capture("git", ["-C", wtPath, "ls-files", "-v", "-z"], wtPath);
+  if (!raw) return false;
+  const sparse = capture("git", ["-C", wtPath, "config", "--bool", "core.sparseCheckout"], wtPath)?.trim() === "true";
+  for (const entry of raw.split("\0")) {
+    if (!entry || !/^[Shscrm] /.test(entry)) continue;
+    if (sparse && entry.startsWith("S ")) continue;
+    const rel = entry.slice(2);
+    const headBlob = capture("git", ["-C", wtPath, "show", `HEAD:${rel}`], wtPath);
+    if (headBlob === null) continue;
+    try {
+      if (readFileSync(join(wtPath, rel), "utf8") !== headBlob) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
+function worktreeHasAutostash(wtPath) {
+  const rel = capture("git", ["-C", wtPath, "rev-parse", "--git-path", "MERGE_AUTOSTASH"], wtPath)?.trim();
+  if (!rel) return false;
+  const abs = resolve(wtPath, rel);
+  try {
+    return existsSync(abs) && readFileSync(abs, "utf8").trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function worktreeIssues(dir) {
   const raw = capture("git", ["-C", dir, "worktree", "list", "--porcelain"], dir);
   if (raw === null || !isRepoRoot(dir)) return [];
@@ -156,10 +188,16 @@ export function worktreeIssues(dir) {
     const isLiveRelease = existsSync(liveRelease) && wtReal === realpathSync(liveRelease);
     const isDetached = lines.includes("detached");
     const dirty = (capture("git", ["-C", wtPath, "status", "--porcelain"], wtPath) ?? "").trim();
-    if (isLiveRelease && !dirty) continue;
+    const hiddenDrift = worktreeHiddenDrift(wtPath);
+    const autostash = worktreeHasAutostash(wtPath);
+    const reflogOnly = Number(capture("git", ["-C", wtPath, "rev-list", "--count", "HEAD", "--not", "--branches", "--tags", "--remotes"], wtPath)?.trim() ?? 0);
+    if (isLiveRelease && !dirty && !hiddenDrift && !autostash && reflogOnly === 0) continue;
     const tags = [];
     if (isDetached) tags.push("detached HEAD");
     if (dirty) tags.push("dirty working tree");
+    if (hiddenDrift) tags.push("hidden skip-worktree/assume-unchanged drift");
+    if (autostash) tags.push("unapplied MERGE_AUTOSTASH");
+    if (reflogOnly > 0) tags.push(`${reflogOnly} reflog_only commit${reflogOnly === 1 ? "" : "s"}`);
     if (tags.length) issues.push(`${wtPath} (${tags.join(", ")})`);
   }
   return issues;

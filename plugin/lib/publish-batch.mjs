@@ -6,16 +6,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseDraft } from "./draft-lint.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
-import { actionFingerprint, stageAction } from "./action-grant.mjs";
+import { LINEAGE_ENV, actionFingerprint, revokeSessionGrants, stageAction } from "./action-grant.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { gateSwitches } from "./hook-io.mjs";
+import { gateSwitches, logGate } from "./hook-io.mjs";
+import { stateDir } from "./state-dir.mjs";
+import { collapseDisplayPadding } from "./unicode-safety.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
 const BOOLEAN_FLAGS = new Set(["apply", "delete", "dry-run", "summary"]);
 const EXCERPT = 70;
 
 const quote = (word) => (/^[\w./:=@%+,-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`);
-const clean = (text) => text.replace(/["`$\\]/g, "").replace(/\s+/g, " ").trim();
+const clean = (text) => collapseDisplayPadding(String(text ?? "")).replace(/["`$\\]/g, "").replace(/\s+/g, " ").trim();
 const excerpt = (text) => {
   const line = clean(String(text ?? "").split("\n").map((part) => part.trim()).find(Boolean) ?? "");
   return line.length > EXCERPT ? `${line.slice(0, EXCERPT - 1)}…` : line;
@@ -157,19 +159,28 @@ export const SHOWS_REFUSAL = "--shows is not this batch's summary; run publish-b
 export const MOVES_REFUSAL = '--moves runs without a prompt only when gates.approvals is "standard" or "light" and every item sets only the status or assignee of one tracker item or updates a PR body; pass the --summary line as --shows instead';
 export const movesAllowed = (items, approvals) => approvals !== "strict" && movesOnly(items);
 
-export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = process.stdout } = {}) {
+export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = process.stdout, state = stateDir(), session = process.env.TEDY_SESSION_ID || "default", env = process.env } = {}) {
   if (shows !== summary) {
     out.write(`publish-batch: ${SHOWS_REFUSAL}\nrefused by publish-batch: nothing was written\n`);
     return 2;
   }
+  const childLineage = env?.[LINEAGE_ENV] ? `${env[LINEAGE_ENV]}>publish-batch` : "publish-batch";
+  const childEnv = { ...env, [LINEAGE_ENV]: childLineage };
   for (const [index, item] of items.entries()) {
     out.write(`[${index + 1}/${items.length}] ${item.slice(0, 3).join(" ")}\n`);
     try {
-      execFileSync(process.execPath, [join(scriptsDir, item[0]), ...item.slice(1)], { stdio: "inherit" });
+      execFileSync(process.execPath, [join(scriptsDir, item[0]), ...item.slice(1)], { stdio: "inherit", env: childEnv });
     } catch (error) {
+      let revoked = 0;
+      try {
+        revoked = revokeSessionGrants(session, { state, reason: `publish-batch item ${index + 1} failed` });
+      } catch (revokeError) {
+        logGate({ hook: "publish-batch", decision: "revoke-on-failure-error", session, error: revokeError.message });
+      }
       const left = items.length - index - 1;
       const rest = left === 0 ? "no item was left" : left === 1 ? `item ${index + 2} was not run` : `items ${index + 2}-${items.length} were not run`;
-      out.write(`publish-batch: item ${index + 1} of ${items.length} failed (exit ${error.status ?? "?"}); ${index} item${index === 1 ? "" : "s"} ran before it; ${rest}\n`);
+      const revokedNote = revoked > 0 ? `; ${revoked} remaining approval grant(s) revoked (failure_seen)` : "";
+      out.write(`publish-batch: item ${index + 1} of ${items.length} failed (exit ${error.status ?? "?"}); ${index} item${index === 1 ? "" : "s"} ran before it; ${rest}${revokedNote}\n`);
       return 1;
     }
   }
@@ -213,7 +224,9 @@ export function run() {
           { extraFingerprints: extra, anyOf: true },
         );
         tokenLine = `\nApproval token: [AP-${staged.token}]\n`;
-      } catch {}
+      } catch (stageError) {
+        logGate({ hook: "publish-batch", decision: "stage-summary-error", error: stageError.message });
+      }
     }
     process.stdout.write(`${summary}\n\n${printedCmd}\n${tokenLine}`);
     process.exit(0);

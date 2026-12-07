@@ -1,18 +1,33 @@
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
+import { stripCommentsKeepStrings } from "./comment-scan.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const EXAMPLE_FILE = /(^|\/)\.env(?:\.[\w-]+)*\.(?:example|sample|template|dist)$/;
 const CODE_GLOBS = ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"];
 const EXCLUDED_PATHS = [":(exclude)**/node_modules/**", ":(exclude)**/dist/**", ":(exclude)**/build/**", ":(exclude)**/*.test.*", ":(exclude)**/*.spec.*", ":(exclude)**/__tests__/**"];
-const READ_PATTERN = String.raw`(process\.env|import\.meta\.env)(\.[A-Z_][A-Z0-9_]*|\[["'][A-Z_][A-Z0-9_]*["']\])`;
-const NAME_IN_READ = /([A-Z_][A-Z0-9_]*)["']?\]?$/;
+const CANDIDATE_PATTERN = String.raw`(process\.env|import\.meta\.env)`;
+const MEMBER_READ = /\b(?:process\.env|import\.meta\.env)(?:\.([A-Z_][A-Z0-9_]*)|\[["']([A-Z_][A-Z0-9_]*)["']\])(?!\s*=(?!=))/g;
+const DESTRUCTURE_READ = /\{([^{}]+)\}\s*=\s*(?:process\.env|import\.meta\.env)\b/g;
+const PUBLIC_CLIENT_PREFIX = /^(?:NEXT_PUBLIC_|VITE_|REACT_APP_|NUXT_PUBLIC_|PUBLIC_|EXPO_PUBLIC_|GATSBY_|SVELTE_PUBLIC_)/;
+const CLIENT_SECRET_PART = /(?:^|_)(?:SECRET|PRIVATE_KEY|PRIV_KEY|API_KEY|ACCESS_KEY|AUTH_TOKEN|ACCESS_TOKEN|REFRESH_TOKEN|PASSWORD|PASSWD|CREDENTIALS?|SIGNING_KEY|WEBHOOK_SECRET|SERVICE_ROLE|MASTER_KEY|DATABASE_URL|DB_PASSWORD|JWT_SECRET|ENCRYPTION_KEY|STRIPE_SECRET|CLIENT_SECRET)(?:$|_)/;
 const EXAMPLE_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
 const PLATFORM_NAMES = new Set(["NODE_ENV", "MODE", "DEV", "PROD", "SSR", "BASE_URL", "CI", "BUILD_NUMBER", "BUILD_ID", "BUILD_URL", "BUILD_TAG", "JOB_NAME", "JOB_URL", "WORKSPACE", "BRANCH_NAME", "CHANGE_ID", "CHANGE_TARGET", "CHANGE_BRANCH", "GIT_COMMIT", "GIT_BRANCH", "NODE_NAME", "EXECUTOR_NUMBER", "GITHUB_ACTIONS", "GITHUB_SHA", "GITHUB_REF", "GITHUB_REF_NAME", "GITHUB_RUN_ID", "GITHUB_RUN_NUMBER", "GITHUB_REPOSITORY", "GITHUB_WORKSPACE", "GITHUB_EVENT_NAME", "RUNNER_OS", "RUNNER_TEMP", "AWS_APP_ID", "AWS_BRANCH", "AWS_BRANCH_ARN", "AWS_CLONE_URL", "AWS_COMMIT_ID", "AWS_JOB_ID", "AWS_PULL_REQUEST_ID"]);
 const SHARED = "(no example)";
-const NOT_CHECKED = "not checked: names read through a config loader or schema (env.X, t3-env, zod), dynamic keys, destructuring from process.env, and non-JS code";
+const NOT_CHECKED = "not checked: names read through a config loader or schema (env.X, t3-env, zod), dynamic keys, and non-JS code";
 
-const gitIn = (dir) => (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+const gitIn = (dir) => (...args) =>
+  execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: scrubGitEnv(process.env),
+  });
+
+export function isPublicClientSecret(name) {
+  return PUBLIC_CLIENT_PREFIX.test(name) && CLIENT_SECRET_PART.test(name);
+}
 
 function commitOf(git, ref) {
   try {
@@ -22,20 +37,39 @@ function commitOf(git, ref) {
   }
 }
 
+function extractEnvReadsFromSource(source, file) {
+  const dot = file.lastIndexOf(".");
+  const ext = dot === -1 ? "" : file.slice(dot + 1).toLowerCase();
+  const code = stripCommentsKeepStrings(source, ext);
+  const found = [];
+  for (const match of code.matchAll(MEMBER_READ)) {
+    const name = match[1] || match[2];
+    if (name && !PLATFORM_NAMES.has(name)) found.push(name);
+  }
+  for (const match of code.matchAll(DESTRUCTURE_READ)) {
+    for (const part of match[1].split(",")) {
+      const key = part.trim().match(/^([A-Z_][A-Z0-9_]*)(?:\s*[:=]|$)/)?.[1];
+      if (key && !PLATFORM_NAMES.has(key)) found.push(key);
+    }
+  }
+  return found;
+}
+
 function readsAt(git, rev) {
   let out = "";
   try {
-    out = git("grep", "-I", "-o", "-E", READ_PATTERN, rev, "--", ...CODE_GLOBS, ...EXCLUDED_PATHS);
+    out = git("grep", "-I", "-l", "-z", "-E", CANDIDATE_PATTERN, rev, "--", ...CODE_GLOBS, ...EXCLUDED_PATHS);
   } catch (error) {
     if (error.status !== 1) throw error;
   }
   const reads = [];
-  for (const line of out.split("\n")) {
-    if (!line) continue;
-    const rest = line.slice(rev.length + 1);
-    const cut = rest.lastIndexOf(":");
-    const name = rest.slice(cut + 1).match(NAME_IN_READ)?.[1];
-    if (name && !PLATFORM_NAMES.has(name)) reads.push({ file: rest.slice(0, cut), name });
+  for (const entry of out.split("\0")) {
+    if (!entry) continue;
+    const file = entry.startsWith(`${rev}:`) ? entry.slice(rev.length + 1) : entry;
+    const content = git("show", `${rev}:${file}`);
+    for (const name of extractEnvReadsFromSource(content, file)) {
+      reads.push({ file, name });
+    }
   }
   return reads;
 }
@@ -83,6 +117,7 @@ export function envNames(dir, base, head) {
   const sharedThen = before.get(SHARED) ?? new Map();
   const sharedNew = [...sharedNow.keys()].filter((name) => !sharedThen.has(name));
   const scopes = [];
+  const publicSecrets = [];
   for (const folder of sorted(new Set([...folders, ...after.keys()]))) {
     const ownNow = after.get(folder) ?? new Map();
     const ownThen = before.get(folder) ?? new Map();
@@ -96,9 +131,27 @@ export function envNames(dir, base, head) {
     const stale = sorted([...listedNow].filter((name) => readThen.has(name) && !readNow.has(name)));
     const removedFromExample = folder === SHARED ? [] : sorted([...listedThen].filter((name) => !listedNow.has(name)));
     const storeCheck = folder === SHARED && folders.size ? [] : sorted(new Set([...newReads, ...(folder === SHARED ? [] : sharedNew), ...[...listedNow].filter((name) => !listedThen.has(name))]));
-    if (newReads.length || missing.length || addedUnused.length || stale.length || removedFromExample.length) scopes.push({ folder, newReads, missing: missing.map((name) => ({ name, file: ownNow.get(name) })), addedUnused: folder === SHARED ? [] : addedUnused, stale: folder === SHARED ? [] : stale, removedFromExample, storeCheck });
+    const scopePublicSecrets = sorted(
+      new Set([
+        ...newReads.filter(isPublicClientSecret),
+        ...(folder === SHARED ? [] : [...listedNow].filter((name) => !listedThen.has(name) && isPublicClientSecret(name))),
+      ]),
+    ).map((name) => ({ name, file: ownNow.get(name) ?? `${folder === "." ? "" : `${folder}/`}.env.example` }));
+    publicSecrets.push(...scopePublicSecrets);
+    if (newReads.length || missing.length || addedUnused.length || stale.length || removedFromExample.length || scopePublicSecrets.length) {
+      scopes.push({
+        folder,
+        newReads,
+        missing: missing.map((name) => ({ name, file: ownNow.get(name) })),
+        addedUnused: folder === SHARED ? [] : addedUnused,
+        stale: folder === SHARED ? [] : stale,
+        removedFromExample,
+        storeCheck,
+        publicSecrets: scopePublicSecrets,
+      });
+    }
   }
-  return { base, head, headSha, mergeBase, scopes };
+  return { base, head, headSha, mergeBase, scopes, publicSecrets };
 }
 
 const listed = (label, items) => `  ${label}: ${items.length ? items.join(", ") : "none"}`;
@@ -113,6 +166,9 @@ export function formatEnvNames(result) {
     lines.push(listed("no longer read but still in the example (author)", scope.stale));
     lines.push(listed("removed from the example", scope.removedFromExample));
     lines.push(listed("new names to check in each environment's store (user)", scope.storeCheck));
+    if (scope.publicSecrets?.length) {
+      lines.push(listed("client-public prefix on secret-like name (security)", scope.publicSecrets.map((entry) => `${entry.name} (${entry.file})`)));
+    }
   }
   lines.push(NOT_CHECKED);
   return lines.join("\n");

@@ -3,21 +3,21 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve, sep } from "node:path";
 import { stripCommentsKeepStrings } from "./comment-scan.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const CODE_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs"];
 const ANY_IMPORT_RE = /(?:from\s+['"]([^'"]+)['"]|require\s*\(\s*['"]([^'"]+)['"]\s*\))/g;
 const NAMED_IMPORT_RE = /import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]([^'"]+)['"]/g;
 const EXPORT_SYM_RE = /export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g;
-const SAFE_GIT = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false"];
+const SAFE_GIT = SAFE_GIT_FLAGS;
 const EXTERNAL_EVIDENCE_RE = /(?:\bPRD\b|\bEPIC\s+\d+|\bUC_[A-Z0-9_]+\b|\bFigma\b|node-id=)/i;
 const EXPORT_CONDITIONS = ["source", "types", "import", "module", "default", "require", "node", "browser"];
 
-const gitEnv = () => ({
-  ...process.env,
-  GIT_OPTIONAL_LOCKS: "0",
-  GIT_NO_LAZY_FETCH: "1",
-  GIT_ALLOW_PROTOCOL: "",
-});
+const gitEnv = () =>
+  scrubGitEnv(process.env, {
+    GIT_NO_LAZY_FETCH: "1",
+    GIT_ALLOW_PROTOCOL: "",
+  });
 
 export function normalizeCodeSnippet(snippet) {
   const lines = stripCommentsKeepStrings(String(snippet ?? ""))

@@ -359,7 +359,7 @@ function isAgyTarget(target, agy, { deleting = false } = {}) {
 
 const agyCodeMentions = (text, agy) => NAMES_AGY_SETTINGS.test(text) || [...agy.exact, ...agy.subtrees].some((item) => text.includes(item));
 
-function changesAgySettings(dir, tokens, command, agy) {
+function changesAgySettings(dir, tokens, command, agy, trusted = (path) => inside(KIT_ROOT, path)) {
   const reads = readsOnly(dir, command, GIT_READS) || interpreterInspectable(dir, tokens, command);
   const changed = (at) => !reads || writtenAt(tokens, at);
   const deleting = DELETERS.has(basename(command[0] ?? ""));
@@ -370,7 +370,7 @@ function changesAgySettings(dir, tokens, command, agy) {
     }),
   );
   if (candidateLists.some((candidates, at) => changed(at) && candidates.some((target) => isAgyTarget(target, agy, { deleting })))) return true;
-  return namesInCode(dir, command, (text) => agyCodeMentions(text, agy), (path) => inside(KIT_ROOT, path));
+  return namesInCode(dir, command, (text) => agyCodeMentions(text, agy), trusted);
 }
 
 const realFile = realDeep;
@@ -378,7 +378,7 @@ const realFile = realDeep;
 const STRONGER = [KILL_SWITCH_REASON, TIER_RECORD_REASON, UNDIFFABLE_TIER_REASON];
 const stronger = (a, b) => (!a ? b : !b ? a : STRONGER.indexOf(a) <= STRONGER.indexOf(b) ? a : b);
 
-function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
+function changesTiers(dir, tokens, command, { profile, records, killSwitch }, trusted = (path) => inside(KIT_ROOT, path)) {
   const name = basename(command[0] ?? "");
   const git = gitShape(dir, command);
   const treeWrite = GIT_TREE_WRITES.has(git.sub) && !(git.sub === "stash" && ["list", "show"].includes(command[command.indexOf("stash") + 1]));
@@ -402,7 +402,7 @@ function changesTiers(dir, tokens, command, { profile, records, killSwitch }) {
   });
   if (found) return found;
   const named = (text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects"));
-  return namesInCode(dir, command, named, (path) => inside(KIT_ROOT, path)) ? UNDIFFABLE_TIER_REASON : null;
+  return namesInCode(dir, command, named, trusted) ? UNDIFFABLE_TIER_REASON : null;
 }
 
 function tierEdit(input, target, places) {
@@ -563,8 +563,8 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (!reads && (landsGuardedName(dir, tokens, places.profile) || writesInline(tokens, patterns))) return REASON;
       if (inspectable && namesInCode(dir, command, (body) => patterns.some((pattern) => pattern.test(body)), trustedKit)) return REASON;
       settingsChange ||= changesSettings(dir, tokens, command, files, trustedKit);
-      agySettingsChange ||= changesAgySettings(dir, tokens, command, agy);
-      tierChange = stronger(tierChange, changesTiers(dir, tokens, command, places));
+      agySettingsChange ||= changesAgySettings(dir, tokens, command, agy, trustedKit);
+      tierChange = stronger(tierChange, changesTiers(dir, tokens, command, places, trustedKit));
     }
   }
   return settingsChange ? SETTINGS_REASON : agySettingsChange ? AGY_SETTINGS_REASON : tierChange;

@@ -3344,7 +3344,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, 3-state `naive` eval calibration, hook-liveness verification, and `$0` 9-skill negative-`owner` routing evals).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, 3-state `naive` eval calibration, hook-liveness verification, and `$0` 9-skill negative-`owner` routing evals) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`source-tokens` lexer, `scrubGitEnv`, and Track 1 live bugfixes).",
       "decisionBullets": [
         "**Gate bypass closures, zero `knownGitLeaks`, and homogeneous bundle leases (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/shell-program-arguments.mjs`, `plugin/lib/shell-unreadab",
         "Normalizes Antigravity `manage_task` `send_input` into `Bash` and restricts `tedy-reviewer` to `manage_task` `list|status`; blocks interpreter inline one-liners (`-e`, `-p`, `-c`, ",
@@ -3391,6 +3391,10 @@
         {
           "id": "0076",
           "kind": "extends"
+        },
+        {
+          "id": "0078",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -3436,7 +3440,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening).",
       "decisionBullets": [
         "**Gate, redaction, Unicode, lock, CLI contract, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/lib/cli-flags.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/gates/rev",
         "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`); enforces schema-validated CLI flags (`unknownFlags` fail-closed exit `2` in `cli-flags.mjs`",
@@ -3470,6 +3474,10 @@
       "successors": [
         {
           "id": "0077",
+          "kind": "extends"
+        },
+        {
+          "id": "0078",
           "kind": "extends"
         }
       ],
@@ -3545,7 +3553,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-07 (user decisions: execute all 13 Challenger-hardened `v0.52` items `V052-01`–`V052-10` and `V052-12`–`V052-14` stacked above [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), deferring `V052-11` (`agent-core.md` rewrite), `L3`/`L4` probes (`PreModelSwitch`, `PreCompact`, `metadata.user_markdown`, `PreToolUse.overwrite`), and personal `~/.claude/` host edits to a separate post-PR review proposal). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md).",
+      "statusLine": "Status: accepted 2026-12-07 (user decisions: execute all 13 Challenger-hardened `v0.52` items `V052-01`–`V052-10` and `V052-12`–`V052-14` stacked above [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), deferring `V052-11` (`agent-core.md` rewrite), `L3`/`L4` probes (`PreModelSwitch`, `PreCompact`, `metadata.user_markdown`, `PreToolUse.overwrite`), and personal `~/.claude/` host edits to a separate post-PR review proposal). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 bugfixes).",
       "decisionBullets": [
         "**O(1) Antigravity `CHECKPOINT` compaction recovery and `ASK_QUESTION` carryover (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/hook-io.mjs`, `plugin/lib/session-hooks.mjs`, `plug",
         "Scan a `128 KB` tail of compact `transcript.jsonl` (never `transcript_full.jsonl` when compact exists) with a raw `\"CHECKPOINT\"` substring check before any `JSON.parse`; load `read",
@@ -3580,7 +3588,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0078",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0077"
       ],
@@ -3611,6 +3624,83 @@
         "plugin/lib/tedy-cli.mjs",
         "plugin/lib/verified-eval.mjs",
         "plugin/shared/agent-core.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0078",
+      "file": "docs/adr/0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md",
+      "title": "Track 1 — Twenty live bugfixes, `source-tokens` JS/TS lexer, redaction hardening, and git/worktree/dual-host gate closures",
+      "date": "2026-12-07",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 1 plan from the 100%-manifest 29-project distillation covering all 20 verified `v0.50.0` live bugs, zero-dependency `source-tokens` lexer, PEM/shadow-copy/redirect redaction hardening, dirty-tree/worktree/batch/dual-host gate hardening, deterministic graph sorting and BFS shortest-cycle witness, bidirectional living-spec and heading-anchor checks, and strict release re-tag and single-tag rollback). Extends [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md).",
+      "decisionBullets": [
+        "**Zero-dependency JS/TS lexer and scanning fixes (`plugin/lib/source-tokens.mjs`, `plugin/lib/safe-git-env.mjs`, `plugin/lib/comment-scan.mjs`, `plugin/lib/domain-check.mjs`, `plug",
+        "Extract `scanCStyleSource` into `plugin/lib/source-tokens.mjs` tracking control-flow parens, block-vs-object braces (including class/object methods and TypeScript generic/return-ty",
+        "Add `inHeader` tracking to `parseUnifiedDiff` in `domain-check.mjs`, expand `SUPPRESSION_RULES` in `weakened-tests.mjs` with coverage, mutation, and security-scanner pragmas, compa",
+        "**Redaction, firewall, and script-escaping hardening (`plugin/lib/api-request.mjs`, `plugin/lib/public-scan.mjs`, `plugin/lib/unicode-safety.mjs`, `plugin/lib/hook-io.mjs`, `plugin",
+        "Expand `SECRET_SHAPE` with 12+ vendor token formats, replace the greedy PEM regex with a linear two-end line walker covering short (`1–23`-char) final base64 lines on complete and ",
+        "Add recursive leaf + key-context `redactValue` (preserving `AP-<8hex>` approval IDs and git SHAs), `readStdinBounded` (`1 MiB` cap), and `spillHookOutput` (`10,000`-char `O_EXCL` `"
+      ],
+      "predecessors": [
+        {
+          "id": "0075",
+          "kind": "extends"
+        },
+        {
+          "id": "0076",
+          "kind": "extends"
+        },
+        {
+          "id": "0077",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0078"
+      ],
+      "livePaths": [
+        "kit.manifest.json",
+        "plugin/agents/reviewer.md",
+        "plugin/gates/context-firewall-gate.mjs",
+        "plugin/gates/git-gate.mjs",
+        "plugin/gates/profile-guard-gate.mjs",
+        "plugin/gates/reviewer-gate.mjs",
+        "plugin/lib/action-grant.mjs",
+        "plugin/lib/antigravity-hook.mjs",
+        "plugin/lib/api-request.mjs",
+        "plugin/lib/cli-registry.mjs",
+        "plugin/lib/comment-scan.mjs",
+        "plugin/lib/domain-check.mjs",
+        "plugin/lib/domain-context.mjs",
+        "plugin/lib/dual-host-smoke.mjs",
+        "plugin/lib/hook-io.mjs",
+        "plugin/lib/kit-checks.mjs",
+        "plugin/lib/kit-ctl.mjs",
+        "plugin/lib/kit-graph-html.mjs",
+        "plugin/lib/kit-graph.mjs",
+        "plugin/lib/pending.mjs",
+        "plugin/lib/pr-env-names.mjs",
+        "plugin/lib/pr-execution-surface.mjs",
+        "plugin/lib/public-scan.mjs",
+        "plugin/lib/publish-batch.mjs",
+        "plugin/lib/push-report.mjs",
+        "plugin/lib/pushed-claude-settings.mjs",
+        "plugin/lib/release.mjs",
+        "plugin/lib/safe-git-env.mjs",
+        "plugin/lib/session-hooks.mjs",
+        "plugin/lib/source-pin-git.mjs",
+        "plugin/lib/source-tokens.mjs",
+        "plugin/lib/studio-render.mjs",
+        "plugin/lib/ui-layout-check.mjs",
+        "plugin/lib/unicode-safety.mjs",
+        "plugin/lib/weakened-tests.mjs",
+        "plugin/shared/source-access.md",
+        "plugin/skills/review-pr/references/follow-up.md",
+        "plugin/skills/review-pr/references/stack-checks.md",
+        "plugin/skills/review-pr/references/status-after-merge.md"
       ],
       "historicalPaths": []
     }
@@ -4389,6 +4479,24 @@
       "target": "0076",
       "kind": "extends",
       "clause": "Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `M"
+    },
+    {
+      "source": "0078",
+      "target": "0075",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u202"
+    },
+    {
+      "source": "0078",
+      "target": "0076",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `M"
+    },
+    {
+      "source": "0078",
+      "target": "0077",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 b"
     }
   ],
   "movedPaths": {
@@ -5375,6 +5483,9 @@
       "0027",
       "0034"
     ],
+    "plugin/skills/advisor/SKILL.md": [
+      "0069"
+    ],
     "plugin/skills/advisor/references/domain-and-topology-overlays.md": [
       "0069"
     ],
@@ -5387,8 +5498,24 @@
     "plugin/skills/advisor/references/system-and-role-design.md": [
       "0069"
     ],
-    "plugin/skills/advisor/SKILL.md": [
-      "0069"
+    "plugin/skills/dev/SKILL.md": [
+      "0010",
+      "0012",
+      "0015",
+      "0018",
+      "0023",
+      "0024",
+      "0025",
+      "0027",
+      "0029",
+      "0032",
+      "0034",
+      "0035",
+      "0037",
+      "0055",
+      "0057",
+      "0061",
+      "0063"
     ],
     "plugin/skills/dev/evals/harness/arm-launch.mjs": [
       "0032"
@@ -5447,30 +5574,22 @@
     "plugin/skills/dev/references/settling-findings.md": [
       "0055"
     ],
-    "plugin/skills/dev/SKILL.md": [
-      "0010",
-      "0012",
-      "0015",
-      "0018",
-      "0023",
-      "0024",
-      "0025",
-      "0027",
+    "plugin/skills/devops/SKILL.md": [
       "0029",
-      "0032",
-      "0034",
       "0035",
       "0037",
-      "0055",
       "0057",
-      "0061",
-      "0063"
+      "0062"
     ],
     "plugin/skills/devops/evals/baseline-261117.json": [
       "0028"
     ],
     "plugin/skills/devops/evals/fixtures/devops-standards.md": [
       "0028"
+    ],
+    "plugin/skills/devops/evals/harness/README.md": [
+      "0028",
+      "0043"
     ],
     "plugin/skills/devops/evals/harness/eval-options.mjs": [
       "0028",
@@ -5486,10 +5605,6 @@
     ],
     "plugin/skills/devops/evals/harness/list-failures.mjs": [
       "0028"
-    ],
-    "plugin/skills/devops/evals/harness/README.md": [
-      "0028",
-      "0043"
     ],
     "plugin/skills/devops/evals/harness/run-arm.mjs": [
       "0028",
@@ -5603,13 +5718,6 @@
     "plugin/skills/devops/references/vercel.md": [
       "0028"
     ],
-    "plugin/skills/devops/SKILL.md": [
-      "0029",
-      "0035",
-      "0037",
-      "0057",
-      "0062"
-    ],
     "plugin/skills/pending/SKILL.md": [
       "0015",
       "0018",
@@ -5618,14 +5726,6 @@
       "0021",
       "0022",
       "0023"
-    ],
-    "plugin/skills/pm/references/comment-channels.md": [
-      "0020",
-      "0022",
-      "0023",
-      "0030",
-      "0062",
-      "0064"
     ],
     "plugin/skills/pm/SKILL.md": [
       "0012",
@@ -5644,11 +5744,39 @@
       "0064",
       "0067"
     ],
+    "plugin/skills/pm/references/comment-channels.md": [
+      "0020",
+      "0022",
+      "0023",
+      "0030",
+      "0062",
+      "0064"
+    ],
     "plugin/skills/reconcile/SKILL.md": [
       "0015",
       "0023",
       "0031",
       "0035"
+    ],
+    "plugin/skills/review-pr/SKILL.md": [
+      "0012",
+      "0015",
+      "0020",
+      "0022",
+      "0023",
+      "0024",
+      "0025",
+      "0027",
+      "0029",
+      "0030",
+      "0031",
+      "0035",
+      "0037",
+      "0057",
+      "0061",
+      "0062",
+      "0064",
+      "0067"
     ],
     "plugin/skills/review-pr/references/checkout.md": [
       "0004",
@@ -5702,26 +5830,6 @@
       "0023",
       "0025",
       "0033",
-      "0064",
-      "0067"
-    ],
-    "plugin/skills/review-pr/SKILL.md": [
-      "0012",
-      "0015",
-      "0020",
-      "0022",
-      "0023",
-      "0024",
-      "0025",
-      "0027",
-      "0029",
-      "0030",
-      "0031",
-      "0035",
-      "0037",
-      "0057",
-      "0061",
-      "0062",
       "0064",
       "0067"
     ],
@@ -6681,9 +6789,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 6,
-      "headAdr": "0077",
+      "totalAdrs": 7,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0076",
         "0075",
@@ -6747,9 +6856,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 18,
-      "headAdr": "0077",
+      "totalAdrs": 19,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0076",
         "0074",
@@ -6964,9 +7074,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/context-firewall-gate.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0077",
+      "totalAdrs": 4,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0076",
         "0067"
@@ -6975,9 +7086,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/git-gate.mjs": {
-      "totalAdrs": 25,
-      "headAdr": "0075",
+      "totalAdrs": 26,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0075",
         "0067",
         "0064",
@@ -7248,9 +7360,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/profile-guard-gate.mjs": {
-      "totalAdrs": 23,
-      "headAdr": "0077",
+      "totalAdrs": 24,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0076",
         "0075",
@@ -7447,9 +7560,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/reviewer-gate.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0076",
+      "totalAdrs": 13,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0074",
         "0073",
@@ -7593,9 +7707,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/action-grant.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075",
         "0067"
@@ -7657,9 +7772,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-hook.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0077",
+      "totalAdrs": 9,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0076",
         "0075",
@@ -7702,9 +7818,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/api-request.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0058",
         "0045"
@@ -7811,9 +7928,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/cli-registry.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0074"
       ],
@@ -7821,9 +7939,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/comment-scan.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075"
       ],
@@ -8032,9 +8151,10 @@
       ]
     },
     "plugin/lib/domain-check.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0076",
+      "totalAdrs": 5,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075",
         "0074",
@@ -8044,9 +8164,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/domain-context.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075",
         "0074"
@@ -8107,9 +8228,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/dual-host-smoke.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0077",
+      "totalAdrs": 3,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0068"
       ],
@@ -8319,9 +8441,10 @@
       ]
     },
     "plugin/lib/hook-io.mjs": {
-      "totalAdrs": 13,
-      "headAdr": "0077",
+      "totalAdrs": 14,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0076",
         "0068",
@@ -8728,9 +8851,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-checks.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0076",
+      "totalAdrs": 6,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075",
         "0069",
@@ -8747,9 +8871,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-ctl.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0076",
+      "totalAdrs": 7,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075",
         "0074",
@@ -8794,18 +8919,20 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-graph-html.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0070",
+      "totalAdrs": 2,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0070"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/kit-graph.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0076",
+      "totalAdrs": 5,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0074",
         "0071",
@@ -8958,9 +9085,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pending.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0071",
+      "totalAdrs": 7,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0071",
         "0023"
       ],
@@ -8982,9 +9110,11 @@
       ]
     },
     "plugin/lib/pr-env-names.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0033",
-      "governingAdrs": [],
+      "totalAdrs": 2,
+      "headAdr": "0078",
+      "governingAdrs": [
+        "0078"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0033",
@@ -9000,9 +9130,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pr-execution-surface.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0076",
+      "totalAdrs": 2,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076"
       ],
       "partiallyAmendedAdrs": [],
@@ -9460,9 +9591,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/public-scan.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0069"
       ],
@@ -9503,9 +9635,10 @@
       ]
     },
     "plugin/lib/publish-batch.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0074",
+      "totalAdrs": 6,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0074",
         "0067",
         "0025"
@@ -9530,9 +9663,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/push-report.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0076",
+      "totalAdrs": 5,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075",
         "0041"
@@ -9552,9 +9686,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pushed-claude-settings.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0075",
+      "totalAdrs": 7,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0075",
         "0058",
         "0045"
@@ -9644,9 +9779,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/release.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0071",
+      "totalAdrs": 9,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0071",
         "0069",
         "0059",
@@ -9884,6 +10020,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/lib/safe-git-env.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0078",
+      "governingAdrs": [
+        "0078"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/schema-builders.mjs": {
       "totalAdrs": 1,
       "headAdr": "0026",
@@ -9916,9 +10061,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 16,
-      "headAdr": "0077",
+      "totalAdrs": 17,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0077",
         "0076",
         "0069",
@@ -10034,9 +10180,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/source-pin-git.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0075",
+      "totalAdrs": 3,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0075"
       ],
       "partiallyAmendedAdrs": [
@@ -10072,6 +10219,15 @@
       "historicalAdrs": [
         "0015"
       ]
+    },
+    "plugin/lib/source-tokens.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0078",
+      "governingAdrs": [
+        "0078"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
     },
     "plugin/lib/state-dir.mjs": {
       "totalAdrs": 1,
@@ -10116,9 +10272,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio-render.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0072"
       ],
@@ -10203,9 +10360,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/ui-layout-check.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0073"
       ],
@@ -10222,9 +10380,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/unicode-safety.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0076",
+      "totalAdrs": 2,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076"
       ],
       "partiallyAmendedAdrs": [],
@@ -10259,9 +10418,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/weakened-tests.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0076",
         "0075",
         "0063"
@@ -11243,9 +11403,10 @@
       ]
     },
     "plugin/shared/source-access.md": {
-      "totalAdrs": 9,
-      "headAdr": "0064",
+      "totalAdrs": 10,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0064",
         "0058",
         "0051",
@@ -11426,6 +11587,17 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/skills/advisor/SKILL.md": {
+      "totalAdrs": 3,
+      "headAdr": "0072",
+      "governingAdrs": [
+        "0072",
+        "0070",
+        "0069"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/skills/advisor/references/": {
       "totalAdrs": 1,
       "headAdr": "0069",
@@ -11472,16 +11644,81 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
-    "plugin/skills/advisor/SKILL.md": {
-      "totalAdrs": 3,
-      "headAdr": "0072",
+    "plugin/skills/dev/SKILL.md": {
+      "totalAdrs": 19,
+      "headAdr": "0073",
       "governingAdrs": [
-        "0072",
-        "0070",
-        "0069"
+        "0073",
+        "0063",
+        "0061",
+        "0057",
+        "0055",
+        "0037",
+        "0029",
+        "0025",
+        "0023"
       ],
-      "partiallyAmendedAdrs": [],
-      "historicalAdrs": []
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0035",
+          "overriddenOrAmendedBy": [
+            "0067 (amends)"
+          ]
+        },
+        {
+          "id": "0034",
+          "overriddenOrAmendedBy": [
+            "0052 (supersedes)"
+          ]
+        },
+        {
+          "id": "0032",
+          "overriddenOrAmendedBy": [
+            "0049 (amends)",
+            "0075 (amends)",
+            "0075 (extends)"
+          ]
+        },
+        {
+          "id": "0027",
+          "overriddenOrAmendedBy": [
+            "0031 (amends)",
+            "0033 (extends)",
+            "0034 (supersedes)",
+            "0054 (amends)",
+            "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0024",
+          "overriddenOrAmendedBy": [
+            "0025 (amends)",
+            "0026 (amends)",
+            "0028 (extends)",
+            "0030 (extends)"
+          ]
+        },
+        {
+          "id": "0012",
+          "overriddenOrAmendedBy": [
+            "0015 (amends)",
+            "0025 (amends)",
+            "0067 (amends)"
+          ]
+        },
+        {
+          "id": "0010",
+          "overriddenOrAmendedBy": [
+            "0027 (amends)",
+            "0063 (amends)"
+          ]
+        }
+      ],
+      "historicalAdrs": [
+        "0019",
+        "0018",
+        "0015"
+      ]
     },
     "plugin/skills/dev/evals/": {
       "totalAdrs": 1,
@@ -11763,81 +12000,30 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
-    "plugin/skills/dev/SKILL.md": {
-      "totalAdrs": 19,
-      "headAdr": "0073",
+    "plugin/skills/devops/SKILL.md": {
+      "totalAdrs": 5,
+      "headAdr": "0057",
       "governingAdrs": [
-        "0073",
-        "0063",
-        "0061",
         "0057",
-        "0055",
         "0037",
-        "0029",
-        "0025",
-        "0023"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0062",
+          "overriddenOrAmendedBy": [
+            "0064 (amends)",
+            "0067 (amends)"
+          ]
+        },
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
             "0067 (amends)"
           ]
-        },
-        {
-          "id": "0034",
-          "overriddenOrAmendedBy": [
-            "0052 (supersedes)"
-          ]
-        },
-        {
-          "id": "0032",
-          "overriddenOrAmendedBy": [
-            "0049 (amends)",
-            "0075 (amends)",
-            "0075 (extends)"
-          ]
-        },
-        {
-          "id": "0027",
-          "overriddenOrAmendedBy": [
-            "0031 (amends)",
-            "0033 (extends)",
-            "0034 (supersedes)",
-            "0054 (amends)",
-            "0061 (amends)"
-          ]
-        },
-        {
-          "id": "0024",
-          "overriddenOrAmendedBy": [
-            "0025 (amends)",
-            "0026 (amends)",
-            "0028 (extends)",
-            "0030 (extends)"
-          ]
-        },
-        {
-          "id": "0012",
-          "overriddenOrAmendedBy": [
-            "0015 (amends)",
-            "0025 (amends)",
-            "0067 (amends)"
-          ]
-        },
-        {
-          "id": "0010",
-          "overriddenOrAmendedBy": [
-            "0027 (amends)",
-            "0063 (amends)"
-          ]
         }
       ],
-      "historicalAdrs": [
-        "0019",
-        "0018",
-        "0015"
-      ]
+      "historicalAdrs": []
     },
     "plugin/skills/devops/evals/": {
       "totalAdrs": 1,
@@ -11866,6 +12052,22 @@
       "totalAdrs": 1,
       "headAdr": "0028",
       "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0028",
+          "overriddenOrAmendedBy": [
+            "0030 (amends)"
+          ]
+        }
+      ],
+      "historicalAdrs": []
+    },
+    "plugin/skills/devops/evals/harness/README.md": {
+      "totalAdrs": 2,
+      "headAdr": "0043",
+      "governingAdrs": [
+        "0043"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -11929,22 +12131,6 @@
       "totalAdrs": 1,
       "headAdr": "0028",
       "governingAdrs": [],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0028",
-          "overriddenOrAmendedBy": [
-            "0030 (amends)"
-          ]
-        }
-      ],
-      "historicalAdrs": []
-    },
-    "plugin/skills/devops/evals/harness/README.md": {
-      "totalAdrs": 2,
-      "headAdr": "0043",
-      "governingAdrs": [
-        "0043"
-      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -12445,31 +12631,6 @@
       ],
       "historicalAdrs": []
     },
-    "plugin/skills/devops/SKILL.md": {
-      "totalAdrs": 5,
-      "headAdr": "0057",
-      "governingAdrs": [
-        "0057",
-        "0037",
-        "0029"
-      ],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0062",
-          "overriddenOrAmendedBy": [
-            "0064 (amends)",
-            "0067 (amends)"
-          ]
-        },
-        {
-          "id": "0035",
-          "overriddenOrAmendedBy": [
-            "0067 (amends)"
-          ]
-        }
-      ],
-      "historicalAdrs": []
-    },
     "plugin/skills/pending/SKILL.md": {
       "totalAdrs": 7,
       "headAdr": "0023",
@@ -12493,36 +12654,6 @@
         "0019",
         "0018",
         "0015"
-      ]
-    },
-    "plugin/skills/pm/references/comment-channels.md": {
-      "totalAdrs": 6,
-      "headAdr": "0064",
-      "governingAdrs": [
-        "0064",
-        "0030",
-        "0023"
-      ],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0062",
-          "overriddenOrAmendedBy": [
-            "0064 (amends)",
-            "0067 (amends)"
-          ]
-        },
-        {
-          "id": "0022",
-          "overriddenOrAmendedBy": [
-            "0023 (amends)",
-            "0062 (amends)",
-            "0064 (amends)",
-            "0067 (amends)"
-          ]
-        }
-      ],
-      "historicalAdrs": [
-        "0020"
       ]
     },
     "plugin/skills/pm/SKILL.md": {
@@ -12584,6 +12715,36 @@
         "0015"
       ]
     },
+    "plugin/skills/pm/references/comment-channels.md": {
+      "totalAdrs": 6,
+      "headAdr": "0064",
+      "governingAdrs": [
+        "0064",
+        "0030",
+        "0023"
+      ],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0062",
+          "overriddenOrAmendedBy": [
+            "0064 (amends)",
+            "0067 (amends)"
+          ]
+        },
+        {
+          "id": "0022",
+          "overriddenOrAmendedBy": [
+            "0023 (amends)",
+            "0062 (amends)",
+            "0064 (amends)",
+            "0067 (amends)"
+          ]
+        }
+      ],
+      "historicalAdrs": [
+        "0020"
+      ]
+    },
     "plugin/skills/reconcile/SKILL.md": {
       "totalAdrs": 4,
       "headAdr": "0031",
@@ -12600,6 +12761,77 @@
         }
       ],
       "historicalAdrs": [
+        "0015"
+      ]
+    },
+    "plugin/skills/review-pr/SKILL.md": {
+      "totalAdrs": 18,
+      "headAdr": "0067",
+      "governingAdrs": [
+        "0067",
+        "0064",
+        "0061",
+        "0057",
+        "0037",
+        "0031",
+        "0030",
+        "0029",
+        "0025",
+        "0023"
+      ],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0062",
+          "overriddenOrAmendedBy": [
+            "0064 (amends)",
+            "0067 (amends)"
+          ]
+        },
+        {
+          "id": "0035",
+          "overriddenOrAmendedBy": [
+            "0067 (amends)"
+          ]
+        },
+        {
+          "id": "0027",
+          "overriddenOrAmendedBy": [
+            "0031 (amends)",
+            "0033 (extends)",
+            "0034 (supersedes)",
+            "0054 (amends)",
+            "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0024",
+          "overriddenOrAmendedBy": [
+            "0025 (amends)",
+            "0026 (amends)",
+            "0028 (extends)",
+            "0030 (extends)"
+          ]
+        },
+        {
+          "id": "0022",
+          "overriddenOrAmendedBy": [
+            "0023 (amends)",
+            "0062 (amends)",
+            "0064 (amends)",
+            "0067 (amends)"
+          ]
+        },
+        {
+          "id": "0012",
+          "overriddenOrAmendedBy": [
+            "0015 (amends)",
+            "0025 (amends)",
+            "0067 (amends)"
+          ]
+        }
+      ],
+      "historicalAdrs": [
+        "0020",
         "0015"
       ]
     },
@@ -12731,9 +12963,10 @@
       ]
     },
     "plugin/skills/review-pr/references/follow-up.md": {
-      "totalAdrs": 7,
-      "headAdr": "0025",
+      "totalAdrs": 8,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0025",
         "0023"
       ],
@@ -12765,9 +12998,10 @@
       ]
     },
     "plugin/skills/review-pr/references/stack-checks.md": {
-      "totalAdrs": 7,
-      "headAdr": "0073",
+      "totalAdrs": 8,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0073",
         "0064",
         "0031",
@@ -12806,9 +13040,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/review-pr/references/status-after-merge.md": {
-      "totalAdrs": 9,
-      "headAdr": "0067",
+      "totalAdrs": 10,
+      "headAdr": "0078",
       "governingAdrs": [
+        "0078",
         "0067",
         "0064",
         "0025",
@@ -12845,77 +13080,6 @@
       ],
       "historicalAdrs": [
         "0021",
-        "0015"
-      ]
-    },
-    "plugin/skills/review-pr/SKILL.md": {
-      "totalAdrs": 18,
-      "headAdr": "0067",
-      "governingAdrs": [
-        "0067",
-        "0064",
-        "0061",
-        "0057",
-        "0037",
-        "0031",
-        "0030",
-        "0029",
-        "0025",
-        "0023"
-      ],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0062",
-          "overriddenOrAmendedBy": [
-            "0064 (amends)",
-            "0067 (amends)"
-          ]
-        },
-        {
-          "id": "0035",
-          "overriddenOrAmendedBy": [
-            "0067 (amends)"
-          ]
-        },
-        {
-          "id": "0027",
-          "overriddenOrAmendedBy": [
-            "0031 (amends)",
-            "0033 (extends)",
-            "0034 (supersedes)",
-            "0054 (amends)",
-            "0061 (amends)"
-          ]
-        },
-        {
-          "id": "0024",
-          "overriddenOrAmendedBy": [
-            "0025 (amends)",
-            "0026 (amends)",
-            "0028 (extends)",
-            "0030 (extends)"
-          ]
-        },
-        {
-          "id": "0022",
-          "overriddenOrAmendedBy": [
-            "0023 (amends)",
-            "0062 (amends)",
-            "0064 (amends)",
-            "0067 (amends)"
-          ]
-        },
-        {
-          "id": "0012",
-          "overriddenOrAmendedBy": [
-            "0015 (amends)",
-            "0025 (amends)",
-            "0067 (amends)"
-          ]
-        }
-      ],
-      "historicalAdrs": [
-        "0020",
         "0015"
       ]
     },
@@ -16708,6 +16872,11 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/lib/cli-flags.mjs",
       "kind": "specifies"
     },
@@ -16728,12 +16897,27 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/publish-batch.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/push-report.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/lib/script-contracts.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/approvals.md",
       "to": "plugin/lib/undo.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "specifies"
     },
     {
@@ -17093,6 +17277,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/tests/kit-checks.test.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/tests/kit-ctl.test.mjs",
       "kind": "specifies"
     },
@@ -17188,6 +17377,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/cli-registry.mjs",
       "kind": "specifies"
     },
@@ -17223,6 +17417,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/push-report.mjs",
       "kind": "specifies"
     },
@@ -17238,6 +17437,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/session-hooks.mjs",
       "kind": "specifies"
     },
@@ -17249,6 +17453,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/shell-unreadable.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/source-tokens.mjs",
       "kind": "specifies"
     },
     {
@@ -17868,6 +18077,11 @@
     },
     {
       "from": "plugin/gates/git-gate.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/git-gate.mjs",
       "to": "plugin/lib/shell-program-arguments.mjs",
       "kind": "imports"
     },
@@ -18232,6 +18446,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/action-grant.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/agy-transcripts.mjs",
       "to": "plugin/gates/profile-guard-gate.mjs",
       "kind": "imports"
@@ -18313,8 +18532,18 @@
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/session-hooks.mjs",
       "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/lib/api-request.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/lib/app-run-record.mjs",
@@ -18582,6 +18811,11 @@
       "kind": "cli-call"
     },
     {
+      "from": "plugin/lib/comment-scan.mjs",
+      "to": "plugin/lib/source-tokens.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/compat-check.mjs",
       "to": "plugin/lib/antigravity-build.mjs",
       "kind": "imports"
@@ -18772,8 +19006,18 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/domain-check.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/domain-context.mjs",
       "to": "plugin/lib/comment-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/domain-context.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -18849,6 +19093,11 @@
     {
       "from": "plugin/lib/dual-host-smoke.mjs",
       "to": "plugin/lib/cli-exit.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/dual-host-smoke.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -19952,6 +20201,26 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/pending.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-env-names.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-env-names.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/pr-execution-surface.mjs",
       "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
@@ -20212,6 +20481,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/public-scan.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/publish-approval-settings.mjs",
       "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
@@ -20273,7 +20547,17 @@
     },
     {
       "from": "plugin/lib/publish-batch.mjs",
+      "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/publish-batch.mjs",
       "to": "plugin/lib/tracker.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/publish-batch.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {
@@ -20313,6 +20597,11 @@
     },
     {
       "from": "plugin/lib/push-report.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/push-report.mjs",
       "to": "plugin/lib/comment-scan.mjs",
       "kind": "imports"
     },
@@ -20328,12 +20617,22 @@
     },
     {
       "from": "plugin/lib/push-report.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/push-report.mjs",
       "to": "plugin/lib/shell-segments.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/pushed-claude-settings.mjs",
       "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pushed-claude-settings.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -20374,6 +20673,11 @@
     {
       "from": "plugin/lib/release.mjs",
       "to": "plugin/lib/release-notes.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/release.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -20600,6 +20904,11 @@
       "from": "plugin/lib/shell-unreadable.mjs",
       "to": "plugin/scripts/publish-batch.mjs",
       "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/source-pin-git.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/lib/source-pins.mjs",
@@ -20949,6 +21258,11 @@
     {
       "from": "plugin/lib/weakened-tests.mjs",
       "to": "plugin/lib/comment-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/weakened-tests.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -21632,51 +21946,6 @@
       "kind": "cli-call"
     },
     {
-      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
-      "to": "plugin/lib/cli-registry.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
-      "to": "plugin/scripts/compat-check.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
-      "to": "plugin/scripts/dual-host-smoke.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
-      "to": "scripts/kit-ctl.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/advisor/references/research-and-distill.md",
-      "to": "plugin/scripts/prior-art-index.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/advisor/references/research-and-distill.md",
-      "to": "plugin/scripts/prior-art-sweep.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/advisor/references/research-and-distill.md",
-      "to": "plugin/scripts/prior-art-verify.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/advisor/references/research-and-distill.md",
-      "to": "plugin/shared/radar-sources.json",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/advisor/references/system-and-role-design.md",
-      "to": "plugin/shared/decision-points.md",
-      "kind": "markdown-ref"
-    },
-    {
       "from": "plugin/skills/advisor/SKILL.md",
       "to": "plugin/scripts/kb-search.mjs",
       "kind": "cli-call"
@@ -21724,6 +21993,146 @@
     {
       "from": "plugin/skills/advisor/SKILL.md",
       "to": "plugin/skills/advisor/references/system-and-role-design.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
+      "to": "plugin/scripts/compat-check.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
+      "to": "plugin/scripts/dual-host-smoke.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/advisor/references/kit-and-model-evolution.md",
+      "to": "scripts/kit-ctl.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/advisor/references/research-and-distill.md",
+      "to": "plugin/scripts/prior-art-index.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/advisor/references/research-and-distill.md",
+      "to": "plugin/scripts/prior-art-sweep.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/advisor/references/research-and-distill.md",
+      "to": "plugin/scripts/prior-art-verify.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/advisor/references/research-and-distill.md",
+      "to": "plugin/shared/radar-sources.json",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/advisor/references/system-and-role-design.md",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/scripts/profile.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/scripts/project-map.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/app-run.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/reconcile-flow.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/reviewer-reply.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/root-cause-debug.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/scripted-checks.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/setup-flow.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/source-access.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/status-flow.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/shared/ui-craft.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/anti-rationalization.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/flaky-and-property-tests.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/opening-the-pr.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/pr-body-refresh.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/rebut.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/settling-findings.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/review-pr/references/stack-checks.md",
       "kind": "markdown-ref"
     },
     {
@@ -21827,176 +22236,6 @@
       "kind": "markdown-ref"
     },
     {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/scripts/profile.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/scripts/project-map.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/app-run.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/decision-points.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/reconcile-flow.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/reviewer-reply.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/root-cause-debug.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/scripted-checks.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/setup-flow.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/source-access.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/status-flow.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/shared/ui-craft.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/skills/dev/references/anti-rationalization.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/skills/dev/references/flaky-and-property-tests.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/skills/dev/references/opening-the-pr.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/skills/dev/references/pr-body-refresh.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/skills/dev/references/rebut.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/skills/dev/references/settling-findings.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/dev/SKILL.md",
-      "to": "plugin/skills/review-pr/references/stack-checks.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/grade-arm.mjs",
-      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/grade-arm.mjs",
-      "to": "plugin/skills/devops/evals/harness/judge-reply.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/grade-arm.mjs",
-      "to": "plugin/skills/devops/evals/harness/score-results.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/list-failures.mjs",
-      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/list-failures.mjs",
-      "to": "plugin/skills/devops/evals/harness/judge-reply.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/README.md",
-      "to": "plugin/tests/devops-eval-judge-reply.test.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/README.md",
-      "to": "plugin/tests/devops-eval-score-results.test.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/run-arm.mjs",
-      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/run-arm.mjs",
-      "to": "plugin/skills/devops/evals/harness/score-results.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/score-results.mjs",
-      "to": "plugin/lib/beta-stats.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/score-results.mjs",
-      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/evals/harness/score-results.mjs",
-      "to": "plugin/skills/devops/evals/harness/judge-reply.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/skills/devops/references/operate.md",
-      "to": "plugin/scripts/infra-run.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/devops/references/operate.md",
-      "to": "plugin/shared/app-run.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/devops/references/operate.md",
-      "to": "plugin/shared/decision-points.md",
-      "kind": "markdown-ref"
-    },
-    {
       "from": "plugin/skills/devops/SKILL.md",
       "to": "plugin/scripts/profile.mjs",
       "kind": "cli-call"
@@ -22062,23 +22301,83 @@
       "kind": "markdown-ref"
     },
     {
+      "from": "plugin/skills/devops/evals/harness/README.md",
+      "to": "plugin/tests/devops-eval-judge-reply.test.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/README.md",
+      "to": "plugin/tests/devops-eval-score-results.test.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/grade-arm.mjs",
+      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/grade-arm.mjs",
+      "to": "plugin/skills/devops/evals/harness/judge-reply.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/grade-arm.mjs",
+      "to": "plugin/skills/devops/evals/harness/score-results.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/list-failures.mjs",
+      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/list-failures.mjs",
+      "to": "plugin/skills/devops/evals/harness/judge-reply.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/run-arm.mjs",
+      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/run-arm.mjs",
+      "to": "plugin/skills/devops/evals/harness/score-results.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/score-results.mjs",
+      "to": "plugin/lib/beta-stats.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/score-results.mjs",
+      "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/evals/harness/score-results.mjs",
+      "to": "plugin/skills/devops/evals/harness/judge-reply.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/devops/references/operate.md",
+      "to": "plugin/scripts/infra-run.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/devops/references/operate.md",
+      "to": "plugin/shared/app-run.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/devops/references/operate.md",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "markdown-ref"
+    },
+    {
       "from": "plugin/skills/pending/SKILL.md",
       "to": "plugin/scripts/pending.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/pm/references/comment-channels.md",
-      "to": "plugin/scripts/doc-comment-file.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/pm/references/comment-channels.md",
-      "to": "plugin/scripts/figma-comments.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/pm/references/comment-channels.md",
-      "to": "plugin/scripts/gdoc-comments.mjs",
       "kind": "cli-call"
     },
     {
@@ -22152,6 +22451,21 @@
       "kind": "markdown-ref"
     },
     {
+      "from": "plugin/skills/pm/references/comment-channels.md",
+      "to": "plugin/scripts/doc-comment-file.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pm/references/comment-channels.md",
+      "to": "plugin/scripts/figma-comments.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pm/references/comment-channels.md",
+      "to": "plugin/scripts/gdoc-comments.mjs",
+      "kind": "cli-call"
+    },
+    {
       "from": "plugin/skills/reconcile/SKILL.md",
       "to": "plugin/shared/decision-points.md",
       "kind": "markdown-ref"
@@ -22174,6 +22488,76 @@
     {
       "from": "plugin/skills/reconcile/SKILL.md",
       "to": "plugin/shared/standing-decisions.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/scripts/draft-lint.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/scripts/profile.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/scripts/project-map.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/shared/reconcile-flow.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/shared/reviewer-reply.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/shared/setup-flow.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/shared/source-access.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/skills/review-pr/references/anti-rationalization.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/skills/review-pr/references/checkout.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/skills/review-pr/references/draft-format.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/skills/review-pr/references/follow-up.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/skills/review-pr/references/stack-checks.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/review-pr/SKILL.md",
+      "to": "plugin/skills/review-pr/references/status-after-merge.md",
       "kind": "markdown-ref"
     },
     {
@@ -22279,76 +22663,6 @@
     {
       "from": "plugin/skills/review-pr/references/status-after-merge.md",
       "to": "plugin/shared/status-flow.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/scripts/draft-lint.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/scripts/profile.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/scripts/project-map.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/shared/decision-points.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/shared/reconcile-flow.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/shared/reviewer-reply.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/shared/setup-flow.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/shared/source-access.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/skills/review-pr/references/anti-rationalization.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/skills/review-pr/references/checkout.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/skills/review-pr/references/draft-format.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/skills/review-pr/references/follow-up.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/skills/review-pr/references/stack-checks.md",
-      "kind": "markdown-ref"
-    },
-    {
-      "from": "plugin/skills/review-pr/SKILL.md",
-      "to": "plugin/skills/review-pr/references/status-after-merge.md",
       "kind": "markdown-ref"
     },
     {
@@ -23463,17 +23777,17 @@
     },
     {
       "from": "plugin/tests/hooks.test.mjs",
+      "to": "README.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/hooks.test.mjs",
       "to": "plugin/hooks/hooks.json",
       "kind": "tests"
     },
     {
       "from": "plugin/tests/hooks.test.mjs",
       "to": "plugin/lib/gate-dispatch.mjs",
-      "kind": "tests"
-    },
-    {
-      "from": "plugin/tests/hooks.test.mjs",
-      "to": "README.md",
       "kind": "tests"
     },
     {
@@ -23693,6 +24007,11 @@
     },
     {
       "from": "plugin/tests/kit-ctl.test.mjs",
+      "to": "plugin/skills/advisor/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/kit-ctl.test.mjs",
       "to": "plugin/skills/advisor/references/domain-and-topology-overlays.md",
       "kind": "tests"
     },
@@ -23709,11 +24028,6 @@
     {
       "from": "plugin/tests/kit-ctl.test.mjs",
       "to": "plugin/skills/advisor/references/system-and-role-design.md",
-      "kind": "tests"
-    },
-    {
-      "from": "plugin/tests/kit-ctl.test.mjs",
-      "to": "plugin/skills/advisor/SKILL.md",
       "kind": "tests"
     },
     {
@@ -24478,6 +24792,11 @@
     },
     {
       "from": "plugin/tests/publish-approval-settings.test.mjs",
+      "to": "README.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/publish-approval-settings.test.mjs",
       "to": "plugin/gates/profile-guard-gate.mjs",
       "kind": "tests"
     },
@@ -24499,11 +24818,6 @@
     {
       "from": "plugin/tests/publish-approval-settings.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
-      "kind": "tests"
-    },
-    {
-      "from": "plugin/tests/publish-approval-settings.test.mjs",
-      "to": "README.md",
       "kind": "tests"
     },
     {
@@ -25228,12 +25542,12 @@
     },
     {
       "from": "plugin/tests/tester-contracts.test.mjs",
-      "to": "plugin/tests/test-isolation.mjs",
+      "to": "README.md",
       "kind": "tests"
     },
     {
       "from": "plugin/tests/tester-contracts.test.mjs",
-      "to": "README.md",
+      "to": "plugin/tests/test-isolation.mjs",
       "kind": "tests"
     },
     {
@@ -25733,6 +26047,186 @@
     },
     {
       "from": "plugin/tests/v051-deep-distill-and-native-bench.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/.claude-plugin/plugin.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/gates/context-firewall-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/domain-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/dual-host-smoke.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/kit-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/kit-graph-html.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/kit-graph.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/pending.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/pr-env-names.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/publish-batch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/push-report.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/release.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/studio-render.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/ui-layout-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/lib/weakened-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/scripts/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/scripts/dual-host-smoke.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/shared/source-access.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/skills/dev/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/skills/review-pr/references/follow-up.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/skills/review-pr/references/stack-checks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
+      "to": "plugin/skills/review-pr/references/status-after-merge.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v051-track1-bugfixes-lexer-gates.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

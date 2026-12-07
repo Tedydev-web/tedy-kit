@@ -8,17 +8,18 @@ import { walkCommands } from "./shell-segments.mjs";
 import { strings } from "../gates/tracker-token-gate.mjs";
 import { commandHead } from "./gate-log-call.mjs";
 import { gateSwitches, logGate, readHookInput } from "./hook-io.mjs";
+import { revokeSessionGrants, rootSession } from "./action-grant.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const BASE_CANDIDATES = ["origin/dev", "origin/develop", "origin/main", "origin/master"];
 const MAX_SHOWN = 5;
-const SAFE_GIT_FLAGS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-c", "diff.ignoreSubmodules=all", "-c", "log.showSignature=false"];
 
 const git = (dir, args) =>
   execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+    env: scrubGitEnv(process.env),
   });
 
 function tryGit(dir, args) {
@@ -55,14 +56,14 @@ function rangeStart(dir) {
 }
 
 function hiddenIndexDrift(dir) {
-  const v = tryGit(dir, ["ls-files", "-v"]);
+  const v = tryGit(dir, ["ls-files", "-v", "-z"]);
   if (!v) return [];
   const sparse = tryGit(dir, ["config", "--bool", "core.sparseCheckout"])?.trim() === "true";
   const masked = [];
-  for (const raw of v.split("\n")) {
-    if (!/^[Shscrm]\s+/.test(raw)) continue;
+  for (const raw of v.split("\0")) {
+    if (!raw || !/^[Shscrm] /.test(raw)) continue;
     if (sparse && raw.startsWith("S ")) continue;
-    masked.push(raw.slice(2).trim());
+    masked.push(raw.slice(2));
   }
   if (!masked.length) return [];
   const drifted = [];
@@ -97,6 +98,23 @@ const listed = (items) => items.slice(0, MAX_SHOWN).map((item) => `  - ${item}`)
 
 export const pushFailed = (output) => /failed to push|\[rejected\]|^fatal:/m.test(output);
 
+export function batchFailed(input, output) {
+  if (input?.tool_response?.interrupted === true) return true;
+  const code = input?.tool_response?.exitCode ?? input?.tool_response?.exit_code;
+  if (typeof code === "number" && code !== 0) return true;
+  return /publish-batch: item \d+ of \d+ failed|refused by publish-batch|^Command exited with code [1-9]\d*\b/m.test(String(output ?? ""));
+}
+
+export function revokeOnBatchFailure(input, command, output, options = {}) {
+  if (!/\bpublish-batch\.mjs\b/.test(String(command ?? "")) || !batchFailed(input, output)) return 0;
+  try {
+    return revokeSessionGrants(rootSession(input), { reason: "post-tool-batch-failure", ...options });
+  } catch (revokeError) {
+    logGate({ hook: "push-report", decision: "revoke-on-failure-error", error: revokeError.message });
+    return 0;
+  }
+}
+
 export function reportText(dir, { dirty, comments }) {
   if (!dirty.length && !comments.length) return null;
   const parts = [`tedy report: what was just pushed from ${dir} needs a line in this reply to the user.`];
@@ -110,9 +128,10 @@ export function run() {
   const { inputs = [] } = bashInputs(input);
   const command = inputs.map((item) => item.tool_input?.command ?? "").join("\n");
   try {
+    const output = CTX_TOOL.test(String(input.tool_name ?? "")) ? strings(input.tool_response).join("\n") : `${input.tool_response?.stdout ?? ""}\n${input.tool_response?.stderr ?? ""}`;
+    revokeOnBatchFailure(input, command, output);
     const targets = [...new Set(inputs.flatMap((item) => pushTargets(item.tool_input?.command ?? "", item.cwd ?? process.cwd())))];
     if (!targets.length) process.exit(0);
-    const output = CTX_TOOL.test(String(input.tool_name ?? "")) ? strings(input.tool_response).join("\n") : `${input.tool_response?.stdout ?? ""}\n${input.tool_response?.stderr ?? ""}`;
     if (pushFailed(output)) {
       logGate({ hook: "push-report", decision: "skipped-failed-push", command: commandHead(command, input.cwd), cwd: input.cwd });
       process.exit(0);

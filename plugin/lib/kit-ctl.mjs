@@ -6,7 +6,7 @@ import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
 import { formatKitAudit, runKitAudit } from "./kit-audit.mjs";
 import { kitPackageScripts, kitSkillMarkdownFiles, livingSpecCoverageErrors, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
 import { compareCountedBaseline, runGovernanceChecks } from "./kit-governance-checks.mjs";
-import { buildKitGraph, checkAdrSymmetry, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact } from "./kit-graph.mjs";
+import { buildKitGraph, checkAdrSymmetry, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact, shortestDirectedCycle } from "./kit-graph.mjs";
 import { renderKitMapHtml } from "./kit-graph-html.mjs";
 import { evaluateKillCriteria, ruleOverlapWarnings as rawRuleOverlapWarnings, traceSlice } from "./kit-telemetry.mjs";
 import { kitEntries, volatileStaleEntries } from "./prior-art-index.mjs";
@@ -167,7 +167,7 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
       }
       const cycles = cyclicModuleComponents(freshGraph);
       for (const msg of compareCountedBaseline(cycles.length, MAX_KNOWN_SCC_CYCLES, "cyclic module imports")) {
-        errors.push(`${msg}${cycles.length ? `: ${cycles.map((c) => c.join(" -> ")).join("; ")}` : ""}`);
+        errors.push(`${msg}${cycles.length ? `: ${cycles.map((c) => shortestDirectedCycle(c, freshGraph.moduleEdges).join(" -> ")).join("; ")}` : ""}`);
       }
     }
   }

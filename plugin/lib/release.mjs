@@ -10,9 +10,27 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { loadDenylist, scanTree } from "./public-scan.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
-const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const NETWORK_GIT_ENV_KEYS = ["GIT_SSH", "GIT_SSH_COMMAND", "GIT_ASKPASS", "GIT_PROXY_COMMAND"];
+const networkGitEnv = (env = process.env) => {
+  const extra = {};
+  for (const key of NETWORK_GIT_ENV_KEYS) {
+    if (env?.[key] !== undefined) extra[key] = env[key];
+  }
+  return scrubGitEnv(env, extra);
+};
+const git = (dir, ...args) => execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: scrubGitEnv(process.env) }).trim();
+const gitNet = (dir, ...args) => execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: networkGitEnv(process.env) }).trim();
+
+function tryGitNet(dir, ...args) {
+  try {
+    return gitNet(dir, ...args);
+  } catch {
+    return null;
+  }
+}
 
 function tryGit(dir, ...args) {
   try {
@@ -49,8 +67,19 @@ export function bumpVersion(repo, tag) {
   git(repo, "commit", "-q", "-m", `build: release ${version}`);
 }
 
+function fetchSingleTag(dir, tag) {
+  try {
+    gitNet(dir, "fetch", "--quiet", "--no-tags", "origin", `refs/tags/${tag}:refs/tags/${tag}`);
+  } catch {
+    if (!tagCommit(dir, tag)) {
+      gitNet(dir, "fetch", "--quiet", "--no-tags", "origin", `+refs/tags/${tag}:refs/tags/${tag}`);
+    }
+  }
+}
+
 export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), profile = profileDir(), agySourceDir, fetch = true } = {}) {
-  if (fetch) git(live, "fetch", "--quiet", "--tags", "origin");
+  if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) throw new Error(`${tag || "no tag"} is not a vX.Y.Z tag`);
+  if (fetch) fetchSingleTag(live, tag);
   if (!tagCommit(live, tag) && !tagCommit(repo, tag)) throw new Error(`no tag ${tag} in ${live}`);
   git(live, "checkout", "--quiet", "--detach", tag);
   mkdirSync(state, { recursive: true });
@@ -93,12 +122,26 @@ export function releaseProblems(repo, tag, release = releaseDir(), { denylist = 
   if (git(repo, "status", "--porcelain")) problems.push("the working tree is not clean");
   const version = pluginVersion(repo);
   if (above(`v${version}`, tag)) problems.push(`${tag} is not above plugin.json's ${version}`);
+  const head = git(repo, "rev-parse", "HEAD");
   const tagged = tagCommit(repo, tag);
-  if (tagged && tagged !== git(repo, "rev-parse", "HEAD")) problems.push(`${tag} already points at another commit`);
+  if (tagged) {
+    problems.push(
+      tagged === head
+        ? `${tag} is already tagged at HEAD; bump to a strictly higher version`
+        : `${tag} already points at another commit`,
+    );
+  }
+  const latestTag = (tryGit(repo, "tag", "--list", "v*") ?? "")
+    .split("\n")
+    .filter((t) => /^v\d+\.\d+\.\d+$/.test(t))
+    .reduce((best, cur) => (!best || above(cur, best) ? cur : best), null);
+  if (latestTag && !tagged && !above(tag, latestTag)) {
+    problems.push(`${tag} is not strictly above the latest release tag ${latestTag}`);
+  }
   if (resolve(release) === resolve(repo)) problems.push("this is the release worktree; release from the development clone");
   else if (existsSync(join(release, ".git")) && tryGit(release, "status", "--porcelain")) problems.push(`the release worktree ${release} has local changes, so it would keep running old code after the push; clean it first`);
   if (tryGit(repo, "remote", "get-url", "origin") !== null) {
-    if (fetch && tryGit(repo, "fetch", "--quiet", "origin", "main") === null) problems.push("git fetch origin main failed, so whether main fast-forwards origin is unknown");
+    if (fetch && tryGitNet(repo, "fetch", "--quiet", "origin", "main") === null) problems.push("git fetch origin main failed, so whether main fast-forwards origin is unknown");
     const remote = tryGit(repo, "rev-parse", "--verify", "--quiet", "origin/main");
     if (remote && tryGit(repo, "merge-base", "--is-ancestor", remote, "HEAD") === null) problems.push("main does not fast-forward origin/main; pull or rebase first");
   }
@@ -168,16 +211,16 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
       step(`tag ${tag} with notes since ${notes.previous ?? "the first commit"}`, () => git(repo, "tag", "-a", tag, "-F", notesFile));
     }
     done.push("tagged");
-    step("push main", () => git(repo, "push", "origin", "main"));
+    step("push main", () => gitNet(repo, "push", "origin", "main"));
     done.push("pushed main");
-    step(`push ${tag}`, () => git(repo, "push", "origin", tag));
+    step(`push ${tag}`, () => gitNet(repo, "push", "origin", tag));
     done.push(`pushed ${tag}`);
     step(`live root at ${tag}`, () => {
       if (!existsSync(join(live, ".git"))) {
         mkdirSync(dirname(live), { recursive: true });
         git(repo, "worktree", "add", "--detach", live, tag);
       } else {
-        git(live, "fetch", "--quiet", "--tags", "origin");
+        fetchSingleTag(live, tag);
         git(live, "checkout", "--quiet", "--detach", tag);
       }
     });

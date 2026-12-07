@@ -42,8 +42,53 @@ export function kitTagVersions(repo) {
   return { tags: git(repo, "tag").split("\n").filter(Boolean), manifestAt, headVersion: version(readFileSync(join(repo, MANIFEST), "utf8")) };
 }
 
+function githubHeadingSlug(raw) {
+  return String(raw ?? "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[`*~]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/ /g, "-");
+}
+
+function markdownAnchors(text) {
+  const anchors = new Set();
+  const seen = new Map();
+  let fenced = false;
+  for (const line of String(text ?? "").split("\n")) {
+    if (FENCE.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced) continue;
+    for (const m of line.matchAll(/<a\s+[^>]*(?:id|name)=["']([^"']+)["']/gi)) {
+      anchors.add(m[1].toLowerCase());
+    }
+    const hm = /^#{1,6}\s+(.+?)(?:\s+#+\s*)?$/.exec(line.trim());
+    if (!hm) continue;
+    const base = githubHeadingSlug(hm[1]);
+    if (!base) continue;
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    anchors.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return anchors;
+}
+
 export function docReferenceErrors({ files, read, exists, ignored = () => false }) {
   const errors = [];
+  const anchorCache = new Map();
+  const anchorsOf = (path) => {
+    if (!anchorCache.has(path)) {
+      try {
+        anchorCache.set(path, markdownAnchors(read(path)));
+      } catch {
+        anchorCache.set(path, new Set());
+      }
+    }
+    return anchorCache.get(path);
+  };
   for (const file of files) {
     let fenced = false;
     read(file).split("\n").forEach((line, index) => {
@@ -51,9 +96,22 @@ export function docReferenceErrors({ files, read, exists, ignored = () => false 
       if (fenced) return;
       const where = `${file}:${index + 1}`;
       for (const [, target] of line.matchAll(LINK)) {
-        if (/^(?:[a-z][\w+.-]*:|#)/i.test(target)) continue;
-        const path = decodeURIComponent(target.split("#")[0]);
-        if (path && !exists(normalize(path.startsWith("/") ? path.slice(1) : join(dirname(file), path)))) errors.push(`${where}: link ${path} does not resolve`);
+        if (/^[a-z][\w+.-]*:/i.test(target)) continue;
+        const hashIdx = target.indexOf("#");
+        const rawPath = hashIdx === -1 ? target : target.slice(0, hashIdx);
+        const rawAnchor = hashIdx === -1 ? "" : target.slice(hashIdx + 1);
+        const path = decodeURIComponent(rawPath);
+        const resolvedPath = path ? normalize(path.startsWith("/") ? path.slice(1) : join(dirname(file), path)) : file;
+        if (path && !exists(resolvedPath)) {
+          errors.push(`${where}: link ${path} does not resolve`);
+          continue;
+        }
+        if (rawAnchor && resolvedPath.endsWith(".md")) {
+          const anchor = decodeURIComponent(rawAnchor).toLowerCase();
+          if (anchor && !anchorsOf(resolvedPath).has(anchor)) {
+            errors.push(`${where}: link ${target} anchor #${rawAnchor} does not match any heading in ${resolvedPath}`);
+          }
+        }
       }
       for (const [, path, start, end] of line.matchAll(PATH_SPAN)) {
         if (path.includes("...") || ignored(path)) continue;
@@ -122,6 +180,8 @@ export function skillDescriptionErrors(skills) {
     const errors = description.length < 1024 ? [] : [`${name}: the description is ${description.length} characters, not under 1,024`];
     if (/ #|: /.test(description)) errors.push(`${name}: the description holds " #" or ": ", which plain YAML reads as a comment or a mapping`);
     if (/(?:^|\s)@[\w./-]+\.(?:md|json|mjs)\b/.test(description)) errors.push(`${name}: the description holds an @file force-load token`);
+    if (!/(?:^|[.\s])Use (?:when|for)\b/.test(description)) errors.push(`${name}: the description lacks a "Use when" or "Use for" trigger clause`);
+    if (!/(?:^|[.\s])Not for\b/.test(description)) errors.push(`${name}: the description lacks a "Not for" negative-boundary clause`);
     return errors;
   });
 }
@@ -317,6 +377,61 @@ export function livingSpecCoverageErrors(manifest, specEntries, { repo = "" } = 
   for (const deployer of manifest.deployers ?? []) {
     if (!combinedSpecs.includes(`plugin/deployers/${deployer}`)) {
       errors.push(`living specs do not document deployer "${deployer}"`);
+    }
+  }
+  const hasManifestSets =
+    Array.isArray(manifest.skills) ||
+    Array.isArray(manifest.gates) ||
+    Array.isArray(manifest.agents) ||
+    Array.isArray(manifest.clis) ||
+    Array.isArray(manifest.hooks) ||
+    Array.isArray(manifest.trackers) ||
+    Array.isArray(manifest.deployers);
+  if (hasManifestSets) {
+    const knownSkills = new Set((manifest.skills ?? []).map((s) => `plugin/skills/${s.id}/SKILL.md`));
+    const knownGates = new Set((manifest.gates ?? []).map((g) => g.module));
+    const knownAgents = new Set((manifest.agents ?? []).map((a) => a.path));
+    const knownTrackers = new Set((manifest.trackers ?? []).map((t) => `plugin/trackers/${t}/`));
+    const knownDeployers = new Set((manifest.deployers ?? []).map((d) => `plugin/deployers/${d}/`));
+    const knownScripts = new Set([
+      ...(manifest.gates ?? []).filter((g) => g.shimmed).map((g) => `plugin/scripts/${g.id}.mjs`),
+      ...(manifest.hooks ?? []).map((h) => `plugin/scripts/${h.id}.mjs`),
+      ...(manifest.clis ?? []).map((c) => `plugin/scripts/${c.id}.mjs`),
+    ]);
+    const specRefRe = /`(plugin\/(?:skills\/[a-z0-9-]+\/SKILL\.md|gates\/[a-z0-9-]+\.mjs|agents\/[a-z0-9-]+\.md|trackers\/[a-z0-9-]+\/|deployers\/[a-z0-9-]+\/|trackers\/[a-z0-9./-]+\.mjs|deployers\/[a-z0-9./-]+\.mjs|scripts\/[a-z0-9-]+\.mjs|lib\/[a-z0-9-]+\.mjs))`/g;
+    for (const { rel, text } of specEntries) {
+      const seenStale = new Set();
+      let openFence = null;
+      for (const line of String(text ?? "").replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+        const fm = FENCE_OPEN_RE.exec(line);
+        if (fm) {
+          const marker = fm[1];
+          if (!openFence) {
+            openFence = { char: marker[0], len: marker.length };
+            continue;
+          }
+          if (marker[0] === openFence.char && marker.length >= openFence.len && line.slice(fm[0].length).trim() === "") {
+            openFence = null;
+            continue;
+          }
+        }
+        if (openFence) continue;
+        for (const [, ref] of line.matchAll(specRefRe)) {
+          if (seenStale.has(ref)) continue;
+          let stale = false;
+          if (ref.startsWith("plugin/skills/") && Array.isArray(manifest.skills) && !knownSkills.has(ref)) stale = true;
+          else if (ref.startsWith("plugin/gates/") && Array.isArray(manifest.gates) && !knownGates.has(ref)) stale = true;
+          else if (ref.startsWith("plugin/agents/") && Array.isArray(manifest.agents) && !knownAgents.has(ref)) stale = true;
+          else if (ref.startsWith("plugin/trackers/") && ref.endsWith("/") && Array.isArray(manifest.trackers) && !knownTrackers.has(ref)) stale = true;
+          else if (ref.startsWith("plugin/deployers/") && ref.endsWith("/") && Array.isArray(manifest.deployers) && !knownDeployers.has(ref)) stale = true;
+          else if (ref.startsWith("plugin/scripts/") && Array.isArray(manifest.clis) && !knownScripts.has(ref)) stale = true;
+          else if (ref.endsWith(".mjs") && repo && !existsSync(join(repo, ref))) stale = true;
+          if (stale) {
+            seenStale.add(ref);
+            errors.push(`living spec ${rel} references stale or unmanifested component "${ref}"`);
+          }
+        }
+      }
     }
   }
   return errors;

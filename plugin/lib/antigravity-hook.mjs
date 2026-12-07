@@ -5,7 +5,19 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
-import { STATE_DIR, gateSwitches, logGate, normalizeAgyMcpName, readTranscriptTail, resolveTranscriptPath } from "./hook-io.mjs";
+import { MAX_HOOK_STDIN_BYTES, STATE_DIR, gateSwitches, logGate, normalizeAgyMcpName, readStdinBounded, readTranscriptTail, resolveTranscriptPath } from "./hook-io.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
+
+export const HOOK_TIMEOUT_MS = 3000;
+
+export function isT3Host(env = process.env) {
+  if (!env || typeof env !== "object") return false;
+  if (env.T3CODE_HOME || env.T3_CODE || env.T3_ENVIRONMENT_ID || env.T3_THREAD_ID || env.T3_PROVIDER) return true;
+  if (String(env.CLAUDE_CODE_ENTRYPOINT ?? "").toLowerCase() === "t3-code") return true;
+  return [env.ANTIGRAVITY_CONFIG_DIR, env.GEMINI_CLI_HOME, env.TEDY_T3_PROVIDERS_DIR, env.HOME]
+    .filter((v) => typeof v === "string")
+    .some((v) => /[\\/]\.t3[\\/]userdata[\\/]providers[\\/]/i.test(v));
+}
 
 const ROLE_MAP = new Map([
   ["reviewer", "tedy:reviewer"],
@@ -446,8 +458,8 @@ function tryGitCheck(dir) {
     return (
       execFileSync(
         "git",
-        ["-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "rev-parse", "--is-inside-work-tree"],
-        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
+        [...SAFE_GIT_FLAGS, "-C", dir, "rev-parse", "--is-inside-work-tree"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: scrubGitEnv(process.env) },
       ).trim() === "true"
     );
   } catch (error) {
@@ -475,19 +487,21 @@ function readFileHead(path, maxBytes = 512) {
 
 function recoverAgyStepOutput(raw) {
   const resText = typeof raw?.result === "string" ? raw.result : "";
-  if (resText.trim() && !resText.includes(".system_generated/steps/")) return { text: "", failed: false };
+  const inlineFailed = /^Command exited with code [1-9]\d*\b|publish-batch: item \d+ of \d+ failed|refused by publish-batch/m.test(resText);
+  if (resText.trim() && !resText.includes(".system_generated/steps/")) return { text: resText, failed: inlineFailed };
   const artDir = cleanFilePath(raw?.artifactDirectoryPath ?? "");
   const rawIdx = raw?.stepIdx ?? raw?.stepIndex ?? resText.match(/\.system_generated\/steps\/(\d+)\/output\.txt/)?.[1];
-  if (!artDir || rawIdx === undefined || rawIdx === null || !/^\d+$/.test(String(rawIdx))) return { text: "", failed: false };
+  if (!artDir || rawIdx === undefined || rawIdx === null || !/^\d+$/.test(String(rawIdx))) return { text: resText, failed: inlineFailed };
   const stepFile = join(artDir, ".system_generated", "steps", String(rawIdx), "output.txt");
-  if (!existsSync(stepFile)) return { text: "", failed: false };
+  if (!existsSync(stepFile)) return { text: resText, failed: inlineFailed };
   const headChunk = readFileHead(stepFile, 512);
   const firstLine = headChunk.split("\n")[0] ?? "";
   const tailLines = readTailLines(stepFile, 16_384);
   const tailText = tailLines ? tailLines.join("\n") : "";
+  const combined = `${headChunk}\n${tailText}`;
   return {
-    text: `${headChunk}\n${tailText}`,
-    failed: /^Command exited with code [1-9]\d*\b/.test(firstLine.trim()),
+    text: combined,
+    failed: inlineFailed || /^Command exited with code [1-9]\d*\b/.test(firstLine.trim()) || /publish-batch: item \d+ of \d+ failed|refused by publish-batch/m.test(combined),
   };
 }
 
@@ -529,9 +543,17 @@ async function handlePostToolUse(raw) {
   ]);
   const { inputs = [] } = bashInputs(normalized);
   const command = inputs.map((item) => item.tool_input?.command ?? "").join("\n");
+  const stepOut = recoverAgyStepOutput(raw);
+  if ((raw.error || stepOut.failed) && /\bpublish-batch\.mjs\b/.test(command)) {
+    try {
+      const { revokeSessionGrants, rootSession } = await import("./action-grant.mjs");
+      revokeSessionGrants(rootSession({ session_id: raw.conversationId, agy: raw }), { reason: "post-tool-batch-failure" });
+    } catch (error) {
+      logGate({ hook: "action-grant", decision: "revoke-on-failure-error", session: raw?.conversationId, error: error.message });
+    }
+  }
   const targets = [...new Set(inputs.flatMap((item) => pushTargets(item.tool_input?.command ?? "", item.cwd ?? process.cwd())))];
   if (!targets.length) return {};
-  const stepOut = recoverAgyStepOutput(raw);
   const output = `${String(raw.error ?? "")}\n${String(raw.result ?? "")}\n${stepOut.text}`;
   if (raw.error || stepOut.failed || pushFailed(output)) {
     logGate({ hook: "push-report", decision: "skipped-failed-push", session: raw.conversationId, command: commandHead(command, normalized.cwd), cwd: normalized.cwd });
@@ -583,6 +605,7 @@ async function handleSessionStart(raw) {
     const waitingCap = sessionHooks.sessionStartBodyRoom([cfgWarn, appNotice, agenda, lang], sessionHooks.BLOCK_CAP);
     const parts = [cfgWarn, appNotice, agenda, resolved && sessionHooks.waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
     if (!parts.length) return {};
+    logGate({ hook: "session-start", decision: "injected-agy", host: isT3Host() ? "t3-code" : "antigravity", session: raw?.conversationId });
     return { injectSteps: [{ systemMessage: { systemMessage: parts.join("\n\n") } }] };
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "skip-on-error", session: raw?.conversationId, error: error.message });
@@ -635,7 +658,7 @@ async function handlePreInvocation(raw) {
     const tmp = `${stateFile}.tmp-${process.pid}`;
     writeFileSync(tmp, `${JSON.stringify({ digest, via: checkpointKey ? "checkpoint" : "summary-tag", at: Date.now() })}\n`, { mode: 0o600 });
     renameSync(tmp, stateFile);
-    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", via: checkpointKey ? "checkpoint" : "summary-tag", role: role ?? null, session: raw?.conversationId });
+    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", host: isT3Host() ? "t3-code" : "antigravity", via: checkpointKey ? "checkpoint" : "summary-tag", role: role ?? null, session: raw?.conversationId });
     if (!text) return {};
     return { injectSteps: [{ systemMessage: { systemMessage: text } }] };
   } catch (error) {
@@ -665,6 +688,12 @@ async function handleStop(raw) {
   }
 }
 
+function failClosedResponse(eventArg, reason) {
+  if (!eventArg || eventArg === "PreToolUse") return { decision: "deny", reason };
+  if (eventArg === "Stop") return { decision: "allow" };
+  return {};
+}
+
 export async function dispatchAntigravityHook(rawText, eventArg = "") {
   const cleanText = String(rawText ?? "").replace(/^\uFEFF/, "");
   let raw;
@@ -672,7 +701,7 @@ export async function dispatchAntigravityHook(rawText, eventArg = "") {
     raw = JSON.parse(cleanText);
   } catch (error) {
     logGate({ hook: "antigravity-hook", decision: "hook-input-unreadable", event: eventArg || undefined, error: error.message });
-    return { decision: "deny", reason: "tedy gate: could not read this Antigravity hook payload, so the call is refused." };
+    return failClosedResponse(eventArg, "tedy gate: could not read this Antigravity hook payload, so the call is refused.");
   }
   const event = String(eventArg || raw?.hookEventName || (raw?.toolCall ? "PreToolUse" : ""));
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !event) {
@@ -690,13 +719,27 @@ export async function dispatchAntigravityHook(rawText, eventArg = "") {
     return {};
   } catch (error) {
     logGate({ hook: "antigravity-hook", decision: "deny-on-error", event, session: raw.conversationId, error: error.message });
-    if (event === "PreToolUse") return { decision: "deny", reason: `tedy gate: internal hook error (${error.message}), so this tool call is refused.` };
-    if (event === "Stop") return { decision: "allow" };
-    return {};
+    return failClosedResponse(event, `tedy gate: internal hook error (${error.message}), so this tool call is refused.`);
   }
 }
 
-export async function run(argv = process.argv.slice(2)) {
+export async function dispatchWithTimeout(rawText, eventArg = "", { timeoutMs = HOOK_TIMEOUT_MS, dispatch = dispatchAntigravityHook, onTimeout } = {}) {
+  let timer;
+  const timeoutPromise = new Promise((resolveTimeout) => {
+    timer = setTimeout(() => {
+      if (typeof onTimeout === "function") onTimeout();
+      logGate({ hook: "antigravity-hook", decision: "timeout-fail-closed", event: eventArg || undefined, timeoutMs });
+      resolveTimeout(failClosedResponse(eventArg, `tedy gate: Antigravity hook timed out after ${timeoutMs}ms, so this tool call is refused.`));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([dispatch(rawText, eventArg), timeoutPromise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function run(argv = process.argv.slice(2), { exitOnTimeout = true } = {}) {
   const eventArg = String(argv[0] ?? "");
   const failClosed = (error) => {
     try {
@@ -708,31 +751,28 @@ export async function run(argv = process.argv.slice(2)) {
         void stderrError;
       }
     }
-    if (!eventArg || eventArg === "PreToolUse") {
-      process.stdout.write(JSON.stringify({ decision: "deny", reason: "tedy gate: unexpected internal hook exception, so this tool call is refused." }));
-    } else if (eventArg === "Stop") {
-      process.stdout.write(JSON.stringify({ decision: "allow" }));
-    } else {
-      process.stdout.write("{}");
-    }
+    process.stdout.write(JSON.stringify(failClosedResponse(eventArg, "tedy gate: unexpected internal hook exception, so this tool call is refused.")));
     process.exit(0);
   };
   process.once("uncaughtException", failClosed);
   process.once("unhandledRejection", failClosed);
   let rawText = "";
   try {
-    rawText = readFileSync(0, "utf8");
+    rawText = readStdinBounded(0, MAX_HOOK_STDIN_BYTES);
   } catch (error) {
     try {
       process.stderr.write(`tedy antigravity-hook stdin error: ${error?.message ?? String(error)}\n`);
     } catch (stderrError) {
       void stderrError;
     }
-    process.stdout.write(JSON.stringify({ decision: "deny", reason: "tedy gate: could not read hook stdin, so this tool call is refused." }));
+    logGate({ hook: "antigravity-hook", decision: "hook-stdin-failed", event: eventArg || undefined, error: error?.message ?? String(error) });
+    process.stdout.write(JSON.stringify(failClosedResponse(eventArg, "tedy gate: could not read hook stdin (or exceeded 1 MiB cap), so this tool call is refused.")));
     return;
   }
-  const response = await dispatchAntigravityHook(rawText, eventArg);
+  let timedOut = false;
+  const response = await dispatchWithTimeout(rawText, eventArg, { onTimeout: () => { timedOut = true; } });
   process.stdout.write(JSON.stringify(response));
+  if (timedOut && exitOnTimeout) process.exit(0);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

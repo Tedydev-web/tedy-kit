@@ -75,15 +75,31 @@ function safeGitFetch(args) {
 export function gitVerdict(segment, args) {
   let at = 0;
   while (at < args.length && args[at].startsWith("-")) {
-    if (args[at] === "-C") at += 2;
-    else if (["--no-pager", "-P", "--no-optional-locks"].includes(args[at])) at += 1;
+    if (args[at] === "-C") {
+      if (!args[at + 1]) return refuse(segment, "git -C takes a directory");
+      at += 2;
+    } else if (["--no-pager", "-P", "--no-optional-locks"].includes(args[at])) at += 1;
     else return refuse(segment, `git option ${args[at]} can change what git runs`);
   }
   const [sub, ...rest] = args.slice(at);
   if (sub === "fetch") return safeGitFetch(rest) ? { decision: "allow" } : refuse(segment, "only plain git fetch from a named remote without a destination refspec is allowed");
   if (sub === "branch" && rest.length === 1 && rest[0] === "--show-current") return { decision: "allow" };
   if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);
-  if (rest.some((arg) => arg.startsWith("--output") || arg === "--ext-diff" || arg === "-O" || arg.startsWith("--open-files-in-pager"))) return refuse(segment, "that option writes a file or runs a program");
+  if (
+    rest.some(
+      (arg) =>
+        arg.startsWith("--output") ||
+        arg === "--ext-diff" ||
+        arg === "--textconv" ||
+        arg.startsWith("-O") ||
+        arg.startsWith("--open-files-in-pager") ||
+        arg.startsWith("--exec") ||
+        arg.startsWith("--upload-pack") ||
+        arg.startsWith("--config-env"),
+    )
+  ) {
+    return refuse(segment, "that option writes a file or runs a program");
+  }
   return { decision: "allow" };
 }
 

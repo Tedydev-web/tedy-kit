@@ -9,7 +9,7 @@ Start with the status-after-merge sweep of step 1a in the skill; a merged PR of 
 <!-- fragile: GraphQL field names; re-check against the GitHub schema if the query errors -->
 
 ```bash
-gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){headRefOid reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:20){nodes{id databaseId author{login} body createdAt}}}}}}}' -f o=<owner> -f r=<repo> -F n=<pr>
+gh api graphql --paginate -f query='query($o:String!,$r:String!,$n:Int!,$endCursor:String){repository(owner:$o,name:$r){pullRequest(number:$n){headRefOid reviewThreads(first:100,after:$endCursor){pageInfo{hasNextPage endCursor}nodes{id isResolved isOutdated path line comments(first:20){nodes{id databaseId author{login} body createdAt}}}}}}}' -f o=<owner> -f r=<repo> -F n=<pr>
 ```
 
 For every thread you opened:

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { findUnsafeUnicode, stripTerminalControls } from "./unicode-safety.mjs";
 
 const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
@@ -17,11 +18,11 @@ const NOT_CHECKED = "not checked: files imported more than one level from a conf
 const NOT_COMPLETE = "running any project script (tests, typecheck, lint) runs code from this PR; this list is only what the kit can see, not a complete list";
 
 const gitIn = (dir) => (...args) =>
-  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-C", dir, ...args], {
+  execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+    env: scrubGitEnv(process.env),
   });
 
 const GITATTR_TRAP_RE = /(?:^|\s)(?:(?:filter|diff|merge)=(?!lfs(?:\s|$))[^\s]+|textconv=[^\s]+)/m;

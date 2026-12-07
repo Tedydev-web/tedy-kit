@@ -4,6 +4,7 @@ import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SECRET_SHAPE } from "./api-request.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { stripInvisibleAndControls } from "./unicode-safety.mjs";
 
 const HOME_PATH = /\/(?:home|Users)\/[A-Za-z0-9._-]+\//;
 const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
@@ -14,7 +15,7 @@ const TOKEN_SHAPE = new RegExp(SECRET_SHAPE.source);
 const QUOTED_SECRET = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)["']?\s*[:=]\s*["'][^"'\s$<>{}]{8,}["']/i;
 const HEX_SECRET_ASSIGN = /\b(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|signing[_-]?key|secret[_-]?key|leaked[_ -]?key|token[_-]?value|auth[_-]?token|token|secret|password)\b\s*(?:[:=]|\s)\s*["']?[A-Fa-f0-9]{24,}\b/i;
 const URL_PASSWORD = /\b[a-z][\w+.-]*:\/\/[^\s/:@$<{]+:[^\s/@$<{]{4,}@/i;
-const KEY_MATERIAL = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}/;
+const KEY_MATERIAL = /-----(?:BEGIN|END) [A-Z0-9 ]*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}/;
 const ALLOWED_LOCAL = new Set(["git", "noreply"]);
 const ALLOWED_DOMAIN = /(^|\.)(users\.noreply\.github\.com|example\.(com|org|net))$/i;
 const OBJECT_HEADER = /^(tree|parent|object) [0-9a-f]{40}$/;
@@ -42,7 +43,10 @@ const lineTokenShaped = (line) => TOKEN_SHAPE.test(String(line ?? "").replace(PI
 
 export const secretShaped = (line) => {
   const raw = String(line ?? "");
-  return lineTokenShaped(raw) || HEX_SECRET_ASSIGN.test(raw) || URL_PASSWORD.test(raw);
+  const hit = (candidate) => lineTokenShaped(candidate) || HEX_SECRET_ASSIGN.test(candidate) || URL_PASSWORD.test(candidate);
+  if (hit(raw)) return true;
+  const cleaned = stripInvisibleAndControls(raw);
+  return cleaned !== raw && hit(cleaned);
 };
 
 function lineRules(line, denylist) {

@@ -2,6 +2,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { basename, isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const GIT_TIMEOUT_MS = 60_000;
 const GIT_BUFFER = 64 * 1024 * 1024;
@@ -60,8 +61,7 @@ export const rootsOf = (pin, dir) => [...(pin.repo === "." ? [] : [pin.repo]), b
 
 export const branchTokens = (text) => unique([...text.matchAll(/:\d+(?:[-,]\d+)*@(\w[\w./-]*)/g)].map((match) => match[1].replace(/[./-]+$/, "")));
 
-const SAFE_GIT_FLAGS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-c", "diff.ignoreSubmodules=all", "-c", "log.showSignature=false"];
-const gitEnv = () => ({ ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" });
+const gitEnv = () => scrubGitEnv(process.env);
 
 function sshCommand(dir) {
   if (process.env.GIT_SSH_COMMAND) return process.env.GIT_SSH_COMMAND;
@@ -76,7 +76,8 @@ function sshCommand(dir) {
 
 function networkEnv(dir) {
   const ssh = sshCommand(dir);
-  return ssh === null ? gitEnv() : { ...gitEnv(), GIT_SSH_COMMAND: `${ssh} -o BatchMode=yes` };
+  const keepSsh = process.env.GIT_SSH ? { GIT_SSH: process.env.GIT_SSH } : {};
+  return ssh === null ? scrubGitEnv(process.env, keepSsh) : scrubGitEnv(process.env, { ...keepSsh, GIT_SSH_COMMAND: `${ssh} -o BatchMode=yes` });
 }
 
 export const runGit = (dir, args) => execFileSync("git", [...SAFE_GIT_FLAGS, "--literal-pathspecs", "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_BUFFER, env: ["fetch", "ls-remote"].includes(args[0]) ? networkEnv(dir) : gitEnv() }).trim();
@@ -140,7 +141,7 @@ export function fetchCommit(git, dir, remote, sha) {
 }
 
 export function apiPullHead(github, pr) {
-  return execFileSync("gh", ["pr", "view", String(pr), "--repo", github, "--json", "headRefOid", "-q", ".headRefOid"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: GIT_TIMEOUT_MS }).trim() || null;
+  return execFileSync("gh", ["pr", "view", String(pr), "--repo", github, "--json", "headRefOid", "-q", ".headRefOid"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: GIT_TIMEOUT_MS, env: scrubGitEnv(process.env) }).trim() || null;
 }
 
 function takeTip(git, dir, pin) {

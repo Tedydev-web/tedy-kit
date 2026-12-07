@@ -1,20 +1,13 @@
+import { isLineBreak, scanCStyleSource } from "./source-tokens.mjs";
+
 const C_STYLE_EXTENSIONS = new Set(["ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "sol", "go", "rs", "java", "kt", "swift", "cs", "tact", "tolk"]);
 const HASH_EXTENSIONS = new Set(["py", "sh", "bash", "rb"]);
 const SQL_EXTENSIONS = new Set(["sql"]);
 const TEST_PATH = /(\.(test|spec)\.[^/]+$)|(^|\/)(?:__tests__|tests?)\/|(?:^|\/)test_[^/]+\.py$|_test\.(?:py|go)$/;
 const C_DIRECTIVE = /^(\/\/\/?|\/\*+)\s*(eslint-|@ts-|prettier-|biome-|istanbul\b|c8\b|<reference\b|@vitest-environment\b|[@#]__PURE__|webpack[A-Z]|@jsx)/;
+const RUST_DIRECTIVE = /^\/\/\/?\s*SAFETY:/;
 const HASH_DIRECTIVE = /^#\s*(?:type:\s*ignore|noqa\b|pragma:\s*no\s*cover|pyright:|mypy:|ruff:|pylint:|flake8:|shellcheck\b|rubocop:|frozen_string_literal:|coding[:=]|encoding[:=])/i;
 const SQL_DIRECTIVE = /^(--|\/\*+)\s*(?:\+goose\b|migrate:|sqlfluff:|nolint\b|prisma\b)/i;
-const REGEX_AFTER_WORD = new Set(["return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await"]);
-const VALUE_END = new Set([")", "]", "}", '"', "'", "`"]);
-const isLineBreak = (ch) => ch === "\n" || ch === "\r" || ch === "\u2028" || ch === "\u2029";
-
-function nextLineBreak(source, from) {
-  for (let i = from; i < source.length; i += 1) {
-    if (isLineBreak(source[i])) return i;
-  }
-  return -1;
-}
 
 function extOf(path) {
   const raw = String(path ?? "");
@@ -27,121 +20,16 @@ export function isScannedFile(path) {
   return (C_STYLE_EXTENSIONS.has(ext) || HASH_EXTENSIONS.has(ext) || SQL_EXTENSIONS.has(ext)) && !TEST_PATH.test(path);
 }
 
-function regexAllowedAt(source, index) {
-  let cursor = index - 1;
-  while (cursor >= 0 && /\s/.test(source[cursor])) cursor -= 1;
-  if (cursor < 0) return true;
-  const previous = source[cursor];
-  if (/[\w$]/.test(previous)) {
-    let start = cursor;
-    while (start > 0 && /[\w$]/.test(source[start - 1])) start -= 1;
-    return REGEX_AFTER_WORD.has(source.slice(start, cursor + 1));
-  }
-  return !VALUE_END.has(previous);
+function isCStyleDirective(text, ext) {
+  return C_DIRECTIVE.test(text) || (ext === "rs" && RUST_DIRECTIVE.test(text));
 }
 
 function scanCStyle(source, { maskStrings = false, ext = "", includeDirectives = false } = {}) {
-  const comments = [];
-  const out = [];
-  const rawBacktick = ext === "go";
-  const templateBacktick = !rawBacktick && ext !== "rs" && ext !== "sol" && ext !== "java" && ext !== "cs";
-  let index = 0;
-  let line = 1;
-  let prevCh = "";
-  const emit = (str, mask = false) => {
-    for (let i = 0; i < str.length; i += 1) {
-      const ch = str[i];
-      if (isLineBreak(ch) && !(ch === "\n" && prevCh === "\r")) line += 1;
-      prevCh = ch;
-      out.push(mask && !isLineBreak(ch) ? " " : ch);
-    }
-    index += str.length;
+  const { comments, scrubbed } = scanCStyleSource(source, { maskStrings, ext });
+  return {
+    comments: includeDirectives ? comments : comments.filter((c) => !isCStyleDirective(c.text, ext)),
+    scrubbed,
   };
-  const record = (startLine, text) => {
-    if (includeDirectives || !C_DIRECTIVE.test(text.trim())) comments.push({ line: startLine, text: text.trim() });
-  };
-  const skipRegex = () => {
-    emit(source[index]);
-    let inClass = false;
-    while (index < source.length && !isLineBreak(source[index])) {
-      const char = source[index];
-      if (char === "\\") {
-        emit(source.slice(index, Math.min(source.length, index + 2)), maskStrings);
-        continue;
-      }
-      if (char === "[") inClass = true;
-      if (char === "]") inClass = false;
-      if (char === "/" && !inClass) break;
-      emit(char, maskStrings);
-    }
-    if (index < source.length) emit(source[index]);
-    while (index < source.length && /[a-z]/i.test(source[index])) emit(source[index], maskStrings);
-  };
-  const skipQuoted = (quote) => {
-    if (ext === "rs" && quote === "'") {
-      const charLit = /^'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n\r])'/.exec(source.slice(index));
-      if (charLit) emit(charLit[0], maskStrings);
-      else emit("'");
-      return;
-    }
-    emit(source[index]);
-    while (index < source.length && source[index] !== quote) {
-      if (source[index] === "\\" && !(rawBacktick && quote === "`")) {
-        emit(source.slice(index, Math.min(source.length, index + 2)), maskStrings);
-        continue;
-      }
-      if ((source[index] === "\n" || source[index] === "\r") && quote !== "`") return;
-      if (quote === "`" && templateBacktick && source[index] === "$" && source[index + 1] === "{") {
-        emit("${", maskStrings);
-        scanExpr(true);
-        continue;
-      }
-      emit(source[index], maskStrings);
-    }
-    if (index < source.length) emit(source[index]);
-  };
-  function scanExpr(stopAtBrace) {
-    let depth = 0;
-    while (index < source.length) {
-      const char = source[index];
-      const next = source[index + 1];
-      if (char === '"' || char === "'" || char === "`") {
-        skipQuoted(char);
-      } else if (char === "/" && next === "/") {
-        const startLine = line;
-        const end = nextLineBreak(source, index);
-        const slice = source.slice(index, end === -1 ? source.length : end);
-        emit(slice, true);
-        record(startLine, slice);
-      } else if (char === "/" && next === "*") {
-        const startLine = line;
-        const close = source.indexOf("*/", index + 2);
-        const slice = source.slice(index, close === -1 ? source.length : close + 2);
-        emit(slice, true);
-        record(startLine, slice);
-      } else if (char === "/" && regexAllowedAt(source, index)) {
-        skipRegex();
-      } else if (stopAtBrace && char === "{") {
-        depth += 1;
-        emit(char);
-      } else if (stopAtBrace && char === "}") {
-        if (depth === 0) {
-          emit(char, maskStrings);
-          return;
-        }
-        depth -= 1;
-        emit(char);
-      } else {
-        emit(char);
-      }
-    }
-  }
-  if (source.startsWith("#!")) {
-    const end = nextLineBreak(source, 0);
-    emit(source.slice(0, end === -1 ? source.length : end), true);
-  }
-  scanExpr(false);
-  return { comments, scrubbed: out.join("") };
 }
 
 function scanHashStyle(source, ext, includeDirectives = false) {
