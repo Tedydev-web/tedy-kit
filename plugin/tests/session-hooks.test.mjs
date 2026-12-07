@@ -261,14 +261,20 @@ test("the compact hook restates the chat language with or without an active role
     });
   const role = [use("Skill", { skill: "tedy:dev" })];
   const vietnamese = { language: { chat: "vi" } };
-  assert.match(compacted(vietnamese, [say("x")]).stdout, /^Chat language: vi\./m);
-  const withRole = compacted(vietnamese, role).stdout;
+  const ctxOf = (res) => {
+    const parsed = JSON.parse(res.stdout);
+    assert.equal(parsed.hookSpecificOutput.hookEventName, "SessionStart");
+    return parsed.hookSpecificOutput.additionalContext;
+  };
+  assert.match(ctxOf(compacted(vietnamese, [say("x")])), /^Chat language: vi\./m);
+  const withRole = ctxOf(compacted(vietnamese, role));
   assert.match(withRole, /^Active role before compaction: \/tedy:dev\./m);
   assert.match(withRole, /^Chat language: vi\./m);
-  assert.doesNotMatch(compacted({ language: { chat: "en" } }, role).stdout, /Chat language/);
-  assert.doesNotMatch(compacted({}, role).stdout, /Chat language/);
+  assert.doesNotMatch(ctxOf(compacted({ language: { chat: "en" } }, role)), /Chat language/);
+  assert.doesNotMatch(ctxOf(compacted({}, role)), /Chat language/);
   const broken = compacted("{ not json", role);
   assert.equal(broken.status, 0);
-  assert.match(broken.stdout, /^Active role before compaction: \/tedy:dev\./m);
-  assert.doesNotMatch(broken.stdout, /Chat language/);
+  const brokenCtx = ctxOf(broken);
+  assert.match(brokenCtx, /^Active role before compaction: \/tedy:dev\./m);
+  assert.doesNotMatch(brokenCtx, /Chat language/);
 });

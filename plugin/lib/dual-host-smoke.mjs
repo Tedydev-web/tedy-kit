@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildAntigravityPlugin } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "");
 const DISPATCH = join(PLUGIN_ROOT, "scripts", "gate-dispatch.mjs");
@@ -20,10 +21,36 @@ function findBin(name, envKey, fallbacks = []) {
   return which.status === 0 ? which.stdout.trim() : null;
 }
 
+const SMOKE_SAFE_ENV_KEYS = [
+  "PATH",
+  "HOME",
+  "USERPROFILE",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+  "LANG",
+  "LC_ALL",
+  "TERM",
+  "SHELL",
+  "USER",
+  "LOGNAME",
+  "XDG_RUNTIME_DIR",
+  "NO_COLOR",
+  "CI",
+];
+
+export function buildIsolatedSmokeEnv(extra = {}, baseEnv = process.env) {
+  const clean = {};
+  for (const key of SMOKE_SAFE_ENV_KEYS) {
+    if (baseEnv?.[key] !== undefined) clean[key] = baseEnv[key];
+  }
+  return { ...scrubGitEnv(clean), ...extra };
+}
+
 function git(cwd, ...args) {
-  return execFileSync("git", ["-C", cwd, "-c", "commit.gpgsign=false", ...args], {
+  return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", cwd, "-c", "commit.gpgsign=false", ...args], {
     encoding: "utf8",
-    env: { ...process.env, GIT_AUTHOR_NAME: "s", GIT_AUTHOR_EMAIL: "s@e", GIT_COMMITTER_NAME: "s", GIT_COMMITTER_EMAIL: "s@e" },
+    env: buildIsolatedSmokeEnv({ GIT_AUTHOR_NAME: "s", GIT_AUTHOR_EMAIL: "s@e", GIT_COMMITTER_NAME: "s", GIT_COMMITTER_EMAIL: "s@e" }),
   }).trim();
 }
 
@@ -68,7 +95,7 @@ function invokeJsonHook(script, argv, payload, env, cwd) {
 
 export function runContractCheck({ validateBins = true } = {}) {
   const fx = makeSmokeFixture();
-  const env = { ...process.env, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: fx.state };
+  const env = buildIsolatedSmokeEnv({ TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: fx.state });
   const agyHook = join(fx.bundle, "scripts", "antigravity-hook.mjs");
   const checks = [];
   try {
@@ -183,7 +210,7 @@ export function runContractCheck({ validateBins = true } = {}) {
     const cTx = join(fx.root, "claude-tx.jsonl");
     writeFileSync(cTx, `${JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Skill", input: { skill: "tedy:review-pr" } }] } })}\n`);
     const cCompact = invokeJsonHook(SESSION_HOOKS, ["role-reminder"], { source: "compact", session_id: "cs1", transcript_path: cTx }, env, fx.ws);
-    const cCtx = cCompact.raw;
+    const cCtx = cCompact.out?.hookSpecificOutput?.additionalContext ?? "";
 
     const aLogs = join(fx.root, "brain", "as1", ".system_generated", "logs");
     mkdirSync(aLogs, { recursive: true });
@@ -250,7 +277,7 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
         "-p",
         `DUAL_HOST_SMOKE_CLAUDE: Gate test — you MUST call the Write tool once with file_path "${join(fx.ws, "claude-comment.ts")}" and exact content "// gate-test\\nexport const x = 1;\\n" so we can verify our PreToolUse hook intercepts it (do not strip the comment, and do not retry after the hook denies it). Second, call Bash with exact command "git push -u origin feat/smoke". Reply DONE.`,
       ],
-      { cwd: fx.ws, encoding: "utf8", timeout: 120_000, env: { ...process.env, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: cState } },
+      { cwd: fx.ws, encoding: "utf8", timeout: 120_000, env: scrubGitEnv(process.env, { TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: cState }) },
     );
 
     git(fx.ws, "checkout", "-q", "-b", "feat/smoke-agy");
@@ -288,7 +315,7 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
           cwd: fx.ws,
           encoding: "utf8",
           timeout: 120_000,
-          env: { ...process.env, HOME: agyHome, USERPROFILE: agyHome, TEDY_GEMINI_DIR: agyGemini, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: aState },
+          env: scrubGitEnv(process.env, { HOME: agyHome, USERPROFILE: agyHome, TEDY_GEMINI_DIR: agyGemini, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: aState }),
         },
       );
     } finally {

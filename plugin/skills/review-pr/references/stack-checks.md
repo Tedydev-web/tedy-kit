@@ -108,4 +108,4 @@ Verify intent before flagging behaviour that is already merged: `git log -L` or 
 
 ## Not findings
 
-Leave these out of the findings file: what predates the PR, what a linter already catches, a `TODO` the author left, and Figma-identical placeholder data in a UI-only PR.
+Leave these out of the findings file: what predates the PR, what a linter already catches, a `TODO` the author left unless it skips a PRD requirement or error handling, and Figma-identical placeholder data in a UI-only PR.

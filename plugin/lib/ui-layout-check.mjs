@@ -55,7 +55,7 @@ export function computeWcagContrast(fgRgba, bgRgba) {
   const l2 = relativeLuminance(effectiveBg);
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
-  return Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 export function buildDomAuditExpression() {
@@ -93,7 +93,7 @@ export function buildDomAuditExpression() {
     }
     function contrast(fg, bg) {
       const l1 = lum(fg), l2 = lum(bg);
-      return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     }
     function effectiveBgFor(el) {
       const layers = [];
@@ -125,7 +125,49 @@ export function buildDomAuditExpression() {
       }
       return true;
     }
+    function accessibleName(el) {
+      const aria = (el.getAttribute("aria-label") || "").trim();
+      if (aria) return aria;
+      const labelledBy = (el.getAttribute("aria-labelledby") || "").trim();
+      if (labelledBy) {
+        const joined = labelledBy.split(/\\s+/).map((id) => (document.getElementById(id)?.textContent || "").trim()).filter(Boolean).join(" ");
+        if (joined) return joined;
+      }
+      if (el.labels && el.labels.length) {
+        const labelText = Array.from(el.labels).map((l) => (l.innerText || l.textContent || "").trim()).filter(Boolean).join(" ");
+        if (labelText) return labelText;
+      }
+      const tagName = el.tagName.toLowerCase();
+      if (tagName === "input") {
+        const type = (el.getAttribute("type") || "text").toLowerCase();
+        if (type === "submit" || type === "button" || type === "reset") {
+          const val = (el.value || "").trim();
+          if (val) return val;
+        }
+        return (el.getAttribute("title") || "").trim();
+      }
+      if (tagName === "select" || tagName === "textarea") {
+        return (el.getAttribute("title") || "").trim();
+      }
+      const txt = (el.innerText || el.textContent || "").trim();
+      if (txt) return txt;
+      for (const img of el.querySelectorAll("img[alt]")) {
+        const alt = (img.getAttribute("alt") || "").trim();
+        if (alt) return alt;
+      }
+      for (const svg of el.querySelectorAll("svg")) {
+        const svgAria = (svg.getAttribute("aria-label") || "").trim();
+        if (svgAria) return svgAria;
+        const svgTitle = (svg.querySelector("title")?.textContent || "").trim();
+        if (svgTitle) return svgTitle;
+      }
+      return (el.getAttribute("title") || "").trim();
+    }
     const issues = [];
+    const htmlLang = (document.documentElement.getAttribute("lang") || "").trim();
+    if (!htmlLang) {
+      issues.push({ kind: "missing-html-lang", selector: "html", detail: "document <html> element is missing a non-empty lang attribute (WCAG 3.1.1)" });
+    }
     const vw = window.innerWidth;
     const docScrollW = document.documentElement.scrollWidth;
     if (docScrollW > vw + 1) {
@@ -138,11 +180,31 @@ export function buildDomAuditExpression() {
       }
       issues.push({ kind: "horizontal-overflow", detail: "document scrollWidth " + docScrollW + "px exceeds viewport " + vw + "px", selectors: culprits });
     }
+    for (const img of document.querySelectorAll("img")) {
+      if (!isVisible(img)) continue;
+      if (img.getAttribute("aria-hidden") === "true") continue;
+      const role = (img.getAttribute("role") || "").toLowerCase();
+      if (role === "presentation" || role === "none") continue;
+      if (!img.hasAttribute("alt")) {
+        issues.push({ kind: "missing-img-alt", selector: selectorOf(img), detail: "visible <img> is missing an alt attribute (WCAG 1.1.1)" });
+      }
+    }
+    for (const el of document.querySelectorAll("[tabindex]")) {
+      if (!isVisible(el)) continue;
+      const ti = parseInt(el.getAttribute("tabindex") || "", 10);
+      if (Number.isFinite(ti) && ti > 0) {
+        issues.push({ kind: "positive-tabindex", selector: selectorOf(el), detail: "tabindex=" + ti + " disrupts natural keyboard focus order (WCAG 2.4.3)" });
+      }
+    }
     for (const el of document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, [role="button"]')) {
       if (!isVisible(el)) continue;
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0 && (r.width < 24 || r.height < 24)) {
         issues.push({ kind: "small-tap-target", selector: selectorOf(el), detail: Math.round(r.width) + "x" + Math.round(r.height) + "px (< 24x24px WCAG 2.2 minimum)" });
+      }
+      const tag = el.tagName.toLowerCase();
+      if ((tag === "button" || tag === "a" || tag === "input" || tag === "select" || tag === "textarea" || el.getAttribute("role") === "button") && !accessibleName(el)) {
+        issues.push({ kind: "unlabeled-control", selector: selectorOf(el), detail: "interactive control has no accessible name (WCAG 4.1.2)" });
       }
     }
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -163,7 +225,7 @@ export function buildDomAuditExpression() {
       const bold = (parseInt(st.fontWeight, 10) || 400) >= 700;
       const minRatio = px >= 24 || (px >= 18.66 && bold) ? 3.0 : 4.5;
       if (ratio < minRatio) {
-        issues.push({ kind: "low-contrast", selector: selectorOf(el), ratio, required: minRatio, text: node.nodeValue.trim().slice(0, 50) });
+        issues.push({ kind: "low-contrast", selector: selectorOf(el), ratio: Math.floor(ratio * 100) / 100, required: minRatio, text: node.nodeValue.trim().slice(0, 50) });
       }
       if ((st.overflowX === "hidden" || st.overflowX === "clip") && st.textOverflow !== "ellipsis" && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
         issues.push({ kind: "clipped-text", selector: selectorOf(el), detail: "scrollWidth " + el.scrollWidth + "px clipped inside " + el.clientWidth + "px" });

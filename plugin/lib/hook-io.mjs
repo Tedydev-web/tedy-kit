@@ -1,4 +1,5 @@
-import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { redact } from "./api-request.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
@@ -7,9 +8,82 @@ import { STATE_DIR } from "./state-dir.mjs";
 export { STATE_DIR };
 
 export const MAX_GATE_LOG_BYTES = 5_000_000;
+export const MAX_HOOK_STDIN_BYTES = 1_048_576;
+export const MAX_HOOK_OUTPUT_CHARS = 10_000;
 const STALE_GUARD_MS = 60_000;
+const SECRET_FIELD_KEY = /^(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret|auth[_-]?token|bearer[_-]?token|token|secret(?:[_-]?key)?|password|passwd|authorization|(?:set-)?cookie|private[_-]?key|x-figma-token|x-api-key|credential)$/i;
+const APPROVAL_TOKEN_RE = /^AP-[0-9a-f]{8}$/i;
+const SHA_FIELD_KEY = /^(?:head|heads|sha|commit|commits)$/i;
+const GIT_SHA_RE = /^[0-9a-f]{7,40}$/;
 let call = {};
 let activeCapture = null;
+
+export function readStdinBounded(fd = 0, maxBytes = MAX_HOOK_STDIN_BYTES) {
+  const chunks = [];
+  let total = 0;
+  const buf = Buffer.allocUnsafe(65_536);
+  for (;;) {
+    let n;
+    try {
+      n = readSync(fd, buf, 0, buf.length, null);
+    } catch (error) {
+      if (error.code === "EAGAIN" || error.code === "EINTR") continue;
+      throw error;
+    }
+    if (n === 0) break;
+    total += n;
+    if (total > maxBytes) throw new Error(`hook stdin exceeded ${maxBytes} bytes`);
+    chunks.push(Buffer.from(buf.subarray(0, n)));
+  }
+  return Buffer.concat(chunks, total).toString("utf8");
+}
+
+export function spillHookOutput(text, { stateDir = STATE_DIR, maxChars = MAX_HOOK_OUTPUT_CHARS, prefix = "hook-out" } = {}) {
+  const str = String(text ?? "");
+  if (str.length <= maxChars) return { text: str, spilled: false, path: null };
+  const safe = redact(str);
+  if (safe.length <= maxChars) return { text: safe, spilled: false, path: null };
+  const spillDir = join(stateDir, "hook-spill");
+  mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+  let filePath = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const candidate = join(spillDir, `${prefix}-${Date.now()}-${randomBytes(4).toString("hex")}.txt`);
+    let fd;
+    try {
+      fd = openSync(candidate, "wx", 0o600);
+      writeSync(fd, safe, null, "utf8");
+      filePath = candidate;
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+  }
+  if (!filePath) throw new Error("could not allocate exclusive hook spill file");
+  const note = `\n... [truncated ${safe.length} chars; full output saved to ${filePath}] ...\n`;
+  const room = Math.max(200, maxChars - note.length);
+  const headLen = Math.floor(room * 0.7);
+  const tailLen = room - headLen;
+  return { text: `${safe.slice(0, headLen)}${note}${safe.slice(-tailLen)}`, spilled: true, path: filePath };
+}
+
+export function redactValue(value, keyHint = "", depth = 0, seen = new WeakSet()) {
+  if (typeof value === "string") {
+    if (keyHint && SHA_FIELD_KEY.test(keyHint) && GIT_SHA_RE.test(value)) return value;
+    if (keyHint && SECRET_FIELD_KEY.test(keyHint) && !APPROVAL_TOKEN_RE.test(value.trim())) {
+      return value.trim() ? "***" : value;
+    }
+    return redact(value);
+  }
+  if (value === null || typeof value !== "object") return value;
+  if (depth >= 12 || seen.has(value)) return "[REDACTED_DEPTH_OR_CYCLE]";
+  seen.add(value);
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, keyHint, depth + 1, seen));
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = redactValue(v, k, depth + 1, seen);
+  return out;
+}
 
 export async function withHookCapture(input, fn) {
   const prevCapture = activeCapture;
@@ -33,7 +107,7 @@ export function readHookInput({ askOnFailure = false, denyOnFailure = false } = 
     return input;
   }
   try {
-    const input = JSON.parse(readFileSync(0, "utf8").replace(/^\uFEFF/, ""));
+    const input = JSON.parse(readStdinBounded(0, MAX_HOOK_STDIN_BYTES).replace(/^\uFEFF/, ""));
     call = Object.fromEntries(Object.entries({ session: input?.session_id, tool: input?.tool_name, cwd: input?.cwd }).filter(([, value]) => typeof value === "string"));
     return input;
   } catch {
@@ -80,7 +154,7 @@ function rotate(file) {
 export function logGate(entry) {
   try {
     mkdirSync(STATE_DIR, { recursive: true });
-    const fields = Object.fromEntries(Object.entries({ ...call, ...entry }).map(([key, value]) => [key, typeof value === "string" ? redact(value) : value]));
+    const fields = redactValue({ ...call, ...entry });
     const file = join(STATE_DIR, "gate-log.jsonl");
     rotate(file);
     appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), root: process.env.CLAUDE_PLUGIN_ROOT ?? process.env.PLUGIN_ROOT, ...fields }) + "\n", { mode: 0o600 });
@@ -130,11 +204,12 @@ export function deny(reason) {
 }
 
 export function addContext(text) {
+  const bounded = spillHookOutput(text).text;
   if (activeCapture) {
-    activeCapture.decisions.push({ kind: "context", reason: text });
+    activeCapture.decisions.push({ kind: "context", reason: bounded });
     return;
   }
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: text } }));
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: bounded } }));
 }
 
 export function ask(reason) {
@@ -234,10 +309,22 @@ export function normalizeTranscriptEntries(rawEntries, { compact = false } = {})
     }
     if (entry.source === "MODEL" && entry.type === "PLANNER_RESPONSE") {
       const content = [];
-      if (typeof entry.content === "string" && entry.content) content.push({ type: "text", text: entry.content });
+      const text = typeof entry.content === "string" ? entry.content : "";
       const calls = Array.isArray(entry.tool_calls) ? entry.tool_calls : [];
+      if (!text.trim() && calls.length === 0) continue;
+      if (text) content.push({ type: "text", text });
       const uses = calls.map((callItem, callIndex) => normalizeAgyTranscriptCall(callItem, entry.step_index ?? index, callIndex, compact));
       content.push(...uses);
+      const prev = out.at(-1);
+      if (
+        uses.length === 0 &&
+        prev?.type === "assistant" &&
+        prev.message?.content?.length === 1 &&
+        prev.message.content[0]?.type === "text" &&
+        prev.message.content[0].text === text
+      ) {
+        continue;
+      }
       out.push({ type: "assistant", timestamp: entry.created_at, entrypoint: "t3-code", message: { content } });
       for (let offset = 0; offset < uses.length; offset += 1) {
         const next = rawEntries[index + 1 + offset];

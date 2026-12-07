@@ -5,6 +5,9 @@ import { isUserPrompt, logGate, readTranscriptTail } from "./hook-io.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
+import { collapseDisplayPadding } from "./unicode-safety.mjs";
+
+export const LINEAGE_ENV = "TEDY_TURN_LINEAGE";
 
 export const STAGED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const GRANT_TTL_MS = 15 * 60 * 1000;
@@ -194,7 +197,7 @@ function isNegatedMatch(text, matchIndex, matchLength) {
 }
 
 export function describeOneWayDoor(input, reason, { state = stateDir(), profile = profileDir() } = {}) {
-  const cleanReason = String(reason ?? "").replace(/\s+/g, " ").trim();
+  const cleanReason = collapseDisplayPadding(String(reason ?? "")).replace(/\s+/g, " ").trim();
   const tool = String(input?.tool_name ?? "");
   const command = String(input?.tool_input?.command ?? input?.tool_input?.code ?? "").trim();
   if (tool === "Bash" || tool === "Monitor" || command) {
@@ -340,8 +343,9 @@ function claimTurnIntent(key, { state, now }) {
   }
 }
 
-export function userTurnAuthorized(input, { state = stateDir(), now = Date.now() } = {}) {
+export function userTurnAuthorized(input, { state = stateDir(), now = Date.now(), env = process.env } = {}) {
   if (input?.agent_id || input?.agent_type) return null;
+  if (String(env?.[LINEAGE_ENV] ?? "").trim()) return null;
   const tool = String(input?.tool_name ?? "");
   if (tool !== "Bash") return null;
   const command = String(input?.tool_input?.command ?? "").trim();
@@ -466,6 +470,32 @@ export function stageBundle(records, { session = "default", state = stateDir(), 
   };
   writeAtomicJson(join(dir, `AP-${token}.json`), record);
   return record;
+}
+
+export function revokeSessionGrants(session = "default", { state = stateDir(), reason = "failure_seen" } = {}) {
+  const dir = grantsDir(state);
+  if (!existsSync(dir)) return 0;
+  let revoked = 0;
+  for (const name of readdirSync(dir).filter((entry) => entry.startsWith("AP-") && entry.endsWith(".json")).sort()) {
+    const file = join(dir, name);
+    let grant;
+    try {
+      grant = JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      continue;
+    }
+    if (!grant) continue;
+    const targetSession = session || "default";
+    const matchesSession =
+      targetSession === "default"
+        ? !grant.session || grant.session === "default"
+        : grant.session === targetSession || !grant.session || grant.session === "default";
+    if (!matchesSession) continue;
+    rmSync(file, { force: true });
+    revoked += 1;
+  }
+  if (revoked > 0) logGate({ hook: "action-grant", decision: "revoked-on-failure", session, count: revoked, reason });
+  return revoked;
 }
 
 export function consumeActionGrant(input, { state = stateDir(), now = Date.now() } = {}) {

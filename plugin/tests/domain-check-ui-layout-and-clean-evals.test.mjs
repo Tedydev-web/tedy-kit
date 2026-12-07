@@ -132,7 +132,7 @@ test("ui-layout-check computes WCAG contrast accurately and audits live DOM over
   const badHtml = join(dir, "bad.html");
   writeFileSync(
     badHtml,
-    `<!DOCTYPE html><html><head><style>
+    `<!DOCTYPE html><html lang="en"><head><style>
       body { margin: 0; background: oklch(0.98 0.01 240); font-family: sans-serif; }
       .wide { width: 2200px; height: 30px; background: #eee; }
       .low-contrast { color: oklch(0.86 0.02 240); font-size: 14px; padding: 8px; }
@@ -153,7 +153,7 @@ test("ui-layout-check computes WCAG contrast accurately and audits live DOM over
   const cleanHtml = join(dir, "clean.html");
   writeFileSync(
     cleanHtml,
-    `<!DOCTYPE html><html><head><style>
+    `<!DOCTYPE html><html lang="en"><head><style>
       body { margin: 0; background: #ffffff; color: #111827; font-family: sans-serif; padding: 24px; }
       button { min-width: 44px; min-height: 36px; padding: 8px 16px; background: #0f172a; color: #ffffff; border: none; }
       .hidden-parent { display: none; }

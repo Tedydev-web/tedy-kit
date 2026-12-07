@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { secretShaped } from "./public-scan.mjs";
 
 function safeJsonPayload(obj) {
-  return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  return JSON.stringify(obj)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }
 
 function escapeHtml(text) {

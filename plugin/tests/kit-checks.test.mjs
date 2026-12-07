@@ -20,7 +20,7 @@ test("a release tag whose manifest names another version, or a manifest behind t
 test("a dead relative link, a missing repository path or a line past the end of its file fails", () => {
   const files = {
     "README.md": "See [the guide](docs/guide.md#start) and [gone](docs/gone.md), `plugin/lib/a.mjs:3`, `plugin/lib/a.mjs:40`, `plugin/lib/none.mjs` and `plugin/...`.\n",
-    "docs/guide.md": "```\n[ignored](nowhere.md)\n```\nhttps://example.com/x and [mail](mailto:a@b.c)\n",
+    "docs/guide.md": "# Start\n\n```\n[ignored](nowhere.md)\n```\nhttps://example.com/x and [mail](mailto:a@b.c)\n",
     "plugin/lib/a.mjs": "1\n2\n3\n",
   };
   const errors = docReferenceErrors({ files: ["README.md", "docs/guide.md"], read: (f) => files[f], exists: (f) => f in files });
@@ -55,19 +55,23 @@ test("a skill without a persona before its iron laws, or without a not-this-skil
   ]);
 });
 
-test("a skill description of 1,024 characters or more, holding ' #' or ': ', or not on one line, fails", () => {
+test("a skill description of 1,024 characters or more, holding ' #' or ': ', missing trigger clauses, or not on one line, fails", () => {
   const skill = (name, description) => ({ name, text: `---\nname: ${name}\ndescription: ${description}\n---\nbody\n` });
-  assert.deepEqual(skillDescriptionErrors([skill("ok", "Review a pull request - and draft hints.")]), []);
+  assert.deepEqual(skillDescriptionErrors([skill("ok", "Use for reviewing a pull request - and drafting hints. Not for merging.")]), []);
   assert.deepEqual(skillDescriptionErrors([
-    skill("long", "x".repeat(1024)),
-    skill("hash", "Review it #now"),
-    skill("colon", "Use for: reviews"),
+    skill("long", `Use when ${"x".repeat(1010)}. Not for y.`),
+    skill("hash", "Use when reviewing it #now. Not for writing."),
+    skill("colon", "Use for: reviews. Not for writing."),
+    skill("no-trigger", "Reviews pull requests. Not for writing."),
+    skill("no-boundary", "Use for reviewing pull requests."),
     skill("block", ">-\n  folded text"),
     { name: "none", text: "---\nname: none\n---\nbody\n" },
   ]), [
-    "long: the description is 1024 characters, not under 1,024",
+    "long: the description is 1031 characters, not under 1,024",
     'hash: the description holds " #" or ": ", which plain YAML reads as a comment or a mapping',
     'colon: the description holds " #" or ": ", which plain YAML reads as a comment or a mapping',
+    'no-trigger: the description lacks a "Use when" or "Use for" trigger clause',
+    'no-boundary: the description lacks a "Not for" negative-boundary clause',
     "block: no one-line description in the front matter",
     "none: no one-line description in the front matter",
   ]);

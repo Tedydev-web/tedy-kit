@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
 import { findComments, maskStringsAndComments } from "./comment-scan.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export const TEST_FILE = /(\.test\.|\.spec\.|(^|\/)__tests__\/|(^|\/)tests?\/|(?:^|\/)test_[^/]+\.py$|_test\.(?:py|go)$)/;
 const NON_TEST_CODE_FILE = /\.(?:[cm]?[jt]sx?|py|rs|go|sol)$/;
@@ -12,6 +13,9 @@ const SUPPRESSION_RULES = [
   ["biome-suppression", /\bbiome-ignore\b/],
   ["python-suppression", /#\s*(?:type:\s*ignore|noqa\b|pragma:\s*no\s*cover)/i],
   ["rust-go-suppression", /#\[allow\(|\/\/\s*nolint\b/],
+  ["coverage-suppression", /\b(?:istanbul|c8|v8)\s+ignore\b/i],
+  ["mutation-suppression", /\bStryker\s+disable\b/i],
+  ["security-scan-suppression", /\b(?:nosemgrep|gitleaks:allow|nosec\b|snyk:ignore|checkov:skip|trivy:ignore)\b/i],
 ];
 const SKIPS = /\.(skip|only|todo)\(|\b(xit|xdescribe|xtest)\(|@pytest\.mark\.(?:skip|xfail)\b|#\[ignore\b/;
 const ASSERTS = /\bexpect(?:\.soft|\.poll)?\s*\(|\bassert(?:\s*\(|\.[A-Za-z_]\w*\s*\()|(?:^\s*|;\s*)assert\s+(?!from\b|\s*$)|\bself\.assert[A-Z]\w*\s*\(|\bpytest\.raises\s*\(|\b(?:debug_)?assert(?:_eq|_ne|_matches)?!\s*\(/gm;
@@ -81,11 +85,11 @@ function changes(git, from) {
 
 export function weakenedTests(repo, base) {
   const git = (args) =>
-    execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-C", repo, ...args], {
+    execFileSync("git", [...SAFE_GIT_FLAGS, "-C", repo, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 256 * 1024 * 1024,
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      env: scrubGitEnv(process.env),
     });
   const from = git(["merge-base", base, "HEAD"]).trim();
   return changes(git, from).flatMap(({ status, was, path }) => {

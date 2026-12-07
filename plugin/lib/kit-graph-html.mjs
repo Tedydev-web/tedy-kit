@@ -1,5 +1,9 @@
 export function renderKitMapHtml(graph, manifest) {
-  const safeJson = JSON.stringify({ graph, manifest }).replace(/</g, "\\u003c");
+  const safeJson = JSON.stringify({ graph, manifest })
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

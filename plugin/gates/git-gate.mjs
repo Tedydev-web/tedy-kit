@@ -13,6 +13,7 @@ import { readInfra } from "../lib/deploy-inventory.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
 import { pushedSecrets, pushedSettingsLeak } from "../lib/pushed-claude-settings.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "../lib/safe-git-env.mjs";
 import { expandHome, shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, scriptOperand, withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import {
@@ -281,19 +282,131 @@ function withoutRepoFlags(args) {
   return kept;
 }
 
-function sharedLocalState(subcommand, after) {
-  if (after.some((word) => word === "-h" || word === "--help")) return null;
+const CLEAN_VALUE_FLAGS = new Set(["-e", "--exclude"]);
+const WORKTREE_PRUNE_VALUE_FLAGS = new Set(["--expire"]);
+const CHECKOUT_VALUE_FLAGS = new Set(["-b", "-B", "--orphan", "--conflict", "-U", "--unified", "--inter-hunk-context", "--pathspec-from-file"]);
+const RESTORE_VALUE_FLAGS = new Set(["-s", "--source", "--conflict", "--pathspec-from-file"]);
+
+function parseGitSubcommandArgs(after, valueFlags = new Set()) {
+  const flags = [];
+  const positionals = [];
+  let sepIdx = -1;
+  for (let i = 0; i < after.length; i += 1) {
+    const word = after[i];
+    if (word === "--") {
+      sepIdx = i;
+      break;
+    }
+    if (valueFlags.has(word)) {
+      flags.push(word);
+      i += 1;
+      continue;
+    }
+    if (word.startsWith("-")) flags.push(word);
+    else positionals.push(word);
+  }
+  const afterSep = sepIdx === -1 ? [] : after.slice(sepIdx + 1);
+  return { flags, positionals, sepIdx, afterSep };
+}
+
+function isDryRunActive(flags) {
+  let active = false;
+  for (const word of flags) {
+    if (word === "--no-dry-run") active = false;
+    else if (word === "--dry-run" || word === "-n" || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(word)) active = true;
+  }
+  return active;
+}
+
+function cleanForceDisabled(options = []) {
+  let disabled = false;
+  for (const { option, value } of options) {
+    if (option !== "-c" || typeof value !== "string") continue;
+    const match = /^clean\.requireforce=(.*)$/i.exec(value.trim());
+    if (!match) continue;
+    const val = match[1].trim().toLowerCase();
+    disabled = val === "false" || val === "0" || val === "no" || val === "off" || val === "";
+  }
+  return disabled;
+}
+
+function destructiveLocalKind(subcommand, after, options = []) {
+  if (subcommand === "reset") {
+    const { flags } = parseGitSubcommandArgs(after);
+    if (flags.some((w) => w === "-h" || w === "--help")) return null;
+    return flags.some((w) => w === "--hard" || w === "--merge") ? "reset" : null;
+  }
+  if (subcommand === "checkout") {
+    const { flags, positionals, sepIdx, afterSep } = parseGitSubcommandArgs(after, CHECKOUT_VALUE_FLAGS);
+    if (flags.some((w) => w === "-h" || w === "--help")) return null;
+    const createsBranch = flags.some((w) => w === "-b" || w === "-B" || w === "--orphan");
+    const forced = flags.some((w) => w === "-f" || w === "--force" || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(w));
+    const dotTarget = positionals.some((p) => p === "." || p === "./");
+    const hasPathspecs = sepIdx !== -1 && afterSep.length > 0;
+    const treeishPaths = !createsBranch && positionals.length >= 2;
+    return hasPathspecs || forced || dotTarget || treeishPaths ? "checkout" : null;
+  }
+  if (subcommand === "restore") {
+    const { flags } = parseGitSubcommandArgs(after, RESTORE_VALUE_FLAGS);
+    if (flags.some((w) => w === "-h" || w === "--help")) return null;
+    const hasStaged = flags.some((w) => w === "--staged" || w === "-S" || /^-[a-zA-Z]*S[a-zA-Z]*$/.test(w));
+    const hasWorktree = flags.some((w) => w === "--worktree" || w === "-W" || /^-[a-zA-Z]*W[a-zA-Z]*$/.test(w));
+    return !hasStaged || hasWorktree ? "restore" : null;
+  }
+  if (subcommand === "clean") {
+    const { flags } = parseGitSubcommandArgs(after, CLEAN_VALUE_FLAGS);
+    if (flags.some((w) => w === "-h" || w === "--help")) return null;
+    if (isDryRunActive(flags)) return null;
+    const forced = flags.some((w) => w === "--force" || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(w)) || cleanForceDisabled(options);
+    if (!forced) return null;
+    const includesIgnored = flags.some((w) => /^-[a-zA-Z]*[xX][a-zA-Z]*$/.test(w));
+    return includesIgnored ? "clean-ignored" : "clean";
+  }
+  return null;
+}
+
+function checkDirtyDestructive(subcommand, after, dir, options = []) {
+  const kind = destructiveLocalKind(subcommand, after, options);
+  if (!kind) return null;
+  if (tryGit(dir, ["rev-parse", "--is-inside-work-tree"]) !== "true") return null;
+  const statusArgs =
+    kind === "clean-ignored"
+      ? ["status", "--porcelain", "--ignored", "-uall"]
+      : kind === "clean"
+        ? ["status", "--porcelain", "-uall"]
+        : ["status", "--porcelain", "--untracked-files=no"];
+  const status = tryGit(dir, statusArgs);
+  if (status === null) {
+    return { ask: `tedy gate: \`git ${subcommand}\` can discard local files in ${dir} and git status could not be checked. Allow it only if the user asked to discard local changes.` };
+  }
+  const hasVictim =
+    kind === "clean"
+      ? status.split("\n").some((line) => line.startsWith("?? "))
+      : kind === "clean-ignored"
+        ? status.split("\n").some((line) => line.startsWith("?? ") || line.startsWith("!! "))
+        : status.length > 0;
+  if (!hasVictim) return null;
+  return {
+    ask: `tedy gate: \`git ${subcommand}\` discards uncommitted or untracked local work in ${dir} and cannot be undone. Commit or stash first, or allow this only if the user asked to discard those local changes.`,
+  };
+}
+
+function sharedLocalState(subcommand, after, dir, options = []) {
   if (subcommand === "worktree" && after[0] === "prune") {
-    if (after.some((word) => word === "-n" || word === "--dry-run")) return null;
+    const { flags } = parseGitSubcommandArgs(after.slice(1), WORKTREE_PRUNE_VALUE_FLAGS);
+    if (flags.some((w) => w === "-h" || w === "--help") || isDryRunActive(flags)) return null;
     return { ask: "tedy gate: `git worktree prune` drops git's record of every worktree whose folder is missing, for every session of this repository, and cannot be undone. Remove one worktree with `git worktree remove <path>`; allow this only if the user asked for a prune." };
   }
+  const dirtyGuard = checkDirtyDestructive(subcommand, after, dir, options);
+  if (dirtyGuard) return dirtyGuard;
   if (subcommand !== "stash") return null;
+  const end = after.indexOf("--");
+  const preSep = end < 0 ? after : after.slice(0, end);
+  if (preSep.some((word) => word === "-h" || word === "--help")) return null;
   const verb = after[0];
   if (verb === "drop" || verb === "clear") return { ask: `tedy gate: \`git stash ${verb}\` deletes from the one stash list that every worktree and session of this repository shares. Allow it only if the user asked for it.` };
   if (verb !== undefined && verb !== "push" && verb !== "save" && !verb.startsWith("-")) return null;
-  const end = after.indexOf("--");
-  const options = end < 0 ? after : after.slice(0, end);
-  const named = options.some((word) => STASH_MESSAGE.test(word)) || (verb === "save" && options.slice(1).some((word) => !word.startsWith("-")));
+  const named = preSep.some((word) => STASH_MESSAGE.test(word)) || (verb === "save" && preSep.slice(1).some((word) => !word.startsWith("-")));
   return named ? null : { rewrite: "tedy gate: a stash without a message lands unnamed on the one stash list that every worktree and session of this repository shares, where another session can pop or drop it. Name it with `git stash push -m <tag>` and restore that entry with `git stash apply`, or keep the work in a WIP commit on your branch." };
 }
 
@@ -329,7 +442,7 @@ export function classify(segment, cwd) {
       const all = after.some((token) => token === "--all" || /^-[^-]*a/.test(token));
       return { kind: "commit", dir, all };
     }
-    const shared = sharedLocalState(subcommand, after);
+    const shared = sharedLocalState(subcommand, after, dir, options);
     if (shared) return { kind: "shared-local", dir, ...shared };
     return { kind: READ_ONLY_GIT.has(subcommand) ? "read" : "other", dir };
   }
@@ -360,14 +473,12 @@ export function classify(segment, cwd) {
   return { kind: "other", dir: cwd };
 }
 
-const SAFE_GIT_FLAGS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-c", "diff.ignoreSubmodules=all", "-c", "log.showSignature=false"];
-
 function tryGit(dir, args) {
   try {
     return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      env: scrubGitEnv(process.env),
     }).trim();
   } catch {
     return null;

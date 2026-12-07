@@ -9,6 +9,7 @@ export const MOVED_ADR_PATHS = {
 
 const SKIP_DIRS = new Set([".git", "node_modules", "results"]);
 const STOP_WORDS = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "only", "when", "what", "where", "which", "does", "how"]);
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function normalizeAdrId(raw) {
   const s = String(raw ?? "").trim();
@@ -207,7 +208,7 @@ export function checkAdrSymmetry(adrDir) {
 
 function walkRepoFiles(dir, predicate = () => true, out = []) {
   if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => cmp(a.name, b.name))) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) walkRepoFiles(full, predicate, out);
@@ -251,7 +252,7 @@ function collectGitAdrHistory(repo, fallback = {}) {
   }
 
   const out = {};
-  for (const [rel, set] of [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [rel, set] of [...map.entries()].sort((a, b) => cmp(a[0], b[0]))) {
     if (set.size) out[rel] = [...set].sort();
   }
   return out;
@@ -333,7 +334,7 @@ export function scanModuleAndContractEdges(repo) {
 
   const unique = new Map();
   for (const e of edges) unique.set(`${e.from}|${e.to}|${e.kind}`, e);
-  return [...unique.values()].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.kind.localeCompare(b.kind));
+  return [...unique.values()].sort((a, b) => cmp(a.from, b.from) || cmp(a.to, b.to) || cmp(a.kind, b.kind));
 }
 
 export function buildKitGraph(repo, { existingGraph = null } = {}) {
@@ -349,7 +350,7 @@ export function buildKitGraph(repo, { existingGraph = null } = {}) {
       if (!edgeMap.has(key)) edgeMap.set(key, { source: e.source, target: e.target, kind: e.kind, clause: e.clause });
     }
   }
-  const adrEdges = [...edgeMap.values()].sort((a, b) => a.source.localeCompare(b.source) || a.target.localeCompare(b.target) || a.kind.localeCompare(b.kind));
+  const adrEdges = [...edgeMap.values()].sort((a, b) => cmp(a.source, b.source) || cmp(a.target, b.target) || cmp(a.kind, b.kind));
 
   const successorsOf = new Map(rawAdrs.map((r) => [r.id, []]));
   const predecessorsOf = new Map(rawAdrs.map((r) => [r.id, []]));
@@ -376,7 +377,7 @@ export function buildKitGraph(repo, { existingGraph = null } = {}) {
       const startRec = byId.get(startId);
       if (startRec && startRec.authority === "partially-amended") heads.add(startId);
     }
-    return [...heads].sort((a, b) => b.localeCompare(a));
+    return [...heads].sort((a, b) => cmp(b, a));
   }
 
   const gitHistoryAdrs = collectGitAdrHistory(repo, existingGraph?.gitHistoryAdrs ?? {});
@@ -431,8 +432,8 @@ export function buildKitGraph(repo, { existingGraph = null } = {}) {
   const moduleEdges = scanModuleAndContractEdges(repo);
 
   const surfaceOverlaps = {};
-  for (const [surface, set] of [...surfaceAdrSets.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    const allIds = [...set].sort((a, b) => b.localeCompare(a));
+  for (const [surface, set] of [...surfaceAdrSets.entries()].sort((a, b) => cmp(a[0], b[0]))) {
+    const allIds = [...set].sort((a, b) => cmp(b, a));
     const governingAdrs = allIds.filter((id) => adrById.get(id)?.authority === "governing");
     const partiallyAmendedAdrs = allIds
       .filter((id) => adrById.get(id)?.authority === "partially-amended")
@@ -592,7 +593,7 @@ export function queryAdrGraph(graph, rawQuery) {
       return { adr: a, score: Number(score.toFixed(3)) };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || b.adr.id.localeCompare(a.adr.id));
+    .sort((a, b) => b.score - a.score || cmp(b.adr.id, a.adr.id));
 
   const activeMatches = scored
     .filter((x) => x.adr.authority === "governing" || x.adr.authority === "partially-amended")
@@ -783,7 +784,58 @@ export function cyclicModuleComponents(moduleEdges = [], { includeDeferred = fal
   return sccs
     .filter((c) => c.length > 1 || (c.length === 1 && selfLoops.has(c[0])))
     .map((c) => c.map((idx) => nodes[idx]).sort())
-    .sort((a, b) => a[0].localeCompare(b[0]));
+    .sort((a, b) => cmp(a[0], b[0]));
+}
+
+export function shortestDirectedCycle(sccNodes, moduleEdges = [], { includeDeferred = false } = {}) {
+  const members = [...new Set(sccNodes)].sort(cmp);
+  if (!members.length) return [];
+  const memberSet = new Set(members);
+  const list = Array.isArray(moduleEdges) ? moduleEdges : (moduleEdges?.moduleEdges ?? []);
+  const adj = new Map(members.map((node) => [node, []]));
+  for (const e of list) {
+    if (e.kind !== "imports" && !(includeDeferred && e.kind === "dynamic-imports")) continue;
+    if (memberSet.has(e.from) && memberSet.has(e.to)) adj.get(e.from).push(e.to);
+  }
+  for (const [node, nexts] of adj) {
+    const unique = [...new Set(nexts)].sort(cmp);
+    if (unique.includes(node)) return [node, node];
+    adj.set(node, unique);
+  }
+  let best = null;
+  for (const start of members) {
+    const prev = new Map();
+    const queue = [];
+    for (const next of adj.get(start) ?? []) {
+      prev.set(next, start);
+      queue.push(next);
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      if (cur === start) {
+        const path = [start];
+        let step = prev.get(start);
+        while (step !== undefined && step !== start) {
+          path.push(step);
+          step = prev.get(step);
+        }
+        path.push(start);
+        path.reverse();
+        if (!best || path.length < best.length || (path.length === best.length && cmp(path.join("\0"), best.join("\0")) < 0)) {
+          best = path;
+        }
+        break;
+      }
+      for (const next of adj.get(cur) ?? []) {
+        if (!prev.has(next)) {
+          prev.set(next, cur);
+          queue.push(next);
+        }
+      }
+    }
+  }
+  return best ?? [...members, members[0]];
 }
 
 export function formatImpactResult(res) {
