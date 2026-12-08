@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { classifyCostMetrics, formatCompactDuration } from "./kit-digest.mjs";
 import { secretShaped } from "./public-scan.mjs";
 
 function safeJsonPayload(obj) {
@@ -999,8 +1000,51 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
 </html>\n`;
 }
 
-export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingText = "" } = {}) {
-  const payload = safeJsonPayload({ inspect, graph, sync, models, pendingText });
+function normalizeCockpitPending(pendingSummary) {
+  if (!pendingSummary || typeof pendingSummary !== "object") {
+    return {
+      supplied: false,
+      drafts: [],
+      agingDrafts: [],
+      scheduled: [],
+      hiddenScheduledCount: 0,
+      unpushed: [],
+      hazardousWorktrees: [],
+      safeToPruneWorktrees: [],
+      draftPrs: [],
+      unchecked: [],
+      footer: "",
+    };
+  }
+  return {
+    supplied: true,
+    drafts: Array.isArray(pendingSummary.drafts) ? pendingSummary.drafts : [],
+    agingDrafts: Array.isArray(pendingSummary.agingDrafts) ? pendingSummary.agingDrafts : [],
+    scheduled: Array.isArray(pendingSummary.scheduled) ? pendingSummary.scheduled : [],
+    hiddenScheduledCount: Number(pendingSummary.hiddenScheduledCount) || 0,
+    unpushed: Array.isArray(pendingSummary.unpushed) ? pendingSummary.unpushed : [],
+    hazardousWorktrees: Array.isArray(pendingSummary.hazardousWorktrees) ? pendingSummary.hazardousWorktrees : [],
+    safeToPruneWorktrees: Array.isArray(pendingSummary.safeToPruneWorktrees) ? pendingSummary.safeToPruneWorktrees : [],
+    draftPrs: Array.isArray(pendingSummary.draftPrs) ? pendingSummary.draftPrs : [],
+    unchecked: Array.isArray(pendingSummary.unchecked) ? pendingSummary.unchecked : [],
+    footer: String(pendingSummary.footer ?? ""),
+  };
+}
+
+export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingText = "", pendingSummary = null, costQuality = null, activeMs = 0 } = {}) {
+  const effectiveCost = costQuality && typeof costQuality === "object" ? costQuality : classifyCostMetrics(models);
+  const normalizedPending = normalizeCockpitPending(pendingSummary);
+  const activeLabel = Number(activeMs) > 0 ? formatCompactDuration(activeMs) : "";
+  const payload = safeJsonPayload({
+    inspect,
+    graph,
+    sync,
+    models,
+    pendingText,
+    pendingSummary: normalizedPending,
+    costQuality: effectiveCost,
+    activeLabel,
+  });
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1008,75 +1052,270 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tedy studio cockpit — v${String(inspect?.version ?? "").replace(/[<>]/g, "")}</title>
 <style>
-  :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#10b981; --warn:#f59e0b; }
+  :root {
+    --bg:#0f172a; --surface:#0b1120; --panel:#1e293b; --border:#334155;
+    --text:#f1f5f9; --muted:#cbd5e1; --accent:#7dd3fc;
+    --ok-fg:#6ee7b7; --ok-bg:#064e3b; --warn-fg:#fde68a; --warn-bg:#78350f;
+    --crit-fg:#fecaca; --crit-bg:#7f1d1d; --info-fg:#e0e7ff; --info-bg:#312e81;
+  }
+  [data-theme="light"] {
+    --bg:#f8fafc; --surface:#ffffff; --panel:#ffffff; --border:#cbd5e1;
+    --text:#0f172a; --muted:#334155; --accent:#0369a1;
+    --ok-fg:#065f46; --ok-bg:#d1fae5; --warn-fg:#78350f; --warn-bg:#fef3c7;
+    --crit-fg:#991b1b; --crit-bg:#fee2e2; --info-fg:#3730a3; --info-bg:#e0e7ff;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
-  header { padding:1.15rem 1.75rem; background:#0b1120; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; }
+  body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; font-variant-numeric:tabular-nums; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  header { padding:1rem 1.5rem; background:var(--surface); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; }
   h1 { margin:0; font-size:1.15rem; }
-  .pills { display:flex; gap:0.5rem; flex-wrap:wrap; font-size:0.8rem; color:var(--muted); }
-  .pill { background:var(--panel); border:1px solid var(--border); padding:0.2rem 0.65rem; border-radius:999px; }
-  nav { display:flex; gap:0.5rem; padding:0.75rem 1.75rem; background:#111827; border-bottom:1px solid var(--border); flex-wrap:wrap; }
-  button.tab { background:var(--panel); color:var(--text); border:1px solid var(--border); padding:0.38rem 0.85rem; min-height:30px; border-radius:6px; cursor:pointer; font-size:0.84rem; }
-  button.tab.active { border-color:var(--accent); color:var(--accent); font-weight:600; }
-  main { max-width:1360px; margin:1.25rem auto; padding:0 1.5rem; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1rem; margin-bottom:1rem; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:0.85rem; }
   h2 { margin:0 0 0.65rem; font-size:0.95rem; color:var(--accent); }
-  table { width:100%; border-collapse:collapse; font-size:0.83rem; }
-  th, td { text-align:left; padding:0.45rem 0.55rem; border-bottom:1px solid var(--border); }
+  h3 { margin:0 0 0.45rem; font-size:0.86rem; color:var(--text); }
+  .head-right { display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; }
+  .pills { display:flex; gap:0.45rem; flex-wrap:wrap; font-size:0.78rem; color:var(--muted); }
+  .pill { background:var(--panel); border:1px solid var(--border); color:var(--text); padding:0.2rem 0.6rem; border-radius:999px; font-family:ui-monospace,monospace; }
+  .pill-ok { background:var(--ok-bg); color:var(--ok-fg); border-color:var(--ok-fg); font-weight:700; }
+  .pill-warn { background:var(--warn-bg); color:var(--warn-fg); border-color:var(--warn-fg); font-weight:700; }
+  .pill-crit { background:var(--crit-bg); color:var(--crit-fg); border-color:var(--crit-fg); font-weight:700; }
+  .pill-info { background:var(--info-bg); color:var(--info-fg); border-color:var(--info-fg); font-weight:700; }
+  .incident-banner { padding:0.7rem 1.5rem; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; font-size:0.84rem; }
+  .inc-ok { background:var(--ok-bg); color:var(--ok-fg); }
+  .inc-warn { background:var(--warn-bg); color:var(--warn-fg); }
+  .inc-crit { background:var(--crit-bg); color:var(--crit-fg); }
+  nav { display:flex; gap:0.5rem; padding:0.7rem 1.5rem; background:var(--surface); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  button.tab, button.sec-btn { background:var(--panel); color:var(--text); border:1px solid var(--border); padding:0.38rem 0.85rem; min-height:30px; min-width:30px; border-radius:6px; cursor:pointer; font-size:0.82rem; }
+  button.tab.active { border-color:var(--accent); color:var(--accent); font-weight:700; }
+  main { max-width:1360px; margin:1.15rem auto; padding:0 1.25rem 2rem; }
+  .kpi-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:0.75rem; margin-bottom:1rem; }
+  .kpi { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:0.85rem 1rem; }
+  .kpi-val { font-size:1.35rem; font-weight:700; line-height:1.25; }
+  .kpi-lbl { font-size:0.78rem; color:var(--muted); margin-top:0.15rem; }
+  .kpi-sub { font-size:0.76rem; color:var(--muted); margin-top:0.25rem; font-family:ui-monospace,monospace; overflow-wrap:anywhere; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1rem; margin-bottom:1rem; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:0.85rem; min-width:0; }
+  .table-wrap { width:100%; overflow-x:auto; max-width:100%; }
+  table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+  th, td { text-align:left; padding:0.45rem 0.55rem; border-bottom:1px solid var(--border); vertical-align:top; overflow-wrap:anywhere; }
   th { color:var(--muted); }
-  .bar-wrap { background:#0b1120; border-radius:4px; height:8px; width:100%; overflow:hidden; margin-top:4px; }
-  .bar { height:100%; background:var(--ok); }
-  .bar.tight { background:var(--warn); }
-  pre { margin:0; white-space:pre-wrap; font-size:0.82rem; color:#cbd5e1; background:#0b1120; padding:0.75rem; border-radius:6px; }
+  .bar-wrap { background:var(--surface); border:1px solid var(--border); border-radius:4px; height:8px; width:100%; overflow:hidden; margin-top:4px; }
+  .bar { height:100%; background:var(--ok-fg); }
+  .bar.tight { background:var(--warn-fg); }
+  .attn-list { margin:0; padding-left:1.2rem; font-size:0.85rem; }
+  .attn-list li { margin-bottom:0.35rem; overflow-wrap:anywhere; }
+  details.curtain { background:var(--surface); border:1px solid var(--border); border-radius:7px; margin-bottom:0.65rem; }
+  details.curtain summary { list-style:none; cursor:pointer; padding:0.55rem 0.75rem; min-height:32px; display:flex; justify-content:space-between; align-items:center; gap:0.5rem; font-weight:600; font-size:0.84rem; }
+  details.curtain summary::-webkit-details-marker { display:none; }
+  .curtain-body { padding:0 0.75rem 0.7rem; border-top:1px solid var(--border); }
+  .curtain-list { list-style:none; margin:0.55rem 0 0; padding:0; display:flex; flex-direction:column; gap:0.4rem; }
+  .curtain-item { font-size:0.8rem; display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; flex-wrap:wrap; padding:0.35rem 0.5rem; border-radius:5px; background:var(--panel); border:1px solid var(--border); overflow-wrap:anywhere; }
+  .curtain-note { font-size:0.78rem; color:var(--muted); margin-top:0.5rem; overflow-wrap:anywhere; }
+  .cost-box { border-radius:7px; padding:0.75rem 0.9rem; margin-bottom:0.85rem; border:1px solid var(--border); font-size:0.84rem; overflow-wrap:anywhere; }
+  .cost-MEASURED { background:var(--ok-bg); color:var(--ok-fg); }
+  .cost-ESTIMATED { background:var(--warn-bg); color:var(--warn-fg); }
+  .cost-UNAVAILABLE { background:var(--info-bg); color:var(--info-fg); }
+  pre { margin:0.5rem 0 0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:0.8rem; color:var(--text); background:var(--surface); border:1px solid var(--border); padding:0.65rem; border-radius:6px; max-width:100%; overflow-x:auto; }
+  code { font-family:ui-monospace,monospace; font-size:0.82em; overflow-wrap:anywhere; }
+  .sub { font-size:0.78rem; color:var(--muted); overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
 <header>
   <h1>tedy studio cockpit</h1>
-  <div class="pills" id="pills"></div>
+  <div class="head-right">
+    <div class="pills" id="pills"></div>
+    <button class="sec-btn" id="theme-btn" type="button" aria-label="Toggle light or dark theme">Light Mode</button>
+  </div>
 </header>
-<nav>
-  <button class="tab active" data-tab="overview">Health & Telemetry</button>
-  <button class="tab" data-tab="models">Model Evolution & Cache</button>
-  <button class="tab" data-tab="adrs">ADR Lineage (${Array.isArray(graph?.adrs) ? graph.adrs.length : 0})</button>
+<section id="incident-banner" class="incident-banner inc-ok" aria-label="Incident and drift status"></section>
+<nav aria-label="Cockpit views">
+  <button class="tab active" type="button" data-tab="overview">Health &amp; Telemetry</button>
+  <button class="tab" type="button" data-tab="models">Model Evolution &amp; Cache</button>
+  <button class="tab" type="button" data-tab="adrs">ADR Lineage (${Array.isArray(graph?.adrs) ? graph.adrs.length : 0})</button>
 </nav>
-<main id="view"></main>
+<main>
+  <section class="kpi-strip" id="kpi-strip" aria-label="Executive metrics"></section>
+  <div id="view"></div>
+</main>
 <script id="cockpit-data" type="application/json">${payload}</script>
 <script>
   const d = JSON.parse(document.getElementById("cockpit-data").textContent);
   let tab = "overview";
   ${CLIENT_ESC_JS}
   function num(v) { return Number(v) || 0; }
+  function fmtCompact(n) {
+    const v = num(n);
+    const abs = Math.abs(v);
+    if (Math.round(abs) === 0) return "0";
+    const sign = v < 0 ? "-" : "";
+    if (abs >= 999950000) return sign + (abs / 1000000000).toFixed(1).replace(/\\.0$/, "") + "B";
+    if (abs >= 999950) return sign + (abs / 1000000).toFixed(1).replace(/\\.0$/, "") + "M";
+    if (Math.round(abs) >= 1000) return sign + (abs / 1000).toFixed(1).replace(/\\.0$/, "") + "K";
+    return sign + Math.round(abs);
+  }
+
+  const themeBtn = document.getElementById("theme-btn");
+  function applyTheme(next) {
+    if (next === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+      themeBtn.textContent = "Dark Mode";
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+      themeBtn.textContent = "Light Mode";
+    }
+    try { localStorage.setItem("tedy_cockpit_theme", next); } catch {}
+  }
+  try {
+    if (localStorage.getItem("tedy_cockpit_theme") === "light") applyTheme("light");
+  } catch {}
+  themeBtn.addEventListener("click", () => {
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    applyTheme(isLight ? "dark" : "light");
+  });
+
+  const ps = d.pendingSummary || {};
+  const cq = d.costQuality || { costStatus: "UNAVAILABLE", label: "UNAVAILABLE", qualityNote: "", totalOutput: 0, cacheHitPct: 0, totalErrors: 0 };
+  const adrCount = Array.isArray(d.graph?.adrs) ? d.graph.adrs.length : 0;
+  const staleCards = num(d.inspect?.staleKnowledgeCount);
+  const tightSkills = (d.inspect?.skillBudgets || []).filter(s => num(s.headroom) < 500);
+  const needsNowCount =
+    (ps.drafts || []).length +
+    (ps.unpushed || []).length +
+    (ps.hazardousWorktrees || []).length +
+    (ps.draftPrs || []).length +
+    (ps.unchecked || []).length;
+
   document.getElementById("pills").innerHTML = [
     '<span class="pill">v' + esc(d.inspect?.version || "n/a") + '</span>',
-    '<span class="pill">Sync: ' + (d.sync?.ok ? "OK" : "DRIFT") + '</span>',
-    '<span class="pill">Cards: ' + num(d.inspect?.counts?.publicCards) + ' · Stale: ' + num(d.inspect?.staleKnowledgeCount) + '</span>',
-    '<span class="pill">ADRs: ' + (Array.isArray(d.graph?.adrs) ? d.graph.adrs.length : 0) + '</span>'
+    '<span class="pill ' + (d.sync?.ok ? "pill-ok" : "pill-crit") + '">Sync: ' + (d.sync?.ok ? "OK" : "DRIFT") + '</span>',
+    '<span class="pill">Cards: ' + num(d.inspect?.counts?.publicCards) + ' · Stale: ' + staleCards + '</span>',
+    '<span class="pill">ADRs: ' + adrCount + '</span>'
   ].join("");
+
+  const incidents = [];
+  if (d.sync && d.sync.ok === false) incidents.push({ sev: "crit", text: "Host sync drift detected — run tedy sync --check" });
+  if (!ps.supplied) incidents.push({ sev: "warn", text: "No structured pending summary supplied (unmapped cwd or raw text-only snapshot)" });
+  if ((ps.hazardousWorktrees || []).length > 0) incidents.push({ sev: "warn", text: ps.hazardousWorktrees.length + " dirty/detached/reflog-only worktree(s) need attention" });
+  if ((ps.agingDrafts || []).length > 0) incidents.push({ sev: "warn", text: ps.agingDrafts.length + " draft(s) aging >3d in plans/drafts/" });
+  if (staleCards > 0) incidents.push({ sev: "warn", text: staleCards + " stale prior-art card(s) past domain TTL" });
+  if (num(cq.totalErrors) > 0) incidents.push({ sev: "warn", text: num(cq.totalErrors) + " model/tool error(s) recorded in 7d window" });
+  if (tightSkills.length > 0) incidents.push({ sev: "warn", text: tightSkills.length + " skill(s) under 500 chars headroom (" + tightSkills.map(s => s.id).join(", ") + ")" });
+
+  const banner = document.getElementById("incident-banner");
+  const hasCrit = incidents.some(x => x.sev === "crit");
+  if (hasCrit) {
+    banner.className = "incident-banner inc-crit";
+    banner.innerHTML = '<div><strong>INCIDENT:</strong> ' + esc(incidents.map(x => x.text).join(" · ")) + '</div><div><strong>Action:</strong> resolve host drift before shipping</div>';
+  } else if (incidents.length > 0) {
+    banner.className = "incident-banner inc-warn";
+    banner.innerHTML = '<div><strong>ATTENTION (' + incidents.length + '):</strong> ' + esc(incidents.slice(0, 3).map(x => x.text).join(" · ")) + '</div><div><strong>Sync:</strong> OK</div>';
+  } else {
+    banner.className = "incident-banner inc-ok";
+    banner.innerHTML = '<div><strong>NOMINAL:</strong> Host sync OK · 0 hazardous worktrees · 0 aging drafts · 0 stale cards · 0 model errors</div><div><strong>Read-only snapshot</strong></div>';
+  }
+
+  const fmtUsd = (u) => u < 0.0001 ? "<$0.0001" : u < 0.01 ? "$" + u.toFixed(4) : "$" + u.toFixed(2);
+  const costHeadline =
+    cq.costStatus === "MEASURED"
+      ? "MEASURED (" + fmtUsd(num(cq.measuredUsd)) + ")"
+      : cq.costStatus === "ESTIMATED"
+        ? "ESTIMATED (~" + fmtUsd(num(cq.measuredUsd)) + ")"
+        : "UNAVAILABLE";
+
+  const activePart = d.activeLabel ? " · active " + d.activeLabel : "";
+  document.getElementById("kpi-strip").innerHTML = [
+    [ps.supplied ? String(needsNowCount) : "N/A", "Needs You Now", ps.supplied ? ((ps.agingDrafts || []).length + " aging >3d · " + num(ps.hiddenScheduledCount) + " hidden scheduled") : "No project map resolved"],
+    [fmtCompact(cq.totalOutput), "7d Output Tokens", num(cq.cacheHitPct) + "% cache hit · " + num(cq.totalCalls) + " call(s)" + activePart],
+    [costHeadline, "Cost Data Status", cq.costStatus === "UNAVAILABLE" ? "Unpriced logs — never $0" : num(cq.pricedCalls) + "/" + num(cq.mainCalls) + " main calls priced"],
+    [(d.sync?.ok ? "OK" : "DRIFT") + " · " + adrCount + " ADRs", "Kit Health", num(d.inspect?.counts?.publicCards) + " cards · " + staleCards + " stale · " + (ps.safeToPruneWorktrees || []).length + " pruneable wt"],
+  ].map(([val, lbl, sub]) =>
+    '<div class="kpi"><div class="kpi-val">' + esc(val) + '</div><div class="kpi-lbl">' + esc(lbl) + '</div><div class="kpi-sub">' + esc(sub) + '</div></div>'
+  ).join("");
+
+  function renderCurtainList(items, emptyText) {
+    if (!items.length) return '<div class="curtain-note">' + esc(emptyText) + '</div>';
+    return '<ul class="curtain-list">' + items.join("") + '</ul>';
+  }
+
   function render() {
     const el = document.getElementById("view");
     if (tab === "overview") {
+      const attentionList = incidents.slice(0, 3).map(x => '<li><strong>[' + (x.sev === "crit" ? "INCIDENT" : "CHECK") + ']</strong> ' + esc(x.text) + '</li>').join("")
+        || '<li>Clean state: no urgent drifts, hazards, or aging drafts detected.</li>';
+
+      const nowItems = [
+        ...(ps.drafts || []).map(dr => {
+          const badges = [];
+          if (dr.blockedBy) badges.push('<span class="pill pill-crit">blocked by: ' + esc(dr.blockedBy) + '</span>');
+          if (dr.gatedBy) badges.push('<span class="pill pill-warn">gated by: ' + esc(dr.gatedBy) + '</span>');
+          if (!badges.length) badges.push('<span class="pill pill-info">draft</span>');
+          return '<li class="curtain-item"><code>' + esc(dr.displayPath || dr.path) + '</code><span>' + badges.join(" ") + '</span></li>';
+        }),
+        ...(ps.unpushed || []).map(u => '<li class="curtain-item"><code>' + esc(u) + '</code><span class="pill pill-warn">unpushed</span></li>'),
+        ...(ps.hazardousWorktrees || []).map(w => '<li class="curtain-item"><code>' + esc(w.displayPath || w.path) + '</code><span class="pill pill-crit">' + esc((w.tags || []).join(", ") || "hazard") + '</span></li>'),
+        ...(ps.draftPrs || []).map(p => '<li class="curtain-item"><code>' + esc(p) + '</code><span class="pill pill-info">draft PR</span></li>'),
+        ...(ps.unchecked || []).map(u => '<li class="curtain-item"><code>' + esc(u) + '</code><span class="pill pill-warn">unchecked</span></li>'),
+      ];
+
+      const agingItems = (ps.agingDrafts || []).map(dr =>
+        '<li class="curtain-item"><code>' + esc(dr.displayPath || dr.path) + '</code><span class="pill pill-warn">' + num(dr.ageDays) + 'd old</span></li>'
+      );
+
+      const scheduledItems = (ps.scheduled || []).map(s =>
+        '<li class="curtain-item"><code>' + esc(s.displayPath || s.path) + '</code><span class="pill">due ' + esc(s.due) + '</span></li>'
+      );
+
+      const pruneItems = (ps.safeToPruneWorktrees || []).map(w =>
+        '<li class="curtain-item"><code>' + esc(w.displayPath || w.path) + '</code><span class="pill pill-ok">' + esc(w.branch || "merged") + ' · safe-to-prune</span></li>'
+      );
+
+      const triageCurtains = ps.supplied
+        ? '<details class="curtain" open><summary><span>Needs You Now</span><span class="pill ' + (nowItems.length ? "pill-warn" : "pill-ok") + '">' + nowItems.length + '</span></summary><div class="curtain-body">' +
+            renderCurtainList(nowItems, "Nothing immediately waiting on the user.") +
+          '</div></details>' +
+          '<details class="curtain" open><summary><span>Aging &gt;3d</span><span class="pill ' + (agingItems.length ? "pill-warn" : "pill-ok") + '">' + agingItems.length + '</span></summary><div class="curtain-body">' +
+            renderCurtainList(agingItems, "No drafts older than 3 days.") +
+          '</div></details>' +
+          '<details class="curtain"><summary><span>Scheduled (Not Yet Due)</span><span class="pill">' + scheduledItems.length + '</span></summary><div class="curtain-body">' +
+            renderCurtainList(scheduledItems, "No future-dated follow-ups scheduled.") +
+            (ps.footer ? '<div class="curtain-note"><code>' + esc(ps.footer) + '</code></div>' : '') +
+          '</div></details>' +
+          '<details class="curtain"><summary><span>Safe-to-Prune Worktrees</span><span class="pill pill-ok">' + pruneItems.length + '</span></summary><div class="curtain-body">' +
+            renderCurtainList(pruneItems, "No merged clean worktrees waiting for pruning.") +
+            '<div class="curtain-note">Read-only audit only; remove manually after confirming no open tabs use them.</div>' +
+          '</div></details>' +
+          (d.pendingText ? '<details class="curtain"><summary><span>Raw pending.mjs output</span><span class="pill">text</span></summary><div class="curtain-body"><pre>' + esc(d.pendingText) + '</pre></div></details>' : '')
+        : '<details class="curtain" open><summary><span>Pending Status (Unstructured / Unmapped)</span><span class="pill pill-warn">text</span></summary><div class="curtain-body"><pre>' + esc(d.pendingText || "No structured pending summary supplied.") + '</pre><div class="curtain-note">Run from a mapped project directory to populate structured Needs You Now / Aging / Scheduled / Safe-to-Prune curtains.</div></div></details>';
+
       const budgets = (d.inspect?.skillBudgets || []).map(s => {
         const chars = num(s.chars); const cap = Math.max(1, num(s.capChars)); const left = num(s.headroom);
         const pct = Math.min(100, Math.round((100 * chars) / cap));
-        return '<div style="margin-bottom:0.55rem;"><div style="display:flex;justify-content:space-between;font-size:0.8rem;"><span>' + esc(s.id) + '</span><span>' + chars + '/' + cap + ' (' + left + ' left)</span></div><div class="bar-wrap"><div class="bar' + (left < 800 ? " tight" : "") + '" style="width:' + pct + '%"></div></div></div>';
-      }).join("");
-      const friction = Object.entries(d.inspect?.recentGateFriction || {}).map(([k,v]) => "<tr><td>" + esc(k) + "</td><td>" + num(v) + "</td></tr>").join("") || "<tr><td colspan='2'>No gate friction in window</td></tr>";
-      el.innerHTML = '<div class="grid"><div class="card"><h2>Skill Budgets (9,000 char ceiling)</h2>' + budgets + '</div><div class="card"><h2>7-Day Gate Friction</h2><table><thead><tr><th>Gate:Decision</th><th>Count</th></tr></thead><tbody>' + friction + '</tbody></table><h2 style="margin-top:1rem;">Actionable Pending & Worktrees</h2><pre>' + esc(d.pendingText || "None") + '</pre></div></div>';
+        return '<div style="margin-bottom:0.55rem;"><div style="display:flex;justify-content:space-between;gap:0.5rem;font-size:0.8rem;"><span><code>' + esc(s.id) + '</code></span><span>' + chars + '/' + cap + ' (' + left + ' left)</span></div><div class="bar-wrap"><div class="bar' + (left < 500 ? " tight" : "") + '" style="width:' + pct + '%"></div></div></div>';
+      }).join("") || '<div class="sub">No skill budget data supplied.</div>';
+
+      const friction = Object.entries(d.inspect?.recentGateFriction || {}).map(([k,v]) => "<tr><td><code>" + esc(k) + "</code></td><td>" + num(v) + "</td></tr>").join("") || "<tr><td colspan='2'>No gate friction in window</td></tr>";
+
+      el.innerHTML =
+        '<div class="card"><h2>Worth Your Attention (Top 3)</h2><ul class="attn-list">' + attentionList + '</ul></div>' +
+        '<div class="grid">' +
+          '<div class="card"><h2>Actionable Triage &amp; Worktrees</h2>' + triageCurtains + '</div>' +
+          '<div class="card"><h2>Skill Budgets &amp; 7-Day Gate Friction</h2>' + budgets + '<h3 style="margin-top:1rem;">7-Day Gate Friction</h3><div class="table-wrap"><table><thead><tr><th>Gate:Decision</th><th>Count</th></tr></thead><tbody>' + friction + '</tbody></table></div></div>' +
+        '</div>';
       return;
     }
     if (tab === "models") {
       const rows = Object.entries(d.models || {}).sort((a,b) => num(b[1]?.output) - num(a[1]?.output)).map(([m, r]) =>
-        "<tr><td><code>" + esc(m) + "</code></td><td>" + num(r?.calls) + " (" + num(r?.subagentCalls) + " sub)</td><td>" + num(r?.unpricedCalls) + "</td><td>" + num(r?.cacheWrite) + " (" + num(r?.sawtoothCalls) + " >200K)</td><td>" + num(r?.cacheRead) + "</td><td>" + num(r?.cacheHitPct) + "%</td><td>" + num(r?.output) + "</td><td>" + num(r?.errors) + "</td></tr>"
+        "<tr><td><code>" + esc(m) + "</code></td><td>" + num(r?.calls) + " (" + num(r?.subagentCalls) + " sub)</td><td>" + num(r?.unpricedCalls) + "</td><td title='" + num(r?.cacheWrite) + "'>" + esc(fmtCompact(r?.cacheWrite)) + " (" + num(r?.sawtoothCalls) + " &gt;200K)</td><td title='" + num(r?.cacheRead) + "'>" + esc(fmtCompact(r?.cacheRead)) + "</td><td>" + num(r?.cacheHitPct) + "%</td><td title='" + num(r?.output) + "'>" + esc(fmtCompact(r?.output)) + "</td><td>" + num(r?.errors) + "</td></tr>"
       ).join("") || "<tr><td colspan='8'>No transcript model entries in window</td></tr>";
-      el.innerHTML = '<div class="card"><h2>7-Day Per-Model Token, Cache-Write Sawtooth & Error Telemetry</h2><table><thead><tr><th>Model</th><th>Calls (Sub)</th><th>Unpriced</th><th>Cache Write (>200K)</th><th>Cache Read</th><th>Cache Hit %</th><th>Output</th><th>Errors</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      el.innerHTML =
+        '<div class="card"><h2>Cost Data Quality</h2><div id="cost-quality-box" class="cost-box cost-' + esc(cq.costStatus || "UNAVAILABLE") + '"><strong>' + esc(cq.costStatus || "UNAVAILABLE") + ':</strong> ' + esc(cq.label || "") + '<div style="margin-top:0.35rem;">' + esc(cq.qualityNote || "") + '</div></div>' +
+        '<h3>7-Day Per-Model Token, Cache-Write Sawtooth &amp; Error Telemetry</h3>' +
+        '<div class="table-wrap"><table><thead><tr><th>Model</th><th>Calls (Sub)</th><th>Unpriced</th><th>Cache Write (&gt;200K)</th><th>Cache Read</th><th>Cache Hit %</th><th>Output</th><th>Errors</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
       return;
     }
     const adrs = [...(d.graph?.adrs || [])].reverse().map(a =>
       "<tr><td><code>ADR " + esc(a.id) + "</code></td><td>" + esc(a.authority) + "</td><td>" + esc(a.title) + "</td><td>" + esc((a.governingHeads || []).join(", ")) + "</td></tr>"
-    ).join("");
-    el.innerHTML = '<div class="card"><h2>ADR Lineage & Governing Heads</h2><table><thead><tr><th>ADR</th><th>Authority</th><th>Title</th><th>Head(s)</th></tr></thead><tbody>' + adrs + '</tbody></table></div>';
+    ).join("") || "<tr><td colspan='4'>No ADRs loaded</td></tr>";
+    el.innerHTML = '<div class="card"><h2>ADR Lineage &amp; Governing Heads</h2><div class="table-wrap"><table><thead><tr><th>ADR</th><th>Authority</th><th>Title</th><th>Head(s)</th></tr></thead><tbody>' + adrs + '</tbody></table></div></div>';
   }
   document.querySelectorAll("button.tab").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("button.tab").forEach(x => x.classList.remove("active"));

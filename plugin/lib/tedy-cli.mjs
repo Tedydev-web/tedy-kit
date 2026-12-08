@@ -9,7 +9,7 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { runHandoffCli } from "./handoff.mjs";
 import { auditHostSecurity, cleanHostClutter, saveTargetHashes, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
-import { waitingText } from "./pending.mjs";
+import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
 import { initProfile, loadConfig, profileDir } from "./profile.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS, plannedPermissions, readSettings, unchanged, writePermissions } from "./publish-approval-settings.mjs";
@@ -33,7 +33,7 @@ const HELP_TEXT = [
   "",
   "Knowledge, Graph & Research:",
   "  kb <search|agenda|get|stats|rebuild>    Instant node:sqlite FTS5 BM25 search across cards/notes/ADRs",
-  "  session <search|around|stats> ...       Search past Claude Code & Antigravity session transcripts",
+  "  session <search|around|recap|recent|stats> ... Search or zero-LLM recap past Claude Code & Antigravity sessions",
   "  adr <id|path|topic> [--json]            Query ADR authority, lineage, and file overlaps",
   "  impact <path|id> [--json]               Query cross-layer ESM + Markdown/CLI blast radius",
   "  inspect [--topic <q>] [--json]          Inspect component budgets, TTL staleness, and gate friction",
@@ -439,9 +439,15 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
       process.stderr.write(`tedy status: no project map covers ${process.cwd()}; run /tedy:setup\n`);
       return 1;
     }
-    const text = waitingText(resolved.map, { offline: rest.includes("--offline"), includeScheduled: rest.includes("--all") });
-    if (rest.includes("--json")) process.stdout.write(`${JSON.stringify({ project: resolved.name, text: text || "" }, null, 2)}\n`);
-    else process.stdout.write(`${text || "Nothing waits on the user."}\n`);
+    const offline = rest.includes("--offline");
+    const includeScheduled = rest.includes("--all");
+    const summary = collectPendingSummary(resolved.map, { offline, includeScheduled });
+    const text = formatPendingSummary(summary, { includeScheduled });
+    if (rest.includes("--json")) {
+      process.stdout.write(`${JSON.stringify({ project: resolved.map?.name ?? null, text: text || "", summary }, null, 2)}\n`);
+    } else {
+      process.stdout.write(`${text || "Nothing waits on the user."}\n`);
+    }
     return 0;
   }
   if (["check", "inspect", "adr", "impact", "audit", "verify-grader", "aa-noise", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {

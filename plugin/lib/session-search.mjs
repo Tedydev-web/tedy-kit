@@ -5,9 +5,10 @@ import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { StringDecoder } from "node:string_decoder";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
-import { defaultAgyBrainDirs, listAgyTranscriptFiles } from "./agy-transcripts.mjs";
+import { defaultAgyBrainDirs, listAgyTranscriptFiles, unwrapAgyArg } from "./agy-transcripts.mjs";
 import { redact } from "./api-request.mjs";
 import { buildFtsQuery, estimateTokensMultilingual, foldVietnameseD } from "./kb-search.mjs";
+import { shortenHomePath } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
 const SCHEMA_VERSION = "2";
@@ -18,7 +19,7 @@ const USER_REQ_RE = /<(?:USER_REQUEST|user_request)>([\s\S]*?)<\/(?:USER_REQUEST
 const WORKSPACE_LINE_RE = /Active Workspaces:\s*\n-\s*(\S+)/;
 const SEARCH_ECHO_RE = /\b(?:session-search\.mjs|tedy(?:\.mjs|-cli\.mjs)?\s+session\s+search)\b/i;
 
-export { estimateTokensMultilingual };
+export { estimateTokensMultilingual, shortenHomePath };
 export const expandSearchTokens = foldVietnameseD;
 export const buildSessionFtsQuery = buildFtsQuery;
 
@@ -102,11 +103,11 @@ function extractAgyUserText(raw) {
 
 function summarizeToolArgs(name, args) {
   if (!args || typeof args !== "object") return name;
-  const cmd = typeof args.command === "string" ? args.command : typeof args.CommandLine === "string" ? args.CommandLine : "";
+  const cmd = unwrapAgyArg(args.command ?? args.CommandLine ?? "");
   if (cmd && SEARCH_ECHO_RE.test(cmd)) return "";
-  const filePath = args.file_path ?? args.path ?? args.Path ?? args.TargetFile ?? "";
+  const filePath = unwrapAgyArg(args.file_path ?? args.path ?? args.Path ?? args.TargetFile ?? "");
   const summaryParts = [name];
-  if (typeof filePath === "string" && filePath) summaryParts.push(filePath.slice(0, 180));
+  if (filePath) summaryParts.push(filePath.slice(0, 180));
   else if (cmd) summaryParts.push(cmd.replace(/\s+/g, " ").trim().slice(0, 140));
   return summaryParts.join(" ");
 }
@@ -198,7 +199,7 @@ function parseSessionTurns(fileInfo) {
   flushTurn();
 
   if (/^(?:\[cron|<scheduled_task|\/schedule\b)/i.test(firstUserLine)) isCron = true;
-  const fallbackSnippet = redact((firstUserLine || turns[0]?.body || "").replace(/\s+/g, " ").trim().slice(0, 220));
+  const fallbackSnippet = redact((firstUserLine || turns[0]?.body || "").replace(/\s+/g, " ").trim()).slice(0, 220);
   return { isSub, isCron, lastTs, lineageId, snippet: fallbackSnippet, turns, project: detectedProject, readError: scanRes.ok ? null : scanRes.error };
 }
 
@@ -347,9 +348,41 @@ function cleanMatchSnippet(rawSnippet, openMark, closeMark, fallback) {
   return redact(cleaned).slice(0, 260) || fallback;
 }
 
+function expandExcludedSessionIds(db, exclude) {
+  const seeds = (Array.isArray(exclude) ? exclude : [exclude])
+    .flatMap((entry) => String(entry ?? "").split(","))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!seeds.length) return [];
+  const adj = new Map();
+  const link = (a, b) => {
+    if (!a || !b) return;
+    if (!adj.has(a)) adj.set(a, new Set());
+    if (!adj.has(b)) adj.set(b, new Set());
+    adj.get(a).add(b);
+    adj.get(b).add(a);
+  };
+  for (const row of db.prepare("SELECT session_id, lineage_id FROM session_meta WHERE lineage_id != ''").all()) {
+    link(row.session_id, row.lineage_id);
+  }
+  const visited = new Set();
+  const queue = [...seeds];
+  for (const s of seeds) visited.add(s);
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const next of adj.get(cur) ?? []) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return [...visited];
+}
+
 export function searchPastSessions(
   rawQuery,
-  { home = homedir(), state = stateDir(), days = 0, project = "", includeSubagents = false, limit = 8, env = process.env } = {},
+  { home = homedir(), state = stateDir(), days = 0, project = "", includeSubagents = false, limit = 8, sort = "relevance", exclude = [], env = process.env } = {},
 ) {
   const q = buildFtsQuery(rawQuery);
   const { db, dbPath, status, readErrors, skippedFiles } = syncSessionIndex({ home, state, env });
@@ -359,6 +392,15 @@ export function searchPastSessions(
     const cutoffIso = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : "";
     const projLower = String(project ?? "").trim().toLowerCase();
     const projLike = `%${projLower}%`;
+    const excludedIds = expandExcludedSessionIds(db, exclude);
+    const excludeClause = excludedIds.length ? `AND m.session_id NOT IN (${excludedIds.map(() => "?").join(", ")})` : "";
+    const sortMode = ["relevance", "newest", "oldest"].includes(sort) ? sort : "relevance";
+    const orderClause =
+      sortMode === "newest"
+        ? "ORDER BY m.last_ts DESC, adj_rank ASC"
+        : sortMode === "oldest"
+          ? "ORDER BY m.last_ts ASC, adj_rank ASC"
+          : "ORDER BY adj_rank ASC";
     const nonce = randomBytes(6).toString("hex");
     const openMark = `\u0001${nonce}<`;
     const closeMark = `>${nonce}\u0002`;
@@ -375,11 +417,26 @@ export function searchPastSessions(
         AND (? = 1 OR m.is_subagent = 0)
         AND (? = '' OR m.last_ts >= ?)
         AND (? = '' OR LOWER(m.project) LIKE ? OR LOWER(m.path) LIKE ?)
-      ORDER BY adj_rank ASC
+        ${excludeClause}
+      ${orderClause}
       LIMIT ?
     `;
     const runMatch = (expr) =>
-      db.prepare(sql).all(openMark, closeMark, expr, includeSubagents ? 1 : 0, cutoffIso, cutoffIso, projLower, projLike, projLike, Math.max(limit * 5, 40));
+      db
+        .prepare(sql)
+        .all(
+          openMark,
+          closeMark,
+          expr,
+          includeSubagents ? 1 : 0,
+          cutoffIso,
+          cutoffIso,
+          projLower,
+          projLike,
+          projLike,
+          ...excludedIds,
+          Math.max(limit * 20, 200),
+        );
 
     const parentBySession = new Map(
       db.prepare("SELECT session_id, lineage_id FROM session_meta WHERE lineage_id != ''").all().map((r) => [r.session_id, r.lineage_id]),
@@ -417,11 +474,21 @@ export function searchPastSessions(
         }
       }
     }
+    if (sortMode === "newest") {
+      rows.sort((a, b) => String(b.timestamp ?? "").localeCompare(String(a.timestamp ?? "")) || a.adj_rank - b.adj_rank);
+    } else if (sortMode === "oldest") {
+      rows.sort((a, b) => String(a.timestamp ?? "").localeCompare(String(b.timestamp ?? "")) || a.adj_rank - b.adj_rank);
+    }
     const results = rows.slice(0, limit).map(({ adj_rank, isSubagent, isCron, rawMatch, turnBody, fallbackSnippet, turnIndex, lineageId, ...rest }) => {
-      const bodyPreview = redact(String(turnBody ?? "").replace(/\s+/g, " ").trim().slice(0, 240));
+      const rawBodyStr = String(turnBody ?? "");
+      const bodyPreview = redact(rawBodyStr.replace(/\s+/g, " ").trim()).slice(0, 240);
       const matchedSnippet = cleanMatchSnippet(rawMatch, openMark, closeMark, bodyPreview || fallbackSnippet);
+      const estimatedTokens = estimateTokensMultilingual(rawBodyStr || bodyPreview || fallbackSnippet);
       return {
         ...rest,
+        displayPath: shortenHomePath(rest.path, home),
+        dateGroup: String(rest.timestamp ?? "").slice(0, 10) || "unknown",
+        estimatedTokens,
         ...(lineageId ? { lineageId } : {}),
         turnIndex: Number(turnIndex) || 1,
         snippet: bodyPreview || matchedSnippet,
@@ -431,7 +498,181 @@ export function searchPastSessions(
         score: Number((-adj_rank).toFixed(4)),
       };
     });
-    return { query: rawQuery, status, readErrors, skippedFiles, indexedSessions: total, dbPath, results };
+    return { query: rawQuery, sort: sortMode, status, readErrors, skippedFiles, indexedSessions: total, dbPath, results };
+  } finally {
+    try {
+      db.close();
+    } catch {}
+  }
+}
+
+export function listRecentSessions({ limit = 10, project = "", includeSubagents = false, exclude = [], home = homedir(), state = stateDir(), env = process.env } = {}) {
+  const { db, dbPath, status, readErrors, skippedFiles } = syncSessionIndex({ home, state, env });
+  try {
+    const projLower = String(project ?? "").trim().toLowerCase();
+    const projLike = `%${projLower}%`;
+    const excludedIds = expandExcludedSessionIds(db, exclude);
+    const excludeClause = excludedIds.length ? `AND session_id NOT IN (${excludedIds.map(() => "?").join(", ")})` : "";
+    const filtered = db
+      .prepare(
+        `SELECT path, host, session_id AS sessionId, lineage_id AS lineageId, project,
+                is_subagent AS isSubagent, is_cron AS isCron, turn_count AS turnCount,
+                last_ts AS timestamp, snippet
+         FROM session_meta
+         WHERE (? = 1 OR is_subagent = 0)
+           AND (? = '' OR LOWER(project) LIKE ? OR LOWER(path) LIKE ?)
+           ${excludeClause}
+         ORDER BY last_ts DESC
+         LIMIT ?`,
+      )
+      .all(includeSubagents ? 1 : 0, projLower, projLike, projLike, ...excludedIds, limit);
+    const bodyStmt = db.prepare("SELECT body_raw FROM session_turns_fts WHERE path = ?");
+    const sessions = filtered.map((r) => {
+      const turnBodies = bodyStmt.all(r.path);
+      const estimatedTokens = turnBodies.reduce((sum, tb) => sum + estimateTokensMultilingual(tb.body_raw), 0);
+      return {
+        sessionId: r.sessionId,
+        host: r.host,
+        project: r.project,
+        path: r.path,
+        displayPath: shortenHomePath(r.path, home),
+        dateGroup: String(r.timestamp ?? "").slice(0, 10) || "unknown",
+        timestamp: r.timestamp,
+        turnCount: Number(r.turnCount) || 0,
+        estimatedTokens,
+        isSubagent: Boolean(r.isSubagent),
+        isCron: Boolean(r.isCron),
+        snippet: r.snippet,
+      };
+    });
+    return { status, readErrors, skippedFiles, dbPath, sessions };
+  } finally {
+    try {
+      db.close();
+    } catch {}
+  }
+}
+
+function scanTranscriptRecap(filePath, home) {
+  const toolCounts = new Map();
+  const filesSeen = [];
+  const filesSet = new Set();
+  let lastAsk = "";
+  let lastReply = "";
+
+  const recordTool = (name, args) => {
+    const cleanName = String(name ?? "").trim();
+    if (!cleanName) return;
+    toolCounts.set(cleanName, (toolCounts.get(cleanName) ?? 0) + 1);
+    if (!args || typeof args !== "object") return;
+    const rawPath = unwrapAgyArg(args.file_path ?? args.path ?? args.Path ?? args.TargetFile ?? "");
+    if (rawPath && rawPath.trim()) {
+      const shortP = redact(shortenHomePath(rawPath.trim(), home));
+      if (filesSet.has(shortP)) {
+        const idx = filesSeen.indexOf(shortP);
+        if (idx !== -1) filesSeen.splice(idx, 1);
+      } else {
+        filesSet.add(shortP);
+      }
+      filesSeen.unshift(shortP);
+    }
+  };
+
+  const scanRes = forEachJsonlLine(filePath, (line) => {
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!row || typeof row !== "object") return;
+    if (row.type === "USER_INPUT" && typeof row.content === "string") {
+      const { text } = extractAgyUserText(row.content);
+      if (text && !text.startsWith("<SYSTEM_MESSAGE>")) lastAsk = text;
+    } else if (row.source === "MODEL" && row.type === "PLANNER_RESPONSE") {
+      if (typeof row.content === "string" && row.content.trim()) lastReply = row.content.trim();
+      for (const tc of Array.isArray(row.tool_calls) ? row.tool_calls : []) recordTool(tc?.name, tc?.args);
+    } else if (row.type === "user") {
+      const mc = row.message?.content;
+      if (typeof mc === "string" && mc.trim() && !SEARCH_ECHO_RE.test(mc)) lastAsk = mc.trim();
+      else if (Array.isArray(mc)) {
+        for (const p of mc) {
+          if (p?.type === "text" && typeof p.text === "string" && p.text.trim() && !SEARCH_ECHO_RE.test(p.text)) lastAsk = p.text.trim();
+        }
+      }
+    } else if (row.type === "assistant") {
+      const mc = row.message?.content;
+      if (typeof mc === "string" && mc.trim()) lastReply = mc.trim();
+      else if (Array.isArray(mc)) {
+        for (const p of mc) {
+          if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) lastReply = p.text.trim();
+          else if (p?.type === "tool_use") recordTool(p.name, p.input);
+        }
+      }
+    }
+  });
+
+  const topTools = [...toolCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count }));
+
+  return {
+    topTools,
+    filesTouched: filesSeen.slice(0, 12),
+    lastAsk: redact(lastAsk.replace(/\s+/g, " ").trim()).slice(0, 220),
+    lastReply: redact(lastReply.replace(/\s+/g, " ").trim()).slice(0, 220),
+    readError: scanRes.ok ? null : scanRes.error,
+  };
+}
+
+export function recapSession(sessionId = "", { home = homedir(), state = stateDir(), env = process.env } = {}) {
+  const { db, dbPath, status, readErrors, skippedFiles } = syncSessionIndex({ home, state, env });
+  try {
+    const cleanId = String(sessionId ?? "").trim();
+    const meta = cleanId
+      ? db
+          .prepare(
+            "SELECT path, host, session_id AS sessionId, lineage_id AS lineageId, project, turn_count AS turnCount, last_ts AS timestamp, snippet FROM session_meta WHERE session_id = ? LIMIT 1",
+          )
+          .get(cleanId)
+      : db
+          .prepare(
+            "SELECT path, host, session_id AS sessionId, lineage_id AS lineageId, project, turn_count AS turnCount, last_ts AS timestamp, snippet FROM session_meta WHERE is_subagent = 0 ORDER BY last_ts DESC LIMIT 1",
+          )
+          .get();
+    if (!meta) return null;
+    const turnBodies = db.prepare("SELECT body_raw FROM session_turns_fts WHERE path = ?").all(meta.path);
+    const estimatedTokens = turnBodies.reduce((sum, tb) => sum + estimateTokensMultilingual(tb.body_raw), 0);
+    const allErrors = [...readErrors];
+    let totalSkipped = skippedFiles;
+    const scanned = existsSync(meta.path)
+      ? scanTranscriptRecap(meta.path, home)
+      : { topTools: [], filesTouched: [], lastAsk: meta.snippet, lastReply: "", readError: `${meta.path}: ENOENT` };
+    if (scanned.readError) {
+      allErrors.push(scanned.readError);
+      totalSkipped += 1;
+    }
+    const finalStatus = allErrors.length > 0 || status === "INCOMPLETE" ? "INCOMPLETE" : "COMPLETE";
+    return {
+      mode: "zero-llm",
+      status: finalStatus,
+      readErrors: allErrors,
+      skippedFiles: totalSkipped,
+      dbPath,
+      sessionId: meta.sessionId,
+      host: meta.host,
+      project: meta.project,
+      path: meta.path,
+      displayPath: shortenHomePath(meta.path, home),
+      timestamp: meta.timestamp,
+      turnCount: Number(meta.turnCount) || 0,
+      estimatedTokens,
+      topTools: scanned.topTools,
+      filesTouched: scanned.filesTouched,
+      lastAsk: scanned.lastAsk || meta.snippet,
+      lastReply: scanned.lastReply,
+    };
   } finally {
     try {
       db.close();
@@ -442,7 +683,7 @@ export function searchPastSessions(
 export function getSessionTurnWindow(sessionId, turnIndex = 1, { radius = 1, home = homedir(), state = stateDir(), env = process.env } = {}) {
   const { db } = syncSessionIndex({ home, state, env });
   try {
-    const meta = db.prepare("SELECT path, host, session_id AS sessionId, lineage_id AS lineageId, project FROM session_meta WHERE session_id = ? LIMIT 1").get(String(sessionId ?? ""));
+    const meta = db.prepare("SELECT path, host, session_id AS sessionId, lineage_id AS lineageId, project, turn_count AS turnCount FROM session_meta WHERE session_id = ? LIMIT 1").get(String(sessionId ?? ""));
     if (!meta) return null;
     const minTurn = Math.max(1, Number(turnIndex) - radius);
     const maxTurn = Number(turnIndex) + radius;
@@ -454,7 +695,17 @@ export function getSessionTurnWindow(sessionId, turnIndex = 1, { radius = 1, hom
       return { turnIndex: Number(r.turnIndex), timestamp: r.timestamp, estimatedTokens: estimateTokensMultilingual(body), body };
     });
     const estimatedTokens = turns.reduce((sum, t) => sum + t.estimatedTokens, 0);
-    return { ...meta, estimatedTokens, turns };
+    const totalTurns = Number(meta.turnCount) || turns.length;
+    const turnsBefore = turns.length > 0 ? Math.max(0, turns[0].turnIndex - 1) : minTurn > totalTurns ? totalTurns : 0;
+    const turnsAfter = turns.length > 0 ? Math.max(0, totalTurns - turns.at(-1).turnIndex) : minTurn > totalTurns ? 0 : totalTurns;
+    return {
+      ...meta,
+      displayPath: shortenHomePath(meta.path, home),
+      turnsBefore,
+      turnsAfter,
+      estimatedTokens,
+      turns,
+    };
   } finally {
     try {
       db.close();
@@ -462,9 +713,15 @@ export function getSessionTurnWindow(sessionId, turnIndex = 1, { radius = 1, hom
   }
 }
 
+function readNextFlagValue(arr, idx) {
+  const next = arr[idx + 1];
+  if (next === undefined || next.startsWith("-")) return null;
+  return next;
+}
+
 export function runSessionCli(argv = process.argv.slice(2), { env = process.env } = {}) {
   const USAGE =
-    'usage: tedy session <search "<query>" [--days <n>] [--project <name>] [--include-subagents] [--limit <n>] [--json] | around <session-id> [--turn <n>] [--json] | stats [--json]>';
+    'usage: tedy session <search "<query>" [--days <n>] [--project <name>] [--sort <relevance|newest|oldest>] [--exclude <id>] [--include-subagents] [--limit <n>] [--json] | recap [session-id] [--json] | recent [--limit <n>] [--project <name>] [--exclude <id>] [--include-subagents] [--json] | around <session-id> [--turn <n>] [--json] | stats [--json]>';
   if (!argv.length || argv.includes("--help") || argv.includes("-h")) {
     process.stdout.write(`${USAGE}\n`);
     return 0;
@@ -481,7 +738,7 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
       if (rest.includes("--json")) process.stdout.write(`${JSON.stringify({ dbPath, status, readErrors, skippedFiles, total, mainSessions: total - subs, subagents: subs, indexedTurns: turns }, null, 2)}\n`);
       else {
         const warn = status === "INCOMPLETE" ? ` [INCOMPLETE: ${skippedFiles} skipped, ${readErrors.length} read error(s)]` : "";
-        process.stdout.write(`session index (${dbPath}): ${total - subs} main session(s), ${subs} subagent transcript(s), ${turns} indexed turn(s)${warn}\n`);
+        process.stdout.write(`session index (${shortenHomePath(dbPath, home)}): ${total - subs} main session(s), ${subs} subagent transcript(s), ${turns} indexed turn(s)${warn}\n`);
       }
       return 0;
     } finally {
@@ -489,6 +746,94 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
         db.close();
       } catch {}
     }
+  }
+  if (sub === "recap") {
+    let json = false;
+    let sid = "";
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i];
+      if (arg === "--json") json = true;
+      else if (!arg.startsWith("-") && !sid) sid = arg;
+      else {
+        process.stderr.write(`${USAGE}\n`);
+        return 2;
+      }
+    }
+    const rec = recapSession(sid, { home, state, env });
+    if (!rec) {
+      process.stdout.write(sid ? `session not found: ${sid}\n` : "no indexed sessions available for recap\n");
+      return 1;
+    }
+    if (json) {
+      process.stdout.write(`${JSON.stringify(rec, null, 2)}\n`);
+      return 0;
+    }
+    const toolsText = rec.topTools.map((t) => `${t.name}×${t.count}`).join(", ") || "none";
+    const filesText = rec.filesTouched.join(", ") || "none";
+    process.stdout.write(
+      [
+        `Session recap (0-LLM): [${rec.host}] ${rec.sessionId} (${rec.project}) · ${rec.turnCount} turn(s) · (~${rec.estimatedTokens}t) · ${rec.timestamp.slice(0, 16)}`,
+        `Path: ${rec.displayPath}`,
+        `Top tools: ${toolsText}`,
+        `Files touched: ${filesText}`,
+        `Last ask: ${rec.lastAsk || "(none)"}`,
+        `Last reply: ${rec.lastReply || "(none)"}`,
+      ].join("\n") + "\n",
+    );
+    return 0;
+  }
+  if (sub === "recent") {
+    let limit = 10;
+    let project = "";
+    let includeSubagents = false;
+    let json = false;
+    const exclude = [];
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i];
+      if (arg === "--limit") {
+        const val = readNextFlagValue(rest, i);
+        if (val === null || !Number.isFinite(Number(val))) {
+          process.stderr.write(`${USAGE}\n`);
+          return 2;
+        }
+        i += 1;
+        limit = Math.max(1, Math.min(50, Number(val) || 10));
+      } else if (arg === "--project") {
+        const val = readNextFlagValue(rest, i);
+        if (val === null) {
+          process.stderr.write(`${USAGE}\n`);
+          return 2;
+        }
+        i += 1;
+        project = val;
+      } else if (arg === "--exclude") {
+        const val = readNextFlagValue(rest, i);
+        if (val === null) {
+          process.stderr.write(`${USAGE}\n`);
+          return 2;
+        }
+        i += 1;
+        exclude.push(val);
+      } else if (arg === "--include-subagents") includeSubagents = true;
+      else if (arg === "--json") json = true;
+      else {
+        process.stderr.write(`${USAGE}\n`);
+        return 2;
+      }
+    }
+    const res = listRecentSessions({ limit, project, includeSubagents, exclude, home, state, env });
+    if (json) {
+      process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+      return 0;
+    }
+    if (!res.sessions.length) {
+      process.stdout.write("no recent sessions indexed\n");
+      return 0;
+    }
+    for (const s of res.sessions) {
+      process.stdout.write(`[${s.host}] ${s.timestamp.slice(0, 16)} ${s.sessionId} (${s.project}, ${s.turnCount} turns, ~${s.estimatedTokens}t) -> ${s.snippet}\n  ${s.displayPath}\n`);
+    }
+    return 0;
   }
   if (sub === "around") {
     const sid = rest.find((a) => !a.startsWith("-")) ?? "";
@@ -508,7 +853,8 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
     }
     if (json) process.stdout.write(`${JSON.stringify(win, null, 2)}\n`);
     else {
-      for (const t of win.turns) process.stdout.write(`--- [${win.host}] ${win.sessionId} turn #${t.turnIndex} (${t.timestamp.slice(0, 16)}) ---\n${t.body}\n`);
+      process.stdout.write(`Session ${win.sessionId} (${win.displayPath}) · (~${win.estimatedTokens}t) · ${win.turnsBefore} turn(s) before, ${win.turnsAfter} turn(s) after\n`);
+      for (const t of win.turns) process.stdout.write(`--- [${win.host}] ${win.sessionId} turn #${t.turnIndex} (${t.timestamp.slice(0, 16)}, ~${t.estimatedTokens}t) ---\n${t.body}\n`);
     }
     return 0;
   }
@@ -518,25 +864,64 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
   }
   let days = 0;
   let project = "";
+  let sort = "relevance";
   let includeSubagents = false;
   let limit = 8;
   let json = false;
+  const exclude = [];
   const words = [];
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i];
-    if (arg === "--days") days = Number(rest[++i] ?? 0);
-    else if (arg === "--project") project = String(rest[++i] ?? "");
-    else if (arg === "--include-subagents") includeSubagents = true;
-    else if (arg === "--limit") limit = Math.max(1, Math.min(50, Number(rest[++i] ?? 8) || 8));
-    else if (arg === "--json") json = true;
+    if (arg === "--days") {
+      const val = readNextFlagValue(rest, i);
+      if (val === null || !Number.isFinite(Number(val))) {
+        process.stderr.write(`${USAGE}\n`);
+        return 2;
+      }
+      i += 1;
+      days = Number(val);
+    } else if (arg === "--project") {
+      const val = readNextFlagValue(rest, i);
+      if (val === null) {
+        process.stderr.write(`${USAGE}\n`);
+        return 2;
+      }
+      i += 1;
+      project = val;
+    } else if (arg === "--sort") {
+      const val = readNextFlagValue(rest, i);
+      if (val === null) {
+        process.stderr.write(`${USAGE}\n`);
+        return 2;
+      }
+      i += 1;
+      sort = val;
+    } else if (arg === "--exclude") {
+      const val = readNextFlagValue(rest, i);
+      if (val === null) {
+        process.stderr.write(`${USAGE}\n`);
+        return 2;
+      }
+      i += 1;
+      exclude.push(val);
+    } else if (arg === "--include-subagents") includeSubagents = true;
+    else if (arg === "--limit") {
+      const val = readNextFlagValue(rest, i);
+      if (val === null || !Number.isFinite(Number(val))) {
+        process.stderr.write(`${USAGE}\n`);
+        return 2;
+      }
+      i += 1;
+      limit = Math.max(1, Math.min(50, Number(val) || 8));
+    } else if (arg === "--json") json = true;
     else words.push(arg);
   }
   const query = words.join(" ").trim();
-  if (!query) {
+  if (!query || !["relevance", "newest", "oldest"].includes(sort)) {
     process.stderr.write(`${USAGE}\n`);
     return 2;
   }
-  const res = searchPastSessions(query, { home, state, days, project, includeSubagents, limit, env });
+  const res = searchPastSessions(query, { home, state, days, project, sort, exclude, includeSubagents, limit, env });
   if (json) {
     process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     return 0;
@@ -549,8 +934,17 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
   if (res.status === "INCOMPLETE") {
     process.stdout.write(`[INCOMPLETE: ${res.skippedFiles} skipped, ${res.readErrors.length} read error(s)]\n`);
   }
+  const dateGroups = new Map();
   for (const r of res.results) {
-    process.stdout.write(`[${r.host}] ${r.timestamp.slice(0, 16)} ${r.sessionId}#T${r.turnIndex} (${r.project}) -> ${r.matchWindow || r.snippet}\n  ${r.path}\n`);
+    const d = r.dateGroup || "unknown";
+    if (!dateGroups.has(d)) dateGroups.set(d, []);
+    dateGroups.get(d).push(r);
+  }
+  for (const [dateKey, groupRows] of dateGroups) {
+    process.stdout.write(`=== ${dateKey} ===\n`);
+    for (const r of groupRows) {
+      process.stdout.write(`[${r.host}] ${r.timestamp.slice(0, 16)} ${r.sessionId}#T${r.turnIndex} (${r.project}, ~${r.estimatedTokens}t) -> ${r.matchWindow || r.snippet}\n  ${r.displayPath}\n`);
+    }
   }
   return 0;
 }

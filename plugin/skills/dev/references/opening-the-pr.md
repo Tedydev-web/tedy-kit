@@ -17,3 +17,15 @@ The body is written for the reviewer, short enough to read before the diff:
    - A flow not run in the app or on a device, a known gap or shortcoming, an env name an environment's store needs before the merge, or a decision taken without a source.
 
 Nothing else goes in the body. The typecheck, lint and test commands with their counts, the app run (`<plugin>/shared/app-run.md`), flaky or deleted tests (`flaky-and-property-tests.md`) and every `none: <reason>` stay in the dev report of step 8.
+
+## Optional On-Demand Commit Tidy (`5-Tier Ordering`, Local Unpushed Branch Only)
+
+Only when the user explicitly asks to tidy commit history before opening the PR — and never on a pushed or shared branch, and never by splitting into stacked PRs (`1 task = 1 branch = 1 PR` stays fixed) — reorganize local commits into five review-friendly tiers:
+
+1. **Tier 1 — Schema, Types & Contracts:** migrations, schemas, interfaces, public type exports.
+2. **Tier 2 — Core Logic & Domain Engine:** pure business logic, analyzers, state machines.
+3. **Tier 3 — Wiring, CLI & Integration:** route handlers, CLI subcommands, gate registration, adapters.
+4. **Tier 4 — UI, Skills & Presentation Surface:** components, HTML renderers, skills, shared docs.
+5. **Tier 5 — Tests & Living Docs:** unit/integration tests, living specs, ADRs.
+
+**Mandatory tree-equivalence invariant:** before rewriting local commits, pin `ORIGINAL_TREE=$(git rev-parse HEAD^{tree})`; after re-committing along the 5 tiers, verify `[ "$(git rev-parse HEAD^{tree})" = "$ORIGINAL_TREE" ]` so tidying proves zero byte-level code drift, then re-run the test suite before pushing.

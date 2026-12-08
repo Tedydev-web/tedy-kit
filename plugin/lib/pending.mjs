@@ -7,6 +7,9 @@ import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { sanitizePrCommentBody } from "./pr-safety.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
+import { shortenHomePath } from "./shell-segments.mjs";
+
+export { shortenHomePath };
 
 export const slugOf = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
@@ -116,6 +119,21 @@ export const clip = (text, size = 120) => {
   const value = clean(text);
   return value.length > size ? `${value.slice(0, size - 1)}…` : value;
 };
+export function classifyPendingActionability(text = "", filePath = "") {
+  const raw = String(text ?? "");
+  const name = basename(String(filePath ?? ""));
+  const explicitBlocked = /^\s*(?:[-*]\s*)?blocked\s+by\s*:\s*(.+)$/im.exec(raw)?.[1]?.trim() ?? "";
+  const explicitGated = /^\s*(?:[-*]\s*)?gated\s+by\s*:\s*(.+)$/im.exec(raw)?.[1]?.trim() ?? "";
+  const hasStructuredCommentDraft = /-comments\.md$/i.test(name) && /^(?:#{1,3}\s|(?:Target|Anchor|Document|File|Node|Comment)\s*:)/im.test(raw);
+  const isPublishDraft =
+    /(?:^review-.*-line-comments\.md$|^pr-.*draft|^publish-)/i.test(name) ||
+    hasStructuredCommentDraft ||
+    /\[AP-[0-9a-f]{8}\]/i.test(raw);
+  const gatedBy = explicitGated || (isPublishDraft ? "human approval" : "");
+  const blockedBy = explicitBlocked;
+  const category = blockedBy ? "blocked" : gatedBy ? "gated" : "ready";
+  return { category, blockedBy, gatedBy, explicit: Boolean(explicitBlocked || explicitGated) };
+}
 export const MORE = "/tedy:pending lists them all";
 const render = (groups, limit) => groups.filter(([, items]) => items.length).map(([title, items]) => `${title}:\n${items.slice(0, limit).map((item) => `- ${clean(item)}`).join("\n")}${items.length > limit ? `\n- … ${items.length - limit} more; ${MORE}` : ""}`).join("\n\n");
 
@@ -405,28 +423,38 @@ export function auditWorktrees(dir, { baseRef = null, transcriptPaths } = {}) {
   return records;
 }
 
+function isCleanLiveReleaseWorktree(wt) {
+  return Boolean(wt.isLiveRelease && !wt.dirty && !wt.hiddenDrift && !wt.autostash && wt.reflogOnly === 0 && !wt.probeFailed);
+}
+
+function worktreeHazardTags(wt, { includeSafeTag = false } = {}) {
+  const tags = [];
+  if (wt.isDetached) tags.push("detached HEAD");
+  if (wt.locked) tags.push("locked");
+  if (wt.probeFailed) tags.push("probe failed");
+  if (wt.dirty) tags.push("dirty working tree");
+  if (wt.hiddenDrift) tags.push("hidden skip-worktree/assume-unchanged drift");
+  if (wt.autostash) tags.push("unapplied MERGE_AUTOSTASH");
+  if (wt.reflogOnly > 0) tags.push(`${wt.reflogOnly} reflog_only commit${wt.reflogOnly === 1 ? "" : "s"}`);
+  if (wt.squashMerged) tags.push("squash-merged");
+  if (wt.transcriptPinned) tags.push("transcript-pinned");
+  if (includeSafeTag && wt.safeToPrune) tags.push("safe-to-prune");
+  return tags;
+}
+
 export function worktreeIssues(dir, opts = {}) {
   const issues = [];
   for (const wt of auditWorktrees(dir, opts)) {
-    if (wt.isLiveRelease && !wt.dirty && !wt.hiddenDrift && !wt.autostash && wt.reflogOnly === 0 && !wt.probeFailed) continue;
-    const tags = [];
-    if (wt.isDetached) tags.push("detached HEAD");
-    if (wt.locked) tags.push("locked");
-    if (wt.probeFailed) tags.push("probe failed");
-    if (wt.dirty) tags.push("dirty working tree");
-    if (wt.hiddenDrift) tags.push("hidden skip-worktree/assume-unchanged drift");
-    if (wt.autostash) tags.push("unapplied MERGE_AUTOSTASH");
-    if (wt.reflogOnly > 0) tags.push(`${wt.reflogOnly} reflog_only commit${wt.reflogOnly === 1 ? "" : "s"}`);
-    if (wt.squashMerged) tags.push("squash-merged");
-    if (wt.transcriptPinned) tags.push("transcript-pinned");
+    if (isCleanLiveReleaseWorktree(wt)) continue;
+    const tags = worktreeHazardTags(wt, { includeSafeTag: true });
     if (tags.length) issues.push(`${wt.path} (${tags.join(", ")})`);
   }
   return issues;
 }
 
-export function waitingText(
+export function collectPendingSummary(
   map,
-  { offline = false, limit = Infinity, budgetMs = Infinity, clipReasons = false, today = new Date().toISOString().slice(0, 10), includeScheduled = false } = {},
+  { offline = false, budgetMs = Infinity, clipReasons = false, today = new Date().toISOString().slice(0, 10), includeScheduled = false, nowMs = Date.now(), home = homedir() } = {},
 ) {
   const root = map.paths[0];
   const dirs = repoDirs(map);
@@ -434,38 +462,113 @@ export function waitingText(
   const problems = [];
   const allDrafts = draftFiles(dirs, problems);
   const drafts = [];
+  const agingDrafts = [];
   const scheduled = [];
   for (const file of allDrafts) {
     let sample = "";
+    let ageDays = 0;
     try {
-      sample = readFileSync(file, "utf8").slice(0, 400);
+      sample = readFileSync(file, "utf8").slice(0, 600);
+      const st = statSync(file);
+      ageDays = Math.max(0, Math.floor((nowMs - st.mtimeMs) / 86_400_000));
     } catch {}
     const due = parseDraftDueDate(file, sample);
-    if (due && due > today) scheduled.push(`${file} (due ${due})`);
-    else drafts.push(file);
+    if (due && due > today) {
+      scheduled.push({ path: file, displayPath: shortenHomePath(file, home), due });
+      continue;
+    }
+    const actionability = classifyPendingActionability(sample, file);
+    const entry = {
+      path: file,
+      displayPath: shortenHomePath(file, home),
+      ageDays,
+      aging: ageDays >= 3,
+      ...actionability,
+    };
+    drafts.push(entry);
+    if (entry.aging) agingDrafts.push(entry);
   }
   const unpushed = [];
-  const wtWarnings = [];
+  const hazardousWorktrees = [];
+  const safeToPruneWorktrees = [];
   for (const dir of dirs) {
     if (Date.now() > deadline) {
       problems.push(`${relative(root, dir) || "."} git: skipped, the session-start time budget ran out`);
       continue;
     }
     for (const line of gitWaiting(dir)) unpushed.push(`${relative(root, dir) || "."} ${line}`);
-    for (const wtLine of worktreeIssues(dir)) wtWarnings.push(wtLine);
+    for (const wt of auditWorktrees(dir)) {
+      if (isCleanLiveReleaseWorktree(wt)) continue;
+      if (wt.safeToPrune) {
+        const kind = wt.squashMerged ? "squash-merged" : "merged";
+        safeToPruneWorktrees.push({
+          path: wt.path,
+          displayPath: shortenHomePath(wt.path, home),
+          branch: wt.branch,
+          detail: `${wt.path} (${kind}, safe-to-prune)`,
+        });
+        continue;
+      }
+      const tags = worktreeHazardTags(wt);
+      if (tags.length) {
+        hazardousWorktrees.push({
+          path: wt.path,
+          displayPath: shortenHomePath(wt.path, home),
+          branch: wt.branch,
+          tags,
+          detail: `${wt.path} (${tags.join(", ")})`,
+        });
+      }
+    }
   }
   const label = (dir) => relative(root, dir) || ".";
   const prs = offline ? [] : dirs.filter(isRepoRoot).map((dir) => ({ dir, ...draftPrs(dir) }));
-  const unchecked = [...problems, ...prs.filter(({ error }) => error).map(({ dir, error }) => `${label(dir)} draft PRs: ${error}`)];
+  const draftPrLines = prs.flatMap(({ dir, items }) => items.map((line) => `${label(dir)} ${line}`));
+  const rawUnchecked = [...problems, ...prs.filter(({ error }) => error).map(({ dir, error }) => `${label(dir)} draft PRs: ${error}`)];
+  const unchecked = clipReasons ? rawUnchecked.map((problem) => clip(problem)) : rawUnchecked;
+  const hiddenScheduledCount = includeScheduled ? 0 : scheduled.length;
+  const footer = hiddenScheduledCount > 0 ? `Hidden: ${hiddenScheduledCount} scheduled (--all)` : "";
+  return {
+    drafts,
+    agingDrafts,
+    scheduled,
+    hiddenScheduledCount,
+    unpushed,
+    hazardousWorktrees,
+    safeToPruneWorktrees,
+    draftPrs: draftPrLines,
+    unchecked,
+    footer,
+  };
+}
+
+export function formatPendingSummary(summary, { limit = Infinity, includeScheduled = false } = {}) {
+  const draftLines = (summary?.drafts ?? []).map((d) => {
+    const tags = [];
+    if (d.blockedBy) tags.push(`blocked by: ${d.blockedBy}`);
+    if (d.gatedBy) tags.push(`gated by: ${d.gatedBy}`);
+    return tags.length ? `${d.path} (${tags.join("; ")})` : d.path;
+  });
   const groups = [
-    ["Drafts waiting on the user", drafts],
-    ["Unpushed work", unpushed],
-    ["Dirty or detached worktrees", wtWarnings],
-    ["Draft PRs", prs.flatMap(({ dir, items }) => items.map((line) => `${label(dir)} ${line}`))],
-    ...(includeScheduled ? [["Scheduled follow-ups (not yet due)", scheduled]] : []),
-    ["Could not check", clipReasons ? unchecked.map((problem) => clip(problem)) : unchecked],
+    ["Drafts waiting on the user", draftLines],
+    ["Unpushed work", summary?.unpushed ?? []],
+    ["Dirty or detached worktrees", (summary?.hazardousWorktrees ?? []).map((w) => w.detail)],
+    ["Safe-to-prune worktrees", (summary?.safeToPruneWorktrees ?? []).map((w) => w.detail)],
+    ["Draft PRs", summary?.draftPrs ?? []],
+    ...(includeScheduled ? [["Scheduled follow-ups (not yet due)", (summary?.scheduled ?? []).map((s) => `${s.path} (due ${s.due})`)]] : []),
+    ["Could not check", summary?.unchecked ?? []],
   ];
-  return render(groups, limit);
+  const body = render(groups, limit);
+  if (summary?.footer) return body ? `${body}\n\n${summary.footer}` : summary.footer;
+  return body;
+}
+
+export function waitingText(
+  map,
+  { offline = false, limit = Infinity, budgetMs = Infinity, clipReasons = false, today = new Date().toISOString().slice(0, 10), includeScheduled = false } = {},
+) {
+  const summary = collectPendingSummary(map, { offline, budgetMs, clipReasons, today, includeScheduled });
+  return formatPendingSummary(summary, { limit, includeScheduled });
 }
 
 function main([command, ...args]) {

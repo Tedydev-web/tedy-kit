@@ -63,3 +63,27 @@ _Avoid_: tracker integration, plugin, provider
 **Work item**:
 One unit of work in the project's tracker, whatever the tracker calls it (a work package in OpenProject). Core prose says work item; a pack's reference uses the tracker's own word.
 _Avoid_: ticket, task (for the general idea)
+
+**Ketchup**:
+A `<= 100`-word, highest-risk-first executive catch-up built mechanically from `pending.mjs list`, `handoff.mjs check`, and zero-LLM `tedy session recap`, followed by a tagged Recall Capsule (`plugin/skills/pending/references/ketchup.md`).
+_Avoid_: long recap, transcript dump
+
+**Recall Capsule**:
+A compact resume bullet list using the closed six-tag vocabulary `[merged #N]`, `[in flight]`, `[blocked by: <dep>]`, `[gated by: human]`, `[waiting on external]`, and `[done]`.
+_Avoid_: freeform status paragraph
+
+**Blocked vs Gated**:
+`blocked by` marks work stopped by an external or technical dependency; `gated by` marks work ready to execute that waits only on a human decision or `[AP-<8hex>]` approval (`plugin/lib/pending.mjs`).
+_Avoid_: treating both as "blocked"
+
+**Cost Data Quality**:
+An explicit three-state billing disclosure (`MEASURED`, `ESTIMATED`, `UNAVAILABLE`) emitted by `plugin/lib/kit-digest.mjs` and `plugin/lib/studio-render.mjs`; missing or unpriced log rows are never rendered as `$0`.
+_Avoid_: silent `$0` cost totals
+
+**`.out-of-scope/`**:
+An explicit quarantine folder (or section) for deferred prototypes, parked ideas, or non-goal experiments excluded from the active PR and living specs so deferred work never leaks silently into shipped scope.
+_Avoid_: burying non-goals inside `docs/specs/`
+
+**Status Delete-Zone**:
+Temporary progress banners, phase-complete counters, or dated sprint-status tables that rot immediately inside living specs (`docs/specs/*.md`) and must be removed or relocated to `plans/` or dated ADRs on sight.
+_Avoid_: keeping dated progress checklists in evergreen specs
