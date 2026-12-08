@@ -8,10 +8,10 @@ import { maskStringsAndComments } from "./comment-scan.mjs";
 import { CORS_CREDENTIALS, CORS_WILDCARD, scanStackSecurityRules, shouldKeepAstGrepHit, WORKFLOW_PATH } from "./domain-check-rules.mjs";
 import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
-import { parseReviewerMarkdown, stripQuotedSpans, verifyReviewerFindings } from "./review-precision.mjs";
+import { formatRetractedAppendix, parseReviewerMarkdown, parseReviewerRetracted, stripQuotedSpans, verifyReviewerFindings } from "./review-precision.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
-export { buildDiffContextPack, fingerprintFinding, parseReviewerMarkdown, stripQuotedSpans, verifyFindingQuotes, verifyReviewerFindings };
+export { buildDiffContextPack, fingerprintFinding, formatRetractedAppendix, parseReviewerMarkdown, parseReviewerRetracted, stripQuotedSpans, verifyFindingQuotes, verifyReviewerFindings };
 
 const DEFAULT_HAZARD_RULES = fileURLToPath(new URL("../shared/ast-rules/domain-hazards.yml", import.meta.url));
 

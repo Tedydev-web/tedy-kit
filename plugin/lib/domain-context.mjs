@@ -6,6 +6,13 @@ import { stripCommentsKeepStrings } from "./comment-scan.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const CODE_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs"];
+const NON_LOGIC_SKIP_RE =
+  /(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|go\.sum|composer\.lock|Gemfile\.lock|poetry\.lock)$|(?:^|\/)(?:dist|build|coverage|\.next|out)\/|\.(?:snap|min\.(?:js|css)|png|jpe?g|gif|webp|ico|svg|woff2?|ttf|eot|pdf|zip|mp4|map)$/i;
+const TEST_FILE_RE = /(?:^|\/)(?:__tests__|tests?|spec|e2e)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+const CORE_RISK_PATH_RE =
+  /(?:^|\/)(?:gates?|auth|security|ledger|settle|payment|wallet|crypto|sign|migration|migrations|prisma|schema|schemas|middleware|permissions?|guards?|policy|core|domain|engine|hooks?|contracts?)\b/i;
+const MAX_SYMBOL_SCANS = 20;
+const MAX_UNCERTAINTIES = 8;
 const ANY_IMPORT_RE = /(?:from\s+['"]([^'"]+)['"]|require\s*\(\s*['"]([^'"]+)['"]\s*\))/g;
 const NAMED_IMPORT_RE = /import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]([^'"]+)['"]/g;
 const EXPORT_SYM_RE = /export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g;
@@ -389,10 +396,28 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     throw new Error("base and head git refs must be non-empty and must not start with '-'");
   }
   const root = resolve(repoDir);
-  const changedRaw = execFileSync("git", [...SAFE_GIT, "-C", root, "diff", "--no-ext-diff", "--name-only", `${base}...${head}`, "--"], {
+  const changedRaw = execFileSync("git", [...SAFE_GIT, "-C", root, "diff", "--no-ext-diff", "--no-renames", "--name-only", `${base}...${head}`, "--"], {
     encoding: "utf8",
     env: gitEnv(),
   });
+  const locByFile = new Map();
+  try {
+    const numstatRaw = execFileSync("git", [...SAFE_GIT, "-C", root, "diff", "--no-ext-diff", "--no-renames", "--numstat", `${base}...${head}`, "--"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env: gitEnv(),
+    });
+    for (const line of numstatRaw.split("\n")) {
+      const parts = line.split("\t");
+      if (parts.length < 3) continue;
+      const added = Number(parts[0]);
+      const deleted = Number(parts[1]);
+      const filePath = parts.slice(2).join("\t").trim();
+      if (!filePath) continue;
+      locByFile.set(filePath, (Number.isFinite(added) ? added : 0) + (Number.isFinite(deleted) ? deleted : 0));
+    }
+  } catch {}
+
   let trackedSet = null;
   try {
     const treeFiles = execFileSync("git", [...SAFE_GIT, "-C", root, "ls-tree", "-r", "--name-only", head], {
@@ -403,12 +428,12 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     trackedSet = new Set(treeFiles.split("\n").map((s) => s.trim()).filter(Boolean));
   } catch {}
 
-  const changedFiles = changedRaw
-    .split("\n")
-    .map((s) => s.trim())
-    .filter((p) => p && CODE_EXTS.some((ext) => p.endsWith(ext)));
+  const allChangedFiles = [...new Set(changedRaw.split("\n").map((s) => s.trim()).filter(Boolean))];
+  const changedFiles = allChangedFiles.filter((p) => CODE_EXTS.some((ext) => p.endsWith(ext)) && !NON_LOGIC_SKIP_RE.test(p));
   const changedSet = new Set(changedFiles);
   const neighborMap = new Map();
+  const callerFilesByChangedPath = new Map(allChangedFiles.map((p) => [p, new Set()]));
+  const uncertaintiesByPath = new Map();
 
   const addNeighbor = (relPath, relation, sym) => {
     if (!relPath || changedSet.has(relPath)) return;
@@ -425,18 +450,41 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
   const headBlobs = readRepoBlobsBatch(root, head, changedFiles);
   const baseBlobs = readRepoBlobsBatch(root, base, changedFiles);
   const exportedByChanged = [];
+  const baseExportsByPath = new Map();
+  const headExportsByPath = new Map();
+  const symbolOwners = new Map();
   const uncertaintySet = new Set();
+  let totalUncertaintiesFound = 0;
+
+  const trackOwner = (sym, rel) => {
+    if (!symbolOwners.has(sym)) symbolOwners.set(sym, new Set());
+    symbolOwners.get(sym).add(rel);
+  };
+
   for (const rel of changedFiles) {
+    const baseSet = new Set();
+    const headSet = new Set();
     const baseSrc = baseBlobs.get(rel);
     if (baseSrc) {
       for (const m of baseSrc.matchAll(EXPORT_SYM_RE)) {
-        if (m[1] && m[1].length >= 3) exportedByChanged.push(m[1]);
+        if (m[1] && m[1].length >= 3) {
+          baseSet.add(m[1]);
+          exportedByChanged.push(m[1]);
+          trackOwner(m[1], rel);
+        }
       }
     }
-    const src = headBlobs.get(rel) ?? readRepoText(root, rel, head);
-    if (src === null) continue;
-    for (const note of detectStaticUncertainties(rel, src)) {
-      if (uncertaintySet.size < 8) uncertaintySet.add(note);
+    baseExportsByPath.set(rel, baseSet);
+    const src = headBlobs.has(rel) ? headBlobs.get(rel) : null;
+    if (src === null) {
+      headExportsByPath.set(rel, headSet);
+      continue;
+    }
+    const fileUncs = detectStaticUncertainties(rel, src);
+    if (fileUncs.length) uncertaintiesByPath.set(rel, fileUncs);
+    for (const note of fileUncs) {
+      totalUncertaintiesFound += 1;
+      if (uncertaintySet.size < MAX_UNCERTAINTIES) uncertaintySet.add(note);
     }
     const namedBySpec = new Map();
     for (const m of src.matchAll(NAMED_IMPORT_RE)) {
@@ -455,23 +503,132 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
       else addNeighbor(targetRel, "feeder", "");
     }
     for (const m of src.matchAll(EXPORT_SYM_RE)) {
-      if (m[1] && m[1].length >= 3) exportedByChanged.push(m[1]);
+      if (m[1] && m[1].length >= 3) {
+        headSet.add(m[1]);
+        exportedByChanged.push(m[1]);
+        trackOwner(m[1], rel);
+      }
+    }
+    headExportsByPath.set(rel, headSet);
+  }
+
+  const removedSymbolsBySym = new Map();
+  for (const rel of changedFiles) {
+    const baseSet = baseExportsByPath.get(rel) ?? new Set();
+    const headSet = headExportsByPath.get(rel) ?? new Set();
+    for (const sym of baseSet) {
+      if (!headSet.has(sym)) {
+        if (!removedSymbolsBySym.has(sym)) removedSymbolsBySym.set(sym, []);
+        removedSymbolsBySym.get(sym).push(rel);
+      }
     }
   }
 
-  for (const sym of [...new Set(exportedByChanged)].slice(0, 20)) {
+  const prioritizedSymbols = [
+    ...removedSymbolsBySym.keys(),
+    ...[...new Set(exportedByChanged)].filter((s) => !removedSymbolsBySym.has(s)),
+  ];
+  const symbolsToScan = prioritizedSymbols.slice(0, MAX_SYMBOL_SCANS);
+  const removedStillReferenced = [];
+
+  for (const sym of symbolsToScan) {
     try {
-      const hits = execFileSync("git", [...SAFE_GIT, "-C", root, "grep", "-l", "-w", "-F", sym, head, "--"], {
+      const rawHits = execFileSync("git", [...SAFE_GIT, "-C", root, "grep", "-l", "-w", "-F", sym, head, "--"], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
         env: gitEnv(),
       })
         .split("\n")
         .map((s) => s.trim().replace(/^[^:]+:/, ""))
-        .filter((p) => p && !changedSet.has(p) && CODE_EXTS.some((ext) => p.endsWith(ext)));
-      for (const callerRel of hits.slice(0, 8)) addNeighbor(callerRel, "caller", sym);
+        .filter((p) => p && CODE_EXTS.some((ext) => p.endsWith(ext)));
+      const outsideChangedHits = rawHits.filter((p) => !changedSet.has(p));
+      for (const callerRel of outsideChangedHits.slice(0, 8)) {
+        addNeighbor(callerRel, "caller", sym);
+        for (const ownerRel of symbolOwners.get(sym) ?? []) {
+          callerFilesByChangedPath.get(ownerRel)?.add(callerRel);
+        }
+      }
+      if (removedSymbolsBySym.has(sym)) {
+        for (const fromPath of removedSymbolsBySym.get(sym)) {
+          const liveCallers = rawHits.filter((p) => p !== fromPath).slice(0, 8);
+          if (liveCallers.length) {
+            removedStillReferenced.push({ symbol: sym, fromPath, callers: liveCallers });
+            for (const c of liveCallers) callerFilesByChangedPath.get(fromPath)?.add(c);
+          }
+        }
+      }
     } catch {}
   }
+
+  const removedPathSet = new Set(removedStillReferenced.map((r) => r.fromPath));
+  const killList = [];
+  for (const rel of allChangedFiles) {
+    if (NON_LOGIC_SKIP_RE.test(rel)) {
+      killList.push({
+        kind: "non-logic-skipped",
+        path: rel,
+        symbol: "",
+        detail: "non-logic lockfile, snapshot, generated artifact, or static asset skipped from symbol scan",
+      });
+    }
+  }
+  for (const rem of removedStillReferenced) {
+    killList.push({
+      kind: "removed-symbol-still-referenced",
+      path: rem.fromPath,
+      symbol: rem.symbol,
+      detail: `removed export still referenced in ${rem.callers.length} file(s): ${rem.callers.slice(0, 4).join(", ")}`,
+    });
+  }
+
+  const chapterRank = {
+    "Core Logic & Security / Domain": 0,
+    "Consequences & Integration": 1,
+    "Tests & Verification": 2,
+    "Config, Docs & Wiring (Everything Else)": 3,
+  };
+  const readingOrder = allChangedFiles
+    .map((rel) => {
+      const loc = Math.max(1, locByFile.get(rel) ?? 0);
+      const fanIn = callerFilesByChangedPath.get(rel)?.size ?? 0;
+      const isCode = changedSet.has(rel);
+      const isTest = TEST_FILE_RE.test(rel);
+      const isNonLogic = NON_LOGIC_SKIP_RE.test(rel);
+      const hasRemoved = removedPathSet.has(rel);
+      const hasUnc = (uncertaintiesByPath.get(rel)?.length ?? 0) > 0;
+      const isCorePath = CORE_RISK_PATH_RE.test(rel);
+      let chapter = "Config, Docs & Wiring (Everything Else)";
+      let multiplier = 0.6;
+      const reasons = [];
+      if (isNonLogic) {
+        chapter = "Config, Docs & Wiring (Everything Else)";
+        multiplier = 0.3;
+        reasons.push("non-logic skipped");
+      } else if (isTest) {
+        chapter = "Tests & Verification";
+        multiplier = 0.8;
+        reasons.push("test/verification");
+      } else if (isCorePath || hasRemoved || hasUnc) {
+        chapter = "Core Logic & Security / Domain";
+        multiplier = 1.5;
+        if (isCorePath) reasons.push("core/critical path");
+        if (hasRemoved) reasons.push("removed export still referenced");
+        if (hasUnc) reasons.push("static uncertainty");
+      } else if (isCode) {
+        chapter = "Consequences & Integration";
+        multiplier = 1.1;
+        reasons.push("changed code");
+      } else {
+        reasons.push("config/docs/wiring");
+      }
+      if (fanIn > 0) reasons.push(`${fanIn} caller(s)`);
+      reasons.push(`${loc} LOC`);
+      const baseScore = loc * (1 + Math.log2(1 + fanIn));
+      const bonus = (hasRemoved ? 25 : 0) + (hasUnc ? 10 : 0);
+      const score = Number((baseScore * multiplier + bonus).toFixed(2));
+      return { path: rel, loc, fanIn, chapter, score, reasons };
+    })
+    .sort((a, b) => (chapterRank[a.chapter] ?? 9) - (chapterRank[b.chapter] ?? 9) || b.score - a.score || a.path.localeCompare(b.path));
 
   const charBudget = Math.max(120, Math.floor(maxTokens * 4));
   let usedChars = 0;
@@ -490,9 +647,30 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     neighbors.push({ path: item.path, relation: item.relation, symbols: item.symbols, preview });
   }
 
+  const cappedSymbols = Math.max(0, prioritizedSymbols.length - symbolsToScan.length);
+  const cappedNeighbors = Math.max(0, neighborMap.size - neighbors.length);
+  const cappedUncertainties = Math.max(0, totalUncertaintiesFound - uncertaintySet.size);
+  const truncation = {
+    totalChangedFiles: allChangedFiles.length,
+    totalCodeFiles: changedFiles.length,
+    totalSymbols: prioritizedSymbols.length,
+    scannedSymbols: symbolsToScan.length,
+    cappedSymbols,
+    totalNeighborsFound: neighborMap.size,
+    includedNeighbors: neighbors.length,
+    cappedNeighbors,
+    cappedUncertainties,
+    truncated: cappedSymbols > 0 || cappedNeighbors > 0 || cappedUncertainties > 0,
+  };
+
   return {
     changedFiles,
+    allChangedFiles,
     neighbors,
+    readingOrder,
+    removedStillReferenced,
+    killList,
+    truncation,
     uncertainties: [...uncertaintySet],
     tokenEstimate: Math.ceil(usedChars / 4),
   };

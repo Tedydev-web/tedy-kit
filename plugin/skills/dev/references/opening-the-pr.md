@@ -11,7 +11,9 @@ How dev step 8 writes the PR body, opens a PR when the work has no work item, an
 The body is written for the reviewer, short enough to read before the diff:
 
 1. The tracker reference's PR-body output, unedited: the reference line and `<!-- task read at <time> -->`, which GitHub does not show. The task itself stays in the tracker; the reviewer opens it from the reference.
-2. Two to four sentences, after a blank line, on what the change does and why, in the reviewer's terms: what moved, what stays the same, and a decision the reviewer may question. No command output, counts or baselines.
-3. A notes heading (`Needs attention`, or its `language.pr_body` form such as `Cần chú ý`) only when there is something a reviewer or the merger must act on, one line each: a flow not run in the app or on a device, a known gap or shortcoming, an env name an environment's store needs before the merge, a decision taken without a source.
+2. Two to four sentences, after a blank line, on what the change does and why, in the reviewer's terms: what moved, what stays the same, and a decision the reviewer may question. No command output, counts or baselines. When architecture, data flow, or state transitions changed, add one optional compact **ASCII diff-sketch** (`<= 6` lines showing `Before -> After`) so the reviewer grasps the structural move before opening files.
+3. A notes heading (`Needs attention`, or its `language.pr_body` form such as `Cần chú ý`) only when there is something a reviewer or the merger must act on, one line each:
+   - **`Merge Danger`** (whenever the change touches schemas, migrations, auth, money, public contracts, or multi-file blast radius): `Merge Danger: Door: one-way | two-way · Blast radius: <scope> · Rollback: <revert step>`.
+   - A flow not run in the app or on a device, a known gap or shortcoming, an env name an environment's store needs before the merge, or a decision taken without a source.
 
 Nothing else goes in the body. The typecheck, lint and test commands with their counts, the app run (`<plugin>/shared/app-run.md`), flaky or deleted tests (`flaky-and-property-tests.md`) and every `none: <reason>` stay in the dev report of step 8.

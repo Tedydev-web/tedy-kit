@@ -6,7 +6,7 @@ import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
 import { formatKitAudit, runKitAudit } from "./kit-audit.mjs";
 import { kitPackageScripts, kitSkillMarkdownFiles, livingSpecCoverageErrors, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
 import { compareCountedBaseline, runGovernanceChecks } from "./kit-governance-checks.mjs";
-import { buildKitGraph, checkAdrSymmetry, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact, shortestDirectedCycle } from "./kit-graph.mjs";
+import { buildKitGraph, checkAdrSymmetry, collectGitFreshness, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact, shortestDirectedCycle } from "./kit-graph.mjs";
 import { renderKitMapHtml } from "./kit-graph-html.mjs";
 import { evaluateKillCriteria, formatKitInspect, formatTraceSlice, ruleOverlapWarnings as rawRuleOverlapWarnings, traceSlice } from "./kit-telemetry.mjs";
 import { kitEntries, volatileStaleEntries } from "./prior-art-index.mjs";
@@ -14,7 +14,7 @@ import { profileDir } from "./profile-config.mjs";
 import { stateDir } from "./state-dir.mjs";
 import { formatVerifyGraderSummary, runAaNoiseFiles, verifyGrader } from "./verified-eval.mjs";
 
-export { evaluateKillCriteria, traceSlice };
+export { collectGitFreshness, evaluateKillCriteria, traceSlice };
 
 const BUNDLED_REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const GUARD = "if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)";
@@ -715,8 +715,9 @@ export function run(argv = process.argv.slice(2)) {
       const outFile = resolve(rest[0]);
       const graph = loadOrBuildGraph(parsed.repo);
       const manifest = loadManifest(parsed.repo);
+      const freshness = collectGitFreshness(parsed.repo);
       mkdirSync(dirname(outFile), { recursive: true });
-      writeFileSync(outFile, renderKitMapHtml(graph, manifest));
+      writeFileSync(outFile, renderKitMapHtml(graph, manifest, { freshness }));
       process.stdout.write(`wrote ${outFile}\n`);
       return exitAfterOutput(0);
     }

@@ -84,6 +84,9 @@ Run both once per change, before the full read. A hit goes into the findings rep
 - An effect whose fetch can resolve after its inputs changed and overwrite newer state (missing cleanup flag or abort), or an effect with missing dependencies.
 - A failed request that shows the same screen as an empty result or a loading state.
 - **Click-path UI state audit:** Beyond the async-effect and error-vs-empty checks above, inspect interactive screens for (1) double-submit races on unlocked buttons, (2) optimistic updates without rollback on server error, (3) lost form/filter state across sibling re-renders or pagination, and (4) broken keyboard/focus traps or clipped sticky bars on modals/drawers.
+- **Store Side-Effect Map (`DANGEROUS RESETS`):** When a PR adds or changes Zustand, Redux, Jotai, Context, or reducer state transitions, build a quick 4-column map for every mutated action: `Action -> { sets, resets } -> Subscribers / Effects -> Rollback / Undo`. Flag **`DANGEROUS RESETS`** immediately:
+  - **Sequential Undo corruption:** an `undo` / `revert` / `reset` action clears or overwrites a sibling slice instead of restoring the previous snapshot atomically, or discards history on a subsequent unrelated action.
+  - **`useEffect` Interference:** an action updating slice `A` triggers a `useEffect` (subscribed to `A` or a derived selector) that calls a reset/setter on slice `B` or re-fires an unguarded fetch, clobbering user input or racing the original action.
 
 ## NestJS
 
