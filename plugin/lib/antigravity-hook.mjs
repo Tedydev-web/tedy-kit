@@ -529,7 +529,7 @@ async function handlePostToolUse(raw) {
   const normalized = normalizePreToolInput(raw, null);
   if (normalized.tool_name !== "Bash" && !CTX_TOOL.test(normalized.tool_name)) return {};
   const [{ bashInputs }, { commandHead }, { pushFailed, pushFindings, pushTargets, reportText }] = await Promise.all([
-    import("../gates/git-gate.mjs"),
+    import("./shell-unreadable.mjs"),
     import("./gate-log-call.mjs"),
     import("./push-report.mjs"),
   ]);

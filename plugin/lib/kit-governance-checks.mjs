@@ -361,7 +361,7 @@ function scanRepoCriticalRegexes(repo) {
 
 const CORE_MODULE_HOTSPOT_BASELINE = Object.freeze({
   "plugin/lib/project-map.mjs": 38,
-  "plugin/gates/git-gate.mjs": 26,
+  "plugin/gates/git-gate.mjs": 23,
   "plugin/lib/gate-dispatch.mjs": 20,
   "plugin/lib/tracker.mjs": 15,
   "plugin/lib/gate-log-call.mjs": 12,

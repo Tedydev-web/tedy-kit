@@ -24,9 +24,9 @@ export const CORS_CREDENTIALS = /(?:['"]?credentials['"]?\s*:\s*true\b|['"]?Acce
 const UNTRUSTED_XFF = /x-forwarded-for/i;
 const XFF_SECURITY_HINT = /\b(?:rate|limit|allow|block|ban|ip|auth|whitelist|trust|geo)\b/i;
 const NODE_SHA3_256 = /\bcreateHash\s*\(\s*['"]sha3-256['"]\s*\)/i;
-export const WEB3_CONTEXT_PATH = /(?:^|[/_.-])(?:eth|ethereum|evm|sol|solidity|ton|web3|wallet|signer|tx|contract|contracts|chain|abi|keccak|merkle)(?:$|[/_.-])/i;
+const WEB3_CONTEXT_PATH = /(?:^|[/_.-])(?:eth|ethereum|evm|sol|solidity|ton|web3|wallet|signer|tx|contract|contracts|chain|abi|keccak|merkle)(?:$|[/_.-])/i;
 export const WORKFLOW_PATH = /(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/i;
-export const LINT_CONFIG_PATH = /(?:^|\/)(?:\.?eslintrc(?:\.[^/]+)?|eslint\.config\.[^/]+|biome\.jsonc?|tsconfig(?:\.[^/]+)?\.json|\.npmrc)$/i;
+const LINT_CONFIG_PATH = /(?:^|\/)(?:\.?eslintrc(?:\.[^/]+)?|eslint\.config\.[^/]+|biome\.jsonc?|tsconfig(?:\.[^/]+)?\.json|\.npmrc)$/i;
 const OPTIONAL_FACT_FALLBACK = /\b(?:amount|balance|price|fee|margin|pnl|qty|quantity|limit|threshold|nonce|rate|quota|cap|timeout|minConfirmations|decimals|allowance)\b[^;,\n()]*\?\?\s*(?:0n?\b|false\b|\[\s*\])/;
 const IDOR_CALL_HEAD = /\.(?:findUnique|findFirst|update|delete)\s*\(\s*\{/;
 const IDOR_LOOKUP = /\.(?:findUnique|findFirst|update|delete)\s*\(\s*\{\s*where\s*:\s*\{\s*id\s*(?::\s*[^},]+)?\s*\}\s*(?:,|\})/;
@@ -96,7 +96,7 @@ function maskStringsInline(line) {
   return out;
 }
 
-export function prepareAddedLines(added, path) {
+function prepareAddedLines(added, path) {
   const isHash = HASH_COMMENT_FILE_RE.test(path);
   const isCStyle = !isHash && (C_STYLE_COMMENT_FILE_RE.test(path) || !path.includes("."));
   const ext = path.includes(".") ? path.slice(path.lastIndexOf(".") + 1).toLowerCase() : "js";

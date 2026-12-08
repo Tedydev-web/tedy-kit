@@ -1,4 +1,4 @@
-import { basename, resolve } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { INTERPRETER, SHELLS, STDIN_FEED, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "./shell-program-arguments.mjs";
@@ -45,7 +45,7 @@ const WRAPPER_ARGUMENTS = new Map([["timeout", 1], ["flock", 1], ["taskset", 1],
 export const STDIN_WRAPPERS = new Set(["xargs", "parallel"]);
 export const SHELL_STRING_WRAPPERS = new Set(["watch", "parallel"]);
 export const LOCAL_RUNNERS = new Set(["find", "script", "busybox"]);
-export const TRACKER_SCRIPTS = trackerWriters().map((adapter) => adapter.cli);
+const TRACKER_SCRIPTS = trackerWriters().map((adapter) => adapter.cli);
 export const KIT_SCRIPTS = ["github-write.mjs", ...TRACKER_SCRIPTS, "figma-comments.mjs", "gdoc-comments.mjs", "doc-comment-file.mjs", "publish-batch.mjs"];
 const FIND_EXEC = /^-(?:exec|execdir|ok|okdir)$/;
 const SUDO_SHELL = /^(?:-[a-zA-Z]*[si]|--shell|--login)$/;
@@ -53,9 +53,14 @@ const EVAL_WORDS = new Set(["eval", "source", ".", "alias", "function"]);
 export const NOT_LITERAL = /[$`(*?,{]|^\[(?!\[?$)|.}|[^[]\[/;
 export const RUNNERS = new Set(["env", "script", "ssh", "su", "runuser", "sg", "setsid", "flock", "watch", "parallel", "tmux", "screen", "expect", "unbuffer", "at", "batch", "chroot", "systemd-run", "nsenter", "unshare", "firejail", "bwrap"]);
 export const MAX_COMMAND = 10_000;
-export const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `${escapeName(script)}["']?\\s+(?:${verbs.join("|")})`).join("|");
 export const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\b|^(?=[\\s\\S]*--apply\\b)[\\s\\S]*?(?:${scriptVerbs(KIT_PUBLISH_APPLY_VERBS)})\\b|publish-batch\\.mjs["']?\\s[\\s\\S]*?--shows\\b`);
+const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
+export const BATCH_SCRIPT = /publish-batch\.mjs/;
+const KIT_VERB = new RegExp(`(?<![\\w-])(?:${[...new Set([...Object.values(KIT_PUBLISH_WRITE_VERBS), ...Object.values(KIT_PUBLISH_APPLY_VERBS)].flat())].join("|")})(?![\\w-])`);
+const CTX_CODE_PUBLISH_REASON = "tedy gate: this context-mode code names a kit publish script with a write verb, and code in a language other than shell is not something the gate or the user's permission rules can read, so it would write with no prompt. It is refused. Run the publish as a plain Bash command of its own, `node <plugin>/scripts/<script>.mjs <verb> …`, so the permission rule asks the user before it writes.";
+const CTX_LANGUAGES = new Set(["javascript", "typescript", "python", "ruby", "go", "rust", "php", "perl", "r", "elixir", "csharp"]);
 const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
 export const CONFIG_VALUE_OPTIONS = new Set(["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"]);
 export const CONFIG_READ = /^(?:--get(?:-all|-regexp|-urlmatch)?|-l|--list)$/;
@@ -256,4 +261,42 @@ export function unreadable(segment, piped = false) {
     if (cleanArgs[index] === "config" && cleanArgs.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(cleanArgs.slice(index + 1))) return true;
   }
   return false;
+}
+
+function batchCommands(commands) {
+  let list = commands;
+  if (typeof list === "string") {
+    if (!list.trim()) return null;
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = [list];
+    }
+    if (!Array.isArray(list)) list = [commands];
+  }
+  if (!Array.isArray(list) || !list.length) return null;
+  const read = list.map((item) => (typeof item === "string" ? item : item?.command));
+  return read.every((command) => typeof command === "string") ? read : null;
+}
+
+export function bashInputs(input) {
+  if (input.tool_name === "Monitor") return { inputs: [{ ...input, tool_name: "Bash" }] };
+  const tool = String(input.tool_name ?? "").match(CTX_TOOL)?.[1];
+  if (!tool) return { inputs: [input] };
+  const toolInput = input.tool_input;
+  if (!toolInput || typeof toolInput !== "object") return { malformed: "no tool input" };
+  const own = tool === "execute_file" ? undefined : toolInput.cwd;
+  if (own !== undefined && typeof own !== "string") return { malformed: "`cwd` is not a string" };
+  if (own !== undefined && !isAbsolute(own)) return { malformed: "`cwd` is relative, and context-mode resolves it against its own install directory, which the gate cannot see; pass an absolute `cwd`" };
+  const cwd = own ?? process.env.CLAUDE_PROJECT_DIR ?? input.agy?.workspacePaths?.[0] ?? input.cwd;
+  const shell = (command) => ({ ...input, tool_name: "Bash", cwd, tool_input: { command } });
+  if (tool === "batch_execute" || tool === "batch") {
+    const commands = batchCommands(toolInput.commands);
+    return commands ? { inputs: commands.map(shell) } : { malformed: "`commands` is not a non-empty list of commands" };
+  }
+  if (typeof toolInput.language !== "string" || typeof toolInput.code !== "string") return { malformed: "`language` or `code` is not a string" };
+  if (toolInput.language === "shell") return { inputs: [shell(toolInput.code)] };
+  if ((KIT_WRITER.test(toolInput.code) && KIT_VERB.test(toolInput.code)) || BATCH_SCRIPT.test(toolInput.code)) return { refused: CTX_CODE_PUBLISH_REASON };
+  if (CTX_LANGUAGES.has(toolInput.language)) return { inputs: [] };
+  return { malformed: `language \`${toolInput.language.slice(0, 40)}\` is not one the gate knows` };
 }

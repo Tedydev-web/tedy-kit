@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
 import { githubWriteDryRun, parseFlags } from "../lib/cli-flags.mjs";
@@ -17,6 +17,7 @@ import { SAFE_GIT_FLAGS, scrubGitEnv } from "../lib/safe-git-env.mjs";
 import { expandHome, shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, scriptOperand, withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import {
+  BATCH_SCRIPT,
   CONFIG_READ,
   CONFIG_SUBCOMMANDS,
   CONFIG_VALUE_OPTIONS,
@@ -30,12 +31,11 @@ import {
   RUNNERS,
   SHELL_STRING_WRAPPERS,
   STDIN_WRAPPERS,
-  TRACKER_SCRIPTS,
+  bashInputs,
   commandTokens,
   commandWords,
   dataOnlyCommand,
   dataOnlySegment as dataOnly,
-  escapeName,
   gitOptions,
   kitScriptCall,
   strippedWords,
@@ -46,7 +46,7 @@ import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
 import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
 import { maskedTestRun, testExitReason } from "../lib/test-exit-status.mjs";
 
-export { CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, commandTokens, dataOnlyCommand, kitScriptCall, splitSegments, strippedWords, tokenize, unreadable };
+export { CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, bashInputs, commandTokens, dataOnlyCommand, kitScriptCall, splitSegments, strippedWords, tokenize, unreadable };
 
 const STASH_MESSAGE = /^(-[a-zA-Z]*m|--message(=|$))/;
 const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "grep", "fetch", "rev-parse", "branch", "ls-files", "remote", "describe", "blame", "reflog"]);
@@ -81,11 +81,6 @@ const REMOTE_MIRROR = /^--mi(?:r(?:r(?:or?)?)?)?(?:=|$)/;
 const REMOTE_PUSH_URL = /^--p(?:u(?:sh?)?)?$/;
 const SUBTREE_PREFIX = new Set(["--prefix", "-P"]);
 const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the user's permission rules never ask. Run the publish as a plain Bash command of its own, so the permission rule asks the user before it goes out.";
-const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
-const BATCH_SCRIPT = /publish-batch\.mjs/;
-const KIT_VERB = new RegExp(`(?<![\\w-])(?:${[...new Set([...Object.values(KIT_PUBLISH_WRITE_VERBS), ...Object.values(KIT_PUBLISH_APPLY_VERBS)].flat())].join("|")})(?![\\w-])`);
-const CTX_CODE_PUBLISH_REASON = "tedy gate: this context-mode code names a kit publish script with a write verb, and code in a language other than shell is not something the gate or the user's permission rules can read, so it would write with no prompt. It is refused. Run the publish as a plain Bash command of its own, `node <plugin>/scripts/<script>.mjs <verb> …`, so the permission rule asks the user before it writes.";
-const CTX_LANGUAGES = new Set(["javascript", "typescript", "python", "ruby", "go", "rust", "php", "perl", "r", "elixir", "csharp"]);
 
 function graphQuery(args) {
   for (let index = 0; index < args.length; index += 1) {
@@ -814,44 +809,6 @@ function batchVerdict(words, dir, options) {
   if (shows !== summary) return { allow: false, reason: `tedy gate: refused by publish-batch: ${SHOWS_REFUSAL}; nothing was written.` };
   if (moves !== null) return { allow: true };
   return { allow: false, ask: true, reason: summary };
-}
-
-function batchCommands(commands) {
-  let list = commands;
-  if (typeof list === "string") {
-    if (!list.trim()) return null;
-    try {
-      list = JSON.parse(list);
-    } catch {
-      list = [list];
-    }
-    if (!Array.isArray(list)) list = [commands];
-  }
-  if (!Array.isArray(list) || !list.length) return null;
-  const read = list.map((item) => (typeof item === "string" ? item : item?.command));
-  return read.every((command) => typeof command === "string") ? read : null;
-}
-
-export function bashInputs(input) {
-  if (input.tool_name === "Monitor") return { inputs: [{ ...input, tool_name: "Bash" }] };
-  const tool = String(input.tool_name ?? "").match(CTX_TOOL)?.[1];
-  if (!tool) return { inputs: [input] };
-  const toolInput = input.tool_input;
-  if (!toolInput || typeof toolInput !== "object") return { malformed: "no tool input" };
-  const own = tool === "execute_file" ? undefined : toolInput.cwd;
-  if (own !== undefined && typeof own !== "string") return { malformed: "`cwd` is not a string" };
-  if (own !== undefined && !isAbsolute(own)) return { malformed: "`cwd` is relative, and context-mode resolves it against its own install directory, which the gate cannot see; pass an absolute `cwd`" };
-  const cwd = own ?? process.env.CLAUDE_PROJECT_DIR ?? input.agy?.workspacePaths?.[0] ?? input.cwd;
-  const shell = (command) => ({ ...input, tool_name: "Bash", cwd, tool_input: { command } });
-  if (tool === "batch_execute" || tool === "batch") {
-    const commands = batchCommands(toolInput.commands);
-    return commands ? { inputs: commands.map(shell) } : { malformed: "`commands` is not a non-empty list of commands" };
-  }
-  if (typeof toolInput.language !== "string" || typeof toolInput.code !== "string") return { malformed: "`language` or `code` is not a string" };
-  if (toolInput.language === "shell") return { inputs: [shell(toolInput.code)] };
-  if ((KIT_WRITER.test(toolInput.code) && KIT_VERB.test(toolInput.code)) || BATCH_SCRIPT.test(toolInput.code)) return { refused: CTX_CODE_PUBLISH_REASON };
-  if (CTX_LANGUAGES.has(toolInput.language)) return { inputs: [] };
-  return { malformed: `language \`${toolInput.language.slice(0, 40)}\` is not one the gate knows` };
 }
 
 function judge(input, tool) {
