@@ -31,10 +31,11 @@ Load on demand when building, polishing, or reviewing frontend screens, componen
 After rendering a changed screen or standalone HTML deliverable, verify geometry and color contrast mechanically across desktop (`1280x800`) and mobile (`390x844`) viewports:
 
 ```bash
-node <plugin>/scripts/ui-layout-check.mjs <http://localhost:PORT/route | file.html> --width 1280 --height 800
-node <plugin>/scripts/ui-layout-check.mjs <http://localhost:PORT/route | file.html> --width 390 --height 844
+node <plugin>/scripts/ui-layout-check.mjs <http://localhost:PORT/route | file.html> --width 1280 --height 800 --json
+node <plugin>/scripts/ui-layout-check.mjs <http://localhost:PORT/route | file.html> --width 390 --height 844 --tma --json
 ```
 
 - **Zero horizontal overflow:** `documentElement.scrollWidth <= innerWidth`.
-- **Tap target floor (WCAG 2.2 SC 2.5.8):** Interactive controls measure at least `24x24` CSS pixels (`>=36px` preferred on touch).
+- **Tap target floor (WCAG 2.2 SC 2.5.8 & `--tma`):** Interactive controls measure at least `24x24` CSS pixels on desktop, and with `--tma` at least `44x44` CSS pixels with `>= 8px` target spacing (`crowded-tap-target`).
 - **Computed sRGB / `oklch` contrast (WCAG 2.1 AA):** `>= 4.5:1` on normal text and `>= 3.0:1` on large text (`>=24px` or `>=18.66px` bold), measured through `1x1` Canvas compositing over real ancestor backgrounds.
+- **Structural & keyboard WCAG 2.2 AA:** Checks `missing-html-lang`, `missing-img-alt`, `duplicate-id`, `invalid-aria-ref`, `skipped-heading-level`, `positive-tabindex`, `unlabeled-control`, and real CDP `Tab` `focus-outline-suppressed` (`2.4.7`) / `keyboard-trap` (`2.1.2`).
