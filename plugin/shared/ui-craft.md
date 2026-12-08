@@ -2,11 +2,30 @@
 
 Load on demand when building, polishing, or reviewing frontend screens, components, or interactive HTML surfaces (`0` idle tokens otherwise).
 
-## 1. Visual Hierarchy, Typography & Anti-Slop Restraint
+## 1. Surface Classification (5-Mode UI Classifier), Visual Hierarchy & Anti-Slop Restraint
+
+Classify the screen before choosing typography scale, density, chrome, or motion so dense operational tools are never styled like marketing landing pages:
+
+| Mode | Typical surfaces | Visual density & hierarchy | Motion & chrome rule |
+|---|---|---|---|
+| **PERSUADE** | Landing pages, onboarding, upgrade prompts | Generous whitespace, single primary CTA, strong display-to-body contrast | Restrained reveal (`<= 240 ms`), zero fake telemetry |
+| **OPERATE** | Dashboards, trading/order tables, admin consoles, PR risk maps | High information density, tabular alignment (`tabular-nums`), sticky controls | `0 ms` on high-frequency filter/sort/tab actions |
+| **READ** | Docs, PRDs, changelogs, decision canvases, specs | `55ch–75ch` (`~720px`) reading measure, clear H1–H3 outline, low-noise chrome | Zero decorative motion; fast anchor navigation |
+| **EXPERIENCE** | Interactive editors, canvas tools, games, TMA mini-apps | Full-viewport (`100dvh`), direct manipulation, clear affordances & undo | Interruptible `transform`/`opacity` transitions (`140–180 ms`) |
+| **HYBRID** | Multi-panel workspaces (e.g., doc + interactive annotations, checkout + summary) | Split primary reading/action pane from sticky utility rail; pick one dominant mode per pane | Match each pane to its own frequency budget |
 
 - **Match the host design system first:** Reuse the repository's existing tokens, spacing scale, radius, and component primitives before introducing new utility values. Never add unrequested gradients, glassmorphism cards, decorative badges, or generic hero clichés.
 - **Optical typography & tabular numbers:** Use `font-variant-numeric: tabular-nums` on prices, balances, timers, tables, and counters so digits never jitter on update; tighten display tracking slightly (`-0.02em`) above `24px` and keep body copy line-length between `55ch` and `75ch`.
-- **Distinct UI states:** Empty state, loading skeleton, partial data, and error recovery must render visually distinct states with actionable copy — never show an empty state while a request is failing or pending.
+- **6-State UI Matrix (mandatory distinct states):** Every data-backed or gated view explicitly handles all six states — never collapse a failed request, an offline state, or a permission denial into an empty state or generic `404`:
+
+| State | Required UX behavior | Forbidden anti-pattern |
+|---|---|---|
+| **Default** | Primary data/controls rendered in host tokens with predictable keyboard focus order | Unrequested decorative chrome or layout shift on hydration |
+| **Loading** | Geometry-matched skeleton or inline busy indicator preserving container height | Flashing empty-state copy while fetch is pending |
+| **Empty** | Plain explanation of why zero items exist plus one concrete next action (create/reset filter) | Showing empty state when the query actually errored or user lacks access |
+| **Error** | Actionable failure message naming what failed and a retry/recovery control (preserving user input) | Swallowing error silently or clearing filled form fields |
+| **Disabled / Offline** | Explicit reason a control is disabled or network/session is offline, plus reconnection cue | Greyed-out button with zero explanation or silent click drop |
+| **Permission** | Clear role/scope-denied notice stating who can grant access or switch workspace — never leak privileged data | Disguising `403` / missing role as an empty list or crashing on null fields |
 
 ## 2. Physical, Interruptible Motion & Reduced-Motion Floor
 

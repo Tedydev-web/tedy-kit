@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -6,7 +7,7 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { buildDiffContextPack, scanRepoRange } from "./domain-check.mjs";
 import { verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo } from "./kb-search.mjs";
-import { inspectKit } from "./kit-ctl.mjs";
+import { collectGitFreshness, inspectKit } from "./kit-ctl.mjs";
 import { spendByModel, transcriptEntries } from "./kit-digest.mjs";
 import { waitingText } from "./pending.mjs";
 import { profileDir } from "./profile-config.mjs";
@@ -16,7 +17,24 @@ import { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, re
 
 export { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml };
 
-const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--json] | --help";
+const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--repo-url <url>] [--pr-url <url>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--json] | --help";
+
+function inferGithubRepoUrl(repoDir) {
+  try {
+    const raw = execFileSync("git", ["-c", "core.fsmonitor=false", "-c", "protocol.file.allow=never", "-C", repoDir, "remote", "get-url", "origin"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 3000,
+    }).trim();
+    const ssh = /^git@github\.com:([^/\s]+)\/([^/\s]+?)(?:\.git)?$/i.exec(raw);
+    if (ssh) return `https://github.com/${ssh[1]}/${ssh[2]}`;
+    const https = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(raw);
+    if (https) return `https://github.com/${https[1]}/${https[2]}`;
+    return "";
+  } catch {
+    return "";
+  }
+}
 
 export async function generateCockpit({ repo, outFile, includeTranscripts = true, env = process.env, cwd = process.cwd() } = {}) {
   const kitRepo = repo ? resolve(repo) : resolveDefaultKbRepo(cwd, env);
@@ -97,6 +115,7 @@ export function runStudioRiskMap(args, { cwd = process.cwd() } = {}) {
   let topology;
   let outFile = "";
   let title = "";
+  let repoUrl = "";
   let json = false;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
@@ -105,6 +124,7 @@ export function runStudioRiskMap(args, { cwd = process.cwd() } = {}) {
     if (a === "--repo" && hasVal) repo = resolve(cwd, args[++i]);
     else if (a === "--base" && hasVal) base = args[++i];
     else if (a === "--head" && hasVal) head = args[++i];
+    else if ((a === "--repo-url" || a === "--pr-url") && hasVal) repoUrl = args[++i];
     else if (a === "--domain" && hasVal) domainProfile = args[++i];
     else if (a === "--topology" && hasVal) topology = args[++i];
     else if (a === "--out" && hasVal) outFile = args[++i];
@@ -118,8 +138,10 @@ export function runStudioRiskMap(args, { cwd = process.cwd() } = {}) {
   try {
     const scanResult = scanRepoRange(repo, { base, head, domainProfile, topology });
     const contextPack = buildDiffContextPack(repo, { base, head, maxTokens: 1500 });
+    const freshness = collectGitFreshness(repo, { expectedHead: head });
+    const effectiveRepoUrl = repoUrl || inferGithubRepoUrl(repo);
     const target = outFile ? resolve(cwd, outFile) : join(repo, "plans/reports/pr-risk-map.html");
-    const html = renderPrRiskMapHtml({ title: title || `PR Risk Map (${base}...${head})`, base, head, scanResult, contextPack });
+    const html = renderPrRiskMapHtml({ title: title || `PR Risk Map (${base}...${head})`, base, head, repoUrl: effectiveRepoUrl, scanResult, contextPack, freshness });
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, html, "utf8");
     if (json) process.stdout.write(`${JSON.stringify({ ok: true, file: target, findings: scanResult.findings.length }, null, 2)}\n`);

@@ -41,3 +41,19 @@ Before reading any code, PRD or Figma for the review (SKILL step 3), run `node <
 Each refused run ends with `refused by github-write` or `refused by pins: nothing was written`, and the gate log keeps the reason.
 
 Every new post (after a reword, a trim, a `refused` post, a `publishQuote` denial, or the user saying they edited the file themselves) re-reads the file, lints it, reruns the dry run, shows it again and runs the command again in the same turn, the show in a message before the command's (`shared/decision-points.md`). The publish-quote gate counts reply text blocks and `send_to_user` messages that returned; thinking, AskUserQuestion and other tools' input are never shown to the user.
+
+## Internal findings report (not posted to GitHub)
+
+Before converting confirmed issues into line-comment drafts above, structure the internal findings report (`findings.md` or the user summary) so the user can scan every issue and every dropped lead in 15 seconds:
+
+1. **Sequential numbered findings (`1..N`) in 4-part cards:** Keep one running counter across lenses (never reset per file) with four tight lines per finding:
+   - **What:** `<path>:<line>` and the exact code or contract behavior observed.
+   - **Problem:** Concrete failure mode and reachable precondition.
+   - **Fix:** Minimal directional change needed (without rewriting unrelated code).
+   - **If skipped:** Concrete user, data, security, or regression consequence.
+   On re-reviews, mark findings already resolved in the newer head as **`Confirmed; fixed in newer head (<sha8>)`** instead of silently erasing their trail.
+2. **`## Retracted / Disproved Leads` appendix (mandatory when any lead is dropped):** Whenever Pass-1 re-check or `domain-check.mjs verify-findings` (`review-precision.mjs`) retracts a `CONFIRMED` or lens finding, keep an explicit audit card rather than deleting it silently:
+   - **Original signal:** `<lens/id or path:line>` — what triggered the initial suspicion.
+   - **Disproving evidence:** Exact file/line, caller, or spec text that refuted it.
+   - **Why it looked real:** Short note so later lenses do not re-trigger the same false positive.
+3. **`Kill List (Skipped Non-Logic)` closure line:** Name lockfiles, snapshots, generated artifacts, and binary assets intentionally skipped from code-symbol review so non-reviewed scope is explicit, never mistaken for verified clean.

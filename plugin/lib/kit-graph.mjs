@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 export {
   analyzeImportCycles,
   compareArchitectureDrift,
@@ -459,6 +460,19 @@ export function buildKitGraph(repo, { existingGraph = null } = {}) {
     };
   }
 
+  const cycles = cyclicModuleComponents(moduleEdges);
+  const boundaries = moduleBoundaryErrors(moduleEdges);
+  const concentrationFull = moduleConcentrationMetrics(moduleEdges);
+  const health = {
+    cycles,
+    boundaries,
+    concentration: {
+      totalModules: concentrationFull.totalModules,
+      sharedKernelExemptCount: concentrationFull.rows.filter((r) => r.sharedKernelExempt).length,
+      hotspots: concentrationFull.hotspots,
+    },
+  };
+
   return {
     schemaVersion: 1,
     adrs,
@@ -467,6 +481,192 @@ export function buildKitGraph(repo, { existingGraph = null } = {}) {
     gitHistoryAdrs,
     surfaceOverlaps,
     moduleEdges,
+    health,
+  };
+}
+
+export function collectGitFreshness(repo, { expectedHead = "", scopePath = "." } = {}) {
+  const root = resolve(String(repo ?? "."));
+  const env = scrubGitEnv(process.env, { GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "" });
+  const runGit = (args) =>
+    execFileSync("git", [...SAFE_GIT_FLAGS, "-C", root, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env,
+      timeout: 5000,
+    }).trim();
+
+  let headSha = "";
+  try {
+    headSha = runGit(["rev-parse", "HEAD"]);
+  } catch {
+    return {
+      status: "unknown",
+      reason: "git-head-unavailable",
+      headSha: "",
+      headShort: "",
+      expectedHead: String(expectedHead ?? ""),
+      expectedSha: "",
+      relation: "unknown",
+      behindCount: 0,
+      aheadCount: 0,
+      dirtyCount: 0,
+      dirtyFiles: [],
+    };
+  }
+  const headShort = headSha.slice(0, 8);
+  const rawScope = String(scopePath || ".");
+  const resolvedScope = resolve(root, rawScope);
+  if (resolvedScope !== root && !resolvedScope.startsWith(`${root}/`) && !resolvedScope.startsWith(`${root}\\`)) {
+    return {
+      status: "unknown",
+      reason: "invalid-scope-path",
+      headSha,
+      headShort,
+      expectedHead: String(expectedHead ?? ""),
+      expectedSha: "",
+      relation: "unknown",
+      behindCount: 0,
+      aheadCount: 0,
+      dirtyCount: 0,
+      dirtyFiles: [],
+    };
+  }
+  const safeScope = relative(root, resolvedScope) || ".";
+  let dirtyFiles = [];
+  let dirtyCount = 0;
+  try {
+    const statusRaw = execFileSync("git", [...SAFE_GIT_FLAGS, "-C", root, "status", "--porcelain", "--", safeScope], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env,
+      timeout: 5000,
+    });
+    const lines = statusRaw
+      .split("\n")
+      .map((l) => l.replace(/\r$/, ""))
+      .filter((l) => l.length >= 4);
+    dirtyCount = lines.length;
+    dirtyFiles = lines.slice(0, 20).map((l) => l.slice(3).trim());
+  } catch {
+    return {
+      status: "unknown",
+      reason: "git-status-failed",
+      headSha,
+      headShort,
+      expectedHead: String(expectedHead ?? ""),
+      expectedSha: "",
+      relation: "unknown",
+      behindCount: 0,
+      aheadCount: 0,
+      dirtyCount: 0,
+      dirtyFiles: [],
+    };
+  }
+
+  let expectedSha = headSha;
+  const cleanExpected = String(expectedHead ?? "").trim();
+  if (cleanExpected) {
+    if (cleanExpected.startsWith("-")) {
+      return {
+        status: "unknown",
+        reason: "expected-commit-unavailable",
+        headSha,
+        headShort,
+        expectedHead: cleanExpected,
+        expectedSha: "",
+        relation: "unknown",
+        behindCount: 0,
+        aheadCount: 0,
+        dirtyCount,
+        dirtyFiles,
+      };
+    }
+    try {
+      expectedSha = runGit(["rev-parse", "--verify", `${cleanExpected}^{commit}`]);
+    } catch {
+      return {
+        status: "unknown",
+        reason: "expected-commit-unavailable",
+        headSha,
+        headShort,
+        expectedHead: cleanExpected,
+        expectedSha: "",
+        relation: "unknown",
+        behindCount: 0,
+        aheadCount: 0,
+        dirtyCount,
+        dirtyFiles,
+      };
+    }
+  }
+
+  if (expectedSha && expectedSha !== headSha) {
+    let aheadCount = 0;
+    let behindCount = 0;
+    try {
+      const counts = runGit(["rev-list", "--left-right", "--count", `${expectedSha}...${headSha}`]).split(/\s+/);
+      aheadCount = Number(counts[0] ?? 0) || 0;
+      behindCount = Number(counts[1] ?? 0) || 0;
+    } catch {
+      return {
+        status: "unknown",
+        reason: "git-rev-list-failed",
+        headSha,
+        headShort,
+        expectedHead: cleanExpected,
+        expectedSha,
+        relation: "unknown",
+        behindCount: 0,
+        aheadCount: 0,
+        dirtyCount,
+        dirtyFiles,
+      };
+    }
+    const relation = behindCount > 0 && aheadCount > 0 ? "diverged" : behindCount > 0 ? "behind" : "ahead";
+    return {
+      status: "stale",
+      reason: `snapshot-${relation}`,
+      headSha,
+      headShort,
+      expectedHead: cleanExpected,
+      expectedSha,
+      relation,
+      behindCount,
+      aheadCount,
+      dirtyCount,
+      dirtyFiles,
+    };
+  }
+
+  if (dirtyCount > 0) {
+    return {
+      status: "dirty",
+      reason: "working-tree-dirty",
+      headSha,
+      headShort,
+      expectedHead: cleanExpected,
+      expectedSha,
+      relation: "dirty",
+      behindCount: 0,
+      aheadCount: 0,
+      dirtyCount,
+      dirtyFiles,
+    };
+  }
+
+  return {
+    status: "fresh",
+    reason: "current",
+    headSha,
+    headShort,
+    expectedHead: cleanExpected,
+    expectedSha,
+    relation: "current",
+    behindCount: 0,
+    aheadCount: 0,
+    dirtyCount: 0,
+    dirtyFiles: [],
   };
 }
 

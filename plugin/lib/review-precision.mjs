@@ -42,7 +42,10 @@ function extractEvidenceQuote(evidenceRaw, findingPath) {
 
 export function parseReviewerDeclined(markdown) {
   const full = String(markdown ?? "").replace(/\r\n/g, "\n");
-  const m = /^#{0,3}\s*Declined\s+to\s+judge\s*:\s*([\s\S]*?)(?=^#{0,3}\s*(?:Read|Status|Pre-existing)\s*:|\n\n|$)/im.exec(full);
+  const m =
+    /^#{0,3}[ \t]*Declined[ \t]+to[ \t]+judge[ \t]*:[ \t]*\n?([\s\S]*?)(?=\n#{1,3}[ \t]+(?:Read|Status|Pre-existing|Retracted)\b|\n#{0,3}[ \t]*(?:Read|Status|Pre-existing|Retracted)[ \t]*:|\n\n|(?![\s\S]))/im.exec(
+      full,
+    );
   if (!m) return [];
   const raw = m[1].trim();
   if (!raw || /^none\.?$/i.test(raw)) return [];
@@ -52,9 +55,126 @@ export function parseReviewerDeclined(markdown) {
     .filter((line) => line && !/^none\.?$/i.test(line));
 }
 
+const RETRACTED_SECTION_RE =
+  /^(?:(#{1,3}[ \t]+Retracted(?:[ \t]*\/[ \t]*Disproved[ \t]+Leads)?)[ \t]*:?[ \t]*(.*)|(Retracted(?:[ \t]*\/[ \t]*Disproved[ \t]+Leads)?)[ \t]*:[ \t]*(.*))$/im;
+const RETRACTED_FIELD_LINE_RE =
+  /^(?:[-*][ \t]*)?(?:\*\*)?(?:Original[ \t]+signal|Disproving[ \t]+evidence|Why[ \t]+it[ \t]+looked[ \t]+(?:real|like[ \t]+a[ \t]+bug))(?::\*\*|\*\*:|:)/i;
+
+function readRetractedField(blk, labelPattern) {
+  const re = new RegExp(`^(?:[-*][ \\t]*)?(?:\\*\\*)?${labelPattern}(?::\\*\\*|\\*\\*:|:)[ \\t]*(.+)$`, "im");
+  return re.exec(blk)?.[1]?.trim() ?? "";
+}
+
+export function parseReviewerRetracted(markdown) {
+  const full = String(markdown ?? "").replace(/\r\n/g, "\n");
+  const secMatch = RETRACTED_SECTION_RE.exec(full);
+  const items = [];
+  const seenRaw = new Set();
+  const pushItem = (item) => {
+    const key = `${item.label}|${item.originalSignal}|${item.disprovingEvidence}|${item.whyItLookedReal}`.trim();
+    if (!key || key === "|||" || seenRaw.has(key)) return;
+    seenRaw.add(key);
+    items.push(item);
+  };
+
+  if (secMatch) {
+    const startIdx = secMatch.index + secMatch[0].length;
+    const after = full.slice(startIdx);
+    const nextSec = after.search(/^#{1,2}[ \t]+(?!Retracted\b)|^#{0,3}[ \t]*(?:Read|Status|Declined[ \t]+to[ \t]+judge|Pre-existing)[ \t]*:/im);
+    const body = (nextSec === -1 ? after : after.slice(0, nextSec)).trim();
+    const inlineTail = (secMatch[2] ?? secMatch[4] ?? "").trim();
+    if (inlineTail && !/^none\.?$/i.test(inlineTail)) {
+      const [lhs, ...rhs] = inlineTail.split(/\s+[—-]\s+/);
+      pushItem({
+        label: lhs.trim(),
+        originalSignal: lhs.trim(),
+        disprovingEvidence: rhs.join(" — ").trim(),
+        whyItLookedReal: "",
+        raw: `Retracted: ${inlineTail}`,
+      });
+    }
+    if (body && !/^none\.?$/i.test(body)) {
+      const cardBlocks = body.split(
+        /\n(?=###[ \t]+|[-*][ \t]+\*\*(?!Original[ \t]+signal\b|Disproving[ \t]+evidence\b|Why[ \t]+it[ \t]+looked\b)|(?:[-*][ \t]*)?Retracted[ \t]*:)/i,
+      );
+      for (const blk of cardBlocks) {
+        const lines = blk.split("\n").map((l) => l.trim()).filter(Boolean);
+        if (!lines.length) continue;
+        const orig = readRetractedField(blk, "Original[ \\t]+signal");
+        const disproof = readRetractedField(blk, "Disproving[ \\t]+evidence");
+        const why = readRetractedField(blk, "Why[ \\t]+it[ \\t]+looked[ \\t]+(?:real|like[ \\t]+a[ \\t]+bug)");
+        if (orig || disproof || why) {
+          const headLine = lines[0].replace(/^###[ \t]+|^[-*][ \t]+/, "").replace(/\*\*/g, "").trim();
+          const label = RETRACTED_FIELD_LINE_RE.test(lines[0])
+            ? (orig || disproof || why).slice(0, 80)
+            : headLine;
+          pushItem({
+            label,
+            originalSignal: orig || label,
+            disprovingEvidence: disproof,
+            whyItLookedReal: why,
+            raw: lines.join(" "),
+          });
+          continue;
+        }
+        for (const line of lines) {
+          if (/^#{1,3}[ \t]+/.test(line)) continue;
+          const cleaned = line.replace(/^\s*[-*][ \t]*/, "").replace(/^Retracted:[ \t]*/i, "").trim();
+          if (!cleaned || /^none\.?$/i.test(cleaned)) continue;
+          const [lhs, ...rhs] = cleaned.split(/\s+[—-]\s+/);
+          pushItem({
+            label: lhs.trim(),
+            originalSignal: lhs.trim(),
+            disprovingEvidence: rhs.join(" — ").trim(),
+            whyItLookedReal: "",
+            raw: `Retracted: ${cleaned}`,
+          });
+        }
+      }
+    }
+  }
+
+  for (const m of full.matchAll(/^(?:[-*][ \t]*)?Retracted:[ \t]*(.+)$/gim)) {
+    const cleaned = m[1].trim();
+    if (!cleaned || /^none\.?$/i.test(cleaned)) continue;
+    const [lhs, ...rhs] = cleaned.split(/\s+[—-]\s+/);
+    pushItem({
+      label: lhs.trim(),
+      originalSignal: lhs.trim(),
+      disprovingEvidence: rhs.join(" — ").trim(),
+      whyItLookedReal: "",
+      raw: `Retracted: ${cleaned}`,
+    });
+  }
+  return items;
+}
+
+export function formatRetractedAppendix(items = []) {
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!list.length) return "## Retracted / Disproved Leads\n\nNone.\n";
+  const lines = ["## Retracted / Disproved Leads", ""];
+  list.forEach((item, idx) => {
+    if (item.originalSignal || item.disprovingEvidence || item.whyItLookedReal) {
+      lines.push(`### ${idx + 1}. ${item.label || item.originalSignal}`);
+      lines.push(`- Original signal: ${item.originalSignal || item.label || "(unspecified)"}`);
+      lines.push(`- Disproving evidence: ${item.disprovingEvidence || "(unspecified)"}`);
+      lines.push(`- Why it looked real: ${item.whyItLookedReal || "(unspecified)"}`);
+      lines.push("");
+    } else if (item.auditLine) {
+      lines.push(`- ${item.auditLine}`);
+    } else {
+      const lbl = item.id || `${item.path ?? "unknown"}:${item.line ?? 0}`;
+      lines.push(`- Retracted: ${lbl} — ${item.retractReason || "disproved"}`);
+    }
+  });
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
 export function parseReviewerMarkdown(markdown, { lens = "bugs" } = {}) {
   const full = String(markdown ?? "").replace(/\r\n/g, "\n");
-  const stopIdx = full.search(/^#{0,3}\s*(?:Pre-existing|Declined\s+to\s+judge)\s*:/im);
+  const stopIdx = full.search(
+    /^(?:#{1,3}[ \t]+(?:Pre-existing|Declined[ \t]+to[ \t]+judge|Retracted(?:[ \t]*\/[ \t]*Disproved[ \t]+Leads)?)[ \t]*:?[ \t]*$|(?:Pre-existing|Declined[ \t]+to[ \t]+judge|Retracted(?:[ \t]*\/[ \t]*Disproved[ \t]+Leads)?)[ \t]*:)/im,
+  );
   const activeText = stopIdx === -1 ? full : full.slice(0, stopIdx);
   const headerRe = /^###\s+(\d+)\.\s*(?:\[(bugs|spec|infra|standards)\]\s*)?(CONFIRMED|PLAUSIBLE)\s*[·|-]\s*`?([^`:\s]+):(\d+)(?:-\d+)?`?\s*$/gm;
   const matches = [...activeText.matchAll(headerRe)];
@@ -113,6 +233,7 @@ export function verifyReviewerFindings(repoDir, findingsInput = [], { ref = "", 
   const isMd = typeof findingsInput === "string";
   const rawFindings = isMd ? parseReviewerMarkdown(findingsInput, { lens }) : findingsInput;
   const declinedToJudge = isMd ? parseReviewerDeclined(findingsInput) : [];
+  const manualRetracted = isMd ? parseReviewerRetracted(findingsInput) : [];
   const checked = verifyFindingQuotes(repoDir, rawFindings, { ref, baseRef });
   const kept = [];
   const demoted = [];
@@ -177,7 +298,9 @@ export function verifyReviewerFindings(repoDir, findingsInput = [], { ref = "", 
     demoted,
     needsEvidence,
     retracted,
+    manualRetracted,
     declinedToJudge,
     auditLines: retracted.map((r) => r.auditLine),
+    retractedAppendix: formatRetractedAppendix([...retracted, ...manualRetracted]),
   };
 }
