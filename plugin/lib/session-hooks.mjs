@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readdirSync
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MORE, waitingText } from "./pending.mjs";
-import { currentTurn, logGate, readHookInput, readTranscriptTail, spillHookOutput, toolUses } from "./hook-io.mjs";
+import { currentTurn, logGate, readHookInput, readTranscriptTail, redact, spillHookOutput, toolUses } from "./hook-io.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
@@ -232,9 +232,9 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
       } else if (part?.type === "tool_result") {
         const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
         if (part.tool_use_id && askMap.has(part.tool_use_id)) {
-          const qText = askMap.get(part.tool_use_id);
-          const cleanAns = cleanAskAnswer(rawAns);
-          if (cleanAns && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
+          const qText = redact(askMap.get(part.tool_use_id));
+          const cleanAns = redact(cleanAskAnswer(rawAns));
+          if (cleanAns && !secretShaped(qText) && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
         }
         scanTextAnchors(rawAns.slice(0, 2000));
       }
@@ -253,10 +253,10 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (anchorParts.length && (settled.length || prs.size || drafts.size || commits.size || errorCodes.size)) {
     lines.push(`Mechanical session anchors: ${anchorParts.join(" · ")}`);
   }
-  if (lines.length) {
-    lines.push('Past-session memory: run `node <plugin>/scripts/tedy.mjs session search "<keywords>"` before re-asking settled context.');
-  }
-  const joined = lines.filter((l) => !secretShaped(l)).join("\n");
+  const safeLines = lines.map((l) => redact(l)).filter((l) => !secretShaped(l));
+  if (!safeLines.length) return "";
+  safeLines.push('Past-session memory: run `node <plugin>/scripts/tedy.mjs session search "<keywords>"` before re-asking settled context.');
+  const joined = safeLines.join("\n");
   return joined.length <= maxChars ? joined : `${joined.slice(0, maxChars - 3)}...`;
 }
 
@@ -282,7 +282,7 @@ function runRoleReminder() {
     logGate({ hook: "role-reminder", decision: "skip-on-error", error: error.message });
   }
   const text = lines.filter(Boolean).join("\n");
-  logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, session: input.session_id });
+  logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, session: input?.session_id });
   if (text) {
     const bounded = spillHookOutput(text, { prefix: "role-reminder" }).text;
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));
@@ -370,10 +370,117 @@ function runPendingHandoffs() {
   }
 }
 
+export const PRE_MODEL_SWITCH_MIN_TOKENS = 50_000;
+export const MAX_PRE_COMPACT_STDOUT_CHARS = 9_500;
+
+export function evaluatePreModelSwitch(input, { minTokens = PRE_MODEL_SWITCH_MIN_TOKENS } = {}) {
+  const fromModel = String(input?.from_model ?? "").trim();
+  const toModel = String(input?.to_model ?? "").trim();
+  const warm = input?.prompt_cache_warm === true;
+  const tokens = Number(input?.context_tokens ?? 0);
+  const ttl = String(input?.cache_ttl ?? "").trim();
+  const estUsd = Number(input?.estimated_cache_write_usd);
+  if (!fromModel || !toModel || fromModel === toModel) {
+    return { decision: "allow", why: "same-model" };
+  }
+  if (!warm) {
+    return { decision: "allow", why: "cold-cache" };
+  }
+  if (!Number.isFinite(tokens) || tokens < minTokens) {
+    return { decision: "allow", why: "below-threshold" };
+  }
+  const roundedTokens = Math.round(tokens);
+  const ttlPart = ttl ? ` (${ttl} TTL)` : "";
+  const costPart = Number.isFinite(estUsd) && estUsd > 0 ? `, estimated re-cache ~$${estUsd.toFixed(2)}` : "";
+  return {
+    decision: "ask",
+    why: "warm-cache-switch",
+    reason: `tedy cache guard: switching from ${fromModel} to ${toModel} forfeits a warm ${roundedTokens}-token prompt cache${ttlPart}${costPart}. Confirm only if you intend to re-prefill the session on ${toModel}.`,
+  };
+}
+
+export function buildPreCompactInstructions(entries, { chatLang = "", maxChars = MAX_PRE_COMPACT_STDOUT_CHARS } = {}) {
+  const role = activeRole(entries);
+  const carryBudget = Math.min(1200, Math.max(240, maxChars - 400));
+  const carry = buildCompactionCarryover(entries, { maxChars: carryBudget });
+  const lang = String(chatLang ?? "").trim();
+  const bullets = [];
+  if (role) bullets.push(`- Active role: /${role} (keep its iron laws and active workflow state).`);
+  if (carry) {
+    for (const row of carry.split("\n")) {
+      const trimmed = row.trim();
+      if (trimmed && !/^Past-session\b/i.test(trimmed)) bullets.push(`- ${trimmed}`);
+    }
+  }
+  if (lang && lang !== "en") {
+    bullets.push(`- User reply language: ${lang} (apply to replies and every ask-question prompt/option).`);
+  }
+  const safeBullets = bullets.map((l) => redact(l)).filter((l) => !secretShaped(l));
+  if (!safeBullets.length) return "";
+  const joined = ["Preserve these active session anchors verbatim in the compaction summary:", ...safeBullets].join("\n");
+  return joined.length <= maxChars ? joined : `${joined.slice(0, maxChars - 3)}...`;
+}
+
+function runPreModelSwitch() {
+  const input = readHookInput();
+  try {
+    const res = evaluatePreModelSwitch(input);
+    logGate({
+      hook: "pre-model-switch",
+      decision: res.decision,
+      why: res.why,
+      from: input?.from_model,
+      to: input?.to_model,
+      context_tokens: input?.context_tokens,
+      session: input?.session_id,
+    });
+    if (res.decision === "ask") {
+      process.stdout.write(
+        JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: "PreModelSwitch",
+            permissionDecision: "ask",
+            permissionDecisionReason: res.reason,
+          },
+        }),
+      );
+    }
+  } catch (error) {
+    logGate({ hook: "pre-model-switch", decision: "allow-on-error", error: error.message });
+  }
+}
+
+function runPreCompact() {
+  const input = readHookInput();
+  let role = null;
+  let chatLang = "";
+  let tail = [];
+  try {
+    tail = readTranscriptTail(input?.transcript_path, 4_000_000);
+    role = activeRole(tail);
+  } catch (error) {
+    logGate({ hook: "pre-compact", decision: "transcript-read-error", error: error.message });
+  }
+  try {
+    chatLang = loadConfig().language.chat;
+  } catch (error) {
+    logGate({ hook: "pre-compact", decision: "config-read-error", error: error.message });
+  }
+  try {
+    const text = buildPreCompactInstructions(tail, { chatLang, maxChars: MAX_PRE_COMPACT_STDOUT_CHARS });
+    logGate({ hook: "pre-compact", decision: text ? "injected-claude" : "empty", trigger: input?.trigger, role: role ?? null, session: input?.session_id });
+    if (text) process.stdout.write(`${text}\n`);
+  } catch (error) {
+    logGate({ hook: "pre-compact", decision: "skip-on-error", error: error.message });
+  }
+}
+
 export function run() {
   if (process.argv[2] === "decision-nudge") runDecisionNudge();
   if (process.argv[2] === "role-reminder") runRoleReminder();
   if (process.argv[2] === "pending-handoffs") runPendingHandoffs();
+  if (process.argv[2] === "pre-model-switch") runPreModelSwitch();
+  if (process.argv[2] === "pre-compact") runPreCompact();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

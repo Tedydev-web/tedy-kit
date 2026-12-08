@@ -75,9 +75,9 @@ test("the review run approval hook runs after AskUserQuestion only", () => {
   for (const tool of ["Bash", "AskUserQuestionX", "mcp__x__AskUserQuestion"]) assert.ok(!matcher.test(tool), tool);
 });
 
-test("hooks run only on tool calls, session start and stop, never on a notification, a subagent stop or every prompt", () => {
+test("hooks run only on tool calls, session start, compaction, model switches and stop, never on a notification, a subagent stop or every prompt", () => {
   const { hooks } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8"));
-  assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PreToolUse", "SessionStart", "Stop"]);
+  assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PreCompact", "PreModelSwitch", "PreToolUse", "SessionStart", "Stop"]);
 });
 
 test("no hook runs before AskUserQuestion, and no hook names a publish approval ticket", () => {

@@ -3610,7 +3610,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-07 (user decisions: execute all 13 Challenger-hardened `v0.52` items `V052-01`–`V052-10` and `V052-12`–`V052-14` stacked above [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), deferring `V052-11` (`agent-core.md` rewrite), `L3`/`L4` probes (`PreModelSwitch`, `PreCompact`, `metadata.user_markdown`, `PreToolUse.overwrite`), and personal `~/.claude/` host edits to a separate post-PR review proposal). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 bugfixes) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (counterfactual cache cost, proxy-family shifts, and 7-dimension transcript forensics) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (dual-host lifecycle `spillHookOutput` wiring, `detectRuntimeHost`, and 7-day spill pruning).",
+      "statusLine": "Status: accepted 2026-12-07 (user decisions: execute all 13 Challenger-hardened `v0.52` items `V052-01`–`V052-10` and `V052-12`–`V052-14` stacked above [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), deferring `V052-11` (`agent-core.md` rewrite), `L3`/`L4` probes (`PreModelSwitch`, `PreCompact`, `metadata.user_markdown`, `PreToolUse.overwrite`), and personal `~/.claude/` host edits to a separate post-PR review proposal). Extends [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 bugfixes) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (counterfactual cache cost, proxy-family shifts, and 7-dimension transcript forensics) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (dual-host lifecycle `spillHookOutput` wiring, `detectRuntimeHost`, and 7-day spill pruning) and [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (`PreModelSwitch` warm-cache guard, `PreCompact` anchor preservation, Antigravity `metadata.user_markdown` 0-token `configWarning`, and historical-retirement filtering in `memoryHygieneWarnings`).",
       "decisionBullets": [
         "**O(1) Antigravity `CHECKPOINT` compaction recovery and `ASK_QUESTION` carryover (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/hook-io.mjs`, `plugin/lib/session-hooks.mjs`, `plug",
         "Scan a `128 KB` tail of compact `transcript.jsonl` (never `transcript_full.jsonl` when compact exists) with a raw `\"CHECKPOINT\"` substring check before any `JSON.parse`; load `read",
@@ -3656,6 +3656,10 @@
         },
         {
           "id": "0082",
+          "kind": "extends"
+        },
+        {
+          "id": "0084",
           "kind": "extends"
         }
       ],
@@ -4049,7 +4053,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 6 covering the final three high-leverage `L2–L4` distillation clusters across PR/worktree/PRD sharding, WCAG 2.2 AA accessibility and frozen `0600` HITL devops runbooks, and tamper-evident eval grader snapshots, A/A noise-floor gating, and pre-edit auto-rollback while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md).",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 6 covering the final three high-leverage `L2–L4` distillation clusters across PR/worktree/PRD sharding, WCAG 2.2 AA accessibility and frozen `0600` HITL devops runbooks, and tamper-evident eval grader snapshots, A/A noise-floor gating, and pre-edit auto-rollback while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md). Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `plugin/lib/kit-telemetry.mjs`).",
       "decisionBullets": [
         "**PR sanitization, merge-readiness/fork guards, read-only worktree audit, and lossless PRD sharding:**",
         "Extend `plugin/lib/unicode-safety.mjs` (`stripTerminalControls`) to strip OSC sequences and 2-byte ESC introducer/ST markers (keeping inner DCS payload text visible to injection sc",
@@ -4068,7 +4072,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0084",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0083"
       ],
@@ -4087,6 +4096,49 @@
         "plugin/lib/verified-eval.mjs",
         "plugin/shared/hitl-wizard.sh",
         "plugin/skills/devops/references/operate.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0084",
+      "file": "docs/adr/0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md",
+      "title": "Dual-host lifecycle hooks (`PreModelSwitch`, `PreCompact`, zero-token Antigravity `metadata.user_markdown`), `memory-hygiene` historical filtering, and ADR `0077–0084` telemetry parity",
+      "date": "2026-12-08",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: approve 5-line `v0.57.0` plan after live contract probes against installed `Claude Code 2.1.337` and `Antigravity 1.5.25`, closing deferred `V052-15` lifecycle hooks where proven high-ROI, settling the `ADR 0044` review, registering standing kill criteria for ADRs `0077–0084`, and filtering historical retirement notes from `memory-hygiene`). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md).",
+      "decisionBullets": [
+        "**Claude Code `PreModelSwitch` warm-cache guard and `PreCompact` anchor instructions (`plugin/lib/session-hooks.mjs`, `plugin/hooks/hooks.json`, `plugin/lib/kit-invariants-registry",
+        "Export `PRE_MODEL_SWITCH_MIN_TOKENS = 50_000`, `MAX_PRE_COMPACT_STDOUT_CHARS = 9_500`, `evaluatePreModelSwitch`, and `buildPreCompactInstructions` in `plugin/lib/session-hooks.mjs`",
+        "`PreModelSwitch` emits `hookSpecificOutput.permissionDecision: \"ask\"` naming the forfeited token count, TTL, and `estimated_cache_write_usd` ONLY when `prompt_cache_warm === true`,",
+        "`PreCompact` emits compact `redact()`-scrubbed and `secretShaped()`-filtered plain-text instructions (`<= 9,500` chars, returning `\"\"` whenever zero anchor bullets survive, includi",
+        "Register both ceilings in `FIXED_CEILINGS_REGISTRY` (`plugin/lib/kit-invariants-registry.mjs`) paired with `docs/specs/caching-and-context.md` and `docs/specs/gates.md`.",
+        "**Antigravity zero-token `metadata.user_markdown` for `configWarning` (`plugin/lib/antigravity-hook.mjs`):**"
+      ],
+      "predecessors": [
+        {
+          "id": "0077",
+          "kind": "extends"
+        },
+        {
+          "id": "0083",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0084"
+      ],
+      "livePaths": [
+        "docs/specs/caching-and-context.md",
+        "docs/specs/gates.md",
+        "plugin/hooks/hooks.json",
+        "plugin/lib/antigravity-hook.mjs",
+        "plugin/lib/hook-io.mjs",
+        "plugin/lib/kit-invariants-registry.mjs",
+        "plugin/lib/kit-telemetry.mjs",
+        "plugin/lib/profile.mjs",
+        "plugin/lib/session-hooks.mjs"
       ],
       "historicalPaths": []
     }
@@ -4985,6 +5037,18 @@
       "target": "0082",
       "kind": "extends",
       "clause": "Extended by [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md) (wiring `plugin/lib/line-ranges.mjs` into lossless PRD sharding and `plugin/lib/pr"
+    },
+    {
+      "source": "0084",
+      "target": "0077",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`1 MiB` stdin cap, `3000ms` timeout, `10K` spill, `isT3Host`, and Track 1 b"
+    },
+    {
+      "source": "0084",
+      "target": "0083",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `pl"
     }
   ],
   "movedPaths": {
@@ -7220,9 +7284,10 @@
       "historicalAdrs": []
     },
     "docs/specs/caching-and-context.md": {
-      "totalAdrs": 1,
-      "headAdr": "0077",
+      "totalAdrs": 2,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0077"
       ],
       "partiallyAmendedAdrs": [],
@@ -7248,9 +7313,10 @@
       "historicalAdrs": []
     },
     "docs/specs/gates.md": {
-      "totalAdrs": 2,
-      "headAdr": "0077",
+      "totalAdrs": 3,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0077",
         "0069"
       ],
@@ -8137,9 +8203,10 @@
       "historicalAdrs": []
     },
     "plugin/hooks/hooks.json": {
-      "totalAdrs": 14,
-      "headAdr": "0077",
+      "totalAdrs": 15,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0077",
         "0076",
         "0067",
@@ -8279,9 +8346,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-hook.mjs": {
-      "totalAdrs": 10,
-      "headAdr": "0082",
+      "totalAdrs": 11,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0082",
         "0078",
         "0077",
@@ -8992,9 +9060,10 @@
       ]
     },
     "plugin/lib/hook-io.mjs": {
-      "totalAdrs": 15,
-      "headAdr": "0082",
+      "totalAdrs": 16,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0082",
         "0078",
         "0077",
@@ -9505,18 +9574,20 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-invariants-registry.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0082",
+      "totalAdrs": 2,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0082"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/kit-telemetry.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0079",
+      "totalAdrs": 4,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0079",
         "0075",
         "0074"
@@ -9932,9 +10003,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/profile.mjs": {
-      "totalAdrs": 15,
-      "headAdr": "0077",
+      "totalAdrs": 16,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0077",
         "0075",
         "0068",
@@ -10670,9 +10742,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 18,
-      "headAdr": "0082",
+      "totalAdrs": 19,
+      "headAdr": "0084",
       "governingAdrs": [
+        "0084",
         "0082",
         "0078",
         "0077",
@@ -27681,6 +27754,46 @@
     },
     {
       "from": "plugin/tests/v056-track6-pr-safety-prd-shard-wcag-wizard-and-eval-hardening.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/hooks/hooks.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/lib/kit-invariants-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/lib/kit-telemetry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/lib/profile.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/scripts/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

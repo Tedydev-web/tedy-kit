@@ -287,6 +287,28 @@ function agyGeminiMdCheck(gemini, profile, env = process.env) {
 const MEMORY_LINE_WARN = 180;
 const MEMORY_BYTES_WARN = 22_528;
 const RETIRED_MEMORY_PLUGINS = /\b(claude-mem|context-mode)\b/gi;
+const ACTIVE_RETIRED_USAGE = /\b(?:use|using|run|running|enable|enabled|via|with|install|keep\s+using)\s+(?:the\s+)?(claude-mem|context-mode)\b/i;
+const HISTORICAL_RETIREMENT_CLAUSE = /\b(?:uninstalled|removed|retired|disabled(?:-\d+)?|deprecated|quarantined|(?:never|do\s+not|don't)\s+(?:use|reinstall|propose|enable)|decides\b[^;\n]*\breinstall\b)\b/i;
+const RETIRED_SECTION_HEADING = /^#{1,6}\s+.*\b(?:retired|uninstalled|removed|disabled|deprecated)\b/i;
+
+function extractActiveRetiredPlugins(lines) {
+  const found = new Set();
+  let inRetiredSection = false;
+  for (const line of lines) {
+    if (/^#{1,6}\s+/.test(line)) {
+      inRetiredSection = RETIRED_SECTION_HEADING.test(line);
+      continue;
+    }
+    for (const clause of line.split(";")) {
+      const hasActive = ACTIVE_RETIRED_USAGE.test(clause);
+      if (!hasActive && (inRetiredSection || HISTORICAL_RETIREMENT_CLAUSE.test(clause))) continue;
+      for (const m of clause.matchAll(RETIRED_MEMORY_PLUGINS)) {
+        found.add(m[1].toLowerCase());
+      }
+    }
+  }
+  return [...found].sort();
+}
 
 export function memoryHygieneWarnings(env = process.env) {
   const warnings = [];
@@ -305,13 +327,14 @@ export function memoryHygieneWarnings(env = process.env) {
     try {
       const raw = readFileSync(memFile, "utf8");
       const bytes = Buffer.byteLength(raw, "utf8");
-      const lineCount = raw ? raw.replace(/\r?\n$/, "").split("\n").length : 0;
+      const lines = raw ? raw.replace(/\r?\n$/, "").split("\n") : [];
+      const lineCount = lines.length;
       if (lineCount > MEMORY_LINE_WARN || bytes > MEMORY_BYTES_WARN) {
         warnings.push(
           `warn memory-hygiene: ${memFile} has ${lineCount} lines (${(bytes / 1024).toFixed(1)} KB), approaching Claude Code's 200-line/25 KB truncation cap; trim index and move details into topic files`,
         );
       }
-      const retired = [...new Set([...raw.matchAll(RETIRED_MEMORY_PLUGINS)].map((m) => m[1].toLowerCase()))].sort();
+      const retired = extractActiveRetiredPlugins(lines);
       if (retired.length) {
         warnings.push(`warn memory-hygiene: ${memFile} still references retired plugin (${retired.join(", ")}); remove stale pointers`);
       }
