@@ -30,6 +30,7 @@ Implementing an application task or bug fix → `/tedy:dev`. Reviewing a teammat
    - **Deep Research, Ecosystem Audit & Source Distillation** → `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/research-and-distill.md`
    - **Greenfield Platform, Super-System, or New Role Design** → `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/system-and-role-design.md` plus `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/domain-and-topology-overlays.md`
    - **Kit Maintenance, Harness Optimization & Model Calibration** → `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/kit-and-model-evolution.md` (and `research-and-distill.md` when external prior art is needed)
+   - **Prose, Reports, ADRs & Human-Facing Drafts** → `${CLAUDE_PLUGIN_ROOT}/shared/writing-craft.md` (user style samples in `<profile>/style/*.md` outrank generic rules)
 
 ## Step 2 — Execute with calibrated depth
 

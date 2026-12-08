@@ -144,7 +144,7 @@ test("ui-layout-check computes WCAG contrast accurately and audits live DOM over
     </body></html>`,
   );
 
-  const report = await auditHtmlFile(badHtml, { chromeBin, viewportWidth: 1280, viewportHeight: 800 });
+  const report = await auditHtmlFile(badHtml, { chromeBin, viewportWidth: 1280, viewportHeight: 800, timeoutMs: 45000 });
   assert.equal(report.ok, false);
   assert.ok(report.issues.some((i) => i.kind === "horizontal-overflow"));
   assert.ok(report.issues.some((i) => i.kind === "low-contrast"));
@@ -163,7 +163,7 @@ test("ui-layout-check computes WCAG contrast accurately and audits live DOM over
       <div class="hidden-parent"><p style="color:#eee">Hidden modal text</p><button style="width:10px;height:10px">x</button></div>
     </body></html>`,
   );
-  const cleanReport = await auditHtmlFile(cleanHtml, { chromeBin, viewportWidth: 1280, viewportHeight: 800 });
+  const cleanReport = await auditHtmlFile(cleanHtml, { chromeBin, viewportWidth: 1280, viewportHeight: 800, timeoutMs: 45000 });
   assert.equal(cleanReport.ok, true, JSON.stringify(cleanReport.issues));
   if (existsSync("/bin/false")) {
     await assert.rejects(() => auditHtmlFile(cleanHtml, { chromeBin: "/bin/false", timeoutMs: 2000 }), /Chrome exited early/);

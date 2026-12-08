@@ -799,13 +799,13 @@ export function holdOrAllow(input, reason, { state = stateDir(), profile = profi
     return {
       allow: false,
       token: staged.token,
-      reason: `tedy gate: autonomous session — one-way door [AP-${staged.token}] (${staged.summary}) is parked in the session outbox. Continue all remaining reversible work; at the end of the run, call \`node <plugin>/scripts/outbox.mjs summary\` and ask once with AskUserQuestion.`,
+      reason: `tedy gate: autonomous session — one-way door [AP-${staged.token}] (${staged.summary}) is parked in the session outbox. Local drafts and changes remain untouched; nothing was published or pushed. Continue all remaining reversible work; at the end of the run, call \`node <plugin>/scripts/outbox.mjs summary\` and ask once with AskUserQuestion.`,
     };
   }
   const leaseHint = staged.leaseEligible ? `; or put "(Recommended) Allow on ${staged.leaseScope} for 30 min" first when multiple non-prod runs follow` : "";
   return {
     allow: false,
     token: staged.token,
-    reason: `tedy gate: one-way door held [AP-${staged.token}] — ${staged.summary} (${staged.blastRadius}). Ask the user once with AskUserQuestion including [AP-${staged.token}] in the question text (option 1 "(Recommended)" approves, option 2 edits or holds${leaseHint}); once approved, re-run this exact call.`,
+    reason: `tedy gate: one-way door held [AP-${staged.token}] — ${staged.summary} (${staged.blastRadius}). Local drafts and changes remain untouched; nothing was published or pushed. Ask the user once with AskUserQuestion including [AP-${staged.token}] in the question text (option 1 "(Recommended)" approves, option 2 edits or holds${leaseHint}); once approved, re-run this exact call.`,
   };
 }

@@ -113,7 +113,8 @@
     "docs/specs/caching-and-context.md",
     "docs/specs/roles.md",
     "docs/specs/extensibility.md",
-    "docs/specs/research-governance.md"
+    "docs/specs/research-governance.md",
+    "docs/specs/three-layer-architecture.md"
   ],
   "maintainer": {
     "instructions": ["AGENTS.md", "CLAUDE.md"],

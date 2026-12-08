@@ -4,7 +4,7 @@ How dev step 8 writes the PR body, opens a PR when the work has no work item, an
 
 - **No work item yet.** Stop before the PR and ask: run `/tedy:pm` for one now, or open the PR without one, its body's first line the tracker reference's no-item line with the user's reason. git-gate denies a PR with neither in a project with a tracker.
 - **No tracker.** In a project whose map has no `tracker`, skip `pr-body`; the body file holds only the summary and notes below.
-- **Language.** Prose you write into a PR body follows the map's `language.pr_body` (English when unset), such as the reason on the no-item line; the tracker's PR-body output stays as printed, because git-gate and the status sweep read its header.
+- **Language.** Prose you write into a PR body follows the map's `language.pr_body` (English when unset), such as the reason on the no-item line, applying `<plugin>/shared/writing-craft.md` (with `<profile>/style/commit-pr.md` outranking generic rules); the tracker's PR-body output stays as printed, because git-gate and the status sweep read its header.
 
 ## Body
 
