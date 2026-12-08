@@ -19,12 +19,12 @@
   },
   "skills": [
     { "id": "advisor", "kind": "utility", "path": "plugin/skills/advisor/SKILL.md", "capChars": 9000 },
-    { "id": "dev", "kind": "role", "path": "plugin/skills/dev/SKILL.md", "capChars": 9000 },
+    { "id": "dev", "kind": "role", "path": "plugin/skills/dev/SKILL.md", "capChars": 8100 },
     { "id": "devops", "kind": "role", "path": "plugin/skills/devops/SKILL.md", "capChars": 9000 },
     { "id": "pending", "kind": "utility", "path": "plugin/skills/pending/SKILL.md", "capChars": 9000 },
-    { "id": "pm", "kind": "role", "path": "plugin/skills/pm/SKILL.md", "capChars": 9000 },
+    { "id": "pm", "kind": "role", "path": "plugin/skills/pm/SKILL.md", "capChars": 8100 },
     { "id": "reconcile", "kind": "utility", "path": "plugin/skills/reconcile/SKILL.md", "capChars": 9000 },
-    { "id": "review-pr", "kind": "role", "path": "plugin/skills/review-pr/SKILL.md", "capChars": 9000 },
+    { "id": "review-pr", "kind": "role", "path": "plugin/skills/review-pr/SKILL.md", "capChars": 8100 },
     { "id": "setup", "kind": "utility", "path": "plugin/skills/setup/SKILL.md", "capChars": 9000 },
     { "id": "tester", "kind": "role", "path": "plugin/skills/tester/SKILL.md", "capChars": 9000 }
   ],

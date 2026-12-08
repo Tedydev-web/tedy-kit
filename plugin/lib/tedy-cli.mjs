@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { checkAntigravityPlugin, compileRulesForAgy, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
@@ -10,7 +10,7 @@ import { runHandoffCli } from "./handoff.mjs";
 import { auditHostSecurity, cleanHostClutter, saveTargetHashes, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { waitingText } from "./pending.mjs";
-import { initProfile, profileDir } from "./profile.mjs";
+import { initProfile, loadConfig, profileDir } from "./profile.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS, plannedPermissions, readSettings, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { runSessionCli } from "./session-search.mjs";
@@ -54,7 +54,112 @@ const HELP_TEXT = [
   "  domain-check [--base <r>] [--head <r>]  Run deterministic domain & topology diff hazard scanner",
   "  ui-check <url|file.html> [--width <px>] Audit live DOM overflow, tap targets, and oklch contrast via CDP",
   "  digest                                  Generate weekly engineering & kit outcome digest",
+  "  help [--live] [--json]                  Show CLI usage or read-only live profile, map, and skill state",
 ].join("\n");
+
+const FAIL_CLOSED_GATES = Object.freeze({
+  noComments: true,
+  draftPrOnly: true,
+  ghWrites: true,
+  publishQuote: true,
+});
+
+export function buildLiveHelpSnapshot({ cwd = process.cwd(), env = process.env } = {}) {
+  const prof = profileDir(env);
+  const configPath = join(prof, "config.json");
+  const hasConfig = existsSync(configPath);
+  const hasRules = existsSync(join(prof, "rules.md"));
+  const initialized = hasConfig || hasRules;
+  let config = null;
+  let configError = null;
+  let failClosed = false;
+  if (!hasConfig && hasRules) {
+    failClosed = true;
+    configError = "config.json missing alongside rules.md; hooks fail closed to strict/all-gates-on";
+  } else {
+    try {
+      config = loadConfig(prof);
+    } catch (err) {
+      failClosed = true;
+      configError = err.message;
+    }
+  }
+  let resolved = null;
+  let mapError = null;
+  try {
+    resolved = resolveMap(cwd, join(prof, "projects"));
+  } catch (err) {
+    mapError = err.message;
+  }
+  const skillsRoot = join(PLUGIN_DIR, "skills");
+  const skills = existsSync(skillsRoot)
+    ? readdirSync(skillsRoot, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && existsSync(join(skillsRoot, d.name, "SKILL.md")))
+        .map((d) => {
+          const text = readFileSync(join(skillsRoot, d.name, "SKILL.md"), "utf8");
+          const desc = text.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? "";
+          const argHint = text.match(/^argument-hint:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g, "").trim() ?? "";
+          return { id: d.name, argumentHint: argHint, description: desc };
+        })
+        .sort((a, b) => a.id.localeCompare(b.id))
+    : [];
+  return {
+    version: readPluginVersion(),
+    profile: {
+      dir: prof,
+      initialized,
+      chatLanguage: config?.language?.chat ?? "en",
+      approvalMode: failClosed ? "strict" : config?.gates?.approvals ?? "standard",
+      gates: failClosed
+        ? { ...FAIL_CLOSED_GATES }
+        : {
+            noComments: config.gates.noComments,
+            draftPrOnly: config.gates.draftPrOnly,
+            ghWrites: config.gates.ghWrites,
+            publishQuote: config.gates.publishQuote,
+          },
+      failClosed,
+      ...(configError ? { configError } : {}),
+    },
+    projectMap: resolved
+      ? {
+          found: true,
+          name: resolved.map?.name ?? basename(resolved.file).replace(/\.(?:json|md)$/, ""),
+          file: resolved.file,
+          reposCount: Array.isArray(resolved.map?.repos) ? resolved.map.repos.length : Array.isArray(resolved.map?.paths) ? resolved.map.paths.length : 0,
+          tracker: resolved.map?.tracker?.type ?? "none",
+          domainProfile: resolved.map?.domain_profile ?? "web2",
+          topology: resolved.map?.topology ?? "feature-owner",
+        }
+      : { found: false, cwd, ...(mapError ? { error: mapError } : {}) },
+    skills,
+  };
+}
+
+function formatLiveHelpText(snap) {
+  const isAgy = snap.skills.some((s) => s.id.startsWith("tedy-"));
+  const setupCmd = isAgy ? "/tedy-setup" : "/tedy:setup";
+  const lines = [
+    `tedy-kit v${snap.version} (read-only live help snapshot)`,
+    `Profile: ${snap.profile.initialized ? "initialized" : "uninitialized"} (${snap.profile.dir})`,
+  ];
+  const gateSummary = Object.entries(snap.profile.gates ?? {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ");
+  if (snap.profile.configError) {
+    lines.push(`Config: fail-closed (${snap.profile.configError})`);
+  }
+  lines.push(`Settings: chat=${snap.profile.chatLanguage}, approvals=${snap.profile.approvalMode}, gates=[${gateSummary}]`);
+  lines.push(
+    snap.projectMap.found
+      ? `Project map: ${snap.projectMap.name} (repos=${snap.projectMap.reposCount}, tracker=${snap.projectMap.tracker}, domain=${snap.projectMap.domainProfile}, topology=${snap.projectMap.topology})`
+      : snap.projectMap.error
+        ? `Project map: unreadable (${snap.projectMap.error})`
+        : `Project map: none covering ${snap.projectMap.cwd} (run ${setupCmd})`,
+  );
+  lines.push(`Skills (${snap.skills.length}): ${snap.skills.map((s) => (s.id.startsWith("tedy-") ? `/${s.id}` : `/tedy:${s.id}`)).join(", ")}`);
+  return lines.join("\n");
+}
 
 function canonicalSourceOrUndefined() {
   return existsSync(join(PLUGIN_DIR, ".claude-plugin", "plugin.json")) ? PLUGIN_DIR : undefined;
@@ -252,11 +357,33 @@ function runDoctor(args, env = process.env) {
 }
 
 export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
-  if (!argv.length || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
+  if (!argv.length || argv[0] === "--help" || argv[0] === "-h") {
     process.stdout.write(`${HELP_TEXT}\n`);
     return 0;
   }
   const [cmd, ...rest] = argv;
+  if (cmd === "help") {
+    if (rest.some((a) => !["--live", "--json", "--help", "-h"].includes(a))) {
+      process.stderr.write("usage: tedy help [--live] [--json]\n");
+      return 2;
+    }
+    if (rest.includes("--help") || rest.includes("-h")) {
+      process.stdout.write("usage: tedy help [--live] [--json]\n");
+      return 0;
+    }
+    if (rest.includes("--live")) {
+      const snap = buildLiveHelpSnapshot({ cwd: process.cwd(), env });
+      if (rest.includes("--json")) process.stdout.write(`${JSON.stringify(snap, null, 2)}\n`);
+      else process.stdout.write(`${formatLiveHelpText(snap)}\n`);
+      return 0;
+    }
+    if (rest.includes("--json")) {
+      process.stdout.write(`${JSON.stringify({ ok: true, usage: HELP_TEXT }, null, 2)}\n`);
+      return 0;
+    }
+    process.stdout.write(`${HELP_TEXT}\n`);
+    return 0;
+  }
   if (cmd === "version" || cmd === "--version" || cmd === "-v") {
     const version = readPluginVersion();
     if (rest.includes("--json")) process.stdout.write(`${JSON.stringify({ name: "tedy-kit", version, liveRoot: releaseDir(env) }, null, 2)}\n`);

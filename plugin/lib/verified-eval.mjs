@@ -623,14 +623,14 @@ const ROUTING_STOP_WORDS = new Set([
 ]);
 
 const VI_ROUTING_CONCEPTS = [
-  [/\b(?:nghien cuu|khao sat|so sanh kien truc|nang cap kit|tien hoa kit)\b/g, "research external prior art architecture evolving tedy-kit"],
+  [/\b(?:nghien cuu|khao sat|so sanh kien truc|nang cap kit|tien hoa kit|khai pha|phan bien y tuong|dong nao|goi yeu cau)\b/g, "research external prior art architecture evolving tedy-kit discovery brainstorming elicitation"],
   [/\b(?:sua loi|khong dang nhap|bi loi|stack trace|lam task|trien khai tinh nang|viet code)\b/g, "implement tracker task fix bug broken repository code stack trace"],
-  [/\b(?:ha tang|trien khai staging|an toan de deploy|sap prod| cau hinh k8s|duong ong ci)\b/g, "infrastructure deploy pipeline staging prod terraform kubernetes"],
+  [/\b(?:ha tang|trien khai staging|an toan de deploy|sap prod|cau hinh k8s|duong ong ci)\b/g, "infrastructure deploy pipeline staging prod terraform kubernetes"],
   [/\b(?:ton dong|dang cho duyet|ban nhap chua gui|con gi cho)\b/g, "list pending waiting plans/drafts stubs draft"],
   [/\b(?:tao cong viec|chia task|du tinh gio|binh luan tai lieu|binh luan thiet ke|cap nhat trang thai task)\b/g, "pm create tracker tasks status assignee estimate comment prd doc figma"],
   [/\b(?:doi chieu|doi soat|lech nhau giua|bang sai lech)\b/g, "reconcile cross-check mismatch table raise list prd figma contract frontend"],
   [/\b(?:duyet pr|review pr|xem giup pull request|cat gon nhan xet dong)\b/g, "review-pr review pull request pasted link diff plans/drafts/review line-comments trim"],
-  [/\b(?:cai dat ban do|cap nhat project map|doi ngon ngu chat|doi che do duyet)\b/g, "setup build update project map repositories setting approval mode chat"],
+  [/\b(?:cai dat ban do|cap nhat project map|doi ngon ngu chat|doi che do duyet|huong dan dung kit|tro giup cai dat)\b/g, "setup build update project map repositories setting approval mode chat help live state"],
   [/\b(?:kiem thu|chay thu tren app|xac minh tren ung dung|bao cao bang chung)\b/g, "tester qa test verify running app verify recipe evidence file"],
 ];
 
@@ -653,6 +653,10 @@ const ROUTING_CASES = [
   { prompt: "duyệt PR của đồng đội vừa gửi link và cắt gọn nhận xét dòng", owner: "review-pr", forbid: ["dev", "tester"] },
   { prompt: "cài đặt bản đồ dự án, đổi chế độ duyệt và đổi ngôn ngữ chat", owner: "setup", forbid: ["dev", "advisor"] },
   { prompt: "kiểm thử nhánh này, chạy thử trên app và xuất báo cáo bằng chứng", owner: "tester", forbid: ["review-pr", "dev"] },
+  { prompt: "run pre-coding discovery brainstorming and requirements elicitation before designing the new platform", owner: "advisor", forbid: ["dev", "pm"] },
+  { prompt: "khai phá yêu cầu, động não và phản biện ý tưởng kiến trúc trước khi viết code", owner: "advisor", forbid: ["dev", "pm"] },
+  { prompt: "help me understand kit settings, approval mode, and live setup state for this project map", owner: "setup", forbid: ["dev", "advisor"] },
+  { prompt: "hướng dẫn dùng kit và trợ giúp cài đặt xem trạng thái bản đồ dự án hiện tại", owner: "setup", forbid: ["dev", "advisor"] },
 ];
 
 const NEGATIVE_ROUTING_CASES = [

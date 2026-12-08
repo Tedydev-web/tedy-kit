@@ -1,6 +1,13 @@
 # Domain & Team-Topology Engineering Overlays
 
-Read when a project map sets `domain_profile` (`fintech-ledger`, `cex-dex`, `security-critical`) or `topology` (`solo`, `feature-owner`, `multi-team`), and run `node <plugin>/scripts/domain-check.mjs scan --base <base> --head <head>` alongside scripted checks.
+Read when a project map sets `domain_profile` (`web2`, `fintech-ledger`, `cex-dex`, `security-critical`) or `topology` (`solo`, `feature-owner`, `multi-team`), and run `node <plugin>/scripts/domain-check.mjs scan --base <base> --head <head>` alongside scripted checks.
+
+## 0. Baseline for All Profiles (including `web2`)
+
+Apply two safety invariants across every profile — not only fintech or multi-team repos:
+
+1. **Expand–Contract on breaking evolutions:** Never ship a big-bang breaking database, API, or wire-format cutover (`DROP COLUMN`, `RENAME COLUMN`, breaking payload rename) in one step; expand alongside the old field/path, backfill/dual-read, cut over callers, and contract only in a later release.
+2. **Idempotency key on retryable mutations:** Any externally triggered webhook, payment/checkout submit, or retryable mutating endpoint binds a deterministic idempotency key (or unique database constraint) so duplicate deliveries or double clicks cannot create duplicate side effects.
 
 ## 1. `fintech-ledger` (Wallets, Payments, Double-Entry Ledgers — `TigerStyle` Overlay)
 
