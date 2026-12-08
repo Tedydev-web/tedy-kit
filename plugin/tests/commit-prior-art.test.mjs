@@ -87,6 +87,45 @@ test("a named pushed commit is checked against its corrected trailer instead of 
   assert.deepEqual([...TRAILER_CORRECTIONS.keys()], ["5f471ed633c0709e48e974e13660a2c9fb9ffa90", "9069df620b984a25c26e8d67c3c991221e7abf6c"]);
 });
 
+test("a multi-commit GitHub squash merge preserves per-commit trailer blocks, handles mixed feat+fix, control bytes, and rejects non-trailer prose or markdown lists", () => {
+  assert.deepEqual(
+    errorsFor("feat(core): ship feature (#27)\n\n* feat(core): add feature\n\nADR: 0009\n\n* test(ci): bump timeout"),
+    [],
+  );
+  assert.deepEqual(
+    errorsFor("feat(core): mixed feat and fix (#28)\n\n* feat(core): add feature\n\nadr: 0009\n\n* fix(core): patch edge case\n\nPrior-Art: n/a (review fix)"),
+    [],
+  );
+  assert.deepEqual(
+    errorsFor("feat(core): control bytes in body (#29)\n\n* feat(core): has \x1e and \x1f\n\nADR: 0009\n\n* test(ci): bump timeout"),
+    [],
+  );
+  assert.deepEqual(
+    errorsFor("feat(core): wrapped prose before trailer (#30)\n\n* feat(core): mentions\nADR: and Prior-art: in wrapped prose.\n\nADR: 0009\n\n* test(ci): bump timeout"),
+    [],
+  );
+  assert.match(
+    errorsFor("feat(core): bad adr (#27)\n\n* feat(core): add feature\n\nADR: 0099\n\n* test(ci): bump timeout").join("\n"),
+    /ADR 0099 not found/,
+  );
+  assert.match(
+    errorsFor("feat(core): feat subcommit with n/a (#31)\n\n* feat(core): bad na\n\nPrior-art: n/a (not allowed on feat)\n\n* test(ci): bump timeout").join("\n"),
+    /fix commits only/,
+  );
+  assert.match(
+    errorsFor("feat(core): fenced only (#27)\n\n* feat(core): add feature\n\n```\nADR: 0009\n```\n\n* test(ci): bump timeout").join("\n"),
+    /no ADR: or Prior-art: trailer/,
+  );
+  assert.match(
+    errorsFor("feat(core): prose mid-body fake trailer (#32)\n\n* feat(core): add feature\n\nADR: 0009\nMore prose after.\n\n* test(ci): bump timeout").join("\n"),
+    /no ADR: or Prior-art: trailer/,
+  );
+  assert.match(
+    errorsFor("feat(core): single commit with markdown bullets (#27)\n\nChanges:\n* a\n* b\n\nADR: 0009\n\nMore prose after.").join("\n"),
+    /no ADR: or Prior-art: trailer/,
+  );
+});
+
 test("the kit's own commits since its latest tag carry their trailers", () => {
   assert.deepEqual(checkCommits(REPO), []);
 });
