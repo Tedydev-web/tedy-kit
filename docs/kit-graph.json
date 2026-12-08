@@ -3086,7 +3086,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "learning-loop",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 3-wave standalone-maturity roadmap and execute Wave 1 `v0.46.0` covering unified `bin/tedy.mjs` CLI, zero-dependency `node:sqlite` FTS5 KB/agenda search, `kit-ctl` 10-second `approvalTotals` fix + dynamic `await import` graph indexing, due-filtered `pending` + deterministic `handoff`, and `SKILL.md` headroom diet). Extends [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md). Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canvas`, and 6-field `tedy sweep` v3), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (`tedy domain-check` and `tedy ui-check` subcommands), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`tedy audit`, `cli-registry.mjs`, and `clean-host` dead Windows hook stripping), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (incremental `node:sqlite` FTS5 `tedy session search|stats`, `tedy kb get`, camelCase subwords, and compaction decision carryover).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 3-wave standalone-maturity roadmap and execute Wave 1 `v0.46.0` covering unified `bin/tedy.mjs` CLI, zero-dependency `node:sqlite` FTS5 KB/agenda search, `kit-ctl` 10-second `approvalTotals` fix + dynamic `await import` graph indexing, due-filtered `pending` + deterministic `handoff`, and `SKILL.md` headroom diet). Extends [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md). Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canvas`, and 6-field `tedy sweep` v3), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (`tedy domain-check` and `tedy ui-check` subcommands), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`tedy audit`, `cli-registry.mjs`, and `clean-host` dead Windows hook stripping), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (incremental `node:sqlite` FTS5 `tedy session search|stats`, `tedy kb get`, camelCase subwords, and compaction decision carryover), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (wiring `tedy.mjs session search` and `handoff.mjs list|check|create` directly into daily role skills).",
       "decisionBullets": [
         "**Unified `tedy` CLI, canonical `agent-core.md` fallback, 3-way SHA256 sync, and host hygiene (`bin/tedy.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/scripts/tedy.mjs`, `plugin/lib/hos",
         "`package.json` exposes `bin/tedy.mjs` (`tedy`) routing `init`, `sync [--check]`, `doctor [--security]`, `clean-host [--apply]`, `uninstall`, `kb`, `status`, `handoff`, `check`, `in",
@@ -3132,6 +3132,10 @@
         },
         {
           "id": "0076",
+          "kind": "extends"
+        },
+        {
+          "id": "0085",
           "kind": "extends"
         }
       ],
@@ -3223,7 +3227,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 3 `v0.48.0` of the Standalone Maturity Roadmap—wiring `domain_profile` and `topology` into `project-map.schema.json` with weakening guards and deterministic `domain-check.mjs`, shipping zero-dependency headless Chrome CDP `ui-layout-check.mjs` plus lazy `ui-craft.md` and `root-cause-debug.md` pages, and closing `Q29`/`Q30` eval leaks in `devops/evals/harness/`). Extends [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md), [ADR 0043](0043-the-devops-eval-reports-its-pass-rate-on-two-denominators.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (AST-lite JSX/template `.toFixed` filter, multiline `catch` scan, `fingerprintFinding`, 2-hop `buildDiffContextPack`, and `verifyFindingQuotes`) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (lexical string/comment masking, 2-step float taint, and optional standalone `ast-grep` wiring).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 3 `v0.48.0` of the Standalone Maturity Roadmap—wiring `domain_profile` and `topology` into `project-map.schema.json` with weakening guards and deterministic `domain-check.mjs`, shipping zero-dependency headless Chrome CDP `ui-layout-check.mjs` plus lazy `ui-craft.md` and `root-cause-debug.md` pages, and closing `Q29`/`Q30` eval leaks in `devops/evals/harness/`). Extends [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md), [ADR 0043](0043-the-devops-eval-reports-its-pass-rate-on-two-denominators.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (AST-lite JSX/template `.toFixed` filter, multiline `catch` scan, `fingerprintFinding`, 2-hop `buildDiffContextPack`, and `verifyFindingQuotes`) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (lexical string/comment masking, 2-step float taint, and optional standalone `ast-grep` wiring), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (making `domain-check.mjs scan` unconditional and wiring `ui-layout-check.mjs --tma --json` into `test-runner.md` and `/tedy:tester`).",
       "decisionBullets": [
         "**First-class `domain_profile` & `topology` map fields, weakening guard, shared overlay, and `domain-check.mjs` (`plugin/lib/project-map-schema.mjs`, `plugin/shared/project-map.sch",
         "Adds `domain_profile` (`web2 | fintech-ledger | cex-dex | security-critical`, default `\"web2\"`) and `topology` (`solo | feature-owner | multi-team`, default `\"feature-owner\"`) to `",
@@ -3257,6 +3261,10 @@
         },
         {
           "id": "0075",
+          "kind": "extends"
+        },
+        {
+          "id": "0085",
           "kind": "extends"
         }
       ],
@@ -3789,7 +3797,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 2 plan from the 100%-manifest 29-project distillation covering universal web2/TMA/Web3/workflow/config-protection static scanning, `0 ms` architectural boundary/concentration/cross-host/numeric-symmetry/static-ReDoS/doc-freshness governance, counterfactual cache cost & 7-dimension transcript forensics, 7d/30d skill stocktake & stale-lock loop status, discrete tiered KB search & `INCOMPLETE` read-error signaling, multilingual token estimation, `ETag`/`304` + IDNA2008 sweep hardening, adversarial Studio word-diff fixes, and static PR Risk Map HTML). Extends [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (`DATA_FLOWS`, `CONTROL_AVAILABILITY`, `FIXED_CEILINGS` ratchets, eager import-cycle witness, and twin-aware line-range pinning).",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: approve 5-line Track 2 plan from the 100%-manifest 29-project distillation covering universal web2/TMA/Web3/workflow/config-protection static scanning, `0 ms` architectural boundary/concentration/cross-host/numeric-symmetry/static-ReDoS/doc-freshness governance, counterfactual cache cost & 7-dimension transcript forensics, 7d/30d skill stocktake & stale-lock loop status, discrete tiered KB search & `INCOMPLETE` read-error signaling, multilingual token estimation, `ETag`/`304` + IDNA2008 sweep hardening, adversarial Studio word-diff fixes, and static PR Risk Map HTML). Extends [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (`DATA_FLOWS`, `CONTROL_AVAILABILITY`, `FIXED_CEILINGS` ratchets, eager import-cycle witness, and twin-aware line-range pinning), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (wiring unconditional `domain-check.mjs scan` and `studio.mjs risk-map` inline HTML rendering directly into `/tedy:dev`, `/tedy:review-pr`, and `tedy:reviewer`).",
       "decisionBullets": [
         "**Multi-domain static security rules (`plugin/lib/domain-check.mjs`, `plugin/lib/domain-check-rules.mjs`, `plugin/shared/ast-rules/domain-hazards.yml`):**",
         "Add 13 deterministic comment-aware diff rules covering Next.js `x-middleware-subrequest` (CVE-2025-29927, excluding defensive header-strip calls), unverified `jwt.decode` / `alg:no",
@@ -3819,6 +3827,10 @@
         },
         {
           "id": "0082",
+          "kind": "extends"
+        },
+        {
+          "id": "0085",
           "kind": "extends"
         }
       ],
@@ -4053,7 +4065,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 6 covering the final three high-leverage `L2–L4` distillation clusters across PR/worktree/PRD sharding, WCAG 2.2 AA accessibility and frozen `0600` HITL devops runbooks, and tamper-evident eval grader snapshots, A/A noise-floor gating, and pre-edit auto-rollback while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md). Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `plugin/lib/kit-telemetry.mjs`).",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 6 covering the final three high-leverage `L2–L4` distillation clusters across PR/worktree/PRD sharding, WCAG 2.2 AA accessibility and frozen `0600` HITL devops runbooks, and tamper-evident eval grader snapshots, A/A noise-floor gating, and pre-edit auto-rollback while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md). Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `plugin/lib/kit-telemetry.mjs`) and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (surfacing `ui-layout-check.mjs --tma --json`, `prd-section.mjs shard`, and PR `mergeStateStatus`/`isCrossRepository` checks directly inside daily skills and subagents).",
       "decisionBullets": [
         "**PR sanitization, merge-readiness/fork guards, read-only worktree audit, and lossless PRD sharding:**",
         "Extend `plugin/lib/unicode-safety.mjs` (`stripTerminalControls`) to strip OSC sequences and 2-byte ESC introducer/ST markers (keeping inner DCS payload text visible to injection sc",
@@ -4075,6 +4087,10 @@
       "successors": [
         {
           "id": "0084",
+          "kind": "extends"
+        },
+        {
+          "id": "0085",
           "kind": "extends"
         }
       ],
@@ -4139,6 +4155,61 @@
         "plugin/lib/kit-telemetry.mjs",
         "plugin/lib/profile.mjs",
         "plugin/lib/session-hooks.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0085",
+      "file": "docs/adr/0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md",
+      "title": "Surface daily user-facing UX capabilities across role skills (`domain-check`, visual PR Risk Map, `--tma` WCAG 2.2 AA auditing, session search/handoff continuity, and `>50 KB` PRD sharding)",
+      "date": "2026-12-08",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: wire three already-built capabilities directly onto the surface of daily `SKILL.md` skills, subagents, and shared capability pages—universal `domain-check` + visual `studio.mjs risk-map` with inline `html_preview`/`html_render`, automatic `ui-layout-check.mjs --tma --json` WCAG 2.2 AA auditing in QA runs, and `tedy.mjs session search` + `handoff.mjs` continuity plus `prd-section.mjs shard`—with zero new underground libraries, gates, or CLIs and every `SKILL.md` strictly under `9,000` characters). Extends [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md).",
+      "decisionBullets": [
+        "**Universal `domain-check` + Visual PR Risk Map (`plugin/shared/scripted-checks.md`, `plugin/shared/decision-points.md`, `plugin/skills/review-pr/references/stack-checks.md`, `plug",
+        "Run `node <plugin>/scripts/domain-check.mjs scan --base <base> --head <head>` unconditionally across `/tedy:dev` verify (`scripted-checks.md`), `/tedy:review-pr` pre-pass (`stack-c",
+        "Extend `/tedy:review-pr` step 2 `gh pr view --json` with `mergeStateStatus,isCrossRepository` to surface `BLOCKED`/`DIRTY`/`BEHIND` or cross-repo fork state in findings and replies",
+        "Define the single-owner `Continuity and visual risk maps` protocol in `plugin/shared/decision-points.md` (already read in step 1 of every role skill) and wire concise triggers into",
+        "**Automatic WCAG 2.2 AA & `--tma` UI Layout Auditing (`plugin/shared/app-run.md`, `plugin/shared/ui-craft.md`, `plugin/agents/test-runner.md`, `plugin/skills/tester/SKILL.md`):**",
+        "Wire `node <plugin>/scripts/ui-layout-check.mjs <local-url> --width 1280 --height 800 --json` (plus `--width 390 --height 844 --tma --json` on mobile or Telegram Mini App screens) "
+      ],
+      "predecessors": [
+        {
+          "id": "0071",
+          "kind": "extends"
+        },
+        {
+          "id": "0073",
+          "kind": "extends"
+        },
+        {
+          "id": "0079",
+          "kind": "extends"
+        },
+        {
+          "id": "0083",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0085"
+      ],
+      "livePaths": [
+        "docs/specs/roles.md",
+        "plugin/agents/reviewer.md",
+        "plugin/agents/test-runner.md",
+        "plugin/shared/app-run.md",
+        "plugin/shared/decision-points.md",
+        "plugin/shared/scripted-checks.md",
+        "plugin/shared/source-access.md",
+        "plugin/shared/ui-craft.md",
+        "plugin/skills/dev/SKILL.md",
+        "plugin/skills/review-pr/SKILL.md",
+        "plugin/skills/review-pr/references/stack-checks.md",
+        "plugin/skills/tester/SKILL.md",
+        "plugin/tests/v058-surface-daily-ux-wiring.test.mjs"
       ],
       "historicalPaths": []
     }
@@ -5046,6 +5117,30 @@
     },
     {
       "source": "0084",
+      "target": "0083",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `pl"
+    },
+    {
+      "source": "0085",
+      "target": "0071",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canva"
+    },
+    {
+      "source": "0085",
+      "target": "0073",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (AST-lite JSX/template `.toFixed` filter, multiline `catch` "
+    },
+    {
+      "source": "0085",
+      "target": "0079",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills) and [A"
+    },
+    {
+      "source": "0085",
       "target": "0083",
       "kind": "extends",
       "clause": "Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `pl"
@@ -7334,9 +7429,10 @@
       "historicalAdrs": []
     },
     "docs/specs/roles.md": {
-      "totalAdrs": 1,
-      "headAdr": "0069",
+      "totalAdrs": 2,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0069"
       ],
       "partiallyAmendedAdrs": [],
@@ -7411,9 +7507,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 20,
-      "headAdr": "0080",
+      "totalAdrs": 21,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0080",
         "0078",
         "0077",
@@ -7468,9 +7565,10 @@
       ]
     },
     "plugin/agents/test-runner.md": {
-      "totalAdrs": 4,
-      "headAdr": "0080",
+      "totalAdrs": 5,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0080",
         "0077",
         "0061"
@@ -11666,9 +11764,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 5,
-      "headAdr": "0080",
+      "totalAdrs": 6,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0080",
         "0073",
         "0068",
@@ -11708,9 +11807,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 16,
-      "headAdr": "0076",
+      "totalAdrs": 17,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0076",
         "0069",
         "0067",
@@ -12036,9 +12136,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/scripted-checks.md": {
-      "totalAdrs": 3,
-      "headAdr": "0073",
+      "totalAdrs": 4,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0073",
         "0063",
         "0061"
@@ -12112,9 +12213,10 @@
       ]
     },
     "plugin/shared/source-access.md": {
-      "totalAdrs": 10,
-      "headAdr": "0078",
+      "totalAdrs": 11,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0078",
         "0064",
         "0058",
@@ -12297,9 +12399,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/ui-craft.md": {
-      "totalAdrs": 2,
-      "headAdr": "0080",
+      "totalAdrs": 3,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0080",
         "0073"
       ],
@@ -12367,9 +12470,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/dev/SKILL.md": {
-      "totalAdrs": 20,
-      "headAdr": "0080",
+      "totalAdrs": 21,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0080",
         "0073",
         "0063",
@@ -13540,9 +13644,10 @@
       ]
     },
     "plugin/skills/review-pr/SKILL.md": {
-      "totalAdrs": 18,
-      "headAdr": "0067",
+      "totalAdrs": 19,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0067",
         "0064",
         "0061",
@@ -13773,9 +13878,10 @@
       ]
     },
     "plugin/skills/review-pr/references/stack-checks.md": {
-      "totalAdrs": 9,
-      "headAdr": "0080",
+      "totalAdrs": 10,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0080",
         "0078",
         "0073",
@@ -13884,9 +13990,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/tester/SKILL.md": {
-      "totalAdrs": 3,
-      "headAdr": "0064",
+      "totalAdrs": 4,
+      "headAdr": "0085",
       "governingAdrs": [
+        "0085",
         "0064",
         "0061"
       ],
@@ -17210,6 +17317,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/tests/v058-surface-daily-ux-wiring.test.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0085",
+      "governingAdrs": [
+        "0085"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/tests/verification-contracts.test.mjs": {
       "totalAdrs": 6,
       "headAdr": "0063",
@@ -18760,6 +18876,11 @@
     {
       "from": "plugin/agents/test-runner.md",
       "to": "plugin/scripts/prd-section.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/agents/test-runner.md",
+      "to": "plugin/scripts/ui-layout-check.mjs",
       "kind": "cli-call"
     },
     {
@@ -22614,12 +22735,27 @@
     },
     {
       "from": "plugin/shared/decision-points.md",
+      "to": "plugin/scripts/handoff.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/shared/decision-points.md",
       "to": "plugin/scripts/labels.mjs",
       "kind": "cli-call"
     },
     {
       "from": "plugin/shared/decision-points.md",
       "to": "plugin/scripts/publish-batch.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/shared/decision-points.md",
+      "to": "plugin/scripts/studio.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/shared/decision-points.md",
+      "to": "plugin/scripts/tedy.mjs",
       "kind": "cli-call"
     },
     {
@@ -27794,6 +27930,111 @@
     },
     {
       "from": "plugin/tests/v057-dual-host-lifecycle-hooks-and-telemetry-parity.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/agents/test-runner.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/gates/review-run-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/gates/tester-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/lib/antigravity-build.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/lib/studio.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/shared/app-run.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/shared/scripted-checks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/shared/source-access.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/shared/ui-craft.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/skills/dev/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/skills/reconcile/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/skills/review-pr/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/skills/review-pr/references/stack-checks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
+      "to": "plugin/skills/tester/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v058-surface-daily-ux-wiring.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
