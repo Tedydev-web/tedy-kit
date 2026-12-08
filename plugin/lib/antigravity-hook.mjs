@@ -592,15 +592,28 @@ async function handleSessionStart(raw) {
     } catch (error) {
       logGate({ hook: "session-start", decision: "config-read-error", session: raw?.conversationId, error: error.message });
     }
+    const hostSurface = detectRuntimeHost(process.env, { defaultSurface: "antigravity" }).surface;
+    const useUserMarkdown = hostSurface === "antigravity";
     const cfgWarn = sessionHooks.configWarning();
     const appNotice = sessionHooks.approvalNotice();
-    const waitingCap = sessionHooks.sessionStartBodyRoom([cfgWarn, appNotice, agenda, lang], sessionHooks.BLOCK_CAP);
-    const parts = [cfgWarn, appNotice, agenda, resolved && sessionHooks.waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
-    if (!parts.length) return {};
-    const hostSurface = detectRuntimeHost(process.env, { defaultSurface: "antigravity" }).surface;
-    const bounded = spillHookOutput(parts.join("\n\n"), { prefix: "agy-session-start" }).text;
-    logGate({ hook: "session-start", decision: "injected-agy", host: hostSurface, session: raw?.conversationId });
-    return { injectSteps: [{ systemMessage: { systemMessage: bounded } }] };
+    const waitingCap = sessionHooks.sessionStartBodyRoom([useUserMarkdown ? "" : cfgWarn, appNotice, agenda, lang], sessionHooks.BLOCK_CAP);
+    const parts = [useUserMarkdown ? "" : cfgWarn, appNotice, agenda, resolved && sessionHooks.waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
+    const steps = [];
+    if (parts.length) {
+      const bounded = spillHookOutput(parts.join("\n\n"), { prefix: "agy-session-start" }).text;
+      steps.push({ systemMessage: { systemMessage: bounded } });
+    }
+    if (cfgWarn && useUserMarkdown) {
+      const cleanHumanWarn = rewriteForAgy(cfgWarn)
+        .replace(/,\s*and tell the user in this reply\./i, ".")
+        .replace(/\s*Tell the user in this reply\./i, "")
+        .trim();
+      const boundedWarn = spillHookOutput(cleanHumanWarn, { prefix: "agy-config-warning" }).text;
+      steps.push({ systemMessage: { systemMessage: "", metadata: { user_markdown: boundedWarn } } });
+    }
+    if (!steps.length) return {};
+    logGate({ hook: "session-start", decision: "injected-agy", host: hostSurface, userMarkdown: Boolean(cfgWarn && useUserMarkdown), session: raw?.conversationId });
+    return { injectSteps: steps };
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "skip-on-error", session: raw?.conversationId, error: error.message });
     return {};

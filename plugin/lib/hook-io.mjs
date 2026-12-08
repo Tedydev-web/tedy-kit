@@ -5,7 +5,7 @@ import { redact } from "./api-request.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
-export { STATE_DIR };
+export { redact, STATE_DIR };
 
 export const MAX_GATE_LOG_BYTES = 5_000_000;
 export const MAX_HOOK_STDIN_BYTES = 1_048_576;
@@ -170,6 +170,7 @@ export function readHookInput({ askOnFailure = false, denyOnFailure = false } = 
   }
   try {
     const input = JSON.parse(readStdinBounded(0, MAX_HOOK_STDIN_BYTES).replace(/^\uFEFF/, ""));
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("hook input must be a JSON object");
     call = Object.fromEntries(Object.entries({ session: input?.session_id, tool: input?.tool_name, cwd: input?.cwd }).filter(([, value]) => typeof value === "string"));
     return input;
   } catch {

@@ -164,10 +164,18 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
     { adr: "0074", id: "kit-audit", status: "active", observed: { windowDays: 90 }, rule: "fold tedy audit into release-only test suite if zero regressions are caught across 90d" },
     { adr: "0075", id: "verified-beta-evals", status: "active", observed: { windowDays: 90 }, rule: "fold verified-eval.mjs into plugin/tests/ as offline fixtures only if plugin/evals/verified/ and twoSidedBetaCompare record zero runs across two model upgrades or 90d" },
     { adr: "0076", id: "session-search-and-plan-diff", status: "active", observed: { windowDays: 90 }, rule: "fold session-search.mjs into kb-search.mjs and drop studio.mjs canvas --prev if zero invocations are recorded across 90d" },
+    { adr: "0077", id: "dual-host-caching-and-checkpoint-recovery", status: "active", observed: { windowDays: 90 }, rule: "re-verify CHECKPOINT compaction recovery and lazy per-tool hook dispatch if either host changes hook or transcript schemas across two releases" },
+    { adr: "0078", id: "zero-dep-lexer-and-gate-hardening", status: "active", observed: { windowDays: 90 }, rule: "active core safety invariants covering source-tokens.mjs, PEM/shadow-copy redaction, dirty-tree git checks, and batch grant revocation" },
+    { adr: "0079", id: "domain-rules-and-risk-map", status: "active", observed: { windowDays: 60, maxFpRatio: 0.25 }, rule: "demote any Track 2 domain-check rule exceeding 25% false-positive rate across 20 PR reviews and fold studio.mjs risk-map into domain-check.mjs --json if unused across 60d" },
+    { adr: "0080", id: "on-demand-craft-references", status: "active", observed: { windowDays: 90 }, rule: "prune any on-demand role reference page in plugin/skills/*/references/ or plugin/shared/ recording zero reads across 90d" },
+    { adr: "0081", id: "offline-eval-blinding-and-dist-check", status: "active", observed: { windowReleases: 2 }, rule: "delete dual-host-smoke.mjs fixture-smoke or any exported eval-rubric-harness.mjs helper with zero callers outside its own unit test across two consecutive releases (v0.55.0-v0.56.0)" },
+    { adr: "0082", id: "spill-egress-ratchet-and-cycle-witness", status: "active", observed: { windowReleases: 2 }, rule: "wire process-safety.mjs, cycle-witness.mjs, or line-ranges.mjs into target runtime commands or remove unused exports if any acquires zero callers outside its own unit test across two releases (v0.56.0-v0.57.0)" },
+    { adr: "0083", id: "pr-guard-wcag-wizard-and-eval-snapshot", status: "active", observed: { windowReleases: 2 }, rule: "wire pr-safety.mjs assessPrMergeReadiness into op-status.mjs/merged-sweep.mjs or prune unused helpers if assessPrMergeReadiness or hitl-wizard.sh acquires zero runtime invocations across two releases (v0.57.0-v0.58.0)" },
+    { adr: "0084", id: "premodelswitch-precompact-and-user-markdown", status: "active", observed: { windowDays: 90 }, rule: "drop PreModelSwitch or PreCompact Claude hooks if zero warm-cache saves or compaction improvements are recorded across 90d" },
   ];
 
   const datedSpecs = [
-    { adr: "0044", reviewDate: "2026-12-07", id: "git-stash-drop-asks", observed: { stashDropAsks, weeklyCeiling: 10 }, summary: "allow named git stash drop if weekly asks exceed 10" },
+    { adr: "0044", reviewDate: "2026-12-07", reviewedOn: "2026-12-08", outcome: "kept (2/wk <= 10 ceiling)", id: "git-stash-drop-asks", observed: { stashDropAsks, weeklyCeiling: 10 }, summary: "allow named git stash drop if weekly asks exceed 10" },
     { adr: "0050", reviewDate: "2026-12-10", id: "figma-changes-adherence", observed: { profileExists: existsSync(profile) }, summary: "reopen role-start print if <50% of Figma role sessions run figma-read changes" },
     { adr: "0051", reviewDate: "2026-12-10", id: "rounded-frame-hash-stability", observed: {}, summary: "re-verify stored rounded Figma frame hashes weeks after snapshot" },
     { adr: "0045", reviewDate: "2026-12-21", id: "pushed-secrets-test-fixtures", observed: { secretPushAsks }, summary: "weigh exempting test fixture folders only if gate-log asks are predominantly test fixtures" },
@@ -178,7 +186,7 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
 
   const datedReviews = datedSpecs.map((item) => ({
     ...item,
-    due: String(today) >= item.reviewDate,
+    due: !item.reviewedOn && String(today) >= item.reviewDate,
   }));
 
   return { today, standing, datedReviews };

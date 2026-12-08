@@ -252,7 +252,9 @@ test("kit-audit runs deterministic shell/comment/diff fuzzing, coding-agent red-
   assert.equal(audit.gateMutations.survived, 0);
 
   const kills = evaluateKillCriteria(REPO, { today: "2026-12-08" });
-  assert.ok(kills.standing.length >= 12);
+  assert.ok(kills.standing.length >= 20);
   assert.ok(kills.datedReviews.length >= 6);
-  assert.ok(kills.datedReviews.some((r) => r.adr === "0044" && r.due === true));
+  assert.ok(kills.datedReviews.some((r) => r.adr === "0044" && r.reviewedOn === "2026-12-08" && r.due === false));
+  const futureKills = evaluateKillCriteria(REPO, { today: "2026-12-25" });
+  assert.ok(futureKills.datedReviews.some((r) => r.adr === "0050" && r.due === true));
 });
