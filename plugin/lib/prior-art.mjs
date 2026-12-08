@@ -218,7 +218,8 @@ export function checkAdrFolder(adrDir, cardsDir) {
 function trailerErrors(type, value, repo) {
   if (value.startsWith("n/a ")) {
     if (type !== "fix") return ["Prior-art n/a is for fix commits only"];
-    return /^n\/a \(.*\S.*\)$/.test(value) ? [] : [`invalid Prior-art "${value}"`];
+    const hasReason = value.startsWith("n/a (") && value.endsWith(")") && /\S/.test(value.slice(5, -1));
+    return hasReason ? [] : [`invalid Prior-art "${value}"`];
   }
   if (value.startsWith("none ")) {
     const queries = value.match(/^none \((.+)\)$/) && parseQueries(value.slice(6, -1));
@@ -235,6 +236,44 @@ function adrExists(repo, number) {
   return existsSync(dir) && readdirSync(dir).some((file) => file.startsWith(`${number}-`));
 }
 
+function parseTrailingTrailerBlock(blockText) {
+  const paragraphs = blockText.trim().split(/\n\n+/);
+  if (paragraphs.length < 2) return { adrs: [], sources: [] };
+  const last = paragraphs.at(-1)?.trim() ?? "";
+  if (!last) return { adrs: [], sources: [] };
+  const lines = last.split("\n").map((line) => line.trim()).filter(Boolean);
+  if (!lines.length || !lines.every((line) => /^[A-Za-z][A-Za-z0-9-]*:[ \t]*\S/.test(line))) {
+    return { adrs: [], sources: [] };
+  }
+  const adrs = [];
+  const sources = [];
+  for (const line of lines) {
+    const match = line.match(/^(adr|prior-art):[ \t]*(\S[^\n]*)$/i);
+    if (!match) continue;
+    if (match[1].toLowerCase() === "adr") adrs.push(match[2].trim());
+    else sources.push(match[2].trim());
+  }
+  return { adrs, sources };
+}
+
+function parseGitHubSquashTrailers(subject, rawBody, fallbackType) {
+  if (!/\(#\d+\)$/.test(subject)) return null;
+  const norm = rawBody.replace(/\r\n/g, "\n").trim();
+  if (!norm.startsWith("* ")) return null;
+  const blocks = norm.slice(2).split(/\n\n+\* /);
+  if (blocks.length < 2) return null;
+  const adrs = [];
+  const sources = [];
+  for (const block of blocks) {
+    const firstLine = block.split("\n", 1)[0].trim();
+    const subType = firstLine.match(FEAT_OR_FIX)?.[1] ?? fallbackType;
+    const parsed = parseTrailingTrailerBlock(block);
+    for (const value of parsed.adrs) adrs.push(value);
+    for (const value of parsed.sources) sources.push({ type: subType, value });
+  }
+  return { adrs: [...new Set(adrs)], sources };
+}
+
 export function checkCommits(repo, corrections = TRAILER_CORRECTIONS) {
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   let tag;
@@ -243,19 +282,29 @@ export function checkCommits(repo, corrections = TRAILER_CORRECTIONS) {
   } catch {
     return [{ commit: "HEAD", error: "no tag reachable from HEAD; the trailer check needs the latest release tag" }];
   }
-  const format = "%H%x1f%h%x1f%s%x1f%(trailers:key=ADR,valueonly,separator=%x1d)%x1f%(trailers:key=Prior-art,valueonly,separator=%x1d)%x1e";
-  const records = git("log", `--format=${format}`, `${tag}..HEAD`).split("\x1e").map((record) => record.trim()).filter(Boolean);
-  return records.flatMap((record) => {
-    const [sha, commit, subject, adrs, sources] = record.split("\x1f");
+  const format = "%H%x00%h%x00%s%x00%(trailers:key=ADR,valueonly,separator=%x1d)%x00%(trailers:key=Prior-art,valueonly,separator=%x1d)%x00%b";
+  const raw = git("log", "-z", `--format=${format}`, `${tag}..HEAD`);
+  if (!raw) return [];
+  const fields = raw.split("\0");
+  const records = [];
+  for (let i = 0; i + 5 < fields.length; i += 6) {
+    records.push(fields.slice(i, i + 6));
+  }
+  return records.flatMap(([sha, commit, subject, adrs, sources, rawBody]) => {
     const type = subject.match(FEAT_OR_FIX)?.[1];
     if (!type) return [];
     const split = (text) => text.split("\x1d").map((value) => value.trim()).filter(Boolean);
-    const adrValues = split(adrs);
-    const sourceValues = corrections.has(sha) ? [corrections.get(sha)] : split(sources);
-    if (!adrValues.length && !sourceValues.length) return [{ commit, error: `${subject}: no ADR: or Prior-art: trailer` }];
+    const squash = !corrections.has(sha) ? parseGitHubSquashTrailers(subject, rawBody, type) : null;
+    const adrValues = squash && (squash.adrs.length || squash.sources.length) ? squash.adrs : split(adrs);
+    const sourceEntries = corrections.has(sha)
+      ? [{ type, value: corrections.get(sha) }]
+      : squash && (squash.adrs.length || squash.sources.length)
+        ? squash.sources
+        : split(sources).map((value) => ({ type, value }));
+    if (!adrValues.length && !sourceEntries.length) return [{ commit, error: `${subject}: no ADR: or Prior-art: trailer` }];
     const errors = [
       ...adrValues.flatMap((value) => (/^\d{4}$/.test(value) && adrExists(repo, value) ? [] : [`ADR ${value} not found in docs/adr`])),
-      ...sourceValues.flatMap((value) => trailerErrors(type, value, repo)),
+      ...sourceEntries.flatMap(({ type: entryType, value }) => trailerErrors(entryType, value, repo)),
     ];
     return errors.map((error) => ({ commit, error: `${subject}: ${error}` }));
   });
