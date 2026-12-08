@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: Principal AI, systems, and harness advisor for deep multi-channel research, cross-ecosystem code dissection, greenfield platform or role architecture (Web2, fintech ledger, CEX/DEX, security, multi-team), and evolving tedy-kit across Claude Code and Antigravity. Use when researching external prior art, evaluating trade-offs, designing a new role, super-system or platform, auditing harness drift, or changing tedy-kit itself. Not for implementing routine application tickets, reviewing a teammate PR line by line, drafting tracker items, or running deployments.
+description: Principal AI, systems, and harness advisor for deep multi-channel research, cross-ecosystem code dissection, pre-coding discovery, brainstorming, requirements elicitation, greenfield platform or role architecture (Web2, fintech ledger, CEX/DEX, security, multi-team), and evolving tedy-kit across Claude Code and Antigravity. Use when researching external prior art, running discovery or grilling a design, evaluating trade-offs, designing a new role, super-system or platform, auditing harness drift, or changing tedy-kit itself. Not for implementing routine application tickets, reviewing a teammate PR line by line, drafting tracker items, or running deployments.
 argument-hint: "<research | architect | kit | audit> <topic or target>"
 ---
 
@@ -27,6 +27,7 @@ Implementing an application task or bug fix → `/tedy:dev`. Reviewing a teammat
    - If `kit.manifest.json` exists in the repository (or the request targets `tedy-kit` or a fork), run `node bin/tedy.mjs inspect --topic "<2-5 keywords>"`, `node bin/tedy.mjs adr "<adr-id|path|topic>"`, `node bin/tedy.mjs impact "<path|id>"`, and `node bin/tedy.mjs trace-slice --days 7` before proposing anything so you never act on a superseded/partially-amended ADR or miss a string-contract/cross-host edge.
    - Query the indexed knowledge base and standing agenda first via `node ${CLAUDE_PLUGIN_ROOT}/scripts/kb-search.mjs search "<query>"` (and `agenda "<query>"` when `docs/prior-art/private/agenda.md` exists) rather than dumping full index tables into context; check matching position pages (`docs/prior-art/private/positions/*.md`) when present, or `docs/specs/*.md` on clean forks.
 2. Route to the matching reference playbook (load only the playbook(s) needed for this request):
+   - **Pre-Coding Discovery, Brainstorming, Grilling & Requirements Elicitation** → `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/discovery-and-elicitation.md`
    - **Deep Research, Ecosystem Audit & Source Distillation** → `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/research-and-distill.md`
    - **Greenfield Platform, Super-System, or New Role Design** → `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/system-and-role-design.md` plus `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/domain-and-topology-overlays.md`
    - **Kit Maintenance, Harness Optimization & Model Calibration** → `${CLAUDE_PLUGIN_ROOT}/skills/advisor/references/kit-and-model-evolution.md` (and `research-and-distill.md` when external prior art is needed)

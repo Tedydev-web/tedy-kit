@@ -1,4 +1,4 @@
-import { parseCalibration, sourceTerm } from "./review-calibration.mjs";
+import { formatPriorRulingApplied, parseCalibration, sourceTerm } from "./review-calibration.mjs";
 
 const nested = (a, b) => a === b || (a.startsWith("prd:") && b.startsWith("prd:") && (a.startsWith(`${b} `) || b.startsWith(`${a} `)));
 
@@ -48,7 +48,11 @@ export async function matchBySource(text, label, queries, map) {
   return [
     `calibration: ${label}: ${plural(fired.length, "item fires", "items fire")} for ${queries.join("; ")}`,
     ...queries.map((term) => describeReading(term, readings[term])),
-    ...fired.map((item) => `\n${verdictLine(item, pinVerdict(item, readings))}\n${lines.slice(item.start, item.end).join("\n")}`),
+    ...fired.map((item) => {
+      const verdict = pinVerdict(item, readings);
+      const appliedLine = verdict.status === "live" && item.kind !== "lesson" ? `\n${formatPriorRulingApplied(item)}` : "";
+      return `\n${verdictLine(item, verdict)}${appliedLine}\n${lines.slice(item.start, item.end).join("\n")}`;
+    }),
   ];
 }
 

@@ -10,7 +10,7 @@ The one list of project scripts that check code, and the rule that says when a r
 1. The repository's typecheck, lint and test scripts from `package.json`.
 2. Its format script in check mode.
 3. The map's `verify_gotchas` for that repository.
-4. In the worktree (or reviewed repo), `node <plugin>/scripts/domain-check.mjs scan --base origin/<integration branch> --head HEAD` (default `web2` rules cover Next.js, JWT, TMA, SQL/NoSQL, SSRF, CORS, IDOR, workflows and config weakening; when the map sets `domain_profile` beyond `web2` or `topology: "multi-team"`, read `<plugin>/shared/domain-overlays.md` too). Inspect every hit before marking green; exit 2 means the scan did not run.
+4. In the worktree (or reviewed repo), `node <plugin>/scripts/domain-check.mjs scan --base origin/<integration branch> --head HEAD` alongside `<plugin>/shared/domain-overlays.md` (`## 0` baseline Expand–Contract & Idempotency Key apply to `web2`, and profile sections layer on when `domain_profile` goes beyond `web2` or `topology: "multi-team"`; default `web2` rules cover Next.js, JWT, TMA, SQL/NoSQL, SSRF, CORS, IDOR, workflows and config weakening). Inspect every hit before marking green; exit 2 means the scan did not run.
 
 ## Green
 

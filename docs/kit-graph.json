@@ -2352,7 +2352,7 @@
       "date": "2026-12-01",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan \"one owner page per capability the roles share\", approved as \"Duyệt cả 5 dòng\"). Keeps ADR 0023 (roles run inline and never run as each other), ADR 0050 decision 5 (review-pr and the reviewer agent do not run `figma-read changes`) and ADR 0054 (the `tedy:test-runner` agent, not the tester skill, is the shared app-run engine). Decision 2 moves the page that ADR 0054 decision 15 names, `plugin/skills/dev/references/browser-driver.md`, to `plugin/shared/browser-driver.md`, together with the app-run page of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) it sits beside; the page's content and ADR 0054's design stay as they were. Decision 2 also reverses where ADR 0033 decision 4 kept the app-run page (\"`running-the-app.md` stays in dev's references, since dev's SKILL.md is at its size cap\"); that reason still holds, since the page stays out of dev's SKILL.md, which shrank. Neither point was stated when the ADR was accepted; both were added on 2026-12-02 after the maintainer asked, and the maintainer chose to keep the move (\"Giữ việc dời, ghi vào 0061\"). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle token growth) and [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (adding single-owner on-demand `plugin/shared/writing-craft.md` and the `Infra <-> BE <-> FE` contract spine).",
+      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan \"one owner page per capability the roles share\", approved as \"Duyệt cả 5 dòng\"). Keeps ADR 0023 (roles run inline and never run as each other), ADR 0050 decision 5 (review-pr and the reviewer agent do not run `figma-read changes`) and ADR 0054 (the `tedy:test-runner` agent, not the tester skill, is the shared app-run engine). Decision 2 moves the page that ADR 0054 decision 15 names, `plugin/skills/dev/references/browser-driver.md`, to `plugin/shared/browser-driver.md`, together with the app-run page of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) it sits beside; the page's content and ADR 0054's design stay as they were. Decision 2 also reverses where ADR 0033 decision 4 kept the app-run page (\"`running-the-app.md` stays in dev's references, since dev's SKILL.md is at its size cap\"); that reason still holds, since the page stays out of dev's SKILL.md, which shrank. Neither point was stated when the ADR was accepted; both were added on 2026-12-02 after the maintainer asked, and the maintainer chose to keep the move (\"Giữ việc dời, ghi vào 0061\"). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle token growth), [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (adding single-owner on-demand `plugin/shared/writing-craft.md` and the `Infra <-> BE <-> FE` contract spine), and [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (pre-coding discovery & elicitation, `D<N>` decision briefs, `/aside` & `/wait-what`, visible prior rulings, Track 3 surfacing, and read-only `/tedy:setup help`).",
       "decisionBullets": [
         "**One owner page per shared capability.** Work several roles share is written once, in `plugin/shared/` or an agent. A role page points at it by its plugin path and keeps only its ",
         "**The app-run page moves** to `shared/app-run.md`, with `shared/browser-driver.md` beside it.",
@@ -2386,6 +2386,10 @@
         },
         {
           "id": "0086",
+          "kind": "extends"
+        },
+        {
+          "id": "0087",
           "kind": "extends"
         }
       ],
@@ -4173,7 +4177,7 @@
       "date": "2026-12-08",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-08 (user decision: wire three already-built capabilities directly onto the surface of daily `SKILL.md` skills, subagents, and shared capability pages—universal `domain-check` + visual `studio.mjs risk-map` with inline `html_preview`/`html_render`, automatic `ui-layout-check.mjs --tma --json` WCAG 2.2 AA auditing in QA runs, and `tedy.mjs session search` + `handoff.mjs` continuity plus `prd-section.mjs shard`—with zero new underground libraries, gates, or CLIs and every `SKILL.md` strictly under `9,000` characters). Extends [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (three-layer `Infra <-> BE <-> FE` contract spine, `writing-craft.md`, proportional density, and `UNVERIFIED:` compaction/handoff preservation).",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: wire three already-built capabilities directly onto the surface of daily `SKILL.md` skills, subagents, and shared capability pages—universal `domain-check` + visual `studio.mjs risk-map` with inline `html_preview`/`html_render`, automatic `ui-layout-check.mjs --tma --json` WCAG 2.2 AA auditing in QA runs, and `tedy.mjs session search` + `handoff.mjs` continuity plus `prd-section.mjs shard`—with zero new underground libraries, gates, or CLIs and every `SKILL.md` strictly under `9,000` characters). Extends [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (three-layer `Infra <-> BE <-> FE` contract spine, `writing-craft.md`, proportional density, and `UNVERIFIED:` compaction/handoff preservation) and [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (surfacing all 7 passive Track 3 craft assets, `Prior ruling applied:` output, `dev` pre-build intent + `## Review Focus`, and read-only `/tedy:setup help`).",
       "decisionBullets": [
         "**Universal `domain-check` + Visual PR Risk Map (`plugin/shared/scripted-checks.md`, `plugin/shared/decision-points.md`, `plugin/skills/review-pr/references/stack-checks.md`, `plug",
         "Run `node <plugin>/scripts/domain-check.mjs scan --base <base> --head <head>` unconditionally across `/tedy:dev` verify (`scripted-checks.md`), `/tedy:review-pr` pre-pass (`stack-c",
@@ -4204,6 +4208,10 @@
         {
           "id": "0086",
           "kind": "extends"
+        },
+        {
+          "id": "0087",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -4233,7 +4241,7 @@
       "date": "2026-12-08",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-08 (user decision: approve the four-release vertically-integrated three-layer architecture plan `v0.59.0`–`v0.62.0` keeping 9 inline skills and `1 task = 1 branch = 1 PR`, starting with Release 1 `v0.59.0` establishing the `Infra <-> BE <-> FE` contract spine, `UNVERIFIED:` compaction/handoff separation, calm local-preservation refusal messaging, low-false-positive AI-slop/curly-quote/hedge-verb draft linting, on-demand `plugin/shared/writing-craft.md`, and bounded `plugin/shared/agent-core.md` density and Simplicity ladder upgrades). Extends [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md).",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: approve the four-release vertically-integrated three-layer architecture plan `v0.59.0`–`v0.62.0` keeping 9 inline skills and `1 task = 1 branch = 1 PR`, starting with Release 1 `v0.59.0` establishing the `Infra <-> BE <-> FE` contract spine, `UNVERIFIED:` compaction/handoff separation, calm local-preservation refusal messaging, low-false-positive AI-slop/curly-quote/hedge-verb draft linting, on-demand `plugin/shared/writing-craft.md`, and bounded `plugin/shared/agent-core.md` density and Simplicity ladder upgrades). Extends [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md). Extended by [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (Release 2 `v0.60.0`: tight-skill 8,100-char manifest caps, 31+ bilingual routing cases, visible `Prior ruling applied:` output, `tedy help --live`, `discovery-and-elicitation.md`, `D<N>` Decision Brief Cards, `/aside` & `/wait-what`, `dev` pre-build intent + `## Review Focus`, and surfacing all 7 passive Track 3 craft assets).",
       "decisionBullets": [
         "**Layer 1 · Infra (`docs/specs/three-layer-architecture.md`, `kit.manifest.json`, `plugin/lib/session-hooks.mjs`, `plugin/lib/action-grant.mjs`):**",
         "Publish living specification `docs/specs/three-layer-architecture.md` (registered in `kit.manifest.json` and linked from `AGENTS.md`, `README.md`, and `docs/specs/roles.md`) defini",
@@ -4256,7 +4264,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0087",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0086"
       ],
@@ -4277,6 +4290,66 @@
         "plugin/skills/pm/references/comment-channels.md",
         "plugin/skills/review-pr/references/draft-format.md",
         "plugin/tests/v059-three-layer-spine-and-writing-craft.test.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0087",
+      "file": "docs/adr/0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md",
+      "title": "Pre-coding discovery & elicitation, `D<N>` decision briefs, `/aside` & `/wait-what`, visible prior rulings, Track 3 surfacing, and read-only `/tedy:setup help`",
+      "date": "2026-12-08",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: approved 4-release vertically-integrated three-layer architecture plan `v0.59.0`–`v0.62.0` keeping 9 inline skills and `1 task = 1 branch = 1 PR`; Release 2 `v0.60.0` closes pre-coding discovery/elicitation gaps, tightens `dev`/`review-pr`/`pm` manifest caps to `8,100` chars and expands bilingual routing coverage to `31` cases, surfaces `Prior ruling applied:` in calibration output and read-only `tedy help --live` for `/tedy:setup help [question]`, adds `D<N>` Decision Brief Cards + `/aside`/`/wait-what` escape hatches, adds 4-field `dev` intent playback + `## Review Focus`, and surfaces all 7 passive Track 3 craft assets). Extends [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md), and [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md).",
+      "decisionBullets": [
+        "**Layer 1 · Infra (`kit.manifest.json`, `plugin/lib/verified-eval.mjs`, `docs/specs/three-layer-architecture.md`, `docs/specs/roles.md`, `docs/specs/research-governance.md`):**",
+        "Lower `capChars` in `kit.manifest.json` from `9000` to `8100` for `dev`, `review-pr`, and `pm` so `scripts/kit-ctl.mjs check` enforces the tight-skill ceiling mechanically.",
+        "Expand `ROUTING_CASES` and `VI_ROUTING_CONCEPTS` in `plugin/lib/verified-eval.mjs` to `31` bilingual EN/VI cases (`22` positive + `9` negative), locking zero routing collision for ",
+        "**Layer 2 · BE (`plugin/lib/review-calibration.mjs`, `plugin/lib/review-calibration-settled.mjs`, `plugin/lib/tedy-cli.mjs`):**",
+        "Export `formatPriorRulingApplied(item)` (`Prior ruling applied: <title> (<date>)`) from `plugin/lib/review-calibration.mjs`, emitting it solely for settled `decision`/`dismissal` r",
+        "Export `buildLiveHelpSnapshot` and add `tedy help --live [--json]` (strictly read-only under `TEDY_PURE_READ_TOP`) in `plugin/lib/tedy-cli.mjs` reporting plugin version, fail-close"
+      ],
+      "predecessors": [
+        {
+          "id": "0061",
+          "kind": "extends"
+        },
+        {
+          "id": "0085",
+          "kind": "extends"
+        },
+        {
+          "id": "0086",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0087"
+      ],
+      "livePaths": [
+        "docs/specs/research-governance.md",
+        "docs/specs/roles.md",
+        "docs/specs/three-layer-architecture.md",
+        "kit.manifest.json",
+        "plugin/agents/reviewer.md",
+        "plugin/lib/review-calibration-settled.mjs",
+        "plugin/lib/review-calibration.mjs",
+        "plugin/lib/tedy-cli.mjs",
+        "plugin/lib/verified-eval.mjs",
+        "plugin/shared/decision-points.md",
+        "plugin/shared/domain-overlays.md",
+        "plugin/shared/reconcile-flow.md",
+        "plugin/shared/scripted-checks.md",
+        "plugin/shared/standing-decisions.md",
+        "plugin/skills/advisor/SKILL.md",
+        "plugin/skills/advisor/references/discovery-and-elicitation.md",
+        "plugin/skills/dev/SKILL.md",
+        "plugin/skills/dev/references/anti-rationalization.md",
+        "plugin/skills/dev/references/pre-build-and-focus.md",
+        "plugin/skills/review-pr/references/stack-checks.md",
+        "plugin/skills/setup/SKILL.md",
+        "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs"
       ],
       "historicalPaths": []
     }
@@ -5229,6 +5302,24 @@
       "target": "0085",
       "kind": "extends",
       "clause": "Extended by [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (three-layer `Infra <-> BE <-> FE` contract spine, `writing-craft.md`, proport"
+    },
+    {
+      "source": "0087",
+      "target": "0061",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle t"
+    },
+    {
+      "source": "0087",
+      "target": "0085",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (three-layer `Infra <-> BE <-> FE` contract spine, `writing-craft.md`, proport"
+    },
+    {
+      "source": "0087",
+      "target": "0086",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (Release 2 `v0.60.0`: tight-skill 8,100-char manifest caps, 31+ bilingual routi"
     }
   ],
   "movedPaths": {
@@ -7505,9 +7596,10 @@
       "historicalAdrs": []
     },
     "docs/specs/research-governance.md": {
-      "totalAdrs": 2,
-      "headAdr": "0070",
+      "totalAdrs": 3,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0070",
         "0069"
       ],
@@ -7515,9 +7607,10 @@
       "historicalAdrs": []
     },
     "docs/specs/roles.md": {
-      "totalAdrs": 3,
-      "headAdr": "0086",
+      "totalAdrs": 4,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0086",
         "0085",
         "0069"
@@ -7526,18 +7619,20 @@
       "historicalAdrs": []
     },
     "docs/specs/three-layer-architecture.md": {
-      "totalAdrs": 1,
-      "headAdr": "0086",
+      "totalAdrs": 2,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0086"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 9,
-      "headAdr": "0086",
+      "totalAdrs": 10,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0086",
         "0079",
         "0078",
@@ -7604,9 +7699,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 21,
-      "headAdr": "0085",
+      "totalAdrs": 22,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0085",
         "0080",
         "0078",
@@ -10740,9 +10836,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-calibration-settled.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0031",
+      "totalAdrs": 2,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0031"
       ],
       "partiallyAmendedAdrs": [],
@@ -10758,9 +10855,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-calibration.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0031",
+      "totalAdrs": 3,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0031"
       ],
       "partiallyAmendedAdrs": [
@@ -11214,9 +11312,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/tedy-cli.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0077",
+      "totalAdrs": 7,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0077",
         "0076",
         "0075",
@@ -11279,9 +11378,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0083",
+      "totalAdrs": 6,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0083",
         "0081",
         "0077",
@@ -11909,9 +12009,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 18,
-      "headAdr": "0086",
+      "totalAdrs": 19,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0086",
         "0085",
         "0076",
@@ -11956,9 +12057,10 @@
       ]
     },
     "plugin/shared/domain-overlays.md": {
-      "totalAdrs": 2,
-      "headAdr": "0080",
+      "totalAdrs": 3,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0080",
         "0073"
       ],
@@ -12148,9 +12250,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/reconcile-flow.md": {
-      "totalAdrs": 13,
-      "headAdr": "0080",
+      "totalAdrs": 14,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0080",
         "0076",
         "0061",
@@ -12239,9 +12342,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/scripted-checks.md": {
-      "totalAdrs": 4,
-      "headAdr": "0085",
+      "totalAdrs": 5,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0085",
         "0073",
         "0063",
@@ -12344,9 +12448,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/standing-decisions.md": {
-      "totalAdrs": 1,
-      "headAdr": "0031",
+      "totalAdrs": 2,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0031"
       ],
       "partiallyAmendedAdrs": [],
@@ -12522,9 +12627,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/advisor/SKILL.md": {
-      "totalAdrs": 4,
-      "headAdr": "0086",
+      "totalAdrs": 5,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0086",
         "0072",
         "0070",
@@ -12538,6 +12644,15 @@
       "headAdr": "0069",
       "governingAdrs": [
         "0069"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/skills/advisor/references/discovery-and-elicitation.md": {
+      "totalAdrs": 1,
+      "headAdr": "0087",
+      "governingAdrs": [
+        "0087"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -12583,9 +12698,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/dev/SKILL.md": {
-      "totalAdrs": 21,
-      "headAdr": "0085",
+      "totalAdrs": 22,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0085",
         "0080",
         "0073",
@@ -12799,6 +12915,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/skills/dev/references/anti-rationalization.md": {
+      "totalAdrs": 1,
+      "headAdr": "0087",
+      "governingAdrs": [
+        "0087"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/skills/dev/references/flaky-and-property-tests.md": {
       "totalAdrs": 3,
       "headAdr": "0080",
@@ -12917,6 +13042,15 @@
       "historicalAdrs": [
         "0020"
       ]
+    },
+    "plugin/skills/dev/references/pre-build-and-focus.md": {
+      "totalAdrs": 1,
+      "headAdr": "0087",
+      "governingAdrs": [
+        "0087"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
     },
     "plugin/skills/dev/references/rebut.md": {
       "totalAdrs": 8,
@@ -13994,9 +14128,10 @@
       ]
     },
     "plugin/skills/review-pr/references/stack-checks.md": {
-      "totalAdrs": 10,
-      "headAdr": "0085",
+      "totalAdrs": 11,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0085",
         "0080",
         "0078",
@@ -14082,9 +14217,10 @@
       ]
     },
     "plugin/skills/setup/SKILL.md": {
-      "totalAdrs": 4,
-      "headAdr": "0029",
+      "totalAdrs": 5,
+      "headAdr": "0087",
       "governingAdrs": [
+        "0087",
         "0029",
         "0023"
       ],
@@ -17451,6 +17587,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0087",
+      "governingAdrs": [
+        "0087"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/tests/verification-contracts.test.mjs": {
       "totalAdrs": 6,
       "headAdr": "0063",
@@ -18915,12 +19060,22 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/skills/dev/SKILL.md",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/skills/dev/references/performance-and-benchmarks.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/skills/dev/references/pre-build-and-focus.md",
       "kind": "specifies"
     },
     {
@@ -19075,6 +19230,11 @@
     },
     {
       "from": "docs/specs/three-layer-architecture.md",
+      "to": "plugin/lib/review-calibration-settled.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/three-layer-architecture.md",
       "to": "plugin/lib/review-calibration.mjs",
       "kind": "specifies"
     },
@@ -19120,12 +19280,22 @@
     },
     {
       "from": "docs/specs/three-layer-architecture.md",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/three-layer-architecture.md",
       "to": "plugin/shared/agent-core.md",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/three-layer-architecture.md",
       "to": "plugin/shared/decision-points.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/three-layer-architecture.md",
+      "to": "plugin/shared/standing-decisions.md",
       "kind": "specifies"
     },
     {
@@ -23084,6 +23254,11 @@
       "kind": "markdown-ref"
     },
     {
+      "from": "plugin/shared/decision-points.md",
+      "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
+      "kind": "markdown-ref"
+    },
+    {
       "from": "plugin/shared/domain-overlays.md",
       "to": "plugin/scripts/domain-check.mjs",
       "kind": "cli-call"
@@ -23216,6 +23391,11 @@
     {
       "from": "plugin/shared/reconcile-flow.md",
       "to": "plugin/shared/standing-decisions.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/reconcile-flow.md",
+      "to": "plugin/skills/pm/references/discovery-and-issue-hygiene.md",
       "kind": "markdown-ref"
     },
     {
@@ -23430,6 +23610,11 @@
     },
     {
       "from": "plugin/skills/advisor/SKILL.md",
+      "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/advisor/SKILL.md",
       "to": "plugin/skills/advisor/references/domain-and-topology-overlays.md",
       "kind": "markdown-ref"
     },
@@ -23446,6 +23631,16 @@
     {
       "from": "plugin/skills/advisor/SKILL.md",
       "to": "plugin/skills/advisor/references/system-and-role-design.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/advisor/references/discovery-and-elicitation.md",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/advisor/references/discovery-and-elicitation.md",
+      "to": "plugin/skills/pm/references/discovery-and-issue-hygiene.md",
       "kind": "markdown-ref"
     },
     {
@@ -23590,6 +23785,11 @@
     },
     {
       "from": "plugin/skills/dev/SKILL.md",
+      "to": "plugin/skills/dev/references/pre-build-and-focus.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/SKILL.md",
       "to": "plugin/skills/dev/references/rebut.md",
       "kind": "markdown-ref"
     },
@@ -23684,6 +23884,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/skills/dev/references/anti-rationalization.md",
+      "to": "plugin/shared/root-cause-debug.md",
+      "kind": "markdown-ref"
+    },
+    {
       "from": "plugin/skills/dev/references/opening-the-pr.md",
       "to": "plugin/shared/app-run.md",
       "kind": "markdown-ref"
@@ -23691,6 +23896,26 @@
     {
       "from": "plugin/skills/dev/references/opening-the-pr.md",
       "to": "plugin/shared/writing-craft.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/references/pre-build-and-focus.md",
+      "to": "plugin/shared/domain-overlays.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/references/pre-build-and-focus.md",
+      "to": "plugin/shared/root-cause-debug.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/references/pre-build-and-focus.md",
+      "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/references/pre-build-and-focus.md",
+      "to": "plugin/skills/review-pr/references/stack-checks.md",
       "kind": "markdown-ref"
     },
     {
@@ -24181,6 +24406,11 @@
     {
       "from": "plugin/skills/setup/SKILL.md",
       "to": "plugin/scripts/project-map.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/setup/SKILL.md",
+      "to": "plugin/scripts/tedy.mjs",
       "kind": "cli-call"
     },
     {
@@ -28470,6 +28700,121 @@
     },
     {
       "from": "plugin/tests/v059-three-layer-spine-and-writing-craft.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "docs/specs/research-governance.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/lib/antigravity-build.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/lib/kit-ctl.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/lib/review-calibration.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/lib/tedy-cli.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/scripts/review-calibration.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/shared/domain-overlays.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/shared/reconcile-flow.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/shared/scripted-checks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/shared/standing-decisions.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/skills/advisor/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/skills/dev/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/skills/dev/references/pre-build-and-focus.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/skills/review-pr/references/stack-checks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
+      "to": "plugin/skills/setup/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v060-discovery-decision-briefs-and-help.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

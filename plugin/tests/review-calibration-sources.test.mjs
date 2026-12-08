@@ -88,12 +88,14 @@ test("match --source prints each term's current pin and a live hit with its deci
   assert.ok(live.out.includes(`pin: \`prd:UC_AB_01 BR2\` ${prdPin(TAB)}`), live.out);
   assert.ok(live.out.includes(`pin: \`figma:12:34\` ${figmaPin}`), live.out);
   assert.match(live.out, /^live: ### Wallet card copy \(decision, settled 2026-11-05\): "Follow the PRD"; apply it and cite it, do not ask again$/m);
+  assert.match(live.out, /^Prior ruling applied: Wallet card copy \(2026-11-05\)$/m);
   assert.ok(live.out.includes("- Trigger: `prd:UC_AB_01 BR2`; `figma:12:34`"));
   assert.ok(!live.out.includes("### Send amounts"));
   w.web((web) => ({ ...web, tabs: { "t.1": CHANGED } }));
   const reopen = await w.run("review-calibration", ["match", "--source", "figma:12:34"]);
   assert.equal(reopen.code, 0, reopen.out);
   assert.match(reopen.out, new RegExp(`^reopen: ### Wallet card copy \\(decision, settled 2026-11-05\\): "Follow the PRD"; \`prd:UC_AB_01 BR2\` was ${prdPin(TAB)}, now ${prdPin(CHANGED)}; show the old decision beside the new source text and let the user choose$`, "m"));
+  assert.doesNotMatch(reopen.out, /^Prior ruling applied:/m);
 });
 
 test("an unreadable Figma frame makes the hit unverified, never live", async () => {

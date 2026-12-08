@@ -114,6 +114,11 @@ const hits = (item, { paths, added }) =>
   item.trigger.paths.some((glob) => paths.some((path) => matchesGlob(path, glob))) ||
   item.trigger.patterns.some((pattern) => added.some((line) => pattern.test(line)));
 
+export function formatPriorRulingApplied(item) {
+  const date = item?.sourceDate || item?.lastMatched || "undated";
+  return `Prior ruling applied: ${item?.title ?? "untitled"} (${date})`;
+}
+
 export function matchCalibration(text, changes) {
   const { lines, items } = parseCalibration(text);
   const matched = items.filter((item) => hits(item, changes));
@@ -204,6 +209,11 @@ async function main(input) {
   if (command === "match") {
     const result = matchCalibration(text, changes);
     console.log(`calibration: ${file}: ${result.matched.length} of ${result.triggered} triggered items match this diff; free-form parts always load\n`);
+    const directApplied = result.matched.filter((item) => item.kind !== "lesson" && !item.sources.length);
+    if (directApplied.length) {
+      for (const item of directApplied) console.log(formatPriorRulingApplied(item));
+      console.log("");
+    }
     const pinned = result.matched.filter((item) => item.sources.length);
     if (pinned.length) console.log(`pinned: ${pinned.length === 1 ? "1 fired item carries" : `${pinned.length} fired items carry`} a PRD or Figma pin; run match --source "${[...new Set(pinned.flatMap((item) => item.sources))].join("; ")}" before applying ${pinned.length === 1 ? "it" : "them"}\n`);
     console.log(result.text);
