@@ -65,9 +65,11 @@ function parseBulletItems(sectionBody) {
 }
 
 export function extractHandoffSummary(text) {
+  const unverified = parseBulletItems(extractHandoffSection(text, "Unverified / Working Hypotheses"));
   return {
     firstSafeStep: parseBulletItems(extractHandoffSection(text, "First Safe Step")),
     reversals: parseBulletItems(extractHandoffSection(text, "Reversals and Do-Not-Repeat")),
+    ...(unverified.length ? { unverified } : {}),
   };
 }
 
@@ -142,6 +144,7 @@ export function createHandoff({
   settled = ["None recorded in this session."],
   triedAndFailed = ["None recorded in this session."],
   reversals = [],
+  unverified = [],
   firstSafeStep,
   pointers = ["None recorded in this session."],
 } = {}) {
@@ -151,8 +154,15 @@ export function createHandoff({
   mkdirSync(baseRoot, { recursive: true });
   const cleanSlug = slugOf(slug) || "session";
   const file = join(baseRoot, `handoff-${stamp()}-${cleanSlug}.md`);
-  const bullets = (arr) => (arr.length ? arr.map((x) => `- ${String(x).trim()}`).join("\n") : "- None recorded in this session.");
+  const collapseLine = (x) => String(x ?? "").replace(/\r?\n+/g, " ").trim();
+  const bullets = (arr) => (arr.length ? arr.map((x) => `- ${collapseLine(x)}`).join("\n") : "- None recorded in this session.");
   const reversalLines = Array.isArray(reversals) && reversals.length ? ["", "## Reversals and Do-Not-Repeat", bullets(reversals)] : [];
+  const cleanUnverified = (Array.isArray(unverified) ? unverified : [])
+    .map((item) => collapseLine(item).replace(/^UNVERIFIED:\s*/i, ""))
+    .filter(Boolean);
+  const unverifiedLines = cleanUnverified.length
+    ? ["", "## Unverified / Working Hypotheses", cleanUnverified.map((item) => `- UNVERIFIED: ${item}`).join("\n")]
+    : [];
   const content = [
     `# Session Handoff: ${slug}`,
     "",
@@ -162,12 +172,13 @@ export function createHandoff({
     "## Tried and Failed",
     bullets(triedAndFailed),
     ...reversalLines,
+    ...unverifiedLines,
     "",
     "## Live Git and PR State",
     captureLiveGitState(cwd).join("\n"),
     "",
     "## First Safe Step",
-    `- ${String(firstSafeStep).trim()}`,
+    `- ${collapseLine(firstSafeStep)}`,
     "",
     "## Artifact Pointers",
     bullets(pointers),
@@ -196,7 +207,7 @@ export function listHandoffs(cwd = process.cwd()) {
 
 export function runHandoffCli(argv = process.argv.slice(2), { cwd = process.cwd() } = {}) {
   const USAGE =
-    'usage: handoff.mjs <create --slug <s> --next "<step>" [--settled "<item>"] [--failed "<item>"] [--reversal "<item>"] [--pointer "<path>"] | check <file> | list> [--json] [--help]';
+    'usage: handoff.mjs <create --slug <s> --next "<step>" [--settled "<item>"] [--failed "<item>"] [--reversal "<item>"] [--unverified "<item>"] [--pointer "<path>"] | check <file> | list> [--json] [--help]';
   if (!argv.length || argv.includes("--help") || argv.includes("-h")) {
     process.stdout.write(`${USAGE}\n`);
     return 0;
@@ -242,14 +253,21 @@ export function runHandoffCli(argv = process.argv.slice(2), { cwd = process.cwd(
     const res = lintHandoffText(raw);
     const headDrift = checkHandoffHeadDrift(raw, cwd);
     const summary = extractHandoffSummary(raw);
-    const payload = { ...res, headDrift, ...summary };
+    const maskSecrets = (items) => items.map((item) => (secretShaped(item) ? "[redacted]" : item));
+    const safeSummary = {
+      firstSafeStep: maskSecrets(summary.firstSafeStep),
+      reversals: maskSecrets(summary.reversals),
+      ...(summary.unverified ? { unverified: maskSecrets(summary.unverified) } : {}),
+    };
+    const payload = { ...res, headDrift, ...safeSummary };
     if (json) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     else {
       const driftNote = headDrift.drifted ? ` (warning: HEAD drifted from ${headDrift.recordedHead} to ${headDrift.currentHead})` : "";
       if (res.ok) process.stdout.write(`handoff: ok${driftNote}\n`);
       else process.stdout.write(`handoff: invalid${driftNote}:\n${res.errors.map((e) => `- ${e}`).join("\n")}\n`);
-      if (summary.firstSafeStep.length) process.stdout.write(`first safe step: ${summary.firstSafeStep.join("; ")}\n`);
-      if (summary.reversals.length) process.stdout.write(`reversals: ${summary.reversals.join("; ")}\n`);
+      if (safeSummary.firstSafeStep.length) process.stdout.write(`first safe step: ${safeSummary.firstSafeStep.join("; ")}\n`);
+      if (safeSummary.reversals.length) process.stdout.write(`reversals: ${safeSummary.reversals.join("; ")}\n`);
+      if (safeSummary.unverified?.length) process.stdout.write(`unverified: ${safeSummary.unverified.join("; ")}\n`);
     }
     return res.ok ? 0 : 1;
   }
@@ -259,8 +277,9 @@ export function runHandoffCli(argv = process.argv.slice(2), { cwd = process.cwd(
     const settled = [];
     const triedAndFailed = [];
     const reversals = [];
+    const unverified = [];
     const pointers = [];
-    const CREATE_VALUE_FLAGS = new Set(["--slug", "--next", "--settled", "--failed", "--reversal", "--pointer"]);
+    const CREATE_VALUE_FLAGS = new Set(["--slug", "--next", "--settled", "--failed", "--reversal", "--unverified", "--pointer"]);
     const CREATE_ALL_FLAGS = new Set([...CREATE_VALUE_FLAGS, "--json"]);
     for (let i = 0; i < rest.length; i += 1) {
       const a = rest[i];
@@ -291,6 +310,7 @@ export function runHandoffCli(argv = process.argv.slice(2), { cwd = process.cwd(
       else if (flag === "--settled") settled.push(val);
       else if (flag === "--failed") triedAndFailed.push(val);
       else if (flag === "--reversal") reversals.push(val);
+      else if (flag === "--unverified") unverified.push(val);
       else if (flag === "--pointer") pointers.push(val);
     }
     try {
@@ -300,6 +320,7 @@ export function runHandoffCli(argv = process.argv.slice(2), { cwd = process.cwd(
         settled: settled.length ? settled : undefined,
         triedAndFailed: triedAndFailed.length ? triedAndFailed : undefined,
         reversals,
+        unverified,
         firstSafeStep,
         pointers: pointers.length ? pointers : undefined,
       });

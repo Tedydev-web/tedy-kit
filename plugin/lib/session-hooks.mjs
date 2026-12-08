@@ -161,11 +161,25 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   const askMap = new Map();
   let lastAgyQuestion = "";
   const settled = [];
+  const unverified = new Set();
   const drafts = new Set();
   const prs = new Set();
   const commits = new Set();
   const touchedFiles = new Set();
   const errorCodes = new Set();
+
+  const scanUnverifiedLines = (txt) => {
+    const str = String(txt ?? "");
+    if (!str || !str.includes("UNVERIFIED:")) return;
+    const re = /^[ \t]*(?:[-*][ \t]+)?UNVERIFIED:[ \t]*([^\r\n]+)/gm;
+    for (const um of str.matchAll(re)) {
+      const rawLine = um[1].replace(/\s+/g, " ").trim();
+      if (rawLine.length < 4 || secretShaped(rawLine)) continue;
+      const clean = redact(rawLine).trim();
+      if (clean.length < 4 || secretShaped(clean)) continue;
+      unverified.add(clean.slice(0, 140));
+    }
+  };
 
   const scanTextAnchors = (txt) => {
     const str = String(txt ?? "");
@@ -217,10 +231,25 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
       }
       scanTextAnchors(out.slice(0, 2000));
     }
+    const role = entry?.message?.role ?? entry?.type;
+    const isProseEntry =
+      entry?.isMeta !== true &&
+      (role === "assistant" ||
+        role === "user" ||
+        (entry?.source === "MODEL" && entry?.type === "PLANNER_RESPONSE") ||
+        entry?.type === "USER_INPUT");
+    if (isProseEntry && typeof entry?.content === "string") {
+      scanUnverifiedLines(entry.content);
+    }
     const content = entry?.message?.content;
+    if (isProseEntry && typeof content === "string") {
+      scanUnverifiedLines(content);
+    }
     if (!Array.isArray(content)) continue;
     for (const part of content) {
-      if (part?.type === "tool_use") {
+      if (part?.type === "text" && typeof part.text === "string") {
+        if (isProseEntry) scanUnverifiedLines(part.text);
+      } else if (part?.type === "tool_use") {
         const name = String(part.name ?? "");
         const inp = part.input ?? {};
         if ((name === "AskUserQuestion" || name === "ask_question") && part.id) {
@@ -243,6 +272,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
 
   const lines = [];
   if (settled.length) lines.push(`Settled user decisions this session: ${settled.slice(-4).join(" | ")}`);
+  if (unverified.size) lines.push(`Unverified working hypotheses (do not treat as settled): ${[...unverified].slice(-4).join(" | ")}`);
   if (prs.size) lines.push(`Touched PR(s): ${[...prs].slice(-4).join(", ")}`);
   if (drafts.size) lines.push(`Active draft path(s): ${[...drafts].slice(-5).join(", ")}`);
   const anchorParts = [
@@ -417,6 +447,7 @@ export function buildPreCompactInstructions(entries, { chatLang = "", maxChars =
   }
   const safeBullets = bullets.map((l) => redact(l)).filter((l) => !secretShaped(l));
   if (!safeBullets.length) return "";
+  safeBullets.push("- Keep unverified guesses under a separate UNVERIFIED: list; never merge them into settled decisions.");
   const joined = ["Preserve these active session anchors verbatim in the compaction summary:", ...safeBullets].join("\n");
   return joined.length <= maxChars ? joined : `${joined.slice(0, maxChars - 3)}...`;
 }

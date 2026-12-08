@@ -21,9 +21,11 @@ export const SPEC_HEADER = /^SPEC (\S+\.md):(\d+):$/;
 const FOREIGN_SCRIPT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 const MENTION = /(?<![\w.@/+-])@[A-Za-z0-9][\w-]*/;
 const COMMENT_RULES = {
-  vi: { ending: "ạ.", fillers: /anh ơi|cảm ơn|thank|hy vọng[^\n]{0,20}giúp|chắc chắn rồi|câu hỏi rất hay|rất vui được hỗ trợ|nếu cần thêm[^\n]{0,20}cứ báo/i, fillerHint: 'drop openers and chatbot fillers such as "Anh ơi", "cảm ơn", or "hy vọng giúp"', userSees: 'vd "app hiện đang theo Figma"' },
-  en: { ending: ".", fillers: /^\W*(hi|hey|hello)\b|\bthanks?\b|thank you|\b(?:i hope this helps|certainly!|great question|happy to help|let me know if you have any questions|as an ai\b|delve into|here is the updated)/i, fillerHint: 'drop openers and chatbot fillers such as "Hi", "thanks", or "I hope this helps"', userSees: 'e.g. "the app follows Figma today"' },
+  vi: { ending: "ạ.", fillers: /anh ơi|cảm ơn|thank|hy vọng[^\n]{0,20}giúp|chắc chắn rồi|câu hỏi rất hay|rất vui được hỗ trợ|nếu cần thêm[^\n]{0,20}cứ báo|hãy cùng đi sâu|nhìn chung,|tóm lại,|đóng vai trò then chốt|không chỉ [^\n]{1,40} mà còn/i, fillerHint: 'drop openers, AI-slop framing, and chatbot fillers such as "Anh ơi", "cảm ơn", "hy vọng giúp", or "nhìn chung,"', userSees: 'vd "app hiện đang theo Figma"' },
+  en: { ending: ".", fillers: /^\W*(hi|hey|hello)\b|\bthanks?\b|thank you|\b(?:i hope this helps|certainly!|great question|happy to help|let me know if you have any questions|as an ai\b|delve into|here is the updated|let['’]s dive in|here['’]s the thing|it['’]s worth noting|it is important to note)|(?:^|[.!?]\s+)(?:in conclusion|to summarize),/i, fillerHint: 'drop openers, AI-slop framing, and chatbot fillers such as "Hi", "thanks", "I hope this helps", or "Let\'s dive in"', userSees: 'e.g. "the app follows Figma today"' },
 };
+const CURLY_QUOTES = /[“”]/;
+const HEDGE_WEASELS = /\b(?:could potentially|may allow|could be used to|might possibly)\b|có thể tiềm ẩn khả năng/i;
 
 export function commentRules(lang) {
   const rules = COMMENT_RULES[lang];
@@ -116,7 +118,9 @@ export function lintComment(body, lang) {
   if (findUnsafeUnicode(body).length) problems.push("invisible or bidirectional Unicode control characters in the comment; remove them");
   if (!first.trimEnd().endsWith(rules.ending)) problems.push(`the first line must end with "${rules.ending}"`);
   if (/[.!?]\s+\S/.test(withoutSpans(first.trim()).slice(0, -rules.ending.length))) problems.push("the first line must be one sentence");
-  if (rules.fillers.test(text)) problems.push(rules.fillerHint);
+  if (rules.fillers.test(withoutSpans(first))) problems.push(rules.fillerHint);
+  if (CURLY_QUOTES.test(withoutCodeSpans(first))) problems.push('use straight double quotes ("...") instead of curly quotes so verbatim UI/PRD quote matching works');
+  if (HEDGE_WEASELS.test(withoutSpans(first))) problems.push("avoid vague hedge phrasing; state the concrete defect or reachable condition instead");
   if (FOREIGN_SCRIPT.test(withoutCodeSpans(text, ""))) problems.push("non-Latin characters outside backticks");
   rest.forEach((line, offset) => {
     const previous = offset === 0 ? first : rest[offset - 1];
@@ -145,7 +149,9 @@ export function lintChatComment(text, channel, lang, locator = prdLocator(undefi
   if (body.length > MAX_CHAT) problems.push(`comment is ${body.length} characters; keep it at or under ${MAX_CHAT}`);
   if (body.split("\n").some(secretShaped)) problems.push("credential-shaped text in the comment; remove it");
   if (findUnsafeUnicode(text).length) problems.push("invisible or bidirectional Unicode control characters in the comment; remove them");
-  if (rules.fillers.test(body)) problems.push(rules.fillerHint);
+  if (rules.fillers.test(withoutSpans(body))) problems.push(rules.fillerHint);
+  if (CURLY_QUOTES.test(withoutCodeSpans(body))) problems.push('use straight double quotes ("...") instead of curly quotes so verbatim UI/PRD quote matching works');
+  if (HEDGE_WEASELS.test(withoutSpans(body))) problems.push("avoid vague hedge phrasing; state the concrete defect or reachable condition instead");
   if (FOREIGN_SCRIPT.test(withoutCodeSpans(body, ""))) problems.push("non-Latin characters outside backticks");
   if (channel === "figma" && !/^@\S/.test(body)) problems.push("a Figma comment opens with the @handle of whoever owns the fix");
   if (channel === "doc" && /(^|\s)@\S/.test(body)) problems.push("a Doc comment tags nobody");
