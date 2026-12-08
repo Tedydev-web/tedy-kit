@@ -11,7 +11,7 @@ import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { inProjects, isTierFile, tierEditCheck, valueAt } from "../lib/deploy-tier-edits.mjs";
 import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";
 import { INTERPRETER, SHELLS, scriptOperand, withoutRedirects } from "../lib/shell-program-arguments.mjs";
-import { bashInputs, commandTokens } from "./git-gate.mjs";
+import { bashInputs, commandTokens } from "../lib/shell-unreadable.mjs";
 import { expandHome, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);

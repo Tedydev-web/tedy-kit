@@ -19069,11 +19069,6 @@
     },
     {
       "from": "plugin/gates/profile-guard-gate.mjs",
-      "to": "plugin/gates/git-gate.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/gates/profile-guard-gate.mjs",
       "to": "plugin/lib/cli-registry.mjs",
       "kind": "imports"
     },
@@ -19119,6 +19114,11 @@
     },
     {
       "from": "plugin/gates/profile-guard-gate.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/profile-guard-gate.mjs",
       "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
     },
@@ -19154,11 +19154,6 @@
     },
     {
       "from": "plugin/gates/review-run-gate.mjs",
-      "to": "plugin/gates/git-gate.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/gates/review-run-gate.mjs",
       "to": "plugin/lib/cli-registry.mjs",
       "kind": "imports"
     },
@@ -19185,6 +19180,11 @@
     {
       "from": "plugin/gates/review-run-gate.mjs",
       "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/review-run-gate.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
       "kind": "imports"
     },
     {
@@ -19339,11 +19339,6 @@
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
-      "to": "plugin/gates/git-gate.mjs",
-      "kind": "dynamic-imports"
-    },
-    {
-      "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/action-grant.mjs",
       "kind": "dynamic-imports"
     },
@@ -19395,6 +19390,11 @@
     {
       "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/session-hooks.mjs",
+      "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/lib/antigravity-hook.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
       "kind": "dynamic-imports"
     },
     {

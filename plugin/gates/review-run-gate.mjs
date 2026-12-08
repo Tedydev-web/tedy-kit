@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bashInputs, commandTokens } from "./git-gate.mjs";
+import { bashInputs, commandTokens } from "../lib/shell-unreadable.mjs";
 import { isTrustedScriptPath } from "../lib/cli-registry.mjs";
 import { callFields, head } from "../lib/gate-log-call.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";

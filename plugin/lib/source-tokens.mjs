@@ -26,7 +26,7 @@ const DIGIT = /[0-9]/;
 
 export const isLineBreak = (ch) => ch === "\n" || ch === "\r" || ch === "\u2028" || ch === "\u2029";
 
-export function nextLineBreak(source, from) {
+function nextLineBreak(source, from) {
   for (let i = from; i < source.length; i += 1) {
     if (isLineBreak(source[i])) return i;
   }
