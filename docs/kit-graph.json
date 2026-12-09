@@ -1726,7 +1726,7 @@
       "date": "2026-11-22",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-22 (user decision: maintainer plan steps 2-5 approved). Builds the weekly digest of the user's rule 27, which was never built. Adds no gate and no SessionStart line. Amended 2026-11-23 (user decision: count earlier-work references instead of adding a memory plugin): decision 5. Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (per-model `spendByModel` token, cache-hit, and error telemetry across Claude Code and Antigravity).",
+      "statusLine": "Status: accepted 2026-11-22 (user decision: maintainer plan steps 2-5 approved). Builds the weekly digest of the user's rule 27, which was never built. Adds no gate and no SessionStart line. Amended 2026-11-23 (user decision: count earlier-work references instead of adding a memory plugin): decision 5. Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (per-model `spendByModel` token, cache-hit, and error telemetry across Claude Code and Antigravity) and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (compact units `1.5M`/`2m15s`, honest `MEASURED`/`ESTIMATED`/`UNAVAILABLE` `Cost Data Quality` disclosure, `## Worth Your Attention`, and real prior-7d `--compare`).",
       "decisionBullets": [
         "**`kit-digest.mjs --repo <kit checkout>`** covers the last 7 days. It writes `plans/reports/digest-YYMMDD.md` into the folder of the kit's map, and one pending stub that names the ",
         "**Kit.** Commit counts on `main` by conventional type, the releases, and up to 15 `feat` and `fix` subjects.",
@@ -1739,6 +1739,10 @@
       "successors": [
         {
           "id": "0072",
+          "kind": "extends"
+        },
+        {
+          "id": "0089",
           "kind": "extends"
         }
       ],
@@ -2352,7 +2356,7 @@
       "date": "2026-12-01",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan \"one owner page per capability the roles share\", approved as \"Duyệt cả 5 dòng\"). Keeps ADR 0023 (roles run inline and never run as each other), ADR 0050 decision 5 (review-pr and the reviewer agent do not run `figma-read changes`) and ADR 0054 (the `tedy:test-runner` agent, not the tester skill, is the shared app-run engine). Decision 2 moves the page that ADR 0054 decision 15 names, `plugin/skills/dev/references/browser-driver.md`, to `plugin/shared/browser-driver.md`, together with the app-run page of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) it sits beside; the page's content and ADR 0054's design stay as they were. Decision 2 also reverses where ADR 0033 decision 4 kept the app-run page (\"`running-the-app.md` stays in dev's references, since dev's SKILL.md is at its size cap\"); that reason still holds, since the page stays out of dev's SKILL.md, which shrank. Neither point was stated when the ADR was accepted; both were added on 2026-12-02 after the maintainer asked, and the maintainer chose to keep the move (\"Giữ việc dời, ghi vào 0061\"). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle token growth), [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (adding single-owner on-demand `plugin/shared/writing-craft.md` and the `Infra <-> BE <-> FE` contract spine), [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (pre-coding discovery & elicitation, `D<N>` decision briefs, `/aside` & `/wait-what`, visible prior rulings, Track 3 surfacing, and read-only `/tedy:setup help`), and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Guided PR Review Chapters, zero-drop BE-to-FE DTO parity, `:::question` Decision Canvas, Architecture Health Scorecard, and FE/review craft upgrades).",
+      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan \"one owner page per capability the roles share\", approved as \"Duyệt cả 5 dòng\"). Keeps ADR 0023 (roles run inline and never run as each other), ADR 0050 decision 5 (review-pr and the reviewer agent do not run `figma-read changes`) and ADR 0054 (the `tedy:test-runner` agent, not the tester skill, is the shared app-run engine). Decision 2 moves the page that ADR 0054 decision 15 names, `plugin/skills/dev/references/browser-driver.md`, to `plugin/shared/browser-driver.md`, together with the app-run page of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) it sits beside; the page's content and ADR 0054's design stay as they were. Decision 2 also reverses where ADR 0033 decision 4 kept the app-run page (\"`running-the-app.md` stays in dev's references, since dev's SKILL.md is at its size cap\"); that reason still holds, since the page stays out of dev's SKILL.md, which shrank. Neither point was stated when the ADR was accepted; both were added on 2026-12-02 after the maintainer asked, and the maintainer chose to keep the move (\"Giữ việc dời, ghi vào 0061\"). Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle token growth), [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (adding single-owner on-demand `plugin/shared/writing-craft.md` and the `Infra <-> BE <-> FE` contract spine), [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (pre-coding discovery & elicitation, `D<N>` decision briefs, `/aside` & `/wait-what`, visible prior rulings, Track 3 surfacing, and read-only `/tedy:setup help`), and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Guided PR Review Chapters, zero-drop BE-to-FE DTO parity, `:::question` Decision Canvas, Architecture Health Scorecard, and FE/review craft upgrades), and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (`ketchup.md`, `Source × Theme` + Orthogonal Tension Ledger + Zero-Quota Honesty in `research-and-distill.md`, Dispatch Ledger + No-Restatement Synthesis in `reviewer-reply.md`, and optional 5-tier `HEAD^{tree}` commit `tidy` in `opening-the-pr.md`).",
       "decisionBullets": [
         "**One owner page per shared capability.** Work several roles share is written once, in `plugin/shared/` or an agent. A role page points at it by its plugin path and keeps only its ",
         "**The app-run page moves** to `shared/app-run.md`, with `shared/browser-driver.md` beside it.",
@@ -2394,6 +2398,10 @@
         },
         {
           "id": "0088",
+          "kind": "extends"
+        },
+        {
+          "id": "0089",
           "kind": "extends"
         }
       ],
@@ -3102,7 +3110,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "learning-loop",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 3-wave standalone-maturity roadmap and execute Wave 1 `v0.46.0` covering unified `bin/tedy.mjs` CLI, zero-dependency `node:sqlite` FTS5 KB/agenda search, `kit-ctl` 10-second `approvalTotals` fix + dynamic `await import` graph indexing, due-filtered `pending` + deterministic `handoff`, and `SKILL.md` headroom diet). Extends [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md). Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canvas`, and 6-field `tedy sweep` v3), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (`tedy domain-check` and `tedy ui-check` subcommands), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`tedy audit`, `cli-registry.mjs`, and `clean-host` dead Windows hook stripping), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (incremental `node:sqlite` FTS5 `tedy session search|stats`, `tedy kb get`, camelCase subwords, and compaction decision carryover), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (wiring `tedy.mjs session search` and `handoff.mjs list|check|create` directly into daily role skills).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve the 3-wave standalone-maturity roadmap and execute Wave 1 `v0.46.0` covering unified `bin/tedy.mjs` CLI, zero-dependency `node:sqlite` FTS5 KB/agenda search, `kit-ctl` 10-second `approvalTotals` fix + dynamic `await import` graph indexing, due-filtered `pending` + deterministic `handoff`, and `SKILL.md` headroom diet). Extends [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md). Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canvas`, and 6-field `tedy sweep` v3), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (`tedy domain-check` and `tedy ui-check` subcommands), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`tedy audit`, `cli-registry.mjs`, and `clean-host` dead Windows hook stripping), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (incremental `node:sqlite` FTS5 `tedy session search|stats`, `tedy kb get`, camelCase subwords, and compaction decision carryover), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (wiring `tedy.mjs session search` and `handoff.mjs list|check|create` directly into daily role skills), and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (due-filtered `pending.mjs` hidden-item footer, `blocked by` vs `gated by` split, `safeToPrune` worktree separation, and `tedy session recap|recent` keeping 47 top-level CLIs).",
       "decisionBullets": [
         "**Unified `tedy` CLI, canonical `agent-core.md` fallback, 3-way SHA256 sync, and host hygiene (`bin/tedy.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/scripts/tedy.mjs`, `plugin/lib/hos",
         "`package.json` exposes `bin/tedy.mjs` (`tedy`) routing `init`, `sync [--check]`, `doctor [--security]`, `clean-host [--apply]`, `uninstall`, `kb`, `status`, `handoff`, `check`, `in",
@@ -3153,6 +3161,10 @@
         {
           "id": "0085",
           "kind": "extends"
+        },
+        {
+          "id": "0089",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -3186,7 +3198,7 @@
       "date": "2026-12-05",
       "authority": "governing",
       "position": "standard-governance",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 2 `v0.47.0` of the Standalone Maturity Roadmap incorporating Master Directive gaps—upgrading `prior-art-sweep.mjs` across all 6 `radar-sources.json` fields with automatic Exa/Lobste.rs/YouTube subtitle support, backfilling `file:line` cards for rejected and reference repositories, adding `tedy compat` + per-model `spendByModel` telemetry + refreshed dual-host surfaces, and shipping zero-daemon `tedy studio cockpit|canvas`). Extends [ADR 0039](0039-a-weekly-report-only-kit-digest-with-a-kill-criterion-fixed-in-advance.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`salientSearchTopic` multi-word `AND` fix and ACP subagent `costUsd` dedup) and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (`studio.mjs canvas --prev`, `$0` loopback `--wire-probe`, `unpricedCalls` tracking, and arXiv/OpenAlex HTML-challenge/retraction filtering).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 2 `v0.47.0` of the Standalone Maturity Roadmap incorporating Master Directive gaps—upgrading `prior-art-sweep.mjs` across all 6 `radar-sources.json` fields with automatic Exa/Lobste.rs/YouTube subtitle support, backfilling `file:line` cards for rejected and reference repositories, adding `tedy compat` + per-model `spendByModel` telemetry + refreshed dual-host surfaces, and shipping zero-daemon `tedy studio cockpit|canvas`). Extends [ADR 0039](0039-a-weekly-report-only-kit-digest-with-a-kill-criterion-fixed-in-advance.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`salientSearchTopic` multi-word `AND` fix and ACP subagent `costUsd` dedup) and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (`studio.mjs canvas --prev`, `$0` loopback `--wire-probe`, `unpricedCalls` tracking, and arXiv/OpenAlex HTML-challenge/retraction filtering), and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (`tedy studio cockpit` Top Incident Banner, 4-KPI Executive Strip, collapsible `<details>` triage curtains, `Cost Data Quality`, and Light/Dark WCAG 2.2 AA).",
       "decisionBullets": [
         "**Six-field `prior-art-sweep.mjs` v3, Exa fallbacks, Lobste.rs, and YouTube subtitles (`plugin/lib/prior-art-sweep.mjs`).**",
         "Executes all six `radar-sources.json` fields (`repos` high-comment closed issues via `gh search issues`, `feeds` via `parseFeedItems` supporting RSS `<item>`, Atom `<entry>`, and M",
@@ -3216,6 +3228,10 @@
         },
         {
           "id": "0076",
+          "kind": "extends"
+        },
+        {
+          "id": "0089",
           "kind": "extends"
         }
       ],
@@ -3509,7 +3525,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map) and [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (Track 4 offline `$0` eval fixture, blinding/canary/witness harness, 4-invariant distribution acceptance, and multi-session outbox scoping), [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (upper-layer `writing-craft.md`, low-FP AI-slop/curly-quote/hedge-verb draft lints, and `UNVERIFIED:` compaction/handoff separation), and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Guided PR Review Chapters, `readingOrder`/`removedStillReferenced`/`killList`/`truncation`, `:::question` Decision Canvas, `parseReviewerRetracted`, and zero-drop HTML DTO parity).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map) and [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (Track 4 offline `$0` eval fixture, blinding/canary/witness harness, 4-invariant distribution acceptance, and multi-session outbox scoping), [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (upper-layer `writing-craft.md`, low-FP AI-slop/curly-quote/hedge-verb draft lints, and `UNVERIFIED:` compaction/handoff separation), and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Guided PR Review Chapters, `readingOrder`/`removedStillReferenced`/`killList`/`truncation`, `:::question` Decision Canvas, `parseReviewerRetracted`, and zero-drop HTML DTO parity), and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (zero-LLM `tedy session recap|recent`, `--sort`/`--exclude`/`(~Nt)`/`~/...`/BM25 date groups, `pending.mjs` hidden-item footer & `blocked by` vs `gated by`, honest `kit-digest` `Cost Data Quality`/`--compare`, and triage Cockpit).",
       "decisionBullets": [
         "**Gate, redaction, Unicode, lock, CLI contract, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/lib/cli-flags.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/gates/rev",
         "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`); enforces schema-validated CLI flags (`unknownFlags` fail-closed exit `2` in `cli-flags.mjs`",
@@ -3567,6 +3583,10 @@
         },
         {
           "id": "0088",
+          "kind": "extends"
+        },
+        {
+          "id": "0089",
           "kind": "extends"
         }
       ],
@@ -4150,7 +4170,7 @@
       "date": "2026-12-08",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-08 (user decision: approve 5-line `v0.57.0` plan after live contract probes against installed `Claude Code 2.1.337` and `Antigravity 1.5.25`, closing deferred `V052-15` lifecycle hooks where proven high-ROI, settling the `ADR 0044` review, registering standing kill criteria for ADRs `0077–0084`, and filtering historical retirement notes from `memory-hygiene`). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md).",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: approve 5-line `v0.57.0` plan after live contract probes against installed `Claude Code 2.1.337` and `Antigravity 1.5.25`, closing deferred `V052-15` lifecycle hooks where proven high-ROI, settling the `ADR 0044` review, registering standing kill criteria for ADRs `0077–0084`, and filtering historical retirement notes from `memory-hygiene`). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (registering standing kill criteria for ADRs `0085–0089` in `plugin/lib/kit-telemetry.mjs` to reach 35 total rules).",
       "decisionBullets": [
         "**Claude Code `PreModelSwitch` warm-cache guard and `PreCompact` anchor instructions (`plugin/lib/session-hooks.mjs`, `plugin/hooks/hooks.json`, `plugin/lib/kit-invariants-registry",
         "Export `PRE_MODEL_SWITCH_MIN_TOKENS = 50_000`, `MAX_PRE_COMPACT_STDOUT_CHARS = 9_500`, `evaluatePreModelSwitch`, and `buildPreCompactInstructions` in `plugin/lib/session-hooks.mjs`",
@@ -4169,7 +4189,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0089",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0084"
       ],
@@ -4257,7 +4282,7 @@
       "date": "2026-12-08",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-08 (user decision: approve the four-release vertically-integrated three-layer architecture plan `v0.59.0`–`v0.62.0` keeping 9 inline skills and `1 task = 1 branch = 1 PR`, starting with Release 1 `v0.59.0` establishing the `Infra <-> BE <-> FE` contract spine, `UNVERIFIED:` compaction/handoff separation, calm local-preservation refusal messaging, low-false-positive AI-slop/curly-quote/hedge-verb draft linting, on-demand `plugin/shared/writing-craft.md`, and bounded `plugin/shared/agent-core.md` density and Simplicity ladder upgrades). Extends [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md). Extended by [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (Release 2 `v0.60.0`: tight-skill 8,100-char manifest caps, 31+ bilingual routing cases, visible `Prior ruling applied:` output, `tedy help --live`, `discovery-and-elicitation.md`, `D<N>` Decision Brief Cards, `/aside` & `/wait-what`, `dev` pre-build intent + `## Review Focus`, and surfacing all 7 passive Track 3 craft assets) and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Release 3 `v0.61.0`: Guided PR Review Chapters, zero-drop BE-to-FE DTO parity, `:::question` Decision Canvas, Architecture Health Scorecard, 4-state Git Freshness, and FE/review craft upgrades).",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: approve the four-release vertically-integrated three-layer architecture plan `v0.59.0`–`v0.62.0` keeping 9 inline skills and `1 task = 1 branch = 1 PR`, starting with Release 1 `v0.59.0` establishing the `Infra <-> BE <-> FE` contract spine, `UNVERIFIED:` compaction/handoff separation, calm local-preservation refusal messaging, low-false-positive AI-slop/curly-quote/hedge-verb draft linting, on-demand `plugin/shared/writing-craft.md`, and bounded `plugin/shared/agent-core.md` density and Simplicity ladder upgrades). Extends [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md). Extended by [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (Release 2 `v0.60.0`: tight-skill 8,100-char manifest caps, 31+ bilingual routing cases, visible `Prior ruling applied:` output, `tedy help --live`, `discovery-and-elicitation.md`, `D<N>` Decision Brief Cards, `/aside` & `/wait-what`, `dev` pre-build intent + `## Review Focus`, and surfacing all 7 passive Track 3 craft assets) and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Release 3 `v0.61.0`: Guided PR Review Chapters, zero-drop BE-to-FE DTO parity, `:::question` Decision Canvas, Architecture Health Scorecard, 4-state Git Freshness, and FE/review craft upgrades), and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (Release 4 `v0.62.0`: `Ketchup` catch-up, zero-LLM `session recap|recent`, honest `Cost Data Quality` & `--compare` digest, triage Cockpit, multi-source synthesis, and ADR `0085–0089` kill criteria).",
       "decisionBullets": [
         "**Layer 1 · Infra (`docs/specs/three-layer-architecture.md`, `kit.manifest.json`, `plugin/lib/session-hooks.mjs`, `plugin/lib/action-grant.mjs`):**",
         "Publish living specification `docs/specs/three-layer-architecture.md` (registered in `kit.manifest.json` and linked from `AGENTS.md`, `README.md`, and `docs/specs/roles.md`) defini",
@@ -4287,6 +4312,10 @@
         },
         {
           "id": "0088",
+          "kind": "extends"
+        },
+        {
+          "id": "0089",
           "kind": "extends"
         }
       ],
@@ -4434,6 +4463,76 @@
         "plugin/skills/review-pr/references/draft-format.md",
         "plugin/skills/review-pr/references/stack-checks.md",
         "plugin/tests/v061-visual-zero-drop-dto-and-fe-craft.test.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0089",
+      "file": "docs/adr/0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md",
+      "title": "`Ketchup` executive catch-up, zero-LLM `session recap`/`recent`, honest `Cost Data Quality` & `--compare` digest, triage Cockpit, and multi-source synthesis",
+      "date": "2026-12-08",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: approved four-release vertically-integrated three-layer architecture plan `v0.59.0`–`v0.62.0` keeping 9 inline skills, 47 top-level CLIs, `0` npm runtime dependencies, `0` static ESM cycles, and `1 task = 1 branch = 1 PR`; Release 4 `v0.62.0` closes the final continuity, telemetry honesty, triage cockpit, and synthesis gaps across Infra, BE, and FE while registering standing kill criteria for ADRs `0085–0089`). Extends [ADR 0039](0039-a-weekly-report-only-kit-digest-with-a-kill-criterion-fixed-in-advance.md), [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md), [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md), and [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md).",
+      "decisionBullets": [
+        "**Layer 1 · Infra (`cli-registry.mjs`, `kit-governance-checks.mjs`, `kit-telemetry.mjs`):**",
+        "Keep `kit.manifest.json` flat at `47` top-level CLIs by registering `recap` and `recent` as pure-read subcommands of `tedy session` in `plugin/lib/cli-registry.mjs` and `EXTRA_CLI_",
+        "Register standing kill criteria for ADRs `0085`, `0086`, `0087`, `0088`, and `0089` in `plugin/lib/kit-telemetry.mjs` (`28` standing + `7` dated = `35` rules total).",
+        "**Layer 2 · BE (`plugin/lib/pending.mjs`, `plugin/lib/session-search.mjs`, `plugin/lib/kit-digest.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/studio.mjs`):**",
+        "Extract shared `shortenHomePath` into `plugin/lib/shell-segments.mjs`, upgrade `plugin/lib/pending.mjs` with `classifyPendingActionability` (strictly separating `blockedBy` vs `gat",
+        "Upgrade `plugin/lib/session-search.mjs` with zero-LLM `recapSession(sessionId)` (turn count, `(~Nt)` tokens, top-5 tools `name×count`, newest-first `~/...` touched files, redacted "
+      ],
+      "predecessors": [
+        {
+          "id": "0039",
+          "kind": "extends"
+        },
+        {
+          "id": "0061",
+          "kind": "extends"
+        },
+        {
+          "id": "0071",
+          "kind": "extends"
+        },
+        {
+          "id": "0072",
+          "kind": "extends"
+        },
+        {
+          "id": "0076",
+          "kind": "extends"
+        },
+        {
+          "id": "0084",
+          "kind": "extends"
+        },
+        {
+          "id": "0086",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0089"
+      ],
+      "livePaths": [
+        "kit.manifest.json",
+        "plugin/lib/cli-registry.mjs",
+        "plugin/lib/kit-digest.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/kit-telemetry.mjs",
+        "plugin/lib/pending.mjs",
+        "plugin/lib/session-search.mjs",
+        "plugin/lib/shell-segments.mjs",
+        "plugin/lib/studio-render.mjs",
+        "plugin/lib/studio.mjs",
+        "plugin/lib/tedy-cli.mjs",
+        "plugin/shared/reviewer-reply.md",
+        "plugin/skills/advisor/references/research-and-distill.md",
+        "plugin/skills/dev/references/opening-the-pr.md",
+        "plugin/skills/pending/SKILL.md",
+        "plugin/skills/pending/references/ketchup.md"
       ],
       "historicalPaths": []
     }
@@ -5431,6 +5530,48 @@
     },
     {
       "source": "0088",
+      "target": "0086",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (Release 2 `v0.60.0`: tight-skill 8,100-char manifest caps, 31+ bilingual routi"
+    },
+    {
+      "source": "0089",
+      "target": "0039",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (per-model `spendByModel` token, cache-hit"
+    },
+    {
+      "source": "0089",
+      "target": "0061",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (on-demand craft references and role depth across all nine skills with `0` idle t"
+    },
+    {
+      "source": "0089",
+      "target": "0071",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md) (`tedy compat`, `tedy studio cockpit|canva"
+    },
+    {
+      "source": "0089",
+      "target": "0072",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`salientSearchTopic` multi-word `AND` fix and ACP subagent "
+    },
+    {
+      "source": "0089",
+      "target": "0076",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `M"
+    },
+    {
+      "source": "0089",
+      "target": "0084",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (registering standing kill criteria for ADRs `0085–0089` in `plugin/lib/ki"
+    },
+    {
+      "source": "0089",
       "target": "0086",
       "kind": "extends",
       "clause": "Extended by [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (Release 2 `v0.60.0`: tight-skill 8,100-char manifest caps, 31+ bilingual routi"
@@ -7746,9 +7887,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 10,
-      "headAdr": "0087",
+      "totalAdrs": 11,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0087",
         "0086",
         "0079",
@@ -8914,9 +9056,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/cli-registry.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0082",
+      "totalAdrs": 6,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0082",
         "0081",
         "0078",
@@ -9927,9 +10070,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-digest.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0079",
+      "totalAdrs": 9,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0079",
         "0077",
         "0076",
@@ -9951,9 +10095,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0082",
+      "totalAdrs": 5,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0082",
         "0079",
         "0077",
@@ -10000,9 +10145,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-telemetry.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0084",
+      "totalAdrs": 5,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0084",
         "0079",
         "0075",
@@ -10157,9 +10303,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pending.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0083",
+      "totalAdrs": 9,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0083",
         "0078",
         "0071",
@@ -11243,9 +11390,10 @@
       ]
     },
     "plugin/lib/session-search.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0079",
+      "totalAdrs": 3,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0079",
         "0076"
       ],
@@ -11262,9 +11410,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-segments.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0082",
+      "totalAdrs": 3,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0082",
         "0040"
       ],
@@ -11378,9 +11527,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio-render.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0088",
+      "totalAdrs": 6,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0088",
         "0079",
         "0078",
@@ -11391,9 +11541,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0088",
+      "totalAdrs": 5,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0088",
         "0079",
         "0076",
@@ -11437,9 +11588,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/tedy-cli.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0087",
+      "totalAdrs": 8,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0087",
         "0077",
         "0076",
@@ -12425,9 +12577,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/reviewer-reply.md": {
-      "totalAdrs": 4,
-      "headAdr": "0088",
+      "totalAdrs": 5,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0088",
         "0080",
         "0063",
@@ -12806,9 +12959,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/advisor/references/research-and-distill.md": {
-      "totalAdrs": 1,
-      "headAdr": "0069",
+      "totalAdrs": 2,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0069"
       ],
       "partiallyAmendedAdrs": [],
@@ -13078,9 +13232,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/dev/references/opening-the-pr.md": {
-      "totalAdrs": 7,
-      "headAdr": "0088",
+      "totalAdrs": 8,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0088",
         "0086",
         "0061"
@@ -13876,9 +14031,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/pending/SKILL.md": {
-      "totalAdrs": 8,
-      "headAdr": "0080",
+      "totalAdrs": 9,
+      "headAdr": "0089",
       "governingAdrs": [
+        "0089",
         "0080",
         "0023"
       ],
@@ -13900,6 +14056,15 @@
         "0018",
         "0015"
       ]
+    },
+    "plugin/skills/pending/references/ketchup.md": {
+      "totalAdrs": 1,
+      "headAdr": "0089",
+      "governingAdrs": [
+        "0089"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
     },
     "plugin/skills/pm/SKILL.md": {
       "totalAdrs": 16,
@@ -18965,6 +19130,11 @@
     },
     {
       "from": "docs/specs/research-governance.md",
+      "to": "plugin/skills/advisor/references/research-and-distill.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
       "to": "plugin/skills/devops/evals/harness/eval-options.mjs",
       "kind": "specifies"
     },
@@ -19215,6 +19385,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/skills/dev/references/opening-the-pr.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/skills/dev/references/performance-and-benchmarks.md",
       "kind": "specifies"
     },
@@ -19231,6 +19406,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/skills/pending/SKILL.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/skills/pending/references/ketchup.md",
       "kind": "specifies"
     },
     {
@@ -21914,6 +22094,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/pending.mjs",
+      "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/pr-env-names.mjs",
       "to": "plugin/lib/comment-scan.mjs",
       "kind": "imports"
@@ -22575,6 +22760,11 @@
     },
     {
       "from": "plugin/lib/session-search.mjs",
+      "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-search.mjs",
       "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
     },
@@ -22676,6 +22866,11 @@
     {
       "from": "plugin/lib/status-plan.mjs",
       "to": "plugin/lib/status-flow.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/studio-render.mjs",
+      "to": "plugin/lib/kit-digest.mjs",
       "kind": "imports"
     },
     {
@@ -24236,6 +24431,31 @@
     {
       "from": "plugin/skills/pending/SKILL.md",
       "to": "plugin/scripts/pending.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pending/SKILL.md",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pending/SKILL.md",
+      "to": "plugin/skills/pending/references/ketchup.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/pending/references/ketchup.md",
+      "to": "plugin/scripts/handoff.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pending/references/ketchup.md",
+      "to": "plugin/scripts/pending.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/pending/references/ketchup.md",
+      "to": "plugin/scripts/tedy.mjs",
       "kind": "cli-call"
     },
     {
@@ -29040,6 +29260,81 @@
     },
     {
       "from": "plugin/tests/v061-visual-zero-drop-dto-and-fe-craft.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/kit-ctl.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/kit-digest.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/kit-telemetry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/pending.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/session-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/studio.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/tedy-cli.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/lib/ui-layout-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/shared/reviewer-reply.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/skills/advisor/references/research-and-distill.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/skills/dev/references/opening-the-pr.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/skills/pending/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
+      "to": "plugin/skills/pending/references/ketchup.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v062-ketchup-session-recap-honest-digest-and-cockpit.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

@@ -8,8 +8,8 @@ import { buildDiffContextPack, scanRepoRange } from "./domain-check.mjs";
 import { verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo } from "./kb-search.mjs";
 import { collectGitFreshness, inspectKit } from "./kit-ctl.mjs";
-import { spendByModel, transcriptEntries } from "./kit-digest.mjs";
-import { waitingText } from "./pending.mjs";
+import { activeSessionMs, classifyCostMetrics, spendByModel, transcriptEntries } from "./kit-digest.mjs";
+import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -43,17 +43,21 @@ export async function generateCockpit({ repo, outFile, includeTranscripts = true
   const graph = existsSync(graphPath) ? JSON.parse(readFileSync(graphPath, "utf8")) : { adrs: [], surfaceOverlaps: {}, moduleEdges: [] };
   const sync = verifyTargetSync({ gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), state: stateDir(env) });
   const resolvedMap = resolveMap(cwd, join(profileDir(env), "projects"));
-  const pendingText = resolvedMap ? waitingText(resolvedMap.map, { offline: true }) || "Nothing waits on the user." : "No project map resolved for cwd.";
+  const pendingSummary = resolvedMap ? collectPendingSummary(resolvedMap.map, { offline: true }) : null;
+  const pendingText = pendingSummary ? formatPendingSummary(pendingSummary) || "Nothing waits on the user." : "No project map resolved for cwd.";
   let models = {};
+  let activeMs = 0;
   if (includeTranscripts) {
     const since = Date.now() - 7 * 86400000;
     const entries = await transcriptEntries(since);
     models = spendByModel(entries.items, since);
+    activeMs = activeSessionMs(entries.items, since);
   }
+  const costQuality = classifyCostMetrics(models);
   const target = outFile ? resolve(cwd, outFile) : repo ? join(kitRepo, "plans/reports/kit-cockpit.html") : resolve(cwd, "plans/reports/kit-cockpit.html");
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, renderCockpitHtml({ inspect, graph, sync, models, pendingText }), "utf8");
-  return { ok: true, file: target, version: inspect.version, modelCount: Object.keys(models).length };
+  writeFileSync(target, renderCockpitHtml({ inspect, graph, sync, models, pendingText, pendingSummary, costQuality, activeMs }), "utf8");
+  return { ok: true, file: target, version: inspect.version, modelCount: Object.keys(models).length, costStatus: costQuality.costStatus, activeMs };
 }
 
 export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {

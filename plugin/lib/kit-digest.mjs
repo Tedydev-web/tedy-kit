@@ -20,6 +20,145 @@ const SAMPLES = 5;
 const NOT_TYPED = /^(Delegated task |Another Claude session sent a message)/;
 const EARLIER = /lúc trước|lần trước|hôm trước|hôm qua (tôi |mình |anh |em )?(đã |có )?gửi|(tôi|anh|mình) (đã|có) (nói|gửi|bảo|dặn|chốt)|as I (said|mentioned)|I already (said|told|sent)/i;
 
+export function formatCompactCount(n) {
+  const v = Number(n) || 0;
+  const abs = Math.abs(v);
+  if (Math.round(abs) === 0) return "0";
+  const sign = v < 0 ? "-" : "";
+  if (abs >= 999_950_000) return `${sign}${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B`;
+  if (abs >= 999_950) return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (Math.round(abs) >= 1_000) return `${sign}${(abs / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
+  return `${sign}${Math.round(abs)}`;
+}
+
+export function formatCompactDuration(ms) {
+  const totalSec = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  if (totalSec < 60) return `${totalSec}s`;
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hours > 0) return mins > 0 ? `${hours}h${mins}m` : `${hours}h`;
+  return secs > 0 ? `${mins}m${secs}s` : `${mins}m`;
+}
+
+const ACTIVE_GAP_CAP_MS = 30 * 60 * 1000;
+
+export function activeSessionMs(entries, since = 0) {
+  const bySession = new Map();
+  for (const entry of dedupeUsageEntries(entries ?? [], since)) {
+    const ts = Date.parse(entry?.at ?? "");
+    if (!Number.isFinite(ts)) continue;
+    const key = String(entry.sessionKey || `${entry.host ?? "claude"}:${entry.cwd ?? ""}`);
+    let list = bySession.get(key);
+    if (!list) {
+      list = [];
+      bySession.set(key, list);
+    }
+    list.push(ts);
+  }
+  let totalMs = 0;
+  for (const times of bySession.values()) {
+    times.sort((a, b) => a - b);
+    for (let i = 1; i < times.length; i += 1) {
+      const gap = times[i] - times[i - 1];
+      if (gap > 0 && gap <= ACTIVE_GAP_CAP_MS) totalMs += gap;
+    }
+  }
+  return totalMs;
+}
+
+function formatUsdDisplay(usd) {
+  if (usd < 0.0001) return "<$0.0001";
+  if (usd < 0.01) return `$${usd.toFixed(4)}`;
+  return `$${usd.toFixed(2)}`;
+}
+
+export function classifyCostMetrics(models = {}) {
+  let totalCalls = 0;
+  let subagentCalls = 0;
+  let unpricedCalls = 0;
+  let measuredUsd = 0;
+  let totalInput = 0;
+  let totalCacheRead = 0;
+  let totalOutput = 0;
+  let totalErrors = 0;
+  for (const row of Object.values(models ?? {})) {
+    totalCalls += Number(row?.calls) || 0;
+    subagentCalls += Number(row?.subagentCalls) || 0;
+    unpricedCalls += Number(row?.unpricedCalls) || 0;
+    measuredUsd += Number(row?.costUsd) || 0;
+    totalInput += Number(row?.input) || 0;
+    totalCacheRead += Number(row?.cacheRead) || 0;
+    totalOutput += Number(row?.output) || 0;
+    totalErrors += Number(row?.errors) || 0;
+  }
+  const mainCalls = Math.max(0, totalCalls - subagentCalls);
+  const pricedCalls = Math.max(0, mainCalls - unpricedCalls);
+  const pricedPct = mainCalls > 0 ? Math.round((100 * pricedCalls) / mainCalls) : 0;
+  const roundedUsd = Number(measuredUsd.toFixed(6));
+  let costStatus = "UNAVAILABLE";
+  let label = `UNAVAILABLE (0/${mainCalls} main calls carry costUsd; ${subagentCalls} subagent call(s) billed to parent)`;
+  if (mainCalls > 0 && pricedCalls === mainCalls && measuredUsd > 0) {
+    costStatus = "MEASURED";
+    label = `MEASURED (${formatUsdDisplay(measuredUsd)} across ${pricedCalls}/${mainCalls} main calls)`;
+  } else if (pricedCalls > 0 && measuredUsd > 0) {
+    costStatus = "ESTIMATED";
+    label = `ESTIMATED (${formatUsdDisplay(measuredUsd)} partial across ${pricedCalls}/${mainCalls} main calls; ${unpricedCalls} unpriced)`;
+  }
+  const promptTotal = totalInput + totalCacheRead;
+  const cacheHitPct = promptTotal > 0 ? Math.round((100 * totalCacheRead) / promptTotal) : 0;
+  const qualityNote =
+    costStatus === "MEASURED"
+      ? `All ${mainCalls} main calls reported explicit USD cost (${subagentCalls} subagent calls excluded from double-counting).`
+      : costStatus === "ESTIMATED"
+        ? `Partial USD billing: ${pricedCalls}/${mainCalls} main calls reported costUsd (${pricedPct}%); ${unpricedCalls} unpriced calls omit USD telemetry and are NOT $0.`
+        : `USD cost telemetry is unavailable for ${unpricedCalls}/${mainCalls} main calls (subscription/host logs omit costUsd; never treat missing billing rows as $0).`;
+  return {
+    costStatus,
+    label,
+    qualityNote,
+    totalCalls,
+    mainCalls,
+    subagentCalls,
+    pricedCalls,
+    unpricedCalls,
+    pricedPct,
+    measuredUsd: roundedUsd,
+    totalTokens: totalInput + totalCacheRead + totalOutput,
+    totalOutput,
+    totalErrors,
+    cacheHitPct,
+  };
+}
+
+export function compareDigestWindows(current, previous) {
+  const num = (v) => Number(v) || 0;
+  const fmtDelta = (cur, prev, suffix = "") => {
+    const d = Number((cur - prev).toFixed(1));
+    const sign = d > 0 ? "+" : "";
+    return `${sign}${d}${suffix}`;
+  };
+  const fmtCompactDelta = (cur, prev) => {
+    const d = cur - prev;
+    if (d === 0) return "0";
+    return `${d > 0 ? "+" : "-"}${formatCompactCount(Math.abs(d))}`;
+  };
+  return {
+    commitsDelta: num(current?.commits) - num(previous?.commits),
+    mergedDelta: num(current?.merged) - num(previous?.merged),
+    reworkedDelta: num(current?.reworked) - num(previous?.reworked),
+    outputDelta: num(current?.output) - num(previous?.output),
+    cacheHitDelta: Number((num(current?.cacheHitPct) - num(previous?.cacheHitPct)).toFixed(1)),
+    summaryLine: [
+      `commits ${fmtDelta(num(current?.commits), num(previous?.commits))}`,
+      `merged ${fmtDelta(num(current?.merged), num(previous?.merged))}`,
+      `reworked ${fmtDelta(num(current?.reworked), num(previous?.reworked))}`,
+      `output ${formatCompactCount(num(current?.output))} (${fmtCompactDelta(num(current?.output), num(previous?.output))})`,
+      `cacheHit ${fmtDelta(num(current?.cacheHitPct), num(previous?.cacheHitPct), "%")}`,
+    ].join(" · "),
+  };
+}
+
 export function commitTypes(subjects) {
   const types = {};
   for (const subject of subjects) {
@@ -29,15 +168,24 @@ export function commitTypes(subjects) {
   return { types, changes: subjects.filter((subject) => ["feat", "fix"].includes(subject.match(TYPE)?.[1])) };
 }
 
-export function prOutcomes(prs, since) {
-  const inside = (at) => Boolean(at) && Date.parse(at) >= since;
+export function prOutcomes(prs, since, until = Infinity) {
+  const inside = (at) => {
+    if (!at) return false;
+    const ms = Date.parse(at);
+    return Number.isFinite(ms) && ms >= since && ms < until;
+  };
   const byOthers = (pr) => (pr.reviews ?? []).filter((review) => review.submittedAt && review.author?.login !== pr.author?.login);
   const firstReview = (pr) => Math.min(...byOthers(pr).map((review) => Date.parse(review.submittedAt)));
   return {
     opened: prs.filter((pr) => inside(pr.createdAt)).length,
     merged: prs.filter((pr) => inside(pr.mergedAt)).length,
     closedUnmerged: prs.filter((pr) => pr.state === "CLOSED" && inside(pr.closedAt)).length,
-    open: prs.filter((pr) => pr.state === "OPEN").length,
+    open: prs.filter((pr) => {
+      if (pr.state !== "OPEN") return false;
+      if (pr.updatedAt) return inside(pr.updatedAt);
+      if (until === Infinity) return true;
+      return !pr.createdAt || Date.parse(pr.createdAt) < until;
+    }).length,
     reviewed: prs.filter((pr) => byOthers(pr).some((review) => inside(review.submittedAt))).length,
     changesRequested: prs.filter((pr) => byOthers(pr).some((review) => review.state === "CHANGES_REQUESTED" && inside(review.submittedAt))).length,
     reworked: prs.filter((pr) => (pr.commits ?? []).some((commit) => inside(commit.committedDate) && Date.parse(commit.committedDate) > firstReview(pr))).length,
@@ -540,7 +688,7 @@ const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encodin
 function pullRequests(dir, since) {
   try {
     const gh = (args) => JSON.parse(execFileSync("gh", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }));
-    const items = gh(["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "number,state,createdAt,mergedAt,closedAt,author,reviews"]);
+    const items = gh(["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "number,state,createdAt,updatedAt,mergedAt,closedAt,author,reviews"]);
     return { items: items.map((pr) => (pr.reviews.some((review) => review.author?.login !== pr.author?.login) ? { ...pr, commits: gh(["pr", "view", String(pr.number), "--json", "commits"]).commits } : pr)) };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
@@ -555,8 +703,9 @@ const firstLine = (file) => readFileSync(file, "utf8").split("\n")[0];
 export async function check(argv = process.argv.slice(2), deps = {}) {
   const at = argv.indexOf("--repo");
   const repo = at === -1 ? null : argv[at + 1];
+  const compare = argv.includes("--compare");
   if (!repo) {
-    console.error("usage: kit-digest.mjs --repo <tedy-kit checkout>");
+    console.error("usage: kit-digest.mjs --repo <tedy-kit checkout> [--compare]");
     return 2;
   }
   const d = {
@@ -583,13 +732,23 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   }
   const commits = commitTypes(d.commits(since));
   const tags = d.tags(since);
+  const prevSince = since - WEEK_MS;
+  const prFetchSince = compare ? prevSince : since;
   const clients = loadMaps().map((entry) => entry.map).filter((map) => map?.name && Array.isArray(map.paths) && map.name !== kit.name);
-  const outcomes = clients.map((map) => {
+  const clientPrSets = clients.map((map) => {
     const dirs = repoDirs(map);
-    const results = dirs.map((dir) => d.prs(dir, since));
+    const results = dirs.map((dir) => d.prs(dir, prFetchSince));
     const failed = results.find((result) => result.error);
-    return failed ? { name: map.name, error: failed.error } : { name: map.name, ...prOutcomes(results.flatMap((result) => result.items), since), waiting: draftFiles(dirs).length };
+    return { map, dirs, failed, allItems: failed ? [] : results.flatMap((result) => result.items) };
   });
+  const outcomes = clientPrSets.map(({ map, dirs, failed, allItems }) =>
+    failed ? { name: map.name, error: failed.error } : { name: map.name, ...prOutcomes(allItems, since), waiting: draftFiles(dirs).length },
+  );
+  const prevOutcomes = compare
+    ? clientPrSets.map(({ map, failed, allItems }) =>
+        failed ? { name: map.name, error: failed.error } : { name: map.name, ...prOutcomes(allItems, prevSince, since) },
+      )
+    : [];
   const rows = outcomes.map((o) => (o.error ? `| ${o.name} | gh failed: ${o.error} |` : `| ${o.name} | ${o.opened} | ${o.merged} | ${o.closedUnmerged} | ${o.open} | ${o.reviewed} | ${o.changesRequested} | ${o.reworked} | ${o.waiting} |`));
   const merged = outcomes.reduce((sum, o) => sum + (o.merged ?? 0), 0);
   const reworked = outcomes.reduce((sum, o) => sum + (o.reworked ?? 0), 0);
@@ -614,8 +773,42 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const shares = `kit ${share(kit.name)}%, unmapped ${share("unmapped")}%`;
   const counts = Object.entries(commits.types).map(([type, count]) => `${type} ${count}`).join(", ");
   const total = Object.values(commits.types).reduce((sum, count) => sum + count, 0);
+  const costQuality = classifyCostMetrics(models);
+  const activeMs = activeSessionMs(transcripts.items, since);
+  const activePart = activeMs > 0 ? ` · active ${formatCompactDuration(activeMs)}` : "";
+  const attentionItems = [];
+  if (reworked > 0) attentionItems.push(`Rework: ${reworked} PR(s) received commits after review.`);
+  if (forensics.drops.warmDrops > 0) attentionItems.push(`Cache stability: ${forensics.drops.warmDrops} warm drop(s), ${formatCompactCount(cacheCost.coldExtraTokens)} extra cold tokens.`);
+  if (costQuality.totalErrors > 0) attentionItems.push(`Tool/model errors: ${costQuality.totalErrors} error(s) in window.`);
+  if (earlier.total > 0) attentionItems.push(`Earlier-work recalls: ${earlier.total} prompt(s) referenced past sessions.`);
+  let compareLine = "";
+  if (compare) {
+    const prevTranscripts = await d.entries(prevSince);
+    const prevItems = (prevTranscripts.items ?? []).filter((e) => {
+      const t = Date.parse(e?.at ?? "");
+      return Number.isFinite(t) && t >= prevSince && t < since;
+    });
+    const prevModels = spendByModel(prevItems, prevSince);
+    const prevCost = classifyCostMetrics(prevModels);
+    const prevCommits = d.commits(prevSince);
+    const prevCommitCount = Math.max(0, prevCommits.length - total);
+    const prevMerged = prevOutcomes.reduce((sum, o) => sum + (o.merged ?? 0), 0);
+    const prevReworked = prevOutcomes.reduce((sum, o) => sum + (o.reworked ?? 0), 0);
+    const cmp = compareDigestWindows(
+      { commits: total, merged, reworked, output, cacheHitPct: costQuality.cacheHitPct },
+      { commits: prevCommitCount, merged: prevMerged, reworked: prevReworked, output: prevCost.totalOutput, cacheHitPct: prevCost.cacheHitPct },
+    );
+    compareLine = `Week-over-week (--compare, prior 7d from ${day(prevSince)}): ${cmp.summaryLine}.`;
+  }
   const report = [
     `# Kit digest ${day(now)}, 7 days from ${day(since)}`,
+    "",
+    `Hero: ${total} kit commits · ${merged} merged PR(s) · ${reworked} reworked · ${formatCompactCount(costQuality.totalTokens)} tokens (${costQuality.cacheHitPct}% cache hit)${activePart} · Cost: ${costQuality.label}.`,
+    ...(compareLine ? [compareLine] : []),
+    "",
+    "## Worth Your Attention",
+    "",
+    ...(attentionItems.length ? attentionItems.slice(0, 3).map((item) => `- ${item}`) : ["- Clean 7-day window: 0 rework, 0 warm cache drops, 0 tool errors."]),
     "",
     "## Kit",
     "",
@@ -643,6 +836,10 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "| model | calls (sub) | unpriced | input and cache write | cache write (>200K) | cache read | cache hit % | output | errors |",
     "|---|---|---|---|---|---|---|---|---|",
     ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} (${row.subagentCalls ?? 0}) | ${row.unpricedCalls ?? 0} | ${row.input} | ${row.cacheWrite ?? 0} (${row.sawtoothCalls ?? 0}) | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
+    "",
+    "## Cost Data Quality",
+    "",
+    `Status: ${costQuality.costStatus} — ${costQuality.qualityNote}`,
     "",
     "## Cache forensics (TTL G/W, drops, and context ceiling)",
     "",

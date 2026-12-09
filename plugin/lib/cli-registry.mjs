@@ -152,7 +152,7 @@ export function isReadOnlyTedyArgs(args) {
   if (args.length === 2 && (args[1] === "--help" || args[1] === "-h")) return true;
   if (sub === "ui-check") return isSafeLocalUiCheckArgs(args.slice(1));
   if (sub === "kb") return ["search", "agenda", "get", "stats", "--help", "-h"].includes(args[1] ?? "--help");
-  if (sub === "session") return ["search", "around", "stats", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "session") return ["search", "around", "recap", "recent", "stats", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "handoff") return ["list", "check", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "outbox") return ["summary", "list", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "undo") return ["list", "--help", "-h"].includes(args[1] ?? "--help");

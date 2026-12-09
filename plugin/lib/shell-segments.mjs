@@ -516,6 +516,15 @@ export function expandHome(path) {
   return path;
 }
 
+export function shortenHomePath(filePath, home = homedir()) {
+  const s = String(filePath ?? "");
+  const h = String(home ?? "").replace(/\/+$/, "");
+  if (!h || !s) return s;
+  if (s === h) return "~";
+  if (s.startsWith(`${h}/`)) return `~/${s.slice(h.length + 1)}`;
+  return s;
+}
+
 export function* walkSegments(command, cwd) {
   for (const { text, dir, changesDir } of walkCommands(command, cwd).parts) if (!changesDir) yield { dir, tokens: tokenize(text) };
 }

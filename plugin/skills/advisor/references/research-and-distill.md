@@ -47,3 +47,11 @@ Never judge a project by its README, star count, or marketing thread:
 4. **Persist durable knowledge (when working on `tedy-kit`):**
    - GitHub dissections become public cards in `docs/prior-art/<slug>.md`; multi-source syntheses become notes in `docs/prior-art/private/notes/` (when the private overlay exists) with domain tags that govern automatic TTL (`45d` for `ai-models/platform/cost`, `90d` for `agent-skills/guardrails/evals/research`, `180d` for core systems).
    - Run `node plugin/scripts/prior-art-index.mjs write`, `node plugin/scripts/prior-art-index.mjs check`, and `node plugin/scripts/prior-art-verify.mjs <card-or-adr.md>` (`0 broken` required).
+
+## 5. Multi-Source Cross-Synthesis, Orthogonal Tension Ledger & Zero-Quota Honesty
+
+Whenever a research deliverable compares 3 or more sources, structure the synthesis with three mechanical anti-blurring tables instead of narrative prose:
+
+1. **`Source × Theme` Cross-Synthesis Matrix:** Put verified `[Sn]` sources on rows and orthogonal design themes on columns; each cell states the concrete mechanism/stance (`file:line` or verified quote) or `—` when the source is silent. Never smooth a silent source into "agrees" or attribute one repo's pattern to the whole field.
+2. **Pairwise Orthogonal Tension Ledger:** Record every genuine architectural disagreement in a 4-column table: `Dimension | Option A ([S...]) | Option B ([S...]) | Trade-off & Governing Context`. Keeping tensions explicit lets the user choose a side rather than inheriting silent consensus smoothing.
+3. **Zero-Quota Honesty & Coverage Receipt:** Print the exact `sweep-receipt: sha256:...` line from `prior-art-sweep.mjs` together with every channel's raw outcome (`ok`, `need_login`, `timeout`, `error`, `fallback`, hit count) and an explicit `Unread Leads` table naming candidates skipped and why. When a channel returns `0` hits or fails auth/quota, report `0` honestly — never backfill an empty channel from training memory or fabricate source counts.
