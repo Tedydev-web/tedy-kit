@@ -1,7 +1,7 @@
-import { chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { STATE_DIR, logGate, readHookInput } from "./hook-io.mjs";
+import { STATE_DIR, atomicWriteSync, logGate, readHookInput } from "./hook-io.mjs";
 import { recordActionGrants } from "./action-grant.mjs";
 import { chatLanguage, labels } from "./labels.mjs";
 
@@ -91,9 +91,7 @@ export function recordRunApprovals(input, { dir = runApprovalsDir(), lang, now =
   chmodSync(dir, 0o700);
   return approvals.map(({ sha, scope }) => {
     const file = join(dir, `${sha}.json`);
-    const tmp = `${file}.tmp-${process.pid}`;
-    writeFileSync(tmp, `${JSON.stringify({ created: now, session_id: input.session_id ?? null, tool_use_id: input.tool_use_id ?? null, scope })}\n`, { mode: 0o600 });
-    renameSync(tmp, file);
+    atomicWriteSync(file, `${JSON.stringify({ created: now, session_id: input.session_id ?? null, tool_use_id: input.tool_use_id ?? null, scope })}\n`, { mode: 0o600 });
     return sha;
   });
 }

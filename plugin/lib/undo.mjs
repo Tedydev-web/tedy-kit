@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { atomicWriteSync } from "./hook-io.mjs";
 import { stateDir } from "./state-dir.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
@@ -26,9 +27,7 @@ export function recordUndo(entry, { state = stateDir(), now = Date.now() } = {})
   const id = `${now}-${randomBytes(3).toString("hex")}`;
   const record = { id, at: new Date(now).toISOString(), undoneAt: null, ...entry };
   const file = join(dir, `${id}.json`);
-  const tmp = `${file}.tmp-${process.pid}`;
-  writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  atomicWriteSync(file, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
   pruneUndo(dir);
   return record;
 }
@@ -101,9 +100,7 @@ export function popUndo(targetId = null, { state = stateDir(), scriptsDir = SCRI
   const message = applyUndoRecord(chosen, { scriptsDir, exec });
   const file = join(dir, `${chosen.id}.json`);
   const updated = { ...chosen, undoneAt: new Date(now).toISOString() };
-  const tmp = `${file}.tmp-${process.pid}`;
-  writeFileSync(tmp, `${JSON.stringify(updated, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  atomicWriteSync(file, `${JSON.stringify(updated, null, 2)}\n`, { mode: 0o600 });
   return { record: updated, message };
 }
 

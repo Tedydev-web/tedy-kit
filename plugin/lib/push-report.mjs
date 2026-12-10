@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, existsSync, lstatSync, readFileSync, readSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isScannedFile, newComments } from "./comment-scan.mjs";
 import { CTX_TOOL, bashInputs, classify } from "../gates/git-gate.mjs";
 import { walkCommands } from "./shell-segments.mjs";
 import { strings } from "../gates/tracker-token-gate.mjs";
 import { commandHead } from "./gate-log-call.mjs";
-import { gateSwitches, logGate, readHookInput, spillHookOutput } from "./hook-io.mjs";
+import { gateSwitches, logGate, openRegularFileReadOnly, readHookInput, spillHookOutput } from "./hook-io.mjs";
 import { revokeSessionGrants, rootSession } from "./action-grant.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
@@ -98,6 +99,55 @@ const listed = (items) => items.slice(0, MAX_SHOWN).map((item) => `  - ${item}`)
 
 export const pushFailed = (output) => /failed to push|\[rejected\]|^fatal:/m.test(output);
 
+const PERSISTED_TAIL_BYTES = 65_536;
+
+export function recoverPersistedToolOutput(toolResponse, env = process.env) {
+  const rawPath = toolResponse?.persistedOutputPath ?? toolResponse?.persisted_output_path;
+  if (typeof rawPath !== "string" || !rawPath.trim()) return "";
+  let fd;
+  try {
+    const home = env?.HOME || homedir();
+    const configRoot = env?.CLAUDE_CONFIG_DIR ? resolve(env.CLAUDE_CONFIG_DIR) : join(home, ".claude");
+    const projectsRoot = join(configRoot, "projects");
+    if (!existsSync(projectsRoot) || !existsSync(rawPath)) return "";
+    if (lstatSync(rawPath).isSymbolicLink()) return "";
+    const realProjects = realpathSync(projectsRoot);
+    const realFile = realpathSync(rawPath);
+    if (!realFile.startsWith(realProjects + sep)) return "";
+    const rel = realFile.slice(realProjects.length + 1);
+    const segments = rel.split(sep);
+    if (!segments.slice(0, -1).includes("tool-results")) return "";
+    const opened = openRegularFileReadOnly(realFile);
+    fd = opened.fd;
+    const size = opened.stat.size;
+    if (size <= 0) return "";
+    const len = Math.min(size, PERSISTED_TAIL_BYTES);
+    const buf = Buffer.allocUnsafe(len);
+    const bytesRead = readSync(fd, buf, 0, len, size - len);
+    let start = 0;
+    if (len < size) {
+      while (start < bytesRead && (buf[start] & 0xc0) === 0x80) start += 1;
+    }
+    const decoded = buf.subarray(start, bytesRead).toString("utf8");
+    if (len < size) {
+      const nl = decoded.indexOf("\n");
+      return nl === -1 ? ` ${decoded}` : decoded.slice(nl + 1);
+    }
+    return decoded;
+  } catch (error) {
+    logGate({ hook: "push-report", decision: "persisted-output-read-failed", error: error.message });
+    return "";
+  } finally {
+    if (fd !== undefined) {
+      try {
+        closeSync(fd);
+      } catch (closeError) {
+        logGate({ hook: "push-report", decision: "persisted-fd-close-failed", error: closeError.message });
+      }
+    }
+  }
+}
+
 export function batchFailed(input, output) {
   if (input?.tool_response?.interrupted === true) return true;
   const code = input?.tool_response?.exitCode ?? input?.tool_response?.exit_code;
@@ -128,7 +178,9 @@ export function run() {
   const { inputs = [] } = bashInputs(input);
   const command = inputs.map((item) => item.tool_input?.command ?? "").join("\n");
   try {
-    const output = CTX_TOOL.test(String(input.tool_name ?? "")) ? strings(input.tool_response).join("\n") : `${input.tool_response?.stdout ?? ""}\n${input.tool_response?.stderr ?? ""}`;
+    const inlineOutput = CTX_TOOL.test(String(input.tool_name ?? "")) ? strings(input.tool_response).join("\n") : `${input.tool_response?.stdout ?? ""}\n${input.tool_response?.stderr ?? ""}`;
+    const persistedOutput = recoverPersistedToolOutput(input.tool_response);
+    const output = persistedOutput ? `${inlineOutput}\n${persistedOutput}` : inlineOutput;
     revokeOnBatchFailure(input, command, output);
     const targets = [...new Set(inputs.flatMap((item) => pushTargets(item.tool_input?.command ?? "", item.cwd ?? process.cwd())))];
     if (!targets.length) process.exit(0);

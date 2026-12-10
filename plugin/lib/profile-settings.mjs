@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES } from "./profile-config.mjs";
 import { validateMap } from "./project-map-schema.mjs";
-import { ALL_GATES_ON } from "./hook-io.mjs";
+import { ALL_GATES_ON, atomicWriteSync } from "./hook-io.mjs";
 
 const SETTINGS = Object.freeze({
   ...Object.fromEntries([...PERSONAL_GATES, "pushExempt", "approvals"].map((key) => [key, ["gates", key]])),
@@ -26,9 +26,7 @@ const parseValue = (text) => {
 };
 
 function writeJson(file, data) {
-  const temporary = `${file}.tmp-${process.pid}`;
-  writeFileSync(temporary, `${JSON.stringify(data, null, 2)}\n`);
-  renameSync(temporary, file);
+  atomicWriteSync(file, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o644 });
 }
 
 const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});

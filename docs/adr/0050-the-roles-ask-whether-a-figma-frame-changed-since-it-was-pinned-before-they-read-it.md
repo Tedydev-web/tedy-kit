@@ -1,6 +1,6 @@
 # 0050: The roles ask whether a Figma frame changed since it was pinned, before they read it
 
-Status: accepted 2026-11-26 (user decision: asked for an audit of how far the kit uses the tools it has, then chose "one composed command plus one step" over an automatic line at role start and over doing nothing, and asked for it to be built at once)
+Status: accepted 2026-11-26 (user decision: asked for an audit of how far the kit uses the tools it has, then chose "one composed command plus one step" over an automatic line at role start and over doing nothing, and asked for it to be built at once). Reviewed 2026-12-10 and extended by [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (measured `0/15` = `0%` adherence across Figma role sessions with `7/15` using MCP Figma directly; user chose to keep `figma-read.mjs changes` as an on-demand CLI and NOT add automatic role-start prints so the cached prefix stays clean).
 
 ## Context
 

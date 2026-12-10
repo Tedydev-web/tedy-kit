@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stamp } from "./pending.mjs";
 import { itemCommand } from "./publish-batch.mjs";
-import { STATE_DIR } from "./hook-io.mjs";
+import { STATE_DIR, atomicWriteSync } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
 import { batchItems, sweepPlan } from "./status-plan.mjs";
 import { resolveMap } from "./project-map.mjs";
@@ -42,9 +42,7 @@ function readAll(dir) {
 export const readSince = (name, dir = STATE_DIR) => readAll(dir)[name] ?? null;
 
 export function writeSince(name, at, dir = STATE_DIR) {
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(`${sincePath(dir)}.tmp`, `${JSON.stringify({ ...readAll(dir), [name]: at }, null, 2)}\n`);
-  renameSync(`${sincePath(dir)}.tmp`, sincePath(dir));
+  atomicWriteSync(sincePath(dir), `${JSON.stringify({ ...readAll(dir), [name]: at }, null, 2)}\n`, { mode: 0o644 });
 }
 
 function listedPrs(map, since, withOpen) {

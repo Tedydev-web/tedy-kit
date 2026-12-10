@@ -1,8 +1,8 @@
-import { closeSync, existsSync, fstatSync, openSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { githubWriteDryRun, parseFlags } from "../lib/cli-flags.mjs";
 import { parseDraft } from "../lib/draft-lint.mjs";
-import { readTranscriptTail, resolveTranscriptPath } from "../lib/hook-io.mjs";
+import { openRegularFileReadOnly, readTranscriptTail, resolveTranscriptPath } from "../lib/hook-io.mjs";
 import { itemCommand, parseArgs, readBatch, shownSummary } from "../lib/publish-batch.mjs";
 import { expandHome, splitSegments, tokenize } from "../lib/shell-segments.mjs";
 import { commandTokens, dataOnlyCommand, kitScriptCall } from "../lib/shell-unreadable.mjs";
@@ -118,9 +118,9 @@ export function transcriptSince(path, sinceMs) {
   const resolved = resolveTranscriptPath(path);
   let size = 0;
   try {
-    const descriptor = openSync(resolved, "r");
-    size = fstatSync(descriptor).size;
-    closeSync(descriptor);
+    const { fd, stat } = openRegularFileReadOnly(resolved);
+    size = stat.size;
+    closeSync(fd);
   } catch {
     return [];
   }

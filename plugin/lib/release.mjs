@@ -285,7 +285,7 @@ export function run() {
     return exitAfterOutput(0);
   }
   const code = release(tag);
-  if (code === 0) process.stdout.write(`release: ${tag} is live; run /reload-plugins in each open session\n`);
+  if (code === 0) process.stdout.write(`release: ${tag} is live; Claude Code >=2.1.339 hot-loads new installs, while open sessions and Antigravity pick up local updates via /reload-plugins or a fresh session\n`);
   exitAfterOutput(code);
 }
 

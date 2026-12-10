@@ -310,35 +310,152 @@ function extractActiveRetiredPlugins(lines) {
   return [...found].sort();
 }
 
+function extractMemoryMarkdownLinks(lines) {
+  const targets = [];
+  let inFence = false;
+  let inFrontmatter = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (i === 0 && line.trim() === "---") {
+      inFrontmatter = true;
+      continue;
+    }
+    if (inFrontmatter) {
+      if (line.trim() === "---") inFrontmatter = false;
+      continue;
+    }
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const withoutCode = line.replace(/`[^`]*`/g, "");
+    for (const m of withoutCode.matchAll(/\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
+      const target = m[1].trim();
+      if (!target || /^(?:https?:|mailto:|file:|#)/i.test(target)) continue;
+      if (!target.endsWith(".md") && !target.includes("/") && !target.startsWith("~/")) continue;
+      targets.push(target);
+    }
+  }
+  return targets;
+}
+
+function extractAtImports(lines) {
+  const imports = [];
+  let inFence = false;
+  let inFrontmatter = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (i === 0 && line.trim() === "---") {
+      inFrontmatter = true;
+      continue;
+    }
+    if (inFrontmatter) {
+      if (line.trim() === "---") inFrontmatter = false;
+      continue;
+    }
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const agyMatch = /^\s*@\[([^\]]+)\]\(([^)]+)\)\s*$/.exec(line);
+    if (agyMatch) {
+      const raw = agyMatch[2].trim();
+      if (raw && !/^(?:https?:|mailto:|#)/i.test(raw)) imports.push(raw);
+      continue;
+    }
+    const match = /^\s*@([^\s`\[]+)/.exec(line);
+    if (!match) continue;
+    const raw = match[1].trim();
+    if (raw && (raw.includes("/") || raw.endsWith(".md") || raw.startsWith("~") || raw.startsWith("."))) {
+      imports.push(raw);
+    }
+  }
+  return imports;
+}
+
 export function memoryHygieneWarnings(env = process.env) {
   const warnings = [];
-  const projectsRoot = env.TEDY_CLAUDE_PROJECTS_DIR || join(env.HOME || homedir(), ".claude", "projects");
-  if (!existsSync(projectsRoot)) return warnings;
-  let entries;
-  try {
-    entries = readdirSync(projectsRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-  } catch {
-    return warnings;
-  }
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const memFile = join(projectsRoot, entry.name, "memory", "MEMORY.md");
-    if (!existsSync(memFile)) continue;
+  const home = env.HOME || homedir();
+  const resolveWithHome = (baseDir, rawTarget) => {
+    const expanded = rawTarget.startsWith("~/") ? join(home, rawTarget.slice(2)) : rawTarget;
+    return isAbsolute(expanded) ? expanded : resolve(baseDir, expanded);
+  };
+  const projectsRoot = env.TEDY_CLAUDE_PROJECTS_DIR || join(home, ".claude", "projects");
+  if (existsSync(projectsRoot)) {
+    let entries = [];
     try {
-      const raw = readFileSync(memFile, "utf8");
-      const bytes = Buffer.byteLength(raw, "utf8");
-      const lines = raw ? raw.replace(/\r?\n$/, "").split("\n") : [];
-      const lineCount = lines.length;
-      if (lineCount > MEMORY_LINE_WARN || bytes > MEMORY_BYTES_WARN) {
-        warnings.push(
-          `warn memory-hygiene: ${memFile} has ${lineCount} lines (${(bytes / 1024).toFixed(1)} KB), approaching Claude Code's 200-line/25 KB truncation cap; trim index and move details into topic files`,
-        );
+      entries = readdirSync(projectsRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    } catch (err) {
+      if (err?.code !== "ENOENT") warnings.push(`warn memory-hygiene: could not list ${projectsRoot} (${err?.code || err?.message})`);
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const memDir = join(projectsRoot, entry.name, "memory");
+      const memFile = join(memDir, "MEMORY.md");
+      if (!existsSync(memFile)) continue;
+      try {
+        const raw = readFileSync(memFile, "utf8");
+        const bytes = Buffer.byteLength(raw, "utf8");
+        const lines = raw ? raw.replace(/\r?\n$/, "").split("\n") : [];
+        const lineCount = lines.length;
+        if (lineCount > MEMORY_LINE_WARN || bytes > MEMORY_BYTES_WARN) {
+          warnings.push(
+            `warn memory-hygiene: ${memFile} has ${lineCount} lines (${(bytes / 1024).toFixed(1)} KB), approaching Claude Code's 200-line/25 KB truncation cap; trim index and move details into topic files`,
+          );
+        }
+        const retired = extractActiveRetiredPlugins(lines);
+        if (retired.length) {
+          warnings.push(`warn memory-hygiene: ${memFile} still references retired plugin (${retired.join(", ")}); remove stale pointers`);
+        }
+        const links = extractMemoryMarkdownLinks(lines);
+        const linkedFiles = new Set();
+        const dangling = [];
+        for (const target of links) {
+          const resolvedTarget = resolveWithHome(memDir, target);
+          linkedFiles.add(resolvedTarget);
+          if (!existsSync(resolvedTarget)) dangling.push(target);
+        }
+        if (dangling.length) {
+          warnings.push(`warn memory-hygiene: ${memFile} has dangling link(s): ${[...new Set(dangling)].sort().join(", ")}`);
+        }
+        const siblingFiles = readdirSync(memDir, { withFileTypes: true })
+          .filter((e) => e.isFile() && e.name.endsWith(".md") && e.name !== "MEMORY.md")
+          .map((e) => e.name)
+          .sort();
+        const orphans = siblingFiles.filter((name) => !linkedFiles.has(resolve(memDir, name)) && !raw.includes(name));
+        if (orphans.length) {
+          warnings.push(`warn memory-hygiene: ${memDir} has orphan memory file(s) not linked from MEMORY.md: ${orphans.join(", ")}`);
+        }
+      } catch (err) {
+        if (err?.code !== "ENOENT") warnings.push(`warn memory-hygiene: could not inspect ${memFile} (${err?.code || err?.message})`);
       }
-      const retired = extractActiveRetiredPlugins(lines);
-      if (retired.length) {
-        warnings.push(`warn memory-hygiene: ${memFile} still references retired plugin (${retired.join(", ")}); remove stale pointers`);
+    }
+  }
+  const isolatedProjectsOnly = Boolean(env.TEDY_CLAUDE_PROJECTS_DIR && !env.HOME && !env.TEDY_CLAUDE_MD && !env.TEDY_GEMINI_DIR && !env.TEDY_GEMINI_MD);
+  if (!isolatedProjectsOnly) {
+    const mdCandidates = [
+      env.TEDY_CLAUDE_MD || join(home, ".claude", "CLAUDE.md"),
+      env.TEDY_GEMINI_MD || join(env.TEDY_GEMINI_DIR || join(home, ".gemini"), "GEMINI.md"),
+    ];
+    for (const mdFile of mdCandidates) {
+      if (!mdFile || !existsSync(mdFile)) continue;
+      try {
+        const raw = readFileSync(mdFile, "utf8");
+        const lines = raw ? raw.replace(/\r?\n$/, "").split("\n") : [];
+        const broken = [];
+        for (const imp of extractAtImports(lines)) {
+          const target = resolveWithHome(dirname(mdFile), imp);
+          if (!existsSync(target)) broken.push(imp);
+        }
+        if (broken.length) {
+          warnings.push(`warn memory-hygiene: ${mdFile} has broken @import path(s): ${[...new Set(broken)].sort().join(", ")}`);
+        }
+      } catch (err) {
+        if (err?.code !== "ENOENT") warnings.push(`warn memory-hygiene: could not inspect ${mdFile} (${err?.code || err?.message})`);
       }
-    } catch {}
+    }
   }
   return warnings;
 }
@@ -350,10 +467,12 @@ function agyT3LinksCheck(gemini, t3Providers) {
   const expectedPlugin = existsSync(join(gemini, "config", "plugins", "tedy")) ? realpathSync(join(gemini, "config", "plugins", "tedy")) : null;
   const expectedMd = existsSync(join(gemini, "GEMINI.md")) ? realpathSync(join(gemini, "GEMINI.md")) : null;
   const broken = [];
+  const disabled = [];
   for (const entry of dirs) {
     const prov = join(t3Providers, entry.name);
     const plug = join(prov, "config", "plugins", "tedy");
     const md = join(prov, "GEMINI.md");
+    const cfgPath = join(prov, "config", "config.json");
     let plugOk = false;
     let mdOk = false;
     try {
@@ -363,8 +482,19 @@ function agyT3LinksCheck(gemini, t3Providers) {
       mdOk = Boolean(expectedMd && realpathSync(md) === expectedMd);
     } catch {}
     if (!plugOk || !mdOk) broken.push(entry.name);
+    if (existsSync(cfgPath)) {
+      try {
+        const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
+        if (cfg?.plugins?.tedy?.enabled === false) disabled.push(entry.name);
+      } catch {
+        disabled.push(`${entry.name} (invalid config.json)`);
+      }
+    }
   }
-  return broken.length ? [false, `unlinked provider(s): ${broken.join(", ")}; run profile.mjs antigravity-sync`] : [true, `${dirs.length} provider(s) linked`];
+  const issues = [];
+  if (broken.length) issues.push(`unlinked provider(s): ${broken.join(", ")}; run profile.mjs antigravity-sync`);
+  if (disabled.length) issues.push(`disabled in provider config.json: ${disabled.join(", ")}; enable plugins.tedy`);
+  return issues.length ? [false, issues.join("; ")] : [true, `${dirs.length} provider(s) linked`];
 }
 
 function agySettingsGuardCheck(gemini, t3Providers) {

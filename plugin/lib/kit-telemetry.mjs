@@ -177,12 +177,13 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
     { adr: "0087", id: "pre-coding-discovery-decision-briefs-and-setup-help", status: "active", observed: { windowDays: 60 }, rule: "fold discovery-and-elicitation.md, pre-build-and-focus.md, or /tedy:setup help back into core references if zero real invocations occur across 60d, and restrict D<N> briefs to Full-depth decisions if routine choices add friction" },
     { adr: "0088", id: "guided-pr-chapters-zero-drop-dto-and-fe-craft", status: "active", observed: { windowDays: 60 }, rule: "simplify Guided PR Review Chapters back to a flat sorted list if chapters bury true defects or :::question Decision Canvas / Health Scorecard record zero usage across 60d while preserving zero-drop BE-to-FE DTO parity tests" },
     { adr: "0089", id: "ketchup-session-recap-honest-digest-and-cockpit", status: "active", observed: { windowDays: 60 }, rule: "fold session recap/recent, kit-digest --compare, or cockpit triage curtains back into base commands if unused across 60d while retaining hidden-item footers, safeToPrune separation, and honest MEASURED/ESTIMATED/UNAVAILABLE cost labeling" },
+    { adr: "0090", id: "security-dual-host-caching-and-compat", status: "active", observed: { windowDays: 60 }, rule: "keep all 6 P0 security/FS fixes permanently; prune Antigravity zero-token warm-switch banner or rereadWaste counters only if zero alerts fire or false positives exceed 10% across 60d of active dual-host sessions" },
   ];
 
   const datedSpecs = [
     { adr: "0044", reviewDate: "2026-12-07", reviewedOn: "2026-12-08", outcome: "kept (2/wk <= 10 ceiling)", id: "git-stash-drop-asks", observed: { stashDropAsks, weeklyCeiling: 10 }, summary: "allow named git stash drop if weekly asks exceed 10" },
-    { adr: "0050", reviewDate: "2026-12-10", id: "figma-changes-adherence", observed: { profileExists: existsSync(profile) }, summary: "reopen role-start print if <50% of Figma role sessions run figma-read changes" },
-    { adr: "0051", reviewDate: "2026-12-10", id: "rounded-frame-hash-stability", observed: {}, summary: "re-verify stored rounded Figma frame hashes weeks after snapshot" },
+    { adr: "0050", reviewDate: "2026-12-10", reviewedOn: "2026-12-10", outcome: "demoted to on-demand CLI per user decision (0/15 = 0% adherence; 7/15 MCP Figma reads; keep role-start prefix clean)", id: "figma-changes-adherence", observed: { profileExists: existsSync(profile), measuredAdherence: "0/15" }, summary: "reopen role-start print if <50% of Figma role sessions run figma-read changes" },
+    { adr: "0051", reviewDate: "2026-12-10", reviewedOn: "2026-12-10", outcome: "kept HASH_SCHEME=2 (79/80 = 98.75% stable at 14d; 2/2 calibration pins matched)", id: "rounded-frame-hash-stability", observed: { stabilityRate: "79/80", calibrationPinsMatched: "2/2" }, summary: "re-verify stored rounded Figma frame hashes weeks after snapshot" },
     { adr: "0045", reviewDate: "2026-12-21", id: "pushed-secrets-test-fixtures", observed: { secretPushAsks }, summary: "weigh exempting test fixture folders only if gate-log asks are predominantly test fixtures" },
     { adr: "0046", reviewDate: "2026-12-23", id: "test-pipe-masked-failures", observed: { testPipeDenies }, summary: "count test-exit-status refusals vs masked non-zero reruns in transcripts" },
     { adr: "0047", reviewDate: "2026-12-23", id: "reviewer-figma-style-usage", observed: {}, summary: "count reviewer runs invoking figma-read style vs unverified colour reports" },
@@ -215,17 +216,33 @@ export function skillStocktake(repo, { state = stateDir(), days = 7, longDays = 
   const rows30 = readDedupedGateWindow(state, cut30);
   const hits7 = new Map(skills.map((id) => [id, 0]));
   const hits30 = new Map(skills.map((id) => [id, 0]));
+  const agents = {
+    reviewer: { hits7d: 0, hits30d: 0 },
+    "test-runner": { hits7d: 0, hits30d: 0 },
+  };
   const skillRe = /(?:tedy[:-]|skills\/(?:tedy-)?)([a-z][a-z0-9-]*)/g;
   for (const row of rows30) {
     if (typeof row?.at === "string" && row.at > endIso) continue;
+    const isShort = typeof row?.at === "string" && row.at >= cut7;
     const raw = `${row?.role ?? ""} ${row?.skill ?? ""} ${row?.file ?? ""} ${row?.path ?? ""} ${row?.command ?? ""}`;
     const seen = new Set();
     for (const m of raw.matchAll(skillRe)) {
       if (hits30.has(m[1])) seen.add(m[1]);
     }
+    const hookName = String(row?.hook ?? "");
+    const agentStr = `${row?.agent_type ?? ""} ${row?.role ?? ""}`;
+    if (hookName === "tester-gate" || /\b(?:tedy:)?test-runner\b/.test(agentStr)) {
+      agents["test-runner"].hits30d += 1;
+      if (isShort) agents["test-runner"].hits7d += 1;
+      if (hits30.has("tester")) seen.add("tester");
+    }
+    if (hookName === "reviewer-gate" || /\b(?:tedy:)?reviewer\b/.test(agentStr)) {
+      agents.reviewer.hits30d += 1;
+      if (isShort) agents.reviewer.hits7d += 1;
+    }
     for (const id of seen) {
       hits30.set(id, (hits30.get(id) ?? 0) + 1);
-      if (typeof row?.at === "string" && row.at >= cut7) {
+      if (isShort) {
         hits7.set(id, (hits7.get(id) ?? 0) + 1);
       }
     }
@@ -283,6 +300,7 @@ export function skillStocktake(repo, { state = stateDir(), days = 7, longDays = 
     quiet30d,
     dormant,
     bySkill,
+    agents,
     loopStatus: { healthy: staleLocks.length === 0 && lockErrors.length === 0, staleLocks, lockErrors },
   };
 }

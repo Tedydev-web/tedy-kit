@@ -256,5 +256,5 @@ test("kit-audit runs deterministic shell/comment/diff fuzzing, coding-agent red-
   assert.ok(kills.datedReviews.length >= 6);
   assert.ok(kills.datedReviews.some((r) => r.adr === "0044" && r.reviewedOn === "2026-12-08" && r.due === false));
   const futureKills = evaluateKillCriteria(REPO, { today: "2026-12-25" });
-  assert.ok(futureKills.datedReviews.some((r) => r.adr === "0050" && r.due === true));
+  assert.ok(futureKills.datedReviews.some((r) => r.adr === "0045" && r.due === true));
 });

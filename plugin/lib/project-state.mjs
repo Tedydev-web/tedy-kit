@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { STATE_DIR } from "./hook-io.mjs";
+import { STATE_DIR, atomicWriteSync } from "./hook-io.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
@@ -27,9 +27,7 @@ export function writeState(name, field, value, dir = STATE_DIR) {
   if (!rule.check(value)) throw new Error(`${field} must be ${rule.shape}, got "${value}"`);
   const file = stateFile(name, dir);
   const next = { ...readState(name, dir), [field]: value };
-  mkdirSync(join(dir, "projects"), { recursive: true });
-  writeFileSync(`${file}.tmp`, `${JSON.stringify(next, null, 2)}\n`);
-  renameSync(`${file}.tmp`, file);
+  atomicWriteSync(file, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o644 });
   return next;
 }
 

@@ -1,5 +1,4 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { atomicWriteSync } from "./hook-io.mjs";
 import { parseCalibration, sourceTerm } from "./review-calibration.mjs";
 
 const SECTION = "## Settled decisions";
@@ -65,8 +64,5 @@ export function recordItem(text, options) {
 }
 
 export function writeAtomically(file, text) {
-  mkdirSync(dirname(file), { recursive: true });
-  const temporary = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
-  writeFileSync(temporary, text);
-  renameSync(temporary, file);
+  atomicWriteSync(file, text, { mode: 0o644 });
 }

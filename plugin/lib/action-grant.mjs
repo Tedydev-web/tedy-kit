@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { isUserPrompt, logGate, readTranscriptTail } from "./hook-io.mjs";
+import { atomicWriteSync, isUserPrompt, logGate, readTranscriptTail } from "./hook-io.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -117,9 +117,7 @@ function ensurePrivateDir(dir) {
 }
 
 function writeAtomicJson(file, payload) {
-  const tmp = `${file}.tmp-${process.pid}-${Math.random().toString(16).slice(2, 8)}`;
-  writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  atomicWriteSync(file, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
 }
 
 export function rootSession(input) {

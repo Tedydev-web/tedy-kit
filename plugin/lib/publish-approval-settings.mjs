@@ -1,6 +1,7 @@
-import { chmodSync, copyFileSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { atomicWriteSync } from "./hook-io.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 import { TRACKERS, trackerWriters } from "./tracker.mjs";
 
@@ -92,10 +93,7 @@ export function writePermissions(file, { data, ask, deny }, next) {
   const backup = `${target}.tedy-backup-${new Date().toISOString().replace(/[:.]/g, "-")}`;
   copyFileSync(target, backup);
   chmodSync(backup, mode);
-  const temporary = `${target}.tedy-write-${process.pid}`;
-  writeFileSync(temporary, `${JSON.stringify({ ...data, permissions }, null, 2)}\n`, { mode });
-  chmodSync(temporary, mode);
-  renameSync(temporary, target);
+  atomicWriteSync(target, `${JSON.stringify({ ...data, permissions }, null, 2)}\n`, { mode });
   const retiredAsk = ask.filter((rule) => RETIRED_ASK_RULES.includes(rule)).length;
   const retiredDeny = deny.filter((rule) => !next.deny.includes(rule)).length;
   const addedDeny = next.deny.filter((rule) => !deny.includes(rule)).length;

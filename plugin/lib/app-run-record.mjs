@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { atomicWriteSync } from "./hook-io.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 export const appRunsDir = (state = STATE_DIR) => join(state, "app-runs");
@@ -45,9 +46,7 @@ export function recordAppRun(dir, fields, { runs = appRunsDir(), now = Date.now(
   if (!key) return null;
   mkdirSync(runs, { recursive: true, mode: 0o700 });
   const file = join(runs, key.file);
-  const tmp = `${file}.tmp-${process.pid}`;
-  writeFileSync(tmp, `${JSON.stringify({ created: now, branch: key.branch, sha: key.sha, ...fields })}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  atomicWriteSync(file, `${JSON.stringify({ created: now, branch: key.branch, sha: key.sha, ...fields })}\n`, { mode: 0o600 });
   return key;
 }
 
