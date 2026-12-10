@@ -370,7 +370,7 @@ test("a raw pass insert names the runner input form, and a raw pass git push nam
   assert.match(insert.reason, /infra-run\.mjs input <map>\/<environment> -- pass insert -m projects\/shop-api\/\.env\.dev\.pass/);
   assert.match(insert.reason, /fills? (?:it|the file) in (?:their|your) own editor/);
   const push = evaluate("pass git push", "/", inventory);
-  assert.match(push.reason, /run `git -C <pass store> push` as a plain command of its own; git-gate asks the user for it/);
+  assert.match(push.reason, /run `git -C <pass store> push` as a plain command of its own; git-gate holds it for one-way \[AP-<8hex>\] approval/);
 });
 
 test("a gpg refusal names the route that is left: verify-secret.mjs run for a value, the user's own terminal for key work, a named command for the bare form", () => {

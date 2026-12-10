@@ -1,6 +1,6 @@
 # Living specification: Approvals, script contracts, grants, and undo
 
-This page states how `tedy-kit` classifies every action into three tiers so routine and reversible work runs uninterrupted while irreversible external writes require explicit human confirmation through structured question cards. Historical rationale lives in [ADR 0022](../adr/0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](../adr/0035-approval-modes-and-one-approval-per-action.md), [ADR 0067](../adr/0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), and [ADR 0092](../adr/0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md).
+This page states how `tedy-kit` classifies every action into three tiers so routine and reversible work runs uninterrupted while irreversible external writes require explicit human confirmation through structured question cards. Historical rationale lives in [ADR 0022](../adr/0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](../adr/0035-approval-modes-and-one-approval-per-action.md), [ADR 0067](../adr/0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0092](../adr/0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md), and [ADR 0093](../adr/0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md).
 
 ## Zero shell `permissions.ask` rules
 

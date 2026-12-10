@@ -4,15 +4,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 59 entries
-- ai-models: 6 entries
+- agent-skills: 60 entries
+- ai-models: 7 entries
 - backend: 8 entries
 - blockchain: 2 entries
-- cost: 41 entries
-- evals: 34 entries
+- cost: 42 entries
+- evals: 35 entries
 - frontend: 3 entries
 - governance: 36 entries
-- guardrails: 53 entries
+- guardrails: 54 entries
 - infra: 6 entries
 - platform: 37 entries
 - product-pm: 9 entries
@@ -58,6 +58,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
   - Isolate every hook and pin `git` subprocess with `GIT_OPTIONAL_LOCKS=0` and `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false -c diff.ignoreSubmodules=all -c log.showSignature=false` (`gitutil.py` at `66903919`) so non-ASCII paths are never C-octal-quoted, `.git/index.lock` is never contended, and untrusted worktree hooks/submodules never execute
+- [anthropics/skills](anthropics-skills.md): you audit agent prompts, skill files, tool surfaces, or harness code for anti-patterns written for older Claude generations
+  - Classify every harness component into four buckets (`model-supplied guard`, `per-model setting`, `measured value`, `model-impossible fact/boundary`) with an explicit keep list protecting deterministic checks, security/permission gates, and completion-stage grading
+  - Audit guard denial messages for stale host contracts and overly broad prohibitions, because models adopt the widest reading of a denial and waste turns retrying when error messages omit the valid form
+  - Separate mechanical prompt hygiene (contradictions, CAPS boosters without gates, hard numeric word/sentence ceilings like `<=20 words/sentence` that make Fable 5.2 prose choppy) from behavioral verification changes, and add a regression test for the prevented failure before loosening any check
+  - Provide unattended agents and evals a single fixed-ack problem-reporting path (deduplicated, no secrets) so silent environment or tool-contract failures surface alongside gate denials in digests
 - [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
   - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
   - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
@@ -332,6 +337,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## ai-models: model generations, their traits, and choosing or switching models
 
+- [anthropics/skills](anthropics-skills.md): you audit agent prompts, skill files, tool surfaces, or harness code for anti-patterns written for older Claude generations
+  - Classify every harness component into four buckets (`model-supplied guard`, `per-model setting`, `measured value`, `model-impossible fact/boundary`) with an explicit keep list protecting deterministic checks, security/permission gates, and completion-stage grading
+  - Audit guard denial messages for stale host contracts and overly broad prohibitions, because models adopt the widest reading of a denial and waste turns retrying when error messages omit the valid form
+  - Separate mechanical prompt hygiene (contradictions, CAPS boosters without gates, hard numeric word/sentence ceilings like `<=20 words/sentence` that make Fable 5.2 prose choppy) from behavioral verification changes, and add a regression test for the prevented failure before loosening any check
+  - Provide unattended agents and evals a single fixed-ack problem-reporting path (deduplicated, no secrets) so silent environment or tool-contract failures surface alongside gate denials in digests
 - [DietrichGebert/ponytail](dietrichgebert-ponytail.md): you measure whether an always-on ruleset or skill saves or increases spend across reasoning and non-reasoning models
   - Track `unpricedCalls` explicitly per model in `kit-digest.mjs` (`spendByModel`) so new model IDs never masquerade as `$0` spend, and pair cost tracking with two-sided `TREATMENT_WORSE` checks (`beta-stats.mjs`)
 - [fagenorn/nix-config](nix-config.md): you hold each agent's model and effort to a declared matrix
@@ -452,6 +462,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A check that cannot run must fail, not pass (S8)
   - External copies are pinned at a SHA, advanced by a validated bump, and a failing bump reverts to the previous pin (S5, S15)
   - Isolate every hook and pin `git` subprocess with `GIT_OPTIONAL_LOCKS=0` and `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false -c diff.ignoreSubmodules=all -c log.showSignature=false` (`gitutil.py` at `66903919`) so non-ASCII paths are never C-octal-quoted, `.git/index.lock` is never contended, and untrusted worktree hooks/submodules never execute
+- [anthropics/skills](anthropics-skills.md): you audit agent prompts, skill files, tool surfaces, or harness code for anti-patterns written for older Claude generations
+  - Classify every harness component into four buckets (`model-supplied guard`, `per-model setting`, `measured value`, `model-impossible fact/boundary`) with an explicit keep list protecting deterministic checks, security/permission gates, and completion-stage grading
+  - Audit guard denial messages for stale host contracts and overly broad prohibitions, because models adopt the widest reading of a denial and waste turns retrying when error messages omit the valid form
+  - Separate mechanical prompt hygiene (contradictions, CAPS boosters without gates, hard numeric word/sentence ceilings like `<=20 words/sentence` that make Fable 5.2 prose choppy) from behavioral verification changes, and add a regression test for the prevented failure before loosening any check
+  - Provide unattended agents and evals a single fixed-ack problem-reporting path (deduplicated, no secrets) so silent environment or tool-contract failures surface alongside gate denials in digests
 - [block/goose](goose.md): you build structured cross-session handoff artifacts, budget continuation context, or store durable memory in plain files without a background vector daemon
   - Replace ad-hoc prose session handoffs with a mechanically validated 5-section Markdown artifact (`Settled Decisions`, `Tried and Failed`, `Live Git and PR State`, `First Safe Step`, `Artifact Pointers`) checked for secret redaction
 - [bmad-code-org/BMAD-METHOD](bmad-method.md): you design a maintainer meta-skill that routes across build, scaffold, edit, cut, delete and validate workflows, keeps tests/evals outside shipped skill folders, and tracks retired components
@@ -626,6 +641,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A missing field must not read as a pass (S8, Q24)
   - Fails open with no baseline (Q25)
   - A gate that never sees a real number is not a gate
+- [anthropics/skills](anthropics-skills.md): you audit agent prompts, skill files, tool surfaces, or harness code for anti-patterns written for older Claude generations
+  - Classify every harness component into four buckets (`model-supplied guard`, `per-model setting`, `measured value`, `model-impossible fact/boundary`) with an explicit keep list protecting deterministic checks, security/permission gates, and completion-stage grading
+  - Audit guard denial messages for stale host contracts and overly broad prohibitions, because models adopt the widest reading of a denial and waste turns retrying when error messages omit the valid form
+  - Separate mechanical prompt hygiene (contradictions, CAPS boosters without gates, hard numeric word/sentence ceilings like `<=20 words/sentence` that make Fable 5.2 prose choppy) from behavioral verification changes, and add a regression test for the prevented failure before loosening any check
+  - Provide unattended agents and evals a single fixed-ack problem-reporting path (deduplicated, no secrets) so silent environment or tool-contract failures surface alongside gate denials in digests
 - [danjdewhurst/story-skills](story-skills.md): you measure each skill against a no-skill baseline or refuse a release without a changelog
   - A skill is measured against a no-skill arm on the fixture's own fact checks, and must beat it by a stated margin per fixture (S10)
   - A model judge, when used, sees both drafts unlabelled and in both orders, a split counts as a tie, and a loss is a flag to read the drafts, not a verdict (S10, S8)
@@ -1049,6 +1069,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
 - [anomalyco/opencode](anomalyco-opencode.md): you design layered permission lattices, fail-closed shell evaluation guards, or prompt-cache-safe background compaction
   - Fail closed on dynamic shell execution when deny rules apply while keeping common read idioms fast-pathed in one declarative registry, and avoid eager mid-cache compaction or per-edit LSP daemons
+- [anthropics/skills](anthropics-skills.md): you audit agent prompts, skill files, tool surfaces, or harness code for anti-patterns written for older Claude generations
+  - Classify every harness component into four buckets (`model-supplied guard`, `per-model setting`, `measured value`, `model-impossible fact/boundary`) with an explicit keep list protecting deterministic checks, security/permission gates, and completion-stage grading
+  - Audit guard denial messages for stale host contracts and overly broad prohibitions, because models adopt the widest reading of a denial and waste turns retrying when error messages omit the valid form
+  - Separate mechanical prompt hygiene (contradictions, CAPS boosters without gates, hard numeric word/sentence ceilings like `<=20 words/sentence` that make Fable 5.2 prose choppy) from behavioral verification changes, and add a regression test for the prevented failure before loosening any check
+  - Provide unattended agents and evals a single fixed-ack problem-reporting path (deduplicated, no secrets) so silent environment or tool-contract failures surface alongside gate denials in digests
 - [Arcanum-Sec/SpikeStrip](arcanum-sec-spikestrip.md): you decide how an agent that reads untrusted source (a teammate's PR, a scanned site) should treat comments, or how a reversible bulk edit keeps a private undo record
   - Treat source comments in a PR under review as untrusted data like instruction files, since they can plant false leads
   - A required reachability proof per finding defends against fabricated vulnerability leads, because a decoy comment names no real caller or route

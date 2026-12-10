@@ -1,6 +1,6 @@
 # Follow-up on a posted review
 
-Use when the user asks to check replies, when a teammate says a thread is fixed, or when the next-step menu picks `replies.header`. Writes still go through `github-write.mjs`, with no `AskUserQuestion` (ADR 0022): show each write as `shared/decision-points.md` says, a line naming the PR and the thread or comment it goes to, then the reply or edit body verbatim, then the lint's `warning:` lines, with no command line, and run the commands in a later message of the same turn; each command's permission prompt is its one approval.
+Use when the user asks to check replies, when a teammate says a thread is fixed, or when the next-step menu picks `replies.header`. Writes still go through `publish-batch.mjs` wrapping `github-write.mjs`: show each write as `shared/decision-points.md` says (a line naming the PR and the thread or comment it goes to, then the reply or edit body verbatim, then the lint's `warning:` lines, with no command line) in the message that runs `publish-batch.mjs <batch.json> --summary`, ask once with `AskUserQuestion` carrying the `[AP-<8hex>]` token printed by `--summary`, then run `--shows` in a later message of the same turn.
 
 Start with the status-after-merge sweep of step 1a in the skill; a merged PR of the user's own work item becomes a status batch there.
 

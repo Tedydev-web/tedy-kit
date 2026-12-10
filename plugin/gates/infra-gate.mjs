@@ -14,7 +14,7 @@ import { bashInputs, CTX_TOOL, globMatches, loadAskRules, REWRITE, strippedWords
 export const RUNNER = fileURLToPath(new URL("../scripts/infra-run.mjs", import.meta.url));
 const RUNNER_SCRIPT = /(?:^|\/)infra-run\.mjs$/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-export const CTX_RUNNER_REASON = "tedy infra gate: this calls infra-run.mjs from a context-mode tool, where the user's permission rules never ask. Run it as a plain Bash command of its own, `node <plugin>/scripts/infra-run.mjs <verb> <map>/<environment> -- …`, so the permission rule asks the user first.";
+export const CTX_RUNNER_REASON = "tedy infra gate: this calls infra-run.mjs from a context-mode tool, where the one-way [AP-<8hex>] approval gate cannot verify it. Run it as a plain Bash command of its own, `node <plugin>/scripts/infra-run.mjs <verb> <map>/<environment> -- …`, so it passes through the [AP-<8hex>] gate.";
 
 const NO_RUNNER = {
   pass: "the runner reads a pass entry itself only for a secret sync the map pairs with it, and writes one only through pass insert -m",
@@ -32,7 +32,7 @@ export function reasonFor(finding) {
   if (finding.prodRefused) return `tedy infra gate: ${shown} is ${finding.prodRefused} on ${targetText(finding)}. The gate and the runner both refuse it on a prod-tier or unknown target, in every form. Draft the exact command and its preview for the user to run by hand, quote both in the reply, and do not route around this gate.`;
   if (finding.refused) return `tedy infra gate: ${shown} is refused in every form, the runner included: ${finding.why}. Tell the user what you need and let them run it.`;
   const [program, verb] = finding.argv;
-  if (program === "pass" && verb === "git" && finding.argv.includes("push")) return `tedy infra gate: ${shown} publishes the pass store. Never run it through pass: run \`git -C <pass store> push\` as a plain command of its own; git-gate asks the user for it.`;
+  if (program === "pass" && verb === "git" && finding.argv.includes("push")) return `tedy infra gate: ${shown} publishes the pass store. Never run it through pass: run \`git -C <pass store> push\` as a plain command of its own; git-gate holds it for one-way [AP-<8hex>] approval.`;
   if (program === "pass" && verb === "insert") return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}). Write a mapped pass entry through the runner: \`node ${RUNNER} input <map>/<environment> -- ${finding.argv.join(" ").slice(0, 160)}\` makes a 0600 file and the user fills it in their own editor, then \`preview <map>/<environment> --input <file> -- …\`, its output quoted to the user, then \`run <map>/<environment> --preview <hash> --input <file> -- …\`. Do not route around this gate.`;
   const blocked = NO_RUNNER[program];
   if (blocked) return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}; ${targetText(finding)}), and infra-run.mjs has no path for ${finding.argv[0]}: ${blocked}. Tell the user what you need and let them run it; do not route around this gate.`;
@@ -84,7 +84,7 @@ function quoteVerdict(call, { state, input }) {
     missing = findMissing();
   }
   if (!missing.length) return null;
-  return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran. The user has not seen this ${record.cls} run's preview since it was taken; missing from the reply: ${missing.join(", ")}. Only a text block of the reply, or the message of a send_to_user call that returned without an error, counts; thinking, AskUserQuestion and every other tool's input do not. Quote the preview's environment, tier, argv, preview and SHA lines verbatim, in the reply or through send_to_user where the host shows text before a tool call only as a summary, then run the command in the same turn; its permission prompt is the approval.` };
+  return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran. The user has not seen this ${record.cls} run's preview since it was taken; missing from the reply: ${missing.join(", ")}. Only a text block of the reply, or the message of a send_to_user call that returned without an error, counts; thinking, AskUserQuestion and every other tool's input do not. Quote the preview's environment, tier, argv, preview and SHA lines verbatim, in the reply or through send_to_user where the host shows text before a tool call only as a summary, then obtain one-way approval through the kit's [AP-<8hex>] question card before retrying.` };
 }
 
 function runnerRefusal(call, inventory) {

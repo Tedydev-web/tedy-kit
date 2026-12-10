@@ -59,7 +59,7 @@ export const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\
 const KIT_WRITER = new RegExp(`(?:${["github-write", ...TRACKER_SCRIPTS.map((script) => escapeName(script.replace(/\.mjs$/, ""))), "figma-comments", "gdoc-comments", "doc-comment-file"].join("|")})\\.mjs`);
 export const BATCH_SCRIPT = /publish-batch\.mjs/;
 const KIT_VERB = new RegExp(`(?<![\\w-])(?:${[...new Set([...Object.values(KIT_PUBLISH_WRITE_VERBS), ...Object.values(KIT_PUBLISH_APPLY_VERBS)].flat())].join("|")})(?![\\w-])`);
-const CTX_CODE_PUBLISH_REASON = "tedy gate: this context-mode code names a kit publish script with a write verb, and code in a language other than shell is not something the gate or the user's permission rules can read, so it would write with no prompt. It is refused. Run the publish as a plain Bash command of its own, `node <plugin>/scripts/<script>.mjs <verb> …`, so the permission rule asks the user before it writes.";
+const CTX_CODE_PUBLISH_REASON = "tedy gate: this context-mode code names a kit publish script with a write verb, and code in a language other than shell cannot be verified by the one-way [AP-<8hex>] approval gate, so it would write unguarded. It is refused. Run the publish as a plain Bash command of its own, `node <plugin>/scripts/<script>.mjs <verb> …`, so it passes through the [AP-<8hex>] gate.";
 const CTX_LANGUAGES = new Set(["javascript", "typescript", "python", "ruby", "go", "rust", "php", "perl", "r", "elixir", "csharp"]);
 const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
 export const CONFIG_VALUE_OPTIONS = new Set(["-f", "--file", "--blob", "--type", "--default", "--comment", "--value"]);

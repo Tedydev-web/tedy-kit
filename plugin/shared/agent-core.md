@@ -167,14 +167,11 @@ new violation.
 
 ## Search & Inspection Tooling
 
-- **Content Search (`rg`)**: ALWAYS use `rg` (ripgrep) instead of `grep -r` or `grep -rn`. `rg` utilizes Rust SIMD, memory mapping, and multi-threaded parallel execution (~25x faster, drastically lower CPU).
-- **File Discovery (`fd`)**: ALWAYS use `fd` instead of `find . -name`.
+- Prefer `rg` (ripgrep) over `grep -r`/`grep -rn` for content search and `fd` over `find . -name` for file discovery (faster, respects `.gitignore`); simple stream pipes (e.g. `cmd | grep "filter"`) are fine.
 - **Handling `.gitignore` & Hidden Files**:
-  - `rg` ignores `.gitignore` rules and hidden files by default.
   - When searching internal docs, planning folders (`plans/`, `docs/`, `scratch/`), or gitignored workspace files: supply `-u` (or `--no-ignore`).
   - When searching hidden configuration files (`.env*`, `.claude/`, `.config/`): supply `--hidden`.
   - To search everything without any restriction: use `rg -uu "pattern"`.
-- **Strict Prohibition**: NEVER run `grep -r` or `grep -rn` across the workspace. Simple stream pipes (e.g. `cmd | grep "filter"`) are allowed.
 
 ## Codebase Conventions
 
@@ -186,9 +183,10 @@ new violation.
   self-documenting names help search tools. Respect language conventions that say
   otherwise (PascalCase for C#, Java, Kotlin, Swift; snake_case for Go, Rust).
 - Do not modularize markdown, plain text, shell scripts, configuration, or dotenv files.
-- Keep source code free of comments; tool directives (markers a tool reads, such as eslint-,
-  @ts-, prettier-, biome-, istanbul, c8, /// <reference>) are the only exception. Explain
-  non-obvious logic in the commit message or PR description.
+- Do not add comments to source code; tool directives (markers a tool reads, such as eslint-,
+  @ts-, prettier-, biome-, istanbul, c8, /// <reference>) are the only exception. Leave untouched
+  existing comments intact unless your change directly supersedes them; explain non-obvious logic
+  in the commit message or PR description.
 
 ## Documentation
 

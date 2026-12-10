@@ -655,6 +655,7 @@ function rewriteForAgy(text) {
   return String(text ?? "")
     .replaceAll("<plugin>", PLUGIN_ROOT)
     .replaceAll("AskUserQuestion", "ask_question")
+    .replaceAll("as a plain Bash command", "as a plain `run_command` call")
     .replace(/\/tedy:([a-z0-9-]+)/g, "/tedy-$1");
 }
 

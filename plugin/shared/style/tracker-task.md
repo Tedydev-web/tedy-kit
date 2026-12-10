@@ -133,4 +133,4 @@ PRD UC_ST_16 BR6: every toast comes from the toast registry, one line, translate
 | One task where the map's `tracker.rules` ask for a split | The rules are the team's agreement; the split holds when one person does both |
 | A task without estimate or dates | Planning reads them |
 | A backend task nobody asked for | Backend work outside the user's remit is not ticketed by the agent |
-| Creating or changing items before the user saw the preview | The user reads the shown preview and approves at the command's prompt, never by a typed ok |
+| Creating or changing items before the user saw the preview | The user reads the shown preview and confirms once through the `[AP-<8hex>]` question card, never by a typed ok |

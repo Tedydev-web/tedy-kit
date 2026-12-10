@@ -1,0 +1,47 @@
+# 0093: Unhobbling Batch A — ADR 0067 denial-contract sync, `reviewer-gate` `domain-check` cwd contract, always-loaded prompt hygiene, and `kit-audit` self-checks
+
+Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md).
+
+## Context
+
+1. **Combined `prompt-audit` + `harness-audit` against `anthropics/skills@c82f95bc` (`v0.64.1`).** A read-only audit of `80` prompt Markdown files, `12` gates, `47` CLIs, and 30-day `gate-log.jsonl` telemetry confirmed `tedy-kit`'s core architecture aligns with Anthropic's Keep List (`1` agent + `9` skills + `2` bounded sub-agents, `0` broken prompt paths, `0` deprecated Claude API fossils, idempotent lifecycle hooks, and per-billing-class token/cache forensics), while surfacing four concrete mechanical defects:
+   - **Pre-ADR-0067 approval-contract drift (`H1`).** Runtime strings across `plugin/gates/{git-gate,infra-gate,profile-guard-gate}.mjs`, `plugin/lib/{shell-unreadable,github-write,infra-run-env}.mjs`, `plugin/skills/{review-pr/references/follow-up,dev/references/rebut,devops/SKILL,devops/references/operate,pm/SKILL,pm/references/comment-channels,pm/references/anti-rationalization}.md`, `plugin/shared/{setup-flow,app-run,style/tracker-task}.md`, and `plugin/trackers/{github,openproject}/reference.md` still instructed models to rely on raw shell permission prompts (`"This prompt is the approval"`, `"its permission prompt is the one approval"`, `"with no AskUserQuestion (ADR 0022)"`), contradicting `gate-dispatch.mjs` which holds one-way doors behind `[AP-<8hex>]` question cards. Also removed dead helper `uncoveredPublish` in `plugin/gates/git-gate.mjs` and aligned `rewriteForAgy` in `plugin/lib/antigravity-hook.mjs` to rewrite `"as a plain Bash command"` -> ``"as a plain `run_command` call"``.
+   - **`reviewer-gate` `domain-check --repo` contract mismatch (`H2`).** Live 30-day telemetry recorded `233` `reviewer-gate` denies (`114` in 7 days), repeatedly hitting `domain-check.mjs flag reads outside cwd` and `a command substitution hides what runs` because `plugin/agents/reviewer.md` omitted the `cd <worktree> &&` (no `--repo`) and no-`$(...)` contract and `plugin/gates/reviewer-gate.mjs:149` refused without stating the working command form.
+   - **Always-loaded prompt contradiction and CAPS boosters (`P1`, `P2`, `P8`).** `plugin/shared/agent-core.md` contained an intra-file contradiction between `:128` (`never delete lines, including comments`) and `:189` (`Keep source code free of comments`), unbacked CAPS boosters (`ALWAYS use rg`/`fd`, `Strict Prohibition: NEVER run grep -r`), and parenthetical `(ADR 0067)` archaeology in tight `plugin/skills/pm/SKILL.md:38`.
+   - **No mechanical self-audit for prompt/denial drift (`H5`).** `plugin/lib/kit-audit.mjs` audited shell fuzzing, red-team vectors, gate mutations, and kill criteria, but did not check stale approval-contract wording, unbacked CAPS boosters outside trigger descriptions, comment contradictions, or `reviewer-gate`/`reviewer.md` parity; `plugin/skills/advisor/references/kit-and-model-evolution.md` still used a 2-way `model-gap`/`user-policy` split rather than Anthropic's 4-class component taxonomy.
+
+## Decision
+
+1. **Synchronize all gate denials and skill/tracker references to ADR 0067 `[AP-<8hex>]` (`H1`).**
+   - Rewrite stale raw-permission-prompt copy in `plugin/gates/git-gate.mjs`, `plugin/gates/infra-gate.mjs`, `plugin/lib/shell-unreadable.mjs`, `plugin/skills/review-pr/references/follow-up.md`, `plugin/skills/dev/references/rebut.md`, `plugin/skills/devops/SKILL.md`, `plugin/skills/devops/references/operate.md`, `plugin/skills/pm/references/comment-channels.md`, `plugin/trackers/github/reference.md`, and `plugin/trackers/openproject/reference.md` to state the exact `[AP-<8hex>]` one-way door flow (`publish-batch.mjs --summary` -> `AskUserQuestion` -> `--shows`, or `--moves` for reversible moves in `standard`/`light`) without changing any gate decision.
+2. **Close the `reviewer-gate` / `reviewer.md` contract gap (`H2`).**
+   - Update `plugin/gates/reviewer-gate.mjs` to name `--repo` and the exact working form (`cd <worktree> && node ...`) when refusing out-of-cwd flags, and explicitly document `cd <worktree> && node <plugin>/scripts/domain-check.mjs scan ...` (no `--repo`) plus no `$(...)`/backtick command substitutions in `plugin/agents/reviewer.md`.
+3. **Clean mechanical prompt hygiene without touching behavioral verification (`P1`, `P2`, `P8`).**
+   - Reconcile `plugin/shared/agent-core.md` (`Do not add comments to source code ... Leave untouched existing comments intact unless your change directly supersedes them`, matching `no-comments-gate.mjs`), replace CAPS boosters in `Search & Inspection Tooling` with calm preference + reason, and remove parenthetical `(ADR 0067)` from `plugin/skills/pm/SKILL.md:38`.
+4. **Add deterministic `runPromptAndDenialHygiene(repo)` to `plugin/lib/kit-audit.mjs` and upgrade to the 4-class harness taxonomy (`H5`).**
+   - Export `runPromptAndDenialHygiene(repo)` in `plugin/lib/kit-audit.mjs` (zero new CLI shims; `47` CLIs unchanged), wired into `runKitAudit` and `formatKitAudit`, scanning for stale pre-ADR-0067 approval phrases, unbacked CAPS boosters in non-frontmatter behavioral text of `agent-core.md`/`SKILL.md`/`agents/*.md`, the `agent-core.md` comment contradiction, and `reviewer-gate`/`reviewer.md` `domain-check --repo` parity.
+   - Upgrade `plugin/skills/advisor/references/kit-and-model-evolution.md` to Anthropic's 4-class taxonomy (`Class 1: Model-supplied guard`, `Class 2: Per-model setting`, `Class 3: Measured value`, `Class 4: Model-impossible fact or boundary`).
+
+## Prior art
+
+- anthropics/skills (Apache-2.0, studied 2026-12-10, via github)
+  - card: anthropics-skills
+  - https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/claude-api/shared/harness-audit.md#L126 "The model tends to follow a denial's widest reading"
+  - https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/claude-api/shared/harness-audit.md#L166 "Deterministic checks and security layers stay"
+  - https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/claude-api/shared/prompt-audit.md#L212 "One deliberate split: trigger text is not behavioral text."
+  - Lesson: Separate mechanical contract/contradiction fixes from behavioral prompt experiments, keep security/permission gates intact, exempt skill trigger descriptions from behavioral CAPS-booster checks, and align denial wording with actual harness mechanics.
+  - Taken: Batch A mechanical fixes (`H1`, `H2`, `P1`, `P2`, `P8`), 4-class taxonomy in `kit-and-model-evolution.md`, and deterministic `runPromptAndDenialHygiene` in `plugin/lib/kit-audit.mjs`; behavioral verification changes (`agent-core.md` ceremony, `dev/SKILL.md:38`, hard numeric ceilings) intentionally deferred for Step 7 one-at-a-time measurement.
+- Anthropic engineering blog (web, studied 2026-12-10, via web)
+  - https://claude.dev/blog/unhobbling-agent-harnesses/ "Agent harnesses need to balance _adding structure_ with _getting out of Claude’s way_."
+  - Lesson: Model upgrades turn stale model-gap scaffolding and CAPS boosters into cost overhead while keeping boundary tools and completion-stage checks valuable.
+  - Taken: Adopted 4-class component classification and removed unbacked CAPS boosters without weakening deterministic gates or completion-stage `tedy:reviewer`.
+no social prior art: 2026-12-10 x: "unhobbling agent harnesses prompt-audit harness-audit"; reddit: "unhobbling agent harnesses prompt-audit harness-audit"
+sweep-receipt: sha256:38c026616fe484c277b4e405bb8f9ecb9ce35e7e8a68f7c26c27a929e09f15fd (github, repo_issues, x:need_login, x_fallback, reddit, web, youtube, last30days, hn, arxiv, openalex, lobsters, feeds, 84 hits)
+
+position: instruction-writing conforms
+
+## Consequences and kill criterion
+
+- **Positive:** Eliminates 10 live pre-ADR-0067 approval-contract contradictions (including `follow-up.md` explicitly telling agents not to call `AskUserQuestion`), removes the root cause of repeated `domain-check.mjs --repo` reviewer-gate denies, resolves the intra-file comment contradiction in `agent-core.md`, and locks all four invariants into `tedy audit` with zero new CLIs or dependencies.
+- **Negative / Risk:** Mechanical checks in `runPromptAndDenialHygiene` only enforce known stale-phrase and CAPS-booster patterns; behavioral prompt tuning (Batch B) remains unmeasured until run one change at a time per Step 7.
+- **Kill criterion (registered in `plugin/lib/kit-telemetry.mjs`, dated review `2026-12-17`):** Keep `runPromptAndDenialHygiene` in `plugin/lib/kit-audit.mjs` permanently alongside existing fuzz/red-team/mutation gates; verify in `kit-ctl.mjs trace-slice --days 7` and `tedy audit` after 7 days of live use that `domain-check.mjs forbids --repo` (`reviewerDomainRepoDenies7d`) drops to `0`, and revisit `reviewer.md` if weekly `reviewer-gate` denies (`reviewerDenies7d`) remain `>20/week` on valid read commands.

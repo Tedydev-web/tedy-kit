@@ -33,7 +33,7 @@ A gate or runner refusal names what to do instead; do that, or tell the user. A 
 
 ## Writes
 
-Every write is one preview and one approval. Quote the preview's environment, tier, argv, preview hash and SHAs verbatim in a reply text block, or through `send_to_user` where the host shows text before a tool call only as a summary (`<plugin>/shared/decision-points.md`); the infra gate refuses the run until that show exists. Then, in a later message, send the `run --preview <hash>` command; its permission prompt is the one approval. A changed plan, SHA or argv is a new preview, quoted again. The run's environment must be the one the plan was approved for.
+Every write is one preview and one approval. Quote the preview's environment, tier, argv, preview hash and SHAs verbatim in a reply text block, or through `send_to_user` where the host shows text before a tool call only as a summary (`<plugin>/shared/decision-points.md`); the infra gate refuses the run until that show exists. Stage the `run --preview <hash>` command with `outbox.mjs stage --cmd "<cmd>"` (or let `gate-dispatch.mjs` auto-stage it on hold), confirm once through one `[AP-<8hex>]` `AskUserQuestion` card (for non-prod non-class-`D` runs on `dev` or `staging`, an option naming `30 min` grants a 30-minute lease), and run it in a later message. A changed plan, SHA or argv is a new preview, quoted again. The run's environment must be the one the plan was approved for.
 
 ### Promote
 
@@ -48,7 +48,7 @@ Every write is one preview and one approval. Quote the preview's environment, ti
 2. When the host exposes `request_secret`, prefer `request_secret` to collect the secret out-of-band without ever placing secret values in chat or command arguments; otherwise run `infra-run.mjs input <map>/<env> -- pass insert -m <entry>` to print an empty file path for the user to fill in their own editor. The file is the user's: never read, list or copy it, and name it only as `--input <file>` (or `verify-secret.mjs set verify/<entry> --from <file>` for personal verify entries); a gate refuses any other use.
 3. `preview <map>/<env> --input <file> -- pass insert -m <entry>` shows the variable names the new value adds and removes. Quote it, then `run <map>/<env> --preview <hash> --input <file> -- pass insert -m <entry>`.
 4. Sync the target the same way: `aws ssm put-parameter --name <name> --type SecureString --overwrite --value pass:<entry>` for `ssm:`, or `jenkins update-secret-file <id>` for `jenkins-credential:`. The runner reads the pass value itself and prints the drift line by names.
-5. Push the pass store with `git -C <store> push`, a plain command whose git-gate ask is its one approval.
+5. Push the pass store with `git -C <store> push`, a plain command confirmed through one `[AP-<8hex>]` `AskUserQuestion` card (`outbox.mjs stage --cmd` or auto-staged hold).
 
 ## Prod refusals
 

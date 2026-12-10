@@ -95,7 +95,7 @@ A JSON array, one object per issue:
 | `rollback --apply` | yes | Closes them as not planned, children first; never touches an issue `apply` updated |
 | `pr-body <n>` | no | The PR body header: `owner/name#<n>` and `<!-- task read at <updated_at> -->`; records its hash for `github-write.mjs pr-body` |
 
-Every command takes `--repo <owner/name>` to override `tracker.repo`. Every command that writes stops for the user's approval through a `permissions.ask` rule or git-gate, exactly as the OpenProject pack does (ADR 0022): show the text it writes or the `approval lines:` block, then run it, alone or in one `publish-batch.mjs` run.
+Every command takes `--repo <owner/name>` to override `tracker.repo`. Every write goes through `publish-batch.mjs` (`shared/decision-points.md`), stopping for one `[AP-<8hex>]` `AskUserQuestion` confirmation on one-way writes (reversible status/assignee moves run via `--moves` in `standard`/`light` mode): show the text it writes or the `approval lines:` block in the message that runs `--summary`, then confirm and run `--shows`.
 
 A status move from `op-status.mjs` or `merged-sweep.mjs` is a `set` with `--lock` at the status it leaves; when a `merged` list has several steps, each later step's lock is the status of the step before it, so the batch items carry them in order.
 

@@ -72,6 +72,6 @@ test("a runner call from a context-mode tool is refused, in shell or in any othe
   for (const input of [{ language: "shell", code: `${RUN} read shop/dev -- aws s3 ls` }, { language: "javascript", code: 'require("child_process").execFileSync(process.execPath, ["/k/plugin/scripts/infra-run.mjs", "run", "shop/dev"])' }]) {
     const out = hook(input);
     assert.equal(out.permissionDecision, "deny", input.language);
-    assert.match(out.permissionDecisionReason, /from a context-mode tool, where the user's permission rules never ask/);
+    assert.match(out.permissionDecisionReason, /from a context-mode tool, where the one-way \[AP-<8hex>\] approval gate cannot verify it/);
   }
 });

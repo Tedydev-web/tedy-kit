@@ -45,9 +45,9 @@ test("probe 5-11: surface overlap queries partition hot multi-ADR files, moved p
   const gitGate = queryAdrGraph(GRAPH, "plugin/gates/git-gate.mjs");
   assert.equal(gitGate.mode, "surface");
   assert.deepEqual(gitGate.livingSpecs, ["docs/specs/gates.md"]);
-  assert.equal(gitGate.headAdr.id, "0078");
+  assert.equal(gitGate.headAdr.id, "0093");
   const govIds = gitGate.governingAdrs.map((a) => a.id);
-  assert.ok(govIds.includes("0075"));
+  assert.ok(govIds.includes("0078") && govIds.includes("0075"));
   const amendIds = gitGate.partiallyAmendedAdrs.map((a) => a.id);
   const supIds = gitGate.historicalAdrs.map((a) => a.id);
   assert.ok(govIds.includes("0067") && govIds.includes("0064") && govIds.includes("0040"));

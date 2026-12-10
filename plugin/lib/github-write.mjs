@@ -105,7 +105,7 @@ function send(args, input) {
 }
 
 function currentRepo(flags, verb) {
-  if (!flags["dry-run"] && typeof flags.repo !== "string") throw new Error(`refused: name the target repository with --repo <owner/repo> on the command line, so the permission prompt shows it: github-write.mjs ${verb} … --repo <owner/repo>`);
+  if (!flags["dry-run"] && typeof flags.repo !== "string") throw new Error(`refused: name the target repository with --repo <owner/repo> on the command line, so the one-way [AP-<8hex>] approval card shows it: github-write.mjs ${verb} … --repo <owner/repo>`);
   return flags.repo ?? gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).trim();
 }
 
