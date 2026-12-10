@@ -63,6 +63,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -100,6 +101,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -163,6 +165,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -316,6 +319,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -397,6 +401,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -464,6 +469,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -528,6 +534,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -568,6 +575,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -654,6 +662,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -738,6 +747,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -803,6 +813,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -859,6 +870,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -982,6 +994,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -1262,6 +1275,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -1502,6 +1516,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -1553,6 +1568,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -1593,6 +1609,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -1705,6 +1722,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -1885,6 +1903,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -2103,6 +2122,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -2456,6 +2476,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -2625,6 +2646,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -2691,6 +2713,7 @@
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -2730,7 +2753,7 @@
       "date": "2026-12-04",
       "authority": "governing",
       "position": "approval-to-absent-user",
-      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking).",
+      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md) (strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quote preservation, and default `ipv4first` DNS across REST and batch clients).",
       "decisionBullets": [
         "**Binary `PreToolUse` dispatcher (`allow` / `deny` only) and zero `Bash` `permissions.ask` rules.**",
         "`plugin/hooks/hooks.json` routes `PreToolUse` through a single fail-closed `plugin/lib/gate-dispatch.mjs` (`plugin/scripts/gate-dispatch.mjs`) process (`onFailure: \"block\"`) shared",
@@ -2821,9 +2844,18 @@
         {
           "id": "0081",
           "kind": "refines"
+        },
+        {
+          "id": "0092",
+          "kind": "extends"
+        },
+        {
+          "id": "0092",
+          "kind": "refines"
         }
       ],
       "governingHeads": [
+        "0092",
         "0081",
         "0077",
         "0075",
@@ -4763,6 +4795,49 @@
         "scripts/"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0092",
+      "file": "docs/adr/0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md",
+      "title": "Strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quoting, and default `ipv4first` DNS",
+      "date": "2026-12-10",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-10 (user decision: approved the 5-step `v0.64.1` fix eliminating repeated `[AP-<8hex>]` double-asking observed in live `~/.local/state/tedy/gate-log.jsonl` transcripts while preserving fail-closed SHA-256 command and file-digest binding). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md).",
+      "decisionBullets": [
+        "**Strict-allowlist shell canonicalization and hardened grant boundaries (`plugin/lib/action-grant.mjs`, `plugin/gates/publish-quote-gate.mjs`).**",
+        "Add and export `canonicalizeShellForFingerprint(command, cwd)` using a quote-aware, stack-balanced top-level scanner (`scanTopLevel`, `parseLiteralWords`, `isBenignReadOnlyFilter`)",
+        "At most one leading literal `cd [--] <dir> && <rest>` (no `$`, backticks, globs, `~`, `-`, flags, redirects, `;`, or `||`), resolving `<dir>` logically against `resolve(cwd)` befor",
+        "Exact leading env assignment `NODE_OPTIONS=--dns-result-order=ipv4first` (unquoted or single/double quoted exact value; never `--require`, `--import`, `-r`, `GH_HOST`, `LD_PRELOAD`",
+        "Trailing top-level unquoted `2>&1` (only when the command segment contains no earlier output redirect `>` / `&>` / `>(`) and trailing top-level `|` or `|&` pure read-only stdout fi",
+        "Wire `canonicalizeShellForFingerprint` into `actionFingerprint` (resolving `commandFileHashes` against the folded canonical `cwd`), `describeOneWayDoor` (annotating directory switc"
+      ],
+      "predecessors": [
+        {
+          "id": "0067",
+          "kind": "extends"
+        },
+        {
+          "id": "0067",
+          "kind": "refines"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0092"
+      ],
+      "livePaths": [
+        "plugin/gates/publish-quote-gate.mjs",
+        "plugin/lib/action-grant.mjs",
+        "plugin/lib/api-request.mjs",
+        "plugin/lib/outbox.mjs",
+        "plugin/lib/publish-batch.mjs",
+        "plugin/lib/shell-segments.mjs",
+        "plugin/shared/decision-points.md",
+        "plugin/skills/pm/SKILL.md",
+        "plugin/skills/review-pr/references/draft-format.md"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -5875,6 +5950,18 @@
       "target": "0090",
       "kind": "extends",
       "clause": "Extended by [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (Slice 2 `v0.64.0`: `--t3-inline` T3 native UX surfaces, ADR `0082–0083` static-engine closure & "
+    },
+    {
+      "source": "0092",
+      "target": "0067",
+      "kind": "extends",
+      "clause": "Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md)"
+    },
+    {
+      "source": "0092",
+      "target": "0067",
+      "kind": "refines",
+      "clause": "Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-adviso"
     }
   ],
   "movedPaths": {
@@ -8904,9 +8991,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/publish-quote-gate.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0090",
+      "totalAdrs": 10,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0090",
         "0077",
         "0067",
@@ -9156,9 +9244,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/action-grant.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0090",
+      "totalAdrs": 9,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0090",
         "0086",
         "0082",
@@ -9286,9 +9375,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/api-request.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0078",
+      "totalAdrs": 5,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0078",
         "0076",
         "0058",
@@ -10650,9 +10740,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/outbox.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0081",
+      "totalAdrs": 4,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0081",
         "0075",
         "0067"
@@ -11260,9 +11351,10 @@
       ]
     },
     "plugin/lib/publish-batch.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0078",
+      "totalAdrs": 7,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0078",
         "0074",
         "0067",
@@ -11802,9 +11894,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-segments.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0089",
+      "totalAdrs": 4,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0089",
         "0082",
         "0040"
@@ -12690,9 +12783,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 20,
-      "headAdr": "0091",
+      "totalAdrs": 21,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0091",
         "0087",
         "0086",
@@ -14484,9 +14578,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/pm/SKILL.md": {
-      "totalAdrs": 16,
-      "headAdr": "0080",
+      "totalAdrs": 17,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0080",
         "0067",
         "0064",
@@ -14755,9 +14850,10 @@
       ]
     },
     "plugin/skills/review-pr/references/draft-format.md": {
-      "totalAdrs": 13,
-      "headAdr": "0088",
+      "totalAdrs": 14,
+      "headAdr": "0092",
       "governingAdrs": [
+        "0092",
         "0088",
         "0086",
         "0067",
@@ -18768,12 +18864,22 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/gates/publish-quote-gate.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/lib/action-grant.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/approvals.md",
       "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/api-request.mjs",
       "kind": "specifies"
     },
     {
@@ -30114,6 +30220,66 @@
     {
       "from": "plugin/tests/v064-t3-native-ux-static-engine-and-tier0-evals.test.mjs",
       "to": "scripts/kit-ctl.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/lib/kit-telemetry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/lib/outbox.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/lib/publish-batch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/scripts/outbox.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/scripts/publish-batch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/skills/pm/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/skills/review-pr/references/draft-format.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0641-action-grant-canonical-fingerprint-and-outbox-quoting.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {

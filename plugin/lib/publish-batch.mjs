@@ -159,13 +159,32 @@ export const SHOWS_REFUSAL = "--shows is not this batch's summary; run publish-b
 export const MOVES_REFUSAL = '--moves runs without a prompt only when gates.approvals is "standard" or "light" and every item sets only the status or assignee of one tracker item or updates a PR body; pass the --summary line as --shows instead';
 export const movesAllowed = (items, approvals) => approvals !== "strict" && movesOnly(items);
 
-export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = process.stdout, state = stateDir(), session = process.env.TEDY_SESSION_ID || "default", env = process.env } = {}) {
+const DNS_RESULT_ORDER_OPT = /(?:^|\s)["']?--dns-result-order["']?(?:=|\s|$)/;
+
+function explicitDnsOrderArg(execArgv) {
+  if (!Array.isArray(execArgv)) return null;
+  for (let i = 0; i < execArgv.length; i += 1) {
+    const arg = String(execArgv[i] ?? "");
+    if (/^--dns-result-order=\S+$/.test(arg)) return arg;
+    if (arg === "--dns-result-order" && execArgv[i + 1]) return `--dns-result-order=${String(execArgv[i + 1])}`;
+  }
+  return null;
+}
+
+export function withIpv4FirstNodeOptions(existing, execArgv = process.execArgv) {
+  const trimmed = String(existing ?? "").trim();
+  if (DNS_RESULT_ORDER_OPT.test(trimmed)) return trimmed;
+  const flag = explicitDnsOrderArg(execArgv) ?? "--dns-result-order=ipv4first";
+  return trimmed ? `${trimmed} ${flag}` : flag;
+}
+
+export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = process.stdout, state = stateDir(), session = process.env.TEDY_SESSION_ID || "default", env = process.env, execArgv = process.execArgv } = {}) {
   if (shows !== summary) {
     out.write(`publish-batch: ${SHOWS_REFUSAL}\nrefused by publish-batch: nothing was written\n`);
     return 2;
   }
   const childLineage = env?.[LINEAGE_ENV] ? `${env[LINEAGE_ENV]}>publish-batch` : "publish-batch";
-  const childEnv = { ...env, [LINEAGE_ENV]: childLineage };
+  const childEnv = { ...env, [LINEAGE_ENV]: childLineage, NODE_OPTIONS: withIpv4FirstNodeOptions(env?.NODE_OPTIONS, execArgv) };
   for (const [index, item] of items.entries()) {
     out.write(`[${index + 1}/${items.length}] ${item.slice(0, 3).join(" ")}\n`);
     try {
@@ -217,7 +236,13 @@ export function run() {
       try {
         const cwd = process.cwd();
         const absCmd = `node ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(file)} --shows "${summary}"`;
-        const extra = absCmd !== printedCmd ? [actionFingerprint({ cwd, tool_name: "Bash", tool_input: { command: absCmd } }).fingerprint] : [];
+        const singleQuotedSummary = quote(summary);
+        const variants = [
+          absCmd,
+          `node ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(positional[0])} --shows ${singleQuotedSummary}`,
+          `node ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(file)} --shows ${singleQuotedSummary}`,
+        ].filter((candidate) => candidate !== printedCmd);
+        const extra = [...new Set(variants.map((candidate) => actionFingerprint({ cwd, tool_name: "Bash", tool_input: { command: candidate } }).fingerprint))];
         const staged = stageAction(
           { session_id: process.env.TEDY_SESSION_ID || "default", cwd, tool_name: "Bash", tool_input: { command: printedCmd } },
           summary,

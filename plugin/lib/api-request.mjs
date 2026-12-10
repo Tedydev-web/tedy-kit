@@ -1,4 +1,20 @@
+import { setDefaultResultOrder } from "node:dns";
 import { stripInvisibleAndControls } from "./unicode-safety.mjs";
+
+const DNS_RESULT_ORDER_OPT = /(?:^|\s)["']?--dns-result-order["']?(?:=|\s|$)/;
+const DNS_RESULT_ORDER_ARG = /^--dns-result-order(?:=|$)/;
+
+export function ensureIpv4FirstDns(env = process.env, execArgv = process.execArgv) {
+  const nodeOpts = String(env?.NODE_OPTIONS ?? "");
+  if (DNS_RESULT_ORDER_OPT.test(nodeOpts) || (Array.isArray(execArgv) && execArgv.some((arg) => DNS_RESULT_ORDER_ARG.test(String(arg))))) {
+    return false;
+  }
+  if (typeof setDefaultResultOrder !== "function") return false;
+  setDefaultResultOrder("ipv4first");
+  return true;
+}
+
+ensureIpv4FirstDns();
 
 const SERVER_ERRORS = new Set([500, 502, 503, 504]);
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);

@@ -23,6 +23,9 @@ const VALUE_FILE_FLAGS = new Set(["--body-file", "-F", "--input", "--file"]);
 const GH_PR_VALUE_FLAGS = new Set(["--repo", "-R", "--body", "-b", "--body-file", "-F", "--subject", "-t", "--author-email", "-A", "--match-head-commit"]);
 const NEGATED_BEFORE_ACTION = /(?:^|[^\p{L}\p{N}_])(?:do\s+not|don'?t|never|not|no|stop|hold|wait|without|skip|không|ko|đừng|chưa|khoan|hoãn|dừng)(?:$|[^\p{L}\p{N}_])/iu;
 const NEGATED_AFTER_ACTION = /^\s*(?:thì\s+)?(?:khoan|đừng|hoãn|dừng|chưa|không\s+(?:làm|chạy|merge|gộp|push|release|phát hành)|do\s+not|don'?t|hold|wait|stop|not\s+yet)(?:$|[^\p{L}\p{N}_])/iu;
+const BENIGN_LEADING_ENV_RE = /^NODE_OPTIONS=(?:--dns-result-order=ipv4first|"--dns-result-order=ipv4first"|'--dns-result-order=ipv4first')[ \t]+(?=\S)/;
+const LITERAL_UNQUOTED_FORBIDDEN = /[$`\\*?[\]{}();&|<>#!~\n\r]/;
+const LITERAL_DOUBLE_FORBIDDEN = /[$`\\!\n\r]/;
 
 export const grantsDir = (state = stateDir()) => join(state, "grants");
 export const stagedDir = (state = stateDir()) => join(grantsDir(state), "staged");
@@ -209,16 +212,430 @@ function commandFileHashes(commandText, cwd, state) {
   return Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+function parseLiteralWords(text) {
+  const words = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    while (i < n && (text[i] === " " || text[i] === "\t")) i += 1;
+    if (i >= n) break;
+    let word = "";
+    let hasContent = false;
+    while (i < n && text[i] !== " " && text[i] !== "\t") {
+      const ch = text[i];
+      if (ch === "'") {
+        const end = text.indexOf("'", i + 1);
+        if (end === -1) return null;
+        const inner = text.slice(i + 1, end);
+        if (/[\n\r]/.test(inner)) return null;
+        word += inner;
+        hasContent = true;
+        i = end + 1;
+        continue;
+      }
+      if (ch === '"') {
+        const end = text.indexOf('"', i + 1);
+        if (end === -1) return null;
+        const inner = text.slice(i + 1, end);
+        if (LITERAL_DOUBLE_FORBIDDEN.test(inner)) return null;
+        word += inner;
+        hasContent = true;
+        i = end + 1;
+        continue;
+      }
+      if (LITERAL_UNQUOTED_FORBIDDEN.test(ch)) return null;
+      word += ch;
+      hasContent = true;
+      i += 1;
+    }
+    if (hasContent) words.push(word);
+  }
+  return words;
+}
+
+function scanTopLevel(text) {
+  const operators = [];
+  const outputRedirects = [];
+  const stack = [];
+  let hasHeredoc = false;
+  let hasTopNewline = false;
+  let trailing2to1At = -1;
+  let wordStart = true;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const next = text[i + 1] ?? "";
+    const top = stack.at(-1);
+
+    if (top === "'") {
+      if (ch === "'") stack.pop();
+      wordStart = false;
+      continue;
+    }
+    if (top === "$'") {
+      if (ch === "\\") {
+        if (i + 1 >= text.length) return { unclosed: true };
+        i += 1;
+        continue;
+      }
+      if (ch === "'") stack.pop();
+      wordStart = false;
+      continue;
+    }
+    if (top === '"') {
+      if (ch === "\\") {
+        if (i + 1 >= text.length) return { unclosed: true };
+        i += 1;
+        continue;
+      }
+      if (ch === '"') {
+        stack.pop();
+        wordStart = false;
+      } else if (ch === "$" && next === "(") {
+        stack.push(")");
+        i += 1;
+        wordStart = true;
+      } else if (ch === "$" && next === "{") {
+        stack.push('"${"');
+        i += 1;
+        wordStart = false;
+      } else if (ch === "`") {
+        stack.push("`");
+        wordStart = false;
+      } else {
+        wordStart = false;
+      }
+      continue;
+    }
+    if (top === '"${"') {
+      if (ch === "\\") {
+        if (i + 1 >= text.length) return { unclosed: true };
+        i += 1;
+        continue;
+      }
+      if (ch === "}") {
+        stack.pop();
+        wordStart = false;
+      } else if (ch === '"') {
+        stack.push('"');
+        wordStart = false;
+      } else if (ch === "$" && next === "(") {
+        stack.push(")");
+        i += 1;
+        wordStart = true;
+      } else if (ch === "$" && next === "{") {
+        stack.push('"${"');
+        i += 1;
+        wordStart = false;
+      } else if (ch === "`") {
+        stack.push("`");
+        wordStart = false;
+      } else {
+        wordStart = false;
+      }
+      continue;
+    }
+    if (top === "`") {
+      if (ch === "\\") {
+        if (i + 1 >= text.length) return { unclosed: true };
+        i += 1;
+        continue;
+      }
+      if (ch === "`") stack.pop();
+      wordStart = false;
+      continue;
+    }
+
+    if (ch === "\\") {
+      if (i + 1 >= text.length) return { unclosed: true };
+      i += 1;
+      wordStart = false;
+      continue;
+    }
+    if (top === ")" && ch === "#" && wordStart) {
+      const nl = text.indexOf("\n", i);
+      if (nl === -1) return { unclosed: true };
+      i = nl;
+      wordStart = true;
+      continue;
+    }
+    if (top === ")" && ch === "<" && next === "<") {
+      if (text[i + 2] === "<") {
+        i += 2;
+      } else {
+        hasHeredoc = true;
+        i += 1;
+      }
+      wordStart = false;
+      continue;
+    }
+    if (ch === "$" && next === "'") {
+      stack.push("$'");
+      i += 1;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "'") {
+      stack.push("'");
+      wordStart = false;
+      continue;
+    }
+    if (ch === '"') {
+      stack.push('"');
+      wordStart = false;
+      continue;
+    }
+    if (ch === "`") {
+      stack.push("`");
+      wordStart = false;
+      continue;
+    }
+    if ((ch === "$" || ch === "<" || ch === ">") && next === "(") {
+      if (ch === ">" && stack.length === 0) outputRedirects.push(i);
+      stack.push(")");
+      i += 1;
+      wordStart = true;
+      continue;
+    }
+    if (ch === "$" && next === "{") {
+      stack.push("}");
+      i += 1;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "(") {
+      stack.push(")");
+      wordStart = true;
+      continue;
+    }
+    if (ch === ")") {
+      if (top !== ")") return { unclosed: true };
+      stack.pop();
+      wordStart = false;
+      continue;
+    }
+    if (ch === "}" && top === "}") {
+      stack.pop();
+      wordStart = false;
+      continue;
+    }
+    if (stack.length > 0) {
+      wordStart = /[\s;&|]/.test(ch);
+      continue;
+    }
+
+    if (ch === "#" && wordStart) {
+      const nl = text.indexOf("\n", i);
+      if (nl === -1) break;
+      hasTopNewline = true;
+      operators.push({ kind: "\n", start: nl, end: nl + 1 });
+      i = nl;
+      wordStart = true;
+      continue;
+    }
+    if (ch === "\n") {
+      hasTopNewline = true;
+      operators.push({ kind: "\n", start: i, end: i + 1 });
+      wordStart = true;
+      continue;
+    }
+    if (ch === " " || ch === "\t") {
+      wordStart = true;
+      continue;
+    }
+    if (ch === "<" && next === "<" && text[i + 2] === "<") {
+      i += 2;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "<" && next === "<") {
+      hasHeredoc = true;
+      i += 1;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "2" && i > 0 && wordStart && text.slice(i, i + 4) === "2>&1" && i + 4 === text.length) {
+      trailing2to1At = i;
+      i += 3;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "&" && next === ">") {
+      outputRedirects.push(i);
+      i += text[i + 2] === ">" ? 2 : 1;
+      wordStart = false;
+      continue;
+    }
+    if (ch === ">") {
+      outputRedirects.push(i);
+      if (next === "&" || next === ">" || next === "|") i += 1;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "<") {
+      if (next === "&" || next === ">") i += 1;
+      wordStart = false;
+      continue;
+    }
+    if (ch === "&" && next === "&") {
+      operators.push({ kind: "&&", start: i, end: i + 2 });
+      i += 1;
+      wordStart = true;
+      continue;
+    }
+    if (ch === "|" && next === "|") {
+      operators.push({ kind: "||", start: i, end: i + 2 });
+      i += 1;
+      wordStart = true;
+      continue;
+    }
+    if (ch === "|" && next === "&") {
+      operators.push({ kind: "|&", start: i, end: i + 2 });
+      i += 1;
+      wordStart = true;
+      continue;
+    }
+    if (ch === "|") {
+      operators.push({ kind: "|", start: i, end: i + 1 });
+      wordStart = true;
+      continue;
+    }
+    if (ch === ";") {
+      operators.push({ kind: ";", start: i, end: i + 1 });
+      wordStart = true;
+      continue;
+    }
+    if (ch === "&") {
+      operators.push({ kind: "&", start: i, end: i + 1 });
+      wordStart = true;
+      continue;
+    }
+    wordStart = false;
+  }
+
+  if (stack.length > 0) return { unclosed: true };
+  return { unclosed: false, operators, outputRedirects, hasHeredoc, hasTopNewline, trailing2to1At };
+}
+
+function isBenignReadOnlyFilter(words) {
+  if (!Array.isArray(words) || words.length === 0) return false;
+  const cmd = words[0];
+  if (cmd === "cat") return words.length === 1;
+  if (cmd === "wc") {
+    for (let i = 1; i < words.length; i += 1) {
+      if (!/^-[lwcmL]+$/.test(words[i])) return false;
+    }
+    return true;
+  }
+  if (cmd === "tail" || cmd === "head") {
+    const countRe = cmd === "tail" ? /^[+-]?\d+$/ : /^\d+$/;
+    const gluedFlagRe = cmd === "tail" ? /^-[nc][+-]?\d+$/ : /^-[nc]\d+$/;
+    const longFlagRe = cmd === "tail" ? /^--(?:lines|bytes)=[+-]?\d+$/ : /^--(?:lines|bytes)=\d+$/;
+    const shortNumRe = cmd === "tail" ? /^[-+]\d+$/ : /^-\d+$/;
+    let seenShortNum = false;
+    for (let i = 1; i < words.length; i += 1) {
+      const w = words[i];
+      if (i === 1 && shortNumRe.test(w)) {
+        seenShortNum = true;
+        continue;
+      }
+      if (!seenShortNum && (gluedFlagRe.test(w) || longFlagRe.test(w))) continue;
+      if (w === "-q" || w === "--quiet" || w === "--silent") continue;
+      if (!seenShortNum && (w === "-n" || w === "-c") && i + 1 < words.length && countRe.test(words[i + 1])) {
+        i += 1;
+        continue;
+      }
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+export function canonicalizeShellForFingerprint(command, cwd) {
+  const original = String(command ?? "").trim();
+  const baseLogical = resolve(cwd || process.cwd());
+  const baseCwd = canonicalCwd(baseLogical);
+  if (!original) return { command: "", cwd: baseCwd };
+  const initialScan = scanTopLevel(original);
+  if (
+    initialScan.unclosed ||
+    initialScan.hasHeredoc ||
+    initialScan.hasTopNewline ||
+    initialScan.operators.some((op) => op.kind === ";" || op.kind === "||" || op.kind === "&" || op.kind === "\n")
+  ) {
+    return { command: original, cwd: baseCwd };
+  }
+
+  let effectiveCwd = baseCwd;
+  let text = original;
+
+  const firstOp = initialScan.operators[0];
+  if (firstOp && firstOp.kind === "&&" && !initialScan.outputRedirects.some((pos) => pos < firstOp.start)) {
+    const head = text.slice(0, firstOp.start).trim();
+    const tail = text.slice(firstOp.end).trim();
+    const words = tail ? parseLiteralWords(head) : null;
+    if (words) {
+      let dir = null;
+      if (words.length === 2 && words[0] === "cd" && words[1] && !words[1].startsWith("-")) {
+        dir = words[1];
+      } else if (words.length === 3 && words[0] === "cd" && words[1] === "--" && words[2] && words[2] !== "-") {
+        dir = words[2];
+      }
+      if (dir) {
+        effectiveCwd = canonicalCwd(resolve(baseLogical, dir));
+        text = tail;
+      }
+    }
+  }
+
+  for (;;) {
+    const m = BENIGN_LEADING_ENV_RE.exec(text);
+    if (!m) break;
+    const rest = text.slice(m[0].length);
+    if (!rest || /^[;|&<>(\n\r]/.test(rest)) break;
+    text = rest;
+  }
+
+  for (;;) {
+    const scan = scanTopLevel(text);
+    if (scan.unclosed || scan.hasHeredoc || scan.hasTopNewline) break;
+    if (scan.trailing2to1At !== -1) {
+      const lastOp = scan.operators.at(-1);
+      const segStart = lastOp ? lastOp.end : 0;
+      const hasOtherOutRedirect = scan.outputRedirects.some((pos) => pos >= segStart && pos < scan.trailing2to1At);
+      const hasCmdBefore2to1 = text.slice(segStart, scan.trailing2to1At).trim().length > 0;
+      const before = text.slice(0, scan.trailing2to1At).trim();
+      if (!hasOtherOutRedirect && hasCmdBefore2to1 && before) {
+        text = before;
+        continue;
+      }
+    }
+    const lastOp = scan.operators.at(-1);
+    if (!lastOp || (lastOp.kind !== "|" && lastOp.kind !== "|&")) break;
+    const lhs = text.slice(0, lastOp.start).trim();
+    const rhs = text.slice(lastOp.end).trim();
+    if (!lhs || !rhs) break;
+    if (scan.outputRedirects.some((pos) => pos > lastOp.end)) break;
+    const words = parseLiteralWords(rhs);
+    if (!words || !isBenignReadOnlyFilter(words)) break;
+    text = lhs;
+  }
+
+  return { command: text, cwd: effectiveCwd };
+}
+
 export function actionFingerprint(input, { state = stateDir() } = {}) {
   const tool = String(input?.tool_name ?? "unknown");
-  const cwd = resolve(input?.cwd ?? process.cwd());
+  const cwd = canonicalCwd(input?.cwd ?? process.cwd());
   const toolInput = input?.tool_input ?? {};
   if (tool === "Bash" || tool === "Monitor" || ( /^mcp__.+__ctx_(?:execute|execute_file)$/.test(tool) && toolInput.language === "shell")) {
-    const command = String(toolInput.command ?? toolInput.code ?? "").trim();
-    const files = commandFileHashes(command, cwd, state);
-    const canonical = JSON.stringify({ kind: "shell", cwd, command, files });
+    const rawCommand = String(toolInput.command ?? toolInput.code ?? "").trim();
+    const { command, cwd: effectiveCwd } = canonicalizeShellForFingerprint(rawCommand, cwd);
+    const files = commandFileHashes(command, effectiveCwd, state);
+    const canonical = JSON.stringify({ kind: "shell", cwd: effectiveCwd, command, files });
     const fingerprint = sha256(canonical);
-    return { fingerprint, token: fingerprint.slice(0, 8), kind: "shell", command, cwd };
+    return { fingerprint, token: fingerprint.slice(0, 8), kind: "shell", command, cwd: effectiveCwd };
   }
   if (["Edit", "Write", "MultiEdit", "NotebookEdit"].includes(tool)) {
     const rawPath = String(toolInput.file_path ?? toolInput.notebook_path ?? "");
@@ -278,7 +695,10 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
   const tool = String(input?.tool_name ?? "");
   const command = String(input?.tool_input?.command ?? input?.tool_input?.code ?? "").trim();
   if (tool === "Bash" || tool === "Monitor" || command) {
-    const { parts } = walkCommands(command, input?.cwd ?? process.cwd());
+    const callerCwd = canonicalCwd(input?.cwd ?? process.cwd());
+    const { command: canonCommand, cwd: canonCwd } = canonicalizeShellForFingerprint(command, input?.cwd ?? process.cwd());
+    const cwdSuffix = canonCwd !== callerCwd ? ` in ${canonCwd}` : "";
+    const { parts } = walkCommands(canonCommand, canonCwd);
     if (parts.length === 1) {
       const tokens = tokenize(parts[0].text);
       const ghAt = tokens.findIndex((token) => basename(token) === "gh");
@@ -288,7 +708,8 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
         const repo = repoFromTokens(tokens);
         const method = tokens.find((token) => token === "--squash" || token === "--merge" || token === "--rebase") ?? "";
         const target = `${repo ? `${repo}#` : "#"}${pr}`;
-        const summary = verb === "merge" ? `Merge PR ${target}${method ? ` (${method.slice(2)})` : ""}` : `Mark PR ${target} ready for review`;
+        const where = repo ? "" : cwdSuffix;
+        const summary = verb === "merge" ? `Merge PR ${target}${method ? ` (${method.slice(2)})` : ""}${where}` : `Mark PR ${target} ready for review${where}`;
         return { summary, blastRadius: "Door: one-way · Updates shared pull-request state", leaseEligible: false, leaseScope: null };
       }
       const runnerAt = tokens.findIndex((token) => /(?:^|\/)infra-run\.mjs$/.test(token));
@@ -322,7 +743,7 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
       if (releaseAt !== -1) {
         const tag = tokens.slice(releaseAt + 1).find((token) => !token.startsWith("-")) ?? "release";
         return {
-          summary: `Release tedy-kit ${tag}`,
+          summary: `Release tedy-kit ${tag}${cwdSuffix}`,
           blastRadius: "Door: one-way · Tags main, pushes origin, moves live release worktree",
           leaseEligible: false,
           leaseScope: null,
@@ -339,7 +760,7 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
       const gitAt = tokens.findIndex((token) => basename(token) === "git");
       if (gitAt !== -1 && tokens.includes("push")) {
         return {
-          summary: cleanReason.slice(0, 180) || `Push: ${parts[0].text.slice(0, 140)}`,
+          summary: cleanReason.slice(0, 180) || `Push: ${parts[0].text.slice(0, 140)}${cwdSuffix}`,
           blastRadius: "Door: one-way · Updates remote git refs",
           leaseEligible: false,
           leaseScope: null,
@@ -426,7 +847,10 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
   const tool = String(input?.tool_name ?? "");
   if (tool !== "Bash") return null;
   const command = String(input?.tool_input?.command ?? "").trim();
-  const { parts } = walkCommands(command, input?.cwd ?? process.cwd());
+  const callerCwd = canonicalCwd(input?.cwd ?? process.cwd());
+  const { command: canonCommand, cwd: canonCwd } = canonicalizeShellForFingerprint(command, input?.cwd ?? process.cwd());
+  const sameCwd = canonCwd === callerCwd;
+  const { parts } = walkCommands(canonCommand, canonCwd);
   if (parts.length !== 1) return null;
   const first = turnUserPrompt(readTranscriptTail(input?.transcript_path));
   if (!first) return null;
@@ -437,6 +861,7 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
   const tokens = tokenize(parts[0].text);
   const ghAt = tokens.findIndex((token) => basename(token) === "gh");
   if (ghAt === 0 && tokens[1] === "pr" && (tokens[2] === "merge" || tokens[2] === "ready")) {
+    if (!sameCwd && !repoFromTokens(tokens)) return null;
     const verb = tokens[2];
     const pr = firstGhPrPositional(tokens, 3);
     if (!/^\d+$/.test(pr)) return null;
@@ -459,7 +884,7 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
     return null;
   }
   const releaseAt = tokens.findIndex((token) => /(?:^|\/)release\.mjs$/.test(token));
-  if (releaseAt !== -1 && !tokens.includes("--rollback") && !tokens.includes("--check")) {
+  if (sameCwd && releaseAt !== -1 && !tokens.includes("--rollback") && !tokens.includes("--check")) {
     const tag = tokens.slice(releaseAt + 1).find((token) => /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(token));
     if (!tag) return null;
     const bare = tag.slice(1).replace(/\./g, "\\.");
@@ -470,7 +895,7 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
     }
   }
   const profileAt = tokens.findIndex((token) => /(?:^|\/)profile\.mjs$/.test(token));
-  if (profileAt !== -1 && tokens[profileAt + 1] === "publish-approval" && (tokens[profileAt + 2] === "ask" || tokens[profileAt + 2] === "sync")) {
+  if (sameCwd && profileAt !== -1 && tokens[profileAt + 1] === "publish-approval" && (tokens[profileAt + 2] === "ask" || tokens[profileAt + 2] === "sync")) {
     const sub = tokens[profileAt + 2];
     const re = /(?:^|[^\w/-])publish-approval\s+(?:ask|sync)\b/gi;
     const hasPositiveSync = [...promptText.matchAll(re)].some((match) => !isNegatedMatch(promptText, match.index ?? 0, match[0].length));
@@ -483,12 +908,12 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
 
 export function stageAction(input, reason, { state = stateDir(), profile = profileDir(), now = Date.now(), extraFingerprints = [], anyOf = false, addToOutbox = true } = {}) {
   const session = rootSession(input);
-  const { fingerprint, token, command, target, cwd } = actionFingerprint(input, { state });
+  const { fingerprint, token, command, target } = actionFingerprint(input, { state });
   const fingerprints = [...new Set([fingerprint, ...extraFingerprints])];
   const details = describeOneWayDoor(input, reason, { state, profile });
   const dir = stagedDir(state);
   ensurePrivateDir(dir);
-  const normCwd = canonicalCwd(cwd);
+  const normCwd = canonicalCwd(input?.cwd ?? process.cwd());
   const record = {
     token,
     fingerprint,
@@ -551,7 +976,10 @@ export function stageAction(input, reason, { state = stateDir(), profile = profi
 }
 
 export function stageBundle(records, { session = "default", state = stateDir(), now = Date.now() } = {}) {
-  const fingerprints = [...new Set(records.flatMap((record) => record.fingerprints ?? [record.fingerprint]).filter(Boolean))].sort();
+  const groups = records
+    .map((record) => [...new Set(record.fingerprints ?? [record.fingerprint])].filter(Boolean))
+    .filter((group) => group.length > 0);
+  const fingerprints = [...new Set(groups.flat())].sort();
   if (!fingerprints.length) return null;
   const bundleDigest = sha256(JSON.stringify({ session, fingerprints }));
   const token = bundleDigest.slice(0, 8);
@@ -563,6 +991,7 @@ export function stageBundle(records, { session = "default", state = stateDir(), 
     token,
     fingerprint: bundleDigest,
     fingerprints,
+    groups,
     session,
     summary,
     blastRadius: "Door: one-way · Combined outbox batch",
@@ -617,16 +1046,28 @@ export function consumeActionGrant(input, { state = stateDir(), now = Date.now()
     }
     if ((grant.session || "default") !== session) continue;
     const list = Array.isArray(grant.fingerprints) ? grant.fingerprints : grant.fingerprint ? [grant.fingerprint] : [];
-    if (!list.includes(fingerprint)) continue;
-    const remaining = grant.anyOf ? [] : list.filter((entry) => entry !== fingerprint);
-    if (remaining.length === 0) rmSync(file, { force: true });
-    else writeAtomicJson(file, { ...grant, fingerprints: remaining });
+    if (Array.isArray(grant.groups) && grant.groups.length > 0) {
+      const matchedIdx = grant.groups.findIndex((group) => Array.isArray(group) && group.includes(fingerprint));
+      if (matchedIdx === -1) continue;
+      const remainingGroups = grant.groups.filter((_, idx) => idx !== matchedIdx);
+      const remaining = [...new Set(remainingGroups.flat())];
+      if (remaining.length === 0) rmSync(file, { force: true });
+      else writeAtomicJson(file, { ...grant, groups: remainingGroups, fingerprints: remaining });
+    } else {
+      if (!list.includes(fingerprint)) continue;
+      const remaining = grant.anyOf ? [] : list.filter((entry) => entry !== fingerprint);
+      if (remaining.length === 0) rmSync(file, { force: true });
+      else writeAtomicJson(file, { ...grant, fingerprints: remaining });
+    }
     const outboxFiles = new Set([join(outboxDir(state), `${session}.json`), join(outboxDir(state), "default.json")]);
     for (const oFile of outboxFiles) {
       if (!existsSync(oFile)) continue;
       try {
         const box = JSON.parse(readFileSync(oFile, "utf8"));
-        const kept = (Array.isArray(box?.items) ? box.items : []).filter((item) => item.fingerprint !== fingerprint);
+        const kept = (Array.isArray(box?.items) ? box.items : []).filter((item) => {
+          const itemFps = Array.isArray(item.fingerprints) ? item.fingerprints : [item.fingerprint];
+          return !itemFps.includes(fingerprint);
+        });
         writeAtomicJson(oFile, { ...box, updatedAt: now, items: kept });
       } catch {
         rmSync(oFile, { force: true });
@@ -762,6 +1203,7 @@ export function recordActionGrants(input, { state = stateDir(), now = Date.now()
     const grantRecord = {
       token,
       fingerprints: Array.isArray(staged.fingerprints) ? staged.fingerprints : [staged.fingerprint],
+      ...(Array.isArray(staged.groups) ? { groups: staged.groups } : {}),
       anyOf: Boolean(staged.anyOf),
       session: effectiveSession,
       summary: staged.summary,

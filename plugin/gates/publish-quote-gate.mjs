@@ -25,7 +25,8 @@ export function publishes(command, cwd, read) {
   for (const segment of splitSegments(command)) {
     const [program, ...progArgs] = commandTokens(segment);
     if (program === "cd") {
-      dir = resolve(dir, expandHome(progArgs[0] ?? "~"));
+      const target = progArgs.filter((arg) => arg !== "--").find((arg) => !/^-[LPe@]+$/.test(arg));
+      dir = resolve(dir, expandHome(target ?? "~"));
       continue;
     }
     const tokens = tokenize(segment);

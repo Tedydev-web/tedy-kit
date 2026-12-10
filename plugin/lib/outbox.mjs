@@ -6,6 +6,34 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { stateDir } from "./state-dir.mjs";
 
 const sanitizeSession = (value) => String(value ?? "").replace(/[^A-Za-z0-9_.-]/g, "_") || "default";
+const SAFE_BARE_SHELL_ARG = /^[A-Za-z0-9_./:@=+,%-]+$/;
+const DOUBLE_QUOTE_UNSAFE = /["$`\\\n\r]/;
+const ENV_ASSIGN_ARG = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/;
+
+export function formatShellArg(arg) {
+  const text = String(arg ?? "");
+  if (text.length > 0 && SAFE_BARE_SHELL_ARG.test(text)) return text;
+  if (!DOUBLE_QUOTE_UNSAFE.test(text)) return `"${text}"`;
+  return `'${text.replace(/'/g, "'\\''")}'`;
+}
+
+export function joinShellArgs(args) {
+  if (!Array.isArray(args) || args.length === 0) return "";
+  if (args.length === 1) return String(args[0] ?? "").trim();
+  let leadingEnv = true;
+  return args
+    .map((arg) => {
+      const text = String(arg ?? "");
+      if (leadingEnv) {
+        const match = ENV_ASSIGN_ARG.exec(text);
+        if (match) return `${match[1]}=${formatShellArg(match[2])}`;
+        leadingEnv = false;
+      }
+      return formatShellArg(text);
+    })
+    .join(" ")
+    .trim();
+}
 
 function cwdMatchesScope(cwd, recordedCwd) {
   if (!cwd || !recordedCwd) return false;
@@ -81,7 +109,7 @@ function parseCli(argv, state = stateDir()) {
   for (let index = 0; index < rest.length; index += 1) {
     const token = rest[index];
     if (token === "--") {
-      const remainder = rest.slice(index + 1).join(" ").trim();
+      const remainder = joinShellArgs(rest.slice(index + 1));
       if (remainder) cmds.push(remainder);
       break;
     }
