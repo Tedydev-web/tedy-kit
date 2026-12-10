@@ -146,7 +146,7 @@ function nodeVerdict(segment, args, cwd) {
     cap?.forbidReadFlags?.some((flag) => rest.some((arg) => arg === flag || arg.startsWith(`${flag}=`))) ||
     (typeof cap?.reviewerPredicate === "function" && !cap.reviewerPredicate(rest))
   ) {
-    return refuse(segment, `${name} flag reads outside cwd`);
+    return refuse(segment, `${name} forbids --repo or out-of-cwd flags in reviewer mode; run \`cd <worktree> && node ...\` from inside the worktree without --repo`);
   }
   return { decision: "allow" };
 }

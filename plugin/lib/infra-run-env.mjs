@@ -71,7 +71,7 @@ export function conflict(context, argv) {
   }
   if (program === "kubectl") return "the inventory names no kube context, so the runner cannot pin kubectl to an environment";
   if (program === "pass" && args[0] === "insert") return null;
-  if (program === "pass" && args[0] === "git" && args.includes("push")) return `run \`git -C ${context.passRoot ?? "<pass store>"} push\` as a plain command of its own; git-gate asks the user for a push of the pass store`;
+  if (program === "pass" && args[0] === "git" && args.includes("push")) return `run \`git -C ${context.passRoot ?? "<pass store>"} push\` as a plain command of its own; git-gate holds a pass-store push for one-way [AP-<8hex>] approval`;
   if (program === "pass") return "the runner reads pass entries itself and never prints them";
   if (program === "curl" || program === "wget") return `the runner cannot authenticate ${program}; run a CI server's calls through the command its deployer pack names`;
   return null;

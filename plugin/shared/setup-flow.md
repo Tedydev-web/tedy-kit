@@ -61,7 +61,7 @@ Two `AskUserQuestion` steps, because one question holds at most four options. Fi
 
 Apply the answer with `node <plugin>/scripts/project-map.mjs set <map> <dotted.key> <value>` (it validates against the schema; `null` deletes a key), run `doctor`, commit as in step 6.
 
-A kit setting (the approval mode, a gate, the chat language) skips the menu: `node <plugin>/scripts/profile.mjs show` lists every setting with its value and whether it is the default, and `profile.mjs set <setting> <value>` changes one after validating it. Its guard prompt is the one approval.
+A kit setting (the approval mode, a gate, the chat language) skips the menu: `node <plugin>/scripts/profile.mjs show` lists every setting with its value and whether it is the default, and `profile.mjs set <setting> <value>` changes one after validating it. Its `[AP-<8hex>]` confirmation card is the one approval.
 
 ## Filling a gap mid-task
 

@@ -147,6 +147,10 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
   const stashDropAsks = rows7d.filter((r) => String(r?.command ?? "").includes("git stash drop") && (r?.decision === "ask" || r?.decision === "held-one-way")).length;
   const secretPushAsks = rowsAll.filter((r) => String(r?.reason ?? "").includes("secret-looking")).length;
   const testPipeDenies = rowsAll.filter((r) => String(r?.reason ?? "").includes("test-exit-status")).length;
+  const reviewerDenies7d = rows7d.filter((r) => r?.hook === "reviewer-gate" && r?.decision === "deny").length;
+  const reviewerDomainRepoDenies7d = rows7d.filter(
+    (r) => r?.hook === "reviewer-gate" && r?.decision === "deny" && /domain-check\.mjs (?:forbids --repo|flag reads outside cwd)/.test(String(r?.reason ?? "")),
+  ).length;
 
   const standing = [
     { adr: "0032", id: "agenda-repeat", status: "monitoring", observed: { repeatRows: repeatCount }, rule: "re-send rate of answered research questions in research-repeat.jsonl" },
@@ -180,12 +184,14 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
     { adr: "0090", id: "security-dual-host-caching-and-compat", status: "active", observed: { windowDays: 60 }, rule: "keep all 6 P0 security/FS fixes permanently; prune Antigravity zero-token warm-switch banner or rereadWaste counters only if zero alerts fire or false positives exceed 10% across 60d of active dual-host sessions" },
     { adr: "0091", id: "t3-native-ux-static-engine-and-tier0-evals", status: "active", observed: { windowDays: 60 }, rule: "keep static reachability ratchet, process-group kill safety, round-robin context cap, decoy+precision Tier-0 evals, and live Antigravity wire probe permanently; drop --t3-inline theme overrides or cross-provider delegate_task notes only if T3 Code removes host CSS variables or changes tool names across 60d" },
     { adr: "0092", id: "canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first", status: "active", observed: { windowDays: 60 }, rule: "keep strict-allowlist canonicalizeShellForFingerprint, outbox.mjs stage -- quote preservation, and ipv4first DNS defaults permanently; narrow or expand the canonicalization allowlist only from measured held-one-way double-ask logs in gate-log.jsonl without ever allowing non-read-only pipes, redirects, or arbitrary env vars" },
+    { adr: "0093", id: "unhobbling-denial-contracts-and-prompt-hygiene", status: "active", observed: { reviewerDenies7d, reviewerDomainRepoDenies7d, weeklyCeiling: 20 }, rule: "keep runPromptAndDenialHygiene in kit-audit.mjs permanently; revisit reviewer.md if domain-check --repo denies stay >0 or weekly reviewer-gate denies exceed 20 on valid reads" },
   ];
 
   const datedSpecs = [
     { adr: "0044", reviewDate: "2026-12-07", reviewedOn: "2026-12-08", outcome: "kept (2/wk <= 10 ceiling)", id: "git-stash-drop-asks", observed: { stashDropAsks, weeklyCeiling: 10 }, summary: "allow named git stash drop if weekly asks exceed 10" },
     { adr: "0050", reviewDate: "2026-12-10", reviewedOn: "2026-12-10", outcome: "demoted to on-demand CLI per user decision (0/15 = 0% adherence; 7/15 MCP Figma reads; keep role-start prefix clean)", id: "figma-changes-adherence", observed: { profileExists: existsSync(profile), measuredAdherence: "0/15" }, summary: "reopen role-start print if <50% of Figma role sessions run figma-read changes" },
     { adr: "0051", reviewDate: "2026-12-10", reviewedOn: "2026-12-10", outcome: "kept HASH_SCHEME=2 (79/80 = 98.75% stable at 14d; 2/2 calibration pins matched)", id: "rounded-frame-hash-stability", observed: { stabilityRate: "79/80", calibrationPinsMatched: "2/2" }, summary: "re-verify stored rounded Figma frame hashes weeks after snapshot" },
+    { adr: "0093", reviewDate: "2026-12-17", id: "reviewer-domain-repo-denies", observed: { reviewerDenies7d, reviewerDomainRepoDenies7d, weeklyCeiling: 20 }, summary: "verify domain-check --repo denies drop to 0 and weekly reviewer-gate denies stay <=20 after 7d" },
     { adr: "0045", reviewDate: "2026-12-21", id: "pushed-secrets-test-fixtures", observed: { secretPushAsks }, summary: "weigh exempting test fixture folders only if gate-log asks are predominantly test fixtures" },
     { adr: "0046", reviewDate: "2026-12-23", id: "test-pipe-masked-failures", observed: { testPipeDenies }, summary: "count test-exit-status refusals vs masked non-zero reruns in transcripts" },
     { adr: "0047", reviewDate: "2026-12-23", id: "reviewer-figma-style-usage", observed: {}, summary: "count reviewer runs invoking figma-read style vs unverified colour reports" },

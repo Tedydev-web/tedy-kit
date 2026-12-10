@@ -64,7 +64,7 @@ const PR_CREATE_VALUE_FLAGS = new Set(["-t", "--title", "-b", "--body", "-F", "-
 const API_MERGE = /pulls\/\d+\/merge\b|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge/;
 export const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no heredoc code and no command word in a variable. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
 export const UNREADABLE_REASON = `tedy gate: this command runs code the gate cannot read (a command word built at run time, eval, a shell or interpreter reading code from stdin, a heredoc, a pipe or a process substitution, a shell given -c, an interpreter one-liner that mentions gh or spawns a guarded CLI, or git -c alias/core). ${REWRITE}`;
-const MERGE_REASON = "tedy gate: merging or marking a PR ready belongs to the user. This prompt is the approval: allow it only if you want this exact PR merged or marked ready now.";
+const MERGE_REASON = "tedy gate: merging or marking a PR ready belongs to the user and requires explicit one-way [AP-<8hex>] confirmation for this exact PR.";
 export { CLAUDE_SETTINGS };
 const REWRITING_PUSH = /^(-f|--force|--force-with-lease(=.*)?|--force-if-includes|--mirror|--all|--prune|-d|--delete)$/;
 const BUNDLED_REWRITING_PUSH = /^-(?=[A-Za-z0-9]{2,}$)[^o]*[fd]/;
@@ -80,7 +80,7 @@ const DASHED_GIT = /^git-(push|send-pack|subtree|config|remote)$/;
 const REMOTE_MIRROR = /^--mi(?:r(?:r(?:or?)?)?)?(?:=|$)/;
 const REMOTE_PUSH_URL = /^--p(?:u(?:sh?)?)?$/;
 const SUBTREE_PREFIX = new Set(["--prefix", "-P"]);
-const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the user's permission rules never ask. Run the publish as a plain Bash command of its own, so the permission rule asks the user before it goes out.";
+export const CTX_PUBLISH_REASON = "tedy gate: this publishes through a kit script from a context-mode tool, where the one-way [AP-<8hex>] approval gate cannot verify it. Run the publish as a plain Bash command of its own so it passes through the [AP-<8hex>] gate.";
 
 function graphQuery(args) {
   for (let index = 0; index < args.length; index += 1) {
@@ -247,16 +247,6 @@ export function publishingSegments(command) {
     if (call && !call.viaXargs && isDryRunPublish(call.words)) return false;
     return runsPublish(segment) || (!data && PUBLISH.test(shellWords(segment)) && !searchOnly(segment));
   });
-}
-
-function uncoveredPublish(command, settingsFile) {
-  let rules;
-  for (const segment of publishingSegments(command)) {
-    rules ??= loadAskRules(settingsFile);
-    if (rules === null) return "tedy gate: could not read the ask rules; approve only if you have seen the exact draft.";
-    if (!rules.some((glob) => globMatches(glob, segment))) return `tedy gate: no permission rule covers this publish (\`${segment.slice(0, 120)}\`); approve only if you have seen the exact draft.`;
-  }
-  return null;
 }
 
 export function hiddenPublish(command) {
@@ -587,7 +577,7 @@ function retargetOnly(tokens) {
 const retargetReason = ({ pr, base, repo }) => {
   const number = pr?.match(/(?:^|\/pull\/)(\d+)\/?$/)?.[1] ?? pr;
   const target = number === null ? "the current branch's PR" : `PR ${repo ?? ""}#${number}`;
-  return `tedy gate: retargeting ${target} to ${base} belongs to the user. This prompt is the approval: allow it only if you want this PR's base changed now.`;
+  return `tedy gate: retargeting ${target} to ${base} belongs to the user and requires explicit one-way [AP-<8hex>] confirmation for this PR's base change.`;
 };
 
 export function prBody(args, dir) {
@@ -661,7 +651,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     rewrite ??= { allow: false, reason };
   };
   const hidden = hiddenPublish(command);
-  if (hidden) askFor(`tedy gate: this publishes through a kit script in a form the permission rules do not match (\`${hidden.slice(0, 120)}\`). Allow it only if the user approved this exact publish; otherwise run it as a plain \`node <script> …\` command.`);
+  if (hidden) askFor(`tedy gate: this publishes through a kit script in a wrapped form the approval gate cannot verify (\`${hidden.slice(0, 120)}\`). Allow it only if the user approved this exact publish; otherwise run it as a plain \`node <script> …\` command.`);
   for (const segment of publishingSegments(command)) {
     if (BATCH_SCRIPT.test(segment)) continue;
     if (isPlainReversiblePublish(segment, gates.approvals)) continue;

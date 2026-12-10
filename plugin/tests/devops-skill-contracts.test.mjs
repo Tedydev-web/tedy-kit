@@ -44,7 +44,7 @@ test("operate runs every infra command through infra-run.mjs as a plain Bash com
   for (const verb of ["read", "preview", "run", "input"]) assert.match(text, new RegExp(`infra-run\\.mjs ${verb} `), verb);
   assert.match(text, /never from a context-mode tool/);
   assert.match(text, /quote(?:s|d)? .*environment, tier, argv, preview hash and SHAs verbatim/i);
-  assert.match(text, /its permission prompt is the one approval/);
+  assert.match(text, /Stage the `run --preview <hash>` command with `outbox\.mjs stage --cmd "<cmd>"`.*confirm once through one `\[AP-<8hex>\]` `AskUserQuestion` card/);
   for (const command of ["status", "triage", "drift", "go-no-go", "plan promote", "backup-check", "promote", "secret set"]) assert.match(text, new RegExp(`^\\| \`${command}\\b`, "m"), command);
   assert.match(text, /names only/);
   const status = text.split("\n").find((line) => line.startsWith("| `status ")) ?? "";

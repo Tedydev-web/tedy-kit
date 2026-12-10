@@ -30,7 +30,7 @@ Always start with live introspection (`node scripts/kit-ctl.mjs inspect --topic 
 
 ## 3. Cross-Generation Model & Cost Calibration Matrix
 
-Prompts that compensated for older models (`be thorough`, `verify twice`, `NEVER` without stated exceptions, mandatory scratchpads) cause over-triggering and wasted spend on frontier models. Tag model-compensating rules as `model-gap` (ablate on each new generation via replay) and never auto-retire `user-policy` or `domain-invariant` rules.
+Prompts that compensated for older models (`be thorough`, `verify twice`, `NEVER` without stated exceptions, mandatory scratchpads) cause over-triggering and wasted spend on frontier models. Classify every harness component into Anthropic's 4-class audit taxonomy before editing or pruning (`anthropics/skills` `harness-audit.md` + `tedy audit` `promptAndDenialHygiene`): **Class 1 — Model-supplied guard** (preconditions/scaffolds the target model now handles; removal candidates tested one at a time after adding a regression test for the prevented failure), **Class 2 — Per-model setting** (delegation, verification, progress updates, autonomy, batching; re-set per target model, never deleted wholesale), **Class 3 — Measured value** (effort, `max_tokens`, caps, timeouts, budgets, kill-criteria thresholds; changed only from measurements), and **Class 4 — Model-impossible fact or boundary** (deterministic tests, security/permission/approval gates, secret isolation, staleness checks, explicit `user-policy` or `domain-invariant` rules; always stay).
 
 | Tier / Generation | Strengths & Cost Profile | Optimal Assignment & Harness Rules |
 |---|---|---|

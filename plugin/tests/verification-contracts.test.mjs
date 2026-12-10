@@ -38,7 +38,7 @@ test("an app run ends in an evidence report and a record for the branch, and rev
     "add `--repo <worktree>` to the build command",
     "evidence.mjs none --repo <worktree> --reason",
     "asks the user when the branch has no record on a commit under HEAD",
-    "When the user declines that prompt, run the app or record the reason, then open the PR again",
+    "When the user declines that `[AP-<8hex>]` confirmation, run the app or record the reason, then open the PR again",
     "The check is on the PR, not on the role",
     "the findings cite what was seen and its path",
   ]) assert.ok(run.includes(phrase), phrase);

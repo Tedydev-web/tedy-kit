@@ -125,7 +125,7 @@ test("retargeting a PR's base asks, naming the PR and the base, and a body flag 
     const result = evaluate(command, "/w");
     assert.equal(result.allow, false, command);
     assert.equal(result.ask, true, command);
-    assert.equal(result.reason, `tedy gate: retargeting ${pr} to ${base} belongs to the user. This prompt is the approval: allow it only if you want this PR's base changed now.`, command);
+    assert.equal(result.reason, `tedy gate: retargeting ${pr} to ${base} belongs to the user and requires explicit one-way [AP-<8hex>] confirmation for this PR's base change.`, command);
   }
   assert.equal(evaluate("gh pr edit 12 --base dev", "/w", { gates: { ...ALL_GATES_ON, ghWrites: false } }).allow, true);
 });

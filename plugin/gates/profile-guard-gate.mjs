@@ -61,7 +61,7 @@ export const ROLLBACK_REASON =
   "tedy gate: this moves the release worktree the live plugin runs from back to an earlier tag and records it as the release tag; nothing is tagged, committed or sent. Allow it only if the user asked for this rollback in this turn.";
 
 export const RELEASE_REASON =
-  "tedy gate: this releases the kit: tags, pushes main and the tag, and moves the release worktree the live plugin runs from. This prompt is the user's one approval for the release; allow it only if the user asked to release this tag.";
+  "tedy gate: this releases the kit: tags, pushes main and the tag, and moves the release worktree the live plugin runs from. It requires explicit one-way [AP-<8hex>] confirmation for this release tag.";
 
 const RELEASE_SCRIPT = /(?:^|\/)plugin\/scripts\/release\.mjs$/;
 const RELEASE_LIB = /(?:^|\/)plugin\/lib\/release\.mjs$/;
@@ -183,7 +183,7 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, ctx) {
 }
 
 export const SETTINGS_REASON =
-  "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the ask rules every kit publish prompts through. Allow it only if the user asked for this exact change in this turn; a kit ask rule removed here stops that prompt.";
+  "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the deny rules protecting kit grants and hooks. Allow it only if the user asked for this exact change in this turn.";
 
 export const AGY_SETTINGS_REASON =
   "tedy gate: this changes Antigravity's user settings, rules or installed plugin config (~/.gemini or ~/.t3/userdata/providers/antigravity), which control the permission mode, hooks and rules the kit enforces. Allow it only if the user asked for this exact change in this turn.";

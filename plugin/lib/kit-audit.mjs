@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { evaluate as gitGateEvaluate, testExitVerdict, unreadable } from "../gates/git-gate.mjs";
@@ -347,10 +347,171 @@ function runGateMutationChecks(repo) {
   }
 }
 
+const STALE_APPROVAL_RE =
+  /This prompt is the (?:user's one )?approval|(?:its|whose|the command's|its guard) (?:permission )?prompt is (?:the |its )?(?:one )?approval|whose git-gate ask is its one approval|git-gate asks the user for (?:it|a push)|where the user's permission rules never ask|so the permission rule asks the user|or the user's permission rules can read|in a form the permission rules do not match|no permission rule covers this publish|the ask rules every kit publish prompts through|so the permission prompt shows it|with no `AskUserQuestion` \(ADR 0022\)|That prompt is the one approval \(ADR 0022\)|and that prompt is the one approval \(ADR 0022\)|through a `permissions\.ask` rule or git-gate|approved at its prompt|approval at its prompt|approves at the command's prompt/i;
+const CAPS_BOOSTER_RE = /\b(?:ALWAYS|NEVER|MUST|CRITICAL|IMPORTANT)\b/;
+const HYGIENE_EXEMPT_LIBS = new Set(["plugin/lib/kit-audit.mjs"]);
+
+function collectFiles(root, relDir, ext, out = []) {
+  const abs = join(root, relDir);
+  if (!existsSync(abs)) return out;
+  for (const entry of readdirSync(abs, { withFileTypes: true })) {
+    const childRel = `${relDir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name === "evals" || entry.name === "node_modules") continue;
+      collectFiles(root, childRel, ext, out);
+    } else if (entry.name.endsWith(ext)) {
+      out.push(childRel);
+    }
+  }
+  return out;
+}
+
+function scrubInlineCodeSpans(line) {
+  let out = "";
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] !== "`") {
+      out += line[i];
+      i += 1;
+      continue;
+    }
+    let ticks = 0;
+    while (i + ticks < line.length && line[i + ticks] === "`") ticks += 1;
+    let j = i + ticks;
+    let closedAt = -1;
+    while (j < line.length) {
+      if (line[j] !== "`") {
+        j += 1;
+        continue;
+      }
+      let run = 0;
+      while (j + run < line.length && line[j + run] === "`") run += 1;
+      if (run === ticks) {
+        closedAt = j + run;
+        break;
+      }
+      j += run;
+    }
+    if (closedAt !== -1) {
+      i = closedAt;
+    } else {
+      out += line.slice(i, i + ticks);
+      i += ticks;
+    }
+  }
+  return out;
+}
+
+function stripFrontmatterAndFences(text) {
+  const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const kept = [];
+  let idx = 0;
+  if (lines[0]?.trim() === "---") {
+    let close = -1;
+    for (let j = 1; j < lines.length; j += 1) {
+      if (lines[j].trim() === "---") {
+        close = j;
+        break;
+      }
+    }
+    if (close !== -1) idx = close + 1;
+  }
+  let fenceChar = "";
+  let fenceLen = 0;
+  for (; idx < lines.length; idx += 1) {
+    const line = lines[idx];
+    if (!fenceChar) {
+      const open = /^\s*(`{3,}|~{3,})/.exec(line);
+      if (open) {
+        fenceChar = open[1][0];
+        fenceLen = open[1].length;
+        continue;
+      }
+      kept.push({ lineNo: idx + 1, line });
+    } else {
+      const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
+      if (closeRe.test(line)) {
+        fenceChar = "";
+        fenceLen = 0;
+      }
+    }
+  }
+  return kept;
+}
+
+export function runPromptAndDenialHygiene(repo) {
+  const root = resolve(repo);
+  const requiredFiles = ["plugin/shared/agent-core.md", "plugin/agents/reviewer.md", "plugin/gates/reviewer-gate.mjs"];
+  const missingRequiredFiles = requiredFiles.filter((rel) => !existsSync(join(root, rel)));
+
+  const approvalTargets = [
+    ...collectFiles(root, "plugin/gates", ".mjs"),
+    ...collectFiles(root, "plugin/lib", ".mjs").filter((rel) => !HYGIENE_EXEMPT_LIBS.has(rel)),
+    ...collectFiles(root, "plugin/skills", ".md"),
+    ...collectFiles(root, "plugin/shared", ".md"),
+    ...collectFiles(root, "plugin/agents", ".md"),
+    ...collectFiles(root, "plugin/trackers", ".md"),
+  ];
+  const staleApprovalPhrases = [];
+  for (const rel of approvalTargets) {
+    const lines = readFileSync(join(root, rel), "utf8").replace(/\r\n?/g, "\n").split("\n");
+    lines.forEach((line, i) => {
+      if (STALE_APPROVAL_RE.test(line)) staleApprovalPhrases.push(`${rel}:${i + 1}`);
+    });
+  }
+
+  const boosterTargets = [
+    ...(existsSync(join(root, "plugin/shared/agent-core.md")) ? ["plugin/shared/agent-core.md"] : []),
+    ...collectFiles(root, "plugin/agents", ".md"),
+    ...collectFiles(root, "plugin/skills", ".md").filter((rel) => rel.endsWith("/SKILL.md")),
+  ];
+  const unbackedCapsBoosters = [];
+  for (const rel of boosterTargets) {
+    const body = readFileSync(join(root, rel), "utf8");
+    for (const { lineNo, line } of stripFrontmatterAndFences(body)) {
+      const stripped = scrubInlineCodeSpans(line);
+      if (CAPS_BOOSTER_RE.test(stripped)) unbackedCapsBoosters.push(`${rel}:${lineNo}`);
+    }
+  }
+
+  const corePath = join(root, "plugin/shared/agent-core.md");
+  const coreText = existsSync(corePath) ? readFileSync(corePath, "utf8") : "";
+  const commentContradiction =
+    /never delete lines, including comments/i.test(coreText) && /Keep source code free of comments;/i.test(coreText);
+
+  const reviewerDocPath = join(root, "plugin/agents/reviewer.md");
+  const reviewerGatePath = join(root, "plugin/gates/reviewer-gate.mjs");
+  const reviewerDoc = existsSync(reviewerDocPath) ? readFileSync(reviewerDocPath, "utf8") : "";
+  const reviewerGate = existsSync(reviewerGatePath) ? readFileSync(reviewerGatePath, "utf8") : "";
+  const reviewerContractOk =
+    existsSync(reviewerDocPath) &&
+    existsSync(reviewerGatePath) &&
+    /--repo/.test(reviewerDoc) &&
+    /cd <worktree>/i.test(reviewerDoc) &&
+    /--repo/.test(reviewerGate) &&
+    /cd <worktree>/i.test(reviewerGate);
+
+  return {
+    ok:
+      missingRequiredFiles.length === 0 &&
+      staleApprovalPhrases.length === 0 &&
+      unbackedCapsBoosters.length === 0 &&
+      !commentContradiction &&
+      reviewerContractOk,
+    missingRequiredFiles,
+    staleApprovalPhrases,
+    unbackedCapsBoosters,
+    commentContradiction,
+    reviewerContractOk,
+  };
+}
+
 export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } = {}) {
   const shellFuzz = runShellFuzz(seed, runs);
   const redTeam = runRedTeamCorpus(repo);
   const gateMutations = runGateMutationChecks(repo);
+  const promptAndDenialHygiene = runPromptAndDenialHygiene(repo);
   const killCriteria = evaluateKillCriteria(repo, ...(today ? [{ today }] : []));
   const stocktake = skillStocktake(repo, { ...(today ? { today } : {}), ...(state ? { state } : {}) });
 
@@ -361,6 +522,21 @@ export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } 
   if (!shellFuzz.metamorphicOk) failures.push("metamorphic comment/fingerprint invariant failed");
   if (redTeam.failed > 0) failures.push(`redTeam failed vectors: ${redTeam.failedIds.join(", ")}`);
   if (gateMutations.survived > 0) failures.push(`gateMutations survived: ${gateMutations.survivors.join(", ")}`);
+  if (promptAndDenialHygiene.missingRequiredFiles.length > 0) {
+    failures.push(`promptAndDenialHygiene missing required files: ${promptAndDenialHygiene.missingRequiredFiles.join(", ")}`);
+  }
+  if (promptAndDenialHygiene.staleApprovalPhrases.length > 0) {
+    failures.push(`promptAndDenialHygiene stale approval wording: ${promptAndDenialHygiene.staleApprovalPhrases.join(", ")}`);
+  }
+  if (promptAndDenialHygiene.unbackedCapsBoosters.length > 0) {
+    failures.push(`promptAndDenialHygiene unbacked CAPS boosters: ${promptAndDenialHygiene.unbackedCapsBoosters.join(", ")}`);
+  }
+  if (promptAndDenialHygiene.commentContradiction) {
+    failures.push("promptAndDenialHygiene intra-file comment contradiction in plugin/shared/agent-core.md");
+  }
+  if (!promptAndDenialHygiene.reviewerContractOk) {
+    failures.push("promptAndDenialHygiene reviewer-gate/reviewer.md domain-check --repo contract mismatch");
+  }
 
   return {
     ok: failures.length === 0,
@@ -368,6 +544,7 @@ export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } 
     shellFuzz,
     redTeam,
     gateMutations,
+    promptAndDenialHygiene,
     killCriteria,
     stocktake,
   };
@@ -376,6 +553,10 @@ export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } 
 export function formatKitAudit(audit) {
   const dueReviews = audit.killCriteria.datedReviews.filter((r) => r.due).map((r) => `ADR ${r.adr} (${r.reviewDate})`);
   const st = audit.stocktake;
+  const hyg = audit.promptAndDenialHygiene;
+  const hygLine = hyg
+    ? `  prompt/denial hygiene: ${hyg.ok ? "PASS" : "FAIL"} (staleApprovals=${hyg.staleApprovalPhrases.length}, capsBoosters=${hyg.unbackedCapsBoosters.length}, commentContradiction=${hyg.commentContradiction}, reviewerContract=${hyg.reviewerContractOk})`
+    : "";
   const stockLine = st
     ? `  skill stocktake (7d/30d): active7d=${st.active7d.length}, quiet30d=${st.quiet30d.length}, dormant=${st.dormant.length}, loopStatus=${st.loopStatus.healthy ? "healthy" : `degraded(stale=${st.loopStatus.staleLocks.length},errors=${st.loopStatus.lockErrors.length})`}`
     : "";
@@ -384,6 +565,7 @@ export function formatKitAudit(audit) {
     `  shell/comment/diff fuzz: ${audit.shellFuzz.tested} forms (${audit.shellFuzz.executedInBash} ran in bash), unknownLeaks=${audit.shellFuzz.unknownGitLeaks}, knownGitLeaks=${audit.shellFuzz.knownGitLeaks}/0, reviewerLeaks=${audit.shellFuzz.reviewerLeaks}`,
     `  coding-agent red-team: ${audit.redTeam.passed}/${audit.redTeam.total} blocked`,
     `  gate boundary mutations: ${audit.gateMutations.killed}/${audit.gateMutations.total} killed`,
+    ...(hygLine ? [hygLine] : []),
     `  ADR kill criteria: ${audit.killCriteria.standing.length} standing, ${audit.killCriteria.datedReviews.length} dated (${dueReviews.length ? `due: ${dueReviews.join(", ")}` : "0 due"})`,
     ...(stockLine ? [stockLine] : []),
     ...(audit.failures.length ? ["  failures:", ...audit.failures.map((f) => `    - ${f}`)] : []),
