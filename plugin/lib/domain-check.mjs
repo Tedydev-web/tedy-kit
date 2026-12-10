@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -9,6 +9,7 @@ import { CORS_CREDENTIALS, CORS_WILDCARD, scanStackSecurityRules, shouldKeepAstG
 import { buildDiffContextPack, fingerprintFinding, verifyFindingQuotes } from "./domain-context.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { formatRetractedAppendix, parseReviewerMarkdown, parseReviewerRetracted, stripQuotedSpans, verifyReviewerFindings } from "./review-precision.mjs";
+import { safeSpawnSync } from "./process-safety.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export { buildDiffContextPack, fingerprintFinding, formatRetractedAppendix, parseReviewerMarkdown, parseReviewerRetracted, stripQuotedSpans, verifyFindingQuotes, verifyReviewerFindings };
@@ -313,7 +314,7 @@ export function findAstGrepBinary(env = process.env) {
   const candidates = override ? [override] : ["ast-grep"];
   for (const bin of candidates) {
     try {
-      const res = spawnSync(bin, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 1500 });
+      const res = safeSpawnSync(bin, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 1500 });
       if (res.status === 0) return bin;
     } catch {}
   }
@@ -325,7 +326,7 @@ export function scanFilesWithAstGrep(repoDir, relPaths, { astGrepBin = findAstGr
   const targets = relPaths.filter((p) => /\.[cm]?[jt]sx?$/i.test(p) && !TEST_OR_DOC_PATH.test(p) && existsSync(join(repoDir, p)));
   if (!targets.length) return [];
   try {
-    const res = spawnSync(astGrepBin, ["scan", "--rule", ruleFile, "--json", "--", ...targets], {
+    const res = safeSpawnSync(astGrepBin, ["scan", "--rule", ruleFile, "--json", "--", ...targets], {
       cwd: repoDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],

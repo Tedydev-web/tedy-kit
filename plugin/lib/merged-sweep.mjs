@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stamp } from "./pending.mjs";
+import { assessPrMergeReadiness } from "./pr-safety.mjs";
 import { itemCommand } from "./publish-batch.mjs";
 import { STATE_DIR, atomicWriteSync } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
@@ -45,15 +46,45 @@ export function writeSince(name, at, dir = STATE_DIR) {
   atomicWriteSync(sincePath(dir), `${JSON.stringify({ ...readAll(dir), [name]: at }, null, 2)}\n`, { mode: 0o644 });
 }
 
+export function annotateOpenPrReadiness(prs = []) {
+  return (Array.isArray(prs) ? prs : []).map((pr) => {
+    if (!pr || pr.mergedAt) return pr;
+    return { ...pr, mergeReadiness: assessPrMergeReadiness({ state: "OPEN", ...pr }) };
+  });
+}
+
+export function formatOpenPrReadinessWarnings(prs = []) {
+  const lines = [];
+  for (const pr of Array.isArray(prs) ? prs : []) {
+    if (!pr || pr.mergedAt || pr.isDraft) continue;
+    const readiness = pr.mergeReadiness ?? assessPrMergeReadiness({ state: "OPEN", ...pr });
+    const reasons = Array.isArray(readiness.blockedReasons) ? readiness.blockedReasons : [];
+    if (!readiness.ready && reasons.length) {
+      const label = pr.repo ? `${pr.repo}#${pr.number}` : `#${pr.number}`;
+      lines.push(`open PR not merge-ready ${label}: ${reasons.join(", ")}`);
+    }
+  }
+  return lines;
+}
+
 function listedPrs(map, since, withOpen) {
   const prs = [];
   const skipped = [];
   for (const repo of map.repos ?? []) {
     const dir = isAbsolute(repo.path) ? repo.path : resolve(map.paths[0], repo.path);
-    const list = (args) => JSON.parse(execFileSync("gh", ["pr", "list", ...args, "--limit", "100", "--json", "number,title,body,mergedAt,createdAt,url"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+    const list = (args, fields = "number,title,body,mergedAt,createdAt,url") =>
+      JSON.parse(execFileSync("gh", ["pr", "list", ...args, "--limit", "100", "--json", fields], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
     try {
       prs.push(...list(["--state", "merged", "--search", `merged:>=${searchSince(since)}`]).filter((pr) => notBefore(pr.mergedAt, since)).map((pr) => ({ ...pr, repo: repo.path })));
-      if (withOpen) prs.push(...list(["--state", "open", "--author", "@me"]).filter((pr) => notBefore(pr.createdAt, since)).map((pr) => ({ ...pr, mergedAt: null, repo: repo.path })));
+      if (withOpen) {
+        const openRaw = list(
+          ["--state", "open", "--author", "@me"],
+          "number,title,body,mergedAt,createdAt,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,isCrossRepository,statusCheckRollup",
+        );
+        prs.push(
+          ...annotateOpenPrReadiness(openRaw.filter((pr) => notBefore(pr.createdAt, since)).map((pr) => ({ ...pr, mergedAt: null, repo: repo.path }))),
+        );
+      }
     } catch (error) {
       skipped.push(repo.path);
       console.log(`skip ${repo.path}: ${String(error.stderr || error.message).split("\n")[0]}`);
@@ -86,7 +117,9 @@ async function main(argv) {
   sinceTime(since);
   const { prs, skipped } = listedPrs(map, since, true);
   const ids = [...new Set(prs.flatMap((pr) => adapter.linkedIds(pr.body)))];
+  const readinessWarnings = formatOpenPrReadinessWarnings(prs);
   console.log(`since ${since}: ${prs.filter((pr) => pr.mergedAt).length} merged and ${prs.filter((pr) => !pr.mergedAt).length} newly opened PR(s), ${ids.length} linked work package(s)`);
+  for (const warning of readinessWarnings) console.log(warning);
   let updates = [];
   if (ids.length) {
     const client = runtime.connect();

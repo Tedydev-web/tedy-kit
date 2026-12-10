@@ -559,6 +559,7 @@ function parseCliArgs(argv) {
   let topic = "";
   let json = false;
   let dryRun = false;
+  let t3Inline = false;
   let days = 7;
   let limit = 25;
   let seed = 20261205;
@@ -605,17 +606,19 @@ function parseCliArgs(argv) {
       json = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--t3-inline") {
+      t3Inline = true;
     } else if (arg.startsWith("-")) {
       return null;
     } else {
       positional.push(arg);
     }
   }
-  return { repo, hasRepo, topic, json, dryRun, days, limit, seed, runs, materialize, positional };
+  return { repo, hasRepo, topic, json, dryRun, t3Inline, days, limit, seed, runs, materialize, positional };
 }
 
 const USAGE =
-  "usage: kit-ctl.mjs check [--repo <dir>] | inspect [--topic <words>] [--json] [--repo <dir>] | adr <id|path|topic> [--json] [--repo <dir>] | impact <path|id> [--json] [--repo <dir>] | audit [--seed <n>] [--runs <n>] [--json] [--repo <dir>] | verify-grader [--materialize <dir>] [--json] [--repo <dir>] | aa-noise <arm1.json> [<arm2.json>] [--json] | graph-write [--repo <dir>] | map-html <out.html> [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
+  "usage: kit-ctl.mjs check [--repo <dir>] | inspect [--topic <words>] [--json] [--repo <dir>] | adr <id|path|topic> [--json] [--repo <dir>] | impact <path|id> [--json] [--repo <dir>] | audit [--seed <n>] [--runs <n>] [--json] [--repo <dir>] | verify-grader [--materialize <dir>] [--json] [--repo <dir>] | aa-noise <arm1.json> [<arm2.json>] [--json] | graph-write [--repo <dir>] | map-html <out.html> [--t3-inline] [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
 
 export function run(argv = process.argv.slice(2)) {
   if (argv.length === 0 || (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h"))) {
@@ -629,6 +632,10 @@ export function run(argv = process.argv.slice(2)) {
   }
   const [verb, ...rest] = parsed.positional;
   if (parsed.materialize && verb !== "verify-grader") {
+    console.error(USAGE.trim());
+    return exitAfterOutput(2);
+  }
+  if (parsed.t3Inline && verb !== "map-html") {
     console.error(USAGE.trim());
     return exitAfterOutput(2);
   }
@@ -717,7 +724,7 @@ export function run(argv = process.argv.slice(2)) {
       const manifest = loadManifest(parsed.repo);
       const freshness = collectGitFreshness(parsed.repo);
       mkdirSync(dirname(outFile), { recursive: true });
-      writeFileSync(outFile, renderKitMapHtml(graph, manifest, { freshness }));
+      writeFileSync(outFile, renderKitMapHtml(graph, manifest, { freshness, t3Inline: parsed.t3Inline }));
       process.stdout.write(`wrote ${outFile}\n`);
       return exitAfterOutput(0);
     }

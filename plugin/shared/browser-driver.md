@@ -1,6 +1,12 @@
-# Driving a browser with agent-browser
+# Driving a browser with `preview_*` or `agent-browser`
 
-For whoever runs the app when the verify recipe drives a browser with `agent-browser`. The recipe says what to start, which account and which ports; this page says how the browser is driven so the evidence can be trusted. The tool's own guide matches the installed version: run `agent-browser skills get core` once before the first browser command, and `agent-browser skills get core --ref <name>` for one of its references.
+For whoever runs the app when the verify recipe drives a browser. The recipe says what to start, which account and which ports; this page says how the browser is driven so the evidence can be trusted.
+
+## Driver precedence (`preview_*` vs `agent-browser`)
+
+- When the host (such as T3 Code) exposes the shared `preview_*` browser tools, prefer `preview_*` first so the user can watch the live session: call `preview_status` first, then `preview_open` if no tab can be automated, and prefer snapshot locators over raw pixel coordinates.
+- Switch to `agent-browser` only when `preview_*` tools are absent, `preview_open` reports unsupported, the user asks, or two `preview_*` calls fail on one step — quote the error before switching.
+- When driving `agent-browser`, run `agent-browser skills get core` once before the first browser command (and `agent-browser skills get core --ref <name>` for a reference) so your flags match the installed version.
 
 ## Session
 

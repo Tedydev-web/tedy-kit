@@ -39,7 +39,7 @@ const HELP_TEXT = [
   "  inspect [--topic <q>] [--json]          Inspect component budgets, TTL staleness, and gate friction",
   "  check [--json]                          Verify manifest, kit-graph, living specs, and ADR symmetry",
   "  graph-write [--repo <dir>]              Regenerate deterministic docs/kit-graph.json",
-  "  map-html <out.html> [--repo <dir>]      Render interactive zero-dep HTML architecture explorer",
+  "  map-html <out.html> [--t3-inline] [--repo <dir>]  Render interactive zero-dep HTML architecture explorer",
   "  audit [--seed <n>] [--runs <n>] [--json] Run fuzzing, coding-agent red-team, gate mutations, and kill telemetry",
   "  trace-slice [--days <n>] [--json]       Raw gate-log & approval-load slice without LLM compression",
   "  sweep --topic <q> [--domain <d>]        Run multi-channel prior-art discovery sweep (or: sweep subtitle <url>)",

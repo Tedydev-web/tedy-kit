@@ -10,7 +10,7 @@ const STATIC_NET_IMPORT_RE = new RegExp(`\\bfrom\\s+["']${NODE_NET_SPEC}["']`, "
 const DYNAMIC_NET_IMPORT_RE = new RegExp(`\\bimport\\s*\\(\\s*["']${NODE_NET_SPEC}["']\\s*\\)`, "g");
 const CHILD_PROC_IMPORT_RE = /\bfrom\s+["'](?:node:)?child_process["']|\bimport\s*\(\s*["'](?:node:)?child_process["']\s*\)/g;
 const FETCH_OR_WS_RE = /(?<!\.)\bfetch\s*\(|\bglobalThis\.fetch\b|\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*fetch\b|\bWebSocket\b/;
-const CLI_NET_DIRECT_RE = /(?<!\.)\b(?:execFile|execFileSync|spawn|spawnSync)\s*\(\s*(?:["'](?:gh|curl|rclone|ssh|aws|scp|rsync)["']|(?:claude|agy)Bin\b)/g;
+const CLI_NET_DIRECT_RE = /(?<!\.)\b(?:execFile|execFileSync|spawn|spawnSync|safeSpawnSync)\s*\(\s*(?:["'](?:gh|curl|rclone|ssh|aws|scp|rsync)["']|(?:claude|agy)Bin\b)/g;
 const CLI_NET_WRAPPER_RE = /(?<!\.)\b(?:exec|execSync|execute)\s*\(\s*["'](?:gh|curl|rclone|ssh|aws|scp|rsync)["']/g;
 const SHELL_NET_EXEC_RE = /(?<!\.)\b(?:exec|execSync)\s*\(\s*["'`][^"'`\n]*\b(?:gh|curl|rclone|ssh|aws|scp|rsync)\b/g;
 const PUBLIC_HTTP_URL_RE = /https:\/\/[a-z0-9.-]+|http:\/\/(?!127\.0\.0\.1\b|localhost\b|\[::1\])[a-z0-9.-]+/i;

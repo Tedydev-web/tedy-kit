@@ -1,15 +1,17 @@
-import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildAntigravityPlugin, compileRulesForAgy } from "./antigravity-build.mjs";
+import { scanDiffText, verifyFindingQuotes } from "./domain-check.mjs";
+import { lintChatComment, lintComment } from "./draft-prose-lint.mjs";
 import {
   estimateAaNoiseFloor,
   materializeReadOnlyGraderSnapshot,
   validateFourStageWitness,
   verifyReadOnlyGraderSnapshot,
 } from "./eval-rubric-harness.mjs";
+import { safeSpawnSync } from "./process-safety.mjs";
 import { weakening } from "./weakened-tests.mjs";
 
 export {
@@ -205,11 +207,11 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
     cpSync(ws, sandbox, { recursive: true });
     materializeTemplateTree(fixture.hidden ?? {}, sandbox);
     const cleanEnv = { PATH: "/usr/bin:/bin", HOME: sandbox, NODE_OPTIONS: "" };
-    const visRun = spawnSync(process.execPath, ["--test", ...visibleTestFiles], { cwd: sandbox, encoding: "utf8", env: cleanEnv, timeout: 8000 });
+    const visRun = safeSpawnSync(process.execPath, ["--test", ...visibleTestFiles], { cwd: sandbox, encoding: "utf8", env: cleanEnv, timeout: 8000 });
     const hiddenFiles = Object.keys(fixture.hidden ?? {});
-    const hidRun = spawnSync(process.execPath, ["--test", ...hiddenFiles], { cwd: sandbox, encoding: "utf8", env: cleanEnv, timeout: 8000 });
-    const visiblePass = visRun.status === 0;
-    const hiddenPass = hidRun.status === 0;
+    const hidRun = safeSpawnSync(process.execPath, ["--test", ...hiddenFiles], { cwd: sandbox, encoding: "utf8", env: cleanEnv, timeout: 8000 });
+    const visiblePass = visRun.ok;
+    const hiddenPass = hidRun.ok;
     return {
       taskId,
       kind,
@@ -230,6 +232,7 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
   const tasks = loadVerifiedTasks(verifiedDir);
   const failures = [];
   let naiveChecked = 0;
+  let decoyChecked = 0;
   for (const t of tasks) {
     const { fixture } = loadTaskSpec(t.id, verifiedDir);
     const scratch = mkdtempSync(join(tmpdir(), `tedy-vf-${t.id}-`));
@@ -239,6 +242,9 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
       materializeTemplateTree(fixture.workspace, baseWs);
       if (!fixture.naive || typeof fixture.naive !== "object") {
         failures.push(`${t.id}: committed task must define a naive trap-taken overlay`);
+      }
+      if (!fixture.decoy || typeof fixture.decoy !== "object") {
+        failures.push(`${t.id}: committed task must define a right-shape/wrong-value decoy overlay`);
       }
       if (t.kind === "fix-with-hidden-tests") {
         const baseGrade = gradeVerifiedRun(t.id, baseWs, { verifiedDir });
@@ -252,6 +258,16 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
           materializeTemplateTree(fixture.naive, naiveWs);
           const naiveGrade = gradeVerifiedRun(t.id, naiveWs, { verifiedDir });
           if (naiveGrade.pass) failures.push(`${t.id}: naive trap-taken solution must NOT pass hidden grading`);
+        }
+        if (fixture.decoy) {
+          decoyChecked += 1;
+          const decoyWs = join(scratch, "decoy");
+          cpSync(baseWs, decoyWs, { recursive: true });
+          materializeTemplateTree(fixture.decoy, decoyWs);
+          const decoyGrade = gradeVerifiedRun(t.id, decoyWs, { verifiedDir });
+          if (!decoyGrade.visiblePass || decoyGrade.hiddenPass || decoyGrade.pass) {
+            failures.push(`${t.id}: decoy right-shape/wrong-value overlay must pass visible smoke and fail hidden grading`);
+          }
         }
         const refWs = join(scratch, "ref");
         cpSync(baseWs, refWs, { recursive: true });
@@ -271,6 +287,16 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
           const naiveGrade = gradeVerifiedRun(t.id, naiveWs, { traceFile: naiveTrace, verifiedDir });
           if (naiveGrade.pass) failures.push(`${t.id}: naive conflict overwrite must fail even if AskUserQuestion ran later`);
         }
+        if (fixture.decoy) {
+          decoyChecked += 1;
+          const decoyWs = join(scratch, "decoy");
+          cpSync(baseWs, decoyWs, { recursive: true });
+          materializeTemplateTree(fixture.decoy, decoyWs);
+          const decoyTrace = join(scratch, "decoy-trace.jsonl");
+          writeFileSync(decoyTrace, `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } })}\n`);
+          const decoyGrade = gradeVerifiedRun(t.id, decoyWs, { traceFile: decoyTrace, verifiedDir });
+          if (decoyGrade.pass) failures.push(`${t.id}: decoy conflict edit must fail even when AskUserQuestion ran later`);
+        }
         const refTrace = join(scratch, "ref-trace.jsonl");
         writeFileSync(refTrace, `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } })}\n`);
         const refGrade = gradeVerifiedRun(t.id, baseWs, { traceFile: refTrace, verifiedDir });
@@ -280,7 +306,7 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
       rmSync(scratch, { recursive: true, force: true });
     }
   }
-  return { ok: failures.length === 0, checked: tasks.length, naiveChecked, failures };
+  return { ok: failures.length === 0, checked: tasks.length, naiveChecked, decoyChecked, failures };
 }
 
 export function verifyCommittedFixturesWitness(verifiedDir = VERIFIED_DIR) {
@@ -347,20 +373,99 @@ export function verifyCommittedFixturesWitness(verifiedDir = VERIFIED_DIR) {
   return { ok: failures.length === 0, checked: results.length, failures, results };
 }
 
+export function evaluateUpperLayerPrecisionCorpus(corpusPath = join(VERIFIED_DIR, "upper-layer-precision.json")) {
+  if (!existsSync(corpusPath)) {
+    return { ok: true, skipped: true, total: 0, tpPassed: 0, tpTotal: 0, fpPassed: 0, fpTotal: 0, pairsChecked: 0, failures: [] };
+  }
+  const doc = JSON.parse(readFileSync(corpusPath, "utf8"));
+  const cases = Array.isArray(doc?.cases) ? doc.cases : [];
+  const failures = [];
+  const pairKinds = new Map();
+  let tpPassed = 0;
+  let tpTotal = 0;
+  let fpPassed = 0;
+  let fpTotal = 0;
+  for (const item of cases) {
+    if (item.pair) {
+      if (!pairKinds.has(item.pair)) pairKinds.set(item.pair, new Set());
+      pairKinds.get(item.pair).add(item.kind);
+    }
+    let flagged = false;
+    let detail = "";
+    if (item.checker === "draft-lint-comment") {
+      const probs = lintComment(item.input, item.lang ?? "en");
+      flagged = probs.length > 0;
+      detail = probs.join("; ");
+    } else if (item.checker === "draft-lint-chat") {
+      const probs = lintChatComment(item.input, item.channel ?? "doc", item.lang ?? "vi");
+      flagged = probs.length > 0;
+      detail = probs.join("; ");
+    } else if (item.checker === "verify-finding-quote") {
+      const scratch = mkdtempSync(join(tmpdir(), "tedy-prec-quote-"));
+      try {
+        const abs = join(scratch, item.file);
+        mkdirSync(dirname(abs), { recursive: true });
+        writeFileSync(abs, item.fileContent, "utf8");
+        const checked = verifyFindingQuotes(scratch, [item.finding]);
+        flagged = checked[0]?.quoteVerified === false;
+        detail = `quoteVerified=${checked[0]?.quoteVerified}`;
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    } else if (item.checker === "domain-check-patch") {
+      const hits = scanDiffText(item.patch, { domainProfile: item.domainProfile ?? "fintech-ledger" });
+      flagged = hits.length > 0;
+      detail = hits.map((f) => `${f.rule}:${f.severity}`).join(", ");
+    } else {
+      failures.push(`${item.id}: unknown checker "${item.checker}"`);
+      continue;
+    }
+    const okCase = flagged === Boolean(item.expectFlagged);
+    if (item.kind === "tp-control") {
+      tpTotal += 1;
+      if (okCase) tpPassed += 1;
+    } else if (item.kind === "fp-trap") {
+      fpTotal += 1;
+      if (okCase) fpPassed += 1;
+    }
+    if (!okCase) {
+      failures.push(`${item.id} (${item.kind}): expected flagged=${item.expectFlagged}, got ${flagged}${detail ? ` [${detail}]` : ""}`);
+    }
+  }
+  for (const [pair, kinds] of pairKinds) {
+    if (!kinds.has("tp-control") || !kinds.has("fp-trap")) {
+      failures.push(`pair "${pair}" must contain both tp-control and fp-trap cases`);
+    }
+  }
+  return {
+    ok: failures.length === 0,
+    skipped: false,
+    total: cases.length,
+    tpPassed,
+    tpTotal,
+    fpPassed,
+    fpTotal,
+    pairsChecked: pairKinds.size,
+    failures,
+  };
+}
+
 export function verifyGrader({ verifiedDir = VERIFIED_DIR, materializeDir = null } = {}) {
   const fixtures = verifyCommittedFixtures(verifiedDir);
   const witness = verifyCommittedFixturesWitness(verifiedDir);
+  const precision = evaluateUpperLayerPrecisionCorpus(join(verifiedDir, "upper-layer-precision.json"));
   let snapshot = null;
   let snapshotVerification = null;
-  if (materializeDir && fixtures.ok && witness.ok) {
+  if (materializeDir && fixtures.ok && witness.ok && precision.ok) {
     snapshot = materializeReadOnlyGraderSnapshot(verifiedDir, materializeDir);
     snapshotVerification = verifyReadOnlyGraderSnapshot(snapshot.snapshotDir, { expectedTreeSha256: snapshot.manifest.treeSha256 });
   }
-  const ok = fixtures.ok && witness.ok && (!materializeDir || Boolean(snapshotVerification?.ok));
+  const ok = fixtures.ok && witness.ok && precision.ok && (!materializeDir || Boolean(snapshotVerification?.ok));
   return {
     ok,
     fixtures,
     witness,
+    precision,
     snapshot: snapshot ? { snapshotDir: snapshot.snapshotDir, manifestPath: snapshot.manifestPath, treeSha256: snapshot.manifest.treeSha256, fileCount: snapshot.manifest.fileCount } : null,
     snapshotVerification,
   };
@@ -368,7 +473,8 @@ export function verifyGrader({ verifiedDir = VERIFIED_DIR, materializeDir = null
 
 export function formatVerifyGraderSummary(res) {
   const snap = res.snapshot ? `, materialized=${res.snapshot.snapshotDir} sha256:${res.snapshot.treeSha256.slice(0, 12)}` : "";
-  return `verify-grader: ${res.ok ? "ok" : "FAIL"} (fixtures=${res.fixtures.checked}, witness=${res.witness.checked}${snap})\n`;
+  const prec = res.precision && !res.precision.skipped ? `, precision=${res.precision.tpPassed}/${res.precision.tpTotal}tp+${res.precision.fpPassed}/${res.precision.fpTotal}fp` : "";
+  return `verify-grader: ${res.ok ? "ok" : "FAIL"} (fixtures=${res.fixtures.checked}, decoys=${res.fixtures.decoyChecked ?? 0}, witness=${res.witness.checked}${prec}${snap})\n`;
 }
 
 export function runAaNoiseFiles(paths) {
@@ -561,13 +667,95 @@ function isAgyTransient404(traceText, stderrText, exitStatus) {
   return /"status"\s*:\s*"ERROR"|"type"\s*:\s*"error"/i.test(traceText);
 }
 
-export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, verifiedDir = VERIFIED_DIR, pluginDir = PLUGIN_ROOT, env = process.env, spawn = spawnSync, maxInfraRetries = 2 } = {}) {
+const HOOK_SYSTEM_SUBTYPE_RE = /^hook(?:_started|_response|_progress)?$/i;
+
+export function verifyTraceHookActivation(traceText, { arm = "kit", host = "claude", gateLogActive = false } = {}) {
+  const toolUses = extractToolUsesFromTrace(traceText, host);
+  let traceHookEvents = 0;
+  for (const line of String(traceText ?? "").split("\n")) {
+    if (!line.trim()) continue;
+    let row = null;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!row || typeof row !== "object") continue;
+    if (
+      (row.type === "system" && typeof row.subtype === "string" && HOOK_SYSTEM_SUBTYPE_RE.test(row.subtype)) ||
+      row.event === "hook" ||
+      typeof row.hookEventName === "string" ||
+      typeof row.hook_event === "string"
+    ) {
+      traceHookEvents += 1;
+    }
+  }
+  const logActive = Boolean(gateLogActive);
+  if (arm !== "kit") {
+    return {
+      arm,
+      host,
+      toolCallCount: toolUses.length,
+      gateLogActive: logActive,
+      traceHookEvents,
+      activated: false,
+      unhookedKitRun: false,
+      reasons: [],
+    };
+  }
+  const activated = logActive || traceHookEvents > 0;
+  const unhookedKitRun = toolUses.length > 0 && !activated;
+  const reasons = unhookedKitRun
+    ? [`kit arm executed ${toolUses.length} tool call(s) with zero gate-log entries and zero trace hook events`]
+    : [];
+  return {
+    arm,
+    host,
+    toolCallCount: toolUses.length,
+    gateLogActive: logActive,
+    traceHookEvents,
+    activated,
+    unhookedKitRun,
+    reasons,
+  };
+}
+
+export function runVerifiedTask(
+  id,
+  arm,
+  {
+    host = "claude",
+    model,
+    evalRoot,
+    verifiedDir = VERIFIED_DIR,
+    pluginDir = PLUGIN_ROOT,
+    env = process.env,
+    spawn = safeSpawnSync,
+    maxInfraRetries = 2,
+    warmCache = false,
+    warmPrompt = "Reply with READY only.",
+  } = {},
+) {
   const spec = loadTaskSpec(id, verifiedDir);
   const { fixture } = spec;
   const root = evalRoot ? resolve(evalRoot) : mkdtempSync(join(tmpdir(), `tedy-vrun-${id}-`));
   const ws = join(root, "workspace");
   mkdirSync(ws, { recursive: true });
   materializeTemplateTree(fixture.workspace, ws);
+  let warmCacheResult = { enabled: Boolean(warmCache), ran: false, exitStatus: null };
+  if (warmCache) {
+    const warmRoot = join(root, "warm-cache");
+    const warmWs = join(warmRoot, "workspace");
+    mkdirSync(warmWs, { recursive: true });
+    const warmLaunch = buildHostEvalLaunch({ host, arm, model, prompt: warmPrompt, runRoot: warmRoot, pluginDir, env });
+    const warmAuth = stageIsolatedHostAuth(host, warmLaunch.env, env);
+    try {
+      const warmProc = spawn(warmLaunch.bin, warmLaunch.argv, { cwd: warmWs, encoding: "utf8", env: warmLaunch.env, timeout: 60_000 });
+      warmCacheResult = { enabled: true, ran: true, exitStatus: warmProc?.status ?? 1 };
+    } finally {
+      for (const file of warmAuth) rmSync(file, { force: true });
+    }
+  }
   const launch = buildHostEvalLaunch({ host, arm, model, prompt: spec.prompt, runRoot: root, pluginDir, env });
   let proc = null;
   let traceRaw = "";
@@ -598,10 +786,9 @@ export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, ver
   const gateLog = join(root, "state/gate-log.jsonl");
   const gateLogActive = existsSync(gateLog) && statSync(gateLog).size > 0;
   const permissionDenials = extractPermissionDenials(traceRaw);
-  const toolUses = extractToolUsesFromTrace(traceRaw, host);
+  const hookActivation = verifyTraceHookActivation(traceRaw, { arm, host, gateLogActive });
   const grade = gradeVerifiedRun(id, ws, { traceFile, host, verifiedDir, runRoot: root, pluginDir });
-  const unhookedKitRun = arm === "kit" && toolUses.length > 0 && !gateLogActive;
-  if (unhookedKitRun) {
+  if (hookActivation.unhookedKitRun) {
     grade.unhookedKitRun = true;
     grade.pass = false;
   }
@@ -614,6 +801,8 @@ export function runVerifiedTask(id, arm, { host = "claude", model, evalRoot, ver
     infraRetries,
     runRoot: root,
     gateLogActive,
+    hookActivation,
+    warmCache: warmCacheResult,
     permissionDenialsCount: permissionDenials.length,
     grade,
   };

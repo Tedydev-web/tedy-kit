@@ -105,6 +105,8 @@ function reviewerAllowsTool(rawName, args) {
   return Boolean(mcp && /figma/i.test(mcp[1]));
 }
 
+const TESTER_T3_ALLOWED_TOOL_RE = /^(?:request_secret|preview_[a-z0-9_]+|device_[a-z0-9_]+)$/;
+
 function testerAllowsTool(rawName, args) {
   if (SPAWN_TOOLS.has(rawName) || TESTER_BLOCKED_RESOURCE_TOOLS.has(rawName)) return false;
   if (rawName === "call_mcp_tool") {
@@ -112,10 +114,10 @@ function testerAllowsTool(rawName, args) {
     const tool = String(args?.ToolName ?? "");
     if (/figma/i.test(server) && FIGMA_READ_TOOLS.has(tool)) return true;
     if (/t3-code/i.test(server)) {
-      if (tool === "request_secret") return true;
+      if (TESTER_T3_ALLOWED_TOOL_RE.test(tool)) return true;
       if (tool === "tool_call") {
         const inner = parseMcpArguments(args?.Arguments ?? args?.arguments);
-        return Boolean(inner && String(inner.name ?? "").trim() === "request_secret");
+        return Boolean(inner && TESTER_T3_ALLOWED_TOOL_RE.test(String(inner.name ?? "").trim()));
       }
     }
     return false;
@@ -123,11 +125,11 @@ function testerAllowsTool(rawName, args) {
   if (rawName.startsWith("mcp_")) {
     const figma = /^mcp_(.+)_(get_metadata|get_screenshot|get_design_context)$/.exec(rawName);
     if (figma && /figma/i.test(figma[1])) return true;
-    const secret = /^mcp_(.+)_request_secret$/.exec(rawName);
-    if (secret && /t3-code/i.test(secret[1])) return true;
+    const t3Direct = /^mcp_(.+)_(request_secret|preview_[a-z0-9_]+|device_[a-z0-9_]+)$/.exec(rawName);
+    if (t3Direct && /t3-code/i.test(t3Direct[1])) return true;
     const deferred = /^mcp_(.+)_tool_call$/.exec(rawName);
     if (deferred && /t3-code/i.test(deferred[1])) {
-      return String(args?.name ?? "").trim() === "request_secret";
+      return TESTER_T3_ALLOWED_TOOL_RE.test(String(args?.name ?? "").trim());
     }
     return false;
   }
@@ -501,7 +503,7 @@ async function handlePreToolUse(raw) {
   if (agentType === "tedy:test-runner" && !testerAllowsTool(rawName, args)) {
     const reason = SPAWN_TOOLS.has(rawName)
       ? rewriteForAgy(`tedy tester gate: "${rawName}" is refused because the test-runner runs in one isolated context and never spawns subagents.`)
-      : rewriteForAgy(`tedy tester gate: MCP tool "${rawName}" is refused for test-runner. Only Figma read tools and t3-code request_secret are allowed.`);
+      : rewriteForAgy(`tedy tester gate: MCP tool "${rawName}" is refused for test-runner. Only Figma read tools and t3-code request_secret, preview_*, or device_* tools are allowed.`);
     logGate({ hook: "tester-gate", decision: "deny", agent: raw?.conversationId, tool: rawName, cwd: raw?.cwd, reason });
     return { decision: "deny", reason };
   }

@@ -435,15 +435,16 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
   const callerFilesByChangedPath = new Map(allChangedFiles.map((p) => [p, new Set()]));
   const uncertaintiesByPath = new Map();
 
-  const addNeighbor = (relPath, relation, sym) => {
+  const addNeighbor = (relPath, relation, sym, ownerRel = "") => {
     if (!relPath || changedSet.has(relPath)) return;
     if (!safeRepoRelPath(root, relPath)) return;
     let entry = neighborMap.get(`${relation}:${relPath}`);
     if (!entry) {
-      entry = { path: relPath, relation, symbols: [] };
+      entry = { path: relPath, relation, symbols: [], owners: new Set() };
       neighborMap.set(`${relation}:${relPath}`, entry);
     }
     if (sym && !entry.symbols.includes(sym)) entry.symbols.push(sym);
+    if (ownerRel) entry.owners.add(ownerRel);
   };
 
   const resolveSpec = createModuleResolver(root, head, trackedSet);
@@ -499,8 +500,8 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
       const targetRel = resolveSpec(rel, spec);
       if (!targetRel) continue;
       const syms = namedBySpec.get(spec) ?? [];
-      if (syms.length) syms.forEach((s) => addNeighbor(targetRel, "feeder", s));
-      else addNeighbor(targetRel, "feeder", "");
+      if (syms.length) syms.forEach((s) => addNeighbor(targetRel, "feeder", s, rel));
+      else addNeighbor(targetRel, "feeder", "", rel);
     }
     for (const m of src.matchAll(EXPORT_SYM_RE)) {
       if (m[1] && m[1].length >= 3) {
@@ -543,10 +544,12 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
         .filter((p) => p && CODE_EXTS.some((ext) => p.endsWith(ext)));
       const outsideChangedHits = rawHits.filter((p) => !changedSet.has(p));
       for (const callerRel of outsideChangedHits.slice(0, 8)) {
-        addNeighbor(callerRel, "caller", sym);
-        for (const ownerRel of symbolOwners.get(sym) ?? []) {
+        const owners = symbolOwners.get(sym) ?? [];
+        for (const ownerRel of owners) {
+          addNeighbor(callerRel, "caller", sym, ownerRel);
           callerFilesByChangedPath.get(ownerRel)?.add(callerRel);
         }
+        if (!owners.size) addNeighbor(callerRel, "caller", sym);
       }
       if (removedSymbolsBySym.has(sym)) {
         for (const fromPath of removedSymbolsBySym.get(sym)) {
@@ -631,24 +634,88 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     .sort((a, b) => (chapterRank[a.chapter] ?? 9) - (chapterRank[b.chapter] ?? 9) || b.score - a.score || a.path.localeCompare(b.path));
 
   const charBudget = Math.max(120, Math.floor(maxTokens * 4));
-  let usedChars = 0;
-  const neighborPaths = [...new Set([...neighborMap.values()].map((item) => item.path))];
+  const readingRank = new Map(readingOrder.map((entry, idx) => [entry.path, idx]));
+  const rankedNeighbors = [...neighborMap.values()]
+    .map((item, idx) => {
+      const ownerRanks = [...(item.owners ?? [])]
+        .map((ownerPath) => readingRank.get(ownerPath))
+        .filter((r) => Number.isInteger(r));
+      const ownRank = ownerRanks.length ? Math.min(...ownerRanks) : Infinity;
+      const relationRank = item.relation === "caller" ? 0 : item.relation === "feeder" ? 1 : 2;
+      return { item, ownRank, relationRank, symCount: (item.symbols ?? []).length, idx };
+    })
+    .sort((a, b) => a.ownRank - b.ownRank || a.relationRank - b.relationRank || b.symCount - a.symCount || a.item.path.localeCompare(b.item.path));
+
+  const neighborPaths = [...new Set(rankedNeighbors.map((entry) => entry.item.path))];
   const neighborBlobs = readRepoBlobsBatch(root, head, neighborPaths);
-  const neighbors = [];
-  for (const item of neighborMap.values()) {
+  const prepared = [];
+  for (const { item } of rankedNeighbors) {
     const text = neighborBlobs.get(item.path) ?? readRepoText(root, item.path, head);
     if (text === null) continue;
     const rawPreview = compactSignaturePreview(text, item.symbols);
     const headerChars = item.path.length + item.relation.length + 16;
-    if (usedChars + headerChars >= charBudget) break;
-    const remaining = charBudget - usedChars - headerChars;
-    const preview = rawPreview.slice(0, remaining);
-    usedChars += headerChars + preview.length;
-    neighbors.push({ path: item.path, relation: item.relation, symbols: item.symbols, preview });
+    prepared.push({ item, rawPreview, headerChars, alloc: 0 });
   }
 
+  const MIN_PREVIEW_SLICE = 32;
+  const capMulti = Math.max(1, Math.floor(charBudget * 0.4));
+  const minCost = (entry) => entry.headerChars + Math.min(entry.rawPreview.length, MIN_PREVIEW_SLICE);
+  const active = [];
+  let reservedMin = 0;
+  for (const entry of prepared) {
+    if (active.length === 0) {
+      if (entry.headerChars >= charBudget) continue;
+      if (minCost(entry) <= charBudget) {
+        active.push(entry);
+        reservedMin = minCost(entry);
+      } else {
+        active.push(entry);
+        reservedMin = charBudget;
+        break;
+      }
+      continue;
+    }
+    const cost = minCost(entry);
+    if (reservedMin + cost > charBudget) break;
+    if (entry.headerChars > capMulti || active[0].headerChars > capMulti) continue;
+    active.push(entry);
+    reservedMin += cost;
+  }
+
+  const singleFileCap = active.length >= 2 ? capMulti : charBudget;
+  let remainingBudget = Math.max(0, charBudget - active.reduce((sum, e) => sum + e.headerChars, 0));
+  if (active.length) {
+    const perFileMax = active.map((entry) => Math.min(entry.rawPreview.length, Math.max(0, singleFileCap - entry.headerChars)));
+    let pending = active.map((_, idx) => idx).filter((idx) => perFileMax[idx] > 0);
+    while (remainingBudget > 0 && pending.length > 0) {
+      const share = Math.max(1, Math.floor(remainingBudget / pending.length));
+      const nextPending = [];
+      let progressed = false;
+      for (const idx of pending) {
+        if (remainingBudget <= 0) break;
+        const need = perFileMax[idx] - active[idx].alloc;
+        if (need <= 0) continue;
+        const grant = Math.min(need, share, remainingBudget);
+        active[idx].alloc += grant;
+        remainingBudget -= grant;
+        progressed = true;
+        if (active[idx].alloc < perFileMax[idx]) nextPending.push(idx);
+      }
+      if (!progressed) break;
+      pending = nextPending;
+    }
+  }
+  let usedChars = 0;
+  const neighbors = active.map((entry) => {
+    const preview = entry.rawPreview.slice(0, entry.alloc);
+    usedChars += entry.headerChars + preview.length;
+    return { path: entry.item.path, relation: entry.item.relation, symbols: entry.item.symbols, preview };
+  });
+
   const cappedSymbols = Math.max(0, prioritizedSymbols.length - symbolsToScan.length);
-  const cappedNeighbors = Math.max(0, neighborMap.size - neighbors.length);
+  const trimmedNeighbors = active.filter((entry) => entry.alloc < entry.rawPreview.length).length;
+  const omittedNeighbors = Math.max(0, neighborMap.size - neighbors.length);
+  const cappedNeighbors = omittedNeighbors + trimmedNeighbors;
   const cappedUncertainties = Math.max(0, totalUncertaintiesFound - uncertaintySet.size);
   const truncation = {
     totalChangedFiles: allChangedFiles.length,
@@ -658,8 +725,12 @@ export function buildDiffContextPack(repoDir, { base = "HEAD~1", head = "HEAD", 
     cappedSymbols,
     totalNeighborsFound: neighborMap.size,
     includedNeighbors: neighbors.length,
+    omittedNeighbors,
+    trimmedNeighbors,
     cappedNeighbors,
     cappedUncertainties,
+    budgetPolicy: active.length >= 2 ? "reading-order-round-robin-40pct-cap" : "single-neighbor-full",
+    singleFileCapChars: singleFileCap,
     truncated: cappedSymbols > 0 || cappedNeighbors > 0 || cappedUncertainties > 0,
   };
 
