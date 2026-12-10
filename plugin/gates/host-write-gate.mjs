@@ -20,6 +20,8 @@ const DELEGATE_TOOLS = new Set([
   "t3_thread_handoff",
   "t3_thread_send",
   "t3_thread_send_attachments",
+  "t3_worktree_handoff",
+  "t3_project_clone",
   "schedule_task",
   "t3_mcp_server_update",
 ]);
@@ -35,6 +37,8 @@ const THREAD_SEND_REASON =
   "tedy gate: this sends instructions into another T3 thread whose provider or runtime permissions are not bound to this session. Allow it only if the user asked to message that thread.";
 const SCHEDULE_REASON =
   "tedy gate: this schedules a background T3 task or opens a webhook trigger. Allow it only if the user asked to create or update this schedule.";
+const WORKTREE_HANDOFF_REASON =
+  "tedy gate: this ends the live session and hands off into a new git worktree or clones a remote project onto disk. Allow it only if the user explicitly asked for this handoff or clone in this turn.";
 const DELEGATE_ASK_REASON =
   "tedy gate: this delegates work to an external provider outside the kit's hooks, with elevated runtime permissions, or with a one-way push/merge/release instruction. Allow it only if the user asked for it.";
 
@@ -68,6 +72,9 @@ export function evaluate(toolName, toolInput, agentType = "") {
     }
     if (inner === "schedule_task") {
       return { ask: true, target: targetName, reason: SCHEDULE_REASON };
+    }
+    if (inner === "t3_worktree_handoff" || inner === "t3_project_clone") {
+      return { ask: true, target: targetName, reason: WORKTREE_HANDOFF_REASON };
     }
     const specs = [innerInput, ...(Array.isArray(innerInput?.threads) ? innerInput.threads : [])].filter((item) => item && typeof item === "object");
     for (const spec of specs) {

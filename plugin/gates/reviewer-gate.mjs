@@ -4,7 +4,7 @@ import { CLI_CAPABILITIES, REVIEWER_READ_SCRIPTS, isTrustedScriptPath, real } fr
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
-import { hasSubscriptCommandExec } from "../lib/shell-unreadable.mjs";
+import { hasPromptStringExpansion, hasSubscriptCommandExec } from "../lib/shell-unreadable.mjs";
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS_DIR = real(fileURLToPath(new URL("../scripts", import.meta.url)));
@@ -173,6 +173,7 @@ export function reviewerVerdict(command, cwd) {
   const { parts, unclosed } = scanParts(command, false);
   if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes, or the shell's reading is unclear: a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, or a backtick inside a backtick pair");
   if ([command, ...parts.map((part) => part.text)].some((text) => substitutions(text)?.length !== 0)) return refuse(command, "a command substitution hides what runs");
+  if ([command, ...parts.map((part) => part.text)].some((text) => hasPromptStringExpansion(text))) return refuse(command, "prompt-string expansion (@P or PS0/PS1/PS2/PS4/PROMPT_COMMAND) evaluates hidden commands");
   let asked = null;
   let dir = cwd;
   for (const { text, comment, piped } of parts) {

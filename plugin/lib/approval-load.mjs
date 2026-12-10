@@ -1,10 +1,10 @@
-import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { defaultAgyBrainDirs, extractAgyUserPrompt, listAgyTranscriptFiles, unwrapAgyArg } from "./agy-transcripts.mjs";
 import { stateDir } from "./state-dir.mjs";
-import { gateSwitches } from "./hook-io.mjs";
+import { gateSwitches, openRegularFileReadOnly } from "./hook-io.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 const parse = (text) => {
@@ -26,14 +26,23 @@ function transcripts(projects, since) {
     return readdirSync(dir)
       .filter((name) => name.endsWith(".jsonl"))
       .map((name) => join(dir, name))
-      .filter((file) => (statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) >= cutoff);
+      .filter((file) => {
+        const st = lstatSync(file, { throwIfNoEntry: false });
+        return Boolean(st?.isFile() && st.mtimeMs >= cutoff);
+      });
   });
 }
 
 function forEachJsonLine(file, visit, chunkSize = 1 << 20) {
-  const fd = openSync(file, "r");
+  let fd;
+  let stat;
   try {
-    const total = fstatSync(fd).size;
+    ({ fd, stat } = openRegularFileReadOnly(file));
+  } catch {
+    return;
+  }
+  try {
+    const total = stat.size;
     let offset = 0;
     let carry = "";
     const buffer = Buffer.allocUnsafe(Math.min(chunkSize, Math.max(1, total)));

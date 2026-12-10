@@ -231,8 +231,184 @@ export function hasSubscriptCommandExec(program, args) {
   return false;
 }
 
+const PROMPT_VAR_TARGET_RE = /^(?:PS[0124]|PROMPT_COMMAND)(?:\[[^\]]*\])?$/;
+const PROMPT_VAR_ASSIGN_TOK_RE = /^(?:PS[0124]|PROMPT_COMMAND)(?:\[[^\]]*\])?\+?=/;
+const PROMPT_DECL_BUILTINS = new Set(["export", "declare", "typeset", "local", "readonly"]);
+const PROMPT_MAPFILE_VALUE_FLAGS = new Set(["-d", "-n", "-O", "-s", "-u", "-C", "-c"]);
+const PROMPT_PREFIX_WRAPPERS = new Set(["env", "command", "builtin", "nohup", "time"]);
+
+function decodeAnsiCQuotes(text) {
+  if (!text.includes("$'")) return text;
+  return text.replace(/\$'((?:\\.|[^'\\])*)'/g, (_, body) =>
+    body
+      .replace(/\\U([0-9a-fA-F]{1,8})/g, (__, hex) => {
+        const cp = parseInt(hex, 16);
+        return cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+      })
+      .replace(/\\u([0-9a-fA-F]{1,4})/g, (__, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\\x([0-9a-fA-F]{1,2})/g, (__, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\\([0-7]{1,3})/g, (__, oct) => String.fromCharCode(parseInt(oct, 8))),
+  );
+}
+
+function hasExpandableAtP(text) {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      inSingle = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = !inDouble;
+      continue;
+    }
+    if (ch === "$" && text[i + 1] === "{") {
+      let depth = 1;
+      let innerSingle = false;
+      let j = i + 2;
+      for (; j < text.length && depth > 0; j += 1) {
+        const c = text[j];
+        if (innerSingle) {
+          if (c === "'") innerSingle = false;
+          continue;
+        }
+        if (c === "\\") {
+          j += 1;
+          continue;
+        }
+        if (c === "'") {
+          innerSingle = true;
+          continue;
+        }
+        if (c === "$" && text[j + 1] === "{") {
+          depth += 1;
+          j += 1;
+          continue;
+        }
+        if (c === "}") {
+          depth -= 1;
+          continue;
+        }
+        if (depth === 1 && c === "@" && text[j + 1] === "P") {
+          const after = text[j + 2] ?? "";
+          if (!after || !/[A-Za-z0-9_]/.test(after)) return true;
+        }
+      }
+      i = j - 1;
+    }
+  }
+  return false;
+}
+
+function segmentSetsPromptVar(seg) {
+  const tokens = tokenize(seg);
+  if (!tokens.length) return false;
+  let i = 0;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    if (PROMPT_VAR_ASSIGN_TOK_RE.test(tok)) return true;
+    if (ENV_ASSIGNMENT.test(tok) || /^[({!]+$/.test(tok)) {
+      i += 1;
+      continue;
+    }
+    const base = basename(tok);
+    if (PROMPT_PREFIX_WRAPPERS.has(base)) {
+      i += 1;
+      while (i < tokens.length && tokens[i].startsWith("-")) {
+        if (base === "env" && (tokens[i] === "-u" || tokens[i] === "-C" || tokens[i] === "-S")) i += 2;
+        else i += 1;
+      }
+      continue;
+    }
+    break;
+  }
+  if (i >= tokens.length) return false;
+  const cmd = basename(tokens[i]);
+  const args = tokens.slice(i + 1);
+  if (PROMPT_DECL_BUILTINS.has(cmd)) {
+    const isNameref = args.some((a) => /^-[A-Za-z]*n/.test(a));
+    for (const arg of args) {
+      if (arg === "--" || arg.startsWith("-")) continue;
+      if (PROMPT_VAR_ASSIGN_TOK_RE.test(arg) || PROMPT_VAR_TARGET_RE.test(arg)) return true;
+      if (isNameref) {
+        const eq = arg.indexOf("=");
+        if (eq !== -1 && PROMPT_VAR_TARGET_RE.test(arg.slice(eq + 1))) return true;
+      }
+    }
+    return false;
+  }
+  if (cmd === "printf") {
+    for (let j = 0; j < args.length; j += 1) {
+      const arg = args[j];
+      if (arg === "--") break;
+      if (/^-[A-Za-z]*v/.test(arg)) {
+        const glued = arg.replace(/^-[A-Za-z]*v/, "");
+        const target = glued || (args[j + 1] ?? "");
+        if (PROMPT_VAR_TARGET_RE.test(target)) return true;
+        if (!glued) j += 1;
+      }
+    }
+    return false;
+  }
+  if (cmd === "read") {
+    for (let j = 0; j < args.length; j += 1) {
+      const arg = args[j];
+      if (arg === "--") continue;
+      if (READ_VALUE_FLAGS.has(arg)) {
+        j += 1;
+        continue;
+      }
+      if (arg.startsWith("-")) continue;
+      if (PROMPT_VAR_TARGET_RE.test(arg)) return true;
+    }
+    return false;
+  }
+  if (cmd === "mapfile" || cmd === "readarray") {
+    for (let j = 0; j < args.length; j += 1) {
+      const arg = args[j];
+      if (arg === "--") continue;
+      if (PROMPT_MAPFILE_VALUE_FLAGS.has(arg)) {
+        j += 1;
+        continue;
+      }
+      if (arg.startsWith("-")) continue;
+      if (PROMPT_VAR_TARGET_RE.test(arg)) return true;
+    }
+    return false;
+  }
+  return false;
+}
+
+export function hasPromptStringExpansion(segment) {
+  const raw = String(segment ?? "");
+  if (!raw) return false;
+  const joined = raw.replace(/\\\r?\n/g, "");
+  if (hasExpandableAtP(joined)) return true;
+  if (joined.includes("$'")) {
+    const decoded = decodeAnsiCQuotes(joined);
+    if (decoded !== joined && (hasExpandableAtP(decoded) || /(?:\$\{[^}]*@P\b|(?:^|[\s;|&(])(?:PS[0124]|PROMPT_COMMAND)(?:\[[^\]]*\])?\+?=)/.test(decoded))) {
+      return true;
+    }
+  }
+  for (const part of splitSegments(joined)) {
+    if (segmentSetsPromptVar(part)) return true;
+  }
+  return false;
+}
+
 export function unreadable(segment, piped = false) {
   if (/^\s*\(\([\s\S]*(?:\$\(|`)/.test(segment)) return true;
+  if (hasPromptStringExpansion(segment)) return true;
   const stripped = strippedWords(segment);
   const tokens = stripped.tokens;
   const [word = "", ...args] = tokens;

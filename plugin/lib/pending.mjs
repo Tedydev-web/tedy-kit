@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { openRegularFileReadOnly } from "./hook-io.mjs";
 import { sanitizePrCommentBody } from "./pr-safety.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { shortenHomePath } from "./shell-segments.mjs";
@@ -269,8 +270,9 @@ const ACTIVE_TRANSCRIPT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 function readTailText(filePath, maxBytes = TRANSCRIPT_TAIL_BYTES) {
   let fd;
   try {
-    fd = openSync(filePath, "r");
-    const size = fstatSync(fd).size;
+    const opened = openRegularFileReadOnly(filePath);
+    fd = opened.fd;
+    const size = opened.stat.size;
     if (size <= 0) return "";
     const len = Math.min(size, maxBytes);
     const buf = Buffer.allocUnsafe(len);

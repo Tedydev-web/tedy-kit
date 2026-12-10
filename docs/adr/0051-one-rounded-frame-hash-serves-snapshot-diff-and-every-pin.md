@@ -1,6 +1,6 @@
 # 0051: One rounded frame hash serves snapshot, diff and every pin
 
-Status: accepted 2026-11-26 (user decision: once the noise in the snapshot hash was measured, asked for a plan to fix it and approved the five-line plan, including the version stamp on snapshot files)
+Status: accepted 2026-11-26 (user decision: once the noise in the snapshot hash was measured, asked for a plan to fix it and approved the five-line plan, including the version stamp on snapshot files). Reviewed 2026-12-10 and extended by [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (14-day live verification confirmed `79/80` = `98.75%` exact hash stability and `2/2` calibration pins matching; `HASH_SCHEME=2` retained).
 
 ## Context
 

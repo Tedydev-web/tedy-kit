@@ -1,12 +1,13 @@
-import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readdirSync, readSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, closeSync, existsSync, readdirSync, readSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MORE, waitingText } from "./pending.mjs";
-import { currentTurn, logGate, readHookInput, readTranscriptTail, redact, spillHookOutput, toolUses } from "./hook-io.mjs";
+import { currentTurn, logGate, openRegularFileReadOnly, readHookInput, readTranscriptTail, redact, safeSliceUtf16, spillHookOutput, toolUses } from "./hook-io.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
 import { secretShaped } from "./public-scan.mjs";
+import { splitSegments, tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
 export const PROSE_QUESTION = /(\?\s*$)|(anh (muốn|chọn|có muốn|thấy sao|quyết)|em (làm|tiếp tục|tiến hành)[^.]{0,40}(không|ko)\b|được không|nhé\?)/i;
@@ -109,9 +110,9 @@ function parseEntry(text) {
 }
 
 export function hooksLoadedSince(path, changedMs, chunkSize = 1 << 20) {
-  const descriptor = openSync(path, "r");
+  const { fd: descriptor, stat } = openRegularFileReadOnly(path);
   try {
-    let position = fstatSync(descriptor).size;
+    let position = stat.size;
     let carry = Buffer.alloc(0);
     while (position > 0) {
       const length = Math.min(chunkSize, position);
@@ -156,17 +157,81 @@ export const languageReminder = (language, host = "claude") => {
   return `Chat language: ${language}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.`;
 };
 
+const EXTERNAL_WRITE_FAIL_RE = /failed to push|\[rejected\]|^fatal:|Command exited with code [1-9]\d*\b|publish-batch: item \d+ of \d+ failed|refused by publish-batch|release: failed|tedy gate:/im;
+const GH_PR_WRITE_VERBS = new Set(["create", "merge", "ready", "comment", "edit"]);
+const GITHUB_WRITE_VERBS = new Set(["post", "reply", "edit", "pr-body"]);
+
+function summarizeExternalWrite(cmd) {
+  const raw = String(cmd ?? "");
+  if (!raw.trim()) return "";
+  for (const seg of splitSegments(raw)) {
+    const tokens = tokenize(seg);
+    let idx = 0;
+    while (idx < tokens.length && (/^[A-Za-z_]\w*=/.test(tokens[idx]) || tokens[idx] === "env")) idx += 1;
+    if (idx >= tokens.length) continue;
+    const prog = basename(tokens[idx]);
+    const rest = tokens.slice(idx + 1);
+    const cleanSeg = seg.replace(/\s+/g, " ").trim();
+    if (prog === "git") {
+      let pushIdx = -1;
+      for (let j = 0; j < rest.length; j += 1) {
+        const a = rest[j];
+        if (a === "-C" || a === "-c" || a === "--git-dir" || a === "--work-tree") {
+          j += 1;
+          continue;
+        }
+        if (a.startsWith("-")) continue;
+        if (a === "push") pushIdx = j;
+        break;
+      }
+      if (pushIdx !== -1) {
+        const pushArgs = rest.slice(pushIdx + 1);
+        if (!pushArgs.some((a) => a === "--dry-run" || a === "-n" || a === "--help" || a === "-h")) {
+          return safeSliceUtf16(cleanSeg, 96);
+        }
+      }
+    } else if (prog === "gh") {
+      if (rest[0] === "pr" && GH_PR_WRITE_VERBS.has(rest[1] ?? "")) {
+        return safeSliceUtf16(cleanSeg, 96);
+      }
+    } else if (prog === "node" || prog.endsWith(".mjs")) {
+      const scriptTok = prog === "node" ? rest.find((a) => !a.startsWith("-")) ?? "" : prog;
+      const scriptBase = basename(scriptTok);
+      const sArgs = prog === "node" ? rest.slice(rest.indexOf(scriptTok) + 1) : rest;
+      if (scriptBase === "publish-batch.mjs" && sArgs.some((a) => a === "--shows" || a === "--moves")) {
+        return safeSliceUtf16(cleanSeg, 96);
+      }
+      if (scriptBase === "github-write.mjs" && GITHUB_WRITE_VERBS.has(sArgs[0] ?? "") && !sArgs.includes("--dry-run")) {
+        return safeSliceUtf16(cleanSeg, 96);
+      }
+      if (scriptBase === "release.mjs" && !sArgs.includes("--check") && sArgs.some((a) => /^v\d+\.\d+\.\d+$/.test(a))) {
+        return safeSliceUtf16(cleanSeg, 96);
+      }
+    }
+  }
+  return "";
+}
+
 export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (!Array.isArray(entries) || !entries.length) return "";
   const askMap = new Map();
+  const pendingWrites = new Map();
   let lastAgyQuestion = "";
+  const pendingAgyTools = [];
   const settled = [];
+  const completedWrites = [];
   const unverified = new Set();
   const drafts = new Set();
   const prs = new Set();
   const commits = new Set();
   const touchedFiles = new Set();
   const errorCodes = new Set();
+
+  const recordCompletedWrite = (summary) => {
+    const clean = redact(summary).trim();
+    if (!clean || secretShaped(clean)) return;
+    if (!completedWrites.includes(clean)) completedWrites.push(clean);
+  };
 
   const scanUnverifiedLines = (txt) => {
     const str = String(txt ?? "");
@@ -177,7 +242,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
       if (rawLine.length < 4 || secretShaped(rawLine)) continue;
       const clean = redact(rawLine).trim();
       if (clean.length < 4 || secretShaped(clean)) continue;
-      unverified.add(clean.slice(0, 140));
+      unverified.add(safeSliceUtf16(clean, 140));
     }
   };
 
@@ -202,32 +267,47 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   };
 
   const cleanAskAnswer = (raw) =>
-    String(raw ?? "")
-      .replace(/^(?:(?:Created|Completed)\s+At|Duration):[^\n]*\n?/gim, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 140);
+    safeSliceUtf16(
+      String(raw ?? "")
+        .replace(/^(?:(?:Created|Completed)\s+At|Duration):[^\n]*\n?/gim, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+      140,
+    );
 
   for (const entry of entries) {
     if (Array.isArray(entry?.tool_calls)) {
+      pendingAgyTools.length = 0;
       for (const tc of entry.tool_calls) {
         const tName = String(tc?.name ?? "");
         const args = tc?.args ?? {};
         if (tName === "ask_question" || tName === "AskUserQuestion") {
           const qs = Array.isArray(args.questions) ? args.questions.map((q) => String(q?.question ?? "").trim()).filter(Boolean) : [];
-          lastAgyQuestion = qs.join(" / ").slice(0, 120) || "decision";
+          lastAgyQuestion = safeSliceUtf16(qs.join(" / "), 120) || "decision";
           if (tc.id) askMap.set(tc.id, lastAgyQuestion);
         }
+        const cmdText = String(args.CommandLine ?? args.command ?? "");
+        const writeSum = tName === "run_command" || tName === "Bash" ? summarizeExternalWrite(cmdText) : "";
+        pendingAgyTools.push({ id: tc?.id ?? null, name: tName, writeSum });
+        if (writeSum && tc.id) pendingWrites.set(tc.id, writeSum);
         for (const p of [args.Path, args.file_path, args.path, args.TargetFile]) recordPath(p);
-        scanTextAnchors(args.CommandLine ?? args.command ?? "");
+        scanTextAnchors(cmdText);
       }
     }
-    if ((entry?.type === "TOOL_EXECUTION" || entry?.type === "TOOL_OUTPUT" || entry?.type === "GENERIC" || entry?.type === "ASK_QUESTION" || entry?.source === "TOOL") && lastAgyQuestion) {
+    if (entry?.type === "TOOL_EXECUTION" || entry?.type === "TOOL_OUTPUT" || entry?.type === "GENERIC" || entry?.type === "ASK_QUESTION" || entry?.type === "RUN_COMMAND" || entry?.source === "TOOL") {
       const out = String(entry?.output ?? entry?.result ?? entry?.content ?? "");
-      if (/\bA1\s*:/.test(out)) {
+      if (lastAgyQuestion && /\bA1\s*:/.test(out)) {
         const cleanAns = cleanAskAnswer(out);
         if (cleanAns && !secretShaped(cleanAns)) settled.push(`${lastAgyQuestion} -> ${cleanAns}`);
         lastAgyQuestion = "";
+      }
+      if (pendingAgyTools.length) {
+        const nextTool = pendingAgyTools.shift();
+        if (nextTool?.writeSum && entry?.type !== "ASK_QUESTION") {
+          const statusFailed = typeof entry?.status === "string" && entry.status !== "" && entry.status !== "DONE";
+          const failed = statusFailed || Boolean(entry?.error) || EXTERNAL_WRITE_FAIL_RE.test(out);
+          if (!failed) recordCompletedWrite(nextTool.writeSum);
+        }
       }
       scanTextAnchors(out.slice(0, 2000));
     }
@@ -254,16 +334,28 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         const inp = part.input ?? {};
         if ((name === "AskUserQuestion" || name === "ask_question") && part.id) {
           const qs = Array.isArray(inp.questions) ? inp.questions.map((q) => String(q?.question ?? "").trim()).filter(Boolean) : [];
-          askMap.set(part.id, qs.join(" / ").slice(0, 120) || "decision");
+          askMap.set(part.id, safeSliceUtf16(qs.join(" / "), 120) || "decision");
+        }
+        const cmdText = String(inp.command ?? inp.CommandLine ?? "");
+        if ((name === "Bash" || name === "run_command") && part.id) {
+          const sum = summarizeExternalWrite(cmdText);
+          if (sum) pendingWrites.set(part.id, sum);
         }
         for (const rawPath of [inp.file_path, inp.path, inp.Path, inp.TargetFile, inp.AbsolutePath]) recordPath(rawPath);
-        scanTextAnchors(inp.command ?? inp.CommandLine ?? "");
+        scanTextAnchors(cmdText);
       } else if (part?.type === "tool_result") {
         const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
         if (part.tool_use_id && askMap.has(part.tool_use_id)) {
           const qText = redact(askMap.get(part.tool_use_id));
           const cleanAns = redact(cleanAskAnswer(rawAns));
           if (cleanAns && !secretShaped(qText) && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
+        }
+        if (part.tool_use_id && pendingWrites.has(part.tool_use_id)) {
+          const sum = pendingWrites.get(part.tool_use_id);
+          pendingWrites.delete(part.tool_use_id);
+          if (part.is_error !== true && !EXTERNAL_WRITE_FAIL_RE.test(rawAns)) {
+            recordCompletedWrite(sum);
+          }
         }
         scanTextAnchors(rawAns.slice(0, 2000));
       }
@@ -272,6 +364,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
 
   const lines = [];
   if (settled.length) lines.push(`Settled user decisions this session: ${settled.slice(-4).join(" | ")}`);
+  if (completedWrites.length) lines.push(`Completed external writes this session (do not repeat): ${completedWrites.slice(-4).join(" | ")}`);
   if (unverified.size) lines.push(`Unverified working hypotheses (do not treat as settled): ${[...unverified].slice(-4).join(" | ")}`);
   if (prs.size) lines.push(`Touched PR(s): ${[...prs].slice(-4).join(", ")}`);
   if (drafts.size) lines.push(`Active draft path(s): ${[...drafts].slice(-5).join(", ")}`);
@@ -280,14 +373,14 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     touchedFiles.size ? `files=[${[...touchedFiles].slice(-5).join(",")}]` : "",
     errorCodes.size ? `errors=[${[...errorCodes].slice(-4).join(",")}]` : "",
   ].filter(Boolean);
-  if (anchorParts.length && (settled.length || prs.size || drafts.size || commits.size || errorCodes.size)) {
+  if (anchorParts.length && (settled.length || completedWrites.length || prs.size || drafts.size || commits.size || errorCodes.size)) {
     lines.push(`Mechanical session anchors: ${anchorParts.join(" · ")}`);
   }
   const safeLines = lines.map((l) => redact(l)).filter((l) => !secretShaped(l));
   if (!safeLines.length) return "";
   safeLines.push('Past-session memory: run `node <plugin>/scripts/tedy.mjs session search "<keywords>"` before re-asking settled context.');
   const joined = safeLines.join("\n");
-  return joined.length <= maxChars ? joined : `${joined.slice(0, maxChars - 3)}...`;
+  return joined.length <= maxChars ? joined : `${safeSliceUtf16(joined, maxChars - 3)}...`;
 }
 
 function runRoleReminder() {
@@ -367,7 +460,7 @@ function capped(cap, text) {
   if (text.length <= cap) return text;
   const tail = `\n- … more; ${MORE}`;
   const cut = text.lastIndexOf("\n", cap - tail.length);
-  return `${text.slice(0, cut)}${tail}`;
+  return `${cut > 0 ? text.slice(0, cut) : safeSliceUtf16(text, cap - tail.length)}${tail}`;
 }
 
 export function agendaNotice(cwd, { dir = PROJECTS_DIR, today = new Date().toISOString().slice(0, 10) } = {}) {
@@ -442,14 +535,15 @@ export function buildPreCompactInstructions(entries, { chatLang = "", maxChars =
       if (trimmed && !/^Past-session\b/i.test(trimmed)) bullets.push(`- ${trimmed}`);
     }
   }
-  if (lang && lang !== "en") {
-    bullets.push(`- User reply language: ${lang} (apply to replies and every ask-question prompt/option).`);
-  }
   const safeBullets = bullets.map((l) => redact(l)).filter((l) => !secretShaped(l));
-  if (!safeBullets.length) return "";
+  if (!safeBullets.length && !(lang && lang !== "en")) return "";
   safeBullets.push("- Keep unverified guesses under a separate UNVERIFIED: list; never merge them into settled decisions.");
+  if (lang && lang !== "en") {
+    const langBullet = redact(`- User reply language: ${lang} (apply to replies and every ask-question prompt/option).`);
+    if (!secretShaped(langBullet)) safeBullets.push(langBullet);
+  }
   const joined = ["Preserve these active session anchors verbatim in the compaction summary:", ...safeBullets].join("\n");
-  return joined.length <= maxChars ? joined : `${joined.slice(0, maxChars - 3)}...`;
+  return joined.length <= maxChars ? joined : `${safeSliceUtf16(joined, maxChars - 3)}...`;
 }
 
 function runPreModelSwitch() {

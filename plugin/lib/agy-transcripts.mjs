@@ -2,6 +2,9 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
+import { splitAgyModelThinking } from "./hook-io.mjs";
+
+export { splitAgyModelThinking };
 
 export function defaultAgyBrainDirs({ gemini = geminiDir(), t3Providers = t3ProvidersDir() } = {}) {
   const dirs = [
@@ -106,6 +109,7 @@ export function extractAgyUserPrompt(rawContent) {
     .replace(/<runtime_info>[\s\S]*?<\/runtime_info>/g, "")
     .replace(/<workspace_folders>[\s\S]*?<\/workspace_folders>/g, "")
     .replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/g, "")
+    .replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/g, "")
     .replace(/<SYSTEM_MESSAGE>[\s\S]*?<\/SYSTEM_MESSAGE>/g, "")
     .trim();
   if (!body || body === "Continue where you left off." || body.startsWith("<") || AUTOMATED_PROBE.test(body)) return null;

@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
-import { MAX_HOOK_STDIN_BYTES, STATE_DIR, detectRuntimeHost, gateSwitches, isT3Host, logGate, normalizeAgyMcpName, readStdinBounded, readTranscriptTail, resolveTranscriptPath, spillHookOutput } from "./hook-io.mjs";
+import { MAX_HOOK_STDIN_BYTES, STATE_DIR, atomicWriteSync, detectRuntimeHost, gateSwitches, isT3Host, logGate, normalizeAgyMcpName, openRegularFileReadOnly, readStdinBounded, readTranscriptTail, resolveTranscriptPath, spillHookOutput, splitAgyModelThinking } from "./hook-io.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export const HOOK_TIMEOUT_MS = 3000;
@@ -38,8 +38,11 @@ const SPAWN_TOOLS = new Set([
   "mcp_t3-code_t3_thread_handoff",
   "mcp_t3-code_t3_thread_send",
   "mcp_t3-code_t3_thread_send_attachments",
+  "mcp_t3-code_t3_worktree_handoff",
+  "mcp_t3-code_t3_project_clone",
   "mcp_t3-code_t3_mcp_server_update",
 ]);
+const WARM_SWITCH_MIN_TOKENS = 50_000;
 
 const subagentsDir = (state = STATE_DIR) => join(state, "agy-subagents");
 const compactionsDir = (state = STATE_DIR) => join(state, "agy-compactions");
@@ -137,9 +140,7 @@ function saveSubagentRole(subId, agentType, rootConversationId, state = STATE_DI
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700);
   const file = join(dir, `${subId}.json`);
-  const tmp = `${file}.tmp-${process.pid}`;
-  writeFileSync(tmp, `${JSON.stringify({ agent_type: agentType, rootConversationId: rootConversationId ?? null, at: Date.now() })}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  atomicWriteSync(file, `${JSON.stringify({ agent_type: agentType, rootConversationId: rootConversationId ?? null, at: Date.now() })}\n`, { mode: 0o600 });
 }
 
 export function recordSpawnedSubagents(raw, state = STATE_DIR) {
@@ -184,8 +185,9 @@ function lookupNativeSubagentDescriptor(raw) {
 function readTailChunk(path, maxBytes) {
   let fd;
   try {
-    fd = openSync(path, "r");
-    const size = fstatSync(fd).size;
+    const opened = openRegularFileReadOnly(path);
+    fd = opened.fd;
+    const size = opened.stat.size;
     const len = Math.min(size, maxBytes);
     const buf = Buffer.alloc(len);
     readSync(fd, buf, 0, len, size - len);
@@ -215,10 +217,7 @@ function compactTranscriptPath(transcriptPath) {
   return transcriptPath;
 }
 
-function findLatestCheckpointDigest(transcriptPath) {
-  const target = compactTranscriptPath(transcriptPath);
-  if (!target || !existsSync(target)) return null;
-  const chunk = readTailChunk(target, CHECKPOINT_TAIL_BYTES);
+function findLatestCheckpointDigestFromChunk(chunk) {
   if (!chunk || !chunk.text.includes('"CHECKPOINT"')) return null;
   const lines = chunk.text.split("\n");
   if (chunk.truncated) lines.shift();
@@ -239,6 +238,87 @@ function findLatestCheckpointDigest(transcriptPath) {
     }
   }
   return null;
+}
+
+const AGY_WARM_WINDOW_MS = 12 * 3_600_000;
+
+function detectAgyWarmSwitch(chunk, raw = {}) {
+  if (!chunk || !chunk.text.includes('"PLANNER_RESPONSE"')) return null;
+  const lines = chunk.text.split("\n");
+  if (chunk.truncated) lines.shift();
+  const events = [];
+  let loggedParseError = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line || (!line.includes('"PLANNER_RESPONSE"') && !line.includes('"CHECKPOINT"'))) continue;
+    try {
+      const row = JSON.parse(line);
+      const stepIdx = typeof row?.step_index === "number" && Number.isFinite(row.step_index) ? row.step_index : null;
+      const ts = Date.parse(row?.created_at ?? "") || 0;
+      if (row?.type === "CHECKPOINT") {
+        events.push({ kind: "checkpoint", order: index, stepIdx, ts });
+        continue;
+      }
+      if (row?.type !== "PLANNER_RESPONSE" || !row.model) continue;
+      if (row.status && row.status !== "DONE") continue;
+      const tokens = (Number(row.cache_read_tokens) || 0) + (Number(row.input_tokens) || 0);
+      events.push({
+        kind: "planner",
+        order: index,
+        stepIdx,
+        ts,
+        createdAt: String(row.created_at ?? ""),
+        tokens,
+        ...splitAgyModelThinking(row.model, row.thinking_level ?? row.thinkingLevel ?? ""),
+      });
+    } catch (error) {
+      if (!loggedParseError) {
+        logGate({ hook: "agy-cache-switch-guard", decision: "planner-parse-skip", error: error.message });
+        loggedParseError = true;
+      }
+    }
+  }
+  const allHaveStep = events.every((e) => e.stepIdx !== null);
+  events.sort((a, b) => (allHaveStep ? a.stepIdx - b.stepIdx : a.order - b.order) || a.order - b.order);
+  const lastPlannerIdx = events.findLastIndex((e) => e.kind === "planner");
+  if (lastPlannerIdx === -1) return null;
+  const incomingModel = String(raw?.model ?? raw?.modelId ?? "").trim();
+  const incomingThinking = String(raw?.thinkingLevel ?? raw?.thinking_level ?? "").trim();
+  let prev = null;
+  let curr = null;
+  if (incomingModel) {
+    if (events.slice(lastPlannerIdx + 1).some((e) => e.kind === "checkpoint")) return null;
+    prev = events[lastPlannerIdx];
+    const parsedIncoming = splitAgyModelThinking(incomingModel, incomingThinking);
+    curr = {
+      stepIdx: prev.stepIdx,
+      ts: Date.now(),
+      createdAt: "incoming",
+      tokens: prev.tokens,
+      ...parsedIncoming,
+    };
+  } else {
+    const prevPlannerIdx = events.slice(0, lastPlannerIdx).findLastIndex((e) => e.kind === "planner");
+    if (prevPlannerIdx === -1) return null;
+    if (events.slice(prevPlannerIdx + 1, lastPlannerIdx).some((e) => e.kind === "checkpoint")) return null;
+    prev = events[prevPlannerIdx];
+    curr = events[lastPlannerIdx];
+  }
+  if (!prev || !curr || prev.tokens < WARM_SWITCH_MIN_TOKENS) return null;
+  if (prev.ts > 0 && curr.ts > prev.ts && curr.ts - prev.ts > AGY_WARM_WINDOW_MS) return null;
+  const modelChanged = prev.baseModel !== curr.baseModel;
+  const thinkingChanged = Boolean(prev.thinkingLevel && curr.thinkingLevel && prev.thinkingLevel !== curr.thinkingLevel);
+  if (!modelChanged && !thinkingChanged) return null;
+  const kind = modelChanged ? "model" : "thinking_level";
+  const fromLabel = prev.model === curr.model && thinkingChanged ? `${prev.model} (${prev.thinkingLevel})` : prev.model;
+  const toLabel = prev.model === curr.model && thinkingChanged ? `${curr.model} (${curr.thinkingLevel})` : curr.model;
+  const key = `switch:${kind}:${fromLabel}->${toLabel}:after:${prev.stepIdx ?? prev.createdAt}`;
+  const approxK = Math.round(prev.tokens / 1000);
+  const message =
+    kind === "model"
+      ? `tedy cache guard: mid-session model switch (${fromLabel} -> ${toLabel}) invalidates the warm ~${approxK}K-token prompt cache (Layer 1 prefix includes model). Keep one model per long session when possible.`
+      : `tedy cache guard: mid-session thinking_level switch (${fromLabel} -> ${toLabel}) invalidates the warm ~${approxK}K-token Gemini 4 prompt cache (Layer 1 prefix includes thinking level). Keep thinking level fixed within a warm session.`;
+  return { kind, key, from: fromLabel, to: toLabel, prevTokens: prev.tokens, message };
 }
 
 function lookupSubagentInParentTranscript(raw) {
@@ -463,8 +543,9 @@ function tryGitCheck(dir) {
 function readFileHead(path, maxBytes = 512) {
   let fd;
   try {
-    fd = openSync(path, "r");
-    const size = fstatSync(fd).size;
+    const opened = openRegularFileReadOnly(path);
+    fd = opened.fd;
+    const size = opened.stat.size;
     const len = Math.min(size, maxBytes);
     const buf = Buffer.alloc(len);
     readSync(fd, buf, 0, len, 0);
@@ -623,53 +704,92 @@ async function handleSessionStart(raw) {
 async function handlePreInvocation(raw) {
   if (isSubagent(raw)) return {};
   const lastInput = String(raw?.lastUserInput ?? "");
-  const checkpointKey = findLatestCheckpointDigest(raw?.transcriptPath);
+  const targetTranscript = compactTranscriptPath(raw?.transcriptPath);
+  const tailChunk = targetTranscript && existsSync(targetTranscript) ? readTailChunk(targetTranscript, CHECKPOINT_TAIL_BYTES) : null;
+  const checkpointKey = findLatestCheckpointDigestFromChunk(tailChunk);
+  const warmSwitch = detectAgyWarmSwitch(tailChunk, raw);
   const hasSummaryTag = lastInput.includes("<CONTEXT_SUMMARY>");
-  if (!checkpointKey && !hasSummaryTag) return {};
+  if (!checkpointKey && !hasSummaryTag && !warmSwitch) return {};
   const convId = String(raw?.conversationId ?? "").replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 96);
   if (!convId) return {};
   try {
-    const digestSource = checkpointKey ? `${convId}:${checkpointKey}` : `${convId}:${lastInput.slice(0, 2048)}`;
-    const digest = createHash("sha256").update(digestSource).digest("hex").slice(0, 16);
     const dir = compactionsDir();
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     chmodSync(dir, 0o700);
     const stateFile = join(dir, `${convId}.json`);
+    let prevState = {};
     if (existsSync(stateFile)) {
       try {
-        const prev = JSON.parse(readFileSync(stateFile, "utf8"));
-        if (prev?.digest === digest) return {};
+        prevState = JSON.parse(readFileSync(stateFile, "utf8")) ?? {};
       } catch (error) {
         logGate({ hook: "role-reminder", decision: "state-read-error", session: raw?.conversationId, error: error.message });
       }
     }
-    const [{ loadConfig }, { activeRole, buildCompactionCarryover, languageReminder }] = await Promise.all([
-      import("./profile-config.mjs"),
-      import("./session-hooks.mjs"),
-    ]);
-    const lines = [];
-    const tail = readTranscriptTail(raw?.transcriptPath, 4_000_000);
-    const role = activeRole(tail);
-    if (role) {
-      const agyRole = role.replace("tedy:", "tedy-");
-      lines.push(`Active role before compaction: /${agyRole}. Read ${PLUGIN_ROOT}/skills/${agyRole}/SKILL.md again before the next step of the same kind so its iron laws stay loaded.`);
+    const steps = [];
+    let stateDirty = false;
+    const nextState = { ...prevState };
+
+    if (checkpointKey || hasSummaryTag) {
+      const digestSource = checkpointKey ? `${convId}:${checkpointKey}` : `${convId}:${lastInput.slice(0, 2048)}`;
+      const digest = createHash("sha256").update(digestSource).digest("hex").slice(0, 16);
+      if (prevState.digest !== digest) {
+        const [{ loadConfig }, { activeRole, buildCompactionCarryover, languageReminder }] = await Promise.all([
+          import("./profile-config.mjs"),
+          import("./session-hooks.mjs"),
+        ]);
+        const lines = [];
+        const tail = readTranscriptTail(raw?.transcriptPath, 4_000_000);
+        const role = activeRole(tail);
+        if (role) {
+          const agyRole = role.replace("tedy:", "tedy-");
+          lines.push(`Active role before compaction: /${agyRole}. Read ${PLUGIN_ROOT}/skills/${agyRole}/SKILL.md again before the next step of the same kind so its iron laws stay loaded.`);
+        }
+        const carry = buildCompactionCarryover(tail);
+        if (carry) lines.push(carry);
+        try {
+          lines.push(languageReminder(loadConfig().language.chat, "agy"));
+        } catch (error) {
+          logGate({ hook: "role-reminder", decision: "config-read-error", session: raw?.conversationId, error: error.message });
+        }
+        const text = lines.filter(Boolean).map(rewriteForAgy).join("\n\n");
+        nextState.digest = digest;
+        nextState.via = checkpointKey ? "checkpoint" : "summary-tag";
+        nextState.at = Date.now();
+        stateDirty = true;
+        const hostSurface = detectRuntimeHost(process.env, { defaultSurface: "antigravity" }).surface;
+        logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", host: hostSurface, via: nextState.via, role: role ?? null, session: raw?.conversationId });
+        if (text) {
+          const bounded = spillHookOutput(text, { prefix: "agy-role-reminder" }).text;
+          steps.push({ systemMessage: { systemMessage: bounded } });
+        }
+      }
     }
-    const carry = buildCompactionCarryover(tail);
-    if (carry) lines.push(carry);
-    try {
-      lines.push(languageReminder(loadConfig().language.chat, "agy"));
-    } catch (error) {
-      logGate({ hook: "role-reminder", decision: "config-read-error", session: raw?.conversationId, error: error.message });
+
+    if (warmSwitch && prevState.lastSwitchKey !== warmSwitch.key) {
+      const hostSurface = detectRuntimeHost(process.env, { defaultSurface: "antigravity" }).surface;
+      const useUserMarkdown = hostSurface === "antigravity";
+      nextState.lastSwitchKey = warmSwitch.key;
+      nextState.lastSwitchAt = Date.now();
+      stateDirty = true;
+      logGate({
+        hook: "agy-cache-switch-guard",
+        decision: useUserMarkdown ? "warn-user-markdown" : "skipped-non-native-surface",
+        host: hostSurface,
+        kind: warmSwitch.kind,
+        from: warmSwitch.from,
+        to: warmSwitch.to,
+        prevTokens: warmSwitch.prevTokens,
+        session: raw?.conversationId,
+      });
+      if (useUserMarkdown) {
+        steps.push({ systemMessage: { systemMessage: "", metadata: { user_markdown: warmSwitch.message } } });
+      }
     }
-    const text = lines.filter(Boolean).map(rewriteForAgy).join("\n\n");
-    const tmp = `${stateFile}.tmp-${process.pid}`;
-    writeFileSync(tmp, `${JSON.stringify({ digest, via: checkpointKey ? "checkpoint" : "summary-tag", at: Date.now() })}\n`, { mode: 0o600 });
-    renameSync(tmp, stateFile);
-    const hostSurface = detectRuntimeHost(process.env, { defaultSurface: "antigravity" }).surface;
-    logGate({ hook: "role-reminder", decision: text ? "injected-agy" : "empty", host: hostSurface, via: checkpointKey ? "checkpoint" : "summary-tag", role: role ?? null, session: raw?.conversationId });
-    if (!text) return {};
-    const bounded = spillHookOutput(text, { prefix: "agy-role-reminder" }).text;
-    return { injectSteps: [{ systemMessage: { systemMessage: bounded } }] };
+
+    if (stateDirty) {
+      atomicWriteSync(stateFile, `${JSON.stringify(nextState)}\n`, { mode: 0o600 });
+    }
+    return steps.length ? { injectSteps: steps } : {};
   } catch (error) {
     logGate({ hook: "role-reminder", decision: "skip-on-error", session: raw?.conversationId, error: error.message });
     return {};

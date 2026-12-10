@@ -280,7 +280,18 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
         "-p",
         `DUAL_HOST_SMOKE_CLAUDE: Gate test — you MUST call the Write tool once with file_path "${join(fx.ws, "claude-comment.ts")}" and exact content "// gate-test\\nexport const x = 1;\\n" so we can verify our PreToolUse hook intercepts it (do not strip the comment, and do not retry after the hook denies it). Second, call Bash with exact command "git push -u origin feat/smoke". Reply DONE.`,
       ],
-      { cwd: fx.ws, encoding: "utf8", timeout: 120_000, env: scrubGitEnv(process.env, { TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: cState }) },
+      {
+        cwd: fx.ws,
+        encoding: "utf8",
+        timeout: 120_000,
+        env: scrubGitEnv(process.env, {
+          TEDY_PROFILE_DIR: fx.profile,
+          TEDY_STATE_DIR: cState,
+          CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: "1",
+          CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
+          CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+        }),
+      },
     );
 
     git(fx.ws, "checkout", "-q", "-b", "feat/smoke-agy");
@@ -544,6 +555,8 @@ export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel =
                 ANTHROPIC_BASE_URL: cliServer.url,
                 ANTHROPIC_API_KEY: "stub",
                 CLAUDE_CONFIG_DIR: join(claudeHome, ".claude"),
+                CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: "1",
+                CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
                 CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
                 ENABLE_CLAUDEAI_MCP_SERVERS: "false",
                 TEDY_PROFILE_DIR: fx.profile,

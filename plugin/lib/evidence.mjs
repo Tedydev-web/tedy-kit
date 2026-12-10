@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, openSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SECRET_SHAPE } from "./api-request.mjs";
@@ -7,6 +7,7 @@ import { clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record
 import { canonicalSha256 } from "./canonical-json.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
+import { openRegularFileReadOnly } from "./hook-io.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 
 const MEDIA_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4" };
@@ -187,11 +188,14 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
 
 function pngSize(path) {
   const header = Buffer.alloc(24);
-  const handle = openSync(path, "r");
+  let handle;
   try {
+    ({ fd: handle } = openRegularFileReadOnly(path));
     readSync(handle, header, 0, 24, 0);
+  } catch {
+    return null;
   } finally {
-    closeSync(handle);
+    if (handle !== undefined) closeSync(handle);
   }
   return header.toString("latin1", 1, 4) === "PNG" ? { width: header.readUInt32BE(16), height: header.readUInt32BE(20) } : null;
 }

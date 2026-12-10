@@ -219,6 +219,8 @@ function sanitizedWireProbeEnv(scratch, baseUrl, baseEnv = process.env) {
     ...clean,
     HOME: scratch,
     CLAUDE_CONFIG_DIR: join(scratch, ".claude"),
+    CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: "1",
+    CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     ENABLE_CLAUDEAI_MCP_SERVERS: "false",
     ANTHROPIC_BASE_URL: baseUrl,

@@ -169,40 +169,58 @@ function acquire(key, state) {
   throw new Error(reason);
 }
 
-export async function withRecords(keys, fn, { state = STATE_DIR } = {}) {
-  const sorted = [...new Set(keys)].sort();
+function makeRecorder(sorted, state) {
+  const done = new Set();
+  return (subset = sorted) => {
+    const targets = (Array.isArray(subset) ? subset : [subset]).filter((key) => sorted.includes(key) && !done.has(key));
+    if (!targets.length) return;
+    const at = new Date().toISOString();
+    for (const key of targets) {
+      done.add(key);
+      try {
+        mkdirSync(dirname(ledgerPath(key, state)), { recursive: true });
+        appendFileSync(ledgerPath(key, state), `${JSON.stringify({ at, key, command: COMMAND, pid: process.pid })}\n`);
+      } catch (error) {
+        process.stderr.write(`warning: written, but the ledger line for ${key} could not be appended (${error.message})\n`);
+        logGate({ hook: "record-lock", decision: "ledger-append-failed", key, command: COMMAND, error: error.message });
+      }
+    }
+  };
+}
+
+function releaseHeldLocks(held) {
+  const stuck = held.flatMap(({ key, path, content }) => {
+    try {
+      unlinkIfSame(path, content);
+      return [];
+    } catch (error) {
+      return [{ key, path, error }];
+    }
+  });
+  for (const { key, path, error } of stuck) {
+    process.stderr.write(`warning: the lock for ${key} could not be released (${error.message}); stale locks clear automatically once the holding PID exits\n`);
+    logGate({ hook: "record-lock", decision: "lock-release-failed", key, path, command: COMMAND, error: error.message });
+  }
+}
+
+export function withRecordsSync(keys, fn, { state = STATE_DIR } = {}) {
+  const sorted = [...new Set(Array.isArray(keys) ? keys : [keys])].sort();
   const held = [];
   try {
     for (const key of sorted) held.push({ key, ...acquire(key, state) });
-    const done = new Set();
-    const recorded = (subset = sorted) => {
-      const targets = (Array.isArray(subset) ? subset : [subset]).filter((key) => sorted.includes(key) && !done.has(key));
-      if (!targets.length) return;
-      const at = new Date().toISOString();
-      for (const key of targets) {
-        done.add(key);
-        try {
-          mkdirSync(dirname(ledgerPath(key, state)), { recursive: true });
-          appendFileSync(ledgerPath(key, state), `${JSON.stringify({ at, key, command: COMMAND, pid: process.pid })}\n`);
-        } catch (error) {
-          process.stderr.write(`warning: written, but the ledger line for ${key} could not be appended (${error.message})\n`);
-          logGate({ hook: "record-lock", decision: "ledger-append-failed", key, command: COMMAND, error: error.message });
-        }
-      }
-    };
-    return await fn(recorded);
+    return fn(makeRecorder(sorted, state));
   } finally {
-    const stuck = held.flatMap(({ key, path, content }) => {
-      try {
-        unlinkIfSame(path, content);
-        return [];
-      } catch (error) {
-        return [{ key, path, error }];
-      }
-    });
-    for (const { key, path, error } of stuck) {
-      process.stderr.write(`warning: the lock for ${key} could not be released (${error.message}); stale locks clear automatically once the holding PID exits\n`);
-      logGate({ hook: "record-lock", decision: "lock-release-failed", key, path, command: COMMAND, error: error.message });
-    }
+    releaseHeldLocks(held);
+  }
+}
+
+export async function withRecords(keys, fn, { state = STATE_DIR } = {}) {
+  const sorted = [...new Set(Array.isArray(keys) ? keys : [keys])].sort();
+  const held = [];
+  try {
+    for (const key of sorted) held.push({ key, ...acquire(key, state) });
+    return await fn(makeRecorder(sorted, state));
+  } finally {
+    releaseHeldLocks(held);
   }
 }

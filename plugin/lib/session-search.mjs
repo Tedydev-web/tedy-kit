@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, readdirSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -7,6 +7,7 @@ import { StringDecoder } from "node:string_decoder";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { defaultAgyBrainDirs, listAgyTranscriptFiles, unwrapAgyArg } from "./agy-transcripts.mjs";
 import { redact } from "./api-request.mjs";
+import { openRegularFileReadOnly } from "./hook-io.mjs";
 import { buildFtsQuery, estimateTokensMultilingual, foldVietnameseD } from "./kb-search.mjs";
 import { shortenHomePath } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -26,7 +27,7 @@ export const buildSessionFtsQuery = buildFtsQuery;
 function forEachJsonlLine(filePath, onLine) {
   let fd;
   try {
-    fd = openSync(filePath, "r");
+    ({ fd } = openRegularFileReadOnly(filePath));
     const buf = Buffer.allocUnsafe(STREAM_CHUNK_BYTES);
     const decoder = new StringDecoder("utf8");
     let carry = "";

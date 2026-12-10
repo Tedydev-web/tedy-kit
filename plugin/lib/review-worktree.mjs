@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { withRecordsSync } from "./record-lock.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 export const SPARSE_PATTERNS = [
   "/*",
@@ -24,7 +27,19 @@ const MIN_GIT = [2, 35];
 
 const reasonOf = (error) => error.stderr?.toString().trim() || error.message;
 
-const gitIn = (dir) => (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+const gitIn = (dir) => (...args) =>
+  execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: scrubGitEnv(process.env),
+  });
+
+function worktreeLockKey(git, repo) {
+  const raw = git("rev-parse", "--path-format=absolute", "--git-common-dir").trim();
+  const common = raw || resolve(repo);
+  return `review-worktree-${createHash("sha256").update(common).digest("hex").slice(0, 12)}`;
+}
 
 function onDisk(path) {
   try {
@@ -57,23 +72,26 @@ export function addReviewWorktree(repo, folder, ref) {
   const git = gitIn(repo);
   const sha = commitOf(git, ref);
   const path = resolve(repo, folder);
-  git("worktree", "add", "-q", "--no-checkout", "--detach", path, sha);
-  try {
-    const inside = gitIn(path);
-    inside("sparse-checkout", "set", "--no-cone", ...SPARSE_PATTERNS);
-    inside("checkout", "-q", "--detach", sha);
-    const leftOut = inside("ls-files", "-z").split("\0").filter((file) => LEFT_OUT.test(file));
-    const present = leftOut.filter((file) => onDisk(join(path, file)));
-    if (present.length) throw new Error(`the sparse checkout left these on disk: ${present.join(", ")}`);
-    return { path, sha, leftOut };
-  } catch (error) {
+  const lockKey = worktreeLockKey(git, repo);
+  return withRecordsSync([lockKey], () => {
+    git("worktree", "add", "-q", "--no-checkout", "--detach", path, sha);
     try {
-      if (existsSync(path)) git("worktree", "remove", "--force", path);
-    } catch (cleanup) {
-      throw new Error(`${reasonOf(error)}; the worktree at ${path} could not be removed: ${reasonOf(cleanup)}`);
+      const inside = gitIn(path);
+      inside("sparse-checkout", "set", "--no-cone", ...SPARSE_PATTERNS);
+      inside("checkout", "-q", "--detach", sha);
+      const leftOut = inside("ls-files", "-z").split("\0").filter((file) => LEFT_OUT.test(file));
+      const present = leftOut.filter((file) => onDisk(join(path, file)));
+      if (present.length) throw new Error(`the sparse checkout left these on disk: ${present.join(", ")}`);
+      return { path, sha, leftOut };
+    } catch (error) {
+      try {
+        if (existsSync(path)) git("worktree", "remove", "--force", path);
+      } catch (cleanup) {
+        throw new Error(`${reasonOf(error)}; the worktree at ${path} could not be removed: ${reasonOf(cleanup)}`);
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
 }
 
 export function formatReviewWorktree({ path, sha, leftOut }) {

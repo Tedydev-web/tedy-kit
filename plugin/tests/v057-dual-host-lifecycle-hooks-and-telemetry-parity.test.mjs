@@ -218,14 +218,27 @@ test("PreCompact emits bounded redacted anchors, skips empty English sessions, a
 test("Antigravity SessionStart routes configWarning via zero-token metadata.user_markdown on native surfaces and preserves systemMessage on T3 ACP", async () => {
   const prevProfile = process.env.TEDY_PROFILE_DIR;
   const prevState = process.env.TEDY_STATE_DIR;
-  const prevT3Home = process.env.T3CODE_HOME;
-  const prevT3Thread = process.env.T3CODE_THREAD_ID;
+  const t3Keys = [
+    "T3CODE_HOME",
+    "T3CODE_THREAD_ID",
+    "T3_ACP_MCP_ENDPOINT",
+    "T3_ACP_MCP_NODE",
+    "T3_CODE",
+    "T3_ENVIRONMENT_ID",
+    "T3_THREAD_ID",
+    "T3_PROVIDER",
+    "ANTIGRAVITY_APP_DATA_DIR",
+    "ANTIGRAVITY_CONFIG_DIR",
+    "GEMINI_HOME",
+    "GEMINI_CLI_HOME",
+    "TEDY_T3_PROVIDERS_DIR",
+  ];
+  const prevT3 = Object.fromEntries(t3Keys.map((k) => [k, process.env[k]]));
   const state = tempDir("tedy-v057-agy-state-");
   const cwd = tempDir("tedy-v057-agy-cwd-");
   try {
     process.env.TEDY_STATE_DIR = state;
-    delete process.env.T3CODE_HOME;
-    delete process.env.T3CODE_THREAD_ID;
+    for (const k of t3Keys) delete process.env[k];
 
     const missingProfile = join(tempDir("tedy-v057-agy-missing-"), "no-profile");
     process.env.TEDY_PROFILE_DIR = missingProfile;
@@ -273,8 +286,7 @@ test("Antigravity SessionStart routes configWarning via zero-token metadata.user
   } finally {
     restoreEnv("TEDY_PROFILE_DIR", prevProfile);
     restoreEnv("TEDY_STATE_DIR", prevState);
-    restoreEnv("T3CODE_HOME", prevT3Home);
-    restoreEnv("T3CODE_THREAD_ID", prevT3Thread);
+    for (const k of t3Keys) restoreEnv(k, prevT3[k]);
   }
 });
 

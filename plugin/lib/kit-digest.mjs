@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, listAgyTranscriptFiles } from "./agy-transcripts.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, listAgyTranscriptFiles, splitAgyModelThinking, unwrapAgyArg } from "./agy-transcripts.mjs";
 import { draftFiles, repoDirs, stub } from "./pending.mjs";
 import { loadMaps } from "./project-map-files.mjs";
 import { resolveMap } from "./project-map.mjs";
@@ -296,6 +296,27 @@ function messageIdFamily(id) {
   return null;
 }
 
+export function cacheReadMultiplier(model) {
+  const m = String(model ?? "").trim().toLowerCase();
+  if (/^claude-fable-5(?:[.-]|\[|$)/.test(m)) return 0.025;
+  if (/^(?:claude-(?:opus|sonnet)-5-5(?:[.-]|\[|$)|gemini-4-)/.test(m)) return 0.05;
+  return 0.1;
+}
+
+function classifyNativeCacheMissReason(reason, { gapMs = 0, used1h = false } = {}) {
+  const r = String(reason ?? "").trim().toLowerCase();
+  if (!r || r === "unavailable" || r === "none") return null;
+  if (/compact/.test(r)) return "compaction";
+  if (/model/.test(r)) return "model";
+  if (/think|effort|reasoning/.test(r)) return "thinking";
+  if (/ttl|expir/.test(r)) return "cold";
+  if (r === "previous_message_not_found") {
+    const ttlMs = used1h ? TTL_1H_MS : TTL_5M_MS;
+    return gapMs >= ttlMs ? "cold" : "warm";
+  }
+  return "warm";
+}
+
 function emptyTtlBucket() {
   return { calls: 0, ephemeral5m: 0, ephemeral1h: 0, cacheRead: 0, rescued1hReads: 0, gwRatio: 0 };
 }
@@ -320,10 +341,26 @@ export function cacheForensics(entries, since) {
     agyRetroHits: 0,
     proxyFamilyShifts: 0,
   };
+  const missReasons = {};
+  let cacheMissedInputTokens = 0;
+  let rereadWaste = 0;
+  let postCompactRereads = 0;
   let coldExtraTokens = 0;
   let coldExtraUncached = 0;
   let coldExtraWrite5m = 0;
   let coldExtraWrite1h = 0;
+  let coldExtraSpendUnits = 0;
+
+  const recordColdExtra = (modelName, rawInp, cw, e1h) => {
+    const inp = rawInp + cw;
+    const write5m = Math.max(0, cw - e1h);
+    const mult = cacheReadMultiplier(modelName);
+    coldExtraTokens += inp;
+    coldExtraUncached += rawInp;
+    coldExtraWrite1h += e1h;
+    coldExtraWrite5m += write5m;
+    coldExtraSpendUnits += rawInp * (1 - mult) + write5m * (1.25 - mult) + e1h * (2.0 - mult);
+  };
 
   for (let order = 0; order < deduped.length; order += 1) {
     const entry = deduped[order];
@@ -332,21 +369,38 @@ export function cacheForensics(entries, since) {
       syntheticSkipped += 1;
       continue;
     }
+    const split = entry.host === "agy" || /^gemini-/i.test(model)
+      ? splitAgyModelThinking(model, entry.thinkingLevel ?? entry.thinking_level ?? "")
+      : { model, baseModel: model, thinkingLevel: entry.thinkingLevel ? String(entry.thinkingLevel).toLowerCase() : null };
     const key = String(entry.sessionKey || `${entry.host ?? "claude"}:${entry.isSubagent ? "sub" : "main"}:${entry.cwd ?? ""}`);
     let list = sessions.get(key);
     if (!list) {
       list = [];
       sessions.set(key, list);
     }
-    list.push({ entry, model, order, ts: Date.parse(entry.at) || 0, idFamily: messageIdFamily(entry.id) });
+    const stepIndex = typeof entry.stepIndex === "number" && Number.isFinite(entry.stepIndex) ? entry.stepIndex : null;
+    list.push({
+      entry,
+      model,
+      baseModel: split.baseModel,
+      thinkingLevel: split.thinkingLevel,
+      stepIndex,
+      order,
+      ts: Date.parse(entry.at) || 0,
+      idFamily: messageIdFamily(entry.id),
+    });
   }
 
   for (const list of sessions.values()) {
-    list.sort((a, b) => a.ts - b.ts || a.order - b.order);
+    const allHaveStep = list.every((x) => x.stepIndex !== null);
+    list.sort((a, b) => (allHaveStep ? a.stepIndex - b.stepIndex : a.ts - b.ts) || a.order - b.order);
     let prev = null;
     let hadAgyCollapse = false;
+    const seenUnboundedReads = new Set();
+    const preCompactReads = new Set();
+    let seenCompaction = false;
     for (const item of list) {
-      const { entry, model, ts, idFamily } = item;
+      const { entry, model, baseModel, thinkingLevel, ts, idFamily } = item;
       const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
       const e5m = Number(entry.usage?.cache_creation?.ephemeral_5m_input_tokens) || 0;
       const e1h = Number(entry.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
@@ -357,6 +411,39 @@ export function cacheForensics(entries, since) {
       if (ctx > 200_000) ceiling.over200k += 1;
       if (ctx > 250_000) ceiling.over250k += 1;
       if (ctx > 400_000) ceiling.over400k += 1;
+
+      if (entry.afterCompaction) {
+        seenCompaction = true;
+        for (const p of seenUnboundedReads) preCompactReads.add(p);
+      }
+      if (Array.isArray(entry.fileReads)) {
+        for (const r of entry.fileReads) {
+          const p = typeof r === "string" ? r : r?.path;
+          const bounded = typeof r === "object" && Boolean(r?.bounded);
+          if (!p) continue;
+          if (seenCompaction && preCompactReads.has(p)) {
+            postCompactRereads += 1;
+            preCompactReads.delete(p);
+          }
+          if (!bounded) {
+            if (seenUnboundedReads.has(p)) rereadWaste += 1;
+            else seenUnboundedReads.add(p);
+          }
+        }
+      }
+      if (Array.isArray(entry.fileWrites)) {
+        for (const p of entry.fileWrites) {
+          if (p) {
+            seenUnboundedReads.delete(p);
+            preCompactReads.delete(p);
+          }
+        }
+      }
+
+      const nativeReason = typeof entry.cacheMissReason === "string" ? entry.cacheMissReason.trim() : "";
+      if (nativeReason) missReasons[nativeReason] = (missReasons[nativeReason] ?? 0) + 1;
+      const missedTok = Number(entry.cacheMissedInputTokens) || 0;
+      if (missedTok > 0) cacheMissedInputTokens += missedTok;
 
       const bucket = entry.isSubagent ? subagents : main;
       bucket.calls += 1;
@@ -374,14 +461,15 @@ export function cacheForensics(entries, since) {
         typeBucket.cacheRead += cr;
       }
 
+      const modelChanged = Boolean(prev && prev.baseModel !== baseModel);
+      const thinkingChanged = Boolean(prev && prev.thinkingLevel && thinkingLevel && prev.thinkingLevel !== thinkingLevel);
+
       if (prev) {
         const gapMs = ts > prev.ts ? ts - prev.ts : 0;
-        const modelChanged = prev.model !== model;
-        const thinkingChanged = Boolean(prev.thinkingLevel && entry.thinkingLevel && prev.thinkingLevel !== entry.thinkingLevel);
         if (prev.idFamily && idFamily && prev.idFamily !== idFamily) drops.proxyFamilyShifts += 1;
         if (modelChanged) drops.realModelSwitches += 1;
         if (thinkingChanged) drops.thinkingSwitches += 1;
-        if (gapMs > TTL_5M_MS && gapMs <= TTL_1H_MS && cr > 0 && prev.used1h) {
+        if (gapMs > TTL_5M_MS && gapMs <= TTL_1H_MS && cr > 0 && prev.used1h && !modelChanged) {
           bucket.rescued1hReads += cr;
           if (typeBucket) typeBucket.rescued1hReads += cr;
         }
@@ -399,44 +487,45 @@ export function cacheForensics(entries, since) {
               drops.thinkingSwitchDrops += 1;
             } else if (gapMs >= TTL_5M_MS) {
               drops.coldDrops += 1;
-              coldExtraTokens += inp;
-              coldExtraUncached += rawInp;
-              coldExtraWrite1h += e1h;
-              coldExtraWrite5m += Math.max(0, cw - e1h);
+              recordColdExtra(model, rawInp, cw, e1h);
             } else {
               drops.warmDrops += 1;
               drops.agyWarmCollapse += 1;
-              coldExtraTokens += inp;
-              coldExtraUncached += rawInp;
-              coldExtraWrite1h += e1h;
-              coldExtraWrite5m += Math.max(0, cw - e1h);
+              recordColdExtra(model, rawInp, cw, e1h);
               if (cr === 0) hadAgyCollapse = true;
             }
           }
         } else {
           const halfDrop = prev.cr >= DROP_MIN_CACHE_READ && cr < prev.cr * 0.5;
+          const nativeKind = classifyNativeCacheMissReason(nativeReason, { gapMs, used1h: !modelChanged && Boolean(prev.used1h) });
           if (entry.afterCompaction && halfDrop) {
             drops.compactions += 1;
           } else if (modelChanged && halfDrop) {
             drops.modelSwitchDrops += 1;
           } else if (thinkingChanged && halfDrop) {
             drops.thinkingSwitchDrops += 1;
+          } else if (nativeKind && (halfDrop || missedTok >= DROP_MIN_CACHE_READ || cw >= CLAUDE_WARM_DROP_MIN_CW)) {
+            if (nativeKind === "compaction") drops.compactions += 1;
+            else if (nativeKind === "model") drops.modelSwitchDrops += 1;
+            else if (nativeKind === "thinking") drops.thinkingSwitchDrops += 1;
+            else if (nativeKind === "cold") {
+              drops.coldDrops += 1;
+              recordColdExtra(model, rawInp, cw, e1h);
+            } else {
+              drops.warmDrops += 1;
+              recordColdExtra(model, rawInp, cw, e1h);
+            }
           } else if ((gapMs > TTL_1H_MS || (gapMs > TTL_5M_MS && !prev.used1h)) && halfDrop) {
             drops.coldDrops += 1;
-            coldExtraTokens += inp;
-            coldExtraUncached += rawInp;
-            coldExtraWrite1h += e1h;
-            coldExtraWrite5m += Math.max(0, cw - e1h);
+            recordColdExtra(model, rawInp, cw, e1h);
           } else if (!entry.afterCompaction && !modelChanged && gapMs < TTL_5M_MS && (cw >= CLAUDE_WARM_DROP_MIN_CW || halfDrop)) {
             drops.warmDrops += 1;
-            coldExtraTokens += inp;
-            coldExtraUncached += rawInp;
-            coldExtraWrite1h += e1h;
-            coldExtraWrite5m += Math.max(0, cw - e1h);
+            recordColdExtra(model, rawInp, cw, e1h);
           }
         }
       }
-      prev = { model, ts, cr, idFamily, used1h: e1h > 0 || (prev?.used1h && e5m === 0), thinkingLevel: entry.thinkingLevel ?? null };
+      const carried1h = !modelChanged && Boolean(prev?.used1h) && e5m === 0;
+      prev = { model, baseModel, ts, cr, idFamily, used1h: e1h > 0 || carried1h, thinkingLevel };
     }
   }
 
@@ -449,8 +538,12 @@ export function cacheForensics(entries, since) {
     breakEvenGw: TTL_1H_BREAKEVEN_GW,
     ttlEconomics: { main, subagents, subagentByType },
     drops,
+    missReasons,
+    cacheMissedInputTokens,
+    readWaste: { rereadWaste, postCompactRereads },
     ceiling,
     coldExtraTokens,
+    coldExtraSpendUnits: Math.round(coldExtraSpendUnits),
     coldExtraBreakdown: { uncached: coldExtraUncached, write5m: coldExtraWrite5m, write1h: coldExtraWrite1h },
   };
 }
@@ -462,23 +555,26 @@ export function compareCacheCost(entries, since) {
   let cacheWrite = 0;
   let cacheWrite1h = 0;
   let cacheRead = 0;
+  let weightedCacheReadUnits = 0;
   let output = 0;
   for (const e of deduped) {
     uncachedInput += Number(e.usage?.input_tokens) || 0;
     const cw = Number(e.usage?.cache_creation_input_tokens) || 0;
     const e1h = Number(e.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
+    const cr = Number(e.usage?.cache_read_input_tokens) || 0;
     cacheWrite += cw;
     cacheWrite1h += Math.min(cw, e1h);
-    cacheRead += Number(e.usage?.cache_read_input_tokens) || 0;
+    cacheRead += cr;
+    weightedCacheReadUnits += cr * cacheReadMultiplier(e.model);
     output += Number(e.usage?.output_tokens) || 0;
   }
   const cacheWrite5m = Math.max(0, cacheWrite - cacheWrite1h);
   const totalPrompt = uncachedInput + cacheWrite + cacheRead;
-  const effectiveCachedUnits = uncachedInput + cacheWrite5m * 1.25 + cacheWrite1h * 2.0 + cacheRead * 0.1;
+  const effectiveCachedUnits = uncachedInput + cacheWrite5m * 1.25 + cacheWrite1h * 2.0 + weightedCacheReadUnits;
+  const effectiveInputMultiplier = totalPrompt > 0 ? Number((effectiveCachedUnits / totalPrompt).toFixed(3)) : 0;
   const savingsPct = totalPrompt > 0 ? Number((((totalPrompt - effectiveCachedUnits) / totalPrompt) * 100).toFixed(1)) : 0;
   const uncachedToOutputRatio = output > 0 ? Number(((uncachedInput + cacheWrite) / output).toFixed(2)) : 0;
-  const b = forensics.coldExtraBreakdown;
-  const coldExtraSpendUnits = Math.round(b.uncached * 0.9 + b.write5m * 1.15 + b.write1h * 1.9);
+  const coldExtraSpendUnits = forensics.coldExtraSpendUnits;
   return {
     calls: deduped.length,
     uncachedInput,
@@ -487,6 +583,7 @@ export function compareCacheCost(entries, since) {
     cacheWrite1h,
     cacheRead,
     output,
+    effectiveInputMultiplier,
     uncachedToOutputRatio,
     savingsPct,
     coldExtraTokens: forensics.coldExtraTokens,
@@ -507,14 +604,16 @@ export function transcriptForensics(entries, since) {
   const errorRate = totalCalls > 0 ? Number((errorCalls / totalCalls).toFixed(3)) : 0;
   const subagentShare = totalCalls > 0 ? Number((subagentCalls / totalCalls).toFixed(3)) : 0;
   const warmDropRate = totalCalls > 0 ? Number((fx.drops.warmDrops / totalCalls).toFixed(3)) : 0;
+  const highMultiplier = totalCalls >= 3 && cost.effectiveInputMultiplier >= 0.6;
   return {
     totalCalls,
     dimensions: {
       cacheStability: {
-        status: fx.drops.warmDrops >= 5 || warmDropRate > 0.15 ? "critical" : fx.drops.warmDrops > 0 ? "warn" : "ok",
+        status: fx.drops.warmDrops >= 5 || warmDropRate > 0.15 ? "critical" : fx.drops.warmDrops > 0 || highMultiplier ? "warn" : "ok",
         warmDrops: fx.drops.warmDrops,
         coldDrops: fx.drops.coldDrops,
         savingsPct: cost.savingsPct,
+        effectiveInputMultiplier: cost.effectiveInputMultiplier,
       },
       contextPressure: {
         status: fx.ceiling.over400k > 0 ? "critical" : fx.ceiling.over250k > 0 ? "warn" : "ok",
@@ -526,8 +625,10 @@ export function transcriptForensics(entries, since) {
         errorRate,
       },
       compactionChurn: {
-        status: fx.drops.compactions >= 4 ? "warn" : "ok",
+        status: fx.drops.compactions >= 4 || fx.readWaste.postCompactRereads >= 5 ? "warn" : "ok",
         compactions: fx.drops.compactions,
+        postCompactRereads: fx.readWaste.postCompactRereads,
+        rereadWaste: fx.readWaste.rereadWaste,
       },
       subagentFanout: {
         status: subagentShare > 0.65 && subagentCalls >= 20 ? "warn" : "ok",
@@ -605,9 +706,34 @@ export async function transcriptEntries(since, root, agyBrains) {
       }
       if (entry.type === "assistant" && entry.message?.id && entry.message.usage) {
         const subFlag = Boolean(fileIsSubagent || entry.isSidechain === true);
+        const diag = entry.message?.diagnostics;
+        const rawMiss = diag?.cache_miss_reason;
+        const missReason =
+          typeof rawMiss === "string" && rawMiss.trim()
+            ? rawMiss.trim()
+            : typeof rawMiss?.type === "string" && rawMiss.type.trim()
+              ? rawMiss.type.trim()
+              : null;
+        const rawMissedTok = diag?.cache_missed_input_tokens ?? rawMiss?.cache_missed_input_tokens;
+        const missedTokens = typeof rawMissedTok === "number" && rawMissedTok > 0 ? rawMissedTok : 0;
+        const fileReads = [];
+        const fileWrites = [];
+        for (const block of Array.isArray(entry.message?.content) ? entry.message.content : []) {
+          if (block?.type !== "tool_use") continue;
+          const bName = String(block.name ?? "");
+          const bInp = block.input ?? {};
+          const fPath = String(bInp.file_path ?? bInp.path ?? "").trim();
+          if (!fPath) continue;
+          if (bName === "Read") fileReads.push({ path: fPath, bounded: bInp.offset !== undefined || bInp.limit !== undefined });
+          else if (bName === "Edit" || bName === "Write" || bName === "MultiEdit") fileWrites.push(fPath);
+        }
         if (lastItem && lastItem.id === entry.message.id) {
           lastItem.usage = entry.message.usage;
           if (subFlag) lastItem.isSubagent = true;
+          if (missReason) lastItem.cacheMissReason = missReason;
+          if (missedTokens > 0) lastItem.cacheMissedInputTokens = missedTokens;
+          if (fileReads.length) lastItem.fileReads = [...(lastItem.fileReads ?? []), ...fileReads];
+          if (fileWrites.length) lastItem.fileWrites = [...(lastItem.fileWrites ?? []), ...fileWrites];
         } else {
           const isSynthetic = (entry.message.model ?? "unknown") === "<synthetic>";
           lastItem = {
@@ -620,6 +746,10 @@ export async function transcriptEntries(since, root, agyBrains) {
             isSubagent: subFlag,
             ...(subFlag ? { subagentType: subagentType ?? "sidechain" } : {}),
             ...(pendingCompaction && !isSynthetic ? { afterCompaction: true } : {}),
+            ...(missReason ? { cacheMissReason: missReason } : {}),
+            ...(missedTokens > 0 ? { cacheMissedInputTokens: missedTokens } : {}),
+            ...(fileReads.length ? { fileReads } : {}),
+            ...(fileWrites.length ? { fileWrites } : {}),
             errors: 0,
             usage: entry.message.usage,
           };
@@ -638,6 +768,8 @@ export async function transcriptEntries(since, root, agyBrains) {
   for (const { file, convId, compact, isSubagent } of listAgyTranscriptFiles(effectiveAgyBrains, since)) {
     let sessionCwd = "";
     let pendingCheckpoint = false;
+    const convItems = [];
+    const checkpointSteps = [];
     for await (const line of transcriptLines(file)) {
       if (!line.includes('"created_at"') && !line.includes('"CHECKPOINT"')) continue;
       let entry;
@@ -649,24 +781,50 @@ export async function transcriptEntries(since, root, agyBrains) {
       const inferred = inferAgyCwdFromEntry(entry, compact);
       if (inferred) sessionCwd = inferred;
       if (entry.type === "CHECKPOINT") {
-        pendingCheckpoint = true;
+        if (typeof entry.step_index === "number" && Number.isFinite(entry.step_index)) checkpointSteps.push(entry.step_index);
+        else pendingCheckpoint = true;
         continue;
       }
       if (!isSubagent && entry.type === "USER_INPUT" && entry.source === "USER_EXPLICIT") {
         const text = extractAgyUserPrompt(entry.content);
         if (text && typeof entry.created_at === "string") prompts.push({ at: entry.created_at, cwd: sessionCwd, text });
       } else if (entry.type === "PLANNER_RESPONSE" && typeof entry.created_at === "string" && (typeof entry.input_tokens === "number" || typeof entry.output_tokens === "number")) {
-        items.push({
+        const split = splitAgyModelThinking(entry.model ?? "agy-unknown", entry.thinking_level ?? entry.thinkingLevel ?? "");
+        const fileReads = [];
+        const fileWrites = [];
+        for (const tc of Array.isArray(entry.tool_calls) ? entry.tool_calls : []) {
+          const tName = String(tc?.name ?? "");
+          const rawArgs = tc?.args && typeof tc.args === "object" ? tc.args : {};
+          const tArgs = compact ? unwrapAgyArg(rawArgs) : rawArgs;
+          let fPath = String(tArgs.Path ?? tArgs.AbsolutePath ?? tArgs.TargetFile ?? tArgs.file_path ?? tArgs.path ?? "").trim();
+          if (/^file:\/\//i.test(fPath)) {
+            try {
+              fPath = fileURLToPath(fPath);
+            } catch {}
+          }
+          if (!fPath) continue;
+          const isBoundedVal = (v) => v !== undefined && v !== null && v !== "" && v !== "null";
+          if (tName === "read_file" || tName === "view_file") {
+            fileReads.push({ path: fPath, bounded: isBoundedVal(tArgs.StartLine) || isBoundedVal(tArgs.EndLine) || isBoundedVal(tArgs.ByteOffset) });
+          } else if (tName === "write_file" || tName === "write_to_file" || tName === "edit_file" || tName === "replace_file_content" || tName === "multi_replace_file_content") {
+            fileWrites.push(fPath);
+          }
+        }
+        convItems.push({
           id: `agy:${convId}:${entry.step_index ?? entry.created_at}`,
           at: entry.created_at,
           cwd: sessionCwd,
           host: "agy",
           sessionKey: `agy:${convId}`,
-          model: entry.model ?? "agy-unknown",
+          model: split.model,
+          baseModel: split.baseModel,
+          ...(typeof entry.step_index === "number" ? { stepIndex: entry.step_index } : {}),
           isSubagent: Boolean(isSubagent),
           ...(isSubagent ? { subagentType: "agy-subagent" } : {}),
           ...(pendingCheckpoint ? { afterCompaction: true } : {}),
-          ...(entry.thinking_level || entry.thinkingLevel ? { thinkingLevel: String(entry.thinking_level ?? entry.thinkingLevel) } : {}),
+          ...(split.thinkingLevel ? { thinkingLevel: split.thinkingLevel } : {}),
+          ...(fileReads.length ? { fileReads } : {}),
+          ...(fileWrites.length ? { fileWrites } : {}),
           costUsd: isSubagent ? 0 : Number(entry.cost_usd ?? entry.total_cost_usd ?? 0),
           errors: entry.status === "ERROR" ? 1 : 0,
           usage: {
@@ -679,6 +837,14 @@ export async function transcriptEntries(since, root, agyBrains) {
         pendingCheckpoint = false;
       }
     }
+    if (checkpointSteps.length && convItems.length) {
+      const indexed = convItems.filter((it) => typeof it.stepIndex === "number").sort((a, b) => a.stepIndex - b.stepIndex);
+      for (const cpStep of [...checkpointSteps].sort((a, b) => a - b)) {
+        const nextItem = indexed.find((it) => it.stepIndex > cpStep);
+        if (nextItem) nextItem.afterCompaction = true;
+      }
+    }
+    items.push(...convItems);
   }
   return { items, prompts, skipped };
 }
@@ -844,8 +1010,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "## Cache forensics (TTL G/W, drops, and context ceiling)",
     "",
     `TTL 1h G/W (break-even ${forensics.breakEvenGw}): main=${forensics.ttlEconomics.main.gwRatio} (1hW=${forensics.ttlEconomics.main.ephemeral1h}, rescued=${forensics.ttlEconomics.main.rescued1hReads}), subagents=${forensics.ttlEconomics.subagents.gwRatio} (1hW=${forensics.ttlEconomics.subagents.ephemeral1h}, rescued=${forensics.ttlEconomics.subagents.rescued1hReads}).`,
-    `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops}, coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches}, proxyShifts=${forensics.drops.proxyFamilyShifts}, agyCollapse=${forensics.drops.agyWarmCollapse} (retroHits=${forensics.drops.agyRetroHits}).`,
-    `Counterfactual cache cost: savings=${cacheCost.savingsPct}%, (uncached+cacheWrite)/output=${cacheCost.uncachedToOutputRatio}, coldExtraTokens=${cacheCost.coldExtraTokens}, coldExtraSpendUnits=${cacheCost.coldExtraSpendUnits}.`,
+    `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops}, coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches} (drops=${forensics.drops.thinkingSwitchDrops}), proxyShifts=${forensics.drops.proxyFamilyShifts}, agyCollapse=${forensics.drops.agyWarmCollapse} (retroHits=${forensics.drops.agyRetroHits}), rereadWaste=${forensics.readWaste.rereadWaste} (postCompact=${forensics.readWaste.postCompactRereads}).`,
+    `Counterfactual cache cost: savings=${cacheCost.savingsPct}%, effectiveInputMultiplier=${cacheCost.effectiveInputMultiplier}x, (uncached+cacheWrite)/output=${cacheCost.uncachedToOutputRatio}, coldExtraTokens=${cacheCost.coldExtraTokens}, coldExtraSpendUnits=${cacheCost.coldExtraSpendUnits}.`,
+    ...(Object.keys(forensics.missReasons).length ? [`Native cache_miss_reason: ${Object.entries(forensics.missReasons).map(([k, v]) => `${k}=${v}`).join(", ")} (missedTokens=${forensics.cacheMissedInputTokens}).`] : []),
     `Transcript forensics (7 dimensions): ${txDimSummary}.`,
     `Context ceiling: >200K=${forensics.ceiling.over200k}, >250K=${forensics.ceiling.over250k}, >400K=${forensics.ceiling.over400k}, syntheticSkipped=${forensics.syntheticSkipped}.`,
     "",

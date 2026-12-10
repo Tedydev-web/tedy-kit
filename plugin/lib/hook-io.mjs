@@ -1,4 +1,4 @@
-import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, constants as fsConstants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { redact } from "./api-request.mjs";
@@ -39,14 +39,111 @@ export function readStdinBounded(fd = 0, maxBytes = MAX_HOOK_STDIN_BYTES) {
   return Buffer.concat(chunks, total).toString("utf8");
 }
 
+export function safeSliceUtf16(str, maxLen) {
+  const s = String(str ?? "");
+  if (s.length <= maxLen || maxLen <= 0) return maxLen <= 0 ? "" : s;
+  let end = maxLen;
+  const code = s.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  return s.slice(0, end);
+}
+
+export function safeTailUtf16(str, maxLen) {
+  const s = String(str ?? "");
+  if (s.length <= maxLen || maxLen <= 0) return maxLen <= 0 ? "" : s;
+  let start = s.length - maxLen;
+  const code = s.charCodeAt(start);
+  if (code >= 0xdc00 && code <= 0xdfff) start += 1;
+  return s.slice(start);
+}
+
+export function openRegularFileReadOnly(filePath) {
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0) | (fsConstants.O_NONBLOCK ?? 0);
+  const fd = openSync(filePath, flags);
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) {
+      const err = new Error(`not a regular file: ${filePath}`);
+      err.code = "EINVAL";
+      throw err;
+    }
+    return { fd, stat: st };
+  } catch (error) {
+    try {
+      closeSync(fd);
+    } catch (closeError) {
+      logGate({ hook: "hook-io", decision: "fd-close-failed", error: closeError.message });
+    }
+    throw error;
+  }
+}
+
+export function atomicWriteSync(filePath, content, { mode = 0o600 } = {}) {
+  mkdirSync(dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`;
+  let created = false;
+  try {
+    writeFileSync(tmp, content, { mode, flag: "wx" });
+    created = true;
+    chmodSync(tmp, mode);
+    renameSync(tmp, filePath);
+  } catch (error) {
+    if (created) {
+      try {
+        unlinkSync(tmp);
+      } catch (unlinkError) {
+        if (unlinkError?.code !== "ENOENT") {
+          logGate({ hook: "hook-io", decision: "tmp-unlink-failed", error: unlinkError.message });
+        }
+      }
+    }
+    throw error;
+  }
+}
+
+export function splitAgyModelThinking(rawModel, explicitThinking = "") {
+  const full = String(rawModel ?? "").trim() || "agy-unknown";
+  const explicit = String(explicitThinking ?? "").trim().toLowerCase();
+  const match = /^(gemini-[a-z0-9._-]+?)-(minimal|low|medium|high|xhigh)$/i.exec(full);
+  if (match) {
+    return {
+      model: full,
+      baseModel: match[1].toLowerCase(),
+      thinkingLevel: explicit || match[2].toLowerCase(),
+    };
+  }
+  return {
+    model: full,
+    baseModel: full.toLowerCase(),
+    thinkingLevel: explicit || null,
+  };
+}
+
 export function isT3Host(env = process.env) {
   if (!env || typeof env !== "object") return false;
   const entry = String(env.CLAUDE_CODE_ENTRYPOINT ?? "").toLowerCase();
   if (entry === "t3-code") return true;
-  if (env.T3_CODE || env.T3_ENVIRONMENT_ID || env.T3_THREAD_ID || env.T3_PROVIDER) return true;
+  if (
+    env.T3_CODE ||
+    env.T3_ENVIRONMENT_ID ||
+    env.T3_THREAD_ID ||
+    env.T3_PROVIDER ||
+    env.T3CODE_THREAD_ID ||
+    env.T3_ACP_MCP_ENDPOINT ||
+    env.T3_ACP_MCP_NODE
+  ) {
+    return true;
+  }
   if (entry) return false;
   if (env.T3CODE_HOME) return true;
-  return [env.ANTIGRAVITY_CONFIG_DIR, env.GEMINI_CLI_HOME, env.TEDY_T3_PROVIDERS_DIR, env.HOME]
+  return [
+    env.ANTIGRAVITY_CONFIG_DIR,
+    env.ANTIGRAVITY_APP_DATA_DIR,
+    env.GEMINI_CLI_HOME,
+    env.GEMINI_HOME,
+    env.TEDY_T3_PROVIDERS_DIR,
+    env.HOME,
+  ]
     .filter((v) => typeof v === "string")
     .some((v) => /[\\/]\.t3[\\/]userdata[\\/]providers[\\/]/i.test(v));
 }
@@ -55,7 +152,18 @@ export function detectRuntimeHost(env = process.env, { defaultSurface = "claude-
   const e = env && typeof env === "object" ? env : {};
   const nestedChild = Boolean(String(e.TEDY_TURN_LINEAGE ?? "").trim() || e.CLAUDE_CODE_SUBAGENT || e.ANTIGRAVITY_SUBAGENT);
   const entry = String(e.CLAUDE_CODE_ENTRYPOINT ?? "").toLowerCase();
-  if (entry === "t3-code" || Boolean(e.T3_CODE || e.T3_ENVIRONMENT_ID || e.T3_THREAD_ID || e.T3_PROVIDER)) {
+  if (
+    entry === "t3-code" ||
+    Boolean(
+      e.T3_CODE ||
+        e.T3_ENVIRONMENT_ID ||
+        e.T3_THREAD_ID ||
+        e.T3_PROVIDER ||
+        e.T3CODE_THREAD_ID ||
+        e.T3_ACP_MCP_ENDPOINT ||
+        e.T3_ACP_MCP_NODE,
+    )
+  ) {
     return { surface: "t3-code", nestedChild };
   }
   if (defaultSurface !== "antigravity" && entry) {
@@ -67,7 +175,7 @@ export function detectRuntimeHost(env = process.env, { defaultSurface = "claude-
   if (e.ANTIGRAVITY_IDE || String(e.ANTIGRAVITY_SURFACE ?? "").toLowerCase() === "ide") {
     return { surface: "antigravity-ide", nestedChild };
   }
-  if (e.ANTIGRAVITY_CONFIG_DIR || e.ANTIGRAVITY_CLI || e.GEMINI_CLI_HOME) {
+  if (e.ANTIGRAVITY_CONFIG_DIR || e.ANTIGRAVITY_APP_DATA_DIR || e.ANTIGRAVITY_CLI || e.GEMINI_CLI_HOME || e.GEMINI_HOME) {
     return { surface: "antigravity-cli", nestedChild };
   }
   if (defaultSurface === "antigravity") return { surface: "antigravity", nestedChild };
@@ -105,7 +213,20 @@ export function spillHookOutput(text, { stateDir = STATE_DIR, maxChars = MAX_HOO
   const safe = redact(str);
   if (safe.length <= maxChars) return { text: safe, spilled: false, path: null };
   const spillDir = join(stateDir, "hook-spill");
-  mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+  let preStat = null;
+  try {
+    preStat = lstatSync(spillDir);
+  } catch (statError) {
+    if (statError?.code !== "ENOENT") throw statError;
+  }
+  if (preStat && (!preStat.isDirectory() || preStat.isSymbolicLink())) {
+    throw new Error(`refused unsafe hook spill directory: ${spillDir}`);
+  }
+  if (!preStat) mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+  const spillStat = lstatSync(spillDir);
+  if (!spillStat.isDirectory() || spillStat.isSymbolicLink()) {
+    throw new Error(`refused unsafe hook spill directory: ${spillDir}`);
+  }
   pruneStaleHookSpills(spillDir, { now });
   let filePath = null;
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -127,7 +248,7 @@ export function spillHookOutput(text, { stateDir = STATE_DIR, maxChars = MAX_HOO
   const room = Math.max(200, maxChars - note.length);
   const headLen = Math.floor(room * 0.7);
   const tailLen = room - headLen;
-  return { text: `${safe.slice(0, headLen)}${note}${safe.slice(-tailLen)}`, spilled: true, path: filePath };
+  return { text: `${safeSliceUtf16(safe, headLen)}${note}${safeTailUtf16(safe, tailLen)}`, spilled: true, path: filePath };
 }
 
 export function redactValue(value, keyHint = "", depth = 0, seen = new WeakSet()) {
@@ -286,7 +407,7 @@ export function ask(reason) {
 export function normalizeAgyMcpName(rawName) {
   const name = String(rawName ?? "");
   if (name.startsWith("mcp__") || !name.startsWith("mcp_")) return name;
-  const special = /^mcp_(.+)_(ctx_(?:execute_file|execute|batch_execute|batch|fetch_and_index|index)|tool_call|send_to_user|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_mcp_server_update)$/.exec(name);
+  const special = /^mcp_(.+)_(ctx_(?:execute_file|execute|batch_execute|batch|fetch_and_index|index)|tool_call|send_to_user|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update)$/.exec(name);
   if (special) return `mcp__${special[1]}__${special[2]}`;
   const unambiguousWrite = /^mcp_(.+?)_((?:create|update|delete|edit|add|submit|close|reopen|resolve|dismiss|approve|assign|lock|unlock|reply|respond|set|push)_[a-z0-9_]*(?:pull_?requests?|issues?|reviews?|comments?)[a-z0-9_]*)$/.exec(name);
   if (unambiguousWrite) return `mcp__${unambiguousWrite[1]}__${unambiguousWrite[2]}`;
@@ -413,8 +534,9 @@ export function readTranscriptTail(path, bytes = 1_500_000) {
   const compact = basename(resolved) === "transcript.jsonl";
   let descriptor;
   try {
-    descriptor = openSync(resolved, "r");
-    const size = fstatSync(descriptor).size;
+    const opened = openRegularFileReadOnly(resolved);
+    descriptor = opened.fd;
+    const size = opened.stat.size;
     const length = Math.min(size, bytes);
     const buffer = Buffer.alloc(length);
     readSync(descriptor, buffer, 0, length, size - length);
