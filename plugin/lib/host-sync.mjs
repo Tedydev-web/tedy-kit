@@ -1,9 +1,14 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 const RETIRED_MCP = new Set(["context-mode", "claude-mem"]);
 const DEAD_WIN_HOOK = /^[A-Za-z]:[\\/]|WindowsPowerShell/i;
+const TEDY_PLUGIN_KEY_RE = /^tedy@([A-Za-z0-9][A-Za-z0-9._-]*)$/;
+const VALID_CLAUDE_SCOPES = new Set(["user", "project", "local", "managed"]);
+const UPDATABLE_CLAUDE_SCOPES = new Set(["user", "project", "local"]);
 
 function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -453,4 +458,316 @@ export function uninstallHostTargets({ gemini, t3Providers, state, dryRun = fals
     }
   }
   return { dryRun, removed };
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isExistingDir(dir) {
+  if (!dir || !existsSync(dir)) return false;
+  try {
+    return statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function claudeConfigDir(env = process.env) {
+  if (env?.CLAUDE_CONFIG_DIR) return resolve(env.CLAUDE_CONFIG_DIR);
+  return join(env?.HOME || env?.USERPROFILE || homedir(), ".claude");
+}
+
+function installedPluginsPath(env = process.env, explicit) {
+  return explicit || env?.TEDY_INSTALLED_PLUGINS || join(claudeConfigDir(env), "plugins", "installed_plugins.json");
+}
+
+function hasClaudePluginManifest(dir) {
+  return Boolean(dir) && existsSync(join(dir, ".claude-plugin", "plugin.json"));
+}
+
+export function resolveExpectedClaudePluginDir(env = process.env, fallbackDir = null) {
+  const knownFile = env?.TEDY_KNOWN_MARKETPLACES || join(claudeConfigDir(env), "plugins", "known_marketplaces.json");
+  if (existsSync(knownFile)) {
+    try {
+      const known = JSON.parse(readFileSync(knownFile, "utf8"));
+      if (isPlainObject(known)) {
+        const entry = known["tedy-kit"];
+        const root = entry?.source?.path ?? entry?.installLocation;
+        if (typeof root === "string" && root) {
+          const candidate = join(root, "plugin");
+          if (hasClaudePluginManifest(candidate)) return candidate;
+          if (hasClaudePluginManifest(root)) return root;
+        }
+      }
+    } catch {}
+  }
+  const relBase = env?.TEDY_RELEASE_DIR || join(env?.HOME || env?.USERPROFILE || homedir(), "Documents", "workspace", "tedy-kit-release");
+  const relPlugin = join(relBase, "plugin");
+  if (hasClaudePluginManifest(relPlugin)) return relPlugin;
+  if (hasClaudePluginManifest(fallbackDir)) return fallbackDir;
+  return null;
+}
+
+function readPluginJsonVersion(pluginDir) {
+  if (!pluginDir) return null;
+  const manifest = join(pluginDir, ".claude-plugin", "plugin.json");
+  if (!existsSync(manifest)) return null;
+  try {
+    const version = JSON.parse(readFileSync(manifest, "utf8"))?.version;
+    return typeof version === "string" && version.trim() ? version.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function listSkillDirs(pluginDir) {
+  if (!pluginDir) return null;
+  const skillsRoot = join(pluginDir, "skills");
+  if (!existsSync(skillsRoot)) return null;
+  try {
+    return readdirSync(skillsRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(skillsRoot, entry.name, "SKILL.md")))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return null;
+  }
+}
+
+function formatCacheFixCommand(items) {
+  const updatable = items.filter((item) => UPDATABLE_CLAUDE_SCOPES.has(item.scope));
+  if (!updatable.length) {
+    return "update managed/invalid scope entries in installed_plugins.json";
+  }
+  const markets = [...new Set(updatable.map((item) => item.marketplace).filter(Boolean))];
+  const cmds = markets.map((m) => `claude plugin marketplace update ${m}`);
+  const seenTargets = new Set();
+  for (const item of updatable) {
+    const key = `${item.pluginId}\0${item.scope}\0${item.projectPath || ""}`;
+    if (seenTargets.has(key)) continue;
+    seenTargets.add(key);
+    if (item.scope === "user") {
+      cmds.push(`claude plugin update ${item.pluginId} --scope user`);
+    } else if (item.projectPath) {
+      cmds.push(`(cd ${JSON.stringify(item.projectPath)} && claude plugin update ${item.pluginId} --scope ${item.scope})`);
+    } else {
+      cmds.push(`claude plugin update ${item.pluginId} --scope ${item.scope}`);
+    }
+  }
+  return cmds.join(" && ");
+}
+
+function formatCliFailure(error) {
+  const parts = [];
+  if (error?.code === "ETIMEDOUT") parts.push("timed out (ETIMEDOUT)");
+  const stderr = error?.stderr?.toString?.().trim();
+  const stdout = error?.stdout?.toString?.().trim();
+  if (stderr) parts.push(stderr);
+  if (stdout && stdout !== stderr) parts.push(stdout);
+  if (!parts.length) parts.push(error?.message || String(error));
+  return parts.join(" | ");
+}
+
+export function checkClaudePluginCache({ env = process.env, installedPluginsFile, expectedVersion, expectedPluginDir } = {}) {
+  const file = installedPluginsPath(env, installedPluginsFile);
+  const validExpectedDir = hasClaudePluginManifest(expectedPluginDir) ? expectedPluginDir : null;
+  const targetVersion = expectedVersion || readPluginJsonVersion(validExpectedDir);
+  if (!existsSync(file)) {
+    return { ok: true, status: "absent", file, expectedVersion: targetVersion, entries: [], stale: [], detail: "no tedy entry in installed_plugins.json" };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    return { ok: false, status: "unreadable", file, expectedVersion: targetVersion, entries: [], stale: [], detail: `${file} could not be read (${error.message})` };
+  }
+  if (!isPlainObject(parsed) || (parsed.plugins !== undefined && !isPlainObject(parsed.plugins))) {
+    return { ok: false, status: "unreadable", file, expectedVersion: targetVersion, entries: [], stale: [], detail: `${file} has invalid schema (expected object with plugins map)` };
+  }
+  const plugins = parsed.plugins ?? {};
+  const tedyKeys = Object.entries(plugins).filter(([pluginId]) => pluginId.startsWith("tedy@"));
+  if (!tedyKeys.length) {
+    return { ok: true, status: "not-installed", file, expectedVersion: targetVersion, entries: [], stale: [], detail: "no tedy entry in installed_plugins.json" };
+  }
+
+  const matched = [];
+  for (const [pluginId, rawList] of tedyKeys) {
+    const match = TEDY_PLUGIN_KEY_RE.exec(pluginId);
+    if (!match) {
+      return { ok: false, status: "unreadable", file, expectedVersion: targetVersion, entries: [], stale: [], detail: `${file} has invalid plugin key "${pluginId}"` };
+    }
+    if (!Array.isArray(rawList)) {
+      return { ok: false, status: "unreadable", file, expectedVersion: targetVersion, entries: [], stale: [], detail: `${file} has non-array entry for "${pluginId}"` };
+    }
+    if (rawList.length > 0) matched.push({ pluginId, marketplace: match[1], rawList });
+  }
+  if (!matched.length) {
+    return { ok: true, status: "not-installed", file, expectedVersion: targetVersion, entries: [], stale: [], detail: "no tedy entry in installed_plugins.json" };
+  }
+
+  const expectedSkills = listSkillDirs(validExpectedDir);
+  const entries = [];
+  const stale = [];
+  for (const { pluginId, marketplace, rawList } of matched) {
+    for (const raw of rawList) {
+      if (!isPlainObject(raw)) {
+        return { ok: false, status: "unreadable", file, expectedVersion: targetVersion, entries: [], stale: [], detail: `${file} has non-object entry in "${pluginId}"` };
+      }
+      const rawScope = typeof raw.scope === "string" ? raw.scope.trim() : "";
+      const scopeValid = VALID_CLAUDE_SCOPES.has(rawScope);
+      const scope = rawScope || "missing";
+      const projectPath = typeof raw.projectPath === "string" && raw.projectPath ? raw.projectPath : null;
+      const cachedVersion = typeof raw.version === "string" ? raw.version.trim() : "";
+      const installPath = typeof raw.installPath === "string" ? raw.installPath : "";
+      const reasons = [];
+      if (!scopeValid) {
+        reasons.push(`invalid scope "${scope}"`);
+      }
+      if (targetVersion && cachedVersion !== targetVersion) {
+        reasons.push(`cached at ${cachedVersion || "unknown"}, live source is ${targetVersion}`);
+      }
+      if (!installPath || !isExistingDir(installPath)) {
+        reasons.push(`missing installPath (${installPath || "unset"})`);
+      } else {
+        const innerVersion = readPluginJsonVersion(installPath);
+        if (targetVersion && cachedVersion === targetVersion && innerVersion !== targetVersion) {
+          reasons.push(`cached plugin.json is ${innerVersion || "missing"}, live source is ${targetVersion}`);
+        }
+        if (expectedSkills) {
+          const cachedSkills = listSkillDirs(installPath);
+          if (!cachedSkills || cachedSkills.join(",") !== expectedSkills.join(",")) {
+            reasons.push(`skills mismatch (${cachedSkills ? cachedSkills.length : 0}/${expectedSkills.length})`);
+          }
+        }
+      }
+      const item = { pluginId, marketplace, scope, projectPath, cachedVersion, expectedVersion: targetVersion, installPath };
+      entries.push(item);
+      if (reasons.length) stale.push({ ...item, reason: reasons.join("; ") });
+    }
+  }
+
+  if (stale.length) {
+    const fixCommand = formatCacheFixCommand(stale);
+    const summary = stale.map((s) => `${s.pluginId} (${s.scope}) ${s.reason}`).join("; ");
+    const hasUpdatable = stale.some((s) => UPDATABLE_CLAUDE_SCOPES.has(s.scope));
+    return {
+      ok: false,
+      status: "stale",
+      file,
+      expectedVersion: targetVersion,
+      entries,
+      stale,
+      fixCommand,
+      detail: hasUpdatable ? `${summary}; run ${fixCommand} (or tedy sync)` : `${summary}; ${fixCommand}`,
+    };
+  }
+  const summary = entries.map((e) => `${e.pluginId} at ${e.cachedVersion || targetVersion || "unknown"} (${e.scope})`).join(", ");
+  return { ok: true, status: "ok", file, expectedVersion: targetVersion, entries, stale: [], detail: summary };
+}
+
+export function syncClaudePluginCache({ env = process.env, installedPluginsFile, expectedVersion, expectedPluginDir, force = false, runCli } = {}) {
+  const before = checkClaudePluginCache({ env, installedPluginsFile, expectedVersion, expectedPluginDir });
+  if (before.status === "absent" || before.status === "not-installed") {
+    return { ok: true, skipped: true, reason: before.status, updated: [], warnings: [], check: before };
+  }
+  if (before.status === "unreadable") {
+    return { ok: false, skipped: false, reason: "unreadable", updated: [], warnings: [before.detail], check: before };
+  }
+  const targets = force ? before.entries : before.stale;
+  if (!targets.length) {
+    return { ok: true, skipped: true, reason: "up-to-date", updated: [], warnings: [], check: before };
+  }
+  const warnings = [];
+  const runnable = [];
+  for (const target of targets) {
+    if (!UPDATABLE_CLAUDE_SCOPES.has(target.scope)) {
+      warnings.push(`skipping non-updatable scope "${target.scope}" for ${target.pluginId}`);
+      continue;
+    }
+    if (target.scope === "project" || target.scope === "local") {
+      if (!target.projectPath || !isExistingDir(target.projectPath)) {
+        warnings.push(`missing or non-directory projectPath for ${target.pluginId} (${target.scope}): ${target.projectPath || "unset"}`);
+        continue;
+      }
+    }
+    runnable.push(target);
+  }
+  if (!runnable.length) {
+    return { ok: false, skipped: false, reason: "non-updatable", updated: [], warnings, check: before };
+  }
+
+  const fixCommand = before.fixCommand || formatCacheFixCommand(runnable);
+  const execCli =
+    runCli ??
+    ((args, opts = {}) =>
+      execFileSync("claude", args, {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 60_000,
+        env,
+        ...opts,
+      }));
+  const updated = [];
+  const failedMarketplaces = new Set();
+  let cliAvailable = false;
+  let hadFailure = false;
+  const marketplaces = [...new Set(runnable.map((item) => item.marketplace).filter(Boolean))];
+
+  for (const marketplace of marketplaces) {
+    try {
+      execCli(["plugin", "marketplace", "update", marketplace], {});
+      cliAvailable = true;
+    } catch (error) {
+      if (error?.code === "ENOENT" && !cliAvailable) {
+        return {
+          ok: true,
+          skipped: true,
+          reason: "claude-missing",
+          updated,
+          warnings: [...warnings, `claude CLI not found; run ${fixCommand}`],
+          check: before,
+        };
+      }
+      hadFailure = true;
+      failedMarketplaces.add(marketplace);
+      warnings.push(`claude plugin marketplace update ${marketplace} failed (${formatCliFailure(error)})`);
+    }
+  }
+
+  for (const target of runnable) {
+    if (failedMarketplaces.has(target.marketplace)) continue;
+    const opts = target.scope === "project" || target.scope === "local" ? { cwd: target.projectPath } : {};
+    try {
+      execCli(["plugin", "update", target.pluginId, "--scope", target.scope], opts);
+      cliAvailable = true;
+      updated.push({ pluginId: target.pluginId, scope: target.scope, projectPath: target.projectPath });
+    } catch (error) {
+      hadFailure = true;
+      warnings.push(`claude plugin update ${target.pluginId} --scope ${target.scope} failed (${formatCliFailure(error)})`);
+    }
+  }
+
+  const after = checkClaudePluginCache({ env, installedPluginsFile, expectedVersion, expectedPluginDir });
+  if (hadFailure) {
+    return {
+      ok: false,
+      skipped: false,
+      reason: "cli-failed",
+      updated,
+      warnings: [...warnings, `run ${after.fixCommand || fixCommand}`],
+      check: after,
+    };
+  }
+  if (!after.ok) {
+    return {
+      ok: false,
+      skipped: false,
+      reason: "still-stale",
+      updated,
+      warnings: [...warnings, `Claude plugin cache still differs after update: ${after.detail}`],
+      check: after,
+    };
+  }
+  return { ok: true, skipped: false, reason: "updated", updated, warnings, check: after };
 }
