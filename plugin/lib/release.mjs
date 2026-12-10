@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stateDir } from "./state-dir.mjs";
 import { buildAntigravityPlugin, syncAntigravity } from "./antigravity-build.mjs";
+import { checkClaudePluginCache, syncClaudePluginCache } from "./host-sync.mjs";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
@@ -77,7 +78,7 @@ function fetchSingleTag(dir, tag) {
   }
 }
 
-export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), profile = profileDir(), agySourceDir, fetch = true } = {}) {
+export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), profile = profileDir(), agySourceDir, installedPluginsFile, claudeCli, env = process.env, fetch = true } = {}) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag ?? "")) throw new Error(`${tag || "no tag"} is not a vX.Y.Z tag`);
   if (fetch) fetchSingleTag(live, tag);
   if (!tagCommit(live, tag) && !tagCommit(repo, tag)) throw new Error(`no tag ${tag} in ${live}`);
@@ -87,6 +88,11 @@ export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateD
   const src = agySourceDir ?? join(live, "plugin");
   if (existsSync(gemini) && existsSync(join(src, "skills"))) {
     syncAntigravity({ sourceDir: src, gemini, t3Providers, profile });
+  }
+  const claudeCheck = checkClaudePluginCache({ env, installedPluginsFile, expectedVersion: tag.slice(1), expectedPluginDir: src });
+  if (claudeCheck.status !== "absent" && claudeCheck.status !== "not-installed") {
+    const syncRes = syncClaudePluginCache({ env, installedPluginsFile, expectedVersion: tag.slice(1), expectedPluginDir: src, runCli: claudeCli });
+    for (const warning of syncRes.warnings) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
   }
 }
 
@@ -192,7 +198,7 @@ function smokeChecks(dir) {
   }
 }
 
-export function release(tag, { repo = REPO, live = releaseDir(), state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), profile = profileDir(), agySourceDir, smoke: checks = smokeChecks } = {}) {
+export function release(tag, { repo = REPO, live = releaseDir(), state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), profile = profileDir(), agySourceDir, installedPluginsFile, claudeCli, env = process.env, smoke: checks = smokeChecks } = {}) {
   const smoke = mkdtempSync(join(tmpdir(), "tedy-release-smoke-"));
   const notesFile = `${smoke}-notes.txt`;
   const done = [];
@@ -235,6 +241,16 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
         syncAntigravity({ sourceDir: src, gemini, t3Providers, profile });
       });
       done.push("synced Antigravity");
+    }
+    const claudeCheck = checkClaudePluginCache({ env, installedPluginsFile, expectedVersion: tag.slice(1), expectedPluginDir: src });
+    if (claudeCheck.status !== "absent" && claudeCheck.status !== "not-installed") {
+      let claudeRes = null;
+      step("sync Claude plugin cache", () => {
+        claudeRes = syncClaudePluginCache({ env, installedPluginsFile, expectedVersion: tag.slice(1), expectedPluginDir: src, runCli: claudeCli });
+        if (!claudeRes.ok) throw new Error(claudeRes.warnings.join("; ") || "Claude plugin cache sync failed");
+      });
+      for (const warning of claudeRes?.warnings ?? []) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
+      if (claudeRes && !claudeRes.skipped) done.push("synced Claude plugin cache");
     }
     return 0;
   } catch (error) {

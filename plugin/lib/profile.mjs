@@ -8,6 +8,7 @@ import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, RETIRED_ASK_RULES, grantDenyRules, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { checkClaudePluginCache, resolveExpectedClaudePluginDir } from "./host-sync.mjs";
 import { hostTools } from "./host-tools-check.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir } from "./state-dir.mjs";
@@ -551,6 +552,12 @@ function releaseWorktree(dir, env) {
   return tag === expected ? [true, `${path} at ${tag}`, warning] : [false, `${path} is at ${tag ?? "no tag"}, ${tagFile} says ${expected}`, warning];
 }
 
+function claudePluginCacheCheck(env) {
+  const expectedPluginDir = resolveExpectedClaudePluginDir(env, resolve(SHARED, ".."));
+  const res = checkClaudePluginCache({ env, expectedPluginDir });
+  return [res.ok, res.detail];
+}
+
 function doctor(dir, env = process.env) {
   const lines = [];
   let status = 0;
@@ -584,6 +591,8 @@ function doctor(dir, env = process.env) {
   if (ship) check("ship-command", ship);
   check("host-tools", hostTools(env));
   check("release-worktree", releaseWorktree(resolve(dir), env));
+  const claudeSrc = resolveClaudeSource(undefined, env);
+  check("claude-plugin-cache", claudePluginCacheCheck(env));
   const gemini = geminiDir(env);
   const t3Providers = t3ProvidersDir(env);
   if (existsSync(gemini) || Boolean(env.TEDY_AGY_VERSION)) {
@@ -594,7 +603,6 @@ function doctor(dir, env = process.env) {
     check("agy-settings-guard", agySettingsGuardCheck(gemini, t3Providers));
   }
   const sharedCorePath = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
-  const claudeSrc = resolveClaudeSource(undefined, env);
   const kitAgentCore = claudeSrc ? join(claudeSrc, "shared", "agent-core.md") : existsSync(join(SHARED, "..", ".claude-plugin", "plugin.json")) ? join(SHARED, "agent-core.md") : null;
   if (kitAgentCore && existsSync(sharedCorePath) && existsSync(kitAgentCore)) {
     if (readFileSync(sharedCorePath, "utf8") !== readFileSync(kitAgentCore, "utf8")) {

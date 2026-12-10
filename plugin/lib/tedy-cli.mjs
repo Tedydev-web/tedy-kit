@@ -7,7 +7,7 @@ import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-ga
 import { checkAntigravityPlugin, compileRulesForAgy, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { runHandoffCli } from "./handoff.mjs";
-import { auditHostSecurity, cleanHostClutter, saveTargetHashes, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
+import { auditHostSecurity, checkClaudePluginCache, cleanHostClutter, resolveExpectedClaudePluginDir, saveTargetHashes, syncClaudePluginCache, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
 import { initProfile, loadConfig, profileDir } from "./profile.mjs";
@@ -213,7 +213,7 @@ function updateClaudeMdImports(claudeMd, canonicalCore, rulesPath) {
   writeFileSync(claudeMd, `${updated.join("\n")}\n`, "utf8");
 }
 
-function computeSourceProblems({ srcDir, gemini, profile, sharedCore }) {
+function computeSourceProblems({ srcDir, gemini, profile, sharedCore, env = process.env }) {
   const problems = [];
   const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
   if (srcDir && existsSync(join(srcDir, ".claude-plugin", "plugin.json")) && existsSync(pluginTarget)) {
@@ -237,6 +237,13 @@ function computeSourceProblems({ srcDir, gemini, profile, sharedCore }) {
       problems.push("source-drift:shared-core.agy.md differs from shared-core.md");
     }
   }
+  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  const claudeCache = checkClaudePluginCache({
+    env,
+    expectedPluginDir,
+    expectedVersion: expectedPluginDir ? undefined : readPluginVersion(),
+  });
+  if (!claudeCache.ok) problems.push(`source-drift:claude-plugin-cache ${claudeCache.detail}`);
   return problems;
 }
 
@@ -281,10 +288,32 @@ function runInit(args, env = process.env) {
 
   const agy = syncAntigravity({ sourceDir: canonicalSourceOrUndefined(), gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
   const hashSnap = saveTargetHashes(state, { gemini, t3Providers });
-  const payload = { ok: true, version: readPluginVersion(), profile: profResult, antigravity: agy, targetHashes: hashSnap };
+  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  const claudeCache = syncClaudePluginCache({
+    env,
+    expectedPluginDir,
+    expectedVersion: expectedPluginDir ? undefined : readPluginVersion(),
+  });
+  const payload = {
+    ok: claudeCache.ok,
+    version: readPluginVersion(),
+    profile: profResult,
+    antigravity: agy,
+    targetHashes: hashSnap,
+    claudePluginCache: {
+      ok: claudeCache.ok,
+      skipped: claudeCache.skipped,
+      reason: claudeCache.reason,
+      updated: claudeCache.updated,
+      warnings: claudeCache.warnings,
+    },
+  };
   if (json) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  else process.stdout.write(`tedy init: bootstrapped profile (${profile}), synced Antigravity (${agy.linkedProviders.length} T3 providers), hashed ${hashSnap.fileCount} files\n`);
-  return 0;
+  else {
+    process.stdout.write(`tedy init: bootstrapped profile (${profile}), synced Antigravity (${agy.linkedProviders.length} T3 providers), hashed ${hashSnap.fileCount} files\n`);
+    for (const warning of claudeCache.warnings) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
+  }
+  return claudeCache.ok ? 0 : 1;
 }
 
 function runSync(args, env = process.env) {
@@ -302,7 +331,7 @@ function runSync(args, env = process.env) {
   const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
 
   if (checkOnly) {
-    const sourceProblems = computeSourceProblems({ srcDir, gemini, profile, sharedCore });
+    const sourceProblems = computeSourceProblems({ srcDir, gemini, profile, sharedCore, env });
     const res = verifyTargetSync({ state, gemini, t3Providers, sourceProblems });
     if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     else if (res.ok) process.stdout.write("tedy sync --check: ok (0 drifted files, 0 unlinked T3 providers)\n");
@@ -312,10 +341,32 @@ function runSync(args, env = process.env) {
 
   const agy = syncAntigravity({ sourceDir: canonicalSourceOrUndefined(), gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
   const hashSnap = saveTargetHashes(state, { gemini, t3Providers });
-  const payload = { ok: true, pluginDir: agy.pluginDir, linkedProviders: agy.linkedProviders, hashedFiles: hashSnap.fileCount };
+  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  const claudeCache = syncClaudePluginCache({
+    env,
+    expectedPluginDir,
+    expectedVersion: expectedPluginDir ? undefined : readPluginVersion(),
+  });
+  const payload = {
+    ok: claudeCache.ok,
+    pluginDir: agy.pluginDir,
+    linkedProviders: agy.linkedProviders,
+    hashedFiles: hashSnap.fileCount,
+    claudePluginCache: {
+      ok: claudeCache.ok,
+      skipped: claudeCache.skipped,
+      reason: claudeCache.reason,
+      updated: claudeCache.updated,
+      warnings: claudeCache.warnings,
+    },
+  };
   if (json) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  else process.stdout.write(`tedy sync: repaired & hashed ${hashSnap.fileCount} files (${agy.linkedProviders.length} T3 providers)\n`);
-  return 0;
+  else {
+    const cacheNote = claudeCache.skipped ? "" : claudeCache.ok ? `, synced Claude cache (${claudeCache.updated.length})` : `, Claude cache drift remains`;
+    process.stdout.write(`tedy sync: repaired & hashed ${hashSnap.fileCount} files (${agy.linkedProviders.length} T3 providers${cacheNote})\n`);
+    for (const warning of claudeCache.warnings) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
+  }
+  return claudeCache.ok ? 0 : 1;
 }
 
 function runDoctor(args, env = process.env) {

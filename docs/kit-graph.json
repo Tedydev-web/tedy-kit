@@ -22991,6 +22991,11 @@
     },
     {
       "from": "plugin/lib/profile.mjs",
+      "to": "plugin/lib/host-sync.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/profile.mjs",
       "to": "plugin/lib/host-tools-check.mjs",
       "kind": "imports"
     },
@@ -23332,6 +23337,11 @@
     {
       "from": "plugin/lib/release.mjs",
       "to": "plugin/lib/cli-exit.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/release.mjs",
+      "to": "plugin/lib/host-sync.mjs",
       "kind": "imports"
     },
     {
@@ -30491,6 +30501,36 @@
     },
     {
       "from": "plugin/tests/v0642-unhobbling-denial-contracts-and-prompt-hygiene.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0643-claude-plugin-cache-sync.test.mjs",
+      "to": "bin/tedy.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0643-claude-plugin-cache-sync.test.mjs",
+      "to": "plugin/lib/host-sync.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0643-claude-plugin-cache-sync.test.mjs",
+      "to": "plugin/lib/release.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0643-claude-plugin-cache-sync.test.mjs",
+      "to": "plugin/lib/studio.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0643-claude-plugin-cache-sync.test.mjs",
+      "to": "plugin/scripts/profile.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0643-claude-plugin-cache-sync.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
