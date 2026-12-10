@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { safeSpawnSync } from "./process-safety.mjs";
 import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -494,9 +494,9 @@ export function formatSweepReceipt(results) {
 }
 
 function runProbe(bin, args, timeout = 45_000) {
-  const res = spawnSync(bin, args, { encoding: "utf8", timeout, maxBuffer: 16 * 1024 * 1024 });
-  if (res.error) return { ok: false, stdout: "", stderr: res.error.message };
-  return { ok: res.status === 0, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
+  const res = safeSpawnSync(bin, args, { encoding: "utf8", timeout, maxBuffer: 16 * 1024 * 1024 });
+  if (res.error) return { ok: false, stdout: "", stderr: res.enobufs ? `ENOBUFS: ${res.error.message}` : res.error.message, enobufs: res.enobufs };
+  return { ok: res.ok, stdout: res.stdout, stderr: res.stderr, enobufs: false };
 }
 
 function parseJsonSafe(text) {

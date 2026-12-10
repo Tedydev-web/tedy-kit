@@ -16,7 +16,7 @@ The body is written for the reviewer, short enough to read before the diff:
    - **`Merge Danger`** (whenever the change touches schemas, migrations, auth, money, public contracts, or multi-file blast radius): `Merge Danger: Door: one-way | two-way · Blast radius: <scope> · Rollback: <revert step>`.
    - A flow not run in the app or on a device, a known gap or shortcoming, an env name an environment's store needs before the merge, or a decision taken without a source.
 
-Nothing else goes in the body. The typecheck, lint and test commands with their counts, the app run (`<plugin>/shared/app-run.md`), flaky or deleted tests (`flaky-and-property-tests.md`) and every `none: <reason>` stay in the dev report of step 8.
+Nothing else goes in the body. The typecheck, lint and test commands with their counts, the app run (`<plugin>/shared/app-run.md`), flaky or deleted tests (`flaky-and-property-tests.md`) and every `none: <reason>` stay in the dev report of step 8. When the host exposes `link_pull_request`, call it with the full PR URL immediately after opening, taking over, or pushing to a PR so the host sidebar stays synced.
 
 ## Optional On-Demand Commit Tidy (`5-Tier Ordering`, Local Unpushed Branch Only)
 

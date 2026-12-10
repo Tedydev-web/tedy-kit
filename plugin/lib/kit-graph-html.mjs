@@ -12,6 +12,7 @@ function normalizeHealth(graph) {
     const conc = raw.concentration ?? {};
     return {
       cycles: Array.isArray(raw.cycles) ? raw.cycles : [],
+      cycleWitnesses: Array.isArray(raw.cycleWitnesses) ? raw.cycleWitnesses : [],
       boundaries: Array.isArray(raw.boundaries) ? raw.boundaries : [],
       concentration: {
         totalModules: Number(conc.totalModules) || 0,
@@ -22,6 +23,7 @@ function normalizeHealth(graph) {
   }
   return {
     cycles: [],
+    cycleWitnesses: [],
     boundaries: [],
     concentration: { totalModules: 0, sharedKernelExemptCount: 0, hotspots: [] },
   };
@@ -59,7 +61,7 @@ function normalizeFreshness(freshness) {
   };
 }
 
-export function renderKitMapHtml(graph, manifest, { freshness = null } = {}) {
+export function renderKitMapHtml(graph, manifest, { freshness = null, t3Inline = false } = {}) {
   const normalizedGraph = {
     adrs: Array.isArray(graph?.adrs) ? graph.adrs : [],
     adrEdges: Array.isArray(graph?.adrEdges) ? graph.adrEdges : [],
@@ -81,7 +83,7 @@ export function renderKitMapHtml(graph, manifest, { freshness = null } = {}) {
   });
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${t3Inline ? ' data-t3-inline="1"' : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,6 +124,30 @@ export function renderKitMapHtml(graph, manifest, { freshness = null } = {}) {
     --crit-bg: #fee2e2;
     --info-fg: #3730a3;
     --info-bg: #e0e7ff;
+  }${
+    t3Inline
+      ? `
+  [data-t3-inline="1"] {
+    --bg: var(--t3-bg, #0f172a);
+    --surface: var(--t3-surface, #0b1120);
+    --panel: var(--t3-surface, #1e293b);
+    --border: var(--t3-border, #334155);
+    --text: var(--t3-fg, #f1f5f9);
+    --muted: var(--t3-muted, #cbd5e1);
+    --accent: var(--t3-accent, #7dd3fc);
+  }
+  [data-t3-inline="1"][data-theme="light"] {
+    --bg: var(--t3-bg, #f8fafc);
+    --surface: var(--t3-surface, #ffffff);
+    --panel: var(--t3-surface, #ffffff);
+    --border: var(--t3-border, #cbd5e1);
+    --text: var(--t3-fg, #0f172a);
+    --muted: var(--t3-muted, #334155);
+    --accent: var(--t3-accent, #0369a1);
+  }
+  [data-t3-inline="1"] header { padding: 0.75rem 1rem; }
+  [data-t3-inline="1"] main { padding: 0.85rem 1rem; }`
+      : ""
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; font-variant-numeric: tabular-nums; }
@@ -259,7 +285,8 @@ export function renderKitMapHtml(graph, manifest, { freshness = null } = {}) {
     const q = query.toLowerCase().trim();
     const el = document.getElementById("view");
     if (activeTab === "health") {
-      const cycles = (health.cycles || []).filter(c => !q || JSON.stringify(c).toLowerCase().includes(q));
+      const rawCycles = Array.isArray(health.cycleWitnesses) && health.cycleWitnesses.length ? health.cycleWitnesses : (health.cycles || []);
+      const cycles = rawCycles.filter(c => !q || JSON.stringify(c).toLowerCase().includes(q));
       const boundaries = (health.boundaries || []).filter(b => !q || String(b).toLowerCase().includes(q));
       const hotspots = (conc.hotspots || []).filter(h => !q || String(h.file).toLowerCase().includes(q));
       el.innerHTML = \`

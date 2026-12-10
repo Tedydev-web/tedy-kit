@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
-export {
+import {
   analyzeImportCycles,
   compareArchitectureDrift,
   findPartialInitCandidates,
@@ -10,6 +10,15 @@ export {
   partitionSccEdges,
   shortestDirectedCycle,
 } from "./cycle-witness.mjs";
+
+export {
+  analyzeImportCycles,
+  compareArchitectureDrift,
+  findPartialInitCandidates,
+  indexPathEdges,
+  partitionSccEdges,
+  shortestDirectedCycle,
+};
 
 export const MOVED_ADR_PATHS = {
   "plugin/skills/dev/references/running-the-app.md": { status: "moved", to: "plugin/shared/running-the-app.md", byAdr: "0061" },
@@ -460,11 +469,14 @@ export function buildKitGraph(repo, { existingGraph = null } = {}) {
     };
   }
 
-  const cycles = cyclicModuleComponents(moduleEdges);
+  const cycleReport = analyzeImportCycles(moduleEdges);
+  const cycles = cycleReport.eagerCycles.map((c) => c.nodes);
+  const cycleWitnesses = cycleReport.eagerCycles.map((c) => c.witness).filter(Boolean);
   const boundaries = moduleBoundaryErrors(moduleEdges);
   const concentrationFull = moduleConcentrationMetrics(moduleEdges);
   const health = {
     cycles,
+    cycleWitnesses,
     boundaries,
     concentration: {
       totalModules: concentrationFull.totalModules,
@@ -970,29 +982,15 @@ export function findStronglyConnectedComponents(nodeCount, edges) {
 
 export function cyclicModuleComponents(moduleEdges = [], { includeDeferred = false } = {}) {
   const list = Array.isArray(moduleEdges) ? moduleEdges : (moduleEdges?.moduleEdges ?? []);
-  const importEdges = list.filter((e) => e.kind === "imports" || (includeDeferred && e.kind === "dynamic-imports"));
-  const nodeIndex = new Map();
-  const nodes = [];
-  const idOf = (p) => {
-    if (nodeIndex.has(p)) return nodeIndex.get(p);
-    const id = nodes.length;
-    nodeIndex.set(p, id);
-    nodes.push(p);
-    return id;
-  };
-  const selfLoops = new Set();
-  const rawPairs = [];
-  for (const e of importEdges) {
-    const u = idOf(e.from);
-    const v = idOf(e.to);
-    if (u === v) selfLoops.add(u);
-    rawPairs.push([u, v]);
+  const report = analyzeImportCycles(list);
+  if (!includeDeferred) {
+    return report.eagerCycles.map((c) => [...c.nodes].sort(cmp)).sort((a, b) => cmp(a[0], b[0]));
   }
-  const sccs = findStronglyConnectedComponents(nodes.length, rawPairs);
-  return sccs
-    .filter((c) => c.length > 1 || (c.length === 1 && selfLoops.has(c[0])))
-    .map((c) => c.map((idx) => nodes[idx]).sort())
-    .sort((a, b) => cmp(a[0], b[0]));
+  const deferredSets = report.deferredCycles.map((c) => new Set(c.nodes));
+  const maximalEager = report.eagerCycles.filter(
+    (ec) => !deferredSets.some((dSet) => ec.nodes.every((n) => dSet.has(n))),
+  );
+  return [...maximalEager, ...report.deferredCycles].map((c) => [...c.nodes].sort(cmp)).sort((a, b) => cmp(a[0], b[0]));
 }
 
 const LEAF_MODULES = new Set([

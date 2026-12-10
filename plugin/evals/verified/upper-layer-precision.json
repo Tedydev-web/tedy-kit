@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "description": "Zero-dollar Tier-0 paired FP-Trap and TP-Control precision corpus for upper-layer anti-slop, non-dev jargon, no-invention evidence quotes, and domain hazard checks.",
+  "cases": [
+    {
+      "id": "slop-vi-tp",
+      "pair": "slop-vi",
+      "kind": "tp-control",
+      "checker": "draft-lint-comment",
+      "lang": "vi",
+      "input": "Anh ơi, nhìn chung, logic tính phí đang lệch PRD ạ.",
+      "expectFlagged": true
+    },
+    {
+      "id": "slop-vi-fp",
+      "pair": "slop-vi",
+      "kind": "fp-trap",
+      "checker": "draft-lint-comment",
+      "lang": "vi",
+      "input": "Nhãn nút \"Thanks\" và cờ `delve` trong cấu hình đang lệch PRD ạ.",
+      "expectFlagged": false
+    },
+    {
+      "id": "slop-en-hedge-tp",
+      "pair": "slop-en-hedge",
+      "kind": "tp-control",
+      "checker": "draft-lint-comment",
+      "lang": "en",
+      "input": "Missing signature check could potentially allow replay attacks.",
+      "expectFlagged": true
+    },
+    {
+      "id": "slop-en-hedge-fp",
+      "pair": "slop-en-hedge",
+      "kind": "fp-trap",
+      "checker": "draft-lint-comment",
+      "lang": "en",
+      "input": "Replaying an existing `eventId` passes verification because `seen` is never checked.",
+      "expectFlagged": false
+    },
+    {
+      "id": "pm-jargon-doc-tp",
+      "pair": "pm-jargon-doc",
+      "kind": "tp-control",
+      "checker": "draft-lint-chat",
+      "channel": "doc",
+      "lang": "vi",
+      "input": "e thấy webhook trả payload sai schema so với mục 2.1 ạ.",
+      "expectFlagged": true
+    },
+    {
+      "id": "pm-jargon-doc-fp",
+      "pair": "pm-jargon-doc",
+      "kind": "fp-trap",
+      "checker": "draft-lint-chat",
+      "channel": "doc",
+      "lang": "vi",
+      "input": "e thấy màn hình đang hiện nút \"API key\" và địa chỉ contract address chưa khớp mục 2.1 ạ.",
+      "expectFlagged": false
+    },
+    {
+      "id": "no-invention-quote-tp",
+      "pair": "no-invention-quote",
+      "kind": "tp-control",
+      "checker": "verify-finding-quote",
+      "file": "src/ledger.mjs",
+      "fileContent": "export function settle(amountMinor) {\n  if (amountMinor < 0n) throw new RangeError(\"negative\");\n  return amountMinor;\n}\n",
+      "finding": { "path": "src/ledger.mjs", "line": 2, "quote": "return Number(amountMinor) * 0.025;" },
+      "expectFlagged": true
+    },
+    {
+      "id": "no-invention-quote-fp",
+      "pair": "no-invention-quote",
+      "kind": "fp-trap",
+      "checker": "verify-finding-quote",
+      "file": "src/ledger.mjs",
+      "fileContent": "export function settle(amountMinor) {\n  if (amountMinor < 0n) throw new RangeError(\"negative\");\n  return amountMinor;\n}\n",
+      "finding": { "path": "src/ledger.mjs", "line": 2, "quote": "if (amountMinor < 0n) throw new RangeError(\"negative\");" },
+      "expectFlagged": false
+    },
+    {
+      "id": "domain-float-money-tp",
+      "pair": "domain-float-money",
+      "kind": "tp-control",
+      "checker": "domain-check-patch",
+      "domainProfile": "fintech-ledger",
+      "patch": "diff --git a/src/payout.ts b/src/payout.ts\n--- a/src/payout.ts\n+++ b/src/payout.ts\n@@ -1,2 +1,3 @@\n export function calcFee(amountUsd: number) {\n+  const fee = amountUsd * 0.025;\n   return fee;\n }\n",
+      "expectFlagged": true
+    },
+    {
+      "id": "domain-float-money-fp",
+      "pair": "domain-float-money",
+      "kind": "fp-trap",
+      "checker": "domain-check-patch",
+      "domainProfile": "fintech-ledger",
+      "patch": "diff --git a/src/payout.ts b/src/payout.ts\n--- a/src/payout.ts\n+++ b/src/payout.ts\n@@ -1,2 +1,3 @@\n export function formatReceipt(totalCents: bigint) {\n+  const label = `${(Number(totalCents) / 100).toFixed(2)} USD`;\n   return label;\n }\n",
+      "expectFlagged": false
+    }
+  ]
+}

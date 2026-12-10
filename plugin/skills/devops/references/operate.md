@@ -45,7 +45,7 @@ Every write is one preview and one approval. Quote the preview's environment, ti
 ### Secret set
 
 1. Find the pair in the map's `deploy.secrets` for the target and environment: its `source`, a `pass:` entry, and its `sync`, `ssm:<name>` or `jenkins-credential:<id>`. No pair: stop and say so.
-2. `infra-run.mjs input <map>/<env> -- pass insert -m <entry>` prints a file path. Give it to the user to fill in their own editor. The file is the user's: never read, list or copy it, and name it only as `--input <file>`; a gate refuses any other use.
+2. When the host exposes `request_secret`, prefer `request_secret` to collect the secret out-of-band without ever placing secret values in chat or command arguments; otherwise run `infra-run.mjs input <map>/<env> -- pass insert -m <entry>` to print an empty file path for the user to fill in their own editor. The file is the user's: never read, list or copy it, and name it only as `--input <file>` (or `verify-secret.mjs set verify/<entry> --from <file>` for personal verify entries); a gate refuses any other use.
 3. `preview <map>/<env> --input <file> -- pass insert -m <entry>` shows the variable names the new value adds and removes. Quote it, then `run <map>/<env> --preview <hash> --input <file> -- pass insert -m <entry>`.
 4. Sync the target the same way: `aws ssm put-parameter --name <name> --type SecureString --overwrite --value pass:<entry>` for `ssm:`, or `jenkins update-secret-file <id>` for `jenkins-credential:`. The runner reads the pass value itself and prints the drift line by names.
 5. Push the pass store with `git -C <store> push`, a plain command whose git-gate ask is its one approval.

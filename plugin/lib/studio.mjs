@@ -17,7 +17,7 @@ import { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, re
 
 export { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml };
 
-const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--repo-url <url>] [--pr-url <url>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--json] | --help";
+const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--t3-inline] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--t3-inline] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--repo-url <url>] [--pr-url <url>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--t3-inline] [--json] | --help";
 
 function inferGithubRepoUrl(repoDir) {
   try {
@@ -36,7 +36,7 @@ function inferGithubRepoUrl(repoDir) {
   }
 }
 
-export async function generateCockpit({ repo, outFile, includeTranscripts = true, env = process.env, cwd = process.cwd() } = {}) {
+export async function generateCockpit({ repo, outFile, includeTranscripts = true, t3Inline = false, env = process.env, cwd = process.cwd() } = {}) {
   const kitRepo = repo ? resolve(repo) : resolveDefaultKbRepo(cwd, env);
   const inspect = inspectKit(kitRepo, { state: stateDir(env), profile: profileDir(env) });
   const graphPath = join(kitRepo, "docs/kit-graph.json");
@@ -56,8 +56,8 @@ export async function generateCockpit({ repo, outFile, includeTranscripts = true
   const costQuality = classifyCostMetrics(models);
   const target = outFile ? resolve(cwd, outFile) : repo ? join(kitRepo, "plans/reports/kit-cockpit.html") : resolve(cwd, "plans/reports/kit-cockpit.html");
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, renderCockpitHtml({ inspect, graph, sync, models, pendingText, pendingSummary, costQuality, activeMs }), "utf8");
-  return { ok: true, file: target, version: inspect.version, modelCount: Object.keys(models).length, costStatus: costQuality.costStatus, activeMs };
+  writeFileSync(target, renderCockpitHtml({ inspect, graph, sync, models, pendingText, pendingSummary, costQuality, activeMs, t3Inline }), "utf8");
+  return { ok: true, file: target, version: inspect.version, modelCount: Object.keys(models).length, costStatus: costQuality.costStatus, activeMs, t3Inline };
 }
 
 export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {
@@ -65,12 +65,14 @@ export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {
   let prevArg = "";
   let outFile = "";
   let title = "";
+  let t3Inline = false;
   let json = false;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === "--out" && args[i + 1]) outFile = args[++i];
     else if (a === "--prev" && args[i + 1]) prevArg = args[++i];
     else if (a === "--title" && args[i + 1]) title = args[++i];
+    else if (a === "--t3-inline") t3Inline = true;
     else if (a === "--json") json = true;
     else if (!a.startsWith("-") && !mdArg) mdArg = a;
     else {
@@ -103,10 +105,10 @@ export function runStudioCanvas(args, { cwd = process.cwd() } = {}) {
     return 2;
   }
   const inferredTitle = title || markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() || basename(absMd);
-  const html = renderDecisionCanvasHtml({ title: inferredTitle, sourcePath: mdArg, markdown, prevMarkdown });
+  const html = renderDecisionCanvasHtml({ title: inferredTitle, sourcePath: mdArg, markdown, prevMarkdown, t3Inline });
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, html, "utf8");
-  if (json) process.stdout.write(`${JSON.stringify({ ok: true, file: target, source: absMd }, null, 2)}\n`);
+  if (json) process.stdout.write(`${JSON.stringify({ ok: true, file: target, source: absMd, t3Inline }, null, 2)}\n`);
   else process.stdout.write(`wrote ${target}\n`);
   return 0;
 }
@@ -120,6 +122,7 @@ export function runStudioRiskMap(args, { cwd = process.cwd() } = {}) {
   let outFile = "";
   let title = "";
   let repoUrl = "";
+  let t3Inline = false;
   let json = false;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
@@ -133,6 +136,7 @@ export function runStudioRiskMap(args, { cwd = process.cwd() } = {}) {
     else if (a === "--topology" && hasVal) topology = args[++i];
     else if (a === "--out" && hasVal) outFile = args[++i];
     else if (a === "--title" && hasVal) title = args[++i];
+    else if (a === "--t3-inline") t3Inline = true;
     else if (a === "--json") json = true;
     else {
       process.stderr.write(`${USAGE}\n`);
@@ -145,10 +149,10 @@ export function runStudioRiskMap(args, { cwd = process.cwd() } = {}) {
     const freshness = collectGitFreshness(repo, { expectedHead: head });
     const effectiveRepoUrl = repoUrl || inferGithubRepoUrl(repo);
     const target = outFile ? resolve(cwd, outFile) : join(repo, "plans/reports/pr-risk-map.html");
-    const html = renderPrRiskMapHtml({ title: title || `PR Risk Map (${base}...${head})`, base, head, repoUrl: effectiveRepoUrl, scanResult, contextPack, freshness });
+    const html = renderPrRiskMapHtml({ title: title || `PR Risk Map (${base}...${head})`, base, head, repoUrl: effectiveRepoUrl, scanResult, contextPack, freshness, t3Inline });
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, html, "utf8");
-    if (json) process.stdout.write(`${JSON.stringify({ ok: true, file: target, findings: scanResult.findings.length }, null, 2)}\n`);
+    if (json) process.stdout.write(`${JSON.stringify({ ok: true, file: target, findings: scanResult.findings.length, t3Inline }, null, 2)}\n`);
     else process.stdout.write(`wrote ${target}\n`);
     return 0;
   } catch (err) {
@@ -183,19 +187,21 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd(), 
   let repo = "";
   let outFile = "";
   let includeTranscripts = true;
+  let t3Inline = false;
   let json = false;
   for (let i = 0; i < rest.length; i += 1) {
     const a = rest[i];
     if (a === "--repo" && rest[i + 1]) repo = rest[++i];
     else if (a === "--out" && rest[i + 1]) outFile = rest[++i];
     else if (a === "--no-transcripts") includeTranscripts = false;
+    else if (a === "--t3-inline") t3Inline = true;
     else if (a === "--json") json = true;
     else {
       process.stderr.write(`${USAGE}\n`);
       return 2;
     }
   }
-  const res = await generateCockpit({ repo: repo || undefined, outFile: outFile || undefined, includeTranscripts, env, cwd });
+  const res = await generateCockpit({ repo: repo || undefined, outFile: outFile || undefined, includeTranscripts, t3Inline, env, cwd });
   if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
   else process.stdout.write(`wrote ${res.file}\n`);
   return 0;

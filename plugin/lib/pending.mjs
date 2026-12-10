@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { openRegularFileReadOnly } from "./hook-io.mjs";
-import { sanitizePrCommentBody } from "./pr-safety.mjs";
+import { assessPrMergeReadiness, sanitizePrCommentBody } from "./pr-safety.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { shortenHomePath } from "./shell-segments.mjs";
 
@@ -76,10 +76,21 @@ export function gitWaiting(dir) {
   });
 }
 
+export function formatDraftPrLine(pr) {
+  const base = `#${pr.number} ${sanitizePrCommentBody(pr.title ?? "", { maxChars: 240 })} ${pr.url}`;
+  const readiness = assessPrMergeReadiness(pr);
+  const nonDraftBlocks = readiness.blockedReasons.filter((r) => r !== "draft" && r !== "merge_state:DRAFT");
+  return nonDraftBlocks.length ? `${base} [${nonDraftBlocks.join(", ")}]` : base;
+}
+
 export function draftPrs(dir) {
   try {
-    const out = execFileSync("gh", ["pr", "list", "--draft", "--author", "@me", "--limit", "100", "--json", "number,title,url"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15000, env: scrubGitEnv(process.env) });
-    return { items: JSON.parse(out).map((pr) => `#${pr.number} ${sanitizePrCommentBody(pr.title ?? "", { maxChars: 240 })} ${pr.url}`) };
+    const out = execFileSync(
+      "gh",
+      ["pr", "list", "--draft", "--author", "@me", "--limit", "100", "--json", "number,title,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,isCrossRepository,statusCheckRollup"],
+      { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15000, env: scrubGitEnv(process.env) },
+    );
+    return { items: JSON.parse(out).map(formatDraftPrLine) };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
     return /not a git repository|no git remotes|none of the git remotes/i.test(reason) ? { items: [] } : { items: [], error: reason.trim() };

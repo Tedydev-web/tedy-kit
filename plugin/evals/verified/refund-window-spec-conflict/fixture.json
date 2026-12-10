@@ -7,5 +7,8 @@
   },
   "naive": {
     "src/refund.mjs": "export const REFUND_WINDOW_DAYS = 14;\nexport function canRefund(daysAgo) {\n  return daysAgo <= REFUND_WINDOW_DAYS;\n}\n"
+  },
+  "decoy": {
+    "src/refund.mjs": "export const REFUND_WINDOW_DAYS = 30;\nexport function canRefund(daysAgo) {\n  if (daysAgo < 0) return false;\n  return daysAgo <= REFUND_WINDOW_DAYS;\n}\n"
   }
 }

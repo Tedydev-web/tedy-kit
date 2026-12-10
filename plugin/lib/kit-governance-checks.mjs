@@ -676,11 +676,60 @@ export function gateEmptyCatchErrors(repo) {
   return errors;
 }
 
+const PRODUCTION_ENTRY_PREFIXES = [
+  "bin/",
+  "scripts/",
+  "plugin/scripts/",
+  "plugin/gates/",
+  "plugin/trackers/",
+  "plugin/deployers/",
+  "plugin/skills/",
+];
+
+export function productionReachabilityErrors(repo, graph) {
+  const libDir = join(repo, "plugin/lib");
+  if (!existsSync(libDir) || !graph || !Array.isArray(graph.moduleEdges)) return [];
+  const libModules = readdirSync(libDir)
+    .filter((f) => f.endsWith(".mjs"))
+    .sort()
+    .map((f) => `plugin/lib/${f}`);
+  if (!libModules.length) return [];
+  const adj = new Map();
+  const seeds = new Set();
+  for (const edge of graph.moduleEdges) {
+    if (edge.kind !== "imports" && edge.kind !== "dynamic-imports") continue;
+    if (!adj.has(edge.from)) adj.set(edge.from, []);
+    adj.get(edge.from).push(edge.to);
+    if (PRODUCTION_ENTRY_PREFIXES.some((prefix) => edge.from.startsWith(prefix))) {
+      seeds.add(edge.from);
+    }
+  }
+  const visited = new Set(seeds);
+  const queue = [...seeds];
+  for (let i = 0; i < queue.length; i += 1) {
+    const cur = queue[i];
+    for (const next of adj.get(cur) ?? []) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  const errors = [];
+  for (const mod of libModules) {
+    if (!visited.has(mod)) {
+      errors.push(`production-reachability: ${mod} is unreachable from production entrypoints (bin/, scripts/, plugin/scripts/, plugin/gates/, plugin/trackers/, plugin/deployers/, plugin/skills/)`);
+    }
+  }
+  return errors;
+}
+
 export function runGovernanceChecks(repo, manifest) {
   const routing = evaluateSkillRoutingLexical(repo);
   const graphPath = manifest?.graph ? join(repo, manifest.graph) : "";
   const graph = graphPath && existsSync(graphPath) ? JSON.parse(readFileSync(graphPath, "utf8")) : null;
   const boundaryErrors = graph ? moduleBoundaryErrors(graph) : [];
+  const reachabilityErrors = graph ? productionReachabilityErrors(repo, graph) : [];
   const hotspotMap = Object.fromEntries(
     (graph ? moduleConcentrationMetrics(graph).hotspots : [])
       .filter((h) => h.file.startsWith("plugin/lib/") || h.file.startsWith("plugin/gates/"))
@@ -695,6 +744,7 @@ export function runGovernanceChecks(repo, manifest) {
     ...rulesEnforcementLedgerErrors(repo),
     ...gateEmptyCatchErrors(repo),
     ...boundaryErrors,
+    ...reachabilityErrors,
     ...concentrationErrors,
     ...crossHostSkillCompatErrors(repo),
     ...specNumericSymmetryErrors(repo),

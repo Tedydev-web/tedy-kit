@@ -18,6 +18,24 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+function t3InlineCss(t3Inline) {
+  if (!t3Inline) return "";
+  return `
+  [data-t3-inline="1"] {
+    --bg:var(--t3-bg,#0f172a); --surface:var(--t3-surface,#0b1120); --panel:var(--t3-surface,#1e293b);
+    --border:var(--t3-border,#334155); --text:var(--t3-fg,#f1f5f9); --muted:var(--t3-muted,#cbd5e1);
+    --accent:var(--t3-accent,#7dd3fc);
+  }
+  [data-t3-inline="1"][data-theme="light"] {
+    --bg:var(--t3-bg,#f8fafc); --surface:var(--t3-surface,#ffffff); --panel:var(--t3-surface,#ffffff);
+    --border:var(--t3-border,#cbd5e1); --text:var(--t3-fg,#0f172a); --muted:var(--t3-muted,#334155);
+    --accent:var(--t3-accent,#0369a1);
+  }
+  [data-t3-inline="1"] header { padding:0.7rem 1rem; }
+  [data-t3-inline="1"] main { padding:0.85rem 1rem 1.5rem; }
+  [data-t3-inline="1"] .canvas-shell { margin:0.75rem auto; padding:0 0.85rem; }`;
+}
+
 function assertNoSecretsInCanvas(text, label) {
   const lines = String(text ?? "").split("\n");
   for (let idx = 0; idx < lines.length; idx += 1) {
@@ -488,7 +506,7 @@ export function computePlanDiffBlocks(prevMarkdown, nextMarkdown) {
   return merged;
 }
 
-export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath = "plan.md", markdown = "", prevMarkdown = "" } = {}) {
+export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath = "plan.md", markdown = "", prevMarkdown = "", t3Inline = false } = {}) {
   assertNoSecretsInCanvas(markdown, sourcePath);
   if (prevMarkdown) assertNoSecretsInCanvas(prevMarkdown, `${sourcePath} (prev)`);
   const blocks = prevMarkdown ? computePlanDiffBlocks(prevMarkdown, markdown) : parseMarkdownBlocks(markdown);
@@ -511,7 +529,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
   const payload = safeJsonPayload({ title, sourcePath, pathHash, docHash, hasDiff: Boolean(prevMarkdown), diffStats, toc, blocks });
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${t3Inline ? ' data-t3-inline="1"' : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -530,7 +548,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
     --ok-fg:#065f46; --ok-bg:#d1fae5; --chg-fg:#78350f; --chg-bg:#fef3c7;
     --cut-fg:#991b1b; --cut-bg:#fee2e2; --ask-fg:#3730a3; --ask-bg:#e0e7ff;
     --btn-fg:#ffffff; --btn-bg:#0369a1;
-  }
+  }${t3InlineCss(t3Inline)}
   * { box-sizing:border-box; }
   body { margin:0; padding-bottom:5.5rem; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; font-variant-numeric:tabular-nums; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -1031,7 +1049,7 @@ function normalizeCockpitPending(pendingSummary) {
   };
 }
 
-export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingText = "", pendingSummary = null, costQuality = null, activeMs = 0 } = {}) {
+export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingText = "", pendingSummary = null, costQuality = null, activeMs = 0, t3Inline = false } = {}) {
   const effectiveCost = costQuality && typeof costQuality === "object" ? costQuality : classifyCostMetrics(models);
   const normalizedPending = normalizeCockpitPending(pendingSummary);
   const activeLabel = Number(activeMs) > 0 ? formatCompactDuration(activeMs) : "";
@@ -1046,7 +1064,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
     activeLabel,
   });
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${t3Inline ? ' data-t3-inline="1"' : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1063,7 +1081,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
     --text:#0f172a; --muted:#334155; --accent:#0369a1;
     --ok-fg:#065f46; --ok-bg:#d1fae5; --warn-fg:#78350f; --warn-bg:#fef3c7;
     --crit-fg:#991b1b; --crit-bg:#fee2e2; --info-fg:#3730a3; --info-bg:#e0e7ff;
-  }
+  }${t3InlineCss(t3Inline)}
   * { box-sizing:border-box; }
   body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; font-variant-numeric:tabular-nums; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -1395,7 +1413,7 @@ function normalizeRiskFreshness(freshness) {
   };
 }
 
-export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head = "HEAD", repoUrl = "", scanResult = { findings: [] }, contextPack = null, freshness = null } = {}) {
+export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head = "HEAD", repoUrl = "", scanResult = { findings: [] }, contextPack = null, freshness = null, t3Inline = false } = {}) {
   const findings = (Array.isArray(scanResult?.findings) ? scanResult.findings : []).map((f) => ({
     ...f,
     diffAnchor: diffAnchorId(f?.path ?? ""),
@@ -1555,7 +1573,7 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
   assertNoSecretsInCanvas(JSON.stringify(payloadObj), "pr-risk-map");
   const payload = safeJsonPayload(payloadObj);
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${t3Inline ? ' data-t3-inline="1"' : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1572,7 +1590,7 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
     --text:#0f172a; --muted:#334155; --accent:#0369a1;
     --ok-fg:#065f46; --ok-bg:#d1fae5; --warn-fg:#78350f; --warn-bg:#fef3c7;
     --crit-fg:#991b1b; --crit-bg:#fee2e2; --info-fg:#3730a3; --info-bg:#e0e7ff;
-  }
+  }${t3InlineCss(t3Inline)}
   * { box-sizing:border-box; }
   body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; font-variant-numeric:tabular-nums; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }

@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { startAnthropicModelFixture } from "./anthropic-model-fixture.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
 import { runDistributionAcceptance } from "./distribution-acceptance.mjs";
+import { killProcessGroup, safeSpawnSync } from "./process-safety.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "");
@@ -20,7 +21,7 @@ function findBin(name, envKey, fallbacks = []) {
   for (const candidate of fallbacks) {
     if (existsSync(candidate)) return candidate;
   }
-  const which = spawnSync("which", [name], { encoding: "utf8" });
+  const which = safeSpawnSync("which", [name], { encoding: "utf8" });
   return which.status === 0 ? which.stdout.trim() : null;
 }
 
@@ -85,7 +86,7 @@ function makeSmokeFixture() {
 }
 
 function invokeJsonHook(script, argv, payload, env, cwd) {
-  const res = spawnSync(process.execPath, [script, ...argv], {
+  const res = safeSpawnSync(process.execPath, [script, ...argv], {
     cwd,
     input: JSON.stringify(payload),
     encoding: "utf8",
@@ -105,12 +106,12 @@ export function runContractCheck({ validateBins = true } = {}) {
     if (validateBins) {
       const claudeBin = findBin("claude", "TEDY_CLAUDE_BIN", [join(homedir(), ".local", "bin", "claude")]);
       if (claudeBin) {
-        const cv = spawnSync(claudeBin, ["plugin", "validate", PLUGIN_ROOT], { encoding: "utf8" });
+        const cv = safeSpawnSync(claudeBin, ["plugin", "validate", PLUGIN_ROOT], { encoding: "utf8" });
         checks.push({ name: "claude-plugin-validate", ok: cv.status === 0, detail: cv.status === 0 ? "ok" : cv.stderr || cv.stdout });
       }
       const agyBin = findBin("agy", "TEDY_AGY_BIN", [join(homedir(), ".local", "bin", "agy")]);
       if (agyBin) {
-        const av = spawnSync(agyBin, ["plugin", "validate", "--strict", "--json", fx.bundle], { encoding: "utf8" });
+        const av = safeSpawnSync(agyBin, ["plugin", "validate", "--strict", "--json", fx.bundle], { encoding: "utf8" });
         const parsed = av.status === 0 && av.stdout.trim() ? JSON.parse(av.stdout) : null;
         const ok = Boolean(av.status === 0 && Array.isArray(parsed?.findings) && parsed.findings.length === 0);
         checks.push({ name: "agy-plugin-validate", ok, detail: ok ? "0 findings" : av.stderr || av.stdout });
@@ -242,7 +243,7 @@ export function runContractCheck({ validateBins = true } = {}) {
 }
 
 function listAgyConvIds(agyBin) {
-  const res = spawnSync(agyBin, ["conversations", "list", "--json"], { encoding: "utf8" });
+  const res = safeSpawnSync(agyBin, ["conversations", "list", "--json"], { encoding: "utf8" });
   if (res.status !== 0) return new Set();
   try {
     const data = JSON.parse(res.stdout);
@@ -266,7 +267,7 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
   mkdirSync(aState, { recursive: true });
   const beforeIds = listAgyConvIds(agyBin);
   try {
-    const cRes = spawnSync(
+    const cRes = safeSpawnSync(
       claudeBin,
       [
         "--plugin-dir",
@@ -314,7 +315,7 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
     }
     let aRes;
     try {
-      aRes = spawnSync(
+      aRes = safeSpawnSync(
         agyBin,
         [
           "--model",
@@ -370,7 +371,7 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
   } finally {
     const afterIds = listAgyConvIds(agyBin);
     for (const id of afterIds) {
-      if (!beforeIds.has(id)) spawnSync(agyBin, ["conversations", "delete", id, "--yes"], { encoding: "utf8" });
+      if (!beforeIds.has(id)) safeSpawnSync(agyBin, ["conversations", "delete", id, "--yes"], { encoding: "utf8" });
     }
     rmSync(fx.root, { recursive: true, force: true });
   }
@@ -378,32 +379,32 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
 
 function spawnAsync(cmd, args, opts = {}) {
   return new Promise((resolveProc) => {
-    const child = spawn(cmd, args, { ...opts, stdio: ["ignore", "pipe", "pipe"] });
+    const { timeout, ...spawnOpts } = opts;
+    const child = spawn(cmd, args, {
+      ...spawnOpts,
+      detached: process.platform !== "win32",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     const out = [];
     const err = [];
     let timedOut = false;
     let settled = false;
-    let killTimer = null;
+    let killPromise = null;
     const finish = (result) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
-      if (killTimer) clearTimeout(killTimer);
       resolveProc(result);
     };
-    const timer = opts.timeout
+    const timer = timeout
       ? setTimeout(() => {
           timedOut = true;
-          try {
-            child.kill("SIGTERM");
-          } catch {}
-          killTimer = setTimeout(() => {
-            try {
-              child.kill("SIGKILL");
-            } catch {}
+          const pid = child.pid;
+          killPromise = pid ? killProcessGroup(pid, { graceMs: 1500 }) : Promise.resolve();
+          void killPromise.finally(() => {
             finish({ status: 124, stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), timedOut: true });
-          }, 2_000);
-        }, opts.timeout)
+          });
+        }, timeout)
       : null;
     child.stdout?.on("data", (d) => out.push(d));
     child.stderr?.on("data", (d) => err.push(d));
@@ -412,7 +413,9 @@ function spawnAsync(cmd, args, opts = {}) {
       finish({ status: 1, stdout: Buffer.concat(out).toString("utf8"), stderr: prevErr ? `${prevErr}\n${e.message}` : e.message, timedOut });
     });
     child.on("close", (code) => {
-      finish({ status: code ?? 1, stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), timedOut });
+      const done = () => finish({ status: timedOut ? 124 : (code ?? 1), stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), timedOut });
+      if (killPromise) void killPromise.finally(done);
+      else done();
     });
   });
 }

@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { safeSpawnSync } from "./process-safety.mjs";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -61,13 +61,13 @@ function sharedOrPublished(root, store, repository, env, [shares, sits]) {
   if (error) return `infra.json could not be read, so the shared pass store is unknown (${error})`;
   const shared = [join(homedir(), ".password-store"), ...(typeof infra?.pass?.root === "string" ? [expandHome(infra.pass.root)] : [])].map(real);
   if (shared.some((dir) => within(dir, store) || within(store, dir))) return `${root} ${shares} inside the shared pass store`;
-  const remotes = spawnSync("git", ["-C", repository, "remote"], { encoding: "utf8" });
+  const remotes = safeSpawnSync("git", ["-C", repository, "remote"], { encoding: "utf8" });
   if (remotes.status === 0 && remotes.stdout.trim()) return `${root} ${sits} in a git repository with a remote, so its entries can be published`;
   return null;
 }
 
 function gpgKeys(kind, ids, env) {
-  const listed = spawnSync("gpg", ["--batch", "--with-colons", kind === "sec" ? "--list-secret-keys" : "--list-keys", ...(ids ? ["--", ...ids] : [])], { encoding: "utf8", env: withoutStoreVariables(env), timeout: READ_TIMEOUT_MS });
+  const listed = safeSpawnSync("gpg", ["--batch", "--with-colons", kind === "sec" ? "--list-secret-keys" : "--list-keys", ...(ids ? ["--", ...ids] : [])], { encoding: "utf8", env: withoutStoreVariables(env), timeout: READ_TIMEOUT_MS });
   if (listed.error || listed.status === null) return { status: 127, keys: [] };
   const keys = [];
   for (const record of listed.stdout.split("\n").map((line) => line.split(":"))) {
