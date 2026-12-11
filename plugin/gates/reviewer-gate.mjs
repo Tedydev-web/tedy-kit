@@ -16,6 +16,7 @@ const FD_EXEC_FLAG = /^(?:-[A-Za-z0-9]*[xX]|--exec(?:-batch)?(?:=|$))/;
 const SED_RANGE = /^(\d+|\$)(,(\d+|\$))?p$/;
 const isSedPrintRanges = (script) => Boolean(script) && script.split(";").every((part) => SED_RANGE.test(part));
 const SAFE_SINK = new Set(["/dev/null", "&1", "&2"]);
+const SHELL_LOOPS = new Set(["for", "while", "until", "select"]);
 const NETWORK = new Set(["curl"]);
 const INSTEAD = "Use git log/show/diff/blame/grep, rg, grep, cat, head, sed -n 'N,Mp', find without -exec, gh pr view/diff or gh api GET, or the kit's read scripts, and report what you could not check instead.";
 
@@ -32,7 +33,7 @@ function redirectProblem(tokens) {
       continue;
     }
     const target = match[3] || tokens[(index += 1)];
-    if (!SAFE_SINK.has(target)) return { args, problem: "it writes to a file" };
+    if (!SAFE_SINK.has(target)) return { args, problem: "it writes to a file; drop the redirect (or use 2>/dev/null) and pipe to head, tail, or rg instead" };
   }
   return { args, problem: null };
 }
@@ -46,7 +47,7 @@ function plainProblem(word, args) {
   if (word === "sed") {
     const flags = args.filter((arg) => arg.startsWith("-"));
     const scripts = args.filter((arg) => !arg.startsWith("-"));
-    if (!flags.includes("-n") || flags.some((arg) => !["-n", "-E", "-r"].includes(arg)) || !isSedPrintRanges(scripts[0] ?? "")) return "only sed -n 'N,Mp' reads are allowed";
+    if (!flags.includes("-n") || flags.some((arg) => !["-n", "-E", "-r"].includes(arg)) || !isSedPrintRanges(scripts[0] ?? "")) return "only sed -n 'N,Mp' reads are allowed; use Read with offset/limit or sed -n 'N,Mp' <file> instead";
   }
   return null;
 }
@@ -157,7 +158,9 @@ function segmentVerdict(segment, cwd) {
   const { args: words, problem } = redirectProblem(tokens);
   if (problem) return refuse(segment, problem);
   const [word, ...args] = words;
-  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) return refuse(segment, "an environment assignment can change what a program runs");
+  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) return refuse(segment, "an environment assignment can change what a program runs; inline literal paths, refs, and flags directly without NAME=value");
+  if (SHELL_LOOPS.has(word)) return refuse(segment, `${word} loops are not allowed; pass multiple paths directly to rg, git diff, head, or Read instead`);
+  if (word === "tee") return refuse(segment, "tee writes to a file; omit tee and pipe directly to head, tail, or rg instead");
   if (word === "cd") return { decision: "allow", nextDir: resolve(cwd, expandHome(args.filter((arg) => arg !== "--").find((arg) => !/^-[LPe@]+$/.test(arg)) ?? "~")) };
   if (["pushd", "popd"].includes(word)) return { decision: "allow" };
   if (word === "git") return gitVerdict(segment, args);
@@ -172,7 +175,7 @@ function segmentVerdict(segment, cwd) {
 export function reviewerVerdict(command, cwd) {
   const { parts, unclosed } = scanParts(command, false);
   if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes, or the shell's reading is unclear: a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, or a backtick inside a backtick pair");
-  if ([command, ...parts.map((part) => part.text)].some((text) => substitutions(text)?.length !== 0)) return refuse(command, "a command substitution hides what runs");
+  if ([command, ...parts.map((part) => part.text)].some((text) => substitutions(text)?.length !== 0)) return refuse(command, "a command substitution hides what runs; run the lookup first, then pass its literal output in a plain command");
   if ([command, ...parts.map((part) => part.text)].some((text) => hasPromptStringExpansion(text))) return refuse(command, "prompt-string expansion (@P or PS0/PS1/PS2/PS4/PROMPT_COMMAND) evaluates hidden commands");
   let asked = null;
   let dir = cwd;

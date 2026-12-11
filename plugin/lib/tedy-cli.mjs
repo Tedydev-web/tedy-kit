@@ -10,7 +10,7 @@ import { runHandoffCli } from "./handoff.mjs";
 import { auditHostSecurity, checkClaudePluginCache, cleanHostClutter, resolveExpectedClaudePluginDir, saveTargetHashes, syncClaudePluginCache, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
-import { initProfile, loadConfig, profileDir } from "./profile.mjs";
+import { initProfile, loadConfig, profileDir, sharedCoreDriftWarning } from "./profile.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS, plannedPermissions, readSettings, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { runSessionCli } from "./session-search.mjs";
@@ -220,7 +220,7 @@ function computeSourceProblems({ srcDir, gemini, profile, sharedCore, env = proc
     const bundleProblems = checkAntigravityPlugin(pluginTarget, { sourceDir: srcDir });
     for (const p of bundleProblems) problems.push(`source-drift:${p}`);
   }
-  const home = homedir();
+  const home = env.HOME || homedir();
   const portablePlugin = pluginTarget.startsWith(`${home}/`) ? `~/${pluginTarget.slice(home.length + 1)}` : pluginTarget;
   const rulesFile = join(profile, "rules.md");
   const compiledRulesFile = join(resolve(gemini), "tedy-rules.agy.md");
@@ -247,6 +247,12 @@ function computeSourceProblems({ srcDir, gemini, profile, sharedCore, env = proc
   return problems;
 }
 
+function computeSyncWarnings({ srcDir, sharedCore, env = process.env }) {
+  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  const warning = sharedCoreDriftWarning({ sharedCore, claudeSrc: expectedPluginDir ?? srcDir, env });
+  return warning ? [warning] : [];
+}
+
 function runInit(args, env = process.env) {
   if (args.includes("--help") || args.includes("-h")) {
     process.stdout.write("usage: tedy init [--dry-run] [--json]\n");
@@ -260,7 +266,7 @@ function runInit(args, env = process.env) {
   const t3Providers = t3ProvidersDir(env);
   const claudeSettings = env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS;
   const claudeMd = env.TEDY_CLAUDE_MD || join(homedir(), ".claude", "CLAUDE.md");
-  const sharedCore = env.TEDY_SHARED_CORE || join(homedir(), ".agents", "shared-core.md");
+  const sharedCore = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
 
   if (dryRun) {
     const plan = { dryRun: true, profile, state, gemini, claudeSettings, claudeMd };
@@ -327,15 +333,20 @@ function runSync(args, env = process.env) {
   const state = stateDir(env);
   const gemini = geminiDir(env);
   const t3Providers = t3ProvidersDir(env);
-  const sharedCore = env.TEDY_SHARED_CORE || join(homedir(), ".agents", "shared-core.md");
+  const sharedCore = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
   const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
 
   if (checkOnly) {
     const sourceProblems = computeSourceProblems({ srcDir, gemini, profile, sharedCore, env });
     const res = verifyTargetSync({ state, gemini, t3Providers, sourceProblems });
-    if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
-    else if (res.ok) process.stdout.write("tedy sync --check: ok (0 drifted files, 0 unlinked T3 providers)\n");
-    else process.stdout.write(`tedy sync --check: drift detected (${res.drifted.length} issue(s), ${res.unlinkedProviders.length} unlinked provider(s))\n`);
+    const warnings = computeSyncWarnings({ srcDir, sharedCore, env });
+    const checkPayload = { ...res, warnings };
+    if (json) process.stdout.write(`${JSON.stringify(checkPayload, null, 2)}\n`);
+    else {
+      if (res.ok) process.stdout.write("tedy sync --check: ok (0 drifted files, 0 unlinked T3 providers)\n");
+      else process.stdout.write(`tedy sync --check: drift detected (${res.drifted.length} issue(s), ${res.unlinkedProviders.length} unlinked provider(s))\n`);
+      for (const warning of warnings) process.stdout.write(`warn ${warning}\n`);
+    }
     return res.ok ? 0 : 1;
   }
 
@@ -347,11 +358,13 @@ function runSync(args, env = process.env) {
     expectedPluginDir,
     expectedVersion: expectedPluginDir ? undefined : readPluginVersion(),
   });
+  const syncWarnings = computeSyncWarnings({ srcDir, sharedCore, env });
   const payload = {
     ok: claudeCache.ok,
     pluginDir: agy.pluginDir,
     linkedProviders: agy.linkedProviders,
     hashedFiles: hashSnap.fileCount,
+    warnings: syncWarnings,
     claudePluginCache: {
       ok: claudeCache.ok,
       skipped: claudeCache.skipped,
@@ -365,6 +378,7 @@ function runSync(args, env = process.env) {
     const cacheNote = claudeCache.skipped ? "" : claudeCache.ok ? `, synced Claude cache (${claudeCache.updated.length})` : `, Claude cache drift remains`;
     process.stdout.write(`tedy sync: repaired & hashed ${hashSnap.fileCount} files (${agy.linkedProviders.length} T3 providers${cacheNote})\n`);
     for (const warning of claudeCache.warnings) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
+    for (const warning of syncWarnings) process.stdout.write(`warn ${warning}\n`);
   }
   return claudeCache.ok ? 0 : 1;
 }

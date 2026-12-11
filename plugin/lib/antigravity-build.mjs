@@ -336,16 +336,18 @@ export function checkAntigravityPlugin(targetDir, { sourceDir, env = process.env
 const AGY_IMPORT_LINE = /^@\[([^\]]+)\]\(([^)]+)\)\s*$/;
 const GEMINI_CAP_BYTES = 24_000;
 
-function toPortableHomePath(filePath) {
-  const home = homedir();
+function toPortableHomePath(filePath, env = process.env) {
+  const home = env?.HOME || homedir();
   const abs = resolve(filePath);
   if (abs === home) return "~";
   if (abs.startsWith(`${home}/`)) return `~${abs.slice(home.length)}`;
   return filePath;
 }
 
-export function geminiMdInlinedInfo(file) {
+export function geminiMdInlinedInfo(file, env = process.env) {
   if (!existsSync(file)) return { exists: false, imports: [], missing: [], bytes: 0 };
+  const home = env?.HOME || homedir();
+  const resolveImport = (raw) => (raw === "~" ? home : raw.startsWith("~/") ? join(home, raw.slice(2)) : expandHome(raw));
   const rootAbs = resolve(file);
   const seen = new Set([rootAbs]);
   const imports = [];
@@ -359,7 +361,7 @@ export function geminiMdInlinedInfo(file) {
     for (const line of content.split("\n")) {
       const match = AGY_IMPORT_LINE.exec(line.trim());
       if (!match) continue;
-      const resolved = resolve(dirname(currentFile), expandHome(match[2]));
+      const resolved = resolve(dirname(currentFile), resolveImport(match[2]));
       if (!existsSync(resolved)) {
         imports.push({ label: match[1], raw: match[2], path: resolved });
         missing.push(match[2]);
@@ -413,7 +415,7 @@ export function syncAntigravity({
   sharedCoreFile,
   env = process.env,
 } = {}) {
-  const effectiveSharedCore = sharedCoreFile ?? (env.TEDY_SHARED_CORE || join(homedir(), ".agents", "shared-core.md"));
+  const effectiveSharedCore = sharedCoreFile ?? (env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md"));
   const src = sourceDir !== undefined ? resolveClaudeSource(sourceDir, {}) ?? resolve(sourceDir) : resolveClaudeSource(DEFAULT_SOURCE, env);
   if (!src || !existsSync(join(src, ".claude-plugin", "plugin.json"))) {
     throw new Error("cannot locate canonical plugin source (.claude-plugin/plugin.json)");
@@ -430,7 +432,7 @@ export function syncAntigravity({
   const compiledRulesFile = join(gDir, "tedy-rules.agy.md");
   mkdirSync(gDir, { recursive: true });
   if (existsSync(rulesFile)) {
-    writeFileSync(compiledRulesFile, compileRulesForAgy(readFileSync(rulesFile, "utf8"), toPortableHomePath(pluginTarget)), "utf8");
+    writeFileSync(compiledRulesFile, compileRulesForAgy(readFileSync(rulesFile, "utf8"), toPortableHomePath(pluginTarget, env)), "utf8");
   } else if (existsSync(compiledRulesFile)) {
     rmSync(compiledRulesFile, { force: true });
   }
@@ -443,16 +445,16 @@ export function syncAntigravity({
   const compiledCoreFile = join(gDir, "shared-core.agy.md");
   const fallbackCoreFile = join(pluginTarget, "shared", "agent-core.md");
   if (existsSync(effectiveSharedCore)) {
-    writeFileSync(compiledCoreFile, compileRulesForAgy(readFileSync(effectiveSharedCore, "utf8"), toPortableHomePath(pluginTarget)), "utf8");
-    managedLines.push(`@[shared-core](${toPortableHomePath(compiledCoreFile)})`);
+    writeFileSync(compiledCoreFile, compileRulesForAgy(readFileSync(effectiveSharedCore, "utf8"), toPortableHomePath(pluginTarget, env)), "utf8");
+    managedLines.push(`@[shared-core](${toPortableHomePath(compiledCoreFile, env)})`);
   } else {
     if (existsSync(compiledCoreFile)) rmSync(compiledCoreFile, { force: true });
-    if (existsSync(fallbackCoreFile)) managedLines.push(`@[shared-core](${toPortableHomePath(fallbackCoreFile)})`);
+    if (existsSync(fallbackCoreFile)) managedLines.push(`@[shared-core](${toPortableHomePath(fallbackCoreFile, env)})`);
   }
-  if (existsSync(compiledRulesFile)) managedLines.push(`@[tedy-rules](${toPortableHomePath(compiledRulesFile)})`);
+  if (existsSync(compiledRulesFile)) managedLines.push(`@[tedy-rules](${toPortableHomePath(compiledRulesFile, env)})`);
   const nextGeminiMd = `${[...managedLines, ...existingLines].join("\n")}\n`;
   writeFileSync(geminiMd, nextGeminiMd, "utf8");
-  const info = geminiMdInlinedInfo(geminiMd);
+  const info = geminiMdInlinedInfo(geminiMd, env);
   if (info.bytes > GEMINI_CAP_BYTES) {
     throw new Error(`${geminiMd} inlines to ${info.bytes} bytes, over Antigravity's ${GEMINI_CAP_BYTES}-byte rule cap`);
   }

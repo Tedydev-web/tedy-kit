@@ -84,7 +84,7 @@ function quoteVerdict(call, { state, input }) {
     missing = findMissing();
   }
   if (!missing.length) return null;
-  return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran. The user has not seen this ${record.cls} run's preview since it was taken; missing from the reply: ${missing.join(", ")}. Only a text block of the reply, or the message of a send_to_user call that returned without an error, counts; thinking, AskUserQuestion and every other tool's input do not. Quote the preview's environment, tier, argv, preview and SHA lines verbatim, in the reply or through send_to_user where the host shows text before a tool call only as a summary, then obtain one-way approval through the kit's [AP-<8hex>] question card before retrying.` };
+  return { allow: false, reason: `tedy infra gate (infra-quote): refused, nothing ran. The user has not seen this ${record.cls} run's preview since it was taken; missing from the reply: ${missing.join(", ")}. Only a text block of the reply, or the message of a send_to_user call that returned without an error, counts; thinking, AskUserQuestion and every other tool's input do not. Quote the preview's environment, tier, argv, preview and SHA lines verbatim, in the reply or through send_to_user (keeping each call <= 4,000 characters across consecutive calls if needed) where the host shows text before a tool call only as a summary, then obtain one-way approval through the kit's [AP-<8hex>] question card before retrying.` };
 }
 
 function runnerRefusal(call, inventory) {

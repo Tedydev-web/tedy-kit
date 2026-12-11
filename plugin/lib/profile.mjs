@@ -252,11 +252,11 @@ function agyPluginCheck(gemini, env = process.env) {
 
 function agyGeminiMdCheck(gemini, profile, env = process.env) {
   const file = join(gemini, "GEMINI.md");
-  const info = geminiMdInlinedInfo(file);
+  const info = geminiMdInlinedInfo(file, env);
   if (!info.exists) return [false, `missing ${file}; run profile.mjs antigravity-sync`];
   if (info.missing.length) return [false, `missing import target(s) in ${file}: ${info.missing.join(", ")}`];
   const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
-  const home = homedir();
+  const home = env.HOME || homedir();
   const portableTarget = pluginTarget.startsWith(`${home}/`) ? `~${pluginTarget.slice(home.length)}` : pluginTarget;
   const rulesPath = resolve(join(profile, "rules.md"));
   const compiledRulesPath = resolve(join(gemini, "tedy-rules.agy.md"));
@@ -558,6 +558,22 @@ function claudePluginCacheCheck(env) {
   return [res.ok, res.detail];
 }
 
+export function sharedCoreDriftWarning({ sharedCore, claudeSrc, env = process.env, sharedDir = SHARED } = {}) {
+  const sharedCorePath = sharedCore || env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
+  const validClaudeSrc = claudeSrc && existsSync(join(claudeSrc, ".claude-plugin", "plugin.json")) ? claudeSrc : null;
+  const kitAgentCore = validClaudeSrc
+    ? join(validClaudeSrc, "shared", "agent-core.md")
+    : existsSync(join(sharedDir, "..", ".claude-plugin", "plugin.json"))
+      ? join(sharedDir, "agent-core.md")
+      : null;
+  if (kitAgentCore && existsSync(sharedCorePath) && existsSync(kitAgentCore)) {
+    if (readFileSync(sharedCorePath, "utf8") !== readFileSync(kitAgentCore, "utf8")) {
+      return `shared-core: ${sharedCorePath} differs from ${kitAgentCore}; review drift and run tedy sync`;
+    }
+  }
+  return null;
+}
+
 function doctor(dir, env = process.env) {
   const lines = [];
   let status = 0;
@@ -602,13 +618,8 @@ function doctor(dir, env = process.env) {
     check("agy-t3-links", agyT3LinksCheck(gemini, t3Providers));
     check("agy-settings-guard", agySettingsGuardCheck(gemini, t3Providers));
   }
-  const sharedCorePath = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
-  const kitAgentCore = claudeSrc ? join(claudeSrc, "shared", "agent-core.md") : existsSync(join(SHARED, "..", ".claude-plugin", "plugin.json")) ? join(SHARED, "agent-core.md") : null;
-  if (kitAgentCore && existsSync(sharedCorePath) && existsSync(kitAgentCore)) {
-    if (readFileSync(sharedCorePath, "utf8") !== readFileSync(kitAgentCore, "utf8")) {
-      lines.push(`warn shared-core: ${sharedCorePath} differs from ${kitAgentCore}; review drift and run tedy sync`);
-    }
-  }
+  const driftWarn = sharedCoreDriftWarning({ claudeSrc, env });
+  if (driftWarn) lines.push(`warn ${driftWarn}`);
   for (const w of memoryHygieneWarnings(env)) lines.push(w);
   if (existsSync(join(dir, "rules.md"))) {
     const size = statSync(join(dir, "rules.md")).size;

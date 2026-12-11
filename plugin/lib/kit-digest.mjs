@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statS
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, listAgyTranscriptFiles, splitAgyModelThinking, unwrapAgyArg } from "./agy-transcripts.mjs";
+import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, isEphemeralAgyCwd, listAgyTranscriptFiles, splitAgyModelThinking, unwrapAgyArg } from "./agy-transcripts.mjs";
 import { draftFiles, repoDirs, stub } from "./pending.mjs";
 import { loadMaps } from "./project-map-files.mjs";
 import { resolveMap } from "./project-map.mjs";
@@ -19,6 +19,32 @@ const TYPE = /^(\w+)(\([^)]*\))?!?:/;
 const SAMPLES = 5;
 const NOT_TYPED = /^(Delegated task |Another Claude session sent a message)/;
 const EARLIER = /lúc trước|lần trước|hôm trước|hôm qua (tôi |mình |anh |em )?(đã |có )?gửi|(tôi|anh|mình) (đã|có) (nói|gửi|bảo|dặn|chốt)|as I (said|mentioned)|I already (said|told|sent)/i;
+const ONE_WAY_HOLD_RE = /\btedy gate: (?:one-way door held|autonomous session\s+—\s+one-way door) \[AP-[0-9a-f]{8}\]/i;
+
+function toolResultText(content) {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) return content.map((part) => (typeof part === "string" ? part : typeof part?.text === "string" ? part.text : "")).join("\n");
+  return "";
+}
+
+export function resolveDigestOwner(cwd, resolveFn = resolveMap) {
+  if (!cwd || typeof cwd !== "string") return null;
+  const direct = resolveFn(cwd)?.map?.name ?? null;
+  if (direct) return direct;
+  const parts = cwd.split("/");
+  for (let i = 1; i < parts.length; i += 1) {
+    const stripped = parts[i].replace(/(?:-(?:wt|worktree)-[A-Za-z0-9._-]+|-release)$/, "");
+    if (stripped && stripped !== parts[i]) {
+      const fullCandidate = parts.slice(0, i).concat(stripped, parts.slice(i + 1)).join("/");
+      const mappedFull = resolveFn(fullCandidate)?.map?.name ?? null;
+      if (mappedFull) return mappedFull;
+      const base = parts.slice(0, i).concat(stripped).join("/");
+      const mapped = resolveFn(base)?.map?.name ?? null;
+      if (mapped) return mapped;
+    }
+  }
+  return null;
+}
 
 export function formatCompactCount(n) {
   const v = Number(n) || 0;
@@ -82,6 +108,7 @@ export function classifyCostMetrics(models = {}) {
   let totalCacheRead = 0;
   let totalOutput = 0;
   let totalErrors = 0;
+  let totalGateHolds = 0;
   for (const row of Object.values(models ?? {})) {
     totalCalls += Number(row?.calls) || 0;
     subagentCalls += Number(row?.subagentCalls) || 0;
@@ -91,6 +118,7 @@ export function classifyCostMetrics(models = {}) {
     totalCacheRead += Number(row?.cacheRead) || 0;
     totalOutput += Number(row?.output) || 0;
     totalErrors += Number(row?.errors) || 0;
+    totalGateHolds += Number(row?.gateHolds) || 0;
   }
   const mainCalls = Math.max(0, totalCalls - subagentCalls);
   const pricedCalls = Math.max(0, mainCalls - unpricedCalls);
@@ -127,6 +155,7 @@ export function classifyCostMetrics(models = {}) {
     totalTokens: totalInput + totalCacheRead + totalOutput,
     totalOutput,
     totalErrors,
+    totalGateHolds,
     cacheHitPct,
   };
 }
@@ -199,14 +228,16 @@ function dedupeUsageEntries(entries, since) {
     const prev = byId.get(entry.id);
     const outTokens = Number(entry.usage?.output_tokens) || 0;
     const errCount = Number(entry.errors) || 0;
+    const gateHoldCount = Number(entry.gateHolds) || 0;
     const costUsd = entry.isSubagent ? 0 : Number(entry.costUsd) || 0;
     if (!prev) {
-      byId.set(entry.id, { ...entry, errors: errCount, costUsd });
+      byId.set(entry.id, { ...entry, errors: errCount, gateHolds: gateHoldCount, costUsd });
       continue;
     }
     const prevOut = Number(prev.usage?.output_tokens) || 0;
     if (outTokens >= prevOut) prev.usage = entry.usage;
     if (errCount > prev.errors) prev.errors = errCount;
+    if (gateHoldCount > (prev.gateHolds ?? 0)) prev.gateHolds = gateHoldCount;
     if (costUsd > (prev.costUsd ?? 0)) prev.costUsd = costUsd;
   }
   return [...byId.values()];
@@ -246,6 +277,7 @@ export function spendByModel(entries, since) {
       output: 0,
       cacheHitPct: 0,
       errors: 0,
+      gateHolds: 0,
     });
     const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
     const e5m = Number(entry.usage?.cache_creation?.ephemeral_5m_input_tokens) || 0;
@@ -265,6 +297,7 @@ export function spendByModel(entries, since) {
     row.cacheRead += cr;
     row.output += Number(entry.usage?.output_tokens) || 0;
     row.errors += Number(entry.errors) || 0;
+    row.gateHolds += Number(entry.gateHolds) || 0;
     if (entry.costUsd > 0) row.costUsd = Number(((row.costUsd ?? 0) + entry.costUsd).toFixed(6));
     else if (!entry.isSubagent) row.unpricedCalls += 1;
   }
@@ -332,6 +365,7 @@ export function cacheForensics(entries, since) {
   const drops = {
     compactions: 0,
     warmDrops: 0,
+    claudeWarmDrops: 0,
     coldDrops: 0,
     modelSwitchDrops: 0,
     thinkingSwitchDrops: 0,
@@ -412,7 +446,22 @@ export function cacheForensics(entries, since) {
       if (ctx > 250_000) ceiling.over250k += 1;
       if (ctx > 400_000) ceiling.over400k += 1;
 
-      if (entry.afterCompaction) {
+      const modelChanged = Boolean(prev && prev.baseModel !== baseModel);
+      const thinkingChanged = Boolean(prev && prev.thinkingLevel && thinkingLevel && prev.thinkingLevel !== thinkingLevel);
+      const implicitAgyCompaction = Boolean(
+        entry.host === "agy" &&
+          prev &&
+          !entry.afterCompaction &&
+          !modelChanged &&
+          !thinkingChanged &&
+          ctx > 0 &&
+          prev.cr >= DROP_MIN_CACHE_READ &&
+          cr < prev.cr * 0.5 &&
+          prev.ctx >= 40_000 &&
+          ctx < prev.ctx * 0.35,
+      );
+
+      if (entry.afterCompaction || implicitAgyCompaction) {
         seenCompaction = true;
         for (const p of seenUnboundedReads) preCompactReads.add(p);
       }
@@ -461,9 +510,6 @@ export function cacheForensics(entries, since) {
         typeBucket.cacheRead += cr;
       }
 
-      const modelChanged = Boolean(prev && prev.baseModel !== baseModel);
-      const thinkingChanged = Boolean(prev && prev.thinkingLevel && thinkingLevel && prev.thinkingLevel !== thinkingLevel);
-
       if (prev) {
         const gapMs = ts > prev.ts ? ts - prev.ts : 0;
         if (prev.idFamily && idFamily && prev.idFamily !== idFamily) drops.proxyFamilyShifts += 1;
@@ -478,8 +524,8 @@ export function cacheForensics(entries, since) {
           hadAgyCollapse = false;
         }
         if (entry.host === "agy") {
-          if (prev.cr >= DROP_MIN_CACHE_READ && cr < prev.cr * 0.5) {
-            if (entry.afterCompaction) {
+          if (ctx > 0 && prev.cr >= DROP_MIN_CACHE_READ && cr < prev.cr * 0.5) {
+            if (entry.afterCompaction || implicitAgyCompaction) {
               drops.compactions += 1;
             } else if (modelChanged) {
               drops.modelSwitchDrops += 1;
@@ -513,6 +559,7 @@ export function cacheForensics(entries, since) {
               recordColdExtra(model, rawInp, cw, e1h);
             } else {
               drops.warmDrops += 1;
+              drops.claudeWarmDrops += 1;
               recordColdExtra(model, rawInp, cw, e1h);
             }
           } else if ((gapMs > TTL_1H_MS || (gapMs > TTL_5M_MS && !prev.used1h)) && halfDrop) {
@@ -520,12 +567,13 @@ export function cacheForensics(entries, since) {
             recordColdExtra(model, rawInp, cw, e1h);
           } else if (!entry.afterCompaction && !modelChanged && gapMs < TTL_5M_MS && (cw >= CLAUDE_WARM_DROP_MIN_CW || halfDrop)) {
             drops.warmDrops += 1;
+            drops.claudeWarmDrops += 1;
             recordColdExtra(model, rawInp, cw, e1h);
           }
         }
       }
       const carried1h = !modelChanged && Boolean(prev?.used1h) && e5m === 0;
-      prev = { model, baseModel, ts, cr, idFamily, used1h: e1h > 0 || carried1h, thinkingLevel };
+      prev = { model, baseModel, ts, cr, ctx, idFamily, used1h: e1h > 0 || carried1h, thinkingLevel };
     }
   }
 
@@ -599,18 +647,32 @@ export function transcriptForensics(entries, since) {
   const fx = cacheForensics(deduped, since);
   const cost = compareCacheCost(deduped, since);
   const totalCalls = deduped.length;
+  const claudeCalls = deduped.filter((e) => e.host !== "agy").length;
+  const agyCalls = totalCalls - claudeCalls;
   const subagentCalls = deduped.filter((e) => e.isSubagent).length;
   const errorCalls = deduped.filter((e) => (Number(e.errors) || 0) > 0).length;
+  const gateHoldCalls = deduped.filter((e) => (Number(e.gateHolds) || 0) > 0).length;
   const errorRate = totalCalls > 0 ? Number((errorCalls / totalCalls).toFixed(3)) : 0;
   const subagentShare = totalCalls > 0 ? Number((subagentCalls / totalCalls).toFixed(3)) : 0;
-  const warmDropRate = totalCalls > 0 ? Number((fx.drops.warmDrops / totalCalls).toFixed(3)) : 0;
+  const claudeWarmDrops = fx.drops.claudeWarmDrops;
+  const agyWarmCollapse = fx.drops.agyWarmCollapse;
+  const claudeWarmDropRate = claudeCalls > 0 ? Number((claudeWarmDrops / claudeCalls).toFixed(3)) : 0;
+  const agyCollapseRate = agyCalls > 0 ? Number((agyWarmCollapse / agyCalls).toFixed(3)) : 0;
   const highMultiplier = totalCalls >= 3 && cost.effectiveInputMultiplier >= 0.6;
+  const cacheCritical =
+    (claudeWarmDrops >= 5 && claudeWarmDropRate > 0.02) ||
+    claudeWarmDropRate > 0.15 ||
+    (highMultiplier && fx.drops.warmDrops >= 5) ||
+    (agyCollapseRate > 0.25 && cost.effectiveInputMultiplier >= 0.4);
   return {
     totalCalls,
     dimensions: {
       cacheStability: {
-        status: fx.drops.warmDrops >= 5 || warmDropRate > 0.15 ? "critical" : fx.drops.warmDrops > 0 || highMultiplier ? "warn" : "ok",
+        status: cacheCritical ? "critical" : claudeWarmDrops > 0 || agyWarmCollapse > 0 || highMultiplier ? "warn" : "ok",
         warmDrops: fx.drops.warmDrops,
+        claudeWarmDrops,
+        agyWarmCollapse,
+        agyRetroHits: fx.drops.agyRetroHits,
         coldDrops: fx.drops.coldDrops,
         savingsPct: cost.savingsPct,
         effectiveInputMultiplier: cost.effectiveInputMultiplier,
@@ -622,6 +684,7 @@ export function transcriptForensics(entries, since) {
       errorBurst: {
         status: errorRate >= 0.25 ? "critical" : errorRate >= 0.1 ? "warn" : "ok",
         errorCalls,
+        gateHoldCalls,
         errorRate,
       },
       compactionChurn: {
@@ -751,6 +814,7 @@ export async function transcriptEntries(since, root, agyBrains) {
             ...(fileReads.length ? { fileReads } : {}),
             ...(fileWrites.length ? { fileWrites } : {}),
             errors: 0,
+            gateHolds: 0,
             usage: entry.message.usage,
           };
           if (!isSynthetic) pendingCompaction = false;
@@ -759,8 +823,13 @@ export async function transcriptEntries(since, root, agyBrains) {
       }
       if (entry.type === "user") {
         const blocks = Array.isArray(entry.message?.content) ? entry.message.content : [];
-        const errBlocks = blocks.filter((b) => b?.type === "tool_result" && b?.is_error === true).length;
-        if (errBlocks > 0 && lastItem) lastItem.errors += errBlocks;
+        if (lastItem) {
+          for (const b of blocks) {
+            if (b?.type !== "tool_result" || b?.is_error !== true) continue;
+            if (ONE_WAY_HOLD_RE.test(toolResultText(b.content))) lastItem.gateHolds += 1;
+            else lastItem.errors += 1;
+          }
+        }
         for (const prompt of typedPrompts(line)) prompts.push({ at: prompt.at, cwd: entry.cwd ?? "", text: prompt.text });
       }
     }
@@ -779,7 +848,12 @@ export async function transcriptEntries(since, root, agyBrains) {
         continue;
       }
       const inferred = inferAgyCwdFromEntry(entry, compact);
-      if (inferred) sessionCwd = inferred;
+      if (inferred) {
+        const baseInferred = inferred.replace(/\/+$/, "");
+        const isParentDowngrade = entry.type === "USER_INPUT" && Boolean(sessionCwd) && (sessionCwd === baseInferred || sessionCwd.startsWith(`${baseInferred}/`));
+        const prevEphemeral = !sessionCwd || isEphemeralAgyCwd(sessionCwd);
+        if (!isParentDowngrade && (!isEphemeralAgyCwd(inferred) || prevEphemeral)) sessionCwd = inferred;
+      }
       if (entry.type === "CHECKPOINT") {
         if (typeof entry.step_index === "number" && Number.isFinite(entry.step_index)) checkpointSteps.push(entry.step_index);
         else pendingCheckpoint = true;
@@ -920,7 +994,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const reworked = outcomes.reduce((sum, o) => sum + (o.reworked ?? 0), 0);
   const owners = new Map();
   const owner = (cwd) => {
-    if (!owners.has(cwd)) owners.set(cwd, cwd ? resolveMap(cwd)?.map.name ?? null : null);
+    if (!owners.has(cwd)) owners.set(cwd, resolveDigestOwner(cwd));
     return owners.get(cwd);
   };
   const transcripts = await d.entries(since);
@@ -944,7 +1018,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const activePart = activeMs > 0 ? ` · active ${formatCompactDuration(activeMs)}` : "";
   const attentionItems = [];
   if (reworked > 0) attentionItems.push(`Rework: ${reworked} PR(s) received commits after review.`);
-  if (forensics.drops.warmDrops > 0) attentionItems.push(`Cache stability: ${forensics.drops.warmDrops} warm drop(s), ${formatCompactCount(cacheCost.coldExtraTokens)} extra cold tokens.`);
+  if (forensics.drops.warmDrops > 0) attentionItems.push(`Cache stability: ${forensics.drops.claudeWarmDrops} Claude warm drop(s), ${forensics.drops.agyWarmCollapse} Agy implicit collapse(s) (${forensics.drops.agyRetroHits} retro-hit(s)), ${formatCompactCount(cacheCost.coldExtraTokens)} extra cold tokens.`);
   if (costQuality.totalErrors > 0) attentionItems.push(`Tool/model errors: ${costQuality.totalErrors} error(s) in window.`);
   if (earlier.total > 0) attentionItems.push(`Earlier-work recalls: ${earlier.total} prompt(s) referenced past sessions.`);
   let compareLine = "";
@@ -1002,6 +1076,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "| model | calls (sub) | unpriced | input and cache write | cache write (>200K) | cache read | cache hit % | output | errors |",
     "|---|---|---|---|---|---|---|---|---|",
     ...Object.entries(models).sort(([, a], [, b]) => b.output - a.output).map(([mName, row]) => `| ${mName} | ${row.calls} (${row.subagentCalls ?? 0}) | ${row.unpricedCalls ?? 0} | ${row.input} | ${row.cacheWrite ?? 0} (${row.sawtoothCalls ?? 0}) | ${row.cacheRead} | ${row.cacheHitPct}% | ${row.output} | ${row.errors} |`),
+    ...(costQuality.totalGateHolds > 0 ? ["", `One-way door holds ([AP-<8hex>], excluded from errors): ${costQuality.totalGateHolds}.`] : []),
     "",
     "## Cost Data Quality",
     "",
@@ -1010,7 +1085,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "## Cache forensics (TTL G/W, drops, and context ceiling)",
     "",
     `TTL 1h G/W (break-even ${forensics.breakEvenGw}): main=${forensics.ttlEconomics.main.gwRatio} (1hW=${forensics.ttlEconomics.main.ephemeral1h}, rescued=${forensics.ttlEconomics.main.rescued1hReads}), subagents=${forensics.ttlEconomics.subagents.gwRatio} (1hW=${forensics.ttlEconomics.subagents.ephemeral1h}, rescued=${forensics.ttlEconomics.subagents.rescued1hReads}).`,
-    `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops}, coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches} (drops=${forensics.drops.thinkingSwitchDrops}), proxyShifts=${forensics.drops.proxyFamilyShifts}, agyCollapse=${forensics.drops.agyWarmCollapse} (retroHits=${forensics.drops.agyRetroHits}), rereadWaste=${forensics.readWaste.rereadWaste} (postCompact=${forensics.readWaste.postCompactRereads}).`,
+    `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops} (claude=${forensics.drops.claudeWarmDrops}, agyCollapse=${forensics.drops.agyWarmCollapse}, retroHits=${forensics.drops.agyRetroHits}), coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches} (drops=${forensics.drops.thinkingSwitchDrops}), proxyShifts=${forensics.drops.proxyFamilyShifts}, rereadWaste=${forensics.readWaste.rereadWaste} (postCompact=${forensics.readWaste.postCompactRereads}).`,
     `Counterfactual cache cost: savings=${cacheCost.savingsPct}%, effectiveInputMultiplier=${cacheCost.effectiveInputMultiplier}x, (uncached+cacheWrite)/output=${cacheCost.uncachedToOutputRatio}, coldExtraTokens=${cacheCost.coldExtraTokens}, coldExtraSpendUnits=${cacheCost.coldExtraSpendUnits}.`,
     ...(Object.keys(forensics.missReasons).length ? [`Native cache_miss_reason: ${Object.entries(forensics.missReasons).map(([k, v]) => `${k}=${v}`).join(", ")} (missedTokens=${forensics.cacheMissedInputTokens}).`] : []),
     `Transcript forensics (7 dimensions): ${txDimSummary}.`,
