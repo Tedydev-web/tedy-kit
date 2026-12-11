@@ -12,7 +12,7 @@ import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-export const USAGE = "usage: verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>\n       verify-secret.mjs init\n       verify-secret.mjs set verify/<entry> --from <file>";
+export const USAGE = "usage: verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>\n       verify-secret.mjs init\n       verify-secret.mjs set verify/<entry> --from <file> [--update]\n       verify-secret.mjs list [--prefix <verify/...>] [--json]\n       verify-secret.mjs has <verify/entry> [verify/entry ...] [--json]";
 export const PERSONAL_STORE = ".password-store-personal";
 export const KEY_NAME = "personal-verify";
 export const UNREADABLE = 3;
@@ -113,14 +113,86 @@ async function init(args, env, write, stop) {
   return 0;
 }
 
+function listEntriesInStore(store, prefix = "verify") {
+  const base = join(store, ...prefix.split("/"));
+  if (!existsSync(base)) return [];
+  const entries = [];
+  for (const rel of readdirSync(base, { recursive: true })) {
+    const norm = String(rel).replace(/\\/g, "/");
+    if (!norm.endsWith(".gpg")) continue;
+    const entry = `${prefix}/${norm.slice(0, -4)}`;
+    if (ENTRY.test(entry)) entries.push(entry);
+  }
+  return entries.sort();
+}
+
+function listCmd(args, env, write, stop) {
+  let prefix = "verify";
+  let json = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === "--json") {
+      json = true;
+    } else if (a === "--prefix" && args[i + 1]) {
+      prefix = args[i + 1].replace(/\/+$/, "");
+      i += 1;
+    } else if (a.startsWith("--prefix=")) {
+      prefix = a.slice("--prefix=".length).replace(/\/+$/, "");
+    } else {
+      return stop(REFUSED, USAGE);
+    }
+  }
+  if (prefix !== "verify" && !ENTRY.test(prefix)) return stop(REFUSED, notAnEntry(prefix, "lists"));
+  const found = personalStore(env);
+  if (found.problem) return stop(found.code, found.problem);
+  const entries = listEntriesInStore(found.store, prefix);
+  if (json) {
+    write(`${JSON.stringify({ store: found.store, count: entries.length, entries }, null, 2)}\n`);
+    return 0;
+  }
+  write(entries.length ? `${entries.join("\n")}\n` : "verify-secret: no entries under verify/\n");
+  return 0;
+}
+
+function hasCmd(args, env, write, stop) {
+  const json = args.includes("--json");
+  const targets = args.filter((a) => a !== "--json");
+  if (!targets.length || targets.some((a) => a.startsWith("-"))) return stop(REFUSED, USAGE);
+  for (const entry of targets) {
+    if (!ENTRY.test(entry)) return stop(REFUSED, notAnEntry(entry, "checks"));
+  }
+  const found = personalStore(env);
+  if (found.problem) return stop(found.code, found.problem);
+  const presentList = [];
+  const missingList = [];
+  for (const entry of targets) {
+    const file = join(found.store, `${entry}.gpg`);
+    if (existsSync(file) && within(found.store, real(file))) presentList.push(entry);
+    else missingList.push(entry);
+  }
+  if (json) {
+    write(`${JSON.stringify({ ok: missingList.length === 0, present: presentList, missing: missingList }, null, 2)}\n`);
+  } else {
+    write(`present: ${presentList.join(", ") || "none"}\nmissing: ${missingList.join(", ") || "none"}\n`);
+  }
+  return missingList.length === 0 ? 0 : UNREADABLE;
+}
+
 async function set(args, env, write, stop) {
-  const [entry, flag, from, extra] = args;
+  let update = false;
+  const clean = [];
+  for (const a of args) {
+    if (a === "--update") update = true;
+    else clean.push(a);
+  }
+  const [entry, flag, from, extra] = clean;
   if (!entry || flag !== "--from" || !from || extra !== undefined) return stop(REFUSED, USAGE);
   if (!ENTRY.test(entry)) return stop(REFUSED, notAnEntry(entry, "writes"));
   const found = personalStore(env);
   if (found.problem) return stop(found.code, found.problem);
   const file = join(found.store, `${entry}.gpg`);
-  if (present(file)) return stop(REFUSED, `the personal store already has an entry ${entry}; set never overwrites`);
+  const existed = present(file);
+  if (existed && !update) return stop(REFUSED, `the personal store already has an entry ${entry}; set never overwrites without --update`);
   let parent = dirname(file);
   while (!present(parent)) parent = dirname(parent);
   if (!within(found.store, real(parent))) return stop(REFUSED, `${entry} resolves outside the personal store`);
@@ -133,9 +205,10 @@ async function set(args, env, write, stop) {
   const value = text.replace(/\r?\n$/, "");
   if (!value) return stop(REFUSED, "the value file is empty");
   if (/[\r\n]/.test(value)) return stop(REFUSED, "the value file holds more than one line");
-  const wrote = await execute("pass", ["insert", "-m", entry], { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: found.store }, input: `${value}\n`, timeoutMs: READ_TIMEOUT_MS });
+  const passArgs = existed ? ["insert", "-m", "-f", entry] : ["insert", "-m", entry];
+  const wrote = await execute("pass", passArgs, { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: found.store }, input: `${value}\n`, timeoutMs: READ_TIMEOUT_MS });
   if (wrote.status !== 0) return stop(FAILED, `could not write ${entry} (exit ${wrote.status})`);
-  write(`wrote ${entry}\n`);
+  write(`${existed ? "updated" : "wrote"} ${entry}\n`);
   return 0;
 }
 
@@ -144,8 +217,14 @@ export async function main(args, { env = process.env, write = (text) => process.
     warn(`verify-secret: ${problem}\n`);
     return code;
   };
+  if (args[0] === "--help" || args[0] === "-h" || args[0] === "help") {
+    write(`${USAGE}\n`);
+    return 0;
+  }
   if (args[0] === "init") return init(args.slice(1), env, write, stop);
   if (args[0] === "set") return set(args.slice(1), env, write, stop);
+  if (args[0] === "list") return listCmd(args.slice(1), env, write, stop);
+  if (args[0] === "has") return hasCmd(args.slice(1), env, write, stop);
   const parsed = parseArgs(args);
   if (parsed.error) return stop(REFUSED, parsed.error);
   const found = personalStore(env);

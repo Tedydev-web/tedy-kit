@@ -36,6 +36,7 @@ export const DATA_FLOWS_INVENTORY = Object.freeze([
   { path: "plugin/lib/prior-art-verify.mjs", scope: "outbound-cli", purpose: "Pinned GitHub blob line excerpt verification via gh api" },
   { path: "plugin/lib/project-discover.mjs", scope: "outbound-cli", purpose: "Project repository discovery via gh" },
   { path: "plugin/lib/project-map.mjs", scope: "outbound-http+cli", purpose: "Project map repo metadata resolution via gh plus optional tracker HEAD probe" },
+  { path: "plugin/lib/runtime-broker.mjs", scope: "loopback-only", purpose: "Local IPv4/IPv6 bind availability probe (127.0.0.1, ::1, 0.0.0.0, ::) for runtime port claims" },
   { path: "plugin/lib/source-pin-git.mjs", scope: "outbound-cli", purpose: "PR head SHA verification via gh" },
   { path: "plugin/lib/ui-layout-check.mjs", scope: "loopback-only", purpose: "Headless Chrome DevTools Protocol on 127.0.0.1" },
   { path: "plugin/lib/undo.mjs", scope: "outbound-cli", purpose: "Reversible PR body/base rollback via gh" },

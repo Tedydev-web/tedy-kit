@@ -14,8 +14,10 @@ import { initProfile, loadConfig, profileDir, sharedCoreDriftWarning } from "./p
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS, plannedPermissions, readSettings, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { runSessionCli } from "./session-search.mjs";
-import { expandHome } from "./shell-segments.mjs";
+import { runRuntimeBrokerCli } from "./runtime-broker.mjs";
 import { stateDir } from "./state-dir.mjs";
+
+const expandHome = (p) => String(p ?? "").replace(/^~(?=\/|$)/, homedir());
 
 const PLUGIN_DIR = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -49,6 +51,7 @@ const HELP_TEXT = [
   "  status [--all] [--offline] [--json]     Show actionable pending drafts, dirty worktrees, and scheduled items",
   "  handoff <create|check|list> ...         Create or validate structured 5-section session handoffs",
   "  env <inspect|clip|run> ...              Inspect .env safely, copy dev/staging secrets to clipboard, or blind-run tests",
+  "  runtime <ps|pools|claim|heartbeat|release|stop|reap>  Cross-project port/slot broker and live runtime awareness",
   "  outbox [summary|list|clear|stage]       Inspect or stage [AP-<8hex>] one-way action grants",
   "  undo [list|pop]                         Inspect or revert recorded reversible actions",
   "  map <resolve|get|doctor|...>            Query or validate central project maps",
@@ -496,6 +499,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
   if (cmd === "session") return runSessionCli(rest, { env });
   if (cmd === "handoff") return delegateScript("handoff.mjs", rest, env);
   if (cmd === "env") return runEnvSafeCli(rest, { cwd: process.cwd(), env });
+  if (cmd === "runtime") return runRuntimeBrokerCli(rest, { cwd: process.cwd(), env });
   if (cmd === "status") {
     if (rest.includes("--help") || rest.includes("-h")) {
       process.stdout.write("usage: tedy status [--all] [--offline] [--json]\n");
