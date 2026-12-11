@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bashInputs, commandTokens } from "../lib/shell-unreadable.mjs";
+import { bashInputs, commandTokens, envRunChildOffset } from "../lib/shell-unreadable.mjs";
 import { isTrustedScriptPath } from "../lib/cli-registry.mjs";
 import { callFields, head } from "../lib/gate-log-call.mjs";
 import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
@@ -112,7 +112,10 @@ function nodeDirs(args, dirs, here) {
   const isTrusted = file.startsWith(`${PLUGIN_ROOT}${sep}`) || isTrustedScriptPath(file, { cwd: here, allowWorktreeCandidates: false });
   if (isTrusted) {
     const base = basename(file);
-    if ((base === "kit-ctl.mjs" || base === "tedy.mjs" || base === "tedy-cli.mjs") && args.includes("verify-grader")) {
+    if (
+      ((base === "kit-ctl.mjs" || base === "tedy.mjs" || base === "tedy-cli.mjs") && args.includes("verify-grader")) ||
+      ((base === "tedy.mjs" || base === "tedy-cli.mjs") && args[0] === "env" && args[1] === "run")
+    ) {
       const repoTargets = flagValues(args, (flag) => flag === "--repo", here).map(existingDir);
       return [...dirs, ...preloads, ...repoTargets];
     }
@@ -124,12 +127,13 @@ function nodeDirs(args, dirs, here) {
 function targetDirs(text, cwd) {
   const raw = tokenize(text);
   const tokens = commandTokens(text, MANAGERS);
+  const envRun = raw.some((_, idx) => envRunChildOffset(raw, idx) !== -1);
   const found = runner(tokens[0], tokens.slice(1));
-  if (!found) return [];
   const prefix = raw.slice(0, raw.length - tokens.length);
   const moved = chdirs(prefix, cwd);
   const here = moved.at(-1) ?? cwd;
-  const programs = programDirs([raw[prefix.length]?.replace(/^[({!]+/, ""), found.word], prefix, here);
+  const programs = programDirs([raw[prefix.length]?.replace(/^[({!]+/, ""), found?.word], prefix, here);
+  if (!found) return envRun ? [cwd, ...moved, ...programs] : [];
   if (NODE.test(found.program)) return [...programs, ...nodeDirs(found.args, [cwd, ...moved], here)];
   const makefiles = MAKES.has(found.program) ? flagValues(found.args, (flag) => MAKE_FILE_FLAGS.has(flag), here).map(existingDir) : [];
   return [cwd, ...moved, ...programs, ...flagValues(found.args, (flag) => DIR_FLAGS.has(flag), here), ...makefiles];

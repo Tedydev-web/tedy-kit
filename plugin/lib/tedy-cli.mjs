@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { checkAntigravityPlugin, compileRulesForAgy, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { runHandoffCli } from "./handoff.mjs";
+import { runEnvSafeCli } from "./env-safe.mjs";
 import { auditHostSecurity, checkClaudePluginCache, cleanHostClutter, resolveExpectedClaudePluginDir, saveTargetHashes, syncClaudePluginCache, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
@@ -48,6 +48,7 @@ const HELP_TEXT = [
   "Daily Workflow & Continuity:",
   "  status [--all] [--offline] [--json]     Show actionable pending drafts, dirty worktrees, and scheduled items",
   "  handoff <create|check|list> ...         Create or validate structured 5-section session handoffs",
+  "  env <inspect|clip|run> ...              Inspect .env safely, copy dev/staging secrets to clipboard, or blind-run tests",
   "  outbox [summary|list|clear|stage]       Inspect or stage [AP-<8hex>] one-way action grants",
   "  undo [list|pop]                         Inspect or revert recorded reversible actions",
   "  map <resolve|get|doctor|...>            Query or validate central project maps",
@@ -493,7 +494,8 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
   }
   if (cmd === "kb") return runKbCli(rest, { state: stateDir(env), cwd: process.cwd(), env });
   if (cmd === "session") return runSessionCli(rest, { env });
-  if (cmd === "handoff") return runHandoffCli(rest, { cwd: process.cwd() });
+  if (cmd === "handoff") return delegateScript("handoff.mjs", rest, env);
+  if (cmd === "env") return runEnvSafeCli(rest, { cwd: process.cwd(), env });
   if (cmd === "status") {
     if (rest.includes("--help") || rest.includes("-h")) {
       process.stdout.write("usage: tedy status [--all] [--offline] [--json]\n");
@@ -541,7 +543,18 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
 }
 
 export function run(argv = process.argv.slice(2)) {
-  exitAfterOutput(runTedyCli(argv));
+  const result = runTedyCli(argv);
+  if (result && typeof result.then === "function") {
+    result.then(
+      (code) => exitAfterOutput(code),
+      (err) => {
+        process.stderr.write(`tedy: ${err?.message || err}\n`);
+        exitAfterOutput(1);
+      },
+    );
+    return;
+  }
+  exitAfterOutput(result);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();
