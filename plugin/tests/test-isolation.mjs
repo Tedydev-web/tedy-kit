@@ -16,3 +16,21 @@ Object.assign(process.env, {
   TEDY_T3_PROVIDERS_DIR: join(scratch, "t3-providers"),
 });
 delete process.env.CLAUDE_PROJECT_DIR;
+
+export const HOST_SESSION_MARKERS = [
+  "CLAUDECODE",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "CLAUDE_CODE_SESSION_ID",
+  "CLAUDE_ENV_FILE",
+  "CLAUDE_PLUGIN_ROOT",
+  "CLAUDE_CONFIG_DIR",
+  "T3CODE_THREAD_ID",
+  "T3CODE_HOME",
+  "ANTIGRAVITY_CONVERSATION_ID",
+  "ANTIGRAVITY_CONFIG_DIR",
+  "ANTIGRAVITY_APP_DATA_DIR",
+  "GEMINI_HOME",
+  "GEMINI_CLI_HOME",
+  "TEDY_SESSION_ID",
+];
+for (const name of HOST_SESSION_MARKERS) delete process.env[name];
