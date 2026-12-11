@@ -17,7 +17,7 @@ import { runSessionCli } from "./session-search.mjs";
 import { runRuntimeBrokerCli } from "./runtime-broker.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-const expandHome = (p) => String(p ?? "").replace(/^~(?=\/|$)/, homedir());
+const expandHome = (p) => String(p ?? "").replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, homedir());
 
 const PLUGIN_DIR = resolve(fileURLToPath(new URL("..", import.meta.url)));
 

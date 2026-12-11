@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, renameSync, rmSync, writeSync } from "node:fs";
+import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readlinkSync, renameSync, rmSync, writeSync } from "node:fs";
 import net from "node:net";
-import { hostname, uptime as osUptime } from "node:os";
+import { homedir, hostname, uptime as osUptime } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { real } from "./cli-registry.mjs";
 import { atomicWriteSync } from "./hook-io.mjs";
@@ -14,8 +14,8 @@ export const USAGE = [
   "       tedy runtime pools [--json]",
   "       tedy runtime claim [--pool <name> [--slot <id>] | --port <n> | --range <lo-hi>] [--project <p>] [--app <a>] [--worktree <dir>] [--branch <b>] [--pid <n>] [--ttl <mins>] [--note <t>] [--reclaim] [--json]",
   "       tedy runtime heartbeat <port|slot> [--pid <n>] [--ttl <mins>] [--url <url>] [--json]",
-  "       tedy runtime release <port|slot|--all-mine> [--force] [--json]",
-  "       tedy runtime stop <port|slot> [--force] [--json]",
+  "       tedy runtime release <port|slot|--all-mine> [--json]",
+  "       tedy runtime stop <port|slot> [--json]",
   "       tedy runtime reap [--dry-run] [--no-overstay] [--json]",
 ].join("\n");
 
@@ -52,6 +52,30 @@ const THREAD_ENV_KEYS = new Set([
 ]);
 
 const SAFE_ID_RE = /^[A-Za-z0-9._:@/-]{1,120}$/;
+const MAX_LABEL_CHARS = 80;
+const PROC_GONE_CODES = new Set(["ENOENT", "EACCES", "ESRCH", "EPERM"]);
+
+function cleanLabel(value) {
+  return String(value ?? "").replace(/[^A-Za-z0-9._:@/+# -]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_LABEL_CHARS);
+}
+
+function gitToplevel(dir) {
+  if (!dir) return "";
+  const res = safeSpawnSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], {
+    encoding: "utf8",
+    timeout: 1500,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const top = res.ok ? res.stdout.trim() : "";
+  return top && real(top) !== real(homedir()) ? real(top) : "";
+}
+
+function isInside(child, parent) {
+  if (!child || !parent) return false;
+  const c = real(child);
+  const p = real(parent);
+  return c === p || c.startsWith(`${p}/`);
+}
 
 const runtimeDir = (env = process.env) => join(resolve(stateDir(env)), "runtime");
 const leasesFilePath = (env = process.env) => join(runtimeDir(env), "leases.json");
@@ -113,13 +137,15 @@ function readLockMeta(file, fallbackSince) {
     if (err?.code === "ENOENT") return undefined;
     return { meta: undefined, ageMs: Date.now() - fallbackSince };
   }
+  let meta;
   try {
-    const meta = JSON.parse(raw);
-    const ts = Date.parse(meta?.ts ?? "");
-    return { meta, ageMs: Number.isFinite(ts) ? Date.now() - ts : Date.now() - fallbackSince };
+    meta = JSON.parse(raw);
   } catch (err) {
-    return err ? { meta: undefined, ageMs: Date.now() - fallbackSince } : undefined;
+    if (!(err instanceof SyntaxError)) throw err;
+    return { meta: undefined, ageMs: Date.now() - fallbackSince };
   }
+  const ts = Date.parse(meta?.ts ?? "");
+  return { meta, ageMs: Number.isFinite(ts) ? Date.now() - ts : Date.now() - fallbackSince };
 }
 
 function lockIsStale(meta, ageMs) {
@@ -130,15 +156,35 @@ function lockIsStale(meta, ageMs) {
   if (meta.startTicks && process.platform === "linux" && !isSameProcess(meta.pid, meta.startTicks)) {
     return { stale: true, reason: `holder pid ${meta.pid} was reused` };
   }
+  if (ageMs > STALE_LOCK_FALLBACK_MS) return { stale: true, reason: `held by pid ${meta.pid} for over ${STALE_LOCK_FALLBACK_MS / 1000}s` };
   return { stale: false, reason: `held by pid ${meta.pid} (${meta.cmd || "runtime"})` };
 }
 
-function breakStaleLock(file) {
+function readLockToken(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"))?.token ?? null;
+  } catch (err) {
+    if (err?.code === "ENOENT" || err instanceof SyntaxError) return null;
+    throw err;
+  }
+}
+
+function breakStaleLock(file, judgedToken) {
   const tomb = `${file}.stale-${process.pid}-${createHash("sha256").update(`${Date.now()}-${Math.random()}`).digest("hex").slice(0, 8)}`;
   try {
     renameSync(file, tomb);
   } catch (err) {
-    return Boolean(err && false);
+    if (err?.code === "ENOENT") return false;
+    throw err;
+  }
+  if (readLockToken(tomb) !== judgedToken) {
+    try {
+      linkSync(tomb, file);
+    } catch (err) {
+      if (err?.code !== "EEXIST") throw err;
+    }
+    rmSync(tomb, { force: true });
+    return false;
   }
   rmSync(tomb, { force: true });
   return true;
@@ -151,11 +197,13 @@ export async function withRuntimeLock(env, cmd, fn, { deadlineMs = LOCK_DEADLINE
   const started = Date.now();
   let delay = 10;
   let lastReason = "busy";
+  const token = createHash("sha256").update(`${process.pid}-${Date.now()}-${Math.random()}`).digest("hex").slice(0, 16);
   for (;;) {
     try {
       const fd = openSync(file, "wx", 0o600);
       try {
         const meta = {
+          token,
           pid: process.pid,
           startTicks: readProcessStartTicks(process.pid),
           host: hostname(),
@@ -174,7 +222,7 @@ export async function withRuntimeLock(env, cmd, fn, { deadlineMs = LOCK_DEADLINE
       const verdict = lockIsStale(held.meta, held.ageMs);
       lastReason = verdict.reason;
       if (verdict.stale) {
-        breakStaleLock(file);
+        breakStaleLock(file, held.meta?.token ?? null);
         continue;
       }
       if (Date.now() - started >= deadlineMs) {
@@ -187,23 +235,30 @@ export async function withRuntimeLock(env, cmd, fn, { deadlineMs = LOCK_DEADLINE
   try {
     return await fn();
   } finally {
-    rmSync(file, { force: true });
+    if (readLockToken(file) === token) rmSync(file, { force: true });
   }
 }
 
 export function readLedger(env = process.env) {
   const file = leasesFilePath(env);
-  if (!existsSync(file)) return { version: 1, updated: "", leases: [] };
+  let raw;
   try {
-    const data = JSON.parse(readFileSync(file, "utf8"));
-    return {
-      version: 1,
-      updated: typeof data?.updated === "string" ? data.updated : "",
-      leases: Array.isArray(data?.leases) ? data.leases.filter((l) => l && typeof l.port === "number") : [],
-    };
+    raw = readFileSync(file, "utf8");
   } catch (err) {
-    return err ? { version: 1, updated: "", leases: [] } : { version: 1, updated: "", leases: [] };
+    if (err?.code === "ENOENT") return { version: 1, updated: "", leases: [] };
+    throw err;
   }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`runtime ledger ${file} is not valid JSON (${err.message}); move it aside before running a write command`);
+  }
+  return {
+    version: 1,
+    updated: typeof data?.updated === "string" ? data.updated : "",
+    leases: Array.isArray(data?.leases) ? data.leases.filter((l) => l && typeof l.port === "number") : [],
+  };
 }
 
 function writeLedger(env, ledger) {
@@ -292,17 +347,41 @@ function readProcThreadMarkers(pid) {
     }
     return markers;
   } catch (err) {
-    return err ? {} : {};
+    if (PROC_GONE_CODES.has(err?.code)) return {};
+    throw err;
   }
 }
 
 function readProcCwd(pid) {
-  if (process.platform !== "linux" || !Number.isInteger(pid) || pid <= 0) return "";
+  if (!Number.isInteger(pid) || pid <= 0) return "";
+  if (process.platform === "darwin") {
+    const res = safeSpawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], {
+      encoding: "utf8",
+      timeout: 1500,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    if (!res.ok) return "";
+    const line = res.stdout.split("\n").find((l) => l.startsWith("n/"));
+    return line ? line.slice(1) : "";
+  }
+  if (process.platform !== "linux") return "";
   try {
     return readlinkSync(`/proc/${pid}/cwd`);
   } catch (err) {
-    return err ? "" : "";
+    if (PROC_GONE_CODES.has(err?.code)) return "";
+    throw err;
   }
+}
+
+function verifyServerPid(pid, worktree, caller) {
+  if (!pidAlive(pid)) return `--pid ${pid} is not a running process; start the server first, then pass its pid`;
+  const markers = readProcThreadMarkers(pid);
+  const pidThread = markers.T3CODE_THREAD_ID || markers.ANTIGRAVITY_CONVERSATION_ID || markers.TEDY_SESSION_ID || markers.CLAUDE_CODE_SESSION_ID || "";
+  if (caller && pidThread && pidThread === caller) return null;
+  const cwd = readProcCwd(pid);
+  if (cwd && worktree && isInside(cwd, worktree)) return null;
+  if (!cwd && !pidThread && process.platform !== "linux" && process.platform !== "darwin") return null;
+  return `--pid ${pid} does not belong to this thread or worktree (cwd ${cwd || "?"}); pass the pid of the server you started`;
 }
 
 function parsePortFromEndpoint(endpoint) {
@@ -471,10 +550,7 @@ export function classifyLease(lease, liveByPort, now = Date.now()) {
   if (expired) {
     return { state: alive ? "overstay" : "stale", live: null, expired };
   }
-  if (alive || withinGrace) {
-    return { state: withinGrace ? "active" : "idle", live: null, expired };
-  }
-  return { state: "stale", live: null, expired };
+  return { state: withinGrace ? "active" : "idle", live: null, expired };
 }
 
 function gitBranchBestEffort(dir) {
@@ -489,7 +565,7 @@ function gitBranchBestEffort(dir) {
 function parseFlags(args) {
   const flags = {};
   const positional = [];
-  const boolFlags = new Set(["--json", "--all", "--all-mine", "--force", "--reclaim", "--dry-run", "--no-overstay", "--help", "-h"]);
+  const boolFlags = new Set(["--json", "--all", "--all-mine", "--reclaim", "--dry-run", "--no-overstay", "--help", "-h"]);
   const valueFlags = new Set(["--pool", "--slot", "--port", "--range", "--project", "--app", "--worktree", "--branch", "--pid", "--ttl", "--note", "--url"]);
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
@@ -523,7 +599,7 @@ function findLeaseByTarget(leases, target) {
   return leases.find((l) => (num !== null && l.port === num) || l.slot === target || l.id === target) ?? null;
 }
 
-function canStopEntry({ lease, live, state, callerThread, callerWorktree, force }) {
+function canStopEntry({ lease, live, state, callerThread, callerWorktree, callerTop = "" }) {
   const pid = live?.pid || lease?.serverPid || null;
   const cmd = live?.cmd || "";
   if (pid && (pid <= 1 || pid === process.pid || pid === process.ppid)) {
@@ -532,7 +608,6 @@ function canStopEntry({ lease, live, state, callerThread, callerWorktree, force 
   if (cmd && PROTECTED_PROCESS_NAMES.has(basename(cmd))) {
     return { allowed: false, reason: `refused: \`${cmd}\` is a protected host/infrastructure process` };
   }
-  if (force) return { allowed: true, reason: "forced" };
   if (lease) {
     const sameThread = Boolean(callerThread && lease.threadId && lease.threadId === callerThread);
     const sameWt = Boolean(callerWorktree && lease.worktree && real(callerWorktree) === real(lease.worktree) && (!lease.threadId || !callerThread || lease.threadId === callerThread));
@@ -546,7 +621,7 @@ function canStopEntry({ lease, live, state, callerThread, callerWorktree, force 
   }
   if (live) {
     const sameThread = Boolean(callerThread && live.threadId && live.threadId === callerThread);
-    const insideCallerWt = Boolean(callerWorktree && live.cwd && (real(live.cwd) === real(callerWorktree) || real(live.cwd).startsWith(`${real(callerWorktree)}/`)));
+    const insideCallerWt = Boolean(callerTop && live.cwd && isInside(live.cwd, callerTop));
     if (sameThread || insideCallerWt) return { allowed: true, reason: "own-unmanaged" };
     return {
       allowed: false,
@@ -561,7 +636,7 @@ async function stopPidSafely(pid, expectedStartTicks, stopFn) {
   if (stopFn) return stopFn(pid, expectedStartTicks);
   if (!pidAlive(pid)) return { stopped: true, reason: "already-exited" };
   const first = safeStopPid(pid, expectedStartTicks, { signal: "SIGTERM" });
-  if (!first.stopped && first.reason !== "not-running") return first;
+  if (!first.stopped) return first.reason === "not-running" ? { stopped: true, reason: "not-running" } : first;
   killProcessGroupSync(pid, { signal: "SIGTERM" });
   const deadline = Date.now() + 800;
   while (Date.now() < deadline && pidAlive(pid)) {
@@ -811,13 +886,20 @@ async function handleClaim(args, { cwd, env, write, warn, collectTruth, probePor
     }
   }
   const worktree = real(resolve(cwd, flags.worktree || "."));
-  const project = flags.project || basename(worktree);
-  const app = flags.app || "";
-  const branch = flags.branch || gitBranchBestEffort(worktree);
+  const project = cleanLabel(flags.project) || cleanLabel(basename(worktree));
+  const app = cleanLabel(flags.app);
+  const branch = cleanLabel(flags.branch || gitBranchBestEffort(worktree));
   const threadId = callerThreadId(env);
   if (flags.slot && !SAFE_ID_RE.test(flags.slot)) {
     warn(`runtime claim: invalid --slot ${flags.slot}\n`);
     return REFUSED;
+  }
+  if (explicitPid) {
+    const pidError = verifyServerPid(explicitPid, worktree, threadId);
+    if (pidError) {
+      warn(`runtime claim: ${pidError}\n`);
+      return REFUSED;
+    }
   }
 
   const checkFree = probePort || isPortFree;
@@ -847,11 +929,12 @@ async function handleClaim(args, { cwd, env, write, warn, collectTruth, probePor
       if (state !== "conflict") {
         existingOwn.updatedAt = new Date(now).toISOString();
         existingOwn.expiresAt = new Date(now + ttlMinutes * 60_000).toISOString();
+        existingOwn.ttlMinutes = ttlMinutes;
         if (explicitPid) {
           existingOwn.serverPid = explicitPid;
           existingOwn.serverStartTicks = readProcessStartTicks(explicitPid);
         }
-        if (flags.note !== undefined) existingOwn.note = flags.note;
+        if (flags.note !== undefined) existingOwn.note = cleanLabel(flags.note);
         writeLedger(env, ledger);
         return { ok: true, reused: true, lease: existingOwn };
       }
@@ -869,9 +952,10 @@ async function handleClaim(args, { cwd, env, write, warn, collectTruth, probePor
           const live = liveByPort.get(port);
           const pidToStop = live?.pid || existing.lease.serverPid;
           if (pidToStop) {
-            const check = canStopEntry({ lease: existing.lease, live, state: existing.state, callerThread: threadId, callerWorktree: worktree, force: false });
+            const check = canStopEntry({ lease: existing.lease, live, state: existing.state, callerThread: threadId, callerWorktree: worktree });
             if (!check.allowed) return null;
-            await stopPidSafely(pidToStop, live?.startTicks || existing.lease.serverStartTicks, stopFn);
+            const stopRes = await stopPidSafely(pidToStop, live?.startTicks || existing.lease.serverStartTicks, stopFn);
+            if (!stopRes.stopped) return null;
           }
           ledger.leases = ledger.leases.filter((l) => l.port !== port);
           liveByPort.delete(port);
@@ -956,7 +1040,8 @@ async function handleClaim(args, { cwd, env, write, warn, collectTruth, probePor
       createdAt: nowIso,
       updatedAt: nowIso,
       expiresAt: new Date(now + ttlMinutes * 60_000).toISOString(),
-      note: flags.note || "",
+      ttlMinutes,
+      note: cleanLabel(flags.note),
     };
     ledger.leases.push(lease);
     writeLedger(env, ledger);
@@ -1011,12 +1096,18 @@ async function handleHeartbeat(args, { env, write, warn, now }) {
       return { ok: false, error: `lease on :${lease.port} belongs to thread ${shortId(lease.threadId)}, not ${shortId(caller)}` };
     }
     if (serverPid !== null) {
+      const pidError = verifyServerPid(serverPid, lease.worktree, caller);
+      if (pidError) return { ok: false, error: pidError };
       lease.serverPid = serverPid;
       lease.serverStartTicks = readProcessStartTicks(serverPid);
     }
-    if (parsed.flags.url) lease.url = parsed.flags.url;
+    if (parsed.flags.url) {
+      if (!/^https?:\/\/[^\s]{1,200}$/.test(parsed.flags.url)) return { ok: false, error: `--url must be an http(s) URL` };
+      lease.url = parsed.flags.url;
+    }
     lease.updatedAt = new Date(now).toISOString();
-    const extendMs = (ttlMinutes ?? DEFAULT_TTL_MINUTES) * 60_000;
+    const poolTtl = lease.pool ? loadPoolsConfig(env).pools[lease.pool]?.ttlMinutes : null;
+    const extendMs = (ttlMinutes ?? lease.ttlMinutes ?? poolTtl ?? DEFAULT_TTL_MINUTES) * 60_000;
     lease.expiresAt = new Date(now + extendMs).toISOString();
     writeLedger(env, ledger);
     return { ok: true, lease };
@@ -1065,8 +1156,8 @@ async function handleRelease(args, { cwd, env, write, warn }) {
     const lease = findLeaseByTarget(ledger.leases, target);
     if (!lease) return { ok: true, released: [] };
     const mine = (caller && lease.threadId === caller) || real(lease.worktree || "") === callerWt;
-    if (!mine && !parsed.flags.force) {
-      return { ok: false, error: `refused: lease on :${lease.port} belongs to thread ${shortId(lease.threadId) || "?"} (${lease.worktree}); pass --force only if explicitly instructed` };
+    if (!mine) {
+      return { ok: false, error: `refused: lease on :${lease.port} belongs to thread ${shortId(lease.threadId) || "?"} (${lease.worktree}); it frees itself when its TTL ends, or run \`tedy runtime reap\` once it is stale or overstay` };
     }
     ledger.leases = ledger.leases.filter((l) => l.port !== lease.port);
     writeLedger(env, ledger);
@@ -1106,11 +1197,12 @@ async function handleStop(args, { cwd, env, write, warn, collectTruth, stopFn, n
     const live = port !== null ? (liveByPort.get(port) ?? null) : null;
     if (!lease && !live) return { ok: false, error: `no leased or listening runtime found for "${target}"` };
     const state = lease ? classifyLease(lease, liveByPort, now).state : "unmanaged";
-    const guard = canStopEntry({ lease, live, state, callerThread: caller, callerWorktree: callerWt, force: Boolean(parsed.flags.force) });
+    const guard = canStopEntry({ lease, live, state, callerThread: caller, callerWorktree: callerWt, callerTop: gitToplevel(cwd) });
     if (!guard.allowed) return { ok: false, error: guard.reason };
     const pid = live?.pid || lease?.serverPid || null;
     const ticks = live?.startTicks || lease?.serverStartTicks || null;
     const stopRes = pid ? await stopPidSafely(pid, ticks, stopFn) : { stopped: true, reason: "no-pid" };
+    if (!stopRes.stopped) return { ok: false, error: `could not stop pid ${pid} on :${port} (${stopRes.reason}); the lease is kept` };
     if (lease) {
       ledger.leases = ledger.leases.filter((l) => l.port !== lease.port);
       writeLedger(env, ledger);
@@ -1144,6 +1236,7 @@ async function handleReap(args, { cwd, env, write, warn, collectTruth, stopFn, n
     const ledger = readLedger(env);
     const liveByPort = (collectTruth || collectLiveListeners)();
     const reaped = [];
+    const failed = [];
     const kept = [];
     for (const lease of ledger.leases) {
       const { state, live } = classifyLease(lease, liveByPort, now);
@@ -1152,7 +1245,7 @@ async function handleReap(args, { cwd, env, write, warn, collectTruth, stopFn, n
         kept.push(lease);
         continue;
       }
-      const guard = canStopEntry({ lease, live, state, callerThread: caller, callerWorktree: callerWt, force: false });
+      const guard = canStopEntry({ lease, live, state, callerThread: caller, callerWorktree: callerWt });
       if (!guard.allowed && live) {
         kept.push(lease);
         continue;
@@ -1161,6 +1254,11 @@ async function handleReap(args, { cwd, env, write, warn, collectTruth, stopFn, n
       let action = dryRun ? `would-reap(${state})` : `reaped(${state})`;
       if (!dryRun && pid && live) {
         const stopRes = await stopPidSafely(pid, live.startTicks || lease.serverStartTicks, stopFn);
+        if (!stopRes.stopped) {
+          kept.push(lease);
+          failed.push({ port: lease.port, slot: lease.slot, project: lease.project, state, pid, action: `kept(${state}:${stopRes.reason})` });
+          continue;
+        }
         action = `stopped(${state}:${stopRes.reason})`;
       }
       reaped.push({ port: lease.port, slot: lease.slot, project: lease.project, state, pid, action });
@@ -1169,10 +1267,10 @@ async function handleReap(args, { cwd, env, write, warn, collectTruth, stopFn, n
       ledger.leases = kept;
       writeLedger(env, ledger);
     }
-    return { dryRun, reaped, remaining: kept.length };
+    return { dryRun, reaped, failed, remaining: kept.length };
   });
   if (parsed.flags.json) write(`${JSON.stringify(summary, null, 2)}\n`);
-  else write(`runtime reap${dryRun ? " (dry-run)" : ""}: ${summary.reaped.length} reaped, ${summary.remaining} active${summary.reaped.length ? ` (${summary.reaped.map((r) => `:${r.port}[${r.state}]`).join(", ")})` : ""}\n`);
+  else write(`runtime reap${dryRun ? " (dry-run)" : ""}: ${summary.reaped.length} reaped, ${summary.remaining} active${summary.reaped.length ? ` (${summary.reaped.map((r) => `:${r.port}[${r.state}]`).join(", ")})` : ""}${summary.failed.length ? `; could not stop ${summary.failed.map((r) => `:${r.port}(${r.action})`).join(", ")}` : ""}\n`);
   return 0;
 }
 

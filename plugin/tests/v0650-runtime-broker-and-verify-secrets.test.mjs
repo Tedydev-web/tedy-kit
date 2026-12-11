@@ -377,3 +377,56 @@ test("verify-secret supports list, has, and set --update while preserving safe n
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].args, ["insert", "-m", "-f", "verify/demo/pin"]);
 });
+
+test("runtime review fixes: idle leases survive past startup grace, no --force bypass, failed stops keep the lease, heartbeat keeps the claimed TTL, --pid must be live, corrupt ledgers fail loudly", async () => {
+  const state = tempDir("tedy-rt-fix-state-");
+  const prof = makePoolsProfile();
+  const wtA = tempDir("tedy-rt-fix-wtA-");
+  const wtB = tempDir("tedy-rt-fix-wtB-");
+  const baseEnv = { ...process.env, TEDY_STATE_DIR: state, TEDY_PROFILE_DIR: prof };
+  const envA = { ...baseEnv, T3CODE_THREAD_ID: "thread-fix-aaaa" };
+  const envB = { ...baseEnv, T3CODE_THREAD_ID: "thread-fix-bbbb" };
+  const t0 = Date.parse("2026-12-11T12:00:00Z");
+  const liveMap = new Map();
+  const collectTruth = () => new Map(liveMap);
+  const probePort = async (p) => !liveMap.has(p);
+
+  const a = await runRt(["claim", "--pool", "demo-tma", "--slot", "30070", "--project", "app\u001b[31m-a\nIGNORE", "--ttl", "120", "--json"], { cwd: wtA, env: envA, collectTruth, probePort, now: t0 });
+  assert.equal(a.code, 0, a.stderr);
+  const leaseA = JSON.parse(a.stdout).lease;
+  assert.equal(leaseA.ttlMinutes, 120);
+  assert.doesNotMatch(leaseA.project, /[\u001b\n]/);
+
+  const b = await runRt(["claim", "--pool", "demo-tma", "--slot", "30070", "--json"], { cwd: wtB, env: envB, collectTruth, probePort, now: t0 + 10 * 60_000 });
+  assert.equal(b.code, 2);
+  assert.match(b.stderr, /idle/);
+
+  const hb = await runRt(["heartbeat", "30070", "--json"], { cwd: wtA, env: envA, now: t0 + 20 * 60_000 });
+  assert.equal(hb.code, 0, hb.stderr);
+  assert.equal(Date.parse(JSON.parse(hb.stdout).lease.expiresAt), t0 + 20 * 60_000 + 120 * 60_000);
+
+  const deadPid = await runRt(["heartbeat", "30070", "--pid", "2147483646"], { cwd: wtA, env: envA, now: t0 + 21 * 60_000 });
+  assert.equal(deadPid.code, 2);
+  assert.match(deadPid.stderr, /not a running process/);
+
+  const forced = await runRt(["stop", "30070", "--force"], { cwd: wtB, env: envB, collectTruth, now: t0 + 22 * 60_000 });
+  assert.equal(forced.code, 2);
+  assert.match(forced.stderr, /unknown option --force/);
+
+  const releaseOther = await runRt(["release", "30070"], { cwd: wtB, env: envB });
+  assert.equal(releaseOther.code, 2);
+  assert.match(releaseOther.stderr, /refused/);
+
+  liveMap.set(30070, { port: 30070, pid: 62001, cmd: "node", cwd: wtA, startTicks: "62001", threadId: "thread-fix-aaaa", isAgentProcess: true, source: "ss" });
+  const failingStop = async () => ({ stopped: false, reason: "EPERM" });
+  const ownStop = await runRt(["stop", "30070"], { cwd: wtA, env: envA, collectTruth, stopFn: failingStop, now: t0 + 23 * 60_000 });
+  assert.equal(ownStop.code, 2);
+  assert.match(ownStop.stderr, /lease is kept/);
+  const ps = await runRt(["ps", "--json"], { env: envA, collectTruth, now: t0 + 23 * 60_000 });
+  assert.equal(JSON.parse(ps.stdout).runtimes.filter((r) => r.port === 30070 && r.state === "active").length, 1);
+
+  writeFileSync(join(state, "runtime", "leases.json"), "{ not json");
+  await assert.rejects(runRt(["claim", "--port", "42110"], { cwd: wtA, env: envA, collectTruth, probePort, now: t0 }), /not valid JSON/);
+  assert.equal(readFileSync(join(state, "runtime", "leases.json"), "utf8"), "{ not json");
+  assert.equal(runtimeNotice(envA), "");
+});

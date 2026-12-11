@@ -5014,7 +5014,7 @@
         "**Cross-project zero-daemon runtime broker under `tedy runtime` (`plugin/lib/runtime-broker.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/lib/kit-governan",
         "**Named slot pools + dynamic ranges:** Reads optional per-user slot definitions from `<profile>/runtime-pools.json` (each pool lists ports paired with public HTTPS tunnel URLs, app",
         "**TOCTOU-free advisory ledger + live OS truth:** Stores leases in `<state>/runtime/leases.json` protected by an `O_EXCL` lockfile (`<state>/runtime/ledger.lock`) with atomic `renam",
-        "**7 explicit states and cross-thread ownership rails:** Classifies each runtime as `active`, `idle`, `stale` (PID exited or reused), `overstay` (past TTL, default `30m`, clamped `5",
+        "**7 explicit states and cross-thread ownership rails:** Classifies each runtime as `active`, `idle` (leased within TTL with no live server yet, which no other thread may purge or t",
         "**Zero-spawn `SessionStart` runtime banner (`plugin/lib/session-hooks.mjs`, `plugin/lib/antigravity-hook.mjs`):** `formatActiveRuntimesLine` reads `<state>/runtime/leases.json` dir",
         "**CLI registry parity (`plugin/lib/cli-registry.mjs`):** `tedy runtime ps` and `tedy runtime pools` are pure read-only commands (`isReadOnlyTedyArgs`); `tedy runtime <subcommand>` "
       ],
