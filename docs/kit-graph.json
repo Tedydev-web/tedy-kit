@@ -1355,7 +1355,7 @@
       "date": "2026-11-17",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-17 (user decisions: the scope with credential and SSM writes and the expert reframe that morning, the prod refusals at 15:45, and the first real assess and design run on a project judged passed at 17:25). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as shipped, and the threat model.",
+      "statusLine": "Status: accepted 2026-11-17 (user decisions: the scope with credential and SSM writes and the expert reframe that morning, the prod refusals at 15:45, and the first real assess and design run on a project judged passed at 17:25). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as shipped, and the threat model. Extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env inspect|clip|run` blind `.env` broker: redacted read-only `inspect` on local `.env*` files and mapped `dev`/`staging` SSH environments, plus `clip`/`run` strictly on local non-prod paths and mapped `dev`/`staging` SSH environments verified by `infra-gate` and `tierOf`).",
       "decisionBullets": [
         "The kit's research on DevOps guardrails left two questions open: whether a PreToolUse hook's `ask` still prompts in `bypassPermissions` mode on Claude Code 2.1.325, and whether the",
         "This machine runs `bypassPermissions` by default, so the infra gate's fallback ask and any redaction backstop depend on both answers.",
@@ -1365,7 +1365,12 @@
         "The status line read `bypass permissions on` at the same time."
       ],
       "predecessors": [],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0094",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0029"
       ],
@@ -2161,7 +2166,7 @@
       "date": "2026-11-26",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync; amended 2026-11-30 (user decision: the kit's command creates the store and writes an entry, so the user runs no `pass` command), which reverses the first form of decision 1, the last sentence of decision 2 and \"No write path\" in decision 6; amended again 2026-11-30 for v0.35.1 (user decision: the personal store uses only a gpg key the user named `personal-verify`); amended 2026-12-01 (user decision, the tester batch of the whole-kit audit: a helper that fails exits 1, decision 8)",
+      "statusLine": "Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync; amended 2026-11-30 (user decision: the kit's command creates the store and writes an entry, so the user runs no `pass` command), which reverses the first form of decision 1, the last sentence of decision 2 and \"No write path\" in decision 6; amended again 2026-11-30 for v0.35.1 (user decision: the personal store uses only a gpg key the user named `personal-verify`); amended 2026-12-01 (user decision, the tester batch of the whole-kit audit: a helper that fails exits 1, decision 8); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env` blind `.env` inspection, clipboard handoff, and execution alongside personal pass verification)",
       "decisionBullets": [
         "**One personal store at a fixed path.** `~/.password-store-personal`. The path is a constant, because a setting could be pointed elsewhere from a session. First form, 2026-11-26: c",
         "**One command reads it.** `verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>` reads each entry with `pass show` under that store, writes each ",
@@ -2171,7 +2176,12 @@
         "**Left out.** No audit line, no approval per read or per write, no binding of an entry to one helper, no overwrite, no delete, no listing of entries. First form: no write path at a"
       ],
       "predecessors": [],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0094",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0053"
       ],
@@ -4839,7 +4849,7 @@
       "date": "2026-12-10",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-10 (user decision: approved the 5-step `v0.64.1` fix eliminating repeated `[AP-<8hex>]` double-asking observed in live `~/.local/state/tedy/gate-log.jsonl` transcripts while preserving fail-closed SHA-256 command and file-digest binding). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md).",
+      "statusLine": "Status: accepted 2026-12-10 (user decision: approved the 5-step `v0.64.1` fix eliminating repeated `[AP-<8hex>]` double-asking observed in live `~/.local/state/tedy/gate-log.jsonl` transcripts while preserving fail-closed SHA-256 command and file-digest binding). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (no-op same-cwd `cd;` and read-only stdin `grep`/`cut` wrappers).",
       "decisionBullets": [
         "**Strict-allowlist shell canonicalization and hardened grant boundaries (`plugin/lib/action-grant.mjs`, `plugin/gates/publish-quote-gate.mjs`).**",
         "Add and export `canonicalizeShellForFingerprint(command, cwd)` using a quote-aware, stack-balanced top-level scanner (`scanTopLevel`, `parseLiteralWords`, `isBenignReadOnlyFilter`)",
@@ -4858,7 +4868,12 @@
           "kind": "refines"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0094",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0092"
       ],
@@ -4925,6 +4940,57 @@
         "plugin/skills/review-pr/references/follow-up.md",
         "plugin/trackers/github/reference.md",
         "plugin/trackers/openproject/reference.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0094",
+      "file": "docs/adr/0094-env-safe-blind-broker-and-canonical-ap-wrappers.md",
+      "title": "Zero-daemon blind `.env` broker (`tedy env inspect|clip|run`) and canonical `[AP]` no-op `cd;` / read-only `grep`/`cut` wrappers",
+      "date": "2026-12-11",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-11 (user decisions: D1 build full `inspect` + `clip` + `run` broker for local and mapped `dev`/`staging` `.env` files plus fix measured `[AP-<8hex>]` double-asks; D2 allow `clip` directly on local/`dev`/`staging` with paste-once or 45s hash-checked wipe, hard-refusing `prod`/unknown; D3 keep `Read(**/.env.*)` denied in user settings and route all `.env`/`.env.example` reads through `tedy env inspect`). Extends [ADR 0029](0029-devops-role-boundary-is-credentials.md), [ADR 0053](0053-a-verify-recipe-reads-its-secrets-from-a-personal-pass-store-through-one-command.md), and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md).",
+      "decisionBullets": [
+        "**Zero-daemon blind `.env` broker wired under `tedy env <inspect|clip|run>` (`plugin/lib/env-safe.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/cli-registry.mjs`, keeping `kit.manif",
+        "**Strict source confinement (local or mapped `dev`/`staging` SSH only):**",
+        "Local sources must have a `.env` basename (`^\\.env(?:\\.[A-Za-z0-9._-]+)?$` or `^[A-Za-z0-9._-]+\\.env$`), resolve outside protected credential/profile/state roots (checked against b",
+        "Remote sources require `--env <map>/<environment>` resolved via `loadInventory`, `resolveEnvironment`, and cross-map `tierOfTarget` (`plugin/lib/infra-classify.mjs`, `plugin/lib/in",
+        "**`tedy env inspect` (Tier 0 read-only):** Parses `.env` with a clean-room 0-dep parser (supporting multiline single-quoted and double-quoted values). For template files (`.env.exa",
+        "**`tedy env clip` (Zero-knowledge clipboard handoff):** Resolves `--key <KEY>` (with strict `--rewrite-host <host[:port]>` port `1..65535` + post-assignment verification for SSH tu"
+      ],
+      "predecessors": [
+        {
+          "id": "0029",
+          "kind": "extends"
+        },
+        {
+          "id": "0053",
+          "kind": "extends"
+        },
+        {
+          "id": "0092",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0094"
+      ],
+      "livePaths": [
+        "kit.manifest.json",
+        "plugin/gates/infra-gate.mjs",
+        "plugin/lib/action-grant.mjs",
+        "plugin/lib/cli-registry.mjs",
+        "plugin/lib/deploy-tiers.mjs",
+        "plugin/lib/env-safe.mjs",
+        "plugin/lib/infra-classify.mjs",
+        "plugin/lib/infra-run-env.mjs",
+        "plugin/lib/shell-unreadable.mjs",
+        "plugin/lib/tedy-cli.mjs",
+        "plugin/shared/app-run.md",
+        "plugin/shared/decision-points.md",
+        "plugin/skills/devops/references/operate.md"
       ],
       "historicalPaths": []
     }
@@ -6069,6 +6135,24 @@
       "target": "0074",
       "kind": "extends",
       "clause": "Extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (`knownGitLeaks === 0` ratchet, 16 red-team vectors, `granted-one"
+    },
+    {
+      "source": "0094",
+      "target": "0029",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env inspect|clip|run` blind `.env` broker: redacted read-only `inspect` on local `.env*` file"
+    },
+    {
+      "source": "0094",
+      "target": "0053",
+      "kind": "extends",
+      "clause": "extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env` blind `.env` inspection, clipboard handoff, and execution alongside personal pass verifi"
+    },
+    {
+      "source": "0094",
+      "target": "0092",
+      "kind": "extends",
+      "clause": "extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (no-op same-cwd `cd"
     }
   ],
   "movedPaths": {
@@ -8385,9 +8469,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 12,
-      "headAdr": "0090",
+      "totalAdrs": 13,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0090",
         "0089",
         "0087",
@@ -8869,9 +8954,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/infra-gate.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0093",
+      "totalAdrs": 12,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0093",
         "0067",
         "0064",
@@ -9355,9 +9441,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/action-grant.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0092",
+      "totalAdrs": 10,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0092",
         "0090",
         "0086",
@@ -9600,9 +9687,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/cli-registry.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0089",
+      "totalAdrs": 7,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0089",
         "0082",
         "0081",
@@ -9739,9 +9827,11 @@
       "historicalAdrs": []
     },
     "plugin/lib/deploy-tiers.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0026",
-      "governingAdrs": [],
+      "totalAdrs": 2,
+      "headAdr": "0094",
+      "governingAdrs": [
+        "0094"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0026",
@@ -9958,6 +10048,15 @@
         "0078",
         "0077",
         "0068"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/env-safe.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0094",
+      "governingAdrs": [
+        "0094"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -10398,9 +10497,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/infra-classify.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0064",
+      "totalAdrs": 9,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0064",
         "0059",
         "0040",
@@ -10439,9 +10539,11 @@
       "historicalAdrs": []
     },
     "plugin/lib/infra-run-env.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0026",
-      "governingAdrs": [],
+      "totalAdrs": 3,
+      "headAdr": "0094",
+      "governingAdrs": [
+        "0094"
+      ],
       "partiallyAmendedAdrs": [
         {
           "id": "0026",
@@ -12018,9 +12120,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-unreadable.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0093",
+      "totalAdrs": 8,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0093",
         "0090",
         "0077",
@@ -12189,9 +12292,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/tedy-cli.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0091",
+      "totalAdrs": 10,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0091",
         "0089",
         "0087",
@@ -12852,9 +12956,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 7,
-      "headAdr": "0091",
+      "totalAdrs": 8,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0091",
         "0085",
         "0080",
@@ -12897,9 +13002,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 21,
-      "headAdr": "0092",
+      "totalAdrs": 22,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0092",
         "0091",
         "0087",
@@ -14543,9 +14649,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/operate.md": {
-      "totalAdrs": 9,
-      "headAdr": "0093",
+      "totalAdrs": 10,
+      "headAdr": "0094",
       "governingAdrs": [
+        "0094",
         "0093",
         "0091",
         "0083",
@@ -19616,6 +19723,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/env-safe.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/gate-dispatch.mjs",
       "kind": "specifies"
     },
@@ -20177,6 +20289,11 @@
     {
       "from": "docs/specs/three-layer-architecture.md",
       "to": "plugin/lib/draft-lint.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/three-layer-architecture.md",
+      "to": "plugin/lib/env-safe.mjs",
       "kind": "specifies"
     },
     {
@@ -21688,6 +21805,56 @@
       "from": "plugin/lib/dual-host-smoke.mjs",
       "to": "plugin/scripts/session-hooks.mjs",
       "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/infra-classify-aws.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/infra-classify.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/infra-run-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/infra-run-secrets.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/process-safety.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/profile-config.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/env-safe.mjs",
+      "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/lib/evidence.mjs",
@@ -23635,6 +23802,11 @@
       "kind": "cli-call"
     },
     {
+      "from": "plugin/lib/shell-unreadable.mjs",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "cli-call"
+    },
+    {
       "from": "plugin/lib/source-pin-git.mjs",
       "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
@@ -23791,7 +23963,7 @@
     },
     {
       "from": "plugin/lib/tedy-cli.mjs",
-      "to": "plugin/lib/handoff.mjs",
+      "to": "plugin/lib/env-safe.mjs",
       "kind": "imports"
     },
     {
@@ -23847,6 +24019,11 @@
     {
       "from": "plugin/lib/tedy-cli.mjs",
       "to": "plugin/scripts/domain-check.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/tedy-cli.mjs",
+      "to": "plugin/scripts/handoff.mjs",
       "kind": "cli-call"
     },
     {
@@ -24381,6 +24558,11 @@
     },
     {
       "from": "plugin/shared/app-run.md",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/shared/app-run.md",
       "to": "plugin/scripts/ui-layout-check.mjs",
       "kind": "cli-call"
     },
@@ -24397,6 +24579,11 @@
     {
       "from": "plugin/shared/app-run.md",
       "to": "plugin/shared/ui-craft.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/app-run.md",
+      "to": "plugin/skills/devops/references/operate.md",
       "kind": "markdown-ref"
     },
     {
@@ -25242,6 +25429,11 @@
     {
       "from": "plugin/skills/devops/references/operate.md",
       "to": "plugin/scripts/infra-run.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/skills/devops/references/operate.md",
+      "to": "plugin/scripts/tedy.mjs",
       "kind": "cli-call"
     },
     {
@@ -30600,6 +30792,56 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/gates/infra-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/gates/review-run-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/lib/env-safe.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/lib/infra-classify.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0645-env-safe-and-ap-canonical.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/verification-contracts.test.mjs",
       "to": "plugin/shared/app-run.md",
       "kind": "tests"
@@ -30895,7 +31137,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 248,
+      "totalModules": 249,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

@@ -1,6 +1,6 @@
 # 0029: The DevOps role's boundary is the credentials, and the kit catches mistakes
 
-Status: accepted 2026-11-17 (user decisions: the scope with credential and SSM writes and the expert reframe that morning, the prod refusals at 15:45, and the first real assess and design run on a project judged passed at 17:25). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as shipped, and the threat model.
+Status: accepted 2026-11-17 (user decisions: the scope with credential and SSM writes and the expert reframe that morning, the prod refusals at 15:45, and the first real assess and design run on a project judged passed at 17:25). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as shipped, and the threat model. Extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env inspect|clip|run` blind `.env` broker: redacted read-only `inspect` on local `.env*` files and mapped `dev`/`staging` SSH environments, plus `clip`/`run` strictly on local non-prod paths and mapped `dev`/`staging` SSH environments verified by `infra-gate` and `tierOf`).
 
 ## Context
 

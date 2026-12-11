@@ -248,7 +248,7 @@ export function run() {
           summary,
           { extraFingerprints: extra, anyOf: true },
         );
-        tokenLine = `\nApproval token: [AP-${staged.token}]\n`;
+        tokenLine = `\nApproval token: [AP-${staged.token}] (run the printed command verbatim after approval — no cd ...; or $(...) wrappers)\n`;
       } catch (stageError) {
         logGate({ hook: "publish-batch", decision: "stage-summary-error", error: stageError.message });
       }

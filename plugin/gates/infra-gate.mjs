@@ -1,11 +1,12 @@
-import { basename } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deny, ask, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { classifyArgv, classifyCommand, loadInventory, MEANING, UNREADABLE_WHY } from "../lib/infra-classify.mjs";
+import { classifyArgv, classifyCommand, loadInventory, MEANING, tierOfTarget, UNREADABLE_WHY } from "../lib/infra-classify.mjs";
 import { resolveEnvironment } from "../lib/infra-run-env.mjs";
 import { readRecord } from "../lib/infra-run-preview.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
-import { stateDir } from "../lib/state-dir.mjs";
+import { KILL_FILE, stateDir } from "../lib/state-dir.mjs";
 import { mainTranscript, shownSince, transcriptSince } from "./publish-quote-gate.mjs";
 import { INTERPRETER, scriptOperand } from "../lib/shell-program-arguments.mjs";
 import { tokenize, walkCommands } from "../lib/shell-segments.mjs";
@@ -13,7 +14,12 @@ import { bashInputs, CTX_TOOL, globMatches, loadAskRules, REWRITE, strippedWords
 
 export const RUNNER = fileURLToPath(new URL("../scripts/infra-run.mjs", import.meta.url));
 const RUNNER_SCRIPT = /(?:^|\/)infra-run\.mjs$/;
+const TEDY_CLI_SCRIPT = /(?:^|\/)(?:tedy|tedy-cli)\.mjs$/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const ENV_SAFE_OVERRIDE_VARS = /^(?:TEDY_PROFILE_DIR|TEDY_STATE_DIR|TEDY_INFRA_OFF|XDG_CONFIG_HOME|XDG_STATE_HOME|HOME)=/;
+const ENV_SAFE_REMOTE_PATH_RE = /^\/[A-Za-z0-9._/@:+-]+$/;
+const ENV_SAFE_BASENAME_RE = /^(?:\.env(?:\.[A-Za-z0-9._-]+)?|[A-Za-z0-9._-]+\.env)$/;
+const ENV_SAFE_PROD_SEG_RE = /(?:^|[._-])(?:prod|production)(?:$|[._-])/i;
 export const CTX_RUNNER_REASON = "tedy infra gate: this calls infra-run.mjs from a context-mode tool, where the one-way [AP-<8hex>] approval gate cannot verify it. Run it as a plain Bash command of its own, `node <plugin>/scripts/infra-run.mjs <verb> <map>/<environment> -- …`, so it passes through the [AP-<8hex>] gate.";
 
 const NO_RUNNER = {
@@ -96,10 +102,114 @@ function runnerRefusal(call, inventory) {
   return found?.prodRefused ? reasonFor(found) : null;
 }
 
+function envSafeCall(segment) {
+  const all = tokenize(segment);
+  const envOverrides = [];
+  let rest = null;
+  for (let i = 0; i < all.length; i += 1) {
+    const tok = all[i];
+    if (tok === "--") break;
+    if (ENV_SAFE_OVERRIDE_VARS.test(tok)) {
+      envOverrides.push(tok.split("=")[0]);
+      continue;
+    }
+    const prog = basename(tok);
+    if ((prog === "tedy" || TEDY_CLI_SCRIPT.test(tok)) && all[i + 1] === "env") {
+      rest = all.slice(i + 1);
+      break;
+    }
+    if (INTERPRETER.test(prog)) {
+      const { script, index } = scriptOperand(prog, all.slice(i + 1));
+      if (script !== undefined && TEDY_CLI_SCRIPT.test(script) && all[i + 1 + index + 1] === "env") {
+        rest = all.slice(i + 1 + index + 1);
+        break;
+      }
+    }
+  }
+  if (!rest) return null;
+  const sub = rest[1] ?? "";
+  const subArgs = rest.slice(2);
+  const split = sub === "run" ? subArgs.indexOf("--") : -1;
+  const headArgs = split >= 0 ? subArgs.slice(0, split) : subArgs;
+  let envSpec = null;
+  let remoteFile = null;
+  let host = null;
+  for (let i = 0; i < headArgs.length; i += 1) {
+    const a = headArgs[i];
+    if (a === "--env" && headArgs[i + 1] !== undefined) {
+      envSpec = headArgs[i + 1];
+      i += 1;
+    } else if (a.startsWith("--env=")) {
+      envSpec = a.slice("--env=".length);
+    } else if (a === "--remote-file" && headArgs[i + 1] !== undefined) {
+      remoteFile = headArgs[i + 1];
+      i += 1;
+    } else if (a.startsWith("--remote-file=")) {
+      remoteFile = a.slice("--remote-file=".length);
+    } else if (a === "--host" && headArgs[i + 1] !== undefined) {
+      host = headArgs[i + 1];
+      i += 1;
+    } else if (a.startsWith("--host=")) {
+      host = a.slice("--host=".length);
+    }
+  }
+  return { sub, envSpec, remoteFile, host, hasRemote: Boolean(envSpec || remoteFile), envOverrides };
+}
+
+function envSafeVerdict(call, { fromContext, state, inventory }) {
+  if (call.envOverrides.length) {
+    return { allow: false, reason: `tedy infra gate: cannot override ${call.envOverrides.join(", ")} on \`tedy env\`; run it directly against the user's real profile and state directory.` };
+  }
+  if (!call.hasRemote) return null;
+  if (fromContext) {
+    return { allow: false, reason: "tedy infra gate: remote `tedy env --env ...` cannot run inside a context-mode tool; run it as a plain Bash command." };
+  }
+  if (process.env.TEDY_INFRA_OFF || existsSync(join(state, KILL_FILE))) {
+    return { allow: false, reason: "tedy infra gate: the infra kill switch is active, so remote `tedy env` is refused." };
+  }
+  if (!call.envSpec || !call.remoteFile) {
+    return { allow: false, reason: "tedy infra gate: remote `tedy env` requires both --env <map>/<dev|staging> and --remote-file </abs/.env>." };
+  }
+  if (!ENV_SAFE_REMOTE_PATH_RE.test(call.remoteFile) || call.remoteFile.split("/").includes("..")) {
+    return { allow: false, reason: "tedy infra gate: --remote-file must be a clean absolute POSIX path with no '..' or shell metacharacters." };
+  }
+  const remoteBase = posix.basename(call.remoteFile);
+  if (!ENV_SAFE_BASENAME_RE.test(remoteBase)) {
+    return { allow: false, reason: `tedy infra gate: remote file ${remoteBase} is not a .env file.` };
+  }
+  if (call.remoteFile.split("/").some((seg) => seg && ENV_SAFE_PROD_SEG_RE.test(seg))) {
+    return { allow: false, reason: `tedy infra gate: prod-named remote env path (${call.remoteFile}) is refused.` };
+  }
+  const context = resolveEnvironment(inventory, call.envSpec);
+  if (context.refusal) {
+    return { allow: false, reason: `tedy infra gate: remote \`tedy env\` refused (${context.refusal}).` };
+  }
+  if (context.tier !== "dev" && context.tier !== "staging") {
+    return { allow: false, reason: `tedy infra gate: ${context.spec} is tier ${context.tier}; \`tedy env\` only allows mapped dev or staging environments, never prod or unknown.` };
+  }
+  if (!context.hosts.length) {
+    return { allow: false, reason: `tedy infra gate: ${context.spec} maps no SSH host in infra.json.` };
+  }
+  const host = call.host || context.hosts[0];
+  if (!context.hosts.includes(host) || host.startsWith("-")) {
+    return { allow: false, reason: `tedy infra gate: host ${host} is not mapped to ${context.spec}.` };
+  }
+  const hostTier = tierOfTarget(inventory, { kind: "host", name: host });
+  if (hostTier !== "dev" && hostTier !== "staging") {
+    return { allow: false, reason: `tedy infra gate: host ${host} resolves to tier ${hostTier} across project maps; \`tedy env\` refuses prod or unknown hosts.` };
+  }
+  return null;
+}
+
 function runnerVerdicts(command, cwd, { fromContext, state, input, inventory }) {
   const verdicts = [];
   for (const { text, changesDir } of walkCommands(command, cwd).parts) {
     if (changesDir) continue;
+    const envCall = envSafeCall(text);
+    if (envCall) {
+      const envDecision = envSafeVerdict(envCall, { fromContext, state, inventory });
+      if (envDecision) verdicts.push(envDecision);
+    }
     const call = runnerCall(text);
     if (!call) continue;
     if (fromContext) {
@@ -140,7 +250,7 @@ export function run() {
   try {
     const fromContext = CTX_TOOL.test(tool);
     const code = input.tool_input?.code;
-    if (fromContext && input.tool_input?.language !== "shell" && typeof code === "string" && /infra-run\.mjs/.test(code)) {
+    if (fromContext && input.tool_input?.language !== "shell" && typeof code === "string" && /(?:infra-run|env-safe)\.mjs|(?:tedy|tedy-cli)\.mjs[^\n]{0,80}\benv\b/.test(code)) {
       logGate({ hook: "infra-gate", decision: "deny", class: "runner", tool, cwd: input.cwd, reason: CTX_RUNNER_REASON });
       deny(CTX_RUNNER_REASON);
       return;

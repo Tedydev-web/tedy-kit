@@ -40,6 +40,8 @@ When the recipe drives a browser, `browser-driver.md` beside this file says how 
 
 A recipe may name an entry of the user's personal pass store (`verify/<entry>`) for a value it reuses between sessions. Read it only through `node <plugin>/scripts/verify-secret.mjs run --file <NAME_FILE>=verify/<entry> -- <the recipe's helper>`, which hands the helper a file and masks the value in its output. Exit 3 means the store is missing or locked, or lacks the entry: ask the user for the value the way the recipe says, and do not retry. Exit 2 means the command or the store is refused, for one a store whose key is not the one named `personal-verify`: tell the user and ask for no value. Exit 1 with `the helper exited <n>` means the store was read and the helper itself failed: read its output. Never run `pass` yourself. Write to that store only when the user asks to keep a value: `node <plugin>/scripts/verify-secret.mjs init` once when the store is missing, then `node <plugin>/scripts/verify-secret.mjs set verify/<entry> --from <file>` with the file the host's secret prompt delivered. `set` never overwrites an entry.
 
+When a local or dev/staging test helper needs keys from a `.env` file (or you need to inspect `.env`/`.env.example` keys or copy a non-prod DB URI directly to the user's clipboard without printing secrets), use `node <plugin>/scripts/tedy.mjs env inspect|clip|run` (`<plugin>/skills/devops/references/operate.md`); `clip` and `run` work only on local non-prod `.env` files or mapped `dev`/`staging` SSH environments and scrub all secret variants from output.
+
 These are not evidence of the flow: a render in isolation, a mocked API, or a run against a shared environment that does not hold the branch's code.
 
 ## Evidence report

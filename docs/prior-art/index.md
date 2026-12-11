@@ -12,14 +12,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 35 entries
 - frontend: 3 entries
 - governance: 36 entries
-- guardrails: 54 entries
-- infra: 6 entries
+- guardrails: 57 entries
+- infra: 7 entries
 - platform: 37 entries
 - product-pm: 9 entries
 - qa: 18 entries
 - release: 12 entries
 - research: 9 entries
-- security: 35 entries
+- security: 38 entries
 - testing: 29 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -1096,6 +1096,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A run with skips is not green, and the count comes from the runner's summary
   - Drive every gate with the payload Claude Code sends (v3.38.0)
   - P1 (test written and run red before the fix)
+- [avhn/secret](avhn-secret.md): studying clean-room patterns for names-only secret inspection, selective key injection, and auto-clearing clipboard handoff for AI coding agents
+  - Separate read-only inspection (`inspect`), selective blind execution (`run`), and timed auto-clearing clipboard handoff (`clip`) as a zero-daemon accident-prevention broker so secrets never enter the LLM context or session transcript
+  - Hash-check the clipboard before clearing after the TTL so timed wipes never erase unrelated content the user copied later, and pass only the digest (never the secret) to the cleanup timer
 - [backnotprop/pstack](backnotprop-pstack.md): you turn recurring agent mistakes into architectural or lint invariants instead of piling up prompt prose
   - Flag newly added type/lint suppression pragmas (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `biome-ignore`, `# type
 - [Bil0000/Hill-Climb](bil0000-hill-climb.md): designing any agent loop that must not pass by editing its own tests, checks or runner config
@@ -1143,6 +1146,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Take design rationale from commits and PR discussions (why line 9)
   - Not taken
   - Not taken
+- [dmno-dev/varlock](dmno-dev-varlock.md): letting AI coding agents inspect environment configuration and run commands without exposing secret values in model context or transcripts
+  - Default-sensitive classification that separates safe structural config (ports, booleans, credential-stripped URIs) from redacted secrets lets agents reason about `.env` without reading plaintext values
+  - Always parse and strip userinfo credentials and sensitive query params from connection URIs even on non-sensitive-looking keys, and scrub error messages as well as stdout
 - [dshakes/compass](compass.md): you set up hooks, a guardrail policy and a spend gate for Claude Code
   - Each guardrail rule is ablated against a labelled corpus and classed load-bearing, unmeasured, broken or inconclusive; CI fails on any broken rule or on unmeasured rules above a floor of 0, an unparseable ablation is inconclusive rather than a finding, and nothing is deleted automatically (S31, S10)
   - CI runs the MCP pin check and the doctor (also run in CI) runs the vendor manifest drift check (S12, S15, S5)
@@ -1296,6 +1302,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Keep user-facing roles inline rather than stacking multi-mode subtask trees, preserve active role identity across compaction, and never rely on stateful shell prompt escape sequences
 - [sscarduzio/elasticsearch-readonlyrest-plugin](readonlyrest-pr-conventions.md): a CI check refuses a PR without a ticket key and you design the escape hatch for a change that needs none
   - The ticket check stays strict and names its own escape hatch in the refusal, so the author learns the opt-out at the moment it is needed
+- [stevedcc/TokenSwap](stevedcc-tokenswap.md): designing blind secret execution wrappers for coding agents with exfiltrator blocklists and multi-encoding output scrubbing
+  - Block trivial dump binaries (`echo`, `printf`, `env`, `printenv`, `base64`, `xxd`, inline interpreter `-e`/`-c`, shells) under blind `run` while documenting honestly that same-UID wrappers stop accidental leaks rather than adversarial OS compromise
+  - Scrub JSON-escaped secret forms alongside raw, base64, and URL-encoded variants so JSON error stacks never echo injected values
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
   - After a harness change, prove the gate still blocks by driving a synthetic forbidden action through the installed hook and witnessing whether it ran, never by reading the gate's own log (S16, S8); a run that cannot prove it is reported broken, and the probe records the measured runtime version and a sha256 of the hook source
   - A hook timeout is a unit-sensitive contract with the harness, and a cancelled hook fails open there (S16, S26)
@@ -1326,6 +1335,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
   - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
   - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [dmno-dev/varlock](dmno-dev-varlock.md): letting AI coding agents inspect environment configuration and run commands without exposing secret values in model context or transcripts
+  - Default-sensitive classification that separates safe structural config (ports, booleans, credential-stripped URIs) from redacted secrets lets agents reason about `.env` without reading plaintext values
+  - Always parse and strip userinfo credentials and sensitive query params from connection URIs even on non-sensitive-looking keys, and scrub error messages as well as stdout
 - [dotenv-linter/dotenv-linter](dotenv-linter-dotenv-linter.md): env files must be compared key by key, or linted for duplicates and ordering
   - A file-to-file key diff misses a name the code reads that no env file lists yet.
 - [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
@@ -1796,6 +1808,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Keep `hooks.json` commands unquoted and relative (`node ./scripts/antigravity-hook.mjs <Event>`) and never emit `{}` on `PreToolUse`
 - [ast-grep/ast-grep](ast-grep.md): you write structural AST lint/hazard rules (`inside`, `has`, `not`, `stopBy`) to eliminate regex false positives without adding native Node N-API dependencies
   - Ship declarative AST rules in git-tracked YAML (`plugin/shared/ast-rules/`) with explicit `stopBy` boundaries and invoke `ast-grep` as an optional standalone CLI binary (never `@ast-grep/napi` or `sg`), backed by lexical/scope-aware JS/TS checks when absent
+- [avhn/secret](avhn-secret.md): studying clean-room patterns for names-only secret inspection, selective key injection, and auto-clearing clipboard handoff for AI coding agents
+  - Separate read-only inspection (`inspect`), selective blind execution (`run`), and timed auto-clearing clipboard handoff (`clip`) as a zero-daemon accident-prevention broker so secrets never enter the LLM context or session transcript
+  - Hash-check the clipboard before clearing after the TTL so timed wipes never erase unrelated content the user copied later, and pass only the digest (never the secret) to the cleanup timer
 - [BridgLabs/opencodereview](bridglabs-opencodereview.md): you decide how an AI reviewer is sandboxed, how its citations are checked mechanically, which revision its rule files come from, or whether its comments may post without a person
   - Check every reviewer citation mechanically (exact quote on the cited line, nearest within 3, tie fails), one repair, then drop with a warning and never call the review clean
   - Compare the reviewer's list of read files with the diff's file list in the same validator
@@ -1815,6 +1830,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
   - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
   - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [dmno-dev/varlock](dmno-dev-varlock.md): letting AI coding agents inspect environment configuration and run commands without exposing secret values in model context or transcripts
+  - Default-sensitive classification that separates safe structural config (ports, booleans, credential-stripped URIs) from redacted secrets lets agents reason about `.env` without reading plaintext values
+  - Always parse and strip userinfo credentials and sensitive query params from connection URIs even on non-sensitive-looking keys, and scrub error messages as well as stdout
 - [dubzzz/fast-check](dubzzz-fast-check.md): you fuzz shell/diff/comment parsers with seed-reproducible PRNG shrinking or verify stateful gate/grant invariants against a reference model
   - Audit shell, diff, and comment parsers with seed-reproducible grammar fuzzers, batched `bash` subshell differential oracles, and shrink-only leak ratchets
 - [elementalsouls/Claude-BugHunter](elementalsouls-claude-bughunter.md): you design how a reviewer or tester proves a finding before reporting it, what is written down when a finding is withdrawn, or how a run shows which areas got no verdict
@@ -1898,6 +1916,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A learning-only commit must touch only knowledge paths, else the run fails
 - [semgrep/semgrep](semgrep.md): you design line-number-invariant finding fingerprints (`match_based_id`) and rename-aware shrink-only baselines without mutating the git working tree
   - Reject Semgrep's binary and working-tree checkout model; key finding fingerprints by `(rule, path, sha256(dedented_snippet))` and read baseline blobs via `git show` in memory
+- [stevedcc/TokenSwap](stevedcc-tokenswap.md): designing blind secret execution wrappers for coding agents with exfiltrator blocklists and multi-encoding output scrubbing
+  - Block trivial dump binaries (`echo`, `printf`, `env`, `printenv`, `base64`, `xxd`, inline interpreter `-e`/`-c`, shells) under blind `run` while documenting honestly that same-UID wrappers stop accidental leaks rather than adversarial OS compromise
+  - Scrub JSON-escaped secret forms alongside raw, base64, and URL-encoded variants so JSON error stacks never echo injected values
 - [thedotmack/claude-mem](thedotmack-claude-mem.md): you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
   - Redact the secret shapes the kit misses before they reach the gate log
   - Bound the whole SessionStart field, notices and separators included

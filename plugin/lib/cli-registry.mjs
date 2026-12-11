@@ -154,6 +154,12 @@ export function isReadOnlyTedyArgs(args) {
   if (sub === "kb") return ["search", "agenda", "get", "stats", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "session") return ["search", "around", "recap", "recent", "stats", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "handoff") return ["list", "check", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "env") {
+    return (
+      ["inspect", "--help", "-h"].includes(args[1] ?? "--help") &&
+      !args.some((arg) => arg === "--env" || arg.startsWith("--env=") || arg === "--remote-file" || arg.startsWith("--remote-file="))
+    );
+  }
   if (sub === "outbox") return ["summary", "list", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "undo") return ["list", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "sync") return args.includes("--check");
@@ -169,6 +175,7 @@ export function isProfileGuardReadTedyArgs(args) {
   const sub = args[0] ?? "--help";
   const onlyHelp = args.length === 2 && (args[1] === "--help" || args[1] === "-h");
   if (sub === "ui-check") return !args.some((a) => a === "--chrome" || a.startsWith("--chrome="));
+  if (sub === "env" && ["inspect", "clip", "--help", "-h"].includes(args[1] ?? "--help")) return true;
   if (sub === "map" && ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", "set", "--help", "-h"].includes(args[1] ?? "--help")) return true;
   if ((sub === "init" || sub === "uninstall") && (args.includes("--dry-run") || onlyHelp)) return true;
   if (sub === "release" && (args.includes("--check") || onlyHelp)) return true;

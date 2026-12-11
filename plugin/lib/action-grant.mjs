@@ -549,7 +549,85 @@ function isBenignReadOnlyFilter(words) {
     }
     return true;
   }
+  if (cmd === "cut") {
+    const rangeRe = /^(?:\d+-\d+|\d+-|-\d+|\d+)(?:,(?:\d+-\d+|\d+-|-\d+|\d+))*$/;
+    let sawMode = false;
+    for (let i = 1; i < words.length; i += 1) {
+      const w = words[i];
+      if (w === "-s" || w === "--only-delimited" || w === "-n" || w === "--complement" || w === "-z" || w === "--zero-terminated") continue;
+      if ((w === "-c" || w === "-b" || w === "-f") && i + 1 < words.length && rangeRe.test(words[i + 1])) {
+        sawMode = true;
+        i += 1;
+        continue;
+      }
+      if (/^-[cbf]/.test(w) && rangeRe.test(w.slice(2))) {
+        sawMode = true;
+        continue;
+      }
+      if (/^--(?:bytes|characters|fields)=/.test(w) && rangeRe.test(w.slice(w.indexOf("=") + 1))) {
+        sawMode = true;
+        continue;
+      }
+      if (w === "-d" && i + 1 < words.length && words[i + 1].length <= 1) {
+        i += 1;
+        continue;
+      }
+      if (/^-d.$/.test(w) || /^--delimiter=.?$/.test(w) || /^--output-delimiter=[^\n\r]{0,16}$/.test(w)) continue;
+      return false;
+    }
+    return sawMode;
+  }
+  if (cmd === "grep") {
+    const longBool = new Set([
+      "--extended-regexp", "--fixed-strings", "--basic-regexp",
+      "--ignore-case", "--invert-match", "--word-regexp", "--line-regexp",
+      "--count", "--line-number", "--only-matching", "--quiet", "--silent",
+      "--no-messages", "--no-filename", "--text",
+    ]);
+    let hasPattern = false;
+    let seenPositional = false;
+    let afterDoubleDash = false;
+    for (let i = 1; i < words.length; i += 1) {
+      const w = words[i];
+      if (seenPositional) return false;
+      if (!afterDoubleDash && w === "--") {
+        afterDoubleDash = true;
+        continue;
+      }
+      if (!afterDoubleDash && w.startsWith("-")) {
+        if (longBool.has(w) || /^-[EFGivwxcnoqsha]+$/.test(w)) continue;
+        if ((w === "-e" || w === "--regexp") && i + 1 < words.length) {
+          hasPattern = true;
+          i += 1;
+          continue;
+        }
+        if (w.startsWith("--regexp=") && w.length > 9) {
+          hasPattern = true;
+          continue;
+        }
+        if ((w === "-m" || w === "-A" || w === "-B" || w === "-C") && i + 1 < words.length && /^\d+$/.test(words[i + 1])) {
+          i += 1;
+          continue;
+        }
+        if (/^-[mABC]\d+$/.test(w) || /^--(?:max-count|after-context|before-context|context)=\d+$/.test(w)) continue;
+        if (/^--color=(?:never|auto|always)$/.test(w)) continue;
+        return false;
+      }
+      if (hasPattern || seenPositional) return false;
+      seenPositional = true;
+      hasPattern = true;
+    }
+    return hasPattern;
+  }
   return false;
+}
+
+function literalCdTarget(head) {
+  const words = parseLiteralWords(head);
+  if (!words) return null;
+  if (words.length === 2 && words[0] === "cd" && words[1] && !words[1].startsWith("-")) return words[1];
+  if (words.length === 3 && words[0] === "cd" && words[1] === "--" && words[2] && words[2] !== "-") return words[2];
+  return null;
 }
 
 export function canonicalizeShellForFingerprint(command, cwd) {
@@ -562,7 +640,7 @@ export function canonicalizeShellForFingerprint(command, cwd) {
     initialScan.unclosed ||
     initialScan.hasHeredoc ||
     initialScan.hasTopNewline ||
-    initialScan.operators.some((op) => op.kind === ";" || op.kind === "||" || op.kind === "&" || op.kind === "\n")
+    initialScan.operators.some((op) => op.kind === "||" || op.kind === "&" || op.kind === "\n")
   ) {
     return { command: original, cwd: baseCwd };
   }
@@ -571,21 +649,25 @@ export function canonicalizeShellForFingerprint(command, cwd) {
   let text = original;
 
   const firstOp = initialScan.operators[0];
-  if (firstOp && firstOp.kind === "&&" && !initialScan.outputRedirects.some((pos) => pos < firstOp.start)) {
+  const semicolons = initialScan.operators.filter((op) => op.kind === ";");
+  if (semicolons.length > 0) {
+    if (semicolons.length > 1 || firstOp?.kind !== ";" || initialScan.outputRedirects.some((pos) => pos < firstOp.start)) {
+      return { command: original, cwd: baseCwd };
+    }
     const head = text.slice(0, firstOp.start).trim();
     const tail = text.slice(firstOp.end).trim();
-    const words = tail ? parseLiteralWords(head) : null;
-    if (words) {
-      let dir = null;
-      if (words.length === 2 && words[0] === "cd" && words[1] && !words[1].startsWith("-")) {
-        dir = words[1];
-      } else if (words.length === 3 && words[0] === "cd" && words[1] === "--" && words[2] && words[2] !== "-") {
-        dir = words[2];
-      }
-      if (dir) {
-        effectiveCwd = canonicalCwd(resolve(baseLogical, dir));
-        text = tail;
-      }
+    const dir = tail ? literalCdTarget(head) : null;
+    if (!dir || canonicalCwd(resolve(baseLogical, dir)) !== baseCwd) {
+      return { command: original, cwd: baseCwd };
+    }
+    text = tail;
+  } else if (firstOp && firstOp.kind === "&&" && !initialScan.outputRedirects.some((pos) => pos < firstOp.start)) {
+    const head = text.slice(0, firstOp.start).trim();
+    const tail = text.slice(firstOp.end).trim();
+    const dir = tail ? literalCdTarget(head) : null;
+    if (dir) {
+      effectiveCwd = canonicalCwd(resolve(baseLogical, dir));
+      text = tail;
     }
   }
 
@@ -696,7 +778,7 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
   const command = String(input?.tool_input?.command ?? input?.tool_input?.code ?? "").trim();
   if (tool === "Bash" || tool === "Monitor" || command) {
     const callerCwd = canonicalCwd(input?.cwd ?? process.cwd());
-    const { command: canonCommand, cwd: canonCwd } = canonicalizeShellForFingerprint(command, input?.cwd ?? process.cwd());
+    const { command: canonCommand, cwd: canonCwd } = canonicalizeShellForFingerprint(command, callerCwd);
     const cwdSuffix = canonCwd !== callerCwd ? ` in ${canonCwd}` : "";
     const { parts } = walkCommands(canonCommand, canonCwd);
     if (parts.length === 1) {
@@ -848,7 +930,7 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
   if (tool !== "Bash") return null;
   const command = String(input?.tool_input?.command ?? "").trim();
   const callerCwd = canonicalCwd(input?.cwd ?? process.cwd());
-  const { command: canonCommand, cwd: canonCwd } = canonicalizeShellForFingerprint(command, input?.cwd ?? process.cwd());
+  const { command: canonCommand, cwd: canonCwd } = canonicalizeShellForFingerprint(command, callerCwd);
   const sameCwd = canonCwd === callerCwd;
   const { parts } = walkCommands(canonCommand, canonCwd);
   if (parts.length !== 1) return null;

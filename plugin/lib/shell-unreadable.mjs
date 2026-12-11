@@ -77,6 +77,25 @@ const inlineCodeBlocked = (text) => {
 };
 export { CTX_TOOL };
 
+export function envRunChildOffset(tokens, start = 0) {
+  const head = tokens[start];
+  if (!head || tokens.length - start < 4) return -1;
+  const prog = basename(head);
+  let restOffset = -1;
+  if (prog === "tedy" || prog === "tedy.mjs" || prog === "tedy-cli.mjs") {
+    restOffset = start + 1;
+  } else if ((prog.startsWith("node") || prog === "bun" || prog === "deno") && INTERPRETER.test(prog)) {
+    const { script, index } = scriptOperand(prog, tokens.slice(start + 1));
+    if (script !== undefined) {
+      const base = basename(script);
+      if (base === "tedy.mjs" || base === "tedy-cli.mjs") restOffset = start + 1 + index + 1;
+    }
+  }
+  if (restOffset === -1 || tokens[restOffset] !== "env" || tokens[restOffset + 1] !== "run") return -1;
+  const split = tokens.indexOf("--", restOffset + 2);
+  return split !== -1 && split + 1 < tokens.length ? split + 1 : -1;
+}
+
 export function strippedWords(segment, keep = new Set()) {
   const quoted = [];
   const all = tokenize(segment, quoted);
@@ -87,6 +106,11 @@ export function strippedWords(segment, keep = new Set()) {
       const before = all[at];
       if (at < all.length) all[at] = all[at].replace(/^[({!]+/, "");
       skip = redirectLength(all, at, before !== all[at], quoted);
+    }
+    const envChild = envRunChildOffset(all, at);
+    if (envChild !== -1) {
+      at = envChild;
+      continue;
     }
     const flags = keep.has(basename(all[at] ?? "")) ? undefined : WRAPPERS.get(basename(all[at] ?? ""));
     if (!flags) break;
