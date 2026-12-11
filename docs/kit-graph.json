@@ -28832,6 +28832,11 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/test-isolation-host-markers.test.mjs",
+      "to": "plugin/tests/test-isolation.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/test-isolation.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
