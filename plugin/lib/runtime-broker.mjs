@@ -621,7 +621,7 @@ function canStopEntry({ lease, live, state, callerThread, callerWorktree, caller
   }
   if (live) {
     const sameThread = Boolean(callerThread && live.threadId && live.threadId === callerThread);
-    const insideCallerWt = Boolean(callerTop && live.cwd && isInside(live.cwd, callerTop));
+    const insideCallerWt = Boolean(callerTop && live.cwd && isInside(live.cwd, callerTop) && gitToplevel(live.cwd) === callerTop);
     if (sameThread || insideCallerWt) return { allowed: true, reason: "own-unmanaged" };
     return {
       allowed: false,

@@ -430,3 +430,32 @@ test("runtime review fixes: idle leases survive past startup grace, no --force b
   assert.equal(readFileSync(join(state, "runtime", "leases.json"), "utf8"), "{ not json");
   assert.equal(runtimeNotice(envA), "");
 });
+
+test("runtime stop of an unmanaged listener requires the listener's own git top-level to equal the caller's, so a parent repo cannot stop a nested project's server", async () => {
+  const state = tempDir("tedy-rt-nest-state-");
+  const prof = makePoolsProfile();
+  const outer = tempDir("tedy-rt-nest-outer-");
+  const inner = join(outer, "client", "app");
+  mkdirSync(join(inner, "src"), { recursive: true });
+  for (const dir of [outer, inner]) {
+    const init = spawnSync("git", ["init", "-q", dir], { encoding: "utf8" });
+    assert.equal(init.status, 0, init.stderr);
+  }
+  const baseEnv = { ...process.env, TEDY_STATE_DIR: state, TEDY_PROFILE_DIR: prof, T3CODE_THREAD_ID: "thread-nest-cccc" };
+  const liveMap = new Map([[42150, { port: 42150, pid: 63001, cmd: "node", cwd: join(inner, "src"), startTicks: "63001", threadId: "", isAgentProcess: false, source: "ss" }]]);
+  const collectTruth = () => new Map(liveMap);
+  const stopped = [];
+  const stopFn = async (pid) => {
+    stopped.push(pid);
+    return { stopped: true, reason: "mock-sigterm" };
+  };
+
+  const fromParent = await runRt(["stop", "42150"], { cwd: outer, env: baseEnv, collectTruth, stopFn });
+  assert.equal(fromParent.code, 2);
+  assert.match(fromParent.stderr, /unmanaged listener/);
+  assert.deepEqual(stopped, []);
+
+  const fromOwnRepo = await runRt(["stop", "42150"], { cwd: inner, env: baseEnv, collectTruth, stopFn });
+  assert.equal(fromOwnRepo.code, 0, fromOwnRepo.stderr);
+  assert.deepEqual(stopped, [63001]);
+});
