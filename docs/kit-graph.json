@@ -2166,7 +2166,7 @@
       "date": "2026-11-26",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync; amended 2026-11-30 (user decision: the kit's command creates the store and writes an entry, so the user runs no `pass` command), which reverses the first form of decision 1, the last sentence of decision 2 and \"No write path\" in decision 6; amended again 2026-11-30 for v0.35.1 (user decision: the personal store uses only a gpg key the user named `personal-verify`); amended 2026-12-01 (user decision, the tester batch of the whole-kit audit: a helper that fails exits 1, decision 8); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env` blind `.env` inspection, clipboard handoff, and execution alongside personal pass verification)",
+      "statusLine": "Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync; amended 2026-11-30 (user decision: the kit's command creates the store and writes an entry, so the user runs no `pass` command), which reverses the first form of decision 1, the last sentence of decision 2 and \"No write path\" in decision 6; amended again 2026-11-30 for v0.35.1 (user decision: the personal store uses only a gpg key the user named `personal-verify`); amended 2026-12-01 (user decision, the tester batch of the whole-kit audit: a helper that fails exits 1, decision 8); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env` blind `.env` inspection, clipboard handoff, and execution alongside personal pass verification); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`list`/`has` zero-decryption inspection and `set --update` rotation)",
       "decisionBullets": [
         "**One personal store at a fixed path.** `~/.password-store-personal`. The path is a constant, because a setting could be pointed elsewhere from a session. First form, 2026-11-26: c",
         "**One command reads it.** `verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>` reads each entry with `pass show` under that store, writes each ",
@@ -2179,6 +2179,10 @@
       "successors": [
         {
           "id": "0094",
+          "kind": "extends"
+        },
+        {
+          "id": "0095",
           "kind": "extends"
         }
       ],
@@ -2195,7 +2199,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs).",
       "decisionBullets": [
         "**A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, h",
         "**A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the c",
@@ -2226,6 +2230,10 @@
         {
           "id": "0061",
           "kind": "amends"
+        },
+        {
+          "id": "0095",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -4993,6 +5001,51 @@
         "plugin/skills/devops/references/operate.md"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0095",
+      "file": "docs/adr/0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md",
+      "title": "Cross-project runtime broker (`tedy runtime`) and `verify-secret` ergonomics",
+      "date": "2026-12-11",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-11 (user decisions: build all three pillars — cross-project `tedy runtime` broker with named slot pools and 1-line `SessionStart` banner, upgrade `verify-secret.mjs` with `list`/`has`/`set --update` plus post-`request_secret` dev-credential persistence hint, and auto-disperse concurrent verify sessions across free slots while allowing stop/reap of own, `stale`, `orphan`, and `overstay` servers and hard-refusing active servers owned by another live thread). Extends [ADR 0053](0053-a-verify-recipe-reads-its-secrets-from-a-personal-pass-store-through-one-command.md) and [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md).",
+      "decisionBullets": [
+        "**Cross-project zero-daemon runtime broker under `tedy runtime` (`plugin/lib/runtime-broker.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/lib/kit-governan",
+        "**Named slot pools + dynamic ranges:** Reads optional per-user slot definitions from `<profile>/runtime-pools.json` (each pool lists ports paired with public HTTPS tunnel URLs, app",
+        "**TOCTOU-free advisory ledger + live OS truth:** Stores leases in `<state>/runtime/leases.json` protected by an `O_EXCL` lockfile (`<state>/runtime/ledger.lock`) with atomic `renam",
+        "**7 explicit states and cross-thread ownership rails:** Classifies each runtime as `active`, `idle` (leased within TTL with no live server yet, which no other thread may purge or t",
+        "**Zero-spawn `SessionStart` runtime banner (`plugin/lib/session-hooks.mjs`, `plugin/lib/antigravity-hook.mjs`):** `formatActiveRuntimesLine` reads `<state>/runtime/leases.json` dir",
+        "**CLI registry parity (`plugin/lib/cli-registry.mjs`):** `tedy runtime ps` and `tedy runtime pools` are pure read-only commands (`isReadOnlyTedyArgs`); `tedy runtime <subcommand>` "
+      ],
+      "predecessors": [
+        {
+          "id": "0053",
+          "kind": "extends"
+        },
+        {
+          "id": "0054",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0095"
+      ],
+      "livePaths": [
+        "kit.manifest.json",
+        "plugin/agents/test-runner.md",
+        "plugin/lib/antigravity-hook.mjs",
+        "plugin/lib/cli-registry.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/process-safety.mjs",
+        "plugin/lib/runtime-broker.mjs",
+        "plugin/lib/session-hooks.mjs",
+        "plugin/lib/tedy-cli.mjs",
+        "plugin/lib/verify-secret.mjs",
+        "plugin/shared/app-run.md"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -6153,6 +6206,18 @@
       "target": "0092",
       "kind": "extends",
       "clause": "extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (no-op same-cwd `cd"
+    },
+    {
+      "source": "0095",
+      "target": "0053",
+      "kind": "extends",
+      "clause": "extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`list`/`has` zero-decryption inspection and `set --update` rotation)"
+    },
+    {
+      "source": "0095",
+      "target": "0054",
+      "kind": "extends",
+      "clause": "extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workf"
     }
   ],
   "movedPaths": {
@@ -8366,7 +8431,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -8469,9 +8535,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 13,
-      "headAdr": "0094",
+      "totalAdrs": 14,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0094",
         "0090",
         "0089",
@@ -8602,9 +8669,10 @@
       ]
     },
     "plugin/agents/test-runner.md": {
-      "totalAdrs": 6,
-      "headAdr": "0091",
+      "totalAdrs": 7,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0091",
         "0085",
         "0080",
@@ -8615,7 +8683,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         }
       ],
@@ -9310,7 +9379,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -9339,7 +9409,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         }
       ],
@@ -9396,7 +9467,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -9523,9 +9595,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-hook.mjs": {
-      "totalAdrs": 13,
-      "headAdr": "0091",
+      "totalAdrs": 14,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0091",
         "0090",
         "0084",
@@ -9617,7 +9690,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -9687,9 +9761,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/cli-registry.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0094",
+      "totalAdrs": 8,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0094",
         "0089",
         "0082",
@@ -10082,7 +10157,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -10764,9 +10840,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0091",
+      "totalAdrs": 7,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0091",
         "0089",
         "0082",
@@ -10844,7 +10921,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -11198,9 +11276,10 @@
       ]
     },
     "plugin/lib/process-safety.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0091",
+      "totalAdrs": 4,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0091",
         "0083",
         "0082"
@@ -11963,6 +12042,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/lib/runtime-broker.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0095",
+      "governingAdrs": [
+        "0095"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/safe-git-env.mjs": {
       "totalAdrs": 1,
       "headAdr": "0078",
@@ -12004,9 +12092,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 21,
-      "headAdr": "0090",
+      "totalAdrs": 22,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0090",
         "0086",
         "0084",
@@ -12292,9 +12381,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/tedy-cli.mjs": {
-      "totalAdrs": 10,
-      "headAdr": "0094",
+      "totalAdrs": 11,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0094",
         "0091",
         "0089",
@@ -12378,9 +12468,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verify-secret.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0091",
+      "totalAdrs": 5,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0091",
         "0064",
         "0053"
@@ -12891,7 +12982,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         }
       ],
@@ -12956,9 +13048,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 8,
-      "headAdr": "0094",
+      "totalAdrs": 9,
+      "headAdr": "0095",
       "governingAdrs": [
+        "0095",
         "0094",
         "0091",
         "0085",
@@ -12995,7 +13088,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         }
       ],
@@ -13264,7 +13358,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -15038,7 +15133,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -15289,7 +15385,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         }
       ],
@@ -15890,7 +15987,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -15952,7 +16050,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -16184,7 +16283,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -16532,7 +16632,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -16812,7 +16913,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -18193,7 +18295,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         },
         {
@@ -18531,7 +18634,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         }
       ],
@@ -18548,7 +18652,8 @@
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
-            "0061 (amends)"
+            "0061 (amends)",
+            "0095 (extends)"
           ]
         }
       ],
@@ -19518,6 +19623,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/runtime-broker.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/lib/script-contracts.mjs",
       "kind": "specifies"
     },
@@ -19764,6 +19874,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/review-run-approval.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/runtime-broker.mjs",
       "kind": "specifies"
     },
     {
@@ -20388,6 +20503,11 @@
     },
     {
       "from": "docs/specs/three-layer-architecture.md",
+      "to": "plugin/lib/runtime-broker.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/three-layer-architecture.md",
       "to": "plugin/lib/session-hooks.mjs",
       "kind": "specifies"
     },
@@ -20504,6 +20624,11 @@
     {
       "from": "plugin/agents/test-runner.md",
       "to": "plugin/scripts/prd-section.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/agents/test-runner.md",
+      "to": "plugin/scripts/tedy.mjs",
       "kind": "cli-call"
     },
     {
@@ -23647,6 +23772,31 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/runtime-broker.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/runtime-broker.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/runtime-broker.mjs",
+      "to": "plugin/lib/process-safety.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/runtime-broker.mjs",
+      "to": "plugin/lib/profile-config.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/runtime-broker.mjs",
+      "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/script-contracts.mjs",
       "to": "plugin/lib/cli-registry.mjs",
       "kind": "imports"
@@ -23684,6 +23834,11 @@
     {
       "from": "plugin/lib/session-hooks.mjs",
       "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-hooks.mjs",
+      "to": "plugin/lib/runtime-broker.mjs",
       "kind": "imports"
     },
     {
@@ -23998,12 +24153,12 @@
     },
     {
       "from": "plugin/lib/tedy-cli.mjs",
-      "to": "plugin/lib/session-search.mjs",
+      "to": "plugin/lib/runtime-broker.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/tedy-cli.mjs",
-      "to": "plugin/lib/shell-segments.mjs",
+      "to": "plugin/lib/session-search.mjs",
       "kind": "imports"
     },
     {
@@ -30842,6 +30997,31 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v0650-runtime-broker-and-verify-secrets.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0650-runtime-broker-and-verify-secrets.test.mjs",
+      "to": "plugin/lib/runtime-broker.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0650-runtime-broker-and-verify-secrets.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0650-runtime-broker-and-verify-secrets.test.mjs",
+      "to": "plugin/tests/infra-fixtures-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0650-runtime-broker-and-verify-secrets.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/verification-contracts.test.mjs",
       "to": "plugin/shared/app-run.md",
       "kind": "tests"
@@ -31137,7 +31317,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 249,
+      "totalModules": 250,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

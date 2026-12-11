@@ -7,6 +7,7 @@ import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
 import { secretShaped } from "./public-scan.mjs";
+import { formatActiveRuntimesLine } from "./runtime-broker.mjs";
 import { splitSegments, tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
@@ -471,6 +472,15 @@ export function agendaNotice(cwd, { dir = PROJECTS_DIR, today = new Date().toISO
   return (base && agendaLine(join(base, "docs/prior-art/private/agenda.md"), today)) || "";
 }
 
+export function runtimeNotice(env = process.env) {
+  try {
+    return formatActiveRuntimesLine(env);
+  } catch (error) {
+    logGate({ hook: "pending-handoffs", decision: "runtime-notice-skipped", error: error.message });
+    return "";
+  }
+}
+
 function runPendingHandoffs() {
   const input = readHookInput();
   try {
@@ -482,8 +492,9 @@ function runPendingHandoffs() {
     const cfgWarn = configWarning();
     const appNotice = approvalNotice();
     const agenda = agendaNotice(cwd);
-    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda], BLOCK_CAP);
-    const notice = [cfgWarn, appNotice, agenda, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
+    const rtNotice = runtimeNotice();
+    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda, rtNotice], BLOCK_CAP);
+    const notice = [cfgWarn, appNotice, agenda, rtNotice, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
     if (notice) {
       const bounded = spillHookOutput(notice, { prefix: "session-start" }).text;
       process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));

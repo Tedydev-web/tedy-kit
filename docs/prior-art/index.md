@@ -12,15 +12,15 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 35 entries
 - frontend: 3 entries
 - governance: 36 entries
-- guardrails: 57 entries
-- infra: 7 entries
+- guardrails: 59 entries
+- infra: 11 entries
 - platform: 37 entries
 - product-pm: 9 entries
 - qa: 18 entries
 - release: 12 entries
 - research: 9 entries
 - security: 38 entries
-- testing: 29 entries
+- testing: 33 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -1067,6 +1067,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Do not ship a separate binary, provider config and multi-host manifests for review
   - Secret paths excluded ahead of any include glob
   - Not taken
+- [amiable-dev/berth](amiable-dev-berth.md): coordinating local dev-server ports across concurrent AI agent sessions and git worktrees with TTL leases, stale lock recovery, and SessionStart hooks
+  - Combine `O_EXCL` lock acquisition with atomic `renameSync` stale-lock tombstoning and PID-start-time comparison so concurrent agent sessions never race on lease files or misclassify recycled PIDs
+  - Distinguish live leases past TTL (`overstay`) from healthy active leases and keep `SessionStart` runtime awareness strictly read-only, zero-spawn, and silent when idle
 - [anomalyco/opencode](anomalyco-opencode.md): you design layered permission lattices, fail-closed shell evaluation guards, or prompt-cache-safe background compaction
   - Fail closed on dynamic shell execution when deny rules apply while keeping common read idioms fast-pathed in one declarative registry, and avoid eager mid-cache compaction or per-edit LSP daemons
 - [anthropics/skills](anthropics-skills.md): you audit agent prompts, skill files, tool surfaces, or harness code for anti-patterns written for older Claude generations
@@ -1305,6 +1308,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [stevedcc/TokenSwap](stevedcc-tokenswap.md): designing blind secret execution wrappers for coding agents with exfiltrator blocklists and multi-encoding output scrubbing
   - Block trivial dump binaries (`echo`, `printf`, `env`, `printenv`, `base64`, `xxd`, inline interpreter `-e`/`-c`, shells) under blind `run` while documenting honestly that same-UID wrappers stop accidental leaks rather than adversarial OS compromise
   - Scrub JSON-escaped secret forms alongside raw, base64, and URL-encoded variants so JSON error stacks never echo injected values
+- [sunduq-ai/falq](sunduq-ai-falq.md): deterministic worktree port allocation, browser-blocked port avoidance, and worktree-scoped stale dev-server cleanup
+  - Exclude browser-blocked ports during dynamic allocation and scope automatic server termination strictly to the caller's own session/worktree or provably stale/orphan/overstay zombies
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
   - After a harness change, prove the gate still blocks by driving a synthetic forbidden action through the installed hook and witnessing whether it ran, never by reading the gate's own log (S16, S8); a run that cannot prove it is reported broken, and the probe records the measured runtime version and a sha256 of the hook source
   - A hook timeout is a unit-sensitive contract with the harness, and a cancelled hook fails open there (S16, S26)
@@ -1330,6 +1335,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 - [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
   - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
+- [amiable-dev/berth](amiable-dev-berth.md): coordinating local dev-server ports across concurrent AI agent sessions and git worktrees with TTL leases, stale lock recovery, and SessionStart hooks
+  - Combine `O_EXCL` lock acquisition with atomic `renameSync` stale-lock tombstoning and PID-start-time comparison so concurrent agent sessions never race on lease files or misclassify recycled PIDs
+  - Distinguish live leases past TTL (`overstay`) from healthy active leases and keep `SessionStart` runtime awareness strictly read-only, zero-spawn, and silent when idle
 - [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
   - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
@@ -1340,6 +1348,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Always parse and strip userinfo credentials and sensitive query params from connection URIs even on non-sensitive-looking keys, and scrub error messages as well as stdout
 - [dotenv-linter/dotenv-linter](dotenv-linter-dotenv-linter.md): env files must be compared key by key, or linted for duplicates and ordering
   - A file-to-file key diff misses a name the code reads that no env file lists yet.
+- [happycodelucky/porta](happycodelucky-porta.md): reconciling persisted local port registries with live OS listener and worktree truth and tracking missing worktrees
+  - Reconcile persisted registry entries against live worktree existence on disk (`orphan` state) so removed worktrees never hold port slots forever
 - [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
   - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory"
   - Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline
@@ -1353,6 +1363,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - One in-flight change per target with the target version re-checked right before dispatch
 - [rolodato/dotenv-safe](rolodato-dotenv-safe.md): a check must tell whether an environment holds every env name the code needs
   - The committed example is the contract of names an environment must hold, checked by name and never by value.
+- [sunduq-ai/falq](sunduq-ai-falq.md): deterministic worktree port allocation, browser-blocked port avoidance, and worktree-scoped stale dev-server cleanup
+  - Exclude browser-blocked ports during dynamic allocation and scope automatic server termination strictly to the caller's own session/worktree or provably stale/orphan/overstay zombies
+- [vercel-labs/portless](vercel-labs-portless.md): dual-stack IPv4/IPv6 port availability probing, PID-reuse tombstones, and deciding between .localhost proxies and named real-domain slot pools
+  - Probe all four bind hosts (`127.0.0.1`, `::1`, `0.0.0.0`, `::`) before claiming a local port so IPv4-only and IPv6-only listeners cannot collide silently
+  - Pair local ports with user-configured named slot pools (`<profile>/runtime-pools.json`) carrying real HTTPS tunnel URLs and per-slot metadata instead of forcing a `.localhost` reverse proxy
 
 ## platform: Claude Code and other hosts: their surfaces and compatibility
 
@@ -1960,6 +1975,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Score positive and negative prompts with explicit `owner` outranking assertions across all 9 kit skills at `$0` API cost
 - [Aider-AI/aider](aider-repomap.md): you pack cross-file symbol signatures (upstream feeders and downstream callers) around a diff within a strict token budget
   - Build a bounded **local 2-hop ego-graph** (distance-1 upstream feeders/imports + distance-1 downstream callers) around changed symbols rather than global monorepo PageRank, and slice rendered signatures to fit a fixed token budget
+- [amiable-dev/berth](amiable-dev-berth.md): coordinating local dev-server ports across concurrent AI agent sessions and git worktrees with TTL leases, stale lock recovery, and SessionStart hooks
+  - Combine `O_EXCL` lock acquisition with atomic `renameSync` stale-lock tombstoning and PID-start-time comparison so concurrent agent sessions never race on lease files or misclassify recycled PIDs
+  - Distinguish live leases past TTL (`overstay`) from healthy active leases and keep `SessionStart` runtime awareness strictly read-only, zero-spawn, and silent when idle
 - [ast-grep/ast-grep](ast-grep.md): you write structural AST lint/hazard rules (`inside`, `has`, `not`, `stopBy`) to eliminate regex false positives without adding native Node N-API dependencies
   - Ship declarative AST rules in git-tracked YAML (`plugin/shared/ast-rules/`) with explicit `stopBy` boundaries and invoke `ast-grep` as an optional standalone CLI binary (never `@ast-grep/napi` or `sg`), backed by lexical/scope-aware JS/TS checks when absent
 - [avelikiy/great_cto](great-cto.md): an agent might weaken a check instead of fixing what the check found
@@ -2028,6 +2046,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Gate-integrity reading of every test, CI and lint-config hunk with one question, human decides
   - Generated skills from templates and shared resolvers
   - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted
+- [happycodelucky/porta](happycodelucky-porta.md): reconciling persisted local port registries with live OS listener and worktree truth and tracking missing worktrees
+  - Reconcile persisted registry entries against live worktree existence on disk (`orphan` state) so removed worktrees never hold port slots forever
 - [IonDen/skills](ionden-skills.md): you write tests that can actually fail, or a skill that teaches it
   - Spec-literal oracle (expected values and boundary inputs are literals from the spec, never the code's constants or current output)
   - Proof a test can fail by breaking the code (flip a comparison, return a constant, delete the body)
@@ -2112,6 +2132,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
 - [semgrep/semgrep](semgrep.md): you design line-number-invariant finding fingerprints (`match_based_id`) and rename-aware shrink-only baselines without mutating the git working tree
   - Reject Semgrep's binary and working-tree checkout model; key finding fingerprints by `(rule, path, sha256(dedented_snippet))` and read baseline blobs via `git show` in memory
+- [sunduq-ai/falq](sunduq-ai-falq.md): deterministic worktree port allocation, browser-blocked port avoidance, and worktree-scoped stale dev-server cleanup
+  - Exclude browser-blocked ports during dynamic allocation and scope automatic server termination strictly to the caller's own session/worktree or provably stale/orphan/overstay zombies
 - [sybil-solutions/skill-distill](sybil-solutions-skill-distill.md): you turn a good agent session into a reusable skill or reference page, or prove an eval's checks before grading runs with them
   - Prove an eval's checks on the reference solution before grading any run with them (SKILL.md line 69)
   - A run's own final message is not evidence of a pass (SKILL.md line 141)
@@ -2131,3 +2153,6 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Compression without trigger or reason loses the operative step (Attack the Premise against its poteto source)
   - Push to main, agent-chosen disk cleanup and "Delete dead code"
   - Threshold drift between skill and tools (`< 10` and "eliminate ≥ 0.8" in the skill against "5–30 worth a look" and "candidates … worth review" in the tools); at 100% coverage CRAP equals CC, so `< 10` forces a split of any function with CC ≥ 10
+- [vercel-labs/portless](vercel-labs-portless.md): dual-stack IPv4/IPv6 port availability probing, PID-reuse tombstones, and deciding between .localhost proxies and named real-domain slot pools
+  - Probe all four bind hosts (`127.0.0.1`, `::1`, `0.0.0.0`, `::`) before claiming a local port so IPv4-only and IPv6-only listeners cannot collide silently
+  - Pair local ports with user-configured named slot pools (`<profile>/runtime-pools.json`) carrying real HTTPS tunnel URLs and per-slot metadata instead of forcing a `.localhost` reverse proxy
