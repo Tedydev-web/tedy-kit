@@ -30535,6 +30535,71 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/gates/infra-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/gates/publish-quote-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/lib/agy-transcripts.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/lib/infra-run-preview.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/lib/kit-digest.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/lib/profile.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/lib/tedy-cli.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/scripts/infra-run.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/shared/agent-core.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/shared/decision-points.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0644-digest-forensics-reviewer-hints-and-shared-core-sync.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/verification-contracts.test.mjs",
       "to": "plugin/shared/app-run.md",
       "kind": "tests"

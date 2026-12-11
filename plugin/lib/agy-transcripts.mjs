@@ -116,23 +116,37 @@ export function extractAgyUserPrompt(rawContent) {
   return body;
 }
 
+const EPHEMERAL_AGY_CWD_RE = /(?:^\/(?:private\/)?(?:tmp|var\/tmp|var\/folders)(?:\/|$)|\/(?:antigravity(?:-acp|-cli|-ide)?)\/brain(?:\/|$)|\/\.t3\/userdata(?:\/|$))/;
+
+export function isEphemeralAgyCwd(dir) {
+  return typeof dir === "string" && EPHEMERAL_AGY_CWD_RE.test(dir);
+}
+
 export function inferAgyCwdFromEntry(entry, compact = false) {
   if (entry?.type === "USER_INPUT") {
     const match = /Command Working Directory:\s*(\/[^\s\n]+)/.exec(String(entry.content ?? ""));
     if (match) return match[1];
   }
   if (entry?.type === "PLANNER_RESPONSE" && Array.isArray(entry.tool_calls)) {
+    let fallback = "";
     for (const call of entry.tool_calls) {
       const rawArgs = call?.args && typeof call.args === "object" ? call.args : {};
       const args = compact ? unwrapAgyArg(rawArgs) : rawArgs;
       for (const key of ["Cwd", "cwd", "SearchDirectory", "DirectoryPath", "SearchPath", "Path", "AbsolutePath", "TargetFile"]) {
         const candidate = cleanAgyPath(args?.[key]);
-        if (candidate) return /\.[a-z0-9]{1,6}$/i.test(basename(candidate)) ? dirname(candidate) : candidate;
+        if (!candidate) continue;
+        const resolved = /\.[a-z0-9]{1,6}$/i.test(basename(candidate)) ? dirname(candidate) : candidate;
+        if (!isEphemeralAgyCwd(resolved)) return resolved;
+        if (!fallback) fallback = resolved;
       }
       const cmd = typeof args?.CommandLine === "string" ? args.CommandLine : "";
       const gitC = /\bgit\s+-C\s+(['"]?)(\/[^\s'"]+)\1/.exec(cmd) ?? /\bcd\s+(['"]?)(\/[^\s'"&;|]+)\1/.exec(cmd);
-      if (gitC) return gitC[2];
+      if (gitC) {
+        if (!isEphemeralAgyCwd(gitC[2])) return gitC[2];
+        if (!fallback) fallback = gitC[2];
+      }
     }
+    if (fallback) return fallback;
   }
   return "";
 }
