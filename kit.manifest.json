@@ -96,7 +96,7 @@
     { "id": "review-worktree", "module": "plugin/lib/review-worktree.mjs" },
     { "id": "studio", "module": "plugin/lib/studio.mjs" },
     { "id": "task-lint", "module": "plugin/lib/task-lint.mjs" },
-    { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs", "description": "Kit management, knowledge search and runtime coordination for servers and simulators" },
+    { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs", "description": "Kit management, knowledge search and runtime coordination for servers, simulators and emulators including Simlock catalog IDs" },
     { "id": "ui-layout-check", "module": "plugin/lib/ui-layout-check.mjs" },
     { "id": "undo", "module": "plugin/lib/undo.mjs" },
     { "id": "verify-secret", "module": "plugin/lib/verify-secret.mjs" },

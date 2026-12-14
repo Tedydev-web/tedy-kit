@@ -1,6 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -45,6 +46,36 @@ test("device claims serialize by host and simulator, including sibling agents wi
   assert.equal((await take()).code, 0);
   assert.equal((await call("one", "release", "demo", "sim-a", ticket)).code, 2);
   assert.equal((await take("../other")).code, 2);
+});
+
+test("Simlock catalog IDs and legacy recipe hashes share a single device claim in both directions", async () => {
+  const state = tempDir("tedy-simlock-");
+  const call = (thread, ...args) => runRt(["device", ...args], { env: { TEDY_STATE_DIR: state, T3CODE_THREAD_ID: thread } });
+  for (const id of ["simlock:ios:iPhone SE (3rd generation)", "simlock:android:Pixel 9", 'simlock:android:4" WVGA (Nexus S)', "simlock:android:Foldable (1:1 inner display)"]) {
+    const legacy = createHash("sha256").update(id).digest("hex");
+    for (const [first, second] of [[id, legacy], [legacy, id]]) {
+      const claim = await call("one", "claim", "demo", first);
+      assert.equal(claim.code, 0, id);
+      const { ticket } = JSON.parse(claim.stdout);
+      assert.match((await call("two", "claim", "demo", second)).stderr, /device busy/);
+      assert.equal((await call("two", "release", "demo", second, ticket)).code, 2);
+      assert.equal((await call("one", "release", "demo", second, "wrong")).code, 2);
+      assert.equal((await call("one", "release", "demo", "lease-1", ticket)).code, 2);
+      assert.equal((await call("one", "release", "demo", second, ticket)).code, 0);
+    }
+  }
+  assert.equal((await call("one", "claim", "demo", "simlock:android:Pixel")).code, 0);
+  assert.match((await call("two", "claim", "demo", "simlock:android:pixel")).stderr, /device busy/);
+});
+
+test("only Simlock model IDs accept display punctuation and the host still requires a plain ID", async () => {
+  const env = { TEDY_STATE_DIR: tempDir("tedy-simlock-invalid-") };
+  const claim = (id, host = "demo") => runRt(["device", "claim", host, id], { env });
+  for (const id of ["Pixel 9", "simlock:other:Pixel 9", "simlock:ios: ", "simlock:ios:Phone ", "simlock:android:Pixel\n9",
+    "simlock:android:Pixel/9", "simlock:ios:Phone\\9", "simlock:ios:Phone ${value}", "simlock:ios:Phone " + "x".repeat(128)]) {
+    assert.equal((await claim(id)).code, 2, id);
+  }
+  assert.equal((await claim("simlock:android:Pixel 9", "simlock:ios:Phone 1")).code, 2);
 });
 
 function makePoolsProfile() {

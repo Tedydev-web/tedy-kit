@@ -24,7 +24,9 @@ Subagents are used exclusively for fresh-context verification, never for user-fa
 
 ### Mobile Safari (ADDED, ADR 0091 and ADR 0095)
 
-For mobile UI changes in recipes marked `ios-safari: required`, dev step 6 and tester use `plugin/shared/ios-safari.md`. The caller selects a nonphysical iOS target from the recipe's local inventory. Each driver acquires one exclusive host/device claim through `plugin/lib/runtime-broker.mjs`, uses the Device panel's bound command and restores the simulator before release. Only separate devices can run concurrently. The tester reports and dev owns a fresh verification run after a fix.
+For mobile UI changes in recipes marked `ios-safari: required`, dev step 6 and tester use `plugin/shared/ios-safari.md`. The caller selects a nonphysical iOS target from the recipe's local inventory. The tester reports and dev owns a fresh verification run after a fix.
+
+For iOS and Android, `plugin/shared/device-session.md` assigns one driver per virtual device. `plugin/lib/runtime-broker.mjs` uses the original host and catalog ID for claim and release. Plain IDs retain their case-insensitive device key. For Simlock model names with display punctuation or spaces, the broker uses the SHA-256 hex digest of the exact UTF-8 ID, matching older recipes. `device_open` takes the catalog pair. Its returned host and device ID identify the session for screenshots and closure. Release requires the claiming thread and ticket after closure or confirmation that no session was created.
 
 `plugin/lib/evidence.mjs` checks paired Light and Dark items per device and checkpoint with `--ios`. Observed appearances need distinct PNGs. Blocked observations require explicit reasons. The ordinary manifest remains valid for other flows. Host addresses, simulator IDs and site commands belong in local recipes.
 

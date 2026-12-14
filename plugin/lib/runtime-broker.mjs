@@ -12,8 +12,8 @@ import { stateDir } from "./state-dir.mjs";
 export const USAGE = [
   "usage: tedy runtime ps [--pool <name>] [--all] [--json]",
   "       tedy runtime pools [--json]",
-  "       tedy runtime device claim <hostId> <deviceId>",
-  "       tedy runtime device release <hostId> <deviceId> <ticket>",
+  "       tedy runtime device claim <hostId> <catalogDeviceId>",
+  "       tedy runtime device release <hostId> <catalogDeviceId> <ticket>",
   "       tedy runtime claim [--pool <name> [--slot <id>] | --port <n> | --range <lo-hi>] [--project <p>] [--app <a>] [--worktree <dir>] [--branch <b>] [--pid <n>] [--ttl <mins>] [--note <t>] [--reclaim] [--json]",
   "       tedy runtime heartbeat <port|slot> [--pid <n>] [--ttl <mins>] [--url <url>] [--json]",
   "       tedy runtime release <port|slot|--all-mine> [--json]",
@@ -1275,10 +1275,21 @@ async function handleReap(args, { cwd, env, write, warn, collectTruth, stopFn, n
   return 0;
 }
 
+function plainDeviceId(value) {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(value);
+}
+
+function deviceClaimId(id) {
+  if (plainDeviceId(id)) return id;
+  if (typeof id !== "string" || id.length > 128 || id.endsWith(" ")) return null;
+  if (!/^simlock:(ios|android):[A-Za-z0-9][A-Za-z0-9 ._:"()-]*$/.test(id)) return null;
+  return createHash("sha256").update(id).digest("hex");
+}
+
 async function handleDevice(args, { env, write, warn, now }) {
-  const [verb, host, device, ticket] = args;
-  const valid = value => typeof value === "string" && /^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(value);
-  if (!valid(host) || !valid(device) || !((verb === "claim" && args.length === 3) || (verb === "release" && args.length === 4 && ticket))) {
+  const [verb, host, catalogId, ticket] = args;
+  const device = deviceClaimId(catalogId);
+  if (!plainDeviceId(host) || !device || !((verb === "claim" && args.length === 3) || (verb === "release" && args.length === 4 && ticket))) {
     warn(`${USAGE}\n`);
     return REFUSED;
   }

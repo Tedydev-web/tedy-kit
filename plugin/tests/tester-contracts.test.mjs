@@ -65,6 +65,18 @@ test("mobile recipes route dev and tester to visible iOS QA and exclusive device
   }
 });
 
+test("Device panel instructions separate Simlock catalog claims from opened leases on both platforms", () => {
+  for (const source of [agent, read("shared/app-run.md"), read("shared/ios-safari.md")]) {
+    assert.match(source, /device-session\.md/);
+  }
+  const guide = read("shared/device-session.md");
+  assert.match(guide, /iOS.*Android/);
+  assert.match(guide, /runtime device claim <hostId> <catalogDeviceId>[\s\S]*device_open/);
+  assert.match(guide, /device\.hostId.*device\.id.*device_screenshot.*device_close/);
+  assert.match(guide, /device_close[\s\S]*runtime device release <hostId> <catalogDeviceId> <ticket>/);
+  assert.match(guide, /keep the claim/i);
+});
+
 test("the caller owns reusable dev prompts and the tester only collects approved one-run items", () => {
   const run = read("shared/app-run.md");
   assert.match(run, /Before spawning a signed run, the main session completes/);
