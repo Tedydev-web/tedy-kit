@@ -22,6 +22,10 @@ Subagents are used exclusively for fresh-context verification, never for user-fa
 1. `plugin/agents/reviewer.md` (`tedy-reviewer` on Antigravity) — read-only reviewer spawned for one lens (`spec`, `bugs`, `standards`, or `infra`), omitting user `CLAUDE.md` on Claude (`omitClaudeMd: true`) and inheriting the parent model on Antigravity (`model: inherit`), enforced by `plugin/gates/reviewer-gate.mjs`. Runs `domain-check.mjs scan` unconditionally on `bugs`/`standards` lenses and may use `prd-section.mjs shard` on `>50 KB` local spec files. Its completion state is judged through `plugin/shared/reviewer-reply.md`, and `/tedy:dev` settles each plausible finding with one concrete check rather than running open-ended re-review rounds.
 2. `plugin/agents/test-runner.md` (`tedy-test-runner` on Antigravity) — executes a repository's verify recipe (`.claude/skills/verify/SKILL.md` or `.agents/skills/verify/SKILL.md`) in an isolated context, runs mechanical `ui-layout-check.mjs` (`--tma --json` on mobile/Telegram Mini App screens) on changed web/TMA UI surfaces when Chrome/Chromium is installed, and writes structured evidence with canonical content-addressed `evidenceId` (`ev_<24hex>` via `plugin/lib/canonical-json.mjs`) through `plugin/scripts/evidence.mjs`, enforced by `plugin/gates/tester-gate.mjs`.
 
+### Reusable dev values (MODIFIED, ADR 0053 and ADR 0095)
+
+Before a signed run, the main role checks the recipe's required personal entries by name without decrypting them. Only a confirmed missing entry can trigger a prompt for a reusable value. The user chooses encrypted persistence or one-run delivery once for the missing set. Exactly one session requests each value. The main session confirms persistence through a fresh inventory check. The tester receives names and scope only. Missing stores, locks, refusals, failed writes and helper errors cannot trigger replacement prompts. One-time codes stay outside the store.
+
 ## Single-owner shared capabilities (`plugin/shared/`)
 
 Enforced mechanically by `plugin/tests/capability-owners.test.mjs` and listed in `README.md`:

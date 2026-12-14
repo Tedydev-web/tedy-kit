@@ -54,6 +54,15 @@ test("the tester takes its checks from the task and the spec before the diff, ne
   ]) assert.ok(agent.includes(phrase), phrase);
 });
 
+test("the caller owns reusable dev prompts and the tester only collects approved one-run items", () => {
+  const run = read("shared/app-run.md");
+  assert.match(run, /Before spawning a signed run, the main session completes/);
+  assert.match(run, /Only `missing` with exit 3 and a nonempty `missing` list/);
+  assert.match(run, /Confirm with a fresh `has --json` before spawning/);
+  assert.match(agent, /only ask for a missing reusable item when the caller explicitly chose one-run use/i);
+  assert.match(agent, /Never request an already present item or ask after a failed read/);
+});
+
 test("dev, review-pr and reconcile hand the app run to the tester, pass it nothing about how the change was built, and check the worktree around it", () => {
   const run = read("shared/app-run.md");
   for (const phrase of [
