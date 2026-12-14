@@ -364,7 +364,8 @@ function main(args) {
     return 0;
   }
   const evidenceId = computeEvidenceId(manifest, dirname(path));
-  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun, report: out, evidenceId });
+  const reportSha256 = createHash("sha256").update(html).digest("hex");
+  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun, report: out, evidenceId, reportSha256 });
   if (!key) return noRecord(flags.repo);
   process.stdout.write(`evidence: recorded for ${key.branch}@${key.sha.slice(0, 8)} (${evidenceId})\n`);
   return 0;

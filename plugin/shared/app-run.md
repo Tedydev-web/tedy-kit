@@ -80,7 +80,13 @@ Dev leaves one record per branch, so that opening the PR can tell whether the ap
 
 ### Cite the run in the dev report
 
-At step 8 run `node <plugin>/scripts/evidence.mjs status --repo <worktree>` before removing the worktree. Read the JSON alongside the tester's findings. For `report`, open the returned file and cite its absolute path, seen and not-run counts, and any skipped checks. With zero seen, include `none: <reason from the report>`. For `skipped`, copy `none: <reason>`. For `commit: ancestor`, name the recorded SHA and say what changed afterwards. Never attribute the run to a later commit.
+At step 8 run `node <plugin>/scripts/evidence.mjs status --repo <worktree>` before removing the worktree. Read the JSON alongside the tester's findings. For `status: report`, check `integrity` before citing the file.
+
+- `verified` means the HTML matches the recorded SHA-256. Open it and cite its absolute path, seen and not-run counts, and any skipped checks. With zero seen, include `none: <reason from the report>`.
+- `changed` means the HTML differs. Do not cite it as evidence for this run. Recover the original report or rerun the flow. If neither is possible, report the mismatch.
+- `unverified` means the record predates HTML hashes. Cross-check the file against the tester's original output and disclose the missing hash when citing it.
+
+For `skipped`, copy `none: <reason>`. For `commit: ancestor`, name the recorded SHA and say what changed afterwards. Never attribute the run to a later commit.
 
 For `missing-report`, `no-record`, `detached` or `no-checkout`, consult the tester's original output and cite verified evidence or describe the gap. Preserve failures even if there is no record. File presence and the command's exit code say nothing about whether the app passed.
 
