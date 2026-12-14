@@ -53,6 +53,75 @@ function makePoolsProfile() {
   return prof;
 }
 
+function leaseFixture() {
+  const state = tempDir("tedy-lease-state-");
+  const cwd = tempDir("tedy-lease-shared-");
+  const other = tempDir("tedy-lease-other-");
+  const profile = makePoolsProfile();
+  const run = (thread, args, dir = cwd, now = Date.now()) => runRt([...args, "--json"], {
+    cwd: dir,
+    now,
+    env: { TEDY_STATE_DIR: state, TEDY_PROFILE_DIR: profile, T3CODE_THREAD_ID: thread },
+    collectTruth: () => new Map(),
+    probePort: async () => true,
+    stopFn: async () => assert.fail("no listeners in this fixture"),
+  });
+  const claim = (thread, dir) => run(thread, ["claim", "--pool", "demo-tma", "--app", "web"], dir);
+  const leases = () => JSON.parse(readFileSync(join(state, "runtime", "leases.json"), "utf8")).leases;
+  return { run, claim, leases, other };
+}
+
+test("two threads sharing a worktree can only release their own slots", async () => {
+  const { run, claim, leases, other } = leaseFixture();
+  const a = JSON.parse((await claim("A")).stdout).lease;
+  const b = JSON.parse((await claim("B")).stdout).lease;
+  assert.notEqual(a.port, b.port);
+  assert.equal((await run("B", ["release", a.id])).code, 2);
+  assert.equal((await run("B", ["heartbeat", a.slot, "--ttl", "90"])).code, 2);
+  assert.deepEqual(leases(), [a, b]);
+  assert.deepEqual(JSON.parse((await run("B", ["release", "--all-mine"])).stdout).released, [b.port]);
+  assert.deepEqual(leases(), [a]);
+  const otherClaim = JSON.parse((await claim("A", other)).stdout);
+  assert.equal(otherClaim.reused, false);
+  assert.notEqual(otherClaim.lease.port, a.port);
+  assert.equal((await run("A", ["heartbeat", a.slot], other)).code, 0);
+  assert.equal((await run("A", ["release", a.slot], other)).code, 0);
+  assert.deepEqual(leases(), [otherClaim.lease]);
+  assert.equal((await run("A", ["release", "--all-mine"])).code, 0);
+  assert.deepEqual(leases(), []);
+});
+
+test("a missing thread ID cannot reuse, renew, stop or release a named thread's lease", async () => {
+  const { run, claim, leases } = leaseFixture();
+  const a = JSON.parse((await claim("A")).stdout).lease;
+  const local = JSON.parse((await claim("")).stdout);
+  assert.equal(local.reused, false);
+  assert.notEqual(local.lease.port, a.port);
+  for (const op of ["heartbeat", "stop", "release"]) {
+    assert.equal((await run("", [op, a.slot])).code, 2, op);
+    assert.equal((await run("A", [op, local.lease.slot])).code, 2, op);
+  }
+  assert.deepEqual(JSON.parse((await run("", ["release", "--all-mine"])).stdout).released, [local.lease.port]);
+  assert.deepEqual(leases(), [a]);
+  const expires = Date.parse(a.expiresAt);
+  assert.equal((await run("", ["reap"], undefined, expires - 1)).code, 0);
+  assert.deepEqual(leases(), [a]);
+  assert.equal((await run("", ["reap"], undefined, expires + 1)).code, 0);
+  assert.deepEqual(leases(), []);
+});
+
+test("with no thread IDs, lease ownership falls back to the exact worktree", async () => {
+  const { run, claim, leases, other } = leaseFixture();
+  const local = JSON.parse((await claim("")).stdout).lease;
+  assert.equal(JSON.parse((await claim("")).stdout).reused, true);
+  assert.equal((await run("", ["heartbeat", local.slot], other)).code, 2);
+  assert.equal((await run("", ["release", local.slot], other)).code, 2);
+  assert.deepEqual(JSON.parse((await run("", ["release", "--all-mine"], other)).stdout).released, []);
+  assert.equal((await run("", ["heartbeat", local.slot])).code, 0);
+  assert.equal((await run("", ["release", local.slot])).code, 0);
+  assert.deepEqual(leases(), []);
+});
+
 test("runtime claim disperses parallel threads across named pool slots, reuses idempotently, skips unmanaged listeners, and reclaims overstay only on --reclaim", async () => {
   const state = tempDir("tedy-rt-state-");
   const prof = makePoolsProfile();

@@ -599,6 +599,11 @@ function findLeaseByTarget(leases, target) {
   return leases.find((l) => (num !== null && l.port === num) || l.slot === target || l.id === target) ?? null;
 }
 
+function ownsLease(lease, threadId, worktree) {
+  if (threadId || lease.threadId) return threadId === lease.threadId;
+  return Boolean(worktree && lease.worktree && real(lease.worktree) === worktree);
+}
+
 function canStopEntry({ lease, live, state, callerThread, callerWorktree, callerTop = "" }) {
   const pid = live?.pid || lease?.serverPid || null;
   const cmd = live?.cmd || "";
@@ -609,9 +614,7 @@ function canStopEntry({ lease, live, state, callerThread, callerWorktree, caller
     return { allowed: false, reason: `refused: \`${cmd}\` is a protected host/infrastructure process` };
   }
   if (lease) {
-    const sameThread = Boolean(callerThread && lease.threadId && lease.threadId === callerThread);
-    const sameWt = Boolean(callerWorktree && lease.worktree && real(callerWorktree) === real(lease.worktree) && (!lease.threadId || !callerThread || lease.threadId === callerThread));
-    if (sameThread || sameWt) return { allowed: true, reason: "own-thread" };
+    if (ownsLease(lease, callerThread, callerWorktree)) return { allowed: true, reason: "own-thread" };
     if (state === "stale" || state === "orphan") return { allowed: true, reason: state };
     if (state === "overstay") return { allowed: true, reason: "overstay" };
     return {
@@ -920,9 +923,7 @@ async function handleClaim(args, { cwd, env, write, warn, collectTruth, probePor
       if (flags.slot && l.slot !== flags.slot) return false;
       if (explicitPort !== null && l.port !== explicitPort) return false;
       if (app && l.app !== app) return false;
-      const sameWt = real(l.worktree || "") === worktree;
-      const sameThread = threadId ? l.threadId === threadId : true;
-      return sameWt && sameThread;
+      return ownsLease(l, threadId, worktree) && (!threadId || real(l.worktree) === worktree);
     });
     if (existingOwn) {
       const { state } = classifyLease(existingOwn, liveByPort, now);
@@ -1062,7 +1063,7 @@ async function handleClaim(args, { cwd, env, write, warn, collectTruth, probePor
   return 0;
 }
 
-async function handleHeartbeat(args, { env, write, warn, now }) {
+async function handleHeartbeat(args, { cwd, env, write, warn, now }) {
   const parsed = parseFlags(args);
   if (parsed.error) {
     warn(`runtime heartbeat: ${parsed.error}\n`);
@@ -1092,8 +1093,8 @@ async function handleHeartbeat(args, { env, write, warn, now }) {
     const ledger = readLedger(env);
     const lease = findLeaseByTarget(ledger.leases, target);
     if (!lease) return { ok: false, error: `no lease found for "${target}"` };
-    if (caller && lease.threadId && lease.threadId !== caller) {
-      return { ok: false, error: `lease on :${lease.port} belongs to thread ${shortId(lease.threadId)}, not ${shortId(caller)}` };
+    if (!ownsLease(lease, caller, real(cwd))) {
+      return { ok: false, error: `lease on :${lease.port} belongs to thread ${shortId(lease.threadId) || "?"} (${lease.worktree})` };
     }
     if (serverPid !== null) {
       const pidError = verifyServerPid(serverPid, lease.worktree, caller);
@@ -1143,8 +1144,7 @@ async function handleRelease(args, { cwd, env, write, warn }) {
     if (parsed.flags["all-mine"]) {
       const removed = [];
       ledger.leases = ledger.leases.filter((l) => {
-        const mine = (caller && l.threadId === caller) || (!caller && real(l.worktree || "") === callerWt);
-        if (mine) {
+        if (ownsLease(l, caller, callerWt)) {
           removed.push(l.port);
           return false;
         }
@@ -1155,8 +1155,7 @@ async function handleRelease(args, { cwd, env, write, warn }) {
     }
     const lease = findLeaseByTarget(ledger.leases, target);
     if (!lease) return { ok: true, released: [] };
-    const mine = (caller && lease.threadId === caller) || real(lease.worktree || "") === callerWt;
-    if (!mine) {
+    if (!ownsLease(lease, caller, callerWt)) {
       return { ok: false, error: `refused: lease on :${lease.port} belongs to thread ${shortId(lease.threadId) || "?"} (${lease.worktree}); it frees itself when its TTL ends, or run \`tedy runtime reap\` once it is stale or overstay` };
     }
     ledger.leases = ledger.leases.filter((l) => l.port !== lease.port);
@@ -1286,7 +1285,7 @@ export async function runRuntimeBrokerCli(
   if (sub === "ps") return handlePs(rest, { env, write, warn, collectTruth, now });
   if (sub === "pools") return handlePools(rest, { env, write, warn });
   if (sub === "claim") return handleClaim(rest, { cwd, env, write, warn, collectTruth, probePort, stopFn, now });
-  if (sub === "heartbeat") return handleHeartbeat(rest, { env, write, warn, now });
+  if (sub === "heartbeat") return handleHeartbeat(rest, { cwd, env, write, warn, now });
   if (sub === "release") return handleRelease(rest, { cwd, env, write, warn });
   if (sub === "stop") return handleStop(rest, { cwd, env, write, warn, collectTruth, stopFn, now });
   if (sub === "reap") return handleReap(rest, { cwd, env, write, warn, collectTruth, stopFn, now });
