@@ -48,8 +48,10 @@ test("SessionStart names the approval mode only when it is not the default", () 
   assert.match(approvalNotice(profileWith({ gates: { approvals: "nope" } })), /^tedy approval mode: strict/);
 });
 
-test("a batch is moves only when every item sets just status or assignee on one tracker item or updates a PR body", () => {
+test("a batch is moves only when every item sets just status, assignee or accountable on one tracker item or updates a PR body", () => {
   assert.equal(movesOnly([MOVE, ["openproject.mjs", "set", "1", "--status", "Merged", "--apply"]]), true);
+  assert.equal(movesOnly([["openproject.mjs", "set", "1", "--accountable", "Tedy", "--apply", "--lock", "3"]]), true);
+  assert.equal(movesOnly([["openproject.mjs", "set", "1", "--accountable", "Tedy", "--estimate", "2", "--apply"]]), false);
   assert.equal(movesOnly([MOVE, ["github-write.mjs", "pr-body", "12", "--body-file", "b.md", "--repo", "o/r"]]), true);
   assert.equal(movesOnly([MOVE, COMMENT]), false);
   assert.equal(movesOnly([["openproject.mjs", "set", "1", "--subject", "x", "--apply"]]), false);

@@ -45,7 +45,7 @@ A hook "ask" does reach the user under `bypassPermissions`. A `claude -p` sessio
    - The role skills' next-step steps now defer to that file.
 3. **What `strict` does:** it is `standard` plus the menu and a question before a push, PR, merge or release. This is the behaviour before this ADR.
 4. **What `light` does:** questions are asked only for a conflict or a scope cut.
-   - A batch whose every item only sets the status or assignee of one tracker item runs as `publish-batch.mjs <batch> --moves "<summary>"`. That form matches no `permissions.ask` rule, and git-gate allows it.
+   - A batch whose every item only sets the status or assignee of one tracker item runs as `publish-batch.mjs <batch> --moves "<summary>"`. That form matches no `permissions.ask` rule, and git-gate allows it. (Amended 2026-12-14, user decision: the Accountable is a move too, because it is a reversible people field like the assignee.)
    - git-gate and the script both refuse `--moves` in any other mode, for any other item, or with a summary that differs. `--summary` prints the `--moves` form only when it applies.
 5. **A release is one approval.**
    - `release.mjs --check vX.Y.Z` writes nothing.

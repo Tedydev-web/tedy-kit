@@ -26,6 +26,7 @@ export function buildPayload(draft, refs, lockVersion) {
   if (!type) throw new Error(`type "${draft.type}" does not exist in this project`);
   const links = { type: { href: type } };
   if (draft.assignee) links.assignee = { href: matchName(refs.assignees, draft.assignee).href };
+  if (draft.accountable) links.responsible = { href: matchName(refs.assignees, draft.accountable).href };
   if (draft.parent) links.parent = { href: `/api/v3/work_packages/${draft.parent}` };
   const payload = { subject: draft.subject, description: { format: "markdown", raw: draft.description } };
   if (draft.estimate !== undefined) payload.estimatedTime = isoDuration(draft.estimate);
@@ -151,7 +152,7 @@ const isoDate = (value, flag) => {
 
 export const isOnHold = (status, onHold = []) => Boolean(status) && onHold.some((name) => name.toLowerCase() === String(status).toLowerCase());
 
-export function setPayload(lockVersion, { status, assignee, priority, estimate, start, due }, refs, onHold = []) {
+export function setPayload(lockVersion, { status, assignee, accountable, priority, estimate, start, due }, refs, onHold = []) {
   if (isOnHold(status, onHold)) {
     start ??= "none";
     due ??= "none";
@@ -159,8 +160,9 @@ export function setPayload(lockVersion, { status, assignee, priority, estimate, 
   const links = {};
   if (status) links.status = { href: byName(refs.statuses, status, "status") };
   if (assignee) links.assignee = assignee === "none" ? { href: null } : { href: matchName(refs.assignees, assignee).href };
+  if (accountable) links.responsible = accountable === "none" ? { href: null } : { href: matchName(refs.assignees, accountable).href };
   if (priority) links.priority = { href: byName(refs.priorities, priority, "priority") };
-  if (!Object.keys(links).length && estimate === undefined && start === undefined && due === undefined) throw new Error("nothing to set; pass --status, --assignee, --priority, --estimate, --start or --due");
+  if (!Object.keys(links).length && estimate === undefined && start === undefined && due === undefined) throw new Error("nothing to set; pass --status, --assignee, --accountable, --priority, --estimate, --start or --due");
   const payload = { lockVersion };
   if (estimate !== undefined) payload.estimatedTime = isoDuration(estimate);
   if (start !== undefined) payload.startDate = isoDate(start, "start");

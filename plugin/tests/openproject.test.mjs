@@ -22,6 +22,8 @@ test("a draft becomes an OpenProject payload with markdown, type, assignee, pare
     _links: { type: { href: "/api/v3/types/1" }, assignee: { href: "/api/v3/users/7" }, parent: { href: "/api/v3/work_packages/21270" } },
   });
   assert.equal(buildPayload(draft, refs, 4).lockVersion, 4);
+  assert.deepEqual(buildPayload({ ...draft, accountable: "Lâm" }, refs)._links.responsible, { href: "/api/v3/users/7" });
+  assert.equal(buildPayload(draft, refs)._links.responsible, undefined);
   assert.throws(() => buildPayload({ ...draft, type: "Spike" }, refs), /type "Spike"/);
 });
 
@@ -126,6 +128,9 @@ test("a quick set builds a PATCH with only the named fields and the lock it was 
     estimatedTime: "PT2H30M",
     _links: { status: { href: "/api/v3/statuses/7" }, assignee: { href: "/api/v3/users/7" }, priority: { href: "/api/v3/priorities/9" } },
   });
+  assert.deepEqual(setPayload(5, { accountable: "Lam" }, refs), { lockVersion: 5, _links: { responsible: { href: "/api/v3/users/7" } } });
+  assert.deepEqual(setPayload(5, { accountable: "none" }, refs), { lockVersion: 5, _links: { responsible: { href: null } } });
+  assert.throws(() => setPayload(5, { accountable: "Nobody" }, refs), /no assignee in the project matches "Nobody"/);
   assert.deepEqual(setPayload(5, { estimate: 1 }, refs), { lockVersion: 5, estimatedTime: "PT1H" });
   assert.throws(() => setPayload(5, { status: "Done" }, refs), /status "Done" does not exist/);
   assert.throws(() => setPayload(5, {}, refs), /nothing to set/);
