@@ -1,7 +1,8 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,15 +15,17 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 const SCRIPT = fileURLToPath(new URL("../scripts/evidence.mjs", import.meta.url));
 const gates = { ...ALL_GATES_ON, ghWrites: false };
 
+function readStatus(root, worktree) {
+  const result = spawnSync(process.execPath, [SCRIPT, "status", "--repo", worktree], {
+    encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: join(root, "state") },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
 test("status reports evidence availability separately from coverage and commit, without changing the PR record", () => {
   const { root, worktree, runs, create } = repo();
-  const read = () => {
-    const result = spawnSync(process.execPath, [SCRIPT, "status", "--repo", worktree], {
-      encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: join(root, "state") },
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return JSON.parse(result.stdout);
-  };
+  const read = () => readStatus(root, worktree);
   assert.equal(read().status, "no-record");
   const report = join(root, "evidence.html");
   const key = recordAppRun(worktree, { outcome: "seen", report, seen: 1, notRun: 2 }, { runs });
@@ -31,7 +34,8 @@ test("status reports evidence availability separately from coverage and commit, 
   assert.equal(read().status, "missing-report");
   assert.equal(create(worktree).allow, true);
   writeFileSync(report, "<html>report</html>");
-  assert.deepEqual(read(), { status: "report", commit: "current", sha: key.sha, outcome: "seen", report, seen: 1, notRun: 2 });
+  assert.deepEqual(read(), { status: "report", integrity: "unverified", commit: "current", sha: key.sha, outcome: "seen", report, seen: 1, notRun: 2 });
+  assert.equal(Object.hasOwn(appRunFor(worktree, runs), "reportSha256"), false);
   commitFile(worktree, "src/b.ts", "export const b = 2;\n");
   assert.equal(read().commit, "ancestor");
   assert.equal(read().sha, key.sha);
@@ -43,6 +47,25 @@ test("status reports evidence availability separately from coverage and commit, 
   assert.equal(read().status, "skipped");
   git(worktree, "checkout", "--detach", "-q");
   assert.equal(read().status, "detached");
+});
+
+test("status catches a same-size HTML replacement past the first chunk without changing the record or the PR decision", () => {
+  const { root, worktree, runs, create } = repo();
+  const report = join(root, "evidence.html");
+  const original = "<html>" + "x".repeat(150000) + "A</html>";
+  const reportSha256 = createHash("sha256").update(original).digest("hex");
+  const key = recordAppRun(worktree, { outcome: "none", seen: 0, notRun: 1, report, reportSha256 }, { runs });
+  const read = () => readStatus(root, worktree);
+  writeFileSync(report, original);
+  assert.equal(read().integrity, "verified");
+  writeFileSync(report, original.replace("A</html>", "B</html>"));
+  assert.deepEqual(read(), { status: "report", integrity: "changed", commit: "current", sha: key.sha, outcome: "none", seen: 0, notRun: 1, report });
+  assert.equal(create(worktree).allow, true);
+  assert.equal(appRunFor(worktree, runs).reportSha256, reportSha256);
+  writeFileSync(report, "");
+  assert.equal(read().status, "missing-report");
+  writeFileSync(report, original);
+  assert.equal(read().integrity, "verified");
 });
 
 test("status requires only a checkout path and distinguishes invalid checkouts", () => {
@@ -170,6 +193,8 @@ test("evidence.mjs build --repo records how many items were seen", () => {
   assert.match(built.stdout, /recorded for fix\/a@[0-9a-f]{8}/);
   const record = appRunFor(worktree, appRunsDir(state));
   assert.deepEqual([record.outcome, record.seen, record.notRun, record.report], ["seen", 1, 1, join(folder, "evidence.html")]);
+  assert.equal(record.reportSha256, createHash("sha256").update(readFileSync(record.report)).digest("hex"));
+  assert.equal(JSON.parse(run(["status", "--repo", worktree]).stdout).integrity, "verified");
   assert.equal(run(["build", join(folder, "evidence.json"), "--lang", "en", "--repo", root]).status, 1);
 });
 

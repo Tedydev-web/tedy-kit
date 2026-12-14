@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, readdirSync, readFileSync, readSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { atomicWriteSync } from "./hook-io.mjs";
+import { atomicWriteSync, openRegularFileReadOnly } from "./hook-io.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 export const appRunsDir = (state = STATE_DIR) => join(state, "app-runs");
@@ -77,6 +77,23 @@ function readRecord(dir, runs, key) {
   return git(dir, ["merge-base", "--is-ancestor", record.sha, key.sha]) === null ? null : record;
 }
 
+function reportStatus(report, expected) {
+  const { fd, stat } = openRegularFileReadOnly(report);
+  try {
+    if (!stat.size) return { status: "missing-report" };
+    if (expected === undefined) return { status: "report", integrity: "unverified" };
+    const hash = createHash("sha256");
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    let bytes;
+    while ((bytes = readSync(fd, buffer, 0, buffer.length, null)) > 0) {
+      hash.update(buffer.subarray(0, bytes));
+    }
+    return { status: "report", integrity: hash.digest("hex") === expected ? "verified" : "changed" };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function appRunStatus(dir, runs = appRunsDir()) {
   const key = branchKey(dir);
   if (!key) return { status: commitWithoutBranch(dir) ? "detached" : "no-checkout" };
@@ -88,10 +105,10 @@ export function appRunStatus(dir, runs = appRunsDir()) {
     return { status: "skipped", commit, sha, outcome, reason };
   }
   if (typeof report !== "string" || !report || !["seen", "none"].includes(outcome)) return { status: "no-record" };
-  let available = false;
+  const details = { commit, sha, outcome, report, seen, notRun };
   try {
-    const info = statSync(report);
-    available = info.isFile() && info.size > 0;
-  } catch {}
-  return { status: available ? "report" : "missing-report", commit, sha, outcome, report, seen, notRun };
+    return { ...details, ...reportStatus(report, record.reportSha256) };
+  } catch {
+    return { ...details, status: "missing-report" };
+  }
 }
