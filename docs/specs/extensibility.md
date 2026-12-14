@@ -8,6 +8,10 @@ This page states how `tedy-kit` separates engine code from personal configuratio
 - **State directory (`plugin/lib/state-dir.mjs` and `plugin/lib/record-lock.mjs`):** Resolved from `TEDY_STATE_DIR`, then absolute `XDG_STATE_HOME/tedy`, defaulting to `~/.local/state/tedy`. Holds `gate-log.jsonl`, `grants/` (`0700`, hard-denied on all agent reads and writes), `locks/` (`0700`, hard-denied on all agent edits, writes, redirects, moves, and deletions, with `O_NOFOLLOW` + atomic `renameSync` stale-lock reclamation and `hostname + kill(pid, 0)` fallback), `hook-spill/` (`0700` dir, `0600` redacted spill files for oversized hook output), `runtime/` (`leases.json` and `O_EXCL` `ledger.lock` for `tedy runtime`), `session-search.sqlite`, `undo/`, `review-runs/`, `agy-subagents/`, `agy-compactions/`, `deploy-tiers/`, and `release-tag`.
 - **Project resolution (`plugin/lib/project-map.mjs`):** Maps stay central in `<profile>/projects/` while workspace roots carry a gitignored `.tedy.json` marker (`{"project": "<name>"}`), preventing untrusted repository files from supplying gate or tier configuration.
 
+### Runtime lease ownership (MODIFIED, ADR 0095)
+
+`plugin/lib/runtime-broker.mjs` uses the same owner check for claim reuse, heartbeat, release (including `--all-mine`) and stopping a leased server. If either side has a thread ID, both must have the same ID. With no ID on either side, the caller must use the exact recorded worktree directory after resolving symlinks. Claim reuse also requires the same worktree even for one thread. Expired and orphaned leases retain their separate cleanup rules.
+
 ## Tracker port and packs (`plugin/trackers/`)
 
 - **Port contract (`plugin/lib/tracker.mjs` and `plugin/shared/tracker-contract.md`):** Core code (`plugin/lib/`, `plugin/gates/`, `plugin/skills/`, `plugin/shared/`) never hardcodes product-specific tracker terms ("work item", never "work package"), verified by `plugin/tests/tracker-structure.test.mjs` and `plugin/tests/tracker-contract.test.mjs`.
