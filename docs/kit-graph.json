@@ -19818,6 +19818,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/app-run-record.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/cli-registry.mjs",
       "kind": "specifies"
     },
@@ -19854,6 +19859,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/kit-invariants-registry.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/pr-execution-surface.mjs",
       "kind": "specifies"
     },
     {
@@ -21329,6 +21339,11 @@
     {
       "from": "plugin/lib/app-run-record.mjs",
       "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/app-run-record.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -23208,6 +23223,16 @@
     },
     {
       "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/app-run-record.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/labels.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
       "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
@@ -24808,6 +24833,11 @@
     },
     {
       "from": "plugin/shared/app-run.md",
+      "to": "plugin/shared/device-session.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/app-run.md",
       "to": "plugin/shared/ios-safari.md",
       "kind": "markdown-ref"
     },
@@ -24865,6 +24895,11 @@
       "from": "plugin/shared/decision-points.md",
       "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
       "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/device-session.md",
+      "to": "plugin/scripts/evidence.mjs",
+      "kind": "cli-call"
     },
     {
       "from": "plugin/shared/device-session.md",
@@ -27819,6 +27854,11 @@
     {
       "from": "plugin/tests/pr-execution-surface.test.mjs",
       "to": "plugin/lib/pr-execution-surface.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/pr-execution-surface.test.mjs",
+      "to": "plugin/lib/review-run-approval.mjs",
       "kind": "tests"
     },
     {

@@ -2,12 +2,13 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { executionSurface, formatSurface } from "../lib/pr-execution-surface.mjs";
 import { commitFile, git } from "./git-sibling-for-tests.mjs";
-import { tempDir } from "./temp-dir-for-tests.mjs";
+import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
+import { recordRunApprovals } from "../lib/review-run-approval.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/pr-execution-surface.mjs", import.meta.url));
 const PACKAGE = { name: "app", packageManager: "pnpm@9.0.0", scripts: { test: "vitest run", lint: "eslint .", typecheck: "tsc --noEmit", build: "node scripts/build.js" }, dependencies: { react: "^18.0.0" }, devDependencies: { vitest: "^1.0.0" } };
@@ -158,6 +159,46 @@ test("a package.json that is not valid JSON at the head is listed as changed scr
   const surface = executionSurface(dir, "main", "pr");
   assert.deepEqual(surface.scripts, [{ file: "package.json", name: "", before: null, after: "(not valid JSON at the head)" }]);
   assert.equal(surface.lintSurfaceChanged, true);
+});
+
+test("PR run question fields round-trip through both approval hooks without guessed labels", () => {
+  const dir = reviewRepo(repo => commitFile(repo, "src/a.ts", "export const a = 4;\n"));
+  const sha = git(dir, "rev-parse", "HEAD");
+  git(dir, "update-ref", "refs/pr/17", sha);
+  const fields = (lang, inherited = {}) => {
+    const result = spawnSync(process.execPath, [SCRIPT, "main", "refs/pr/17"], {
+      cwd: dir, encoding: "utf8", env: { ...process.env, ...inherited, TEDY_PROFILE_DIR: profileWith({ language: { chat: lang } }) },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const last = result.stdout.trim().split("\n").at(-1);
+    assert.match(last, /^run question fields: /);
+    return JSON.parse(last.slice("run question fields: ".length));
+  };
+  assert.equal(fields("vi")["run.app"], undefined);
+  const other = reviewRepo(repo => commitFile(repo, "src/a.ts", "export const a = 5;\n"));
+  const foreign = { GIT_DIR: join(other, ".git"), GIT_COMMON_DIR: join(other, ".git"), GIT_WORK_TREE: other };
+  mkdirSync(join(other, ".agents/skills/verify"), { recursive: true });
+  writeFileSync(join(other, ".agents/skills/verify/SKILL.md"), "foreign recipe");
+  assert.equal(fields("vi", foreign)["run.app"], undefined);
+  const skills = join(dir, ".claude/skills/verify");
+  mkdirSync(skills, { recursive: true });
+  writeFileSync(join(skills, "SKILL.md"), "local recipe");
+  assert.equal(fields("vi", { GIT_DIR: join(dir, "absent") })["run.app"], fields("vi")["run.app"]);
+  for (const lang of ["vi", "en"]) {
+    const names = fields(lang);
+    assert.equal(names.head, sha);
+    if (lang === "vi") assert.equal(names["run.header"], "Chạy code PR");
+    const question = `PR #17 head ${names.head}`;
+    const options = ["run.app", "run.none", "run.lint", "run.all"].map(key => names[key]);
+    const ask = { question, header: names["run.header"], options: options.map(label => ({ label })) };
+    const claude = { tool_input: { questions: [ask] }, tool_response: { answers: { [question]: options[0] } } };
+    const agy = { tool_input: { questions: [{ question, options }] }, agy_result: `A1: ${options[0]}` };
+    for (const input of [claude, agy]) {
+      const runs = tempDir("tedy-review-approval-");
+      assert.deepEqual(recordRunApprovals(input, { dir: runs, lang }), [sha]);
+      assert.equal(JSON.parse(readFileSync(join(runs, sha + ".json"), "utf8")).scope, "app");
+    }
+  }
 });
 
 test("the command prints the surface from the repository it runs in, and fails loudly on an unknown ref", () => {

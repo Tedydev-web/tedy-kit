@@ -3,13 +3,18 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, readdirSync, readFileSync, readSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { atomicWriteSync, openRegularFileReadOnly } from "./hook-io.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 export const appRunsDir = (state = STATE_DIR) => join(state, "app-runs");
 
 function git(dir, args) {
   try {
-    return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env: scrubGitEnv(process.env),
+    }).trim();
   } catch {
     return null;
   }

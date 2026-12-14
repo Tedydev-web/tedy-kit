@@ -130,6 +130,59 @@ test("iOS check and build reject unreadable or oversized pixels even with correc
   assert.equal(existsSync(join(dir, "evidence.html")), false);
 });
 
+test("Android appearance checks require distinct decoded PNGs and support explicit coverage gaps", () => {
+  const dir = folder();
+  const file = join(dir, "evidence.json");
+  const shot = join(dir, "shots/dark.png");
+  const light = seen({ android: "light" });
+  const dark = seen({ android: "dark", media: [{ file: "shots/dark.png" }] });
+  const save = (...items) => writeFileSync(file, JSON.stringify(manifest(items)));
+  save(seen());
+  assert.equal(run(["check", file]).status, 0);
+  assert.match(run(["check", file, "--android"]).stderr, /Android checkpoint/);
+  save(light);
+  assert.match(run(["build", file]).stderr, /Android checkpoint.*missing dark/);
+  save(light, dark);
+  writeFileSync(shot, png(390, 844, { before: [chunk("tEXt", Buffer.from("Comment\0copy"))] }));
+  assert.match(run(["check", file, "--android"]).stderr, /Android checkpoint.*same screenshot/);
+  writeFileSync(shot, png(390, 844, { data: Buffer.from("invalid") }));
+  assert.match(run(["build", file, "--android"]).stderr, /Android checkpoint.*needs a PNG for dark/);
+  assert.equal(existsSync(join(dir, "evidence.html")), false);
+  const raw = Buffer.alloc(391 * 844);
+  raw[1] = 1;
+  writeFileSync(shot, png(390, 844, { raw }));
+  assert.equal(run(["check", file]).status, 0);
+  assert.equal(run(["build", file, "--android"]).status, 0);
+  assert.match(readFileSync(join(dir, "evidence.html"), "utf8"), /Android · light[\s\S]+Android · dark/);
+  const blocked = notRun({ where: light.where, android: "dark" });
+  save(light, blocked);
+  assert.match(run(["check", file, "--android"]).stdout, /1 seen, 1 not run/);
+  save(light, { ...blocked, reason: "" });
+  assert.equal(run(["check", file, "--android"]).status, 1);
+  save(light, { ...dark, android: "auto" });
+  assert.match(run(["check", file]).stderr, /Android appearance must be light or dark/);
+});
+
+test("mixed reports pair each platform independently even when checkpoint names coincide", () => {
+  const dir = folder();
+  const file = join(dir, "evidence.json");
+  const pair = key => [seen({ [key]: "light" }), seen({ [key]: "dark", media: [{ file: "shots/desktop.png" }] })];
+  const ios = pair("ios");
+  const android = pair("android");
+  const check = (...items) => {
+    writeFileSync(file, JSON.stringify(manifest(items)));
+    return run(["check", file, "--ios", "--android"]);
+  };
+  assert.equal(check(...ios, ...android, seen()).status, 0);
+  assert.match(check(...ios).stderr, /at least one Android checkpoint/);
+  assert.match(check(...android).stderr, /at least one iOS checkpoint/);
+  const split = check(ios[0], android[1]);
+  assert.match(split.stderr, /iOS checkpoint.*missing dark/);
+  assert.match(split.stderr, /Android checkpoint.*missing light/);
+  assert.match(check(...ios.map(item => ({ ...item, android: item.ios }))).stderr, /both ios and android/);
+  assert.match(check(...ios, ...android, android[1]).stderr, /Android checkpoint.*duplicate dark/);
+});
+
 test("build writes one self-contained HTML file beside the manifest", () => {
   const dir = folder({ video: true });
   const file = join(dir, "evidence.json");
