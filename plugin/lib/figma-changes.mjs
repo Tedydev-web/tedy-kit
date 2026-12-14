@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { canonicalJson, readNodes } from "./figma-comments.mjs";
+import { nodeHash, readNodes } from "./figma-comments.mjs";
 import { compactFrames, diffSnapshots, subtreeHash } from "./figma-read.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
@@ -40,7 +39,7 @@ export function pinnedFrames(file, dir = join(STATE_DIR, "drafts")) {
 
 export function frameVerdict(pin, entry) {
   if (!entry?.document) return "gone";
-  if (createHash("sha256").update(canonicalJson(entry)).digest("hex") === pin.hash) return "same";
+  if (nodeHash(entry) === pin.hash) return "same";
   if (!pin.shape) return "differs";
   return subtreeHash(entry.document) === pin.shape ? "touched" : "changed";
 }

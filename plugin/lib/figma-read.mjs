@@ -100,7 +100,7 @@ export function subtreeHash(node) {
   const origin = node.absoluteBoundingBox ?? { x: 0, y: 0 };
   const near = (value) => Math.round(value * 100) / 100;
   const json = JSON.stringify({ ...node, name: undefined }, (key, value) => {
-    if (key === "absoluteRenderBounds") return undefined;
+    if (key === "absoluteRenderBounds" || key === "fontPostScriptName") return undefined;
     return key === "absoluteBoundingBox" && value ? { x: near(value.x - origin.x), y: near(value.y - origin.y), width: near(value.width), height: near(value.height) } : value;
   });
   return createHash("sha1").update(json).digest("hex");

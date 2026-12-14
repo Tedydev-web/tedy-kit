@@ -92,10 +92,15 @@ async function lastModified(figma) {
   return read.lastModified;
 }
 
+const UNSTABLE_KEYS = new Set(["fontPostScriptName"]);
+const stableNode = (value) => (Array.isArray(value) ? value.map(stableNode) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([key]) => !UNSTABLE_KEYS.has(key)).map(([key, item]) => [key, stableNode(item)])) : value);
+
+export const nodeHash = (entry) => createHash("sha256").update(canonicalJson(stableNode(entry))).digest("hex");
+
 async function nodeHashes(figma, ids) {
   if (!ids.length) return {};
   const read = await readNodes(figma, ids);
-  return Object.fromEntries(ids.map((id) => [id, read.nodes.get(id) ? createHash("sha256").update(canonicalJson(read.nodes.get(id))).digest("hex") : null]));
+  return Object.fromEntries(ids.map((id) => [id, read.nodes.get(id) ? nodeHash(read.nodes.get(id)) : null]));
 }
 
 function pinnedNodes(file, key) {
