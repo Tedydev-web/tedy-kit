@@ -77,6 +77,15 @@ test("Device panel instructions separate Simlock catalog claims from opened leas
   assert.match(guide, /keep the claim/i);
 });
 
+test("dev and tester opt into paired Android evidence for appearance checks", () => {
+  assert.match(read("shared/app-run.md"), /Android.*--android.*--ios/);
+  assert.match(agent, /Android.*--android/);
+  const guide = read("shared/device-session.md");
+  for (const term of ['"android":"light"', '"android":"dark"', "where", "--android", "not-run"]) {
+    assert.ok(guide.includes(term), term);
+  }
+});
+
 test("the caller owns reusable dev prompts and the tester only collects approved one-run items", () => {
   const run = read("shared/app-run.md");
   assert.match(run, /Before spawning a signed run, the main session completes/);

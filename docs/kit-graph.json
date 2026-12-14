@@ -24808,6 +24808,11 @@
     },
     {
       "from": "plugin/shared/app-run.md",
+      "to": "plugin/shared/device-session.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/app-run.md",
       "to": "plugin/shared/ios-safari.md",
       "kind": "markdown-ref"
     },
@@ -24865,6 +24870,11 @@
       "from": "plugin/shared/decision-points.md",
       "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
       "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/device-session.md",
+      "to": "plugin/scripts/evidence.mjs",
+      "kind": "cli-call"
     },
     {
       "from": "plugin/shared/device-session.md",

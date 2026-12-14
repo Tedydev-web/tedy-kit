@@ -8,3 +8,11 @@ Use this sequence once per iOS simulator or Android emulator. Each driver owns o
 4. Use the exact returned `agentDevice.command` for UI actions. Run `open <app>` before screenshots, snapshots or input. Inspect panel screenshots and follow the recipe's evidence requirements. On error quote the failure, try the tool's advice once and stop the affected check if it fails again.
 5. On every exit restore changed settings and close only your own opened session with `device_close`. If closure fails or ownership is uncertain, keep the claim and report the blocker. Never expire or delete a claim by hand.
 6. After confirmed closure, or if no session was created, run `node <plugin>/scripts/tedy.mjs runtime device release <hostId> <catalogDeviceId> <ticket>` with the original pair and ticket in the claiming thread. Report a failed release without exposing the ticket.
+
+## Android Light and Dark evidence
+
+Use this section when the recipe or acceptance criteria call for both appearances. Before cleanup, record the original theme. Check the bound command's settings help, switch themes and verify the actual screen in each mode. Repeat the same flow and inspect a fresh `device_screenshot` at each checkpoint. Avoid sign-in screens and secrets. Restore the original theme and verify it before closing.
+
+For each checkpoint use the same `where` (device, OS, flow and checkpoint) in two items, one with `"android":"light"` and one with `"android":"dark"`. Each observed item needs a readable PNG. Matching pixels across the pair are rejected even after recompression. Different pixels alone do not establish a theme change. If blocked, use `not-run` and the specific reason for each missing observation.
+
+Run `node <plugin>/scripts/evidence.mjs check <manifest.json> --android` and `node <plugin>/scripts/evidence.mjs build <manifest.json> --android` with the role's normal options. For combined iOS and Android coverage, use separate items and add `--ios` to both commands. Only the caller builds the combined branch record for parallel assignments.
