@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
+import { verifyRecipe } from "./app-run-record.mjs";
+import { chatLanguage, labels } from "./labels.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { findUnsafeUnicode, stripTerminalControls } from "./unicode-safety.mjs";
 
@@ -214,7 +216,15 @@ export function run() {
     process.exit(2);
   }
   try {
-    console.log(formatSurface(executionSurface(process.cwd(), base, head)));
+    const surface = executionSurface(process.cwd(), base, head);
+    console.log(formatSurface(surface));
+    if (/^refs\/pr\/[1-9]\d*$/.test(head)) {
+      const names = labels(chatLanguage());
+      const fields = { head: surface.headSha };
+      for (const key of ["run.header", "run.none", "run.lint", "run.all"]) fields[key] = names[key];
+      if (verifyRecipe(process.cwd())) fields["run.app"] = names["run.app"];
+      console.log(`run question fields: ${JSON.stringify(fields)}`);
+    }
   } catch (error) {
     console.error(`pr-execution-surface: ${error.message}`);
     process.exit(1);
