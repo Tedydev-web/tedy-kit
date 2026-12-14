@@ -5,6 +5,7 @@ const FIELDS = [
   ["status", "status"],
   ["priority", "priority"],
   ["assignee", "assignee"],
+  ["accountable", "accountable"],
   ["startDate", "start"],
   ["dueDate", "due"],
   ["estimate", "estimate"],

@@ -139,7 +139,7 @@ export function shownSummary(words, flag = "--shows") {
   return glued === undefined ? null : glued.slice(flag.length + 1);
 }
 
-const MOVE_FIELDS = new Set(["status", "assignee"]);
+const MOVE_FIELDS = new Set(["status", "assignee", "accountable"]);
 
 function isMove(item) {
   const [script, verb, ...rest] = item;
@@ -156,7 +156,7 @@ function isMove(item) {
 export const movesOnly = (items) => items.length > 0 && items.every(isMove);
 
 export const SHOWS_REFUSAL = "--shows is not this batch's summary; run publish-batch.mjs <batch.json> --summary and pass the line it prints, unchanged, as --shows";
-export const MOVES_REFUSAL = '--moves runs without a prompt only when gates.approvals is "standard" or "light" and every item sets only the status or assignee of one tracker item or updates a PR body; pass the --summary line as --shows instead';
+export const MOVES_REFUSAL = '--moves runs without a prompt only when gates.approvals is "standard" or "light" and every item sets only the status, assignee or accountable of one tracker item or updates a PR body; pass the --summary line as --shows instead';
 export const movesAllowed = (items, approvals) => approvals !== "strict" && movesOnly(items);
 
 const DNS_RESULT_ORDER_OPT = /(?:^|\s)["']?--dns-result-order["']?(?:=|\s|$)/;

@@ -194,12 +194,12 @@ async function quickSet(client, id, flags, recorded) {
   const refs = {
     statuses: flags.status ? (await client.request("/api/v3/statuses"))._embedded.elements : [],
     priorities: flags.priority ? (await client.request("/api/v3/priorities"))._embedded.elements : [],
-    assignees: flags.assignee ? (await loadRefs(client, project)).assignees : [],
+    assignees: flags.assignee || flags.accountable ? (await loadRefs(client, project)).assignees : [],
   };
-  const payload = setPayload(current.lockVersion, { status: flags.status, assignee: flags.assignee, priority: flags.priority, estimate: flags.estimate === undefined ? undefined : Number(flags.estimate), start: flags.start, due: flags.due }, refs, resolveMap(process.cwd())?.map.tracker?.on_hold);
-  const before = { status: current._links.status?.title, assignee: current._links.assignee?.title ?? "none", priority: current._links.priority?.title, estimate: current.estimatedTime ?? "none", start: current.startDate ?? "none", due: current.dueDate ?? "none" };
+  const payload = setPayload(current.lockVersion, { status: flags.status, assignee: flags.assignee, accountable: flags.accountable, priority: flags.priority, estimate: flags.estimate === undefined ? undefined : Number(flags.estimate), start: flags.start, due: flags.due }, refs, resolveMap(process.cwd())?.map.tracker?.on_hold);
+  const before = { status: current._links.status?.title, assignee: current._links.assignee?.title ?? "none", accountable: current._links.responsible?.title ?? "none", priority: current._links.priority?.title, estimate: current.estimatedTime ?? "none", start: current.startDate ?? "none", due: current.dueDate ?? "none" };
   const after = { ...flags, start: payload.startDate === undefined ? undefined : payload.startDate ?? "none", due: payload.dueDate === undefined ? undefined : payload.dueDate ?? "none" };
-  const changes = ["status", "assignee", "priority", "estimate", "start", "due"].filter((field) => after[field] !== undefined).map((field) => `${field} ${before[field]} → ${after[field]}`);
+  const changes = ["status", "assignee", "accountable", "priority", "estimate", "start", "due"].filter((field) => after[field] !== undefined).map((field) => `${field} ${before[field]} → ${after[field]}`);
   const form = await client.request(`/api/v3/work_packages/${id}/form`, { method: "POST", body: payload });
   const errors = Object.values(form?._embedded?.validationErrors ?? {}).map((error) => error.message);
   console.log(`${describe(current)} | ${changes.join(", ")} | ${errors.length ? `form errors: ${errors.join("; ")}` : "form ok"} | lock ${current.lockVersion}`);
@@ -216,7 +216,7 @@ async function quickSet(client, id, flags, recorded) {
   recorded();
   const read = await client.request(`/api/v3/work_packages/${id}`);
   try {
-    const changedFields = ["status", "assignee", "priority", "estimate", "start", "due"].filter((field) => after[field] !== undefined);
+    const changedFields = ["status", "assignee", "accountable", "priority", "estimate", "start", "due"].filter((field) => after[field] !== undefined);
     if (changedFields.length) {
       const restoreFlags = changedFields.flatMap((field) => {
         const val = before[field];
@@ -235,7 +235,7 @@ async function quickSet(client, id, flags, recorded) {
       });
     }
   } catch {}
-  console.log(`set ${describe(read)} assignee ${read._links.assignee?.title ?? "none"} priority ${read._links.priority?.title} estimate ${read.estimatedTime ?? "none"} dates ${read.startDate ?? "none"}..${read.dueDate ?? "none"}`);
+  console.log(`set ${describe(read)} assignee ${read._links.assignee?.title ?? "none"} accountable ${read._links.responsible?.title ?? "none"} priority ${read._links.priority?.title} estimate ${read.estimatedTime ?? "none"} dates ${read.startDate ?? "none"}..${read.dueDate ?? "none"}`);
   return 0;
 }
 
@@ -476,7 +476,7 @@ async function main(input) {
     const updated = planWrites(drafts, JSON.parse(readSidecar(sidecarPath(client.host, project)))).flatMap((step) => (step.id ? [record("wp", step.id)] : []));
     return withRecords([record("project", project), ...updated], (recorded) => apply(client, project, drafts, target, recorded));
   }
-  console.error("usage: openproject.mjs get <id> [--relations] [--activities] | get <api path> | list [--parent <id>] [--assignee <name>] [--status open|<name>] [--type <name>] [--project <id>] | preview <drafts.json> [--project <id>] | apply <drafts.json> [--project <id>] | set <id> [--status <name>] [--assignee <name>] [--priority <name>] [--estimate <hours>] [--start <YYYY-MM-DD|none>] [--due <YYYY-MM-DD|none>] [--apply --lock <n>] | comment <id> --body-file <file> [--apply] | comment-edit <activity-id> --body-file <file> [--apply] | relation <from-id> <to-id> --type <relates|blocks|precedes|follows|…> [--apply] | relation-delete <relation-id> [--apply] | pr-body <id> | rollback [--project <id>] [--delete] [--apply]");
+  console.error("usage: openproject.mjs get <id> [--relations] [--activities] | get <api path> | list [--parent <id>] [--assignee <name>] [--status open|<name>] [--type <name>] [--project <id>] | preview <drafts.json> [--project <id>] | apply <drafts.json> [--project <id>] | set <id> [--status <name>] [--assignee <name>] [--accountable <name|none>] [--priority <name>] [--estimate <hours>] [--start <YYYY-MM-DD|none>] [--due <YYYY-MM-DD|none>] [--apply --lock <n>] | comment <id> --body-file <file> [--apply] | comment-edit <activity-id> --body-file <file> [--apply] | relation <from-id> <to-id> --type <relates|blocks|precedes|follows|…> [--apply] | relation-delete <relation-id> [--apply] | pr-body <id> | rollback [--project <id>] [--delete] [--apply]");
   return 2;
 }
 

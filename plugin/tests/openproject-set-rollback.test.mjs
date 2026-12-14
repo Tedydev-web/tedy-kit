@@ -67,6 +67,10 @@ function fakeOpenProject({ onWrite = () => {} } = {}) {
         const status = STATUSES.find((candidate) => candidate._links.self.href === payload._links?.status?.href);
         if (status) workPackage._links.status = { title: status.name };
         if (payload._links?.assignee) workPackage._links.assignee = { title: "Hoàng Lâm" };
+        if (payload._links && "responsible" in payload._links) {
+          if (payload._links.responsible.href) workPackage._links.responsible = { title: "Hoàng Lâm" };
+          else delete workPackage._links.responsible;
+        }
         if (payload.estimatedTime) workPackage.estimatedTime = payload.estimatedTime;
         if (payload.subject) workPackage.subject = payload.subject;
         if (payload.description) workPackage.description = { raw: payload.description.raw };
@@ -102,6 +106,21 @@ test("set previews the change with its lock, refuses a stale lock, and patches o
     const applied = await op("set", "21298", "--status", "In progress", "--estimate", "2", "--apply", "--lock", "3");
     assert.match(applied, /set #21298 .* \[In progress\] .* estimate PT2H/);
     assert.deepEqual(calls, ["PATCH /api/v3/work_packages/21298"]);
+  } finally {
+    server.close();
+  }
+});
+
+test("set --accountable previews, patches and reads back the Accountable, and none clears it", async () => {
+  const { server, calls, url } = await fakeOpenProject();
+  const { op } = workspace(url);
+  try {
+    assert.match(await op("set", "21298", "--accountable", "Lam"), /\| accountable none → Lam \| form ok \| lock 0/);
+    assert.deepEqual(calls, []);
+    assert.match(await op("set", "21298", "--accountable", "Lam", "--apply", "--lock", "0"), /set #21298 .* accountable Hoàng Lâm priority/);
+    assert.match(await op("set", "21298", "--accountable", "none"), /\| accountable Hoàng Lâm → none \| form ok \| lock 1/);
+    assert.match(await op("set", "21298", "--accountable", "none", "--apply", "--lock", "1"), /set #21298 .* accountable none priority/);
+    assert.deepEqual(calls, ["PATCH /api/v3/work_packages/21298", "PATCH /api/v3/work_packages/21298"]);
   } finally {
     server.close();
   }

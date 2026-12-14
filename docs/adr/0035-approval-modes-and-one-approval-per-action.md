@@ -45,7 +45,7 @@ A hook "ask" does reach the user under `bypassPermissions`. A `claude -p` sessio
    - The role skills' next-step steps now defer to that file.
 3. **What `strict` does:** it is `standard` plus the menu and a question before a push, PR, merge or release. This is the behaviour before this ADR.
 4. **What `light` does:** questions are asked only for a conflict or a scope cut.
-   - A batch whose every item only sets the status or assignee of one tracker item runs as `publish-batch.mjs <batch> --moves "<summary>"`. That form matches no `permissions.ask` rule, and git-gate allows it.
+   - A batch whose every item only sets the status or assignee of one tracker item runs as `publish-batch.mjs <batch> --moves "<summary>"`. That form matches no `permissions.ask` rule, and git-gate allows it. (Amended 2026-12-14, user decision: the Accountable is a move too, because it is a reversible people field like the assignee.)
    - git-gate and the script both refuse `--moves` in any other mode, for any other item, or with a summary that differs. `--summary` prints the `--moves` form only when it applies.
 5. **A release is one approval.**
    - `release.mjs --check vX.Y.Z` writes nothing.
@@ -56,7 +56,7 @@ A hook "ask" does reach the user under `bypassPermissions`. A `claude -p` sessio
 ## Consequences
 
 - **A wrong reversible choice surfaces later.** In `standard` it is noticed after the fact, not before. The reply names every choice so the user can undo it.
-- **Rule 25 is relaxed for `light` only.** In `light`, a tracker status or assignee move is not approved at a prompt. It stays a mode the user picks; the default keeps the prompt.
+- **Rule 25 is relaxed for `light` only.** In `light`, a tracker status, assignee or accountable move is not approved at a prompt. It stays a mode the user picks; the default keeps the prompt.
 - **`release.mjs` hides its pushes from git-gate.** Its pushes have a fixed shape (`origin main`, `origin <tag>` from the development clone), and the profile-guard prompt names them. The release worktree itself is refused as a source.
 - **Interactive approval is still not tested live.** Whether a `PermissionRequest` hook could approve an explicit ask-rule match is untested. The kit does not rely on it.
 
