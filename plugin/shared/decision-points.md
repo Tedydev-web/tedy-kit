@@ -47,7 +47,7 @@ Recognize two lightweight conversational escape hatches inside any active role w
   - A batch whose every item only sets a tracker item's status, assignee or accountable or updates a PR body (`github-write.mjs pr-body`) runs as `publish-batch.mjs <batch.json> --moves "<the summary line>"` with no question (`--summary` prints `--moves`, and `undo.mjs` records rollback state). Dry runs, `infra-run.mjs read`, and `project-map.mjs get` run with no question.
   - Decide small, local, reversible choices yourself and say in the reply what you chose and why.
   - A finished unit of work ends with its summary and one recommended next step, written as a statement rather than a question, not a menu.
-- `strict`: everything above, plus the next-step menu below, and `--moves` is disabled so status/assignee and PR-body batches also require `[AP-<8hex>]` through `--shows`.
+- `strict`: everything above, plus the next-step menu below, and `--moves` is disabled so status/assignee/accountable and PR-body batches also require `[AP-<8hex>]` through `--shows`.
 - `light`: everything in `standard`, and pre-build questions are asked only for a source conflict, a scope cut or a `[AP-<8hex>]` one-way door.
 
 ## Labels

@@ -94,6 +94,9 @@ test("set refuses a status outside the flow, a missing label and the fields GitH
   const estimate = world.run(["set", "5", "--estimate", "2"]);
   assert.equal(estimate.status, 2);
   assert.match(estimate.stderr, /--estimate: the estimate lives in the issue body/);
+  const accountable = world.run(["set", "5", "--status", "closed", "--accountable", "ana"]);
+  assert.equal(accountable.status, 2);
+  assert.match(accountable.stderr, /--accountable: GitHub issues have no Accountable/);
   assert.deepEqual(world.writes(), []);
 });
 

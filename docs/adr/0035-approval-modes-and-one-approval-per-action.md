@@ -56,7 +56,7 @@ A hook "ask" does reach the user under `bypassPermissions`. A `claude -p` sessio
 ## Consequences
 
 - **A wrong reversible choice surfaces later.** In `standard` it is noticed after the fact, not before. The reply names every choice so the user can undo it.
-- **Rule 25 is relaxed for `light` only.** In `light`, a tracker status or assignee move is not approved at a prompt. It stays a mode the user picks; the default keeps the prompt.
+- **Rule 25 is relaxed for `light` only.** In `light`, a tracker status, assignee or accountable move is not approved at a prompt. It stays a mode the user picks; the default keeps the prompt.
 - **`release.mjs` hides its pushes from git-gate.** Its pushes have a fixed shape (`origin main`, `origin <tag>` from the development clone), and the profile-guard prompt names them. The release worktree itself is refused as a source.
 - **Interactive approval is still not tested live.** Whether a `PermissionRequest` hook could approve an explicit ask-rule match is untested. The kit does not rely on it.
 
