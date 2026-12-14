@@ -177,7 +177,7 @@ export function isProfileGuardReadTedyArgs(args) {
   const onlyHelp = args.length === 2 && (args[1] === "--help" || args[1] === "-h");
   if (sub === "ui-check") return !args.some((a) => a === "--chrome" || a.startsWith("--chrome="));
   if (sub === "env" && ["inspect", "clip", "--help", "-h"].includes(args[1] ?? "--help")) return true;
-  if (sub === "runtime" && ["ps", "pools", "claim", "heartbeat", "release", "stop", "reap", "--help", "-h"].includes(args[1] ?? "--help")) return true;
+  if (sub === "runtime" && ["ps", "pools", "device", "claim", "heartbeat", "release", "stop", "reap", "--help", "-h"].includes(args[1] ?? "--help")) return true;
   if (sub === "map" && ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", "set", "--help", "-h"].includes(args[1] ?? "--help")) return true;
   if ((sub === "init" || sub === "uninstall") && (args.includes("--dry-run") || onlyHelp)) return true;
   if (sub === "release" && (args.includes("--check") || onlyHelp)) return true;

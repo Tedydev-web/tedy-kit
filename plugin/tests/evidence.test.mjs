@@ -35,6 +35,34 @@ const manifest = (items = [seen(), notRun()], extra = {}) => ({ title: "Evidence
 
 const run = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
 
+test("iOS evidence pairs appearances per checkpoint and accepts explicit not-run reasons", () => {
+  const dir = folder();
+  const file = join(dir, "evidence.json");
+  const check = (...items) => {
+    writeFileSync(file, JSON.stringify(manifest(items)));
+    return run(["check", file, "--ios"]);
+  };
+  const light = seen({ ios: "light" });
+  const dark = seen({ ios: "dark", media: [{ file: "shots/dark.png" }] });
+  copyFileSync(join(dir, "shots/phone.png"), join(dir, "shots/dark.png"));
+  assert.match(check(seen()).stderr, /iOS checkpoint/);
+  assert.match(check(light).stderr, /missing dark/);
+  assert.match(check(light, dark).stderr, /same screenshot/);
+  writeFileSync(join(dir, "shots/dark.png"), png(440, 956));
+  assert.equal(check(light, dark).status, 0);
+  assert.equal(run(["build", file, "--ios"]).status, 0);
+  assert.match(readFileSync(join(dir, "evidence.html"), "utf8"), /iOS · light[\s\S]+iOS · dark/);
+  assert.match(check(light, light, dark).stderr, /duplicate light/);
+  writeFileSync(join(dir, "shots/dark.png"), "invalid");
+  assert.match(check(light, dark).stderr, /needs a PNG for dark/);
+  assert.equal(run(["build", file]).status, 1);
+  writeFileSync(join(dir, "shots/dark.png"), png(440, 956));
+  assert.match(check(light, { ...dark, where: "other" }).stderr, /missing light/);
+  assert.match(check(light, { ...dark, ios: "unknown" }).stderr, /light or dark/);
+  assert.equal(check(light, notRun({ ios: "dark", where: light.where })).status, 0);
+  assert.equal(check(notRun({ ios: "light", where: "device" }), notRun({ ios: "dark", where: "device" })).status, 0);
+});
+
 test("build writes one self-contained HTML file beside the manifest", () => {
   const dir = folder({ video: true });
   const file = join(dir, "evidence.json");

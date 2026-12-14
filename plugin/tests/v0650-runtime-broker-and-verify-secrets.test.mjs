@@ -28,6 +28,25 @@ async function runRt(argv, opts = {}) {
   return { code, stdout, stderr };
 }
 
+test("device claims serialize by host and simulator, including sibling agents with the same thread", async () => {
+  const state = tempDir("tedy-device-");
+  const call = (thread, ...args) => runRt(["device", ...args], { env: { TEDY_STATE_DIR: state, T3CODE_THREAD_ID: thread } });
+  const take = (device = "sim-a", host = "demo") => call("one", "claim", host, device);
+  const pair = await Promise.all([take(), take("SIM-A")]);
+  assert.deepEqual(pair.map(r => r.code).sort(), [0, 2]);
+  const { ticket } = JSON.parse(pair.find(r => !r.code).stdout);
+  assert.ok(ticket);
+  assert.equal((await take("sim-b")).code, 0);
+  assert.equal((await take("sim-a", "second-host")).code, 0);
+  assert.equal((await call("two", "release", "demo", "sim-a", ticket)).code, 2);
+  assert.equal((await call("one", "release", "demo", "sim-a", "wrong")).code, 2);
+  assert.equal((await take()).code, 2);
+  assert.equal((await call("one", "release", "demo", "sim-a", ticket)).code, 0);
+  assert.equal((await take()).code, 0);
+  assert.equal((await call("one", "release", "demo", "sim-a", ticket)).code, 2);
+  assert.equal((await take("../other")).code, 2);
+});
+
 function makePoolsProfile() {
   const prof = profileWith({ language: { chat: "vi" } });
   writeFileSync(

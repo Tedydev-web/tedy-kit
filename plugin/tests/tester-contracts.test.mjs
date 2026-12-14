@@ -54,6 +54,17 @@ test("the tester takes its checks from the task and the spec before the diff, ne
   ]) assert.ok(agent.includes(phrase), phrase);
 });
 
+test("mobile recipes route dev and tester to visible iOS QA and exclusive device cleanup", () => {
+  for (const method of ["list", "open", "screenshot", "close"]) assert.ok(tools.includes(`mcp__t3-code__device_${method}`));
+  const route = read("shared/app-run.md");
+  assert.match(route, /ios-safari: required.*dev step 6.*tester run/);
+  assert.match(agent, /ios-safari\.md.*--ios/);
+  const ios = read("shared/ios-safari.md");
+  for (const term of ["runtime device claim", "device_open", "snapshot -i", "device_screenshot", "device_close", "runtime device release", "not-run", "new SHA"]) {
+    assert.ok(ios.includes(term), term);
+  }
+});
+
 test("the caller owns reusable dev prompts and the tester only collects approved one-run items", () => {
   const run = read("shared/app-run.md");
   assert.match(run, /Before spawning a signed run, the main session completes/);

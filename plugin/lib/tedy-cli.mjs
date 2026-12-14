@@ -51,7 +51,7 @@ const HELP_TEXT = [
   "  status [--all] [--offline] [--json]     Show actionable pending drafts, dirty worktrees, and scheduled items",
   "  handoff <create|check|list> ...         Create or validate structured 5-section session handoffs",
   "  env <inspect|clip|run> ...              Inspect .env safely, copy dev/staging secrets to clipboard, or blind-run tests",
-  "  runtime <ps|pools|claim|heartbeat|release|stop|reap>  Cross-project port/slot broker and live runtime awareness",
+  "  runtime <ps|pools|device|claim|heartbeat|release|stop|reap>  Coordinate device sessions and server ports",
   "  outbox [summary|list|clear|stage]       Inspect or stage [AP-<8hex>] one-way action grants",
   "  undo [list|pop]                         Inspect or revert recorded reversible actions",
   "  map <resolve|get|doctor|...>            Query or validate central project maps",

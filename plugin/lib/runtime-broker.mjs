@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readlinkSync, renameSync, rmSync, writeSync } from "node:fs";
 import net from "node:net";
 import { homedir, hostname, uptime as osUptime } from "node:os";
@@ -12,6 +12,8 @@ import { stateDir } from "./state-dir.mjs";
 export const USAGE = [
   "usage: tedy runtime ps [--pool <name>] [--all] [--json]",
   "       tedy runtime pools [--json]",
+  "       tedy runtime device claim <hostId> <deviceId>",
+  "       tedy runtime device release <hostId> <deviceId> <ticket>",
   "       tedy runtime claim [--pool <name> [--slot <id>] | --port <n> | --range <lo-hi>] [--project <p>] [--app <a>] [--worktree <dir>] [--branch <b>] [--pid <n>] [--ttl <mins>] [--note <t>] [--reclaim] [--json]",
   "       tedy runtime heartbeat <port|slot> [--pid <n>] [--ttl <mins>] [--url <url>] [--json]",
   "       tedy runtime release <port|slot|--all-mine> [--json]",
@@ -1273,6 +1275,42 @@ async function handleReap(args, { cwd, env, write, warn, collectTruth, stopFn, n
   return 0;
 }
 
+async function handleDevice(args, { env, write, warn, now }) {
+  const [verb, host, device, ticket] = args;
+  const valid = value => typeof value === "string" && /^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(value);
+  if (!valid(host) || !valid(device) || !((verb === "claim" && args.length === 3) || (verb === "release" && args.length === 4 && ticket))) {
+    warn(`${USAGE}\n`);
+    return REFUSED;
+  }
+  const key = createHash("sha256").update(`${host}\n${device.toLowerCase()}`).digest("hex");
+  const file = join(runtimeDir(env), `device-${key}.json`);
+  const thread = callerThreadId(env);
+  const result = await withRuntimeLock(env, "device", () => {
+    let held;
+    try {
+      held = JSON.parse(readFileSync(file, "utf8"));
+      if (!held?.ticket) return { error: "invalid device claim" };
+    } catch (error) {
+      if (error.code !== "ENOENT") return { error: "unreadable device claim" };
+    }
+    if (verb === "claim") {
+      if (held) return { error: "device busy; choose a different simulator or wait for its owner" };
+      const claim = { host, device, thread, ticket: randomUUID(), created: new Date(now).toISOString() };
+      atomicWriteSync(file, JSON.stringify(claim), { mode: 0o600 });
+      return { ticket: claim.ticket };
+    }
+    if (!held || held.thread !== thread || held.ticket !== ticket) return { error: "device claim does not belong to this run" };
+    rmSync(file);
+    return { released: true };
+  });
+  if (result.error) {
+    warn(`runtime device: ${result.error}\n`);
+    return REFUSED;
+  }
+  write(`${JSON.stringify(result)}\n`);
+  return 0;
+}
+
 export async function runRuntimeBrokerCli(
   argv = process.argv.slice(2),
   { cwd = process.cwd(), env = process.env, write = (t) => process.stdout.write(t), warn = (t) => process.stderr.write(t), collectTruth, probePort, stopFn, now = Date.now() } = {},
@@ -1282,6 +1320,7 @@ export async function runRuntimeBrokerCli(
     return 0;
   }
   const [sub, ...rest] = argv;
+  if (sub === "device") return handleDevice(rest, { env, write, warn, now });
   if (sub === "ps") return handlePs(rest, { env, write, warn, collectTruth, now });
   if (sub === "pools") return handlePools(rest, { env, write, warn });
   if (sub === "claim") return handleClaim(rest, { cwd, env, write, warn, collectTruth, probePort, stopFn, now });

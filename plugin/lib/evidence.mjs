@@ -16,7 +16,7 @@ const NARROW_PX = 520;
 const STATUSES = ["seen", "fail", "not-run"];
 const TOP_KEYS = ["title", "lang", "facts", "setup", "items"];
 const FACT_KEYS = ["name", "value", "url"];
-const ITEM_KEYS = ["title", "where", "link", "steps", "expected", "status", "seen", "derived", "reason", "media"];
+const ITEM_KEYS = ["title", "where", "link", "steps", "expected", "status", "seen", "derived", "reason", "media", "ios"];
 const MEDIA_KEYS = ["file", "caption", "marks"];
 const MARK_KEYS = ["x", "y", "width", "height", "label"];
 const MARK_SLACK_PX = 1;
@@ -90,7 +90,45 @@ export function attachVideos(manifest, dir) {
   return attached;
 }
 
-export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
+function iosProblems(items, dir) {
+  const found = [];
+  const pairs = new Map();
+  for (const item of items) {
+    if (item.ios === undefined) continue;
+    if (!["light", "dark"].includes(item.ios)) {
+      found.push("iOS appearance must be light or dark");
+      continue;
+    }
+    if (!filled(item.where)) {
+      found.push("an iOS checkpoint needs a device and flow in where");
+      continue;
+    }
+    const pair = pairs.get(item.where) ?? new Map();
+    pairs.set(item.where, pair);
+    if (pair.has(item.ios)) found.push(`iOS checkpoint ${item.where}: duplicate ${item.ios}`);
+    const shots = new Set();
+    pair.set(item.ios, shots);
+    if (item.status === "not-run") continue;
+    for (const media of item.media) {
+      if (!/\.png$/i.test(media.file) || isContactSheet(media.file)) continue;
+      const path = mediaPath(dir, media.file);
+      if (pngSize(path)) shots.add(createHash("sha256").update(readFileSync(path)).digest("hex"));
+    }
+    if (!shots.size) found.push(`iOS checkpoint ${item.where}: needs a PNG for ${item.ios}`);
+  }
+  if (!pairs.size) found.push("at least one iOS checkpoint is required");
+  for (const [where, pair] of pairs) {
+    for (const mode of ["light", "dark"]) {
+      if (!pair.has(mode)) found.push(`iOS checkpoint ${where}: missing ${mode}`);
+    }
+    if ([...(pair.get("light") ?? [])].some(hash => pair.get("dark")?.has(hash))) {
+      found.push(`iOS checkpoint ${where}: same screenshot for light and dark`);
+    }
+  }
+  return found;
+}
+
+export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES, { ios = false } = {}) {
   if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) return ["the manifest is not a JSON object"];
   const found = [];
   const unknown = (value, allowed, at) => {
@@ -183,6 +221,7 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES) {
   const spec = specLines(dir);
   if (spec && spec.ids.length === 0) found.push("spec.md: holds no numbered line (S1, S2, …), so nothing can be checked against checks.md");
   for (const id of spec?.missing ?? []) found.push(`spec.md: ${id} is not in checks.md; add it beside the check that covers it, under Unclear, or under Not checked with the reason`);
+  if (!found.length && (ios || manifest.items.some(item => item.ios !== undefined))) found.push(...iosProblems(manifest.items, dir));
   return found;
 }
 
@@ -266,7 +305,7 @@ export function render(manifest, dir, lang) {
   };
   const card = (item) => `
 <section class="card ${item.status}" id="item-${item.number}">
-  <header><h3>${item.number}. ${inline(item.title)}</h3>${chip(item)}</header>
+  <header><h3>${item.number}. ${item.ios ? `iOS · ${escape(item.ios)} · ` : ""}${inline(item.title)}</h3>${chip(item)}</header>
   ${item.where || item.link ? `<p class="where">${[item.where && `<code>${escape(item.where)}</code>`, item.link && `<a href="${escape(item.link)}">${escape(text["report.link"])}</a>`].filter(Boolean).join(" · ")}</p>` : ""}
   ${list(item.steps).length ? `<h4>${escape(text["report.steps"])}</h4><ol>${item.steps.map((step) => `<li>${inline(step)}</li>`).join("")}</ol>` : ""}
   <table>
@@ -295,10 +334,10 @@ ${notRun.length ? `<h2>${escape(fill(text["report.groupNotRun"], { count: notRun
 `;
 }
 
-const usage = "usage: evidence.mjs status --repo <worktree>\n       evidence.mjs build|check <manifest.json> [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n";
+const usage = "usage: evidence.mjs status --repo <worktree>\n       evidence.mjs build|check <manifest.json> [--ios] [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n";
 
 function main(args) {
-  const { positional, flags, unknownFlags } = parseFlags(args, { boolean: [], value: ["lang", "repo", "reason"] });
+  const { positional, flags, unknownFlags } = parseFlags(args, { boolean: ["ios"], value: ["lang", "repo", "reason"] });
   if (unknownFlags.length) {
     process.stderr.write(`evidence: unknown or incomplete flag ${unknownFlags[0]}\n${usage}`);
     return 2;
@@ -338,7 +377,7 @@ function main(args) {
   }
   const path = resolve(file);
   const attached = attachVideos(manifest, dirname(path));
-  const found = problems(manifest, dirname(path));
+  const found = problems(manifest, dirname(path), MAX_MEDIA_BYTES, { ios: flags.ios });
   if (found.length) {
     process.stderr.write(`evidence: refused, ${found.length} problem(s) in ${file}:\n${found.map((line) => `- ${line}`).join("\n")}\n`);
     return 1;
