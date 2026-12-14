@@ -156,22 +156,29 @@ function listCmd(args, env, write, stop) {
 
 function hasCmd(args, env, write, stop) {
   const json = args.includes("--json");
-  const targets = args.filter((a) => a !== "--json");
+  const targets = [...new Set(args.filter((a) => a !== "--json"))];
   if (!targets.length || targets.some((a) => a.startsWith("-"))) return stop(REFUSED, USAGE);
   for (const entry of targets) {
     if (!ENTRY.test(entry)) return stop(REFUSED, notAnEntry(entry, "checks"));
   }
   const found = personalStore(env);
-  if (found.problem) return stop(found.code, found.problem);
+  if (found.problem) {
+    if (json && found.code === UNREADABLE) {
+      write(`${JSON.stringify({ status: "store-unavailable", ok: false, present: [], missing: [] })}\n`);
+    }
+    return stop(found.code, found.problem);
+  }
   const presentList = [];
   const missingList = [];
   for (const entry of targets) {
     const file = join(found.store, `${entry}.gpg`);
-    if (existsSync(file) && within(found.store, real(file))) presentList.push(entry);
-    else missingList.push(entry);
+    if (!present(file)) missingList.push(entry);
+    else if (within(found.store, real(file)) && lstatSync(file).isFile()) presentList.push(entry);
+    else return stop(REFUSED, `cannot check ${entry} as a personal store entry`);
   }
   if (json) {
-    write(`${JSON.stringify({ ok: missingList.length === 0, present: presentList, missing: missingList }, null, 2)}\n`);
+    const ok = missingList.length === 0;
+    write(`${JSON.stringify({ status: ok ? "ready" : "missing", ok, present: presentList, missing: missingList }, null, 2)}\n`);
   } else {
     write(`present: ${presentList.join(", ") || "none"}\nmissing: ${missingList.join(", ") || "none"}\n`);
   }
@@ -188,6 +195,9 @@ async function set(args, env, write, stop) {
   const [entry, flag, from, extra] = clean;
   if (!entry || flag !== "--from" || !from || extra !== undefined) return stop(REFUSED, USAGE);
   if (!ENTRY.test(entry)) return stop(REFUSED, notAnEntry(entry, "writes"));
+  if (/(?:^|[./_-])(?:otp|totp|one[-_]?time[-_]?(?:code|password))(?:$|[./_-])/i.test(entry)) {
+    return stop(REFUSED, "one-time codes cannot be saved");
+  }
   const found = personalStore(env);
   if (found.problem) return stop(found.code, found.problem);
   const file = join(found.store, `${entry}.gpg`);
@@ -208,6 +218,10 @@ async function set(args, env, write, stop) {
   const passArgs = existed ? ["insert", "-m", "-f", entry] : ["insert", "-m", entry];
   const wrote = await execute("pass", passArgs, { env: { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: found.store }, input: `${value}\n`, timeoutMs: READ_TIMEOUT_MS });
   if (wrote.status !== 0) return stop(FAILED, `could not write ${entry} (exit ${wrote.status})`);
+  const saved = lstatSync(file, { throwIfNoEntry: false });
+  if (!saved?.isFile() || !saved.size || !within(found.store, real(file))) {
+    return stop(FAILED, `could not confirm the encrypted file for ${entry}`);
+  }
   write(`${existed ? "updated" : "wrote"} ${entry}\n`);
   return 0;
 }

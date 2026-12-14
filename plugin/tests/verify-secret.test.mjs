@@ -243,6 +243,44 @@ test("init refuses several keys, no key, a path that exists, a shared or publish
   assert.ok(quiet(failed));
 });
 
+test("preflight names only missing entries and confirms a first save without decrypting anything", () => {
+  const { run, root, passCalls } = workspace();
+  const check = () => run(["has", ENTRY, NEW_ENTRY, NEW_ENTRY, "--json"]);
+  const first = check();
+  assert.equal(first.status, 3);
+  assert.deepEqual(JSON.parse(first.stdout), { status: "missing", ok: false, present: [ENTRY], missing: [NEW_ENTRY] });
+  assert.equal(run(["set", NEW_ENTRY, "--from", valueFile(root)]).status, 0);
+  const again = check();
+  assert.equal(again.status, 0);
+  assert.deepEqual(JSON.parse(again.stdout), { status: "ready", ok: true, present: [ENTRY, NEW_ENTRY], missing: [] });
+  assert.deepEqual(passCalls().map(call => call.args[0]), ["insert"]);
+});
+
+test("an unavailable store never produces a list of values to request", () => {
+  const none = workspace({ store: false });
+  const absent = none.run(["has", ENTRY, "--json"]);
+  assert.equal(absent.status, 3);
+  assert.deepEqual(JSON.parse(absent.stdout), { status: "store-unavailable", ok: false, present: [], missing: [] });
+  const invalid = workspace();
+  const denied = invalid.run(["has", ENTRY, "--json"], { FAKE_GPG_KEYS: "{}" });
+  assert.equal(denied.status, 2);
+  assert.equal(denied.stdout, "");
+  assert.deepEqual([...none.passCalls(), ...invalid.passCalls()], []);
+});
+
+test("set refuses OTP entries and a successful insert that left no encrypted file", () => {
+  const { run, root, passCalls } = workspace();
+  const source = valueFile(root);
+  const otp = run(["set", "verify/app/email-otp", "--from", source]);
+  assert.equal(otp.status, 2);
+  assert.deepEqual(passCalls(), []);
+  const absent = run(["set", NEW_ENTRY, "--from", source], { FAKE_SKIP_INSERT: "1" });
+  assert.equal(absent.status, 1);
+  assert.equal(absent.stdout, "");
+  assert.match(absent.stderr, /could not confirm/);
+  assert.ok(!absent.stderr.includes(VALUE));
+});
+
 test("set writes one line from a file to a new entry under verify/, on pass's stdin and never as an argument", () => {
   const { root, personal, run, passCalls } = workspace();
   const result = run(["set", NEW_ENTRY, "--from", valueFile(root)]);

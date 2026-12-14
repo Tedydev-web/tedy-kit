@@ -62,6 +62,11 @@ if (bin === "aws") {
     mkdirSync(env.PASSWORD_STORE_DIR, { recursive: true });
     writeFileSync(join(env.PASSWORD_STORE_DIR, ".gpg-id"), `${args[1]}\n`);
   }
+  if (args[0] === "insert" && exitCode === 0 && !env.FAKE_SKIP_INSERT) {
+    const entry = args.at(-1);
+    mkdirSync(join(env.PASSWORD_STORE_DIR, entry, ".."), { recursive: true });
+    writeFileSync(join(env.PASSWORD_STORE_DIR, `${entry}.gpg`), "fake encrypted placeholder");
+  }
   if (args[0] !== "insert") out(`${env.FAKE_SECRET ?? "DB_PASSWORD=fake-s3cr3t-value\nTOKEN=fake-token-789"}\n`);
 } else if (bin === "gpg") {
   if (args.includes("--list-keys")) {
