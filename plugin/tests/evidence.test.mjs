@@ -11,21 +11,22 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/evidence.mjs", import.meta.url));
 
-function png(width, height) {
-  const chunk = (type, data) => {
-    const bytes = Buffer.alloc(data.length + 12);
-    bytes.writeUInt32BE(data.length);
-    bytes.write(type, 4);
-    data.copy(bytes, 8);
-    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
-    return bytes;
-  };
+function chunk(type, data) {
+  const bytes = Buffer.alloc(data.length + 12);
+  bytes.writeUInt32BE(data.length);
+  bytes.write(type, 4);
+  data.copy(bytes, 8);
+  bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+  return bytes;
+}
+
+function png(width, height, { depth = 8, color = 0, interlace = 0, before = [], data, raw } = {}) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width);
   header.writeUInt32BE(height, 4);
-  header[8] = 8;
+  header.set([depth, color, 0, 0, interlace], 8);
   return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header),
-    chunk("IDAT", deflateSync(Buffer.alloc((width + 1) * height))), chunk("IEND", Buffer.alloc(0))]);
+    ...before, chunk("IDAT", data ?? deflateSync(raw ?? Buffer.alloc((width + 1) * height))), chunk("IEND", Buffer.alloc(0))]);
 }
 
 function folder({ video = false } = {}) {
@@ -71,6 +72,62 @@ test("iOS evidence pairs appearances per checkpoint and accepts explicit not-run
   assert.match(check(light, { ...dark, ios: "unknown" }).stderr, /light or dark/);
   assert.equal(check(light, notRun({ ios: "dark", where: light.where })).status, 0);
   assert.equal(check(notRun({ ios: "light", where: "device" }), notRun({ ios: "dark", where: "device" })).status, 0);
+});
+
+test("iOS compares decoded pixels despite changes to metadata, compression, PNG filters or color format", () => {
+  const dir = folder();
+  const raw = Buffer.from([0, 10, 20, 0, 30, 40]);
+  writeFileSync(join(dir, "shots/phone.png"), png(2, 2, { raw }));
+  const report = manifest([seen({ ios: "light" }), seen({ ios: "dark", media: [{ file: "shots/dark.png" }] })]);
+  const check = options => {
+    writeFileSync(join(dir, "shots/dark.png"), png(2, 2, options));
+    return problems(report, dir).join("\n");
+  };
+  for (const options of [
+    { raw, before: [chunk("tEXt", Buffer.from("Comment\0copy"))] },
+    { data: deflateSync(raw, { level: 0 }) },
+    { raw: Buffer.from([1, 10, 10, 2, 20, 20]) },
+    { raw: Buffer.from([3, 10, 15, 4, 20, 10]) },
+    { interlace: 1, raw: Buffer.from([0, 10, 0, 20, 0, 30, 40]) },
+    { color: 3, depth: 2, before: [chunk("PLTE", Buffer.from([10, 10, 10, 20, 20, 20, 30, 30, 30, 40, 40, 40]))], raw: Buffer.from([0, 16, 0, 176]) },
+    { depth: 16, raw: Buffer.from([0, 10, 10, 20, 20, 0, 30, 30, 40, 40]) },
+    { before: [chunk("IDAT", deflateSync(raw).subarray(0, 2))], data: deflateSync(raw).subarray(2) },
+    { color: 6, raw: Buffer.from([0, 10, 10, 10, 255, 20, 20, 20, 255, 0, 30, 30, 30, 255, 40, 40, 40, 255]) },
+  ]) assert.match(check(options), /same screenshot/);
+  assert.equal(check({ raw: Buffer.from([0, 10, 20, 0, 30, 41]) }), "");
+  assert.equal(check({ raw, before: [chunk("tRNS", Buffer.from([0, 20]))] }), "");
+});
+
+test("iOS check and build reject unreadable or oversized pixels even with correct chunk checksums", () => {
+  const dir = folder();
+  const file = join(dir, "evidence.json");
+  const shot = join(dir, "shots/dark.png");
+  const report = manifest([seen({ ios: "light" }), seen({ ios: "dark", media: [{ file: "shots/dark.png" }] })]);
+  writeFileSync(file, JSON.stringify(report));
+  for (const bytes of [
+    png(1, 1, { data: Buffer.from("unreadable") }),
+    png(1, 1, { raw: Buffer.from([0]) }),
+    png(1, 1, { raw: Buffer.alloc(10000) }),
+    png(1, 1, { raw: Buffer.from([5, 0]) }),
+    png(1, 1, { color: 3 }),
+    png(1, 1, { color: 3, before: [chunk("PLTE", Buffer.alloc(3))], raw: Buffer.from([0, 1]) }),
+    png(1, 1, { before: [chunk("tRNS", Buffer.from([1, 0]))] }),
+    png(1, 1, { depth: 3 }),
+    png(1, 1, { data: Buffer.concat([deflateSync(Buffer.alloc(2)), Buffer.from([0])]) }),
+    png(100000, 100000, { raw: Buffer.alloc(2) }),
+  ]) {
+    writeFileSync(shot, bytes);
+    assert.match(problems(report, dir).join("\n"), /PNG.*dark.*shots\/dark\.png/);
+  }
+  writeFileSync(shot, png(1, 1, { data: Buffer.from("unreadable") }));
+  report.items[1].media.push({ file: "shots/desktop.png" });
+  writeFileSync(file, JSON.stringify(report));
+  for (const args of [["check", file, "--ios"], ["build", file]]) {
+    const result = run(args);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /PNG.*dark.*shots\/dark\.png/);
+  }
+  assert.equal(existsSync(join(dir, "evidence.html")), false);
 });
 
 test("build writes one self-contained HTML file beside the manifest", () => {

@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { crc32 } from "node:zlib";
 import { SECRET_SHAPE } from "./api-request.mjs";
 import { appRunStatus, clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
 import { canonicalSha256 } from "./canonical-json.mjs";
@@ -10,6 +9,7 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
 import { openRegularFileReadOnly } from "./hook-io.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
+import { pngPixelHash } from "./png-pixels.mjs";
 
 const MEDIA_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4" };
 export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
@@ -91,25 +91,24 @@ export function attachVideos(manifest, dir) {
   return attached;
 }
 
-function completePng(bytes) {
-  if (!bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return false;
-  let data = false;
-  for (let at = 8; at + 12 <= bytes.length;) {
-    const size = bytes.readUInt32BE(at);
-    const end = at + 8 + size;
-    if (end + 4 > bytes.length || crc32(bytes.subarray(at + 4, end)) !== bytes.readUInt32BE(end)) return false;
-    const type = bytes.toString("latin1", at + 4, at + 8);
-    if (at === 8 && (type !== "IHDR" || size !== 13 || !bytes.readUInt32BE(16) || !bytes.readUInt32BE(20))) return false;
-    if (type === "IDAT" && size > 0) data = true;
-    if (type === "IEND") return data && size === 0 && end + 4 === bytes.length;
-    at = end + 4;
+function screenshotHash(path) {
+  let handle;
+  try {
+    handle = openRegularFileReadOnly(path);
+    if (handle.stat.size > MAX_MEDIA_BYTES) return null;
+    return pngPixelHash(readFileSync(handle.fd));
+  } catch (error) {
+    if (!error.code) throw error;
+    return null;
+  } finally {
+    if (handle) closeSync(handle.fd);
   }
-  return false;
 }
 
 function iosProblems(items, dir) {
   const found = [];
   const pairs = new Map();
+  const hashes = new Map();
   for (const item of items) {
     if (item.ios === undefined) continue;
     if (!["light", "dark"].includes(item.ios)) {
@@ -126,14 +125,17 @@ function iosProblems(items, dir) {
     const shots = new Set();
     pair.set(item.ios, shots);
     if (item.status === "not-run") continue;
+    let hasPng = false;
     for (const media of item.media) {
       if (!/\.png$/i.test(media.file) || isContactSheet(media.file)) continue;
+      hasPng = true;
       const path = mediaPath(dir, media.file);
-      if (!pngSize(path)) continue;
-      const bytes = readFileSync(path);
-      if (completePng(bytes)) shots.add(createHash("sha256").update(bytes).digest("hex"));
+      if (!hashes.has(path)) hashes.set(path, screenshotHash(path));
+      const hash = hashes.get(path);
+      if (hash) shots.add(hash);
+      else found.push(`iOS checkpoint ${item.where}: needs a PNG for ${item.ios}, invalid or oversized image: ${media.file}`);
     }
-    if (!shots.size) found.push(`iOS checkpoint ${item.where}: needs a PNG for ${item.ios}`);
+    if (!hasPng) found.push(`iOS checkpoint ${item.where}: needs a PNG for ${item.ios}`);
   }
   if (!pairs.size) found.push("at least one iOS checkpoint is required");
   for (const [where, pair] of pairs) {

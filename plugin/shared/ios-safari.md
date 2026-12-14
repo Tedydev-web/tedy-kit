@@ -23,6 +23,8 @@ Start the recipe's worktree server and verify its lease, listener PID, cwd and b
 
 ## Evidence and repair
 
+Inspect each screenshot for the requested appearance. The evidence tool rejects matching pixels across a Light/Dark pair even when metadata or compression differs. If a PNG is unreadable or exceeds 8,388,608 pixels or 64 MiB of inflated scanlines, capture a fresh screenshot within those limits. If the two modes look identical, verify the setting and report the observation or blocker. Never edit an image to make the pair differ.
+
 Use `evidence.mjs check <manifest.json> --ios` then `evidence.mjs build <manifest.json> --ios` with the normal role flags. For each device and checkpoint provide two items with the same `where` (model, OS, route and checkpoint), one `"ios":"light"` and one `"ios":"dark"`. Each observed item needs its own PNG. Follow normal marks for failures. Use `not-run` and a specific reason for each missing observation, including a blocked appearance or unavailable device. Keep counts and uncovered criteria visible. Never call a blocked check a pass.
 
 The tester reports defects without editing the app. In dev the caller inspects the actual images, fixes confirmed defects in scope, commits and reruns the same scenario on the new SHA with a fresh tester and a new evidence folder. Keep both reports. Follow the retry limit in `app-run.md`. Resolve failures or report the blocker before opening a PR. In tester-only work hand the findings back for dev.

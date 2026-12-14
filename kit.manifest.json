@@ -61,7 +61,7 @@
     { "id": "domain-check", "module": "plugin/lib/domain-check.mjs" },
     { "id": "draft-lint", "module": "plugin/lib/draft-lint.mjs" },
     { "id": "dual-host-smoke", "module": "plugin/lib/dual-host-smoke.mjs" },
-    { "id": "evidence", "module": "plugin/lib/evidence.mjs", "description": "Validate and build app reports including paired iOS appearances" },
+    { "id": "evidence", "module": "plugin/lib/evidence.mjs", "description": "Validate and build app reports and compare decoded PNG pixels for paired iOS appearances" },
     { "id": "figma-comments", "module": "plugin/lib/figma-comments.mjs" },
     { "id": "figma-read", "module": "plugin/lib/figma-read.mjs" },
     { "id": "gdoc-comments", "module": "plugin/lib/gdoc-comments.mjs" },
