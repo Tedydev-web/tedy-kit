@@ -19858,6 +19858,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/pr-execution-surface.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/profile-guard-code.mjs",
       "kind": "specifies"
     },
@@ -23204,6 +23209,16 @@
     {
       "from": "plugin/lib/pr-env-names.mjs",
       "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/app-run-record.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/labels.mjs",
       "kind": "imports"
     },
     {
@@ -27819,6 +27834,11 @@
     {
       "from": "plugin/tests/pr-execution-surface.test.mjs",
       "to": "plugin/lib/pr-execution-surface.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/pr-execution-surface.test.mjs",
+      "to": "plugin/lib/review-run-approval.mjs",
       "kind": "tests"
     },
     {
