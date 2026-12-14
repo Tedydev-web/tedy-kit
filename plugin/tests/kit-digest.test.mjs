@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { check, commitTypes, earlierWork, prOutcomes, spendBy, transcriptEntries } from "../lib/kit-digest.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -94,6 +94,34 @@ test("check writes the report into the kit's plans/reports and one stub that poi
   const drafts = readdirSync(join(kit, "plans/drafts"));
   assert.equal(drafts.length, 1);
   assert.match(readFileSync(join(kit, "plans/drafts", drafts[0]), "utf8"), /^kit digest 261122: 2 kit commits, 1 client PRs merged, 1 changed after review, output tokens kit 25% unmapped 0%\n\n.*plans\/reports\/digest-261122\.md\n$/);
+});
+
+test("shared repos keep their project rows while both digest windows and the stub count each PR once", async (t) => {
+  const { kit, shop, deps } = setup();
+  const second = tempDir("tedy-digest-second-");
+  const map = join(process.env.TEDY_PROFILE_DIR, "projects", "digest-second.json");
+  writeFileSync(map, JSON.stringify({ name: "digest-second", paths: [second], repos: [{ path: shop, role: "app" }], language: { pr_review: "en" }, tracker: false }));
+  t.after(() => unlinkSync(map));
+  let fetched = 0;
+  const current = { ...deps.prs(shop).items[0], number: 7, url: "https://example.org/a/b/pull/7" };
+  const prior = { ...current, number: 3, url: "https://example.org/a/b/pull/3", mergedAt: "2026-11-14T00:00:00Z", commits: [] };
+  const other = { ...current, url: "https://example.org/c/d/pull/7", commits: [] };
+  const prs = (dir) => {
+    if (dir === shop) {
+      fetched += 1;
+      return { items: [current, prior] };
+    }
+    return { items: dir === second ? [{ ...current }, other] : [] };
+  };
+  assert.equal(await check(["--repo", kit, "--compare"], { ...deps, prs }), 0);
+  const report = readFileSync(join(kit, "plans/reports/digest-261122.md"), "utf8");
+  assert.match(report, /Hero: 2 kit commits · 2 merged PR\(s\) · 1 reworked/);
+  assert.match(report, /merged \+1 · reworked \+1/);
+  assert.match(report, /Rework: 1 PR\(s\)/);
+  assert.match(report, /^\| digest-shop \| 2 \| 1 \|/m);
+  assert.match(report, /^\| digest-second \| 3 \| 2 \|/m);
+  assert.match(readFileSync(join(kit, "plans/drafts", readdirSync(join(kit, "plans/drafts"))[0]), "utf8"), /2 client PRs merged, 1 changed after review/);
+  assert.equal(fetched, 1);
 });
 
 test("a second run for the same report rewrites its stub, and a run for another day adds one", async () => {
