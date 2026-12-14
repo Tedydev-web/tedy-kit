@@ -14,6 +14,48 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 const SCRIPT = fileURLToPath(new URL("../scripts/evidence.mjs", import.meta.url));
 const gates = { ...ALL_GATES_ON, ghWrites: false };
 
+test("status reports evidence availability separately from coverage and commit, without changing the PR record", () => {
+  const { root, worktree, runs, create } = repo();
+  const read = () => {
+    const result = spawnSync(process.execPath, [SCRIPT, "status", "--repo", worktree], {
+      encoding: "utf8", env: { ...process.env, TEDY_STATE_DIR: join(root, "state") },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  assert.equal(read().status, "no-record");
+  const report = join(root, "evidence.html");
+  const key = recordAppRun(worktree, { outcome: "seen", report, seen: 1, notRun: 2 }, { runs });
+  assert.equal(read().status, "missing-report");
+  writeFileSync(report, "");
+  assert.equal(read().status, "missing-report");
+  assert.equal(create(worktree).allow, true);
+  writeFileSync(report, "<html>report</html>");
+  assert.deepEqual(read(), { status: "report", commit: "current", sha: key.sha, outcome: "seen", report, seen: 1, notRun: 2 });
+  commitFile(worktree, "src/b.ts", "export const b = 2;\n");
+  assert.equal(read().commit, "ancestor");
+  assert.equal(read().sha, key.sha);
+  recordAppRun(worktree, { outcome: "none", report, seen: 0, notRun: 3 }, { runs });
+  assert.equal(read().outcome, "none");
+  assert.equal(read().notRun, 3);
+  recordAppRun(worktree, { outcome: "none", reason: "no UI" }, { runs });
+  assert.equal(read().reason, "no UI");
+  assert.equal(read().status, "skipped");
+  git(worktree, "checkout", "--detach", "-q");
+  assert.equal(read().status, "detached");
+});
+
+test("status requires only a checkout path and distinguishes invalid checkouts", () => {
+  const root = tempDir("tedy-status-");
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, "status", ...args], { encoding: "utf8" });
+  assert.equal(run().status, 2);
+  assert.equal(run("--repo", root, "--reason", "x").status, 2);
+  assert.equal(run("--repo", root, "extra").status, 2);
+  const invalid = run("--repo", root);
+  assert.equal(invalid.status, 1);
+  assert.equal(JSON.parse(invalid.stdout).status, "no-checkout");
+});
+
 function repo({ recipe = true } = {}) {
   const root = tempDir("tedy-app-run-");
   const main = join(root, "app");

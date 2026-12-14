@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { atomicWriteSync } from "./hook-io.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
@@ -62,7 +62,10 @@ export function commitWithoutBranch(dir) {
 }
 
 export function appRunFor(dir, runs = appRunsDir()) {
-  const key = branchKey(dir);
+  return readRecord(dir, runs, branchKey(dir));
+}
+
+function readRecord(dir, runs, key) {
   if (!key || !existsSync(join(runs, key.file))) return null;
   let record;
   try {
@@ -71,5 +74,24 @@ export function appRunFor(dir, runs = appRunsDir()) {
     return null;
   }
   if (!/^[0-9a-f]{40}$/.test(record?.sha ?? "")) return null;
-  return git(dir, ["merge-base", "--is-ancestor", record.sha, "HEAD"]) === null ? null : record;
+  return git(dir, ["merge-base", "--is-ancestor", record.sha, key.sha]) === null ? null : record;
+}
+
+export function appRunStatus(dir, runs = appRunsDir()) {
+  const key = branchKey(dir);
+  if (!key) return { status: commitWithoutBranch(dir) ? "detached" : "no-checkout" };
+  const record = readRecord(dir, runs, key);
+  if (!record) return { status: "no-record" };
+  const { sha, outcome, report, seen, notRun, reason } = record;
+  const commit = sha === key.sha ? "current" : "ancestor";
+  if (outcome === "none" && !report && typeof reason === "string" && reason.trim()) {
+    return { status: "skipped", commit, sha, outcome, reason };
+  }
+  if (typeof report !== "string" || !report || !["seen", "none"].includes(outcome)) return { status: "no-record" };
+  let available = false;
+  try {
+    const info = statSync(report);
+    available = info.isFile() && info.size > 0;
+  } catch {}
+  return { status: available ? "report" : "missing-report", commit, sha, outcome, report, seen, notRun };
 }
