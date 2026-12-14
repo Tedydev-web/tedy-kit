@@ -20253,6 +20253,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/shared/device-session.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/shared/domain-overlays.md",
       "kind": "specifies"
     },
@@ -20674,6 +20679,11 @@
     {
       "from": "plugin/agents/test-runner.md",
       "to": "plugin/shared/browser-driver.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/agents/test-runner.md",
+      "to": "plugin/shared/device-session.md",
       "kind": "markdown-ref"
     },
     {
@@ -24845,6 +24855,11 @@
       "from": "plugin/shared/decision-points.md",
       "to": "plugin/skills/advisor/references/discovery-and-elicitation.md",
       "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/device-session.md",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "cli-call"
     },
     {
       "from": "plugin/shared/domain-overlays.md",
