@@ -78,6 +78,12 @@ Dev leaves one record per branch, so that opening the PR can tell whether the ap
 
 `gh pr create` in a repository with a recipe asks the user when the branch has no record on a commit under HEAD. A commit made after the run keeps the record; an amended or rebased branch needs a new one. The record says that a run or a reason was written down, not that the flow passed: the evidence path, or `none: <reason>`, still goes in the dev report. When the user declines that `[AP-<8hex>]` confirmation, run the app or record the reason, then open the PR again. A repository without a recipe is not asked. The check is on the PR, not on the role: any role that opens a PR from a branch in such a repository, a devops draft PR for one, records `none` with its reason first.
 
+### Cite the run in the dev report
+
+At step 8 run `node <plugin>/scripts/evidence.mjs status --repo <worktree>` before removing the worktree. Read the JSON alongside the tester's findings. For `report`, open the returned file and cite its absolute path, seen and not-run counts, and any skipped checks. With zero seen, include `none: <reason from the report>`. For `skipped`, copy `none: <reason>`. For `commit: ancestor`, name the recorded SHA and say what changed afterwards. Never attribute the run to a later commit.
+
+For `missing-report`, `no-record`, `detached` or `no-checkout`, consult the tester's original output and cite verified evidence or describe the gap. Preserve failures even if there is no record. File presence and the command's exit code say nothing about whether the app passed.
+
 ## Without a recipe
 
 Ask once with `AskUserQuestion`: write a recipe now (recommended when the repository has a runtime surface), or go on without one. On a yes:

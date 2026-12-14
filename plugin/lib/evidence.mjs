@@ -3,7 +3,7 @@ import { existsSync, readSync, closeSync, readdirSync, readFileSync, statSync, w
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SECRET_SHAPE } from "./api-request.mjs";
-import { clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
+import { appRunStatus, clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
 import { canonicalSha256 } from "./canonical-json.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
@@ -295,13 +295,20 @@ ${notRun.length ? `<h2>${escape(fill(text["report.groupNotRun"], { count: notRun
 `;
 }
 
+const usage = "usage: evidence.mjs status --repo <worktree>\n       evidence.mjs build|check <manifest.json> [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n";
+
 function main(args) {
   const { positional, flags, unknownFlags } = parseFlags(args, { boolean: [], value: ["lang", "repo", "reason"] });
   if (unknownFlags.length) {
-    process.stderr.write(`evidence: unknown or incomplete flag ${unknownFlags[0]}\nusage: evidence.mjs build|check <manifest.json> [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n`);
+    process.stderr.write(`evidence: unknown or incomplete flag ${unknownFlags[0]}\n${usage}`);
     return 2;
   }
   const [command, file] = positional;
+  if (command === "status" && positional.length === 1 && filled(flags.repo) && Object.keys(flags).length === 1) {
+    const result = appRunStatus(flags.repo);
+    process.stdout.write(JSON.stringify(result) + "\n");
+    return result.status === "no-checkout" ? 1 : 0;
+  }
   const noRecord = (repo) => {
     const sha = commitWithoutBranch(repo);
     if (sha) process.stdout.write(`evidence: no app-run record kept: ${repo} is at commit ${sha.slice(0, 8)} with no branch; the record of a branch that holds this commit is left as it is\n`);
@@ -319,7 +326,7 @@ function main(args) {
     return 0;
   }
   if (!["build", "check"].includes(command) || !file || (flags.repo !== undefined && !filled(flags.repo))) {
-    process.stderr.write("usage: evidence.mjs build|check <manifest.json> [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n");
+    process.stderr.write(usage);
     return 2;
   }
   let manifest;

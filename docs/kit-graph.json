@@ -20553,6 +20553,11 @@
     },
     {
       "from": "docs/specs/three-layer-architecture.md",
+      "to": "plugin/scripts/evidence.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "docs/specs/three-layer-architecture.md",
       "to": "plugin/shared/agent-core.md",
       "kind": "specifies"
     },

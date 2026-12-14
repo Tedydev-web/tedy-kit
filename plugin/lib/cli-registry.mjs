@@ -212,7 +212,7 @@ export const CLI_CAPABILITIES = {
   },
   "draft-lint.mjs": { id: "draft-lint", readVerbs: HELP_ONLY, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "dual-host-smoke.mjs": { id: "dual-host-smoke", readPredicate: isSafeDualHostSmokeReadArgs, trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
-  "evidence.mjs": { id: "evidence", readVerbs: ["check", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "evidence.mjs": { id: "evidence", readVerbs: ["check", "status", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "figma-comments.mjs": { id: "figma-comments", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
   "figma-read.mjs": { id: "figma-read", readVerbs: ["text", "style", "props", "diff", "versions", ...HELP_ONLY], reviewerVerbs: ["text", "style", "props", "diff", "versions"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "gdoc-comments.mjs": { id: "gdoc-comments", readVerbs: ["list", "changed", "export", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
