@@ -19393,6 +19393,11 @@
     },
     {
       "from": "docs/specs/cross-host.md",
+      "to": "plugin/lib/kb-args.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/cross-host.md",
       "to": "plugin/lib/kit-digest.mjs",
       "kind": "specifies"
     },
@@ -22558,6 +22563,11 @@
     },
     {
       "from": "plugin/lib/kb-search.mjs",
+      "to": "plugin/lib/kb-args.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kb-search.mjs",
       "to": "plugin/lib/kit-graph.mjs",
       "kind": "imports"
     },
@@ -23668,6 +23678,11 @@
     },
     {
       "from": "plugin/lib/research-repeat-count.mjs",
+      "to": "plugin/lib/kb-args.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/research-repeat-count.mjs",
       "to": "plugin/lib/pending.mjs",
       "kind": "imports"
     },
@@ -23678,8 +23693,28 @@
     },
     {
       "from": "plugin/lib/research-repeat-count.mjs",
+      "to": "plugin/lib/shell-program-arguments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/research-repeat-count.mjs",
+      "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/research-repeat-count.mjs",
       "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/research-repeat-count.mjs",
+      "to": "plugin/scripts/kb-search.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/research-repeat-count.mjs",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "cli-call"
     },
     {
       "from": "plugin/lib/review-calibration-record.mjs",
@@ -31322,7 +31357,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 250,
+      "totalModules": 251,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

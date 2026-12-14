@@ -16,6 +16,31 @@ test("research prompts are found in Vietnamese and English, and quality-bar phra
   for (const text of ["fix the failing test", "làm theo chuẩn best practices approachs solution nhất có thể", "commit đi"]) assert.equal(isResearchPrompt(text), false, text);
 });
 
+test("review links and host citations do not supply research intent or re-ask keywords", () => {
+  const url = "https://github.com/research/tools/pull/7";
+  const quote = "<assistant_citations>\ncache ttl " + url + "\n</assistant_citations>";
+  for (const text of ["$tedy-review-pr " + url, "/tedy:review-pr " + url, "[assistant-quote-1] xong " + quote]) {
+    assert.equal(isResearchPrompt(text), false, text);
+  }
+  assert.equal(isResearchPrompt("$tedy-review-pr " + url + " nghiên cứu thêm"), true);
+  assert.equal(isResearchPrompt("tham khảo " + url), true);
+  assert.equal(isResearchPrompt("https://github.com/example/tools"), true);
+  const sessions = [{ prompts: [{ text: "research hooks " + quote }], readAgenda: false }];
+  assert.deepEqual(weekFacts(sessions, [{ keywords: ["cache", "ttl"] }]), { research: 1, misses: 1, reasks: 0, sessions: 1 });
+});
+
+test("agenda queries count on both hosts only when the command asks for agenda rows", () => {
+  const bash = (command) => line({ type: "assistant", message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] } });
+  const agy = (CommandLine) => line({ type: "PLANNER_RESPONSE", tool_calls: [{ name: "run_command", args: { CommandLine: JSON.stringify(CommandLine) } }] });
+  for (const command of ["tedy kb agenda hooks", "cd /kit && node bin/tedy.mjs kb agenda 'app run' --limit 1 | head", "node /k/plugin/scripts/kb-search.mjs agenda cache", "node /k/plugin/scripts/tedy.mjs kb search ttl --kind agenda"]) {
+    for (const host of [bash, agy]) assert.equal(readsAgenda(host(command)), true, command);
+  }
+  for (const command of ["echo 'tedy kb agenda hooks'", "node kb-search.mjs agenda --limit 3", "tedy kb agenda --help", "tedy kb agenda ''", "tedy kb agenda ttl --kind note", "tedy kb search agenda", "node other.mjs kb agenda x", "pwd # tedy kb agenda foo"]) {
+    for (const host of [bash, agy]) assert.equal(readsAgenda(host(command)), false, command);
+  }
+  assert.equal(readsAgenda(typed("tedy kb agenda research")), false);
+});
+
 test("typedPrompts keeps the user's typed messages and drops tool results, meta, sidechains, headless runs and system text", () => {
   const transcript = [
     typed("nghiên cứu cache"),
@@ -60,6 +85,18 @@ test("scanTranscript keeps a prompt whose text holds a Unicode line separator, a
   assert.equal(isResearchPrompt(prompts[1].text), true);
 });
 
+test("spreadsheet cell text does not turn an attached workbook into a research request", async () => {
+  const file = join(tempDir("tedy-repeat-workbook-"), "s.jsonl");
+  writeFileSync(file, [
+    typed("[File: check sheet.xlsx; ref=file_1] rà chính tả"),
+    line({ type: "assistant", message: { content: [{ type: "tool_use", id: "sheet", name: "Bash", input: { command: "inspect /tmp/attachments/sheet.xlsx" } }] } }),
+    line({ type: "user", entrypoint: "t3-code", message: { content: [{ type: "tool_result", tool_use_id: "sheet", content: "cộng đồng" }] } }),
+    typed("[File: report.xlsx; ref=file_2] nghiên cứu thêm"),
+  ].join("\n"));
+  const scan = await scanTranscript(file);
+  assert.deepEqual(scan.prompts.map(({ text }) => isResearchPrompt(text)), [false, true]);
+});
+
 test("mergeCopies folds resumed and forked copies of a session into one, by its first prompt in the window", () => {
   const first = { text: "nghiên cứu cache", at: "2026-11-17T01:00:00.000Z" };
   const second = { text: "commit", at: "2026-11-17T02:00:00.000Z" };
@@ -85,6 +122,8 @@ test("weekFacts counts research prompts, sessions that never read the agenda, an
 });
 
 test("the kill threshold needs 3 or more misses in each of the last two weeks", () => {
+  assert.equal(killCrossed([{ week: "2026-12-13", v: 2, misses: 6 }, { week: "2026-12-20", v: 3, misses: 3 }]), false, "a stale measurement cannot trigger a new alert");
+  assert.equal(killCrossed([{ week: "2026-12-13", v: 3, misses: 6 }, { week: "2026-12-20", v: 3, misses: 3 }]), true);
   assert.equal(killCrossed([{ misses: 3 }, { misses: 4 }]), true);
   assert.equal(killCrossed([{ misses: 5 }, { misses: 2 }]), false);
   assert.equal(killCrossed([{ misses: 9 }]), false);
@@ -114,11 +153,11 @@ test("run reads the window's transcripts, appends one line to the log, and write
   mkdirSync(projectsDir, { recursive: true });
   writeFileSync(join(projectsDir, "repeat-kit.json"), JSON.stringify({ name: "repeat-kit", paths: [repo], repos: [{ path: ".", role: "plugin" }], language: { pr_review: "en" }, tracker: false }));
   const log = join(tempDir("tedy-repeat-state-"), "research-repeat.jsonl");
-  writeFileSync(log, `${JSON.stringify({ week: "2026-11-11", research: 4, misses: 3, reasks: 1, sessions: 9 })}\n`);
+  writeFileSync(log, `${JSON.stringify({ week: "2026-11-11", v: 3, research: 4, misses: 3, reasks: 1, sessions: 9 })}\n`);
   const deps = { projectsRoot: projects, logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") };
   assert.equal(await check(["--repo", repo], deps), 0);
   const lines = readFileSync(log, "utf8").trim().split("\n").map((entry) => JSON.parse(entry));
-  assert.deepEqual(lines.at(-1), { week: "2026-11-18", v: 2, research: 3, misses: 3, reasks: 3, sessions: 3, answered: ["Q07"] });
+  assert.deepEqual(lines.at(-1), { week: "2026-11-18", v: 3, research: 3, misses: 3, reasks: 3, sessions: 3, answered: ["Q07"] });
   const drafts = readdirSync(join(repo, "plans/drafts"));
   assert.equal(drafts.length, 1);
   assert.match(readFileSync(join(repo, "plans/drafts", drafts[0]), "utf8"), /^agenda kill threshold crossed/);
@@ -170,10 +209,10 @@ test("run leaves out sessions whose cwd a client map covers, and writes no stub 
   for (let i = 0; i < 3; i += 1) writeFileSync(join(projects, "-x", `kit${i}.jsonl`), typed("nghiên cứu cache", `2026-11-17T02:0${i}:00.000Z`, { cwd: repo }));
   writeFileSync(join(projects, "-x", "unmapped.jsonl"), typed("nghiên cứu cache", "2026-11-17T03:00:00.000Z", { cwd: "/nowhere/mapped" }));
   const log = join(tempDir("tedy-repeat-state-"), "research-repeat.jsonl");
-  writeFileSync(log, `${JSON.stringify({ week: "2026-11-11", research: 4, misses: 4, reasks: 0, sessions: 9 })}\n`);
+  writeFileSync(log, `${JSON.stringify({ week: "2026-11-11", v: 3, research: 4, misses: 4, reasks: 0, sessions: 9 })}\n`);
   const deps = { projectsRoot: projects, logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") };
   assert.equal(await check(["--repo", repo, "--since", "2026-11-01"], deps), 0);
-  assert.deepEqual(JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1)), { week: "2026-11-18", v: 2, research: 4, misses: 4, reasks: 0, sessions: 4, answered: [] });
+  assert.deepEqual(JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1)), { week: "2026-11-18", v: 3, research: 4, misses: 4, reasks: 0, sessions: 4, answered: [] });
   assert.equal(existsSync(join(repo, "plans/drafts")), false);
   assert.equal(await check(["--repo", repo, "--since", "18/11"], deps), 2);
 });
@@ -213,5 +252,5 @@ test("check scans Antigravity brain transcripts for research prompts and read_fi
   const log = join(tempDir("tedy-repeat-agy-state-"), "research-repeat.jsonl");
   assert.equal(await check(["--repo", repo], { projectsRoot: tempDir("tedy-repeat-empty-claude-"), agyBrains: [brain], logFile: log, now: () => Date.parse("2026-11-18T00:00:00Z") }), 0);
   const last = JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1));
-  assert.deepEqual(last, { week: "2026-11-18", v: 2, research: 2, misses: 1, reasks: 1, sessions: 2, answered: ["Q44"] });
+  assert.deepEqual(last, { week: "2026-11-18", v: 3, research: 2, misses: 1, reasks: 1, sessions: 2, answered: ["Q44"] });
 });

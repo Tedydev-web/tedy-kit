@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -925,10 +925,14 @@ export async function transcriptEntries(since, root, agyBrains) {
 
 const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).split("\n").filter(Boolean);
 
+function uniquePullRequests(items) {
+  return [...new Map(items.map((pr) => [pr.url || pr, pr])).values()];
+}
+
 function pullRequests(dir, since) {
   try {
     const gh = (args) => JSON.parse(execFileSync("gh", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }));
-    const items = gh(["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "number,state,createdAt,updatedAt,mergedAt,closedAt,author,reviews"]);
+    const items = gh(["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "url,number,state,createdAt,updatedAt,mergedAt,closedAt,author,reviews"]);
     return { items: items.map((pr) => (pr.reviews.some((review) => review.author?.login !== pr.author?.login) ? { ...pr, commits: gh(["pr", "view", String(pr.number), "--json", "commits"]).commits } : pr)) };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
@@ -975,23 +979,23 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const prevSince = since - WEEK_MS;
   const prFetchSince = compare ? prevSince : since;
   const clients = loadMaps().map((entry) => entry.map).filter((map) => map?.name && Array.isArray(map.paths) && map.name !== kit.name);
+  const byDirectory = new Map();
   const clientPrSets = clients.map((map) => {
     const dirs = repoDirs(map);
-    const results = dirs.map((dir) => d.prs(dir, prFetchSince));
+    const results = dirs.map((dir) => {
+      const key = realpathSync(dir);
+      if (!byDirectory.has(key)) byDirectory.set(key, d.prs(dir, prFetchSince));
+      return byDirectory.get(key);
+    });
     const failed = results.find((result) => result.error);
-    return { map, dirs, failed, allItems: failed ? [] : results.flatMap((result) => result.items) };
+    return { map, dirs, failed, allItems: failed ? [] : uniquePullRequests(results.flatMap((result) => result.items)) };
   });
   const outcomes = clientPrSets.map(({ map, dirs, failed, allItems }) =>
     failed ? { name: map.name, error: failed.error } : { name: map.name, ...prOutcomes(allItems, since), waiting: draftFiles(dirs).length },
   );
-  const prevOutcomes = compare
-    ? clientPrSets.map(({ map, failed, allItems }) =>
-        failed ? { name: map.name, error: failed.error } : { name: map.name, ...prOutcomes(allItems, prevSince, since) },
-      )
-    : [];
+  const clientPrs = uniquePullRequests(clientPrSets.flatMap(({ allItems }) => allItems));
   const rows = outcomes.map((o) => (o.error ? `| ${o.name} | gh failed: ${o.error} |` : `| ${o.name} | ${o.opened} | ${o.merged} | ${o.closedUnmerged} | ${o.open} | ${o.reviewed} | ${o.changesRequested} | ${o.reworked} | ${o.waiting} |`));
-  const merged = outcomes.reduce((sum, o) => sum + (o.merged ?? 0), 0);
-  const reworked = outcomes.reduce((sum, o) => sum + (o.reworked ?? 0), 0);
+  const { merged, reworked } = prOutcomes(clientPrs, since);
   const owners = new Map();
   const owner = (cwd) => {
     if (!owners.has(cwd)) owners.set(cwd, resolveDigestOwner(cwd));
@@ -1032,8 +1036,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     const prevCost = classifyCostMetrics(prevModels);
     const prevCommits = d.commits(prevSince);
     const prevCommitCount = Math.max(0, prevCommits.length - total);
-    const prevMerged = prevOutcomes.reduce((sum, o) => sum + (o.merged ?? 0), 0);
-    const prevReworked = prevOutcomes.reduce((sum, o) => sum + (o.reworked ?? 0), 0);
+    const { merged: prevMerged, reworked: prevReworked } = prOutcomes(clientPrs, prevSince, since);
     const cmp = compareDigestWindows(
       { commits: total, merged, reworked, output, cacheHitPct: costQuality.cacheHitPct },
       { commits: prevCommitCount, merged: prevMerged, reworked: prevReworked, output: prevCost.totalOutput, cacheHitPct: prevCost.cacheHitPct },
@@ -1061,6 +1064,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "| project | opened | merged | closed unmerged | open, updated in the window | reviewed | changes requested | commits after review | waiting drafts |",
     "|---|---|---|---|---|---|---|---|---|",
     ...rows,
+    ...(clientPrs.length < clientPrSets.reduce((sum, set) => sum + set.allItems.length, 0) ? ["", "Projects share PRs. Each project includes its own PRs. Overall totals count each PR once."] : []),
     "",
     "## Spend (tokens, one count per message id)",
     "",

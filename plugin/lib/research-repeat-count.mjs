@@ -1,10 +1,13 @@
 import { pathToFileURL } from "node:url";
 import { appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, listAgyTranscriptFiles } from "./agy-transcripts.mjs";
+import { basename, dirname, join } from "node:path";
+import { defaultAgyBrainDirs, extractAgyUserPrompt, inferAgyCwdFromEntry, listAgyTranscriptFiles, unwrapAgyArg } from "./agy-transcripts.mjs";
+import { parseKbArgs } from "./kb-args.mjs";
 import { stub } from "./pending.mjs";
 import { resolveMap } from "./project-map.mjs";
+import { withoutRedirects } from "./shell-program-arguments.mjs";
+import { splitParts, tokenize } from "./shell-segments.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
 const RESEARCH = [/nghiên cứu/i, /nghien cuu/i, /tìm hiểu/i, /\bresearch/i, /prior[- ]art/i, /\bcanon\b/i, /best practice/i, /(github\.com|x\.com|reddit\.com)\//i, /học hỏi/i, /tham khảo/i, /cộng đồng/i, /chuyên gia/i, /open ?source/i, /khảo sát/i, /\binvestigate/i];
@@ -12,12 +15,19 @@ const QUALITY_BAR = /best practices? approach/i;
 const TYPED_ENTRYPOINTS = new Set(["cli", "t3-code", "claude-desktop"]);
 const AGENT_TEXT = /^(Act as the |Context handoff|You are the new |This session is being continued|Weekly agenda run)/;
 const ATTACHED = /^\[File: /;
+const WORKBOOK = /^\[File: [^\]\n]+\.xlsx(?:;|\])/i;
 const ATTACHED_CHARS = 60000;
 const SIDE_CHAT = /You are in a side chat beside the main thread[\s\S]*?\nUser message:\n/;
 const WEEK_MS = 7 * 86400000;
 const LOG_LINES = 52;
 
-export const isResearchPrompt = (text) => RESEARCH.some((term) => term.test(text.replace(QUALITY_BAR, "")));
+function researchText(text) {
+  const body = text.replace(/<assistant_citations>[\s\S]*?<\/assistant_citations>/gi, " ").replace(QUALITY_BAR, "");
+  return /^\s*(?:\/tedy[:-]|\$tedy-)review-pr\b/i.test(body) ? body.replace(/https?:\/\/github\.com\/[^\s/]+\/[^\s/]+\/pull\/\d+\S*/gi, " ") : body;
+}
+
+const matchesResearch = (text) => RESEARCH.some((term) => term.test(text));
+export const isResearchPrompt = (text) => matchesResearch(researchText(text));
 
 const parsed = (line) => {
   if (!line.trim()) return null;
@@ -38,9 +48,34 @@ function promptOf(entry) {
   return text.trim() && !text.trimStart().startsWith("<") && !AGENT_TEXT.test(text.trimStart()) ? { text: text.trim(), at: entry.timestamp } : null;
 }
 
-const readsAgendaEntry = (entry) =>
-  (Array.isArray(entry.message?.content) && entry.message.content.some((part) => part.type === "tool_use" && JSON.stringify(part.input ?? {}).includes("prior-art/private/agenda.md"))) ||
-  (entry.type === "PLANNER_RESPONSE" && Array.isArray(entry.tool_calls) && JSON.stringify(entry.tool_calls).includes("prior-art/private/agenda.md"));
+function queriesAgenda(command) {
+  if (typeof command !== "string" || !command.includes("agenda")) return false;
+  return splitParts(command).some(({ text, comment }) => {
+    if (comment) return false;
+    const quoted = [];
+    const argv = withoutRedirects(tokenize(text, quoted), quoted);
+    const node = basename(argv[0] ?? "") === "node";
+    const cli = basename(argv[node ? 1 : 0] ?? "");
+    const args = argv.slice(node ? 2 : 1);
+    if (cli === "tedy" || cli === "tedy.mjs") {
+      if (args.shift() !== "kb") return false;
+    } else if (cli !== "kb-search.mjs") return false;
+    if (args.includes("--help") || args.includes("-h")) return false;
+    const query = parseKbArgs(args);
+    return query?.kind === "agenda" && ["agenda", "search"].includes(query.sub) && query.words.join(" ").trim().length > 0;
+  });
+}
+
+function readsAgendaEntry(entry) {
+  const calls = entry.type === "PLANNER_RESPONSE" && Array.isArray(entry.tool_calls) ? entry.tool_calls : parts(entry).filter((part) => part.type === "tool_use");
+  return calls.some((call) => {
+    const args = call?.input ?? call?.args ?? {};
+    if (JSON.stringify(args).includes("prior-art/private/agenda.md")) return true;
+    if (call?.name === "Bash") return queriesAgenda(args.command);
+    if (call?.name === "run_command") return queriesAgenda(unwrapAgyArg(args.CommandLine));
+    return false;
+  });
+}
 
 export const typedPrompts = (jsonl) => entries(jsonl).map(promptOf).filter(Boolean);
 
@@ -75,7 +110,7 @@ export async function scanTranscript(file) {
     if (prompt) facts.prompts.push(prompt);
     if (!facts.readAgenda && readsAgendaEntry(entry)) facts.readAgenda = true;
     const last = facts.prompts.at(-1);
-    if (!last || !ATTACHED.test(last.text) || entry.isSidechain) continue;
+    if (!last || !ATTACHED.test(last.text) || WORKBOOK.test(last.text) || entry.isSidechain) continue;
     for (const part of parts(entry)) {
       if (part.type === "tool_use" && JSON.stringify(part.input ?? {}).includes("/attachments/")) attachmentReads.add(part.id);
       if (part.type === "tool_result" && attachmentReads.has(part.tool_use_id) && last.text.length < ATTACHED_CHARS) last.text = `${last.text}\n${resultText(part)}`.slice(0, ATTACHED_CHARS);
@@ -104,10 +139,10 @@ export function weekFacts(sessions, answered) {
   let misses = 0;
   let reasks = 0;
   for (const session of sessions) {
-    const asked = session.prompts.filter((prompt) => isResearchPrompt(prompt.text));
+    const asked = session.prompts.map((prompt) => researchText(prompt.text)).filter(matchesResearch);
     research += asked.length;
     if (asked.length && !session.readAgenda) misses += 1;
-    reasks += asked.filter((prompt) => answered.some((row) => row.keywords.filter((keyword) => prompt.text.toLowerCase().includes(keyword.toLowerCase())).length >= 2)).length;
+    reasks += asked.filter((text) => answered.some((row) => row.keywords.filter((keyword) => text.toLowerCase().includes(keyword.toLowerCase())).length >= 2)).length;
   }
   return { research, misses, reasks, sessions: sessions.length };
 }
@@ -115,7 +150,7 @@ export function weekFacts(sessions, answered) {
 export function killCrossed(log, release = null) {
   const counted = release === null ? log : log.filter((entry) => Date.parse(entry.week) >= release + 2 * WEEK_MS);
   const weeks = [...new Map(counted.map((entry, i) => [entry.week ?? i, entry])).values()];
-  return weeks.length >= 2 && weeks.slice(-2).every((week) => week.misses >= 3);
+  return weeks.length >= 2 && weeks.slice(-2).every((week) => week.v === weeks.at(-1).v && week.misses >= 3);
 }
 
 const agendaRows = (text) => text.split("\n").filter((line) => line.trim().startsWith("|")).slice(2)
@@ -166,7 +201,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const previous = existsSync(d.logFile) ? readFileSync(d.logFile, "utf8").trim().split("\n").filter(Boolean).map((entry) => JSON.parse(entry)) : [];
   const rows = existsSync(agenda) ? agendaRows(readFileSync(agenda, "utf8")) : [];
   const before = previous.at(-1)?.answered;
-  const facts = { week: new Date(now).toISOString().slice(0, 10), v: 2, ...weekFacts(mergeCopies(scans), rows.filter((row) => before ? before.includes(row.id) : row.answered)), answered: rows.filter((row) => row.answered).map((row) => row.id) };
+  const facts = { week: new Date(now).toISOString().slice(0, 10), v: 3, ...weekFacts(mergeCopies(scans), rows.filter((row) => before ? before.includes(row.id) : row.answered)), answered: rows.filter((row) => row.answered).map((row) => row.id) };
   mkdirSync(dirname(d.logFile), { recursive: true });
   if (previous.length >= LOG_LINES) renameSync(d.logFile, `${d.logFile}.1`);
   appendFileSync(d.logFile, `${JSON.stringify(facts)}\n`);

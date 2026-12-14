@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { releaseDir } from "../gates/profile-guard-gate.mjs";
 import { resolveClaudeSource } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
+import { parseKbArgs } from "./kb-args.mjs";
 import { parseAdrRecord } from "./kit-graph.mjs";
 import { DOMAIN_TTL_DAYS } from "./prior-art-index.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -482,25 +483,12 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
     process.stdout.write(`${USAGE}\n`);
     return 0;
   }
-  const [sub, ...rest] = argv;
-  let domain = "";
-  let kind = sub === "agenda" ? "agenda" : "";
-  let freshOnly = false;
-  let limit = 8;
-  let json = false;
-  const words = [];
-  for (let i = 0; i < rest.length; i += 1) {
-    const a = rest[i];
-    if (a === "--domain" && rest[i + 1]) domain = rest[++i];
-    else if (a === "--kind" && rest[i + 1]) kind = rest[++i];
-    else if (a === "--fresh-only") freshOnly = true;
-    else if (a === "--limit" && rest[i + 1]) limit = Math.max(1, Math.min(50, Number(rest[++i]) || 8));
-    else if (a === "--json") json = true;
-    else if (a.startsWith("-")) {
-      process.stderr.write(`${USAGE}\n`);
-      return 2;
-    } else words.push(a);
+  const parsed = parseKbArgs(argv);
+  if (!parsed) {
+    process.stderr.write(`${USAGE}\n`);
+    return 2;
   }
+  const { sub, domain, kind, freshOnly, limit, json, words } = parsed;
   if (sub === "stats" || sub === "rebuild") {
     const stats = kbStats(resolvedRepo, { state, forceRebuild: sub === "rebuild" });
     if (json) process.stdout.write(`${JSON.stringify(stats, null, 2)}\n`);
