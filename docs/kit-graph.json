@@ -20138,6 +20138,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/evidence.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/lib/kit-checks.mjs",
       "kind": "specifies"
     },
@@ -20149,6 +20154,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/lib/review-precision.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/runtime-broker.mjs",
       "kind": "specifies"
     },
     {
@@ -20244,6 +20254,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/shared/domain-overlays.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/shared/ios-safari.md",
       "kind": "specifies"
     },
     {
@@ -20659,6 +20674,11 @@
     {
       "from": "plugin/agents/test-runner.md",
       "to": "plugin/shared/browser-driver.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/agents/test-runner.md",
+      "to": "plugin/shared/ios-safari.md",
       "kind": "markdown-ref"
     },
     {
@@ -24768,6 +24788,11 @@
     },
     {
       "from": "plugin/shared/app-run.md",
+      "to": "plugin/shared/ios-safari.md",
+      "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/shared/app-run.md",
       "to": "plugin/shared/reconcile-flow.md",
       "kind": "markdown-ref"
     },
@@ -24824,6 +24849,11 @@
     {
       "from": "plugin/shared/domain-overlays.md",
       "to": "plugin/scripts/domain-check.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/shared/ios-safari.md",
+      "to": "plugin/scripts/tedy.mjs",
       "kind": "cli-call"
     },
     {
