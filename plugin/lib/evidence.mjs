@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { crc32 } from "node:zlib";
 import { SECRET_SHAPE } from "./api-request.mjs";
 import { appRunStatus, clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
 import { canonicalSha256 } from "./canonical-json.mjs";
@@ -90,6 +91,22 @@ export function attachVideos(manifest, dir) {
   return attached;
 }
 
+function completePng(bytes) {
+  if (!bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return false;
+  let data = false;
+  for (let at = 8; at + 12 <= bytes.length;) {
+    const size = bytes.readUInt32BE(at);
+    const end = at + 8 + size;
+    if (end + 4 > bytes.length || crc32(bytes.subarray(at + 4, end)) !== bytes.readUInt32BE(end)) return false;
+    const type = bytes.toString("latin1", at + 4, at + 8);
+    if (at === 8 && (type !== "IHDR" || size !== 13 || !bytes.readUInt32BE(16) || !bytes.readUInt32BE(20))) return false;
+    if (type === "IDAT" && size > 0) data = true;
+    if (type === "IEND") return data && size === 0 && end + 4 === bytes.length;
+    at = end + 4;
+  }
+  return false;
+}
+
 function iosProblems(items, dir) {
   const found = [];
   const pairs = new Map();
@@ -112,7 +129,9 @@ function iosProblems(items, dir) {
     for (const media of item.media) {
       if (!/\.png$/i.test(media.file) || isContactSheet(media.file)) continue;
       const path = mediaPath(dir, media.file);
-      if (pngSize(path)) shots.add(createHash("sha256").update(readFileSync(path)).digest("hex"));
+      if (!pngSize(path)) continue;
+      const bytes = readFileSync(path);
+      if (completePng(bytes)) shots.add(createHash("sha256").update(bytes).digest("hex"));
     }
     if (!shots.size) found.push(`iOS checkpoint ${item.where}: needs a PNG for ${item.ios}`);
   }

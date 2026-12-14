@@ -5,19 +5,27 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
 import { problems, render, specLines } from "../lib/evidence.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/evidence.mjs", import.meta.url));
 
 function png(width, height) {
-  const bytes = Buffer.alloc(24);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes);
-  bytes.writeUInt32BE(13, 8);
-  bytes.write("IHDR", 12, "latin1");
-  bytes.writeUInt32BE(width, 16);
-  bytes.writeUInt32BE(height, 20);
-  return bytes;
+  const chunk = (type, data) => {
+    const bytes = Buffer.alloc(data.length + 12);
+    bytes.writeUInt32BE(data.length);
+    bytes.write(type, 4);
+    data.copy(bytes, 8);
+    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+    return bytes;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.alloc((width + 1) * height))), chunk("IEND", Buffer.alloc(0))]);
 }
 
 function folder({ video = false } = {}) {
@@ -53,6 +61,8 @@ test("iOS evidence pairs appearances per checkpoint and accepts explicit not-run
   assert.equal(run(["build", file, "--ios"]).status, 0);
   assert.match(readFileSync(join(dir, "evidence.html"), "utf8"), /iOS · light[\s\S]+iOS · dark/);
   assert.match(check(light, light, dark).stderr, /duplicate light/);
+  writeFileSync(join(dir, "shots/dark.png"), png(440, 956).subarray(0, -12));
+  assert.match(check(light, dark).stderr, /needs a PNG for dark/);
   writeFileSync(join(dir, "shots/dark.png"), "invalid");
   assert.match(check(light, dark).stderr, /needs a PNG for dark/);
   assert.equal(run(["build", file]).status, 1);
