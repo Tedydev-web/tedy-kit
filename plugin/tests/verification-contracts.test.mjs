@@ -43,6 +43,7 @@ test("an app run ends in an evidence report and a record for the branch, and rev
     "the findings cite what was seen and its path",
   ]) assert.ok(run.includes(phrase), phrase);
   const checkout = read("skills/review-pr/references/checkout.md");
+  assert.match(read("shared/app-run.md"), /For review worktrees.*confirmed `run.app`.*main checkout recipe/);
   for (const phrase of [
     "`run.app`: offered whenever the main checkout has a verify recipe",
     "final `run question fields` JSON line",

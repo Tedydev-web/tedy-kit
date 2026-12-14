@@ -19818,6 +19818,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/app-run-record.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/cli-registry.mjs",
       "kind": "specifies"
     },
@@ -21334,6 +21339,11 @@
     {
       "from": "plugin/lib/app-run-record.mjs",
       "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/app-run-record.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {

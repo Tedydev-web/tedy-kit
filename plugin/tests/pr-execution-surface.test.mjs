@@ -165,9 +165,9 @@ test("PR run question fields round-trip through both approval hooks without gues
   const dir = reviewRepo(repo => commitFile(repo, "src/a.ts", "export const a = 4;\n"));
   const sha = git(dir, "rev-parse", "HEAD");
   git(dir, "update-ref", "refs/pr/17", sha);
-  const fields = lang => {
+  const fields = (lang, inherited = {}) => {
     const result = spawnSync(process.execPath, [SCRIPT, "main", "refs/pr/17"], {
-      cwd: dir, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profileWith({ language: { chat: lang } }) },
+      cwd: dir, encoding: "utf8", env: { ...process.env, ...inherited, TEDY_PROFILE_DIR: profileWith({ language: { chat: lang } }) },
     });
     assert.equal(result.status, 0, result.stderr);
     const last = result.stdout.trim().split("\n").at(-1);
@@ -175,9 +175,15 @@ test("PR run question fields round-trip through both approval hooks without gues
     return JSON.parse(last.slice("run question fields: ".length));
   };
   assert.equal(fields("vi")["run.app"], undefined);
+  const other = reviewRepo(repo => commitFile(repo, "src/a.ts", "export const a = 5;\n"));
+  const foreign = { GIT_DIR: join(other, ".git"), GIT_COMMON_DIR: join(other, ".git"), GIT_WORK_TREE: other };
+  mkdirSync(join(other, ".agents/skills/verify"), { recursive: true });
+  writeFileSync(join(other, ".agents/skills/verify/SKILL.md"), "foreign recipe");
+  assert.equal(fields("vi", foreign)["run.app"], undefined);
   const skills = join(dir, ".claude/skills/verify");
   mkdirSync(skills, { recursive: true });
   writeFileSync(join(skills, "SKILL.md"), "local recipe");
+  assert.equal(fields("vi", { GIT_DIR: join(dir, "absent") })["run.app"], fields("vi")["run.app"]);
   for (const lang of ["vi", "en"]) {
     const names = fields(lang);
     assert.equal(names.head, sha);

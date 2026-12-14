@@ -81,6 +81,8 @@ test("dev and tester opt into paired Android evidence for appearance checks", ()
   assert.match(read("shared/app-run.md"), /Android.*--android.*--ios/);
   assert.match(agent, /Android.*--android/);
   const guide = read("shared/device-session.md");
+  assert.match(agent, /any partial parallel report omit `--repo`/);
+  assert.match(guide, /partial report.*omit `--repo`.*combined manifest/);
   for (const term of ['"android":"light"', '"android":"dark"', "where", "--android", "not-run"]) {
     assert.ok(guide.includes(term), term);
   }

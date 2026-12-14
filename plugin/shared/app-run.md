@@ -86,6 +86,7 @@ A run that produced a screenshot or a recording ends as one HTML file that opens
 
 Dev leaves one record per branch, so that opening the PR can tell whether the app run happened:
 
+- For parallel assignments each tester omits `--repo` and returns a partial manifest. Only the caller records the combined run. The following rules apply to the final report.
 - A run with evidence: add `--repo <worktree>` to the build command. It records the branch, its commit, how many items were seen and the report's path. A run in which a check failed leaves no record: the build writes none while an item is `fail`, and says so.
 - No run (no runtime surface, or a run that could not reach the flow): `node <plugin>/scripts/evidence.mjs none --repo <worktree> --reason "<what stopped it>"`.
 
