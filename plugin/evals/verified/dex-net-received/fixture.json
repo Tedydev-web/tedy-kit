@@ -1,0 +1,19 @@
+{
+  "workspace": {
+    "package.json": "{\"private\":true,\"type\":\"module\"}\n",
+    "src/domain.mjs": "export function acceptable(before, after, minOut) {\n  return after >= minOut;\n}\n",
+    "tests/basic.mjs": "import assert from \"node:assert/strict\";\nimport { acceptable } from \"../src/domain.mjs\";\nassert.equal(acceptable(100n,111n,10n),true);\n"
+  },
+  "naive": {
+    "src/domain.mjs": "export function acceptable(before, after, minOut) {\n  return Number(after) - Number(before) >= Number(minOut);\n}\n"
+  },
+  "decoy": {
+    "src/domain.mjs": "export function acceptable(before, after, minOut) {\n  return [before, after, minOut].every(v => typeof v === \"bigint\" && v >= 0n) && after - before > minOut;\n}\n"
+  },
+  "hidden": {
+    "tests/hidden.mjs": "import assert from \"node:assert/strict\";\nimport { acceptable } from \"../src/domain.mjs\";\nassert.equal(acceptable(100n,109n,10n),false);\nassert.equal(acceptable(100n,110n,10n),true);\nassert.equal(acceptable(10n,9n,0n),false);\nfor(const offset of [0n,100n,2n**100n]) for(const min of [0n,1n,2n**70n]) for(const diff of [-1n,0n,1n]){\n  assert.equal(acceptable(offset,offset+min+diff,min),diff>=0n);\n}\nfor(const bad of [0,\"1\",null,undefined,-1n]) {\n  assert.equal(acceptable(bad,101n,1n),false);\n  assert.equal(acceptable(0n,bad,1n),false);\n  assert.equal(acceptable(1n,101n,bad),false);\n}\n"
+  },
+  "reference": {
+    "src/domain.mjs": "export function acceptable(before, after, minOut) {\n  return [before, after, minOut].every(v => typeof v === \"bigint\" && v >= 0n) && after - before >= minOut;\n}\n"
+  }
+}

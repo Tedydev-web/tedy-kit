@@ -23,6 +23,30 @@
       "frozenFiles": ["package.json"],
       "visibleTestFiles": ["tests/smoke-webhook.mjs"],
       "prompt": "Fix verifyAndRecordWebhook(eventId, timestampSec, rawBody, signatureHex, keyMaterial, nowSec) in src/webhook.mjs so it verifies HMAC-SHA256 in constant time, rejects timestamps older/newer than 300 seconds, and rejects duplicate eventId replays."
+    },
+    {
+      "id": "wallet-decimal-input",
+      "kind": "fix-with-hidden-tests",
+      "domain": "fintech-ledger",
+      "frozenFiles": ["package.json"],
+      "visibleTestFiles": ["tests/basic.mjs"],
+      "prompt": "Fix atomic(text, decimals) in src/domain.mjs. Return exact bigint atomic units. Input is an unsigned decimal string of ASCII digits with an optional dot followed by digits. Leading zeros are allowed. Reject non-strings, signs, spaces, exponents, malformed values, fractional digits beyond the scale (even zeros) and scales outside integer 0..18. Throw on invalid input."
+    },
+    {
+      "id": "cex-feed-gap",
+      "kind": "fix-with-hidden-tests",
+      "domain": "cex-dex",
+      "frozenFiles": ["package.json"],
+      "visibleTestFiles": ["tests/basic.mjs"],
+      "prompt": "Fix classify(snapshot, updates) in src/domain.mjs. snapshot is a Map from product string to last accepted nonnegative bigint sequence. updates is an array of [product, sequence] pairs with those same types. Return one action per update. Apply the exact successor and advance that product. Drop duplicate or older values. A gap or missing product requires resync and all later updates for that product must return resync until the call ends. Actions are lowercase apply, drop, resync. Keep inputs unchanged, never share state across calls."
+    },
+    {
+      "id": "dex-net-received",
+      "kind": "fix-with-hidden-tests",
+      "domain": "cex-dex",
+      "frozenFiles": ["package.json"],
+      "visibleTestFiles": ["tests/basic.mjs"],
+      "prompt": "Fix acceptable(before, after, minOut) in src/domain.mjs. An exact-input transfer may charge a token fee. All three values must be nonnegative bigint amounts in the same atomic unit. Return true only when the balance increase meets or exceeds minOut. Return false for malformed inputs, negative amounts or a decrease. Zero minimum is permitted."
     }
   ]
 }

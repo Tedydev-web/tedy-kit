@@ -19968,6 +19968,11 @@
     },
     {
       "from": "docs/specs/research-governance.md",
+      "to": "plugin/evals/verified/tasks.json",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
       "to": "plugin/evals/verified/upper-layer-precision.json",
       "kind": "specifies"
     },
@@ -20074,6 +20079,11 @@
     {
       "from": "docs/specs/research-governance.md",
       "to": "plugin/skills/advisor/references/research-and-distill.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
+      "to": "plugin/skills/dev/evals/harness/dev-eval.mjs",
       "kind": "specifies"
     },
     {

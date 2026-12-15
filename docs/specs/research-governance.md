@@ -28,6 +28,14 @@ YouTube evidence requires timed VTT cues or caption text from the Agent Reach su
 
 ## Release and kill-criteria discipline
 
+The Claude Code task catalog in `plugin/evals/verified/tasks.json` includes three financial contracts. Run `node plugin/skills/dev/evals/harness/dev-eval.mjs verified-check` to calibrate the fixtures offline. Compare kit and no-plugin trials only on the same task version, model and settings. A changed catalog needs a new baseline. A passing fixture check alone says nothing about a model's skill.
+
+| Task | Independent check | Scope of the decision |
+|---|---|---|
+| `wallet-decimal-input` | Construct decimal strings from integer units by division and remainder at every scale from 0 through 18. Require an exact round trip, including above the safe integer range. | The input follows the string-based approach of [ethers parseUnits](https://github.com/ethers-io/ethers.js/blob/9fd9d41d017a5e3b329aca47c79786e69cd40b99/src.ts/utils/units.ts#L63-L75). The task's stricter grammar and rejection of excess zeros are local choices. |
+| `cex-feed-gap` | Replay interleaved updates against explicit action sequences. Check duplicates, stale messages, missing products and a late successor after a gap. | [Coinbase Exchange](https://docs.cdp.coinbase.com/exchange/websocket-feed/overview) describes per-product sequence gaps. This task requires resync for that product until a new snapshot is supplied. Other feeds may support recovery by buffering. |
+| `dex-net-received` | Vary the initial balance while holding the net transfer one unit below, at and above the minimum. | The [Uniswap V2 router](https://github.com/Uniswap/v2-periphery/blob/ed24991304291297c3b4a52818d02f46a17aa9a2/contracts/UniswapV2Router02.sol#L339-L355) compares the recipient's balance increase to the minimum for fee-on-transfer tokens. The task assumes the same token and unit, with no other balance changes. |
+
 For both Claude Code arms of `verified-run`, retain every attempted run. `grade.taskPassed` preserves the offline task verdict. `execution.ok` requires a clean process exit. Claude Code also requires a parseable stream with a successful top-level result (`subtype=success`, `is_error=false`) after the last assistant or user turn. Later notifications are allowed. Any failed result counts even if another succeeds. Report `execution.reason` separately from task failures. Only `grade.pass` combines these checks with kit hook activation. An offline `verified-grade` has no process evidence and cannot certify a live run.
 
 - **Pre-commit and CI checks:** Run `git add` before `npm test` so git-tracked scanners (`plugin/lib/kit-checks.mjs` and `scripts/kit-ctl.mjs check`) inspect every new file alongside `plugin/tests/cross-host-purity.test.mjs` and `plugin/scripts/dual-host-smoke.mjs check`.
