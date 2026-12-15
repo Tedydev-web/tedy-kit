@@ -34,7 +34,9 @@ For iOS and Android, `plugin/shared/device-session.md` assigns one driver per vi
 
 ### Reusable dev values (MODIFIED, ADR 0053 and ADR 0095)
 
-Before a signed run, the main role checks the recipe's required personal entries by name without decrypting them. Only a confirmed missing entry can trigger a prompt for a reusable value. The user chooses encrypted persistence or one-run delivery once for the missing set. Exactly one session requests each value. The main session confirms persistence through a fresh inventory check. The tester receives names and scope only. Missing stores, locks, refusals, failed writes and helper errors cannot trigger replacement prompts. One-time codes stay outside the store.
+Before a signed run the main role resolves the dev identity independently of the port. In `plugin/lib/verify-secret.mjs`, `has` checks names only. `probe <entries> --json` checks existing personal entries through pass with pinentry disabled. It returns `readable` on success. Any read failure suppresses the missing list. Only confirmed `missing` names may be requested by a single session for encrypted persistence or one-run use. Recheck after saving. OTPs stay outside the store.
+
+Only a confirmed `locked` entry can trigger `unlock <entry> --json` in the main session, using GPG pinentry or a one-time private file via `--from` on headless hosts. The kit sends that input to pass on stdin and requires a fresh noninteractive read. No helper or new cache policy is involved. Probe the full set again before resuming an unattempted step on the same approved head. `run` also checks the cache at use time. Exit 3 covers unreadable entries, exit 2 refusals, and exit 1 helper failures. No store, read, tool or helper failure authorizes requesting replacement values.
 
 ## Single-owner shared capabilities (`plugin/shared/`)
 

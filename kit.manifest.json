@@ -99,7 +99,7 @@
     { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs", "description": "Kit management, knowledge search and runtime coordination for servers, simulators and emulators including Simlock catalog IDs" },
     { "id": "ui-layout-check", "module": "plugin/lib/ui-layout-check.mjs" },
     { "id": "undo", "module": "plugin/lib/undo.mjs" },
-    { "id": "verify-secret", "module": "plugin/lib/verify-secret.mjs" },
+    { "id": "verify-secret", "module": "plugin/lib/verify-secret.mjs", "description": "Personal dev entries with separate name inventory, cache-only readability checks and scoped unlock" },
     { "id": "weakened-tests", "module": "plugin/lib/weakened-tests.mjs" }
   ],
   "trackers": ["github", "none", "openproject"],

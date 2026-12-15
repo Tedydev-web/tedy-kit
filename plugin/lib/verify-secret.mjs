@@ -1,5 +1,5 @@
 import { safeSpawnSync } from "./process-safety.mjs";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,7 +12,7 @@ import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-export const USAGE = "usage: verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>\n       verify-secret.mjs init\n       verify-secret.mjs set verify/<entry> --from <file> [--update]\n       verify-secret.mjs list [--prefix <verify/...>] [--json]\n       verify-secret.mjs has <verify/entry> [verify/entry ...] [--json]";
+export const USAGE = "usage: verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>\n       verify-secret.mjs init\n       verify-secret.mjs set verify/<entry> --from <file> [--update]\n       verify-secret.mjs list [--prefix <verify/...>] [--json]\n       verify-secret.mjs has <verify/entry> [verify/entry ...] [--json]\n       verify-secret.mjs probe <verify/entry> [verify/entry ...] --json\n       verify-secret.mjs unlock <verify/entry> [--from <private-file>] --json";
 export const PERSONAL_STORE = ".password-store-personal";
 export const KEY_NAME = "personal-verify";
 export const UNREADABLE = 3;
@@ -154,9 +154,63 @@ function listCmd(args, env, write, stop) {
   return 0;
 }
 
-function hasCmd(args, env, write, stop) {
+async function readEntry(store, entry, env, mode = "error", input) {
+  const flags = "--batch --status-fd=2 --pinentry-mode " + mode + (mode === "loopback" ? " --passphrase-fd 0" : "");
+  const passEnv = { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: store, PASSWORD_STORE_GPG_OPTS: flags };
+  const read = await execute("pass", ["show", entry], { env: passEnv, input, timeoutMs: READ_TIMEOUT_MS });
+  if (read.status === 0) {
+    const value = read.stdout.replace(/\r?\n$/, "");
+    return value ? { value } : { problem: "empty", code: 0 };
+  }
+  const error = /^\[GNUPG:\] ERROR pkdecrypt_failed (\d+)\s*$/m.exec(read.stderr);
+  const code = error ? Number(error[1]) & 0xffff : null;
+  let problem = "read-failed";
+  if (read.status === 124) problem = "timeout";
+  else if (read.status === 127) problem = "tool-unavailable";
+  else if (mode === "error" && code === 85) problem = "locked";
+  else if (code === 85) problem = "pinentry-unavailable";
+  else if (code === 99) problem = "cancelled";
+  else if (code === 11) problem = "unlock-failed";
+  return { problem, code: read.status };
+}
+
+function privateInput(path) {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.uid !== process.getuid() || (stat.mode & 0o077) || stat.nlink !== 1 || stat.size > 4096) return null;
+    const bytes = readFileSync(fd);
+    if (bytes.toString("utf8").match(/^[^\r\n\0]+\r?\n?$/)) return bytes;
+    bytes.fill(0);
+    return null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+async function unlockEntry(store, entry, env, from) {
+  let input;
+  if (from) {
+    try { input = privateInput(from); } catch {}
+    if (!input) return { problem: "invalid-input" };
+  }
+  try {
+    const result = await readEntry(store, entry, env, from ? "loopback" : "ask", input);
+    if (result.problem) return result;
+    return await readEntry(store, entry, env);
+  } finally {
+    input?.fill(0);
+  }
+}
+
+async function checkEntries(verb, args, env, write, stop) {
   const json = args.includes("--json");
-  const targets = [...new Set(args.filter((a) => a !== "--json"))];
+  const names = args.filter((a) => a !== "--json");
+  const unlock = verb === "unlock";
+  const from = unlock && names.length === 3 && names[1] === "--from" ? names[2] : null;
+  if (from && !from.startsWith("-")) names.splice(1);
+  if ((verb !== "has" && !json) || (unlock && names.length !== 1)) return stop(REFUSED, USAGE);
+  const targets = [...new Set(names)];
   if (!targets.length || targets.some((a) => a.startsWith("-"))) return stop(REFUSED, USAGE);
   for (const entry of targets) {
     if (!ENTRY.test(entry)) return stop(REFUSED, notAnEntry(entry, "checks"));
@@ -172,13 +226,26 @@ function hasCmd(args, env, write, stop) {
   const missingList = [];
   for (const entry of targets) {
     const file = join(found.store, `${entry}.gpg`);
+    if (!within(found.store, real(dirname(file)))) return stop(REFUSED, "invalid entry directory");
     if (!present(file)) missingList.push(entry);
     else if (within(found.store, real(file)) && lstatSync(file).isFile()) presentList.push(entry);
     else return stop(REFUSED, `cannot check ${entry} as a personal store entry`);
   }
+  if (verb !== "has") {
+    for (const entry of presentList) {
+      let result = await readEntry(found.store, entry, env);
+      if (unlock && result.problem === "locked") result = await unlockEntry(found.store, entry, env, from);
+      if (result.problem === "invalid-input") return stop(REFUSED, "unlock requires a private, single-line delivery file");
+      if (result.problem) {
+        write(JSON.stringify({ status: result.problem, ok: false, present: presentList, missing: [], entry }) + "\n");
+        return UNREADABLE;
+      }
+    }
+    if (unlock && missingList.length) return stop(UNREADABLE, "unlock requires an existing entry");
+  }
   if (json) {
     const ok = missingList.length === 0;
-    write(`${JSON.stringify({ status: ok ? "ready" : "missing", ok, present: presentList, missing: missingList }, null, 2)}\n`);
+    write(`${JSON.stringify({ status: ok ? (verb === "has" ? "ready" : "readable") : "missing", ok, present: presentList, missing: missingList }, null, 2)}\n`);
   } else {
     write(`present: ${presentList.join(", ") || "none"}\nmissing: ${missingList.join(", ") || "none"}\n`);
   }
@@ -238,22 +305,21 @@ export async function main(args, { env = process.env, write = (text) => process.
   if (args[0] === "init") return init(args.slice(1), env, write, stop);
   if (args[0] === "set") return set(args.slice(1), env, write, stop);
   if (args[0] === "list") return listCmd(args.slice(1), env, write, stop);
-  if (args[0] === "has") return hasCmd(args.slice(1), env, write, stop);
+  if (["has", "probe", "unlock"].includes(args[0])) return checkEntries(args[0], args.slice(1), env, write, stop);
   const parsed = parseArgs(args);
   if (parsed.error) return stop(REFUSED, parsed.error);
   const found = personalStore(env);
   if (found.problem) return stop(found.code, found.problem);
-  const passEnv = { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: found.store };
   const values = [];
   for (const { entry } of parsed.files) {
     const file = join(found.store, `${entry}.gpg`);
     if (!existsSync(file)) return stop(UNREADABLE, `the personal store has no entry ${entry}`);
     if (!within(found.store, real(file))) return stop(REFUSED, `${entry} resolves outside the personal store`);
-    const read = await execute("pass", ["show", entry], { env: passEnv, timeoutMs: READ_TIMEOUT_MS });
-    if (read.status !== 0) return stop(UNREADABLE, `could not read ${entry} (exit ${read.status}); the store may be locked`);
-    const value = read.stdout.replace(/\r?\n$/, "");
-    if (!value) return stop(UNREADABLE, `${entry} is empty`);
-    values.push(value);
+    if (!lstatSync(file).isFile()) return stop(REFUSED, "expected a regular personal entry");
+    const read = await readEntry(found.store, entry, env);
+    if (read.problem === "empty") return stop(UNREADABLE, `${entry} is empty`);
+    if (read.problem) return stop(UNREADABLE, `could not read ${entry} (pass exit ${read.code}): ${read.problem}`);
+    values.push(read.value);
   }
   const base = join(resolve(stateDir(env)), RUNNER_SECRET_DIR);
   mkdirSync(base, { recursive: true, mode: 0o700 });

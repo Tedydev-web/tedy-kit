@@ -93,6 +93,10 @@ test("the caller owns reusable dev prompts and the tester only collects approved
   assert.match(run, /Before spawning a signed run, the main session completes/);
   assert.match(run, /Only `missing` with exit 3 and a nonempty `missing` list/);
   assert.match(run, /Confirm with a fresh `has --json` before spawning/);
+  assert.match(run, /verify-secret\.mjs probe/);
+  assert.match(run, /verify-secret\.mjs unlock/);
+  assert.match(run, /resume only the blocked step/);
+  assert.match(agent, /Never unlock/);
   assert.match(agent, /only ask for a missing reusable item when the caller explicitly chose one-run use/i);
   assert.match(agent, /Never request an already present item or ask after a failed read/);
 });
