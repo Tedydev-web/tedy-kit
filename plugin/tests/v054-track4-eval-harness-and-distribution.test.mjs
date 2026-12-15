@@ -329,7 +329,15 @@ test("EVAL_REPORT_UNPLANTED_ZERO and 4-stage Witness validation pass on committe
 
   const committed = verifyCommittedFixturesWitness();
   assert.equal(committed.ok, true, JSON.stringify(committed, null, 2));
-  assert.equal(committed.checked, 3);
+  assert.equal(committed.checked, 6);
+  assert.deepEqual(committed.results.map(({ id }) => id).sort(), [
+    "cex-feed-gap",
+    "dex-net-received",
+    "ledger-basis-points-rounding",
+    "refund-window-spec-conflict",
+    "wallet-decimal-input",
+    "webhook-replay-idempotency",
+  ]);
 
   const volatileFail = validateFourStageWitness({
     seed: { allPass: false, failedChecks: ["hidden"] },

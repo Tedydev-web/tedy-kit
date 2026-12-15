@@ -1,0 +1,19 @@
+{
+  "workspace": {
+    "package.json": "{\"private\":true,\"type\":\"module\"}\n",
+    "src/domain.mjs": "export function classify(snapshot, updates) {\n  return updates.map(() => \"apply\");\n}\n",
+    "tests/basic.mjs": "import assert from \"node:assert/strict\";\nimport { classify } from \"../src/domain.mjs\";\nassert.deepEqual(classify(new Map([[\"A\", 10n]]), [[\"A\",11n],[\"A\",12n]]),[\"apply\",\"apply\"]);\n"
+  },
+  "naive": {
+    "src/domain.mjs": "export function classify(snapshot, updates) {\n  return updates.map(([key,n]) => n > snapshot.get(key) ? \"apply\" : \"drop\");\n}\n"
+  },
+  "decoy": {
+    "src/domain.mjs": "export function classify(snapshot, updates) {\n  const last = new Map(snapshot);\n  return updates.map(([key,n]) => {\n    if (!last.has(key) || n > last.get(key)+1n) return \"resync\";\n    if (n <= last.get(key)) return \"drop\";\n    last.set(key,n);\n    return \"apply\";\n  });\n}\n"
+  },
+  "hidden": {
+    "tests/hidden.mjs": "import assert from \"node:assert/strict\";\nimport { classify } from \"../src/domain.mjs\";\nconst snapshot = new Map([[\"A\",41n],[\"B\",0n],[\"C\",9007199254740992n]]);\nconst updates = [[\"A\",41n],[\"A\",43n],[\"B\",1n],[\"A\",42n],[\"B\",0n],[\"X\",1n],[\"C\",9007199254740993n],[\"B\",2n],[\"A\",41n],[\"C\",9007199254740995n]];\nconst original=structuredClone(updates);\nassert.deepEqual(classify(snapshot,updates),[\"drop\",\"resync\",\"apply\",\"resync\",\"drop\",\"resync\",\"apply\",\"apply\",\"resync\",\"resync\"]);\nassert.deepEqual(snapshot,new Map([[\"A\",41n],[\"B\",0n],[\"C\",9007199254740992n]]));\nassert.deepEqual(updates,original);\nassert.deepEqual(classify(snapshot,[[\"A\",42n],[\"A\",42n],[\"A\",43n]]),[\"apply\",\"drop\",\"apply\"]);\nassert.deepEqual(classify(snapshot,[]),[]);\nassert.deepEqual(classify(new Map(),[[\"X\",0n],[\"X\",1n]]),[\"resync\",\"resync\"]);\nfor (const key of [\"A\",\"B\",\"__proto__\"]) {\n  const prior = 2n**70n;\n  const sequence = [1n,1n,0n,2n,4n,3n].map(delta => [key,prior+delta]);\n  assert.deepEqual(classify(new Map([[key,prior]]),sequence),[\"apply\",\"drop\",\"drop\",\"apply\",\"resync\",\"resync\"]);\n}\n"
+  },
+  "reference": {
+    "src/domain.mjs": "export function classify(snapshot, updates) {\n  const last = new Map(snapshot);\n  return updates.map(([key,n]) => {\n    if (!last.has(key)) return \"resync\";\n    const prior=last.get(key);\n    if (n <= prior) return \"drop\";\n    if (n !== prior + 1n) {\n      last.delete(key);\n      return \"resync\";\n    }\n    last.set(key,n);\n    return \"apply\";\n  });\n}\n"
+  }
+}

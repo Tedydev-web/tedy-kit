@@ -328,9 +328,9 @@ test("V064-P2: kit-graph cycleWitnesses, productionReachabilityErrors, pr-safety
 test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, warmCache, verifyTraceHookActivation, Agy loopback wire probe, and ADR 0091 telemetry", async () => {
   const vf = verifyCommittedFixtures();
   assert.equal(vf.ok, true, JSON.stringify(vf.failures));
-  assert.equal(vf.checked, 3);
-  assert.equal(vf.naiveChecked, 3);
-  assert.equal(vf.decoyChecked, 3);
+  assert.equal(vf.checked, 6);
+  assert.equal(vf.naiveChecked, vf.checked);
+  assert.equal(vf.decoyChecked, vf.checked);
 
   const prec = evaluateUpperLayerPrecisionCorpus();
   assert.equal(prec.ok, true, JSON.stringify(prec.failures));
@@ -352,7 +352,7 @@ test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, war
 
   const grader = verifyGrader();
   assert.equal(grader.ok, true);
-  assert.equal(grader.fixtures.decoyChecked, 3);
+  assert.equal(grader.fixtures.decoyChecked, vf.checked);
   assert.equal(grader.precision.ok, true);
 
   const unhooked = verifyTraceHookActivation(
