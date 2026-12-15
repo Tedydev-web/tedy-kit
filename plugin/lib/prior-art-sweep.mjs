@@ -393,18 +393,24 @@ export function parseFeedItems(raw, terms = [], fallbackUrl = "") {
   return [];
 }
 
+function cueSeconds(value) {
+  if (!/^(?:\d{2,}:)?[0-5]\d:[0-5]\d\.\d{3}$/.test(value)) return NaN;
+  return value.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
+}
+
 export function cleanVttTranscript(vttText) {
-  const lines = String(vttText ?? "").split(/\r?\n/);
+  const blocks = String(vttText ?? "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/);
   const kept = [];
-  for (const raw of lines) {
-    const trimmed = raw.trim();
-    if (!trimmed) continue;
-    if (/^(?:WEBVTT|Kind:|Language:|NOTE\b|STYLE\b|\d+$)/i.test(trimmed)) continue;
-    if (/^\d{2}:\d{2}(?::\d{2})?\.\d{3}\s*-->/.test(trimmed)) continue;
-    const cleaned = trimmed.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-    if (!cleaned) continue;
-    if (kept.at(-1) === cleaned) continue;
-    kept.push(cleaned);
+  for (const block of blocks) {
+    const lines = block.trim().split("\n");
+    if (/^(?:WEBVTT|NOTE|STYLE|REGION)(?:[ \t]|$)/.test(lines[0])) continue;
+    const index = lines[0].includes("-->") ? 0 : 1;
+    const [start, arrow, end] = (lines[index] ?? "").trim().split(/[ \t]+/);
+    if (arrow !== "-->" || !(cueSeconds(end) > cueSeconds(start))) continue;
+    for (const raw of lines.slice(index + 1)) {
+      const cleaned = raw.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      if (cleaned && kept.at(-1) !== cleaned) kept.push(cleaned);
+    }
   }
   return kept.join(" ");
 }
@@ -442,9 +448,7 @@ export function extractYoutubeSubtitle(url, { probeRunner = runProbe } = {}) {
     );
     for (const vttFile of readdirSync(scratch).filter((f) => f.endsWith(".vtt"))) {
       const vtt = readFileSync(join(scratch, vttFile), "utf8");
-      const cue = /^\d{2}:\d{2}(?::\d{2})?\.\d{3}\s*-->/m.exec(vtt);
-      if (!cue) continue;
-      const text = cleanVttTranscript(vtt.slice(cue.index));
+      const text = cleanVttTranscript(vtt);
       if (text) return { ok: true, source: "yt-dlp", text };
     }
     if (/\b429\b|too many requests/i.test(download?.stderr ?? "")) {

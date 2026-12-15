@@ -15,6 +15,25 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const TEDY_BIN = join(REPO, "bin/tedy.mjs");
 
+test("subtitle ignores incomplete timings, empty cues and note blocks", () => {
+  for (const body of [
+    "00:00.000 -->\nDescription only",
+    "00:00.000 --> 00:01.000\n\nNOTE metadata\nDescription only",
+    "NOTE metadata\n00:00.000 --> 00:01.000\nDescription only",
+    "00:01.000 --> 00:00.000\nReversed",
+  ]) {
+    const result = extractYoutubeSubtitle("https://youtu.be/abc", {
+      probeRunner(bin, args) {
+        if (bin !== "yt-dlp") return { ok: false, stdout: "" };
+        writeFileSync(args[args.indexOf("-o") + 1].replace("%(ext)s", "en.vtt"), "WEBVTT\n\n" + body);
+        return { ok: true };
+      },
+    });
+    assert.equal(result.ok, false, body);
+  }
+  assert.equal(cleanVttTranscript("WEBVTT\r\n\r\ncue-A\r\n00:01.000 --> 00:02.000 align:start\r\n42\r\n\r\nNOTE hidden\r\nmetadata"), "42");
+});
+
 test("subtitle accepts caption text only and stops when the provider rate limits", () => {
   const url = "https://youtu.be/abc";
   const probe = (response, first = { ok: false, stderr: "" }) => {
