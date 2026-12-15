@@ -60,6 +60,8 @@ Every fourth weekly run is a breadth run, and the user can start one at any time
 
 ## Re-sweep cadence
 
+Compare repeated observations with `prior-art-verify.mjs --compare before.json after.json` as described in `docs/specs/research-governance.md`.
+
 `prior-art-index.mjs` prints `re-sweep due` for every note read more than 180 days ago; re-read those sources or mark the note as superseded, and re-read the sources of any note a new finding contradicts. `node plugin/scripts/prior-art-index.mjs write` regenerates `docs/prior-art/index.md` from the public cards and the private index from everything on this machine; `npm test` fails when the public index is stale or an entry misses a field.
 
 ## Commit trailers

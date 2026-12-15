@@ -4,6 +4,8 @@ Use this playbook whenever investigating an unfamiliar problem, auditing externa
 
 ## 1. Anti-Echo-Chamber Query Expansion (3-Lens Triad)
 
+For repeat studies, first check prior reports for the same mechanisms. Carry forward unresolved and rejected leads with their reopening criteria. When snapshots exist, compare them as described in `docs/prior-art/procedure.md` under “Re-sweep cadence”. Trace at least one decision through a local failure, an independent reference and a replay before claiming improvement.
+
 Internal jargon (`gate-dispatch`, `outbox`, `canon`, `reconcile`) creates tunnel vision. Before calling `prior-art-sweep.mjs`, translate the root question into **three orthogonal query lenses** while keeping an immutable `root_question` + `must_not_match` anchor so deeper hops never drift onto incidental blog examples:
 
 1. **Lens A — Industry / Academic Canonical Term:** Standard CS, security, or LLM-systems terminology (e.g., `"coding agent PreToolUse policy AST"`, `"living specification delta sync"`, `"human-in-the-loop capability token"`).

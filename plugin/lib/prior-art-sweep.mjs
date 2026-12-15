@@ -435,21 +435,29 @@ export function extractYoutubeSubtitle(url, { probeRunner = runProbe } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "tedy-ytsub-"));
   try {
     const outTpl = join(scratch, "sub.%(ext)s");
-    probeRunner(
+    const download = probeRunner(
       "yt-dlp",
       ["--skip-download", "--write-sub", "--write-auto-sub", "--sub-langs", "en.*,en,vi.*,vi", "--sub-format", "vtt", "-o", outTpl, "--", cleanUrl],
       60_000,
     );
-    const vttFile = readdirSync(scratch).find((f) => f.endsWith(".vtt"));
-    if (vttFile) {
-      const text = cleanVttTranscript(readFileSync(join(scratch, vttFile), "utf8"));
+    for (const vttFile of readdirSync(scratch).filter((f) => f.endsWith(".vtt"))) {
+      const vtt = readFileSync(join(scratch, vttFile), "utf8");
+      const cue = /^\d{2}:\d{2}(?::\d{2})?\.\d{3}\s*-->/m.exec(vtt);
+      if (!cue) continue;
+      const text = cleanVttTranscript(vtt.slice(cue.index));
       if (text) return { ok: true, source: "yt-dlp", text };
     }
-    const ar = probeRunner("agent-reach", ["youtube", "read", cleanUrl], 45_000);
-    if (ar.ok && ar.stdout.trim()) {
-      return { ok: true, source: "agent-reach", text: ar.stdout.trim() };
+    if (/\b429\b|too many requests/i.test(download?.stderr ?? "")) {
+      return { ok: false, source: "none", text: "", error: "rate_limited" };
     }
-    return { ok: false, source: "none", text: "", error: ar.stderr || "no subtitles available" };
+    const ar = probeRunner("agent-reach", ["youtube", "subtitle", cleanUrl, "--lang", "en,en-orig,vi,vi-orig"], 45_000);
+    const envelope = parseJsonSafe(ar.stdout);
+    if (ar.ok && envelope?.ok === true && envelope.channel === "youtube" && envelope.action === "subtitle" && Array.isArray(envelope.items)) {
+      const text = envelope.items.find((item) => typeof item?.text === "string" && item.text.trim())?.text.trim();
+      if (text) return { ok: true, source: "agent-reach", text };
+    }
+    const status = parseAgentReachEnvelope(ar.stdout, ar.ok).status;
+    return { ok: false, source: "none", text: "", error: status === "ok" ? "no subtitles available" : status };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

@@ -107,7 +107,55 @@ export function verifyText(label, text, ghApi = ghCli) {
   });
 }
 
+function readSnapshot(file) {
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  if (!Array.isArray(rows) || rows.length === 0) throw new Error("expected a nonempty research snapshot");
+  const byId = new Map();
+  for (const [index, row] of rows.entries()) {
+    const valid = ["id", "source", "decision", "check"].every((key) => typeof row?.[key] === "string" && row[key].trim() === row[key] && row[key]);
+    const pin = valid && row.source.match(PINNED_BLOB);
+    if (!pin || Number(pin[5]) < 1 || Number(pin[6] ?? pin[5]) < Number(pin[5]) ||
+        (row.sha256 !== null && (typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(row.sha256))) ||
+        !["passed", "failed", "unmeasured"].includes(row.result) || byId.has(row.id)) {
+      throw new Error(`invalid or duplicate observation at row ${index + 1} in ${file}`);
+    }
+    byId.set(row.id, { row, revision: pin[3], location: [pin[1], pin[2], pin[4], pin[5], pin[6] ?? pin[5]].join("/") });
+  }
+  return byId;
+}
+
+function compareSnapshots(before, after) {
+  return [...new Set([...before.keys(), ...after.keys()])].map((id) => {
+    const a = before.get(id);
+    const b = after.get(id);
+    const changes = [];
+    if (!a || !b) changes.push(a ? "removed" : "added");
+    if (a && b) {
+      if (a.revision !== b.revision) changes.push("revision");
+      if (a.location !== b.location) changes.push("location");
+      if (a.row.sha256 && b.row.sha256 && a.row.sha256 !== b.row.sha256) changes.push("content");
+      for (const field of ["decision", "check", "result"]) {
+        if (a.row[field] !== b.row[field]) changes.push(field);
+      }
+    }
+    if (a?.row.sha256 === null || b?.row.sha256 === null) changes.push("unresolved");
+    if (b?.row.result === "unmeasured") changes.push("unmeasured");
+    return { id, changes, result: b?.row.result ?? null };
+  });
+}
+
 function main(args) {
+  if (args[0] === "--compare") {
+    try {
+      if (args.length !== 3) throw new Error("usage: prior-art-verify.mjs --compare before.json after.json");
+      const diff = compareSnapshots(readSnapshot(args[1]), readSnapshot(args[2]));
+      process.stdout.write(`${JSON.stringify(diff, null, 2)}\n`);
+      return 0;
+    } catch (err) {
+      process.stderr.write(`prior-art-verify: ${err.message}\n`);
+      return 2;
+    }
+  }
   const strictUnresolvable = args.includes("--strict-unresolvable");
   const files = args.filter((arg) => arg !== "--strict-unresolvable");
   if (!files.length || files.some((file) => !existsSync(file) || !statSync(file).isFile())) {

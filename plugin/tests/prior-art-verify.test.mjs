@@ -8,6 +8,36 @@ import { verifyText } from "../lib/prior-art-verify.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SCRIPT = new URL("../lib/prior-art-verify.mjs", import.meta.url).pathname;
+
+test("compare research snapshots offline without losing dropped or unresolved evidence", () => {
+  const root = tempDir("tedy-recheck-");
+  function compare(before, after) {
+    const paths = ["before.json", "after.json"].map((name, i) => {
+      const path = join(root, name);
+      writeFileSync(path, JSON.stringify(i ? after : before));
+      return path;
+    });
+    return spawnSync(process.execPath, [SCRIPT, "--compare", ...paths], { encoding: "utf8" });
+  }
+  const row = { id: "exit", source: blob("#L3"), sha256: "a".repeat(64), decision: "adapt", check: "nonzero exit", result: "passed" };
+  const next = { ...row, source: row.source.replace(SHA, "b".repeat(40)) };
+  const trial = (a, b) => {
+    const res = compare(a, b);
+    assert.equal(res.status, 0, res.stderr);
+    return JSON.parse(res.stdout);
+  };
+  assert.deepEqual(trial([row], [next])[0].changes, ["revision"]);
+  assert.deepEqual(trial([row], [row])[0].changes, []);
+  assert.deepEqual(trial([row], [{ ...next, sha256: "c".repeat(64), decision: "keep", check: "timeout", result: "failed" }])[0].changes,
+    ["revision", "content", "decision", "check", "result"]);
+  const unknown = { ...row, sha256: null, result: "unmeasured" };
+  assert.deepEqual(trial([unknown], [unknown])[0].changes, ["unresolved", "unmeasured"]);
+  assert.deepEqual(trial([row], [{ ...next, id: "other" }]).map((d) => d.changes), [["removed"], ["added"]]);
+  assert.deepEqual(trial([row], [{ ...row, source: blob("#L4") }])[0].changes, ["location"]);
+  for (const invalid of [[row, row], [], {}, [{ ...row, source: "main" }], [{ ...row, result: true }], [{ ...row, sha256: "abc" }]]) {
+    assert.equal(compare(invalid, [row]).status, 2);
+  }
+});
 const SHA = "0123456789abcdef".repeat(2) + "01234567";
 const blob = (anchor) => `https://github.com/o/r/blob/${SHA}/skills/tdd/SKILL.md${anchor}`;
 const RAW = ["# TDD", "", "Write the failing test first.", "Watch it fail.", "Then write the code.", "", "Never skip the red run."].join("\n");

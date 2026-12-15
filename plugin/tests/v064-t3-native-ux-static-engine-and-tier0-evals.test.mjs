@@ -402,6 +402,7 @@ test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, war
         stdout: [
           JSON.stringify({ type: "system", subtype: "hook_response", hook: "gate-dispatch" }),
           JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: { questions: [] } }] } }),
+          JSON.stringify({ type: "result", subtype: "success", is_error: false }),
         ].join("\n"),
         stderr: "",
       };
