@@ -20198,6 +20198,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/verify-secret.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/scripts/domain-check.mjs",
       "kind": "specifies"
     },

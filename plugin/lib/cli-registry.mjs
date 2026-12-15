@@ -262,7 +262,7 @@ export const CLI_CAPABILITIES = {
     effects: { writesState: false, networkWrite: false, mutatesHost: false },
   },
   "undo.mjs": { id: "undo", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
-  "verify-secret.mjs": { id: "verify-secret", readVerbs: [...HELP_ONLY, "list", "has"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "verify-secret.mjs": { id: "verify-secret", readVerbs: [...HELP_ONLY, "list", "has", "probe"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "weakened-tests.mjs": { id: "weakened-tests", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
 };
 

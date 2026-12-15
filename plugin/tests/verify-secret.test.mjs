@@ -155,7 +155,8 @@ test("a missing store, a missing entry, a locked store and an empty entry all ex
 
   const locked = run(undefined, { FAKE_EXIT_PASS: "2" });
   assert.equal(locked.status, 3);
-  assert.match(locked.stderr, /could not read verify\/app\/pin \(exit 2\); the store may be locked/);
+  assert.match(locked.stderr, /could not read verify\/app\/pin \(pass exit 2\).*read-failed/);
+  assert.doesNotMatch(locked.stderr, /locked/);
   assert.ok(!locked.stderr.includes(PIN) && !locked.stdout.includes(PIN));
 
   const empty = run(undefined, { FAKE_SECRET: "" });
@@ -254,6 +255,70 @@ test("preflight names only missing entries and confirms a first save without dec
   assert.equal(again.status, 0);
   assert.deepEqual(JSON.parse(again.stdout), { status: "ready", ok: true, present: [ENTRY, NEW_ENTRY], missing: [] });
   assert.deepEqual(passCalls().map(call => call.args[0]), ["insert"]);
+});
+
+test("probe checks the cache for present entries before offering a missing name, with no helper or plaintext output", () => {
+  const { run, passCalls, state } = workspace();
+  const probe = (...names) => run(["probe", ...names, "--json"]);
+  const ready = probe(ENTRY, ENTRY);
+  assert.equal(ready.status, 0);
+  assert.deepEqual(JSON.parse(ready.stdout), { status: "readable", ok: true, present: [ENTRY], missing: [] });
+  assert.equal(ready.stderr, "");
+  assert.equal(existsSync(join(state, "infra-secrets")), false);
+  const partial = probe(ENTRY, NEW_ENTRY);
+  assert.equal(partial.status, 3);
+  assert.deepEqual(JSON.parse(partial.stdout), { status: "missing", ok: false, present: [ENTRY], missing: [NEW_ENTRY] });
+  assert.deepEqual(passCalls().map(call => call.args), [["show", ENTRY], ["show", ENTRY]]);
+  for (const [extra, status] of [
+    [{ FAKE_SECRET: "" }, "empty"],
+    [{ FAKE_EXIT_PASS: "2" }, "read-failed"],
+    [{ FAKE_EXIT_PASS: "127" }, "tool-unavailable"],
+    [{ FAKE_EXIT_PASS: "124" }, "timeout"],
+  ]) {
+    const r = run(["probe", NEW_ENTRY, ENTRY, "--json"], extra);
+    assert.equal(r.status, 3);
+    assert.deepEqual(JSON.parse(r.stdout), { status, ok: false, present: [ENTRY], missing: [], entry: ENTRY });
+    assert.equal(r.stderr, "");
+  }
+  assert.equal(probe("../other").status, 2);
+  assert.equal(probe(ENTRY, "--from", "some-file").status, 2);
+});
+
+test("unlock works only on one confirmed locked entry, then requires a fresh noninteractive read", () => {
+  const { run, root, helper } = workspace();
+  const phrase = join(root, "phrase");
+  writeFileSync(phrase, "demo-unlock\n", { mode: 0o600 });
+  const args = ["unlock", ENTRY, "--from", phrase, "--json"];
+  const fake = join(root, "bin/pass");
+  writeFileSync(fake, [
+    "#!/usr/bin/env node",
+    "const fs = require('node:fs');",
+    "const opts = process.env.PASSWORD_STORE_GPG_OPTS || '';",
+    "const cache = process.env.HOME + '/cached';",
+    "if (opts.includes('--pinentry-mode error') && !fs.existsSync(cache)) {",
+    "  console.error('[GNUPG:] ERROR pkdecrypt_failed 67108949'); process.exit(2);",
+    "}",
+    "if (opts.includes('loopback') && opts.includes('--passphrase-fd 0')) {",
+    "  if (fs.readFileSync(0, 'utf8') !== 'demo-unlock\\n') process.exit(2);",
+    "  if (!process.env.SKIP_CACHE) fs.writeFileSync(cache, 'ok');",
+    "}",
+    "console.log('synthetic-value');",
+  ].join("\n"));
+  const locked = run(["probe", ENTRY, NEW_ENTRY, "--json"]);
+  assert.equal(locked.status, 3);
+  assert.deepEqual(JSON.parse(locked.stdout), { status: "locked", ok: false, present: [ENTRY], missing: [], entry: ENTRY });
+  assert.equal(run(["unlock", ENTRY, NEW_ENTRY, "--json"]).status, 2);
+  assert.equal(run(["unlock", NEW_ENTRY, "--json"]).status, 3);
+  chmodSync(phrase, 0o644);
+  assert.equal(run(args).status, 2);
+  chmodSync(phrase, 0o600);
+  assert.equal(run(args, { SKIP_CACHE: "1" }).status, 3);
+  const unlocked = run(args);
+  assert.equal(unlocked.status, 0, unlocked.stderr);
+  assert.equal(JSON.parse(unlocked.stdout).status, "readable");
+  assert.doesNotMatch(unlocked.stdout + unlocked.stderr, /demo-unlock|synthetic-value/);
+  writeFileSync(helper, "process.exit(0);");
+  assert.equal(run().status, 0);
 });
 
 test("an unavailable store never produces a list of values to request", () => {
