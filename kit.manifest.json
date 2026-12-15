@@ -119,6 +119,7 @@
   "maintainer": {
     "instructions": ["AGENTS.md", "CLAUDE.md"],
     "advisorSkill": "plugin/skills/advisor/SKILL.md",
+    "verifiedEval": "plugin/skills/dev/evals/harness/dev-eval.mjs",
     "cli": "scripts/kit-ctl.mjs"
   },
   "retired": []

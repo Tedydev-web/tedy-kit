@@ -15,6 +15,60 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const TEDY_BIN = join(REPO, "bin/tedy.mjs");
 
+test("subtitle ignores incomplete timings, empty cues and note blocks", () => {
+  for (const body of [
+    "00:00.000 -->\nDescription only",
+    "00:00.000 --> 00:01.000\n\nNOTE metadata\nDescription only",
+    "NOTE metadata\n00:00.000 --> 00:01.000\nDescription only",
+    "00:01.000 --> 00:00.000\nReversed",
+  ]) {
+    const result = extractYoutubeSubtitle("https://youtu.be/abc", {
+      probeRunner(bin, args) {
+        if (bin !== "yt-dlp") return { ok: false, stdout: "" };
+        writeFileSync(args[args.indexOf("-o") + 1].replace("%(ext)s", "en.vtt"), "WEBVTT\n\n" + body);
+        return { ok: true };
+      },
+    });
+    assert.equal(result.ok, false, body);
+  }
+  assert.equal(cleanVttTranscript("WEBVTT\r\n\r\ncue-A\r\n00:01.000 --> 00:02.000 align:start\r\n42\r\n\r\nNOTE hidden\r\nmetadata"), "42");
+});
+
+test("subtitle accepts caption text only and stops when the provider rate limits", () => {
+  const url = "https://youtu.be/abc";
+  const probe = (response, first = { ok: false, stderr: "" }) => {
+    const calls = [];
+    const result = extractYoutubeSubtitle(url, {
+      probeRunner(bin, args) {
+        calls.push([bin, ...args]);
+        return bin === "yt-dlp" ? first : { ok: true, stdout: JSON.stringify(response) };
+      },
+    });
+    return { result, calls };
+  };
+  const captions = { ok: true, channel: "youtube", action: "subtitle", items: [{ text: "  Speech  " }] };
+  for (const bad of [{ ...captions, action: "read" }, { ...captions, items: [] }, { ...captions, items: [{ text: " " }] }, "description", null]) {
+    assert.equal(probe(bad).result.ok, false);
+  }
+  const { result, calls } = probe(captions);
+  assert.equal(result.text, "Speech");
+  assert.deepEqual(calls[1].slice(0, 4), ["agent-reach", "youtube", "subtitle", url]);
+  assert.match(probe({ ok: false, error: { code: "RATE_LIMITED" } }).result.error, /rate_limited/i);
+  const limited = probe(captions, { ok: false, stderr: "HTTP Error 429: Too Many Requests" });
+  assert.equal(limited.calls.length, 1);
+  assert.equal(limited.result.ok, false);
+  const vtt = extractYoutubeSubtitle(url, {
+    probeRunner(bin, args) {
+      assert.equal(bin, "yt-dlp");
+      const template = args[args.indexOf("-o") + 1];
+      writeFileSync(template.replace("%(ext)s", "en.vtt"), "WEBVTT\nDescription only");
+      writeFileSync(template.replace("%(ext)s", "vi.vtt"), "WEBVTT\nTitle\n\n00:00.000 --> 00:01.000\nXin chào");
+      return { ok: true };
+    },
+  });
+  assert.equal(vtt.text, "Xin chào");
+});
+
 test("prior-art-sweep v3 executes all 6 radar-sources fields, Lobste.rs, automatic Exa fallbacks, VTT subtitle cleaning, and stdout Top-10", async () => {
   const rssAndAtom = `
     <feed>

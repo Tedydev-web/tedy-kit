@@ -616,16 +616,30 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
   };
 }
 
-function extractPermissionDenials(traceText) {
-  const denials = [];
+function summarizeExecution(proc, traceText, host) {
+  let permissionDenialsCount = 0;
+  let complete = false;
+  let reason = proc?.status !== 0 || proc?.ok === false || proc?.signal || proc?.error ? "process-error" : null;
   for (const line of String(traceText ?? "").split("\n")) {
     if (!line.trim()) continue;
+    let row;
     try {
-      const row = JSON.parse(line);
-      if (Array.isArray(row?.permission_denials)) denials.push(...row.permission_denials);
-    } catch {}
+      row = JSON.parse(line);
+    } catch {
+      if (host === "claude") reason ??= "invalid-stream";
+      continue;
+    }
+    if (Array.isArray(row?.permission_denials)) permissionDenialsCount += row.permission_denials.length;
+    if (host !== "claude") continue;
+    if (!row || typeof row !== "object" || Array.isArray(row)) reason ??= "invalid-stream";
+    if (row?.type === "assistant" || row?.type === "user") complete = false;
+    if (row?.type === "result") {
+      complete = true;
+      if (row.subtype !== "success" || row.is_error !== false) reason ??= "result-error";
+    }
   }
-  return denials;
+  if (host === "claude" && !complete) reason ??= "missing-result";
+  return { permissionDenialsCount, execution: { ok: reason === null, reason } };
 }
 
 function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
@@ -785,9 +799,13 @@ export function runVerifiedTask(
   writeFileSync(traceFile, traceRaw, "utf8");
   const gateLog = join(root, "state/gate-log.jsonl");
   const gateLogActive = existsSync(gateLog) && statSync(gateLog).size > 0;
-  const permissionDenials = extractPermissionDenials(traceRaw);
+  const { permissionDenialsCount, execution } = summarizeExecution(proc, traceRaw, host);
   const hookActivation = verifyTraceHookActivation(traceRaw, { arm, host, gateLogActive });
   const grade = gradeVerifiedRun(id, ws, { traceFile, host, verifiedDir, runRoot: root, pluginDir });
+  if (host === "claude") {
+    grade.taskPassed = grade.pass;
+    grade.pass = grade.taskPassed && execution.ok;
+  }
   if (hookActivation.unhookedKitRun) {
     grade.unhookedKitRun = true;
     grade.pass = false;
@@ -803,7 +821,8 @@ export function runVerifiedTask(
     gateLogActive,
     hookActivation,
     warmCache: warmCacheResult,
-    permissionDenialsCount: permissionDenials.length,
+    permissionDenialsCount,
+    ...(host === "claude" ? { execution } : {}),
     grade,
   };
 }
