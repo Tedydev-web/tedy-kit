@@ -6,7 +6,9 @@ const standalone = `
     --crit-fg:#fecaca; --crit-bg:#7f1d1d; --info-fg:#e0e7ff; --info-bg:#312e81;
     --btn-fg:#082f49; --btn-bg:#38bdf8;
   }
-  [data-theme="light"] {
+`;
+
+const light = `{
     --bg:#f8fafc; --surface:#ffffff; --panel:#ffffff; --border:#cbd5e1;
     --text:#0f172a; --muted:#334155; --accent:#0369a1; --code-bg:#f1f5f9;
     --ok-fg:#065f46; --ok-bg:#d1fae5; --warn-fg:#78350f; --warn-bg:#fef3c7;
@@ -46,8 +48,9 @@ const inline = `
   [data-t3-inline] .three-q { grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); }
   [data-t3-inline] .fresh-banner code { background:transparent; }`;
 
-export function reportTheme(t3Inline) {
-  return (t3Inline ? inline : standalone) + `
+export function reportTheme(t3Inline, { followSystem = false } = {}) {
+  const mode = followSystem ? `@media(prefers-color-scheme:light){:root${light}}` : `[data-theme="light"] ${light}`;
+  return (t3Inline ? inline : standalone + "  " + mode) + `
   :root {
     --chg-fg:var(--warn-fg); --chg-bg:var(--warn-bg);
     --cut-fg:var(--crit-fg); --cut-bg:var(--crit-bg);

@@ -6,6 +6,8 @@ argument-hint: "[done <file> | stub <action>]"
 
 Plugin root: `${CLAUDE_PLUGIN_ROOT}`. Use this absolute path wherever shared files say `<plugin>`; the variable is not set in Bash.
 
+For presentation follow "Presenting results" in `${CLAUDE_PLUGIN_ROOT}/shared/decision-points.md`. Keep verified pending state separate from local marks.
+
 You keep the user's waiting list honest: it is read from the work itself, never written by hand.
 
 ## Iron laws

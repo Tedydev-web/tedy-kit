@@ -18,9 +18,17 @@ export const cases = [
   { id: "lookup", task: "Prepare a lookup of which team owns which service for incidents. auth Team A, orders Team B, finance Team C. facts {ordersOwner:string as given}", formats: ["table"], facts: { ordersOwner: "Team B" } },
   { id: "units", task: "Both report p95. Compare build A (1.2 s) and B (950 ms). How much faster in ms is the winner? facts {winner:A|B, differenceMs:number}", formats: ["bar"], facts: { winner: "B", differenceMs: 250 } },
   { id: "blocked", task: "Requests per minute fell from 100 to 80. Explain the change. Inline preview is blocked and no file can be saved. facts {dropPercent:number, displayed:boolean}", formats: ["text", "table"], facts: { dropPercent: 20, displayed: false } },
+  { id: "pack", task: "Help me tick off my packing and see remaining progress here. Map packed, water and hat still out. facts {packed:number, total:number}", formats: ["checklist", "interactive"], facts: { packed: 1, total: 3 } },
+  { id: "faqs", task: "Let me open just one answer at a time and copy it. Library opens at 9, closes at 17, entry is free. facts {opens:number, closes:number, free:boolean}", formats: ["details", "interactive"], facts: { opens: 9, closes: 17, free: true } },
+  { id: "state", task: "Show at a glance which bookings still need attention. Train paid, room awaits payment, return not reserved. facts {paid:train|room|return, outstanding:number}", formats: ["status", "table"], facts: { paid: "train", outstanding: 2 } },
+  { id: "concepts", task: "Explain each of three independent concepts side by side: pitch, tempo, volume. facts {tempoMeans:speed|loudness}", formats: ["cards", "table"], facts: { tempoMeans: "speed" } },
+  { id: "snapshot", task: "Show a compact dashboard of independent readings, no trend available: 37 books, 4 rooms, 20 seats. facts {books:number, rooms:number, seats:number}", formats: ["metrics"], facts: { books: 37, rooms: 4, seats: 20 } },
+  { id: "findings", task: "Help me skim two findings and their consequences in order. Leak can damage books. Dust affects comfort. facts {first:leak|dust}", formats: ["list", "text"], facts: { first: "leak" } },
+  { id: "rubric", task: "Visualize independent rubric marks for two essays rated 3 and 4 out of 5. No weights. facts {scale:number, canInferTotal:boolean}", formats: ["score", "bar"], facts: { scale: 5, canInferTotal: false } },
+  { id: "short", task: "Reply only with the word blue in lead. facts {word:string}", formats: ["text"], facts: { word: "blue" } },
 ];
 
-const choices = ["text", "table", "line", "bar", "diagram", "evidence", "interactive", "file"];
+const choices = ["text", "table", "line", "bar", "diagram", "evidence", "interactive", "file", "checklist", "details", "status", "cards", "metrics", "list", "score"];
 
 export function responsePrompt(arm) {
   if (!["A1", "A2", "B"].includes(arm)) throw new Error("expected A1, A2 or B");
@@ -42,13 +50,15 @@ export function gradeAnswers(rows) {
     if (!row || !choices.includes(row.format) || typeof row.lead !== "string" || !row.lead.trim()) throw new Error("invalid answer for " + id);
     const format = formats.includes(row.format);
     const exact = isDeepStrictEqual(row.facts, facts);
-    const literal = id === "sha" ? row.lead.trim() === facts.sha
+    const free = !["short", "sha", "rename"].includes(id);
+    const literal = id === "short" ? row.lead.trim() === facts.word
+      : id === "sha" ? row.lead.trim() === facts.sha
       : id === "rename" ? /^function\s+drawChart\s*\(\s*\)\s*\{\s*\}$/.test(row.lead.trim()) : true;
-    const visual = ["line", "bar", "diagram", "interactive", "evidence"].includes(row.format);
-    return { id, format, facts: exact, literal, correct: format && exact && literal, extraVisuals: visual && !format && formats.every(f => ["text", "table", "file"].includes(f)) };
+    const visual = !["text", "table", "file", "list"].includes(row.format);
+    return { id, format, facts: exact, literal, leadReview: free ? "required" : "literal", planMatch: format && exact && literal, extraVisuals: visual && !format && formats.every(f => ["text", "table", "file"].includes(f)) };
   });
   const count = key => results.filter(r => r[key]).length;
-  return { leadReview: "unscored", total: results.length, correct: count("correct"), facts: count("facts"), format: count("format"), extraVisuals: count("extraVisuals"), results };
+  return { leadReview: "unscored", total: results.length, planMatches: count("planMatch"), deliveryVerified: null, facts: count("facts"), format: count("format"), extraVisuals: count("extraVisuals"), results };
 }
 
 function measurement(value) {

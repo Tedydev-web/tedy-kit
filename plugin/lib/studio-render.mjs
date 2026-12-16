@@ -11,7 +11,7 @@ function safeJsonPayload(obj) {
     .replace(/\u2029/g, "\\u2029");
 }
 
-function escapeHtml(text) {
+export function escapeHtml(text) {
   return String(text ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -19,11 +19,11 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
-function assertNoSecretsInCanvas(text, label) {
+export function assertNoSecretsInStudio(text, label, view = "canvas") {
   const lines = String(text ?? "").split("\n");
   for (let idx = 0; idx < lines.length; idx += 1) {
     if (secretShaped(lines[idx])) {
-      throw new Error(`studio canvas refused: ${label} line ${idx + 1} contains credential or secret-shaped text`);
+      throw new Error(`studio ${view} refused: ${label} line ${idx + 1} contains credential or secret-shaped text`);
     }
   }
 }
@@ -490,8 +490,8 @@ export function computePlanDiffBlocks(prevMarkdown, nextMarkdown) {
 }
 
 export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath = "plan.md", markdown = "", prevMarkdown = "", t3Inline = false } = {}) {
-  assertNoSecretsInCanvas(markdown, sourcePath);
-  if (prevMarkdown) assertNoSecretsInCanvas(prevMarkdown, `${sourcePath} (prev)`);
+  assertNoSecretsInStudio(markdown, sourcePath);
+  if (prevMarkdown) assertNoSecretsInStudio(prevMarkdown, `${sourcePath} (prev)`);
   const blocks = prevMarkdown ? computePlanDiffBlocks(prevMarkdown, markdown) : parseMarkdownBlocks(markdown);
   const pathHash = createHash("sha256").update(String(sourcePath)).digest("hex").slice(0, 12);
   const docHash = createHash("sha256").update(`${sourcePath}\n${markdown}`).digest("hex").slice(0, 12);
@@ -1532,7 +1532,7 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
     uncertainties,
     freshness: normalizedFreshness,
   };
-  assertNoSecretsInCanvas(JSON.stringify(payloadObj), "pr-risk-map");
+  assertNoSecretsInStudio(JSON.stringify(payloadObj), "pr-risk-map");
   const payload = safeJsonPayload(payloadObj);
   return `<!DOCTYPE html>
 <html lang="en"${t3Inline ? ' data-t3-inline="1"' : ""}>
