@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
+import { plannerCrossing, pressureNote } from "./context-pressure.mjs";
 import { MAX_HOOK_STDIN_BYTES, STATE_DIR, atomicWriteSync, detectRuntimeHost, gateSwitches, isT3Host, logGate, normalizeAgyMcpName, openRegularFileReadOnly, readStdinBounded, readTranscriptTail, resolveTranscriptPath, spillHookOutput, splitAgyModelThinking } from "./hook-io.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
@@ -715,7 +716,8 @@ async function handlePreInvocation(raw) {
   const checkpointKey = findLatestCheckpointDigestFromChunk(tailChunk);
   const warmSwitch = detectAgyWarmSwitch(tailChunk, raw);
   const hasSummaryTag = lastInput.includes("<CONTEXT_SUMMARY>");
-  if (!checkpointKey && !hasSummaryTag && !warmSwitch) return {};
+  const pressure = hasSummaryTag ? null : plannerCrossing(tailChunk);
+  if (!checkpointKey && !hasSummaryTag && !warmSwitch && !pressure) return {};
   const convId = String(raw?.conversationId ?? "").replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 96);
   if (!convId) return {};
   try {
@@ -734,6 +736,11 @@ async function handlePreInvocation(raw) {
     const steps = [];
     let stateDirty = false;
     const nextState = { ...prevState };
+    if (pressure && Number.isSafeInteger(pressure.id) && prevState.pressureStep !== pressure.id) {
+      nextState.pressureStep = pressure.id;
+      stateDirty = true;
+      steps.push({ systemMessage: { systemMessage: pressureNote } });
+    }
 
     if (checkpointKey || hasSummaryTag) {
       const digestSource = checkpointKey ? `${convId}:${checkpointKey}` : `${convId}:${lastInput.slice(0, 2048)}`;

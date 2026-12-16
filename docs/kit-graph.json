@@ -19318,6 +19318,11 @@
     },
     {
       "from": "docs/specs/caching-and-context.md",
+      "to": "plugin/lib/context-pressure.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/caching-and-context.md",
       "to": "plugin/lib/kit-digest.mjs",
       "kind": "specifies"
     },
@@ -19934,6 +19939,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/shell-unreadable.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/skill-gate-lint.mjs",
       "kind": "specifies"
     },
     {
@@ -20843,6 +20853,11 @@
     },
     {
       "from": "plugin/gates/context-firewall-gate.mjs",
+      "to": "plugin/lib/context-pressure.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/context-firewall-gate.mjs",
       "to": "plugin/lib/gate-log-call.mjs",
       "kind": "imports"
     },
@@ -21343,6 +21358,11 @@
     },
     {
       "from": "plugin/lib/antigravity-hook.mjs",
+      "to": "plugin/lib/context-pressure.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/antigravity-hook.mjs",
       "to": "plugin/lib/ctx-tool-patterns.mjs",
       "kind": "imports"
     },
@@ -21719,6 +21739,11 @@
     {
       "from": "plugin/lib/compat-check.mjs",
       "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/context-pressure.mjs",
+      "to": "plugin/lib/hook-io.mjs",
       "kind": "imports"
     },
     {
@@ -22823,6 +22848,11 @@
     },
     {
       "from": "plugin/lib/kit-ctl.mjs",
+      "to": "plugin/lib/skill-gate-lint.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-ctl.mjs",
       "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
     },
@@ -22834,6 +22864,21 @@
     {
       "from": "plugin/lib/kit-digest.mjs",
       "to": "plugin/lib/agy-transcripts.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-digest.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-digest.mjs",
+      "to": "plugin/lib/kit-telemetry.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-digest.mjs",
+      "to": "plugin/lib/outcome-seeds.mjs",
       "kind": "imports"
     },
     {
@@ -23249,6 +23294,16 @@
     {
       "from": "plugin/lib/outbox.mjs",
       "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/outcome-seeds.mjs",
+      "to": "plugin/lib/pending.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/outcome-seeds.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -24140,6 +24195,31 @@
       "from": "plugin/lib/shell-unreadable.mjs",
       "to": "plugin/scripts/tedy.mjs",
       "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/skill-gate-lint.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/skill-gate-lint.mjs",
+      "to": "plugin/lib/cli-flags.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/skill-gate-lint.mjs",
+      "to": "plugin/lib/profile-guard-code.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/skill-gate-lint.mjs",
+      "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/skill-gate-lint.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/lib/source-pin-git.mjs",
@@ -25583,6 +25663,21 @@
     },
     {
       "from": "plugin/skills/dev/evals/harness/dev-eval.mjs",
+      "to": "plugin/skills/dev/evals/harness/lead-review.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/dev-eval.mjs",
+      "to": "plugin/skills/dev/evals/harness/outcome-matrix.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/dev-eval.mjs",
+      "to": "plugin/skills/dev/evals/harness/predicate-trial.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/dev-eval.mjs",
       "to": "plugin/skills/dev/evals/harness/response-eval.mjs",
       "kind": "imports"
     },
@@ -25614,6 +25709,26 @@
     {
       "from": "plugin/skills/dev/evals/harness/eval-sandbox.mjs",
       "to": "plugin/skills/dev/evals/harness/arm-launch.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/lead-review.mjs",
+      "to": "plugin/skills/dev/evals/harness/response-eval.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/outcome-matrix.mjs",
+      "to": "plugin/skills/dev/evals/harness/response-eval.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/predicate-trial.mjs",
+      "to": "plugin/skills/dev/evals/harness/outcome-matrix.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/predicate-trial.mjs",
+      "to": "plugin/skills/dev/evals/harness/response-eval.mjs",
       "kind": "imports"
     },
     {
@@ -26498,6 +26613,21 @@
     },
     {
       "from": "plugin/tests/compat-check.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/context-pressure.test.mjs",
+      "to": "plugin/lib/context-pressure.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/context-pressure.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/context-pressure.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
@@ -27767,6 +27897,16 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/lead-review.test.mjs",
+      "to": "plugin/skills/dev/evals/harness/lead-review.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/lead-review.test.mjs",
+      "to": "plugin/skills/dev/evals/harness/response-eval.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/lens-yield.test.mjs",
       "to": "plugin/lib/lens-yield.mjs",
       "kind": "tests"
@@ -27944,6 +28084,31 @@
     {
       "from": "plugin/tests/openproject.test.mjs",
       "to": "plugin/trackers/openproject/client.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/outcome-matrix.test.mjs",
+      "to": "plugin/skills/dev/evals/harness/outcome-matrix.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/outcome-matrix.test.mjs",
+      "to": "plugin/skills/dev/evals/harness/predicate-trial.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/outcome-seeds.test.mjs",
+      "to": "plugin/lib/kit-digest.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/outcome-seeds.test.mjs",
+      "to": "plugin/lib/outcome-seeds.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/outcome-seeds.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {
@@ -28939,6 +29104,26 @@
     {
       "from": "plugin/tests/skill-contracts.test.mjs",
       "to": "plugin/lib/review-worktree.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/skill-gate-lint.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/skill-gate-lint.test.mjs",
+      "to": "plugin/lib/skill-gate-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/skill-gate-lint.test.mjs",
+      "to": "plugin/skills/dev/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/skill-gate-lint.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {
@@ -31722,7 +31907,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 260,
+      "totalModules": 266,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

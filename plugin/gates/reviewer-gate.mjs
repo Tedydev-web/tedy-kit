@@ -133,11 +133,11 @@ export function ghVerdict(segment, args) {
   return GH_READS[group]?.includes(action) ? { decision: "allow" } : refuse(segment, `gh ${group ?? ""} ${action ?? ""} is not a read`);
 }
 
-function nodeVerdict(segment, args, cwd) {
+function nodeVerdict(segment, args, cwd, example) {
   const [script, sub, ...rest] = args;
   if (!script || script.startsWith("-")) return refuse(segment, "node runs code");
-  const path = real(resolve(cwd, expandHome(script)));
-  const trusted = dirname(path) === SCRIPTS_DIR || isTrustedScriptPath(path, { cwd, allowWorktreeCandidates: false });
+  const path = example ? script : real(resolve(cwd, expandHome(script)));
+  const trusted = example ? dirname(path) === "/plugin/scripts" : dirname(path) === SCRIPTS_DIR || isTrustedScriptPath(path, { cwd, allowWorktreeCandidates: false });
   const name = trusted ? basename(path) : null;
   if (!name || !REVIEWER_READ_SCRIPTS[name]?.includes(sub)) {
     return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text, review-calibration match, kb-search search, domain-check scan) may run");
@@ -152,7 +152,7 @@ function nodeVerdict(segment, args, cwd) {
   return { decision: "allow" };
 }
 
-function segmentVerdict(segment, cwd) {
+function segmentVerdict(segment, cwd, example) {
   const tokens = tokenize(segment);
   if (!tokens.length) return { decision: "allow" };
   const { args: words, problem } = redirectProblem(tokens);
@@ -165,7 +165,7 @@ function segmentVerdict(segment, cwd) {
   if (["pushd", "popd"].includes(word)) return { decision: "allow" };
   if (word === "git") return gitVerdict(segment, args);
   if (word === "gh") return ghVerdict(segment, args);
-  if (word === "node") return nodeVerdict(segment, args, cwd);
+  if (word === "node") return nodeVerdict(segment, args, cwd, example);
   if (NETWORK.has(word)) return refuse(segment, "curl reaches the network while the reviewer reads untrusted PR text");
   if (!PLAIN_READS.has(word)) return refuse(segment, `${word} is not on the reviewer's read list`);
   const why = plainProblem(word, args);
@@ -173,6 +173,14 @@ function segmentVerdict(segment, cwd) {
 }
 
 export function reviewerVerdict(command, cwd) {
+  return reviewCommand(command, cwd, false);
+}
+
+export function reviewerExampleVerdict(command) {
+  return reviewCommand(command, "/worktree", true);
+}
+
+function reviewCommand(command, cwd, example) {
   const { parts, unclosed } = scanParts(command, false);
   if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes, or the shell's reading is unclear: a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, or a backtick inside a backtick pair");
   if ([command, ...parts.map((part) => part.text)].some((text) => substitutions(text)?.length !== 0)) return refuse(command, "a command substitution hides what runs; run the lookup first, then pass its literal output in a plain command");
@@ -181,7 +189,7 @@ export function reviewerVerdict(command, cwd) {
   let dir = cwd;
   for (const { text, comment, piped } of parts) {
     if (comment) continue;
-    const verdict = segmentVerdict(text.trim(), dir);
+    const verdict = segmentVerdict(text.trim(), dir, example);
     if (verdict.decision === "deny") return verdict;
     if (verdict.decision === "ask") asked ??= verdict;
     if (verdict.nextDir && !piped) dir = verdict.nextDir;

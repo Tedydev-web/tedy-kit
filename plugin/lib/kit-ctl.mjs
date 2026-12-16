@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
+import { lintSkillGates } from "./skill-gate-lint.mjs";
 import { formatKitAudit, runKitAudit } from "./kit-audit.mjs";
 import { kitPackageScripts, kitSkillMarkdownFiles, livingSpecCoverageErrors, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
 import { compareCountedBaseline, runGovernanceChecks } from "./kit-governance-checks.mjs";
@@ -293,7 +294,8 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
     }
   }
 
-  errors.push(...skillShellInjectionErrors(kitSkillMarkdownFiles(repo)), ...packageScriptReferenceErrors(kitPackageScripts(repo)), ...runGovernanceChecks(repo, m));
+  const docs = kitSkillMarkdownFiles(repo);
+  errors.push(...skillShellInjectionErrors(docs), ...lintSkillGates(docs).errors, ...packageScriptReferenceErrors(kitPackageScripts(repo)), ...runGovernanceChecks(repo, m));
   return errors;
 }
 

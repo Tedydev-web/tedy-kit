@@ -2,7 +2,8 @@ import { realpathSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { callFields, head } from "../lib/gate-log-call.mjs";
-import { deny, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { adviseRead } from "../lib/context-pressure.mjs";
+import { addContext, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 
 export const MAX_UNBOUNDED_BYTES = 2 * 1024 * 1024;
@@ -149,6 +150,9 @@ export function run() {
     if (reason) {
       logGate({ hook: "context-firewall-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd, ...callFields(input), reason: head(reason) });
       deny(reason);
+    } else if (input.tool_name === "Read") {
+      const note = adviseRead(input);
+      if (note) addContext(note);
     }
   } catch (error) {
     logGate({ hook: "context-firewall-gate", decision: "deny-on-error", error: error.message });

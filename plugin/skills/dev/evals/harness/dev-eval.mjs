@@ -8,13 +8,16 @@ import { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, verifyCommitted
 import { viewReaderHtml } from "./response-views.mjs";
 import { readerHtml } from "./response-reader.mjs";
 import { runResponseTrial } from "./response-eval.mjs";
+import { reviewLeads } from "./lead-review.mjs";
+import { decisionTrial } from "./outcome-matrix.mjs";
+import { predicateTrial } from "./predicate-trial.mjs";
 import { freezeTask } from "./task-freeze.mjs";
 import { runTask } from "./task-run.mjs";
 import { gradeRun, killVerdict, summarize } from "./task-grade.mjs";
 
 export { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, twoSidedBetaCompare, verifyCommittedFixtures };
 
-const USAGE =
+const USAGE = "response-judge <trial.json> --model <id> [--anchors <file>] | decision-run|predicate-run <full|boundaries|bare> <train|heldout> --model <id> | " +
   "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|no-plugin> <n> --model <id> | grade <id> <kit|no-plugin> <n> --model <id> | response-views | response-reader <A1.json> <A2.json> <B.json> | response-run <A1|A2|B> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <id> [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--host claude|agy] | report";
 const EVAL_ROOT = "/var/tmp/tedy-eval";
 const taskFile = (id) => join(STATE_DIR, "dev-eval", "tasks", id, "task.json");
@@ -27,6 +30,17 @@ export function run(argv = process.argv.slice(2)) {
   const traceFile = argv.includes("--trace") ? argv[argv.indexOf("--trace") + 1] : "";
   const options = { stateDir: STATE_DIR, realHome: homedir(), evalRoot: EVAL_ROOT, model, host, ceiling: 75, pluginSrc: fileURLToPath(new URL("../../../../", import.meta.url)) };
   if (command === "response-views" && argv.length === 1) return console.log(viewReaderHtml());
+  if (command === "response-judge" && arm === "--model" && model && (argv.length === 4 || (argv.length === 6 && argv[4] === "--anchors"))) {
+    const anchors = argv.length === 6 ? JSON.parse(readFileSync(argv[5], "utf8")) : [];
+    console.log(JSON.stringify(reviewLeads(JSON.parse(readFileSync(id, "utf8")), model, { anchors }), null, 2));
+    return;
+  }
+  if (["decision-run", "predicate-run"].includes(command) && n === "--model" && model && argv.length === 5) {
+    const result = (command === "decision-run" ? decisionTrial : predicateTrial)(id, arm, model);
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.scores) process.exitCode = 1;
+    return;
+  }
   if (command === "response-reader" && argv.length === 4) {
     return console.log(readerHtml(argv.slice(1).map(path => JSON.parse(readFileSync(path, "utf8")))));
   }

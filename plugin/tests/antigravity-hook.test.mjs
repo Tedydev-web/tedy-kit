@@ -687,6 +687,16 @@ test("hardened cross-surface parity: compact double-encoded transcripts, O(1) su
   assert.match(manyHugeDeny.out.reason, /context-firewall/);
 });
 
+test("PreInvocation emits pressure once for a measured crossing in the main planner", () => {
+  const state = tempDir("tedy-agy-pressure-");
+  const tx = join(state, "transcript.jsonl");
+  const payload = { hookEventName: "PreInvocation", conversationId: "p", rootConversationId: "p", transcriptPath: tx };
+  writeFileSync(tx, [190000, 210000].map((input_tokens, step_index) => JSON.stringify({ type: "PLANNER_RESPONSE", status: "DONE", model: "m", input_tokens, step_index })).join("\n"));
+  assert.deepEqual(runHook({ ...payload, conversationId: "child" }, { state }).out, {});
+  assert.match(JSON.stringify(runHook(payload, { state }).out), /crossed 200K/);
+  assert.deepEqual(runHook(payload, { state }).out, {});
+});
+
 test("PreInvocation recovers active role from SKILL.md read_file once per <CONTEXT_SUMMARY> compaction and stays silent otherwise", () => {
   const profile = profileWith({ language: { chat: "vi" } });
   const state = tempDir("tedy-agy-preinv-state-");

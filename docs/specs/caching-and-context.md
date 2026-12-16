@@ -2,9 +2,21 @@
 
 This page states the architectural invariants governing prompt/KV caching, context ingestion caps, compaction recovery, and memory hygiene across Claude Code (`Claude 5.5` / `Fable 5.2`) and Google Antigravity (`Gemini 4 Neon` / `Carbon` / `Hydrogen`). Historical rationale and empirical telemetry live in [ADR 0077](../adr/0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), [ADR 0079](../adr/0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), [ADR 0084](../adr/0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md), and [ADR 0090](../adr/0090-security-p0-closures-dual-host-caching-compaction-and-compat.md).
 
+## Context pressure
+
+`plugin/lib/context-pressure.mjs` compares two distinct measured calls across the 200,000 input-token threshold including cache. Claude checks a 128 KiB tail on unbounded main-session reads. Antigravity reuses the bounded planner tail and remembers the step in existing checkpoint state. A missing pair, a compaction boundary or an unreadable tail suppresses the hint. It can miss a crossing between eligible calls. It cannot force compaction or grant permission. Stop using the hint if bounded-read waste or context cost rises without a measurable benefit.
+
+For long work, use these optional templates under an existing private, ignored report directory. No hook creates them. Keep raw credentials, approvals and transcript text out.
+
+| Note | One entry per row |
+| --- | --- |
+| `notes/decisions.md` | Decision, evidence, alternatives rejected, reopen condition |
+| `notes/failed.md` | Attempt, observed failure, test that ruled it out |
+| `notes/open-work.md` | Remaining goal, next check, owner, blocker, last verified commit |
+
 ## Core invariant: append-only ingestion-gate caching
 
-1. **Never mutate a warm prompt prefix.** History pruning, observation masking, mid-session tool-set mutations, or dynamic `system_instruction` rewrites invert savings into net cost increases (`+38%` to `+116%` under 10x prefix caching, worse under Gemini 4's 20x / `95%` discount). Every hook in `tedy-kit` appends notices only at session start (`SessionStart`, routing Antigravity human-only `configWarning` through zero-token `metadata.user_markdown`) or at a real compaction boundary (`PreCompact` + `SessionStart:compact` on Claude, `PreInvocation` on Antigravity), and Claude's `PreModelSwitch` guards warm mid-session switches at or above `50,000` tokens (`PRE_MODEL_SWITCH_MIN_TOKENS`) before re-prefill occurs.
+1. **Never mutate a warm prompt prefix.** History pruning, observation masking, mid-session tool-set mutations, or dynamic `system_instruction` rewrites invert savings into net cost increases (`+38%` to `+116%` under 10x prefix caching, worse under Gemini 4's 20x / `95%` discount). Session lifecycle hooks append notices at session start (`SessionStart`, routing Antigravity human-only `configWarning` through zero-token `metadata.user_markdown`) or at a real compaction boundary (`PreCompact` + `SessionStart:compact` on Claude, `PreInvocation` on Antigravity), and Claude's `PreModelSwitch` guards warm mid-session switches at or above `50,000` tokens (`PRE_MODEL_SWITCH_MIN_TOKENS`) before re-prefill occurs.
 2. **Filter noise before ingestion, not retroactively.** `plugin/gates/context-firewall-gate.mjs` blocks unbounded reads over `512 KB` for non-code data/index files (`.md`, `.json`, `.jsonl`, `.log`, `.txt`), `2 MB` for source files, `25 MiB` for visual media, and any non-zero non-visual binary/archive. `plugin/agents/reviewer.md` and `plugin/agents/test-runner.md` instruct subagents to search files over `300` lines with `rg -n` before slicing.
 3. **Thin compaction carryover plus zero-dep full-record FTS5.** Compaction summaries drop exact prior decisions unless paired with an indexed full record. `buildCompactionCarryover` (`plugin/lib/session-hooks.mjs`, using `safeSliceUtf16`) injects at most `1,500` chars of settled `AskUserQuestion`/`ask_question` Q->A pairs (stripping `Created At:`/`Completed At:` headers), completed external-write non-replay receipts (`publish-batch.mjs --shows|--moves`, `github-write.mjs`, `gh pr`, `git push`, `release.mjs`), `UNVERIFIED:` hypotheses, PR `#`, active `plans/drafts/*` paths, mechanical commit/file/error anchors, and the `tedy session search` (`plugin/lib/session-search.mjs`) command pointer; `buildPreCompactInstructions` places the non-English reply-language anchor last for maximum recency.
 

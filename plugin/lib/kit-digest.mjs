@@ -9,6 +9,9 @@ import { loadMaps } from "./project-map-files.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { transcriptLines, typedPrompts } from "./research-repeat-count.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
+import { atomicWriteSync } from "./hook-io.mjs";
+import { readDedupedGateWindow } from "./kit-telemetry.mjs";
+import { draftAge, gateCounts, historySignals, localHistory, seed } from "./outcome-seeds.mjs";
 
 const WEEK_MS = 7 * 86400000;
 const KILL_OPEN = 3;
@@ -224,6 +227,47 @@ export function prOutcomes(prs, since, until = Infinity) {
     changesRequested: prs.filter((pr) => byOthers(pr).some((review) => review.state === "CHANGES_REQUESTED" && inside(review.submittedAt))).length,
     reworked: prs.filter((pr) => (pr.commits ?? []).some((commit) => inside(commit.committedDate) && Date.parse(commit.committedDate) > firstReview(pr))).length,
   };
+}
+
+export function outcomeSeeds({ histories, prs, entries, since, now, gates, missingPrSources = 0, skipped = 0 }) {
+  const { rows, groups, missing } = historySignals(histories, since, now);
+  let unidentified = 0;
+  for (const pr of uniquePullRequests(prs)) {
+    const { reworked, merged, changesRequested } = prOutcomes([pr], since, now);
+    if (!merged && !reworked && !changesRequested) continue;
+    const sha = pr.mergeCommit?.oid;
+    if (!sha && !pr.url) {
+      unidentified++;
+      continue;
+    }
+    const key = sha ? "git:" + (groups.get(sha) ?? sha) : "pr:" + pr.url;
+    rows.push(seed(key, "pr", { merged: Boolean(merged), changesRequested: Boolean(changesRequested),
+      reworked: Array.isArray(pr.commits) ? Boolean(reworked) : null, cause: null, host: null, skill: null, model: null }));
+  }
+  const sessions = new Map();
+  for (const entry of dedupeUsageEntries(entries, since)) {
+    if (!(Date.parse(entry.at) < now) || entry.model === "<synthetic>") continue;
+    if (!entry.sessionKey) {
+      unidentified++;
+      continue;
+    }
+    const key = entry.sessionKey;
+    if (!sessions.has(key)) sessions.set(key, []);
+    sessions.get(key).push(entry);
+  }
+  for (const [key, items] of sessions) {
+    const metrics = classifyCostMetrics(spendByModel(items, since));
+    const fx = cacheForensics(items, since);
+    const host = items[0].host;
+    rows.push(seed("session:" + key, "session", {
+      host: ["claude", "agy"].includes(host) ? host : null,
+      models: [...new Set(items.map(e => seed("model:" + e.model, "model", {}).group))],
+      calls: metrics.totalCalls, tokens: metrics.totalTokens, costStatus: metrics.costStatus, reportedUsd: metrics.measuredUsd,
+      activeMs: activeSessionMs(items, since), over200k: fx.ceiling.over200k, rereads: fx.readWaste.rereadWaste,
+      agyWarmCollapse: fx.drops.agyWarmCollapse, coldExtraTokens: fx.coldExtraTokens,
+    }));
+  }
+  return { schema: 1, since, now, missingHistorySources: missing, missingPrSources, unidentified, skipped, gates: gateCounts(gates, now), rows };
 }
 
 function dedupeUsageEntries(entries, since) {
@@ -947,7 +991,7 @@ function uniquePullRequests(items) {
 function pullRequests(dir, since) {
   try {
     const gh = (args) => JSON.parse(execFileSync("gh", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }));
-    const items = gh(["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "url,number,state,createdAt,updatedAt,mergedAt,closedAt,author,reviews"]);
+    const items = gh(["pr", "list", "--author", "@me", "--state", "all", "--search", `updated:>=${new Date(since).toISOString().slice(0, 10)}`, "--limit", "100", "--json", "url,number,state,createdAt,updatedAt,mergedAt,mergeCommit,closedAt,author,reviews"]);
     return { items: items.map((pr) => (pr.reviews.some((review) => review.author?.login !== pr.author?.login) ? { ...pr, commits: gh(["pr", "view", String(pr.number), "--json", "commits"]).commits } : pr)) };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
@@ -972,6 +1016,8 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     commits: (since) => git(repo, ["log", "main", `--since=${new Date(since).toISOString()}`, "--format=%s"]),
     tags: (since) => git(repo, ["tag", "--sort=-creatordate", "--format=%(refname:short) %(creatordate:unix)"]).map((line) => line.split(" ")).filter(([, unix]) => Number(unix) * 1000 >= since).map(([tag]) => tag),
     prs: pullRequests,
+    history: localHistory,
+    gates: since => existsSync(join(STATE_DIR, "gate-log.jsonl")) ? readDedupedGateWindow(STATE_DIR, new Date(since).toISOString()) : null,
     entries: transcriptEntries,
     researchLog: () => {
       const file = join(STATE_DIR, "research-repeat.jsonl");
@@ -1017,6 +1063,16 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     return owners.get(cwd);
   };
   const transcripts = await d.entries(since);
+  const dirs = [...new Set([realpathSync(repo), ...byDirectory.keys()])];
+  const drafts = draftAge([...new Set([kit.paths[0], ...byDirectory.keys()])], now);
+  const missingPrSources = [...byDirectory.values()].filter(r => r.error || r.items.length >= 100).length;
+  let gates = null;
+  try {
+    gates = d.gates(since);
+  } catch {}
+  const dataset = outcomeSeeds({ histories: dirs.map(dir => d.history(dir, since)), prs: clientPrs,
+    entries: transcripts.items, since, now, gates, missingPrSources, skipped: transcripts.skipped });
+  const count = kind => dataset.rows.filter(row => row.kind === kind).length;
   const spend = spendBy(transcripts.items, since, owner);
   const models = spendByModel(transcripts.items, since);
   const forensics = cacheForensics(transcripts.items, since);
@@ -1036,6 +1092,9 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   const activeMs = activeSessionMs(transcripts.items, since);
   const activePart = activeMs > 0 ? ` · active ${formatCompactDuration(activeMs)}` : "";
   const attentionItems = [];
+  if (drafts.overdue) attentionItems.push(`Waiting drafts: ${drafts.overdue} untouched for >14 days (oldest ${drafts.oldestDays} days). Review before archiving.`);
+  if (drafts.unreadable || missingPrSources || dataset.missingHistorySources || !gates || transcripts.skipped) attentionItems.push("Partial coverage. Check outcome sources before interpreting zero counts.");
+  if (count("revert") || count("fix-forward-candidate")) attentionItems.push(`Inspect ${count("revert")} revert(s) and ${count("fix-forward-candidate")} possible fix-forward(s) within 72h.`);
   if (reworked > 0) attentionItems.push(`Rework: ${reworked} PR(s) received commits after review.`);
   if (forensics.drops.warmDrops > 0) attentionItems.push(`Cache stability: ${forensics.drops.claudeWarmDrops} Claude warm drop(s), ${forensics.drops.agyWarmCollapse} Agy implicit collapse(s) (${forensics.drops.agyRetroHits} retro-hit(s)), ${formatCompactCount(cacheCost.coldExtraTokens)} extra cold tokens.`);
   if (costQuality.totalErrors > 0) attentionItems.push(`Tool/model errors: ${costQuality.totalErrors} error(s) in window.`);
@@ -1066,7 +1125,12 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     "",
     "## Worth Your Attention",
     "",
-    ...(attentionItems.length ? attentionItems.slice(0, 3).map((item) => `- ${item}`) : ["- Clean 7-day window: 0 rework, 0 warm cache drops, 0 tool errors."]),
+    ...(attentionItems.length ? attentionItems.map((item) => `- ${item}`) : ["- No rework, warm cache drops or tool errors observed."]),
+    "",
+    "## Outcome seeds",
+    "",
+    `digest-${yymmdd(now)}.outcomes.json · ${count("pr")} PRs, ${count("session")} sessions, ${count("revert")} reverts, ${count("fix-forward-candidate")} fix-forward candidates. Review signals before labelling. No attribution from sessions to PRs.`,
+    `Incomplete sources: Git ${dataset.missingHistorySources}, PR ${missingPrSources}, drafts ${drafts.unreadable}, unidentified rows ${dataset.unidentified}. Denials (false positives unknown): ${dataset.gates?.map(g => g.hook + "=" + g.denials).join(", ") ?? "unavailable"}.`,
     "",
     "## Kit",
     "",
@@ -1122,6 +1186,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
   ].join("\n");
   const file = join(kit.paths[0], "plans", "reports", `digest-${yymmdd(now)}.md`);
   mkdirSync(join(kit.paths[0], "plans", "reports"), { recursive: true });
+  atomicWriteSync(file.replace(/\.md$/, ".outcomes.json"), JSON.stringify({ ...dataset, drafts }) + "\n");
   writeFileSync(file, report);
   const action = `${DIGEST}${yymmdd(now)}: ${total} kit commits, ${merged} client PRs merged, ${reworked} changed after review, output tokens ${shares.replace(",", "")}`;
   const named = draftFiles([kit.paths[0]]).find((draft) => readFileSync(draft, "utf8").split("\n").includes(file));

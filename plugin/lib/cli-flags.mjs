@@ -48,3 +48,34 @@ export function parseFlags(args, { boolean = ["dry-run"], value = null } = {}) {
 export const GITHUB_WRITE_DRY_RUN_VERBS = Object.freeze(["post", "pr-body"]);
 
 export const githubWriteDryRun = (verb, flags) => GITHUB_WRITE_DRY_RUN_VERBS.includes(verb) && flags["dry-run"] === true;
+
+const STASH_MESSAGE = /^(-[a-zA-Z]*m|--message(=|$))/;
+const PR_CREATE_VALUE_FLAGS = new Set(["-t", "--title", "-b", "--body", "-F", "--body-file", "-B", "--base", "-H", "--head", "-a", "--assignee", "-l", "--label", "-m", "--milestone", "-p", "--project", "-r", "--reviewer", "-T", "--template"]);
+
+export function isDraft(args) {
+  for (let index = 0; index < args.length; index += 1) {
+    if (PR_CREATE_VALUE_FLAGS.has(args[index])) index += 1;
+    else if (args[index] === "--draft" || args[index] === "--draft=true" || /^-d[A-Za-z]*$/.test(args[index])) return true;
+  }
+  return false;
+}
+
+export function stashVerdict(after) {
+  const end = after.indexOf("--");
+  const preSep = end < 0 ? after : after.slice(0, end);
+  if (preSep.some((word) => word === "-h" || word === "--help")) return null;
+  const verb = after[0];
+  if (verb === "drop" || verb === "clear") return { ask: `tedy gate: \`git stash ${verb}\` deletes from the one stash list that every worktree and session of this repository shares. Allow it only if the user asked for it.` };
+  if (verb !== undefined && verb !== "push" && verb !== "save" && !verb.startsWith("-")) return null;
+  const named = preSep.some((word) => STASH_MESSAGE.test(word)) || (verb === "save" && preSep.slice(1).some((word) => !word.startsWith("-")));
+  return named ? null : { rewrite: "tedy gate: a stash without a message lands unnamed on the one stash list that every worktree and session of this repository shares, where another session can pop or drop it. Name it with `git stash push -m <tag>` and restore that entry with `git stash apply`, or keep the work in a WIP commit on your branch." };
+}
+
+export function withoutRepoFlags(args) {
+  const kept = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "-R" || args[index] === "--repo") index += 1;
+    else if (!/^(-R.|--repo=)/.test(args[index])) kept.push(args[index]);
+  }
+  return kept;
+}
