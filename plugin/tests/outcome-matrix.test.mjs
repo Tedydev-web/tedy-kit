@@ -17,6 +17,10 @@ test("predicates must match NULL and equality edges, clarification cannot contai
   const held = ["((a IS 1) <> (b IS 1)) AND c IS NOT NULL", "", "a IS NOT b OR b IS NOT c", "a <= b AND c IS NOT a AND c IS NOT b"]
     .map((sql, id) => ({ id, sql, question: id === 1 ? "Base or quote?" : "" }));
   assert.equal(gradePredicates("heldout", held).passed, 4);
+  held[1].question = "Which database?";
+  answers[1].question = "Are all columns equal?";
+  assert.equal(gradePredicates("heldout", held).passed, 3);
+  assert.equal(gradePredicates("train", answers).passed, 3);
 });
 
 test("boundary-only trials retain each role's obligations, keep partitions apart and hide keys", () => {

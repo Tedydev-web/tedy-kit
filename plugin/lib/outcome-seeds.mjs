@@ -54,7 +54,7 @@ export function localHistory(dir, since) {
 }
 
 export function historySignals(histories, since, now) {
-  const groups = new Map();
+  const parents = new Map();
   const signals = new Map();
   for (const history of histories) {
     if (!history) continue;
@@ -76,15 +76,26 @@ export function historySignals(histories, since, now) {
           basis = linked ? "trailer" : "same-file";
         }
       }
-      const group = groups.get(origin) ?? origin ?? sha;
-      groups.set(sha, group);
+      if (origin && origin !== sha) parents.set(sha, origin);
       if (at >= since && (revert || origin)) {
-        signals.set(sha, seed("git:" + group, revert ? "revert" : "fix-forward-candidate", { basis }));
+        signals.set(sha, { kind: revert ? "revert" : "fix-forward-candidate", basis });
       }
       for (const file of files) recent.set(file, { sha, at });
     }
   }
-  return { rows: [...signals.values()], groups, missing: histories.filter(h => !h).length };
+  const groups = new Map();
+  for (const sha of parents.keys()) {
+    const path = new Set();
+    let cursor = sha;
+    while (parents.has(cursor) && !path.has(cursor) && !groups.has(cursor)) {
+      path.add(cursor);
+      cursor = parents.get(cursor);
+    }
+    const root = groups.get(cursor) ?? cursor;
+    for (const item of path) groups.set(item, root);
+  }
+  const rows = [...signals].map(([sha, { kind, basis }]) => seed("git:" + (groups.get(sha) ?? sha), kind, { basis }));
+  return { rows, groups, missing: histories.filter(h => !h).length };
 }
 
 export function gateCounts(rows, now) {

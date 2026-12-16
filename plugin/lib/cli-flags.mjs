@@ -70,3 +70,12 @@ export function stashVerdict(after) {
   const named = preSep.some((word) => STASH_MESSAGE.test(word)) || (verb === "save" && preSep.slice(1).some((word) => !word.startsWith("-")));
   return named ? null : { rewrite: "tedy gate: a stash without a message lands unnamed on the one stash list that every worktree and session of this repository shares, where another session can pop or drop it. Name it with `git stash push -m <tag>` and restore that entry with `git stash apply`, or keep the work in a WIP commit on your branch." };
 }
+
+export function withoutRepoFlags(args) {
+  const kept = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "-R" || args[index] === "--repo") index += 1;
+    else if (!/^(-R.|--repo=)/.test(args[index])) kept.push(args[index]);
+  }
+  return kept;
+}

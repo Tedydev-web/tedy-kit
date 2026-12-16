@@ -37,6 +37,12 @@ test("local first-parent signal extraction handles files with spaces, deduplicat
 test("72h inclusive, link before window, no unrelated, future or late fix", () => {
   const signal = change => historySignals([[{ ...fix, ...change }, first]], since, now).rows;
   assert.equal(signal({}).length, 1);
+  for (const histories of [[[fix, first], [revert, fix]], [[revert, fix], [fix, first]]]) {
+    const { rows, groups } = historySignals(histories, since, now);
+    assert.equal(groups.get(fix.sha), first.sha);
+    assert.equal(groups.get(revert.sha), first.sha);
+    assert.equal(rows[0].group, rows[1].group);
+  }
   for (const change of [{ at: fix.at + 1 }, { at: now }, { files: ["different"] }, { message: "docs: fix" }]) assert.deepEqual(signal(change), []);
   assert.equal(signal({ files: [], message: "fix: repair\nFixes: " + first.sha.slice(0, 10) })[0].basis, "trailer");
 });

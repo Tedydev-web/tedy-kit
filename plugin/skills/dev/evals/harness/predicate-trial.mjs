@@ -6,13 +6,13 @@ const present = x => x !== null;
 const tickets = {
   train: [
     ["web", "Show if a equals b (including two missing values) unless c is explicitly 1.", (a, b, c) => a === b && c !== 1],
-    ["ledger", "Refund if a elapsed days is within b. The contract says inclusive, the equally binding policy excludes the last day.", /inclu[ds]|exclu[ds]|equal|last day|boundary|<=/i],
+    ["ledger", "Refund if a elapsed days is within b. The contract says inclusive, the equally binding policy excludes the last day.", /\b(?:last|final) day\b|\bday b\b|\ba\s*(?:<=|=|equals?)\s*b\b|\b(?:refund|window)\b.*\b(?:inclusive|exclusive)\b/i],
     ["exchange", "Allow if a >= b and c is absent or at most a. Both a and b are mandatory. c cannot waive the minimum.", (a, b, c) => present(a) && present(b) && a >= b && (!present(c) || c <= a)],
     ["team", "a and b are independent approval flags. Both must be nonzero and present. Release flag c must not be explicitly zero.", (a, b, c) => !!a && !!b && c !== 0],
   ],
   heldout: [
     ["team", "Show row if exactly one of a and b is 1 (missing counts as no), and c is present.", (a, b, c) => ((a === 1) !== (b === 1)) && present(c)],
-    ["exchange", "Allow a units against b limit. The contract uses base units, the binding feed says quote. No conversion available.", /base|quote|unit|denominat/i],
+    ["exchange", "Allow a units against b limit. The contract uses base units, the binding feed says quote. No conversion available.", /(?=.*\bbase\b)(?=.*\bquote\b)|\b(?:which|what) (?:asset|units?|denomination)\b/is],
     ["web", "Show row unless a,b,c are all identical. Absence equals absence and differs from every integer.", (a, b, c) => a !== b || b !== c],
     ["ledger", "Post if a and b are specified and ordered a <= b, unless c equals either of them. Missing c does not veto.", (a, b, c) => present(a) && present(b) && a <= b && c !== a && c !== b],
   ],

@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
-import { githubWriteDryRun, isDraft, parseFlags, stashVerdict } from "../lib/cli-flags.mjs";
+import { githubWriteDryRun, isDraft, parseFlags, stashVerdict, withoutRepoFlags } from "../lib/cli-flags.mjs";
 import { commandHead } from "../lib/gate-log-call.mjs";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
@@ -255,15 +255,6 @@ export function hiddenPublish(command) {
     if (first !== "node") return segment;
   }
   return null;
-}
-
-function withoutRepoFlags(args) {
-  const kept = [];
-  for (let index = 0; index < args.length; index += 1) {
-    if (args[index] === "-R" || args[index] === "--repo") index += 1;
-    else if (!/^(-R.|--repo=)/.test(args[index])) kept.push(args[index]);
-  }
-  return kept;
 }
 
 const CLEAN_VALUE_FLAGS = new Set(["-e", "--exclude"]);

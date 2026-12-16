@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { check, classifyCostMetrics, commitTypes, compareCacheCost, earlierWork, prOutcomes, spendBy, spendByModel, transcriptEntries } from "../lib/kit-digest.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -99,6 +99,23 @@ function setup() {
   };
   return { kit, shop, deps };
 }
+
+test("weekly JSON is private and stale files remain visible even when PR lookup fails", async () => {
+  const { kit, shop, deps } = setup();
+  mkdirSync(join(shop, "plans/drafts"), { recursive: true });
+  const file = join(shop, "plans/drafts/private.md");
+  writeFileSync(file, "private draft");
+  utimesSync(file, 0, (deps.now() - 16 * 86400000) / 1000);
+  const rc = await check(["--repo", kit], { ...deps, history: () => null, prs: () => ({ items: [], error: "unavailable" }) });
+  assert.equal(rc, 0);
+  const path = join(kit, "plans/reports/digest-261122.outcomes.json");
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+  const text = readFileSync(path, "utf8");
+  assert.doesNotMatch(text, /private|digest-shop|unavailable/);
+  assert.equal(JSON.parse(text).drafts.overdue, 1);
+  assert.match(readFileSync(join(kit, "plans/reports/digest-261122.md"), "utf8"), /Waiting drafts: 1 untouched/);
+  assert.equal(readFileSync(file, "utf8"), "private draft");
+});
 
 test("check writes the report into the kit's plans/reports and one stub that points at it", async () => {
   const { kit, deps } = setup();

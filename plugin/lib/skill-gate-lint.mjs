@@ -1,5 +1,5 @@
-import { isDraft, stashVerdict } from "./cli-flags.mjs";
-import { commandTokens, unreadableCause } from "./shell-unreadable.mjs";
+import { isDraft, stashVerdict, withoutRepoFlags } from "./cli-flags.mjs";
+import { commandTokens, gitOptions, unreadableCause } from "./shell-unreadable.mjs";
 import { protectedExample } from "./profile-guard-code.mjs";
 import { reviewerExampleVerdict } from "../gates/reviewer-gate.mjs";
 import { walkCommands } from "./shell-segments.mjs";
@@ -18,12 +18,15 @@ function conflict(command, reviewer, claim) {
   for (const { text, piped, comment } of parts) {
     if (comment) continue;
     if (unreadableCause(text, piped)) return "git-gate";
-    const [program, sub, ...args] = commandTokens(text);
-    if (program === "git" && sub === "stash") {
-      const action = stashVerdict(args);
+    const [program, ...words] = commandTokens(text);
+    if (program === "git") {
+      const { index } = gitOptions(words, "/worktree");
+      const action = words[index] === "stash" ? stashVerdict(words.slice(index + 1)) : null;
       if (action?.rewrite || (claim && action?.ask)) return "git-gate";
     }
-    if (program === "gh" && sub === "pr") {
+    if (program === "gh") {
+      const [sub, ...args] = withoutRepoFlags(words);
+      if (sub !== "pr" || ["-h", "--help"].includes(args[1])) continue;
       if (["create", "new"].includes(args[0]) && !isDraft(args)) return "git-gate";
       if (claim && ["merge", "ready", "edit", "close"].includes(args[0])) return "git-gate";
     }
@@ -66,6 +69,9 @@ export function lintSkillGates(docs) {
           continuation = "";
         }
       } else {
+        if (/^\s*(?:allowed-tools:|-\s*Bash\()/.test(line)) {
+          for (const match of line.matchAll(/Bash\(([^()]+)\)/g)) inspect(match[1].replace(/:\*$/, ""), i + 1, "allowed");
+        }
         for (const m of line.matchAll(/`([^`]+)`/g)) {
           const suffix = line.slice(m.index + m[0].length);
           if (/^ (?:is refused|in a repository|is denied|is blocked)\b/.test(suffix)) continue;

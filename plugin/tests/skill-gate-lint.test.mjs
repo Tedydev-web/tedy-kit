@@ -13,11 +13,14 @@ test("skill examples exercise gate predicates without executing commands or echo
   const path = join(tempDir("tedy-docs-"), "marker");
   const result = scan(fence("touch " + path, "git stash push", "gh pr create --title private", "cat ~/.local/state/tedy/grants/staged/private"));
   assert.equal(existsSync(path), false);
+  assert.equal(scan(fence("git -C <worktree> stash push", "gh -R org/repo pr create")).errors.length, 2);
+  assert.deepEqual(scan(fence("gh pr create --help", "gh --repo org/repo pr create --draft")).errors, []);
   assert.equal(result.errors.length, 3);
   assert.match(result.errors[0], /:3: W110 .*git-gate/);
   assert.match(result.errors[2], /profile-guard-gate/);
   assert.doesNotMatch(JSON.stringify(result), /private/);
   assert.match(scan("Allowed: `gh pr merge 33`").errors[0], /W112/);
+  assert.match(scan("allowed-tools: Bash(gh pr merge:*)").errors[0], /W112/);
   assert.match(scan("Safe to run `echo x > ~/.claude/settings.json`").errors[0], /W112 .*profile/);
 });
 
