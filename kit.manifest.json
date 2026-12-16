@@ -26,7 +26,7 @@
     { "id": "reconcile", "kind": "utility", "path": "plugin/skills/reconcile/SKILL.md", "capChars": 9000 },
     { "id": "review-pr", "kind": "role", "path": "plugin/skills/review-pr/SKILL.md", "capChars": 8100 },
     { "id": "setup", "kind": "utility", "path": "plugin/skills/setup/SKILL.md", "capChars": 9000 },
-    { "id": "tester", "kind": "role", "path": "plugin/skills/tester/SKILL.md", "capChars": 9000 }
+    { "id": "tester", "kind": "role", "description": "Run the trusted repository recipe with consistent dev settings from preflight through launch", "path": "plugin/skills/tester/SKILL.md", "capChars": 9000 }
   ],
   "agents": [
     { "id": "reviewer", "path": "plugin/agents/reviewer.md", "gate": "reviewer-gate" },

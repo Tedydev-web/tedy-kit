@@ -29,6 +29,15 @@ test("dev runs the affected flow through the repository's own verify recipe, fou
   assert.match(run, /never put a token, password or signing secret in the recipe/);
 });
 
+test("trusted recipe setup and launch take precedence over generic worktree copies", () => {
+  const run = read("shared/app-run.md").split("### Local environment files")[1].split("\n## ")[0];
+  assert.match(run, /Outside PR review.*trusted main checkout recipe.*before.*copy/);
+  assert.match(run, /same validated.*preflight.*launch/);
+  assert.match(run, /Never ask the user to edit/);
+  assert.match(run, /Only when the recipe has no setup helper/);
+  assert.doesNotMatch(run, /cp <main-checkout>/);
+});
+
 test("an app run ends in an evidence report and a record for the branch, and review recommends the app run when the diff changes code the app runs", () => {
   const run = read("shared/app-run.md");
   for (const phrase of [
