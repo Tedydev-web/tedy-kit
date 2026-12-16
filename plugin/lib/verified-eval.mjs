@@ -507,7 +507,7 @@ const PASS_AUTH_ENV = [
   "TMPDIR",
 ];
 
-function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
+export function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
   const srcRoot = resolve(sourcePluginDir);
   mkdirSync(targetPluginDir, { recursive: true });
   cpSync(srcRoot, targetPluginDir, {
@@ -515,8 +515,7 @@ function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
     filter: (src) => {
       const rel = src === srcRoot ? "" : src.slice(srcRoot.length + 1).replace(/\\/g, "/");
       if (!rel) return true;
-      const top = rel.split("/")[0];
-      return top !== "evals" && top !== "tests" && top !== ".git" && top !== "node_modules";
+      return !rel.split("/").some(part => ["evals", "tests", ".git", "node_modules"].includes(part));
     },
   });
   return targetPluginDir;
@@ -616,7 +615,7 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
   };
 }
 
-function summarizeExecution(proc, traceText, host) {
+export function summarizeExecution(proc, traceText, host) {
   let permissionDenialsCount = 0;
   let complete = false;
   let reason = proc?.status !== 0 || proc?.ok === false || proc?.signal || proc?.error ? "process-error" : null;
