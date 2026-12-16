@@ -81,6 +81,30 @@ test("mutating a referenced draft file after AskUserQuestion approval invalidate
   writeFileSync(draft, "Tampered reply text!\n");
   const afterTamper = holdOrAllow(input, "summary", { state, now: 3_000 });
   assert.equal(afterTamper.allow, false);
+
+  const redirDraft = join(cwd, "reply-redir.md");
+  writeFileSync(redirDraft, "Original redirected reply\n");
+  const redirBatch = join(cwd, "batch-redir.json");
+  writeFileSync(redirBatch, JSON.stringify({ items: [["github-write.mjs", "reply", "1051", "99", "--body-file", "reply-redir.md", "--repo", "org/repo"]] }));
+  const redirInput = {
+    session_id: "sess-tamper-redir",
+    cwd,
+    tool_name: "Bash",
+    tool_input: { command: `node /k/plugin/scripts/publish-batch.mjs 2>&1 ${redirBatch} --shows "summary"` },
+  };
+  const redirHeld = holdOrAllow(redirInput, "summary", { state, now: 4_000 });
+  const redirQ = `Approve reply? [AP-${redirHeld.token}]`;
+  recordActionGrants(
+    {
+      session_id: "sess-tamper-redir",
+      tool_input: { questions: [{ question: redirQ, options: [{ label: "(Recommended) Approve" }, { label: "Cancel" }] }] },
+      tool_response: { answers: { [redirQ]: "(Recommended) Approve" } },
+    },
+    { state, now: 5_000 },
+  );
+  writeFileSync(redirDraft, "Tampered redirected reply!\n");
+  const redirAfterTamper = holdOrAllow(redirInput, "summary", { state, now: 6_000 });
+  assert.equal(redirAfterTamper.allow, false);
 });
 
 test("reject options, free-text Other answers, timeouts, and Antigravity ask_question answers are handled accurately", () => {

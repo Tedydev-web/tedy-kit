@@ -6,8 +6,175 @@ import { expandHome } from "./shell-segments.mjs";
 
 export const WRITE_CALL = /\b(?:writeFile|writeTextFile|appendFile|copyFile|rename|unlink|truncate|rm|cp)(?:Sync)?\s*\(|\b(?:createWriteStream|write_text|write_bytes|file_put_contents)\s*\(|(?:\b|_)dump\s*\((?![^;\n]{0,200}sys\.stdout)|\b(?:shutil\.(?:copy\w*|move|rmtree)|os\.(?:replace|remove))\s*\(|\bopen(?:Sync)?\s*\([^;\n]{0,300}?,\s*(?:mode\s*=\s*)?['"][rbt]*[wax+][rwaxbt+]*['"]\s*[,)]|(?<!stdout|stderr|stdout\.buffer|stderr\.buffer)\.write\s*\(/;
 export const MUTATES_OR_SPAWNS = new RegExp(
-  `${WRITE_CALL.source}|\\b(?:chmod|chown|utimes|lutimes|link|symlink|mkdir|mkdtemp)(?:Sync)?\\s*\\(|\\b(?:promises|fsPromises)\\s*\\.\\s*(?:writeFile|appendFile|copyFile|rename|unlink|truncate|rm|cp|chmod|chown|link|symlink|open)\\b|\\b(?:Bun\\.write|Deno\\.(?:writeFile|writeTextFile|remove|rename|copyFile|chmod|symlink|link)(?:Sync)?)\\s*\\(|\\.(?:unlink|rmdir|rename|replace|chmod|touch|symlink_to|hardlink_to)\\s*\\(|\\b(?:os\\.(?:chmod|chown|unlink|rename|link|symlink|system|popen|exec\\w*|spawn\\w*)|subprocess\\.|child_process|execSync|execFileSync|spawnSync|execFile|spawn)\\b`,
+  `${WRITE_CALL.source}|\\b(?:chmod|chown|utimes|lutimes|link|symlink|mkdir|mkdtemp)(?:Sync)?\\s*\\(|\\b(?:promises|fsPromises)\\s*\\.\\s*(?:writeFile|appendFile|copyFile|rename|unlink|truncate|rm|cp|chmod|chown|link|symlink|open)\\b|\\b(?:Bun\\.write|Deno\\.(?:writeFile|writeTextFile|remove|rename|copyFile|chmod|symlink|link)(?:Sync)?)\\s*\\(|\\.(?:unlink|rmdir|rename|chmod|touch|symlink_to|hardlink_to)\\s*\\(|\\b(?:os\\.(?:chmod|chown|unlink|rename|link|symlink|system|popen|exec\\w*|spawn\\w*)|subprocess\\.|child_process|execSync|execFileSync|spawnSync|execFile|spawn)\\b`,
 );
+
+function skipQuoted(text, at) {
+  const quote = text[at];
+  if ((quote === "'" || quote === '"') && text[at + 1] === quote && text[at + 2] === quote) {
+    let i = at + 3;
+    while (i < text.length) {
+      if (text[i] === "\\") {
+        i += 2;
+        continue;
+      }
+      if (text[i] === quote && text[i + 1] === quote && text[i + 2] === quote) return i + 2;
+      i += 1;
+    }
+    return text.length;
+  }
+  let i = at + 1;
+  while (i < text.length) {
+    if (text[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (text[i] === quote) return i;
+    i += 1;
+  }
+  return text.length;
+}
+
+function skipRegexLiteral(text, at) {
+  let i = at + 1;
+  let inClass = false;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (ch === "\n") return at;
+    if (ch === "[") inClass = true;
+    else if (ch === "]") inClass = false;
+    else if (ch === "/" && !inClass) return i;
+    i += 1;
+  }
+  return at;
+}
+
+const PATH_CLASS_BEFORE_REPLACE = /^(?:Path|PosixPath|WindowsPath|PurePath|PurePosixPath|PureWindowsPath)$/;
+
+function identBefore(text, at) {
+  let end = at;
+  while (end > 0 && /\s/.test(text[end - 1])) end -= 1;
+  let start = end;
+  while (start > 0 && /[A-Za-z0-9_$]/.test(text[start - 1])) start -= 1;
+  return text.slice(start, end);
+}
+
+function hasFStringPrefix(text, quoteAt) {
+  let start = quoteAt;
+  while (start > 0 && /[A-Za-z]/.test(text[start - 1])) start -= 1;
+  const prefix = text.slice(start, quoteAt);
+  if (!prefix || prefix.length > 2) return false;
+  if (start > 0 && /[A-Za-z0-9_$]/.test(text[start - 1])) return false;
+  return /[fF]/.test(prefix);
+}
+
+export function hasSingleArgReplace(text, depthLimit = 8) {
+  if (depthLimit <= 0) return true;
+  const src = String(text ?? "");
+  const stack = [];
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (stack.length === 0) {
+      if (ch !== "." || !src.startsWith(".replace", i)) continue;
+      if (/[A-Za-z0-9_$]/.test(src[i + 8] ?? "")) continue;
+      let open = i + 8;
+      while (open < src.length && /\s/.test(src[open])) open += 1;
+      if (src[open] !== "(") continue;
+      if (PATH_CLASS_BEFORE_REPLACE.test(identBefore(src, i))) return true;
+      stack.push({ kind: "replace", close: ")", sawComma: false, hasSecondArg: false, hasStarAfterComma: false, atArgStart: true, expectExpr: true });
+      i = open;
+      continue;
+    }
+    const top = stack.at(-1);
+    if (ch === "'" || ch === '"' || ch === "`") {
+      if (top.kind === "replace" && top.sawComma && !top.hasStarAfterComma) top.hasSecondArg = true;
+      top.atArgStart = false;
+      top.expectExpr = false;
+      const end = skipQuoted(src, i);
+      if (end >= src.length) return true;
+      if (ch === "`" || hasFStringPrefix(src, i)) {
+        const inner = src.slice(i + 1, end);
+        if (inner.includes(".replace") && hasSingleArgReplace(inner, depthLimit - 1)) return true;
+      }
+      i = end;
+      continue;
+    }
+    if (ch === "/" && top.expectExpr && src[i + 1] !== "/" && src[i + 1] !== "*") {
+      const end = skipRegexLiteral(src, i);
+      if (end > i) {
+        if (top.kind === "replace" && top.sawComma && !top.hasStarAfterComma) top.hasSecondArg = true;
+        top.atArgStart = false;
+        top.expectExpr = false;
+        i = end;
+        continue;
+      }
+    }
+    if (ch === "/" && src[i + 1] === "*") {
+      let end = i + 2;
+      while (end < src.length && !(src[end] === "*" && src[end + 1] === "/")) end += 1;
+      if (end >= src.length) return true;
+      i = end + 1;
+      continue;
+    }
+    if (ch === "#" && src[i - 1] !== ".") {
+      while (i < src.length && src[i] !== "\n") i += 1;
+      continue;
+    }
+    if (/\s/.test(ch)) continue;
+    if (ch === "." && src.startsWith(".replace", i) && !/[A-Za-z0-9_$]/.test(src[i + 8] ?? "")) {
+      let open = i + 8;
+      while (open < src.length && /\s/.test(src[open])) open += 1;
+      if (src[open] === "(") {
+        if (PATH_CLASS_BEFORE_REPLACE.test(identBefore(src, i))) return true;
+        if (top.kind === "replace" && top.sawComma && !top.hasStarAfterComma) top.hasSecondArg = true;
+        top.atArgStart = false;
+        top.expectExpr = false;
+        stack.push({ kind: "replace", close: ")", sawComma: false, hasSecondArg: false, hasStarAfterComma: false, atArgStart: true, expectExpr: true });
+        i = open;
+        continue;
+      }
+    }
+    if (ch === "(" || ch === "[" || ch === "{") {
+      if (top.kind === "replace" && top.sawComma && !top.hasStarAfterComma) top.hasSecondArg = true;
+      top.atArgStart = false;
+      top.expectExpr = false;
+      stack.push({ kind: "paren", close: ch === "(" ? ")" : ch === "[" ? "]" : "}", expectExpr: true });
+      continue;
+    }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      if (ch !== top.close) return true;
+      const frame = stack.pop();
+      if (frame.kind === "replace" && (frame.hasStarAfterComma || !frame.hasSecondArg)) return true;
+      if (stack.length > 0) {
+        stack.at(-1).atArgStart = false;
+        stack.at(-1).expectExpr = false;
+      }
+      continue;
+    }
+    if (ch === "," && top.kind === "replace") {
+      top.sawComma = true;
+      top.atArgStart = true;
+      top.expectExpr = true;
+      continue;
+    }
+    if (ch === "*" && top.kind === "replace" && top.sawComma && top.atArgStart) {
+      top.hasStarAfterComma = true;
+      top.atArgStart = false;
+      top.expectExpr = true;
+      continue;
+    }
+    if (top.kind === "replace" && top.sawComma && !top.hasStarAfterComma) top.hasSecondArg = true;
+    top.atArgStart = false;
+    top.expectExpr = /[=:?!&|;,+\-*%^~<>]/.test(ch);
+  }
+  return stack.length > 0;
+}
+
+const mutatesOrSpawns = (text) => MUTATES_OR_SPAWNS.test(text) || hasSingleArgReplace(text);
 const READ_CALLS = new Set(["readFileSync", "existsSync", "statSync", "lstatSync", "readdirSync", "require", "open"]);
 const ALLOWED_KW = new Set(["encoding", "errors", "mode"]);
 
@@ -51,7 +218,7 @@ export function stripReadCalls(text) {
     if (ch === ")" && stack.length) {
       const frame = stack.pop();
       const inner = text.slice(frame.open + 1, at);
-      if (READ_CALLS.has(frame.id) && !frame.dirty && !MUTATES_OR_SPAWNS.test(inner) && (frame.id !== "open" || openReadsOnly(inner))) {
+      if (READ_CALLS.has(frame.id) && !frame.dirty && !mutatesOrSpawns(inner) && (frame.id !== "open" || openReadsOnly(inner))) {
         spans.push([frame.start, at + 1]);
       } else if (frame.dirty && stack.length) {
         stack.at(-1).dirty = true;
@@ -103,7 +270,7 @@ export function readLocalScriptBundle(entryPath) {
 
 export function codeChanges(text, named) {
   const stripped = stripReadCalls(foldLiteralConcat(text));
-  return named(stripped) && MUTATES_OR_SPAWNS.test(stripped);
+  return named(stripped) && mutatesOrSpawns(stripped);
 }
 
 export function namesInCode(dir, command, named, trusted = () => false, checkRaw = false) {

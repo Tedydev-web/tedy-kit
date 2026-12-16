@@ -139,11 +139,14 @@ export function commandWords(segment, keep) {
 export const commandTokens = (segment, keep) => commandWords(segment, keep).tokens;
 
 export function kitScriptCall(segment) {
+  const { tokens: rawTokens, quoted } = strippedWords(segment);
+  const headProgram = basename(rawTokens[0] ?? "");
+  if (!KIT_SCRIPTS.includes(headProgram) && !INTERPRETER.test(headProgram)) return null;
   const all = tokenize(segment);
-  const tokens = strippedTokens(segment);
+  const tokens = withoutRedirects(rawTokens, quoted);
   const [word = "", ...args] = tokens;
   const program = basename(word);
-  const viaXargs = all.slice(0, all.length - tokens.length).some((token) => basename(token) === "xargs");
+  const viaXargs = all.slice(0, all.length - rawTokens.length).some((token) => basename(token) === "xargs");
   if (KIT_SCRIPTS.includes(program)) return { words: [program, ...args], viaXargs };
   if (!INTERPRETER.test(program)) return null;
   const { script, index } = scriptOperand(program, args);
@@ -430,38 +433,48 @@ export function hasPromptStringExpansion(segment) {
   return false;
 }
 
-export function unreadable(segment, piped = false) {
-  if (/^\s*\(\([\s\S]*(?:\$\(|`)/.test(segment)) return true;
-  if (hasPromptStringExpansion(segment)) return true;
+const shortToken = (value) => String(value ?? "").replace(/[\r\n]+/g, " ").slice(0, 40);
+
+export function unreadableCause(segment, piped = false) {
+  if (/^\s*\(\([\s\S]*(?:\$\(|`)/.test(segment)) return "arithmetic command evaluates a command substitution";
+  if (hasPromptStringExpansion(segment)) return "prompt-string expansion (@P or PS0/PS1/PS2/PS4/PROMPT_COMMAND)";
   const stripped = strippedWords(segment);
   const tokens = stripped.tokens;
   const [word = "", ...args] = tokens;
-  if (NOT_LITERAL.test(word) || EVAL_WORDS.has(word)) return true;
+  if (EVAL_WORDS.has(word)) return `builtin "${shortToken(word)}" evaluates dynamic shell code`;
+  if (NOT_LITERAL.test(word)) return `command word "${shortToken(word)}" is built at run time`;
   const program = basename(word);
-  if (hasSubscriptCommandExec(program, args) && !(PUBLISH.test(segment) && !/\b(?:git|gh|aws|ssh|scp|rsync|kubectl|terraform|rm)\b/.test(segment))) return true;
-  if (/\$'[^']*\\/.test(segment)) return true;
+  if (hasSubscriptCommandExec(program, args) && !(PUBLISH.test(segment) && !/\b(?:git|gh|aws|ssh|scp|rsync|kubectl|terraform|rm)\b/.test(segment))) return "array subscript or arithmetic evaluates a command substitution";
+  if (/\$'[^']*\\/.test(segment)) return "ANSI-C escape ($'...') can hide command names";
   const rawQuoted = [];
   const raw = tokenize(segment, rawQuoted);
   const leadingStdin = raw.slice(0, raw.length - tokens.length).some((tok, idx) => !rawQuoted[idx] && STDIN_FEED.test(tok));
-  if (raw.some((token, index) => RUNNERS.has(basename(token)) && raw.slice(index + 1).some((arg) => /\s/.test(arg) && githubInCode(arg)))) return true;
+  const runnerWithGh = raw.find((token, index) => RUNNERS.has(basename(token)) && raw.slice(index + 1).some((arg) => /\s/.test(arg) && githubInCode(arg)));
+  if (runnerWithGh) return `runner "${shortToken(basename(runnerWithGh))}" wraps an argument mentioning gh/GitHub`;
   const carries = (token) => token.split(/\s+/).some((part) => ["git", "gh"].includes(basename(part)) || SHELLS.has(basename(part)) || INTERPRETER.test(basename(part)));
-  if (LOCAL_RUNNERS.has(program) && (program !== "find" || args.some((arg) => FIND_EXEC.test(arg))) && args.some(carries)) return true;
-  if (raw.some((token, index) => basename(token) === "flock" && raw.slice(index + 1).some((arg) => arg === "-c" || /^--command(=|$)/.test(arg)))) return true;
-  if ((!word || /^\d*[<>]/.test(word)) && raw.some((token, index) => ["sudo", "doas"].includes(basename(token)) && raw.slice(index + 1).some((arg) => SUDO_SHELL.test(arg)))) return true;
-  if (SHELLS.has(program)) return args.some((arg) => /^-[a-zA-Z]*[cs]/.test(arg) || arg === "<<<" || arg === "<") || readsUnreadableCode(program, args, piped || leadingStdin);
-  if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped || leadingStdin)) return true;
+  if (LOCAL_RUNNERS.has(program) && (program !== "find" || args.some((arg) => FIND_EXEC.test(arg))) && args.some(carries)) return `runner "${shortToken(program)}" executes a nested shell, git, gh, or interpreter`;
+  if (raw.some((token, index) => basename(token) === "flock" && raw.slice(index + 1).some((arg) => arg === "-c" || /^--command(=|$)/.test(arg)))) return "flock -c runs an opaque command string";
+  if ((!word || /^\d*[<>]/.test(word)) && raw.some((token, index) => ["sudo", "doas"].includes(basename(token)) && raw.slice(index + 1).some((arg) => SUDO_SHELL.test(arg)))) return "sudo/doas starts an interactive shell";
+  if (SHELLS.has(program)) {
+    return args.some((arg) => /^-[a-zA-Z]*[cs]/.test(arg) || arg === "<<<" || arg === "<") || readsUnreadableCode(program, args, piped || leadingStdin)
+      ? `shell "${shortToken(program)}" runs code from -c/-s, stdin, heredoc, or pipe`
+      : null;
+  }
+  if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped || leadingStdin)) return `interpreter "${shortToken(program)}" reads code from stdin, heredoc, or pipe`;
   const variable = INTERPRETER.test(program) ? variableScriptArguments(program, args) : null;
-  if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return true;
-  if (INTERPRETER.test(program) && scriptOperand(program, args).inline && !args.some((arg) => arg === "--test" || arg === "--run") && inlineCodeBlocked(segment)) return true;
+  if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return `interpreter "${shortToken(program)}" builds a publish script path dynamically`;
+  if (INTERPRETER.test(program) && scriptOperand(program, args).inline && !args.some((arg) => arg === "--test" || arg === "--run") && inlineCodeBlocked(segment)) return `inline "${shortToken(program)}" code mentions gh/GitHub or spawns a guarded CLI`;
   if (program === "git") {
     const cleanArgs = withoutRedirects(args, stripped.quoted.slice(1));
     const { config, configEnv, index } = gitOptions(cleanArgs, "/");
-    if (NOT_LITERAL.test(cleanArgs[index] ?? "")) return true;
-    if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return true;
-    if (cleanArgs[index] === "config" && cleanArgs.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(cleanArgs.slice(index + 1))) return true;
+    if (NOT_LITERAL.test(cleanArgs[index] ?? "")) return `git subcommand "${shortToken(cleanArgs[index])}" is built at run time`;
+    if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return "git -c alias/core or --config-env overrides what git runs";
+    if (cleanArgs[index] === "config" && cleanArgs.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(cleanArgs.slice(index + 1))) return "git config modifies alias/core";
   }
-  return false;
+  return null;
 }
+
+export const unreadable = (segment, piped = false) => Boolean(unreadableCause(segment, piped));
 
 function batchCommands(commands) {
   let list = commands;

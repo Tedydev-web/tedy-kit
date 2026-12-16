@@ -81,3 +81,25 @@ test("a failed check names a non-Error throw by its own text", async () => {
   assert.match(checkFailed({ toString() { throw new Error("boom"); } }, "Bash", 42).reason, /could not read this command \(boom\)/);
   assert.match(checkFailed("node /k/github-write.mjs reply 1 2 --body x", "Bash", "odd").reason, /\(odd\)/);
 });
+
+test("publish-batch.mjs strips shell redirection tokens like 2>&1 before reading batch arguments", async () => {
+  const { evaluate } = await import("../gates/git-gate.mjs");
+  const { batchSummary } = await import("../lib/publish-batch.mjs");
+  const dir = tempDir("tedy-batch-redir-");
+  const batchFile = join(dir, "batch.json");
+  const items = [["github-write.mjs", "reply", "1", "2", "--body", "ok", "--repo", "o/r"]];
+  writeFileSync(batchFile, JSON.stringify({ items }));
+  const summary = batchSummary(items, dir);
+  const quotedSummary = `'${summary.replace(/'/g, "'\\''")}'`;
+  const leadingRedir = evaluate(`node /k/scripts/publish-batch.mjs 2>&1 ${batchFile} --shows ${quotedSummary}`, dir);
+  assert.equal(leadingRedir.ask, true);
+  assert.equal(leadingRedir.reason, summary);
+  const trailingRedir = evaluate(`node /k/scripts/publish-batch.mjs ${batchFile} --shows ${quotedSummary} 2>&1`, dir);
+  assert.equal(trailingRedir.ask, true);
+  assert.equal(trailingRedir.reason, summary);
+  const devNullRedir = evaluate(`node /k/scripts/publish-batch.mjs ${batchFile} --shows ${quotedSummary} 2> /dev/null`, dir);
+  assert.equal(devNullRedir.ask, true);
+  assert.equal(devNullRedir.reason, summary);
+  const summaryWithRedir = evaluate(`node /k/scripts/publish-batch.mjs 2>&1 ${batchFile} --summary`, dir);
+  assert.equal(summaryWithRedir.allow, true);
+});

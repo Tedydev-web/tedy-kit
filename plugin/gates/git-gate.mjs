@@ -40,13 +40,14 @@ import {
   kitScriptCall,
   strippedWords,
   unreadable,
+  unreadableCause,
 } from "../lib/shell-unreadable.mjs";
 import { check as checkQuoted } from "./publish-quote-gate.mjs";
 import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
 import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
 import { maskedTestRun, testExitReason } from "../lib/test-exit-status.mjs";
 
-export { CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, bashInputs, commandTokens, dataOnlyCommand, kitScriptCall, splitSegments, strippedWords, tokenize, unreadable };
+export { CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, bashInputs, commandTokens, dataOnlyCommand, kitScriptCall, splitSegments, strippedWords, tokenize, unreadable, unreadableCause };
 
 const STASH_MESSAGE = /^(-[a-zA-Z]*m|--message(=|$))/;
 const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "grep", "fetch", "rev-parse", "branch", "ls-files", "remote", "describe", "blame", "reflog"]);
@@ -689,7 +690,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   for (const { text: segment, piped, dir, comment } of parts) {
     const action = classify(segment, dir);
     if (action.kind === "cd") continue;
-    if (!comment && unreadable(segment, piped)) rewriteFor(UNREADABLE_REASON);
+    const unreadableWhy = comment ? null : unreadableCause(segment, piped);
+    if (unreadableWhy) rewriteFor(`tedy gate: this command runs code the gate cannot read (${unreadableWhy}). ${REWRITE}`);
     const scriptCall = kitScriptCall(segment);
     if (scriptCall?.words[0] === "publish-batch.mjs") {
       const batch = batchVerdict(scriptCall.words.slice(1), dir, { gates, projectsDir, settingsFile, hostAsk });
