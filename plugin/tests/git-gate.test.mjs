@@ -746,3 +746,14 @@ test("git-gate unreadable rejections pinpoint the specific offending construct w
     assert.doesNotMatch(result.reason, mustNotMatch, `${command} -> ${result.reason}`);
   }
 });
+
+test("a literal repository link printed by a script is data and dynamic command contents stay private", () => {
+  for (const command of [
+    `node -e 'console.log("https://github.com/org/repo")'`,
+    `python3 -c 'print("https://github.com/org/repo/blob/main/README.md")'`,
+  ]) assert.equal(evaluate(command, "/w").allow, true);
+  assert.equal(evaluate(`node -e 'fetch("https://github.com/org/repo")'`, "/w").allow, false);
+  const result = evaluate("git ${SUBCOMMAND:-private_marker}", "/w");
+  assert.equal(result.allow, false);
+  assert.doesNotMatch(result.reason, /private_marker/);
+});

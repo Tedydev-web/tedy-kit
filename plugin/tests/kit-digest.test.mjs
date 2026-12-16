@@ -3,10 +3,31 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { check, commitTypes, compareCacheCost, earlierWork, prOutcomes, spendBy, spendByModel, transcriptEntries } from "../lib/kit-digest.mjs";
+import { check, classifyCostMetrics, commitTypes, compareCacheCost, earlierWork, prOutcomes, spendBy, spendByModel, transcriptEntries } from "../lib/kit-digest.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SINCE = Date.parse("2026-11-15T00:00:00Z");
+
+test("a known 5m split, including zero, determines the missing 1h remainder", () => {
+  for (const five of [4_000, 0]) {
+    const usage = { cache_creation_input_tokens: 10_000, cache_creation: { ephemeral_5m_input_tokens: five } };
+    const entries = [{ id: "partial", at: "2026-11-20T00:00:00Z", model: "test", usage }];
+    const model = spendByModel(entries, SINCE).test;
+    assert.equal(model.ephemeral5m, five);
+    assert.equal(model.ephemeral1h, 10_000 - five);
+    assert.equal(compareCacheCost(entries, SINCE).effectiveInputMultiplier, five ? 1.7 : 2);
+  }
+});
+
+test("missing or malformed billing does not report a measured dollar amount", () => {
+  for (const costUsd of [null, undefined, "Infinity", -1, true]) {
+    const entries = [{ id: "unpriced", at: "2026-11-20T00:00:00Z", model: "test", usage: { input_tokens: 20 }, costUsd }];
+    const metrics = classifyCostMetrics(spendByModel(entries, SINCE));
+    assert.equal(metrics.costStatus, "UNAVAILABLE");
+    assert.equal(metrics.measuredUsd, null);
+    assert.equal(metrics.unpricedCalls, 1);
+  }
+});
 
 test("commitTypes counts conventional types and keeps feat and fix subjects", () => {
   const facts = commitTypes(["feat(compat): add --handled", "fix: stop a crash", "docs: add CLAUDE.md", "build: release 0.19.0", "Merge branch x"]);

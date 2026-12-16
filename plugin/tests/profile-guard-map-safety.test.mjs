@@ -142,6 +142,9 @@ test("read-only scripts using two-arg string .replace() pass while Python Path.r
   const pyOsReplace = join(dir, "overwrite-os.py");
   writeFileSync(pyOsReplace, `import os\nos.replace("/tmp/x", ${JSON.stringify(map)})\n`);
   const blockedScripts = [
+    ["os-alias.py", `import os as filesystem\nfilesystem.replace("source", ${JSON.stringify(map)})\n`],
+    ["path-alias.py", `from pathlib import Path as File\nFile.replace(File("source"), ${JSON.stringify(map)})\n`],
+    ["unknown-receiver.py", `from helper import files\nfiles.replace("source", ${JSON.stringify(map)})\n`],
     ["overwrite-apostrophe.py", `# don't overwrite\nfrom pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)})\n`],
     ["overwrite-fstring.py", `from pathlib import Path\nf"{Path('/tmp/x').replace(${JSON.stringify(map)})}"\n`],
     ["overwrite-nested-fstring.py", `from pathlib import Path\n"".replace("a", f"{Path('/tmp/x').replace(${JSON.stringify(map)})}")\n`],

@@ -694,6 +694,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     if (unreadableWhy) rewriteFor(`tedy gate: this command runs code the gate cannot read (${unreadableWhy}). ${REWRITE}`);
     const scriptCall = kitScriptCall(segment);
     if (scriptCall?.words[0] === "publish-batch.mjs") {
+      if (!scriptCall.viaXargs && (scriptCall.words.length === 1 || (scriptCall.words.length === 2 && ["-h", "--help"].includes(scriptCall.words[1])))) continue;
       const batch = batchVerdict(scriptCall.words.slice(1), dir, { gates, projectsDir, settingsFile, hostAsk });
       if (batch.allow) continue;
       if (!batch.ask) return batch;

@@ -3,6 +3,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, rea
 import { basename, join, resolve } from "node:path";
 import { atomicWriteSync, isUserPrompt, logGate, readTranscriptTail } from "./hook-io.mjs";
 import { profileDir } from "./profile-config.mjs";
+import { parseArgs } from "./publish-args.mjs";
 import { withoutRedirects } from "./shell-program-arguments.mjs";
 import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -185,9 +186,9 @@ function commandFileHashes(commandText, cwd, state) {
     const quoted = [];
     const tokens = withoutRedirects(tokenize(text, quoted), quoted);
     const publishBatchAt = tokens.findIndex((token) => /(?:^|\/)publish-batch\.mjs$/.test(token));
-    if (publishBatchAt !== -1 && tokens[publishBatchAt + 1] && !tokens[publishBatchAt + 1].startsWith("-")) {
-      const batchFile = resolve(dir, expandHome(tokens[publishBatchAt + 1]));
-      Object.assign(hashes, collectBatchFileHashes(batchFile, dir));
+    if (publishBatchAt !== -1) {
+      const [file] = parseArgs(tokens.slice(publishBatchAt + 1)).positional;
+      if (file) Object.assign(hashes, collectBatchFileHashes(resolve(dir, expandHome(file)), dir));
     }
     for (let index = 0; index < tokens.length; index += 1) {
       const token = tokens[index];

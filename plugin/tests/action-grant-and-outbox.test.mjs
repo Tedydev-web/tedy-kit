@@ -4,11 +4,25 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { holdOrAllow, recordActionGrants } from "../lib/action-grant.mjs";
+import { actionFingerprint, holdOrAllow, recordActionGrants } from "../lib/action-grant.mjs";
 import { listUndo, popUndo, recordUndo } from "../lib/undo.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const OUTBOX_SCRIPT = new URL("../scripts/outbox.mjs", import.meta.url).pathname;
+
+test("approval hashes follow the batch positional even after flags and redirects", () => {
+  const cwd = tempDir("tedy-batch-flags-");
+  const draft = join(cwd, "note.md");
+  writeFileSync(join(cwd, "batch.json"), JSON.stringify({ items: [["github-write.mjs", "post", "note.md"]] }));
+  for (const args of ['--shows "summary" 2>&1 batch.json', '--moves "summary" batch.json 2> /dev/null', 'batch.json --shows "summary"']) {
+    const input = { cwd, tool_name: "Bash", tool_input: { command: `node /k/publish-batch.mjs ${args}` } };
+    writeFileSync(draft, "original");
+    const before = actionFingerprint(input).fingerprint;
+    assert.equal(actionFingerprint(input).fingerprint, before);
+    writeFileSync(draft, "modified");
+    assert.notEqual(actionFingerprint(input).fingerprint, before, args);
+  }
+});
 
 test("unstaged one-way door auto-stages an AP token, denies, and passes once AskUserQuestion approves the exact payload", () => {
   const state = tempDir("tedy-grant-state-");

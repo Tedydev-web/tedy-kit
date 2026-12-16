@@ -99,6 +99,11 @@ function formatUsdDisplay(usd) {
   return `$${usd.toFixed(2)}`;
 }
 
+function reportedCost(value) {
+  const amount = typeof value === "string" ? Number(value) : value;
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 export function classifyCostMetrics(models = {}) {
   let totalCalls = 0;
   let subagentCalls = 0;
@@ -113,7 +118,7 @@ export function classifyCostMetrics(models = {}) {
     totalCalls += Number(row?.calls) || 0;
     subagentCalls += Number(row?.subagentCalls) || 0;
     unpricedCalls += Number(row?.unpricedCalls) || 0;
-    measuredUsd += Number(row?.costUsd) || 0;
+    measuredUsd += reportedCost(row?.costUsd) ?? 0;
     totalInput += Number(row?.input) || 0;
     totalCacheRead += Number(row?.cacheRead) || 0;
     totalOutput += Number(row?.output) || 0;
@@ -151,7 +156,7 @@ export function classifyCostMetrics(models = {}) {
     pricedCalls,
     unpricedCalls,
     pricedPct,
-    measuredUsd: roundedUsd,
+    measuredUsd: costStatus === "UNAVAILABLE" ? null : roundedUsd,
     totalTokens: totalInput + totalCacheRead + totalOutput,
     totalOutput,
     totalErrors,
@@ -229,7 +234,7 @@ function dedupeUsageEntries(entries, since) {
     const outTokens = Number(entry.usage?.output_tokens) || 0;
     const errCount = Number(entry.errors) || 0;
     const gateHoldCount = Number(entry.gateHolds) || 0;
-    const costUsd = entry.isSubagent ? 0 : Number(entry.costUsd) || 0;
+    const costUsd = entry.isSubagent ? null : reportedCost(entry.costUsd);
     if (!prev) {
       byId.set(entry.id, { ...entry, errors: errCount, gateHolds: gateHoldCount, costUsd });
       continue;
@@ -243,14 +248,18 @@ function dedupeUsageEntries(entries, since) {
   return [...byId.values()];
 }
 
+function tokenCount(value) {
+  const count = typeof value === "string" && value.trim() ? Number(value) : value;
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
 function splitCacheWrites(usage) {
-  const rawCw = Math.max(0, Number(usage?.cache_creation_input_tokens) || 0);
-  const raw5m = Math.max(0, Number(usage?.cache_creation?.ephemeral_5m_input_tokens) || 0);
-  const raw1h = Math.max(0, Number(usage?.cache_creation?.ephemeral_1h_input_tokens) || 0);
-  const cw = Math.max(rawCw, raw5m + raw1h);
-  const e1h = Math.min(cw, raw1h);
-  const e5m = cw - e1h;
-  return { cw, e5m, e1h };
+  const total = tokenCount(usage?.cache_creation_input_tokens);
+  const five = tokenCount(usage?.cache_creation?.ephemeral_5m_input_tokens);
+  const hour = tokenCount(usage?.cache_creation?.ephemeral_1h_input_tokens);
+  const cw = Math.max(total ?? 0, (five ?? 0) + (hour ?? 0));
+  const e1h = hour ?? (five === null ? 0 : cw - five);
+  return { cw, e5m: cw - e1h, e1h };
 }
 
 export function spendBy(entries, since, owner) {
@@ -905,7 +914,7 @@ export async function transcriptEntries(since, root, agyBrains) {
           ...(split.thinkingLevel ? { thinkingLevel: split.thinkingLevel } : {}),
           ...(fileReads.length ? { fileReads } : {}),
           ...(fileWrites.length ? { fileWrites } : {}),
-          costUsd: isSubagent ? 0 : Number(entry.cost_usd ?? entry.total_cost_usd ?? 0),
+          costUsd: isSubagent ? 0 : reportedCost(entry.cost_usd ?? entry.total_cost_usd),
           errors: entry.status === "ERROR" ? 1 : 0,
           usage: {
             input_tokens: entry.input_tokens ?? 0,

@@ -71,7 +71,9 @@ const RAW_GITHUB_URL = /https?:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9._~:/?
 const SUBPROCESS_CALL = /\b(?:child_process|execSync|execFileSync|spawnSync|execFile|spawn|fork|subprocess|os\.(?:system|popen|exec\w*|spawn\w*)|Bun\.spawn(?:Sync)?|Deno\.Command)\b|(?<!\.)\b(?:system|exec|shell_exec|popen)\s*\(/;
 const GUARDED_SUBPROCESS_TARGET = /\b(?:git|aws|ssh|scp|sftp|rsync|kubectl|terraform|ansible(?:-playbook)?|pass|gpg2?)\b/;
 const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1"));
+const PRINT_REPO_URL = /^\s*(?:node -e 'console\.log|python3? -c 'print)\("https:\/\/github\.com\/[\w.-]+\/[\w./-]+"\)'\s*$/;
 const inlineCodeBlocked = (text) => {
+  if (PRINT_REPO_URL.test(text)) return false;
   const cleaned = text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1");
   return /\bgh\b|github/i.test(cleaned) || (SUBPROCESS_CALL.test(cleaned) && GUARDED_SUBPROCESS_TARGET.test(cleaned));
 };
@@ -434,6 +436,7 @@ export function hasPromptStringExpansion(segment) {
 }
 
 const shortToken = (value) => String(value ?? "").replace(/[\r\n]+/g, " ").slice(0, 40);
+const dynamicWord = (word) => /^\$[A-Za-z_]\w{0,38}$/.test(word) ? ` "${word}"` : "";
 
 export function unreadableCause(segment, piped = false) {
   if (/^\s*\(\([\s\S]*(?:\$\(|`)/.test(segment)) return "arithmetic command evaluates a command substitution";
@@ -442,7 +445,7 @@ export function unreadableCause(segment, piped = false) {
   const tokens = stripped.tokens;
   const [word = "", ...args] = tokens;
   if (EVAL_WORDS.has(word)) return `builtin "${shortToken(word)}" evaluates dynamic shell code`;
-  if (NOT_LITERAL.test(word)) return `command word "${shortToken(word)}" is built at run time`;
+  if (NOT_LITERAL.test(word)) return `command word${dynamicWord(word)} is built at run time`;
   const program = basename(word);
   if (hasSubscriptCommandExec(program, args) && !(PUBLISH.test(segment) && !/\b(?:git|gh|aws|ssh|scp|rsync|kubectl|terraform|rm)\b/.test(segment))) return "array subscript or arithmetic evaluates a command substitution";
   if (/\$'[^']*\\/.test(segment)) return "ANSI-C escape ($'...') can hide command names";
@@ -467,7 +470,7 @@ export function unreadableCause(segment, piped = false) {
   if (program === "git") {
     const cleanArgs = withoutRedirects(args, stripped.quoted.slice(1));
     const { config, configEnv, index } = gitOptions(cleanArgs, "/");
-    if (NOT_LITERAL.test(cleanArgs[index] ?? "")) return `git subcommand "${shortToken(cleanArgs[index])}" is built at run time`;
+    if (NOT_LITERAL.test(cleanArgs[index] ?? "")) return `git subcommand${dynamicWord(cleanArgs[index])} is built at run time`;
     if (configEnv || config.some((entry) => /^(alias|core)\./i.test(entry))) return "git -c alias/core or --config-env overrides what git runs";
     if (cleanArgs[index] === "config" && cleanArgs.slice(index + 1).some((arg) => /^(alias|core)\./i.test(arg)) && !configReads(cleanArgs.slice(index + 1))) return "git config modifies alias/core";
   }

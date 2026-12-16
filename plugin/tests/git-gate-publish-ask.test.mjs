@@ -103,3 +103,14 @@ test("publish-batch.mjs strips shell redirection tokens like 2>&1 before reading
   const summaryWithRedir = evaluate(`node /k/scripts/publish-batch.mjs 2>&1 ${batchFile} --summary`, dir);
   assert.equal(summaryWithRedir.allow, true);
 });
+
+test("batch usage and help stay readable with redirects, but missing inputs cannot publish", async () => {
+  const { evaluate } = await import("../gates/git-gate.mjs");
+  const dir = tempDir("tedy-batch-usage-");
+  const base = "node /k/scripts/publish-batch.mjs";
+  for (const arg of ["", "--help", "-h"]) assert.equal(evaluate(`${base} ${arg} 2>&1 | head -10`, dir).allow, true);
+  for (const arg of ["--shows summary", "--moves summary", "'2>&1'", "--help --shows summary"]) {
+    assert.equal(evaluate(`${base} ${arg}`, dir).allow, false);
+  }
+  assert.equal(evaluate(`xargs ${base} 2>&1`, dir).allow, false);
+});

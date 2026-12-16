@@ -174,6 +174,28 @@ export function hasSingleArgReplace(text, depthLimit = 8) {
   return stack.length > 0;
 }
 
+const JS_RUNTIME = /^(?:node|deno|bun|tsx|ts-node)[\d.]*$|^(?:javascript|typescript)$/;
+const REPLACE_CALL = /\.\s*replace\s*\(/;
+
+function ambiguousReplace(text, language) {
+  if (JS_RUNTIME.test(language) || !REPLACE_CALL.test(text)) return false;
+  if (!/^python[\d.]*$/.test(language)) return true;
+  const strings = new Set();
+  for (const line of text.split(/\r?\n/)) {
+    const code = line.trim();
+    if (!code || code.startsWith("#")) continue;
+    if (/^[A-Za-z_]\w*\s*=\s*\d+$/.test(code)) continue;
+    const literal = /^([A-Za-z_]\w*)\s*=\s*(?:"[^"\\]*"|'[^'\\]*')$/.exec(code);
+    if (literal) {
+      strings.add(literal[1]);
+      continue;
+    }
+    const printed = /^print\(\s*(?:([A-Za-z_]\w*)|"[^"\\]*"|'[^'\\]*')\.replace\((.*)\)\s*\)$/.exec(code);
+    if (!printed || (printed[1] && !strings.has(printed[1])) || REPLACE_CALL.test(printed[2])) return true;
+  }
+  return false;
+}
+
 const mutatesOrSpawns = (text) => MUTATES_OR_SPAWNS.test(text) || hasSingleArgReplace(text);
 const READ_CALLS = new Set(["readFileSync", "existsSync", "statSync", "lstatSync", "readdirSync", "require", "open"]);
 const ALLOWED_KW = new Set(["encoding", "errors", "mode"]);
@@ -268,8 +290,10 @@ export function readLocalScriptBundle(entryPath) {
   return foldLiteralConcat(combined);
 }
 
-export function codeChanges(text, named) {
-  const stripped = stripReadCalls(foldLiteralConcat(text));
+export function codeChanges(text, named, language) {
+  const folded = foldLiteralConcat(text);
+  if (ambiguousReplace(folded, language) && named(folded)) return true;
+  const stripped = stripReadCalls(folded);
   return named(stripped) && mutatesOrSpawns(stripped);
 }
 
@@ -277,7 +301,7 @@ export function namesInCode(dir, command, named, trusted = () => false, checkRaw
   const [program, ...args] = command;
   if (!program || !(INTERPRETER.test(basename(program)) || SHELLS.has(basename(program)))) return false;
   const shell = SHELLS.has(basename(program));
-  const check = (text) => (shell || checkRaw ? named(foldLiteralConcat(text)) : codeChanges(text, named));
+  const check = (text) => (shell || checkRaw ? named(foldLiteralConcat(text)) : codeChanges(text, named, basename(program)));
   if (args.some(check)) return true;
   const { script, index, inline } = scriptOperand(basename(program), args);
   if (inline && !shell) return check(args.join("\n"));
@@ -291,7 +315,7 @@ export function namesInCode(dir, command, named, trusted = () => false, checkRaw
   }
   try {
     const body = readLocalScriptBundle(path);
-    return shell || checkRaw ? named(body) : codeChanges(`${body}\n${args.slice(index + 1).join("\n")}`, named);
+    return check(`${body}\n${args.slice(index + 1).join("\n")}`);
   } catch {
     return true;
   }
