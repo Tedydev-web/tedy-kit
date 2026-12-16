@@ -122,3 +122,60 @@ test("project-map.mjs set asks before it turns a repo writable or removes the tr
   assert.equal(set("repos.1.readonly", "true"), null);
   assert.equal(set("repos.0.branch", "main"), null);
 });
+
+test("read-only scripts using two-arg string .replace() pass while Python Path.replace() and os.replace() still ask", () => {
+  const { profile, map, check } = places();
+  const dir = tempDir("tedy-map-guard-replace-");
+  const jsRead = join(dir, "audit-log.mjs");
+  writeFileSync(
+    jsRead,
+    `import { readFileSync } from "node:fs";\nconst raw = readFileSync("/tmp/log.txt", "utf8");\nconsole.log(raw.replace(/infra\\.json/g, "X"), ${JSON.stringify(map)}.replace(/^\\//, ""));\n`,
+  );
+  const pyStrReplace = join(dir, "audit.py");
+  writeFileSync(pyStrReplace, `text = "infra.json"\nprint(text.replace("infra.json", "ok"))\n`);
+  const pyPathReplace = join(dir, "overwrite.py");
+  writeFileSync(pyPathReplace, `from pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)})\n`);
+  const pyTrailingComma = join(dir, "overwrite-comma.py");
+  writeFileSync(pyTrailingComma, `from pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)},)\n`);
+  const pyCommentBypass = join(dir, "overwrite-comment.py");
+  writeFileSync(pyCommentBypass, `from pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)} # , fake\n)\n`);
+  const pyOsReplace = join(dir, "overwrite-os.py");
+  writeFileSync(pyOsReplace, `import os\nos.replace("/tmp/x", ${JSON.stringify(map)})\n`);
+  const blockedScripts = [
+    ["os-alias.py", `import os as filesystem\nfilesystem.replace("source", ${JSON.stringify(map)})\n`],
+    ["path-alias.py", `from pathlib import Path as File\nFile.replace(File("source"), ${JSON.stringify(map)})\n`],
+    ["unknown-receiver.py", `from helper import files\nfiles.replace("source", ${JSON.stringify(map)})\n`],
+    ["overwrite-apostrophe.py", `# don't overwrite\nfrom pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)})\n`],
+    ["overwrite-fstring.py", `from pathlib import Path\nf"{Path('/tmp/x').replace(${JSON.stringify(map)})}"\n`],
+    ["overwrite-nested-fstring.py", `from pathlib import Path\n"".replace("a", f"{Path('/tmp/x').replace(${JSON.stringify(map)})}")\n`],
+    ["overwrite-tight-comment.py", `from pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)}#,1\n)\n`],
+    ["overwrite-ident-comment.py", `from pathlib import Path\ntarget = ${JSON.stringify(map)}\nPath("/tmp/x").replace(target#,1\n)\n`],
+    ["overwrite-nested-call.py", `from pathlib import Path\n"".replace("", str(Path("/tmp/x").replace(${JSON.stringify(map)})))\n`],
+    ["overwrite-unbound-path.py", `from pathlib import Path\nPath.replace(Path("/tmp/x"), ${JSON.stringify(map)})\n`],
+    ["overwrite-unbound-posix.py", `from pathlib import PosixPath\nPosixPath.replace(PosixPath("/tmp/x"), ${JSON.stringify(map)})\n`],
+    ["overwrite-unbound-win.py", `from pathlib import WindowsPath\nWindowsPath.replace(WindowsPath("/tmp/x"), ${JSON.stringify(map)})\n`],
+    ["overwrite-star-args.py", `from pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)}, *())\n`],
+    ["overwrite-star-kwargs.py", `from pathlib import Path\nPath("/tmp/x").replace(${JSON.stringify(map)}, **{})\n`],
+  ];
+  const allowedScripts = [
+    ["read-floor-div.py", `n = 6\ntext = ${JSON.stringify(map)}\nprint(text.replace(${JSON.stringify(map)}, "x" * (n // 2)))\n`],
+    ["read-floor-div-count.py", `n = 4\ntext = ${JSON.stringify(map)}\nprint(text.replace(${JSON.stringify(map)}, "ok", n // 2))\n`],
+  ];
+  assert.equal(check("Bash", { command: `node ${jsRead}` }), null);
+  assert.equal(check("Bash", { command: `python3 ${pyStrReplace}` }), null);
+  assert.equal(check("Bash", { command: `python3 ${pyPathReplace}` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `python3 ${pyTrailingComma}` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `python3 ${pyCommentBypass}` }), UNDIFFABLE_TIER_REASON);
+  assert.equal(check("Bash", { command: `python3 ${pyOsReplace}` }), UNDIFFABLE_TIER_REASON);
+  for (const [name, source] of blockedScripts) {
+    const file = join(dir, name);
+    writeFileSync(file, source);
+    assert.equal(check("Bash", { command: `python3 ${file}` }), UNDIFFABLE_TIER_REASON, name);
+  }
+  for (const [name, source] of allowedScripts) {
+    const file = join(dir, name);
+    writeFileSync(file, source);
+    assert.equal(check("Bash", { command: `python3 ${file}` }), null, name);
+  }
+  assert.ok(profile);
+});

@@ -9,6 +9,8 @@ This page states how `tedy-kit` classifies every action into three tiers so rout
 
 ## Three-tier action model
 
+The gate and grant fingerprint both remove unquoted shell redirections before reading batch arguments. The CLI and grant use the same positional parser in `plugin/lib/publish-args.mjs`, including when flags precede the file. A changed batch or referenced draft invalidates approval. A direct invocation with no arguments or just a help flag can display usage without approval.
+
 ### Tier 0 — Auto-allow (provably safe reads and reversible two-way doors)
 
 - **Canonical script contracts (`plugin/lib/script-contracts.mjs` and `plugin/lib/cli-registry.mjs`).** Plain, non-redirected, non-piped invocations of trusted kit scripts (`project-map.mjs get|resolve|missing|doctor|explain|schema|discover`, `project-state.mjs get`, `pending.mjs list`, `evidence.mjs check`, `infra-run.mjs read|preview`, `github-write.mjs --dry-run`, `publish-batch.mjs --summary|--moves`, `outbox.mjs summary|list`, `undo.mjs list`, `approval-load.mjs`, `pr-execution-surface.mjs`, `pr-env-names.mjs`, `labels.mjs`, `dual-host-smoke.mjs check|dist-check|fixture-smoke` (excluding `--live-claude`), `prior-art-sweep.mjs --list-domains`, and repo-local `kit-ctl.mjs check|inspect|trace-slice|adr|impact|audit` without `--repo`) return explicit `allow`; mutating verbs (`outbox.mjs stage|clear`, `draft-lint.mjs pr-comment|carry`, `doc-comment-file.mjs post`) are excluded from read-only contracts, and strict flag schemas (`plugin/lib/cli-flags.mjs`) fail closed on unknown or incomplete flags.

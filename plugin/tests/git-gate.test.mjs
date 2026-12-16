@@ -727,3 +727,33 @@ test("pushExempt matches symlinked paths and linked worktrees of an exempt repos
   assert.equal(evaluate("git push origin HEAD:main", repo, { gates: { ...ALL_GATES_ON, pushExempt: [link] } }).allow, true);
   assert.equal(evaluate("git push origin HEAD:main", wt, { gates: { ...ALL_GATES_ON, pushExempt: [link] } }).allow, true);
 });
+
+test("git-gate unreadable rejections pinpoint the specific offending construct without weakening refusal", () => {
+  const cases = [
+    ["eval 'git status'", /builtin "eval"/, /git -c alias\/core/],
+    ["python3 - <<'PY'\nprint(1)\nPY", /interpreter "python3" reads code/, /builtin "eval"/],
+    ["node -e 'console.log(\"gh\")'", /inline "node" code mentions gh\/GitHub or spawns a guarded CLI/, /heredoc or stdin/],
+    ["bash <<'EOF'\ngit status\nEOF", /shell "bash" runs code/, /git -c alias\/core/],
+    ["git -c core.sshCommand=evil fetch", /git -c alias\/core/, /builtin "eval"/],
+    ["$CMD status", /command word "\$CMD" is built at run time/, /git -c alias\/core/],
+  ];
+  for (const [command, mustMatch, mustNotMatch] of cases) {
+    const result = evaluate(command, "/w");
+    assert.equal(result.allow, false, command);
+    assert.notEqual(result.ask, true, command);
+    assert.match(result.reason, /runs code the gate cannot read/, command);
+    assert.match(result.reason, mustMatch, `${command} -> ${result.reason}`);
+    assert.doesNotMatch(result.reason, mustNotMatch, `${command} -> ${result.reason}`);
+  }
+});
+
+test("a literal repository link printed by a script is data and dynamic command contents stay private", () => {
+  for (const command of [
+    `node -e 'console.log("https://github.com/org/repo")'`,
+    `python3 -c 'print("https://github.com/org/repo/blob/main/README.md")'`,
+  ]) assert.equal(evaluate(command, "/w").allow, true);
+  assert.equal(evaluate(`node -e 'fetch("https://github.com/org/repo")'`, "/w").allow, false);
+  const result = evaluate("git ${SUBCOMMAND:-private_marker}", "/w");
+  assert.equal(result.allow, false);
+  assert.doesNotMatch(result.reason, /private_marker/);
+});

@@ -19238,6 +19238,11 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/publish-args.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/lib/publish-batch.mjs",
       "kind": "specifies"
     },
@@ -21269,6 +21274,16 @@
     {
       "from": "plugin/lib/action-grant.mjs",
       "to": "plugin/lib/profile-config.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/action-grant.mjs",
+      "to": "plugin/lib/publish-args.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/action-grant.mjs",
+      "to": "plugin/lib/shell-program-arguments.mjs",
       "kind": "imports"
     },
     {
@@ -23649,6 +23664,11 @@
     {
       "from": "plugin/lib/publish-batch.mjs",
       "to": "plugin/lib/publish-approval-settings.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/publish-batch.mjs",
+      "to": "plugin/lib/publish-args.mjs",
       "kind": "imports"
     },
     {
@@ -27129,6 +27149,11 @@
     {
       "from": "plugin/tests/git-gate-publish-ask.test.mjs",
       "to": "plugin/lib/publish-approval-settings.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-publish-ask.test.mjs",
+      "to": "plugin/lib/publish-batch.mjs",
       "kind": "tests"
     },
     {
@@ -31697,7 +31722,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 259,
+      "totalModules": 260,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

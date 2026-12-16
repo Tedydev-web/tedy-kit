@@ -111,11 +111,13 @@ test("context-firewall denies unbounded Read and cat/tail dumps over threshold w
   writeFileSync(big, "x".repeat(250_000));
   const blockedRead = firewallEvaluate({ tool_name: "Read", cwd: dir, tool_input: { file_path: "huge.jsonl" } }, { maxBytes: 100_000 });
   assert.match(blockedRead, /context-firewall.*offset and limit/);
+  assert.match(blockedRead, /98 KB limit/);
 
   assert.equal(firewallEvaluate({ tool_name: "Read", cwd: dir, tool_input: { file_path: "huge.jsonl", offset: 1, limit: 200 } }, { maxBytes: 100_000 }), null);
 
   const blockedCat = firewallEvaluate({ tool_name: "Bash", cwd: dir, tool_input: { command: "cat huge.jsonl" } }, { maxBytes: 100_000 });
   assert.match(blockedCat, /context-firewall.*tail -n 200/);
+  assert.match(blockedCat, /limit 98 KB/);
 
   assert.equal(firewallEvaluate({ tool_name: "Bash", cwd: dir, tool_input: { command: "tail -n 200 huge.jsonl" } }, { maxBytes: 100_000 }), null);
   assert.equal(firewallEvaluate({ tool_name: "Bash", cwd: dir, tool_input: { command: "cat huge.jsonl | head -n 20" } }, { maxBytes: 100_000 }), null);

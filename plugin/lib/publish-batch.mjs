@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "./publish-args.mjs";
 import { parseDraft } from "./draft-lint.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
@@ -12,8 +13,9 @@ import { gateSwitches, logGate } from "./hook-io.mjs";
 import { stateDir } from "./state-dir.mjs";
 import { collapseDisplayPadding } from "./unicode-safety.mjs";
 
+export { parseArgs };
+
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
-const BOOLEAN_FLAGS = new Set(["apply", "delete", "dry-run", "summary"]);
 const EXCERPT = 70;
 
 const quote = (word) => (/^[\w./:=@%+,-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`);
@@ -28,19 +30,6 @@ function writeKind(script, verb) {
   if (KIT_PUBLISH_WRITE_VERBS[script]?.includes(verb)) return "write";
   if (KIT_PUBLISH_APPLY_VERBS[script]?.includes(verb)) return "apply";
   return null;
-}
-
-export function parseArgs(args) {
-  const positional = [];
-  const flags = {};
-  for (let index = 0; index < args.length; index += 1) {
-    const word = args[index];
-    if (!word.startsWith("--")) positional.push(word);
-    else if (word.includes("=")) flags[word.slice(2, word.indexOf("="))] = word.slice(word.indexOf("=") + 1);
-    else if (BOOLEAN_FLAGS.has(word.slice(2)) || args[index + 1] === undefined || args[index + 1].startsWith("--")) flags[word.slice(2)] = true;
-    else flags[word.slice(2)] = args[(index += 1)];
-  }
-  return { positional, flags };
 }
 
 function itemError(item) {

@@ -20,7 +20,7 @@ const MAX_FETCH_BYTES = 2 * 1024 * 1024;
 const LOBSTERS_DOMAIN_URLS = {
   "agent-harnesses": ["https://lobste.rs/t/ai.json", "https://lobste.rs/t/programming.json"],
   "llm-evals": ["https://lobste.rs/t/ai.json"],
-  "security-web3-fintech": ["https://lobste.rs/t/security.json", "https://lobste.rs/t/crypto.json"],
+  "security-web3-fintech": ["https://lobste.rs/t/security.json", "https://lobste.rs/t/cryptography.json"],
   "distributed-systems-infra": ["https://lobste.rs/t/distributed.json", "https://lobste.rs/t/devops.json"],
   "frontend-ux": ["https://lobste.rs/t/web.json", "https://lobste.rs/t/css.json"],
 };

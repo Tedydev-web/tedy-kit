@@ -4,11 +4,25 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { holdOrAllow, recordActionGrants } from "../lib/action-grant.mjs";
+import { actionFingerprint, holdOrAllow, recordActionGrants } from "../lib/action-grant.mjs";
 import { listUndo, popUndo, recordUndo } from "../lib/undo.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const OUTBOX_SCRIPT = new URL("../scripts/outbox.mjs", import.meta.url).pathname;
+
+test("approval hashes follow the batch positional even after flags and redirects", () => {
+  const cwd = tempDir("tedy-batch-flags-");
+  const draft = join(cwd, "note.md");
+  writeFileSync(join(cwd, "batch.json"), JSON.stringify({ items: [["github-write.mjs", "post", "note.md"]] }));
+  for (const args of ['--shows "summary" 2>&1 batch.json', '--moves "summary" batch.json 2> /dev/null', 'batch.json --shows "summary"']) {
+    const input = { cwd, tool_name: "Bash", tool_input: { command: `node /k/publish-batch.mjs ${args}` } };
+    writeFileSync(draft, "original");
+    const before = actionFingerprint(input).fingerprint;
+    assert.equal(actionFingerprint(input).fingerprint, before);
+    writeFileSync(draft, "modified");
+    assert.notEqual(actionFingerprint(input).fingerprint, before, args);
+  }
+});
 
 test("unstaged one-way door auto-stages an AP token, denies, and passes once AskUserQuestion approves the exact payload", () => {
   const state = tempDir("tedy-grant-state-");
@@ -81,6 +95,30 @@ test("mutating a referenced draft file after AskUserQuestion approval invalidate
   writeFileSync(draft, "Tampered reply text!\n");
   const afterTamper = holdOrAllow(input, "summary", { state, now: 3_000 });
   assert.equal(afterTamper.allow, false);
+
+  const redirDraft = join(cwd, "reply-redir.md");
+  writeFileSync(redirDraft, "Original redirected reply\n");
+  const redirBatch = join(cwd, "batch-redir.json");
+  writeFileSync(redirBatch, JSON.stringify({ items: [["github-write.mjs", "reply", "1051", "99", "--body-file", "reply-redir.md", "--repo", "org/repo"]] }));
+  const redirInput = {
+    session_id: "sess-tamper-redir",
+    cwd,
+    tool_name: "Bash",
+    tool_input: { command: `node /k/plugin/scripts/publish-batch.mjs 2>&1 ${redirBatch} --shows "summary"` },
+  };
+  const redirHeld = holdOrAllow(redirInput, "summary", { state, now: 4_000 });
+  const redirQ = `Approve reply? [AP-${redirHeld.token}]`;
+  recordActionGrants(
+    {
+      session_id: "sess-tamper-redir",
+      tool_input: { questions: [{ question: redirQ, options: [{ label: "(Recommended) Approve" }, { label: "Cancel" }] }] },
+      tool_response: { answers: { [redirQ]: "(Recommended) Approve" } },
+    },
+    { state, now: 5_000 },
+  );
+  writeFileSync(redirDraft, "Tampered redirected reply!\n");
+  const redirAfterTamper = holdOrAllow(redirInput, "summary", { state, now: 6_000 });
+  assert.equal(redirAfterTamper.allow, false);
 });
 
 test("reject options, free-text Other answers, timeouts, and Antigravity ask_question answers are handled accurately", () => {

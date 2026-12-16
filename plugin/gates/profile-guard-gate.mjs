@@ -602,11 +602,12 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   if (CTX_CODE_TOOL.test(String(input.tool_name ?? "")) && input.tool_input?.language !== "shell" && typeof code === "string") {
     const foldedCode = foldLiteralConcat(code);
     if (grantsCodeMention(foldedCode, grantsRoots)) return GRANTS_REASON;
-    if (codeChanges(code, (text) => locksCodeMention(text, locksRoots))) return LOCKS_REASON;
-    if (codeChanges(code, (text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)))) return SETTINGS_REASON;
-    if (codeChanges(code, (text) => agyCodeMentions(text, agy))) return AGY_SETTINGS_REASON;
-    if (codeChanges(code, (text) => shellRcCodeMentions(text, shellRcFiles, shellRcPats))) return SHELL_RC_REASON;
-    if (codeChanges(code, (text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects")))) return UNDIFFABLE_TIER_REASON;
+    const changes = (named) => codeChanges(code, named, input.tool_input.language);
+    if (changes((text) => locksCodeMention(text, locksRoots))) return LOCKS_REASON;
+    if (changes((text) => NAMES_SETTINGS.test(text) || [...files].some((file) => text.includes(file)))) return SETTINGS_REASON;
+    if (changes((text) => agyCodeMentions(text, agy))) return AGY_SETTINGS_REASON;
+    if (changes((text) => shellRcCodeMentions(text, shellRcFiles, shellRcPats))) return SHELL_RC_REASON;
+    if (changes((text) => NAMES_TIER_FILES.test(text) || text.includes(join(profile, "projects")))) return UNDIFFABLE_TIER_REASON;
   }
   let settingsChange = false;
   let agySettingsChange = false;
