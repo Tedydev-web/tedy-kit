@@ -2,7 +2,7 @@
 name: yonatangross/orchestkit
 pinned: https://github.com/yonatangross/orchestkit/tree/22dfd9883087a6574174cec33ffb1e6b11aa6f60
 license: MIT
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: cost, platform
 use-when: a model switch in the middle of a session would re-cache a large context
@@ -11,6 +11,10 @@ use-when: a model switch in the middle of a session would re-cache a large conte
 # yonatangross/orchestkit
 
 A supplement of sweep 261021-canon, not reference-labelled: OrchestKit, a Claude Code plugin whose `PreModelSwitch` hook prints one warning line when a mid-session model switch would re-cache a warm context above 100k tokens, and asks before a switch onto the premium tier, studied for S32 technique T3 (no `model:` on a kit skill) because it measures the cost a switch carries, though it acts on the session's own switch at run time, warns without blocking, names only `/model`, the picker and `set_model` as switch sources, and pins `model:` on 40 of its own 116 skills (17 haiku, 21 sonnet, 2 opus, counted with `git grep` at the pin).
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/yonatangross/orchestkit/tree/874bc0d42fa20343a1b974ede4cf5cd3240632ad), 2/12 quoted blob excerpts still appeared in their original files after whitespace normalization. The original consent module and registration are absent at the cited paths. A type entry at src/hooks/src/types.ts line 41 cannot establish active enforcement. Use local host probes for that claim.
 
 ## Evidence
 - https://github.com/yonatangross/orchestkit/blob/22dfd9883087a6574174cec33ffb1e6b11aa6f60/src/hooks/src/lifecycle/model-switch-consent.ts#L60 "export const WARM_CONTEXT_WARN_TOKENS = 100_000;"

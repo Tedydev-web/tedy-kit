@@ -2,6 +2,7 @@ import { reportTheme } from "./report-theme.mjs";
 import { escapeHtml as esc, assertNoSecretsInStudio } from "./studio-render.mjs";
 
 const shapes = {
+  bullet: ["source", "unit", "max", "baseline", "direction"],
   metrics: ["source"], score: ["source", "max"], compare: ["source", "unit", "series"],
   trend: ["source", "unit"], list: [], cards: [], status: [], flow: [], checklist: [], details: [],
 };
@@ -35,6 +36,11 @@ function validateBlock(block) {
   if (shapes[type].includes("source")) label(block.source);
   if (shapes[type].includes("unit")) label(block.unit);
   if (type === "score") requireValue(magnitude(block.max) > 0, "scale");
+  if (type === "bullet") {
+    requireValue(magnitude(block.max) > 0, "scale");
+    requireValue(["lower", "higher"].includes(block.direction), "direction");
+    label(block.baseline);
+  }
   if (type === "compare") {
     const names = block.series;
     requireValue(Array.isArray(names) && [1, 2].includes(names.length) &&
@@ -44,11 +50,12 @@ function validateBlock(block) {
   requireValue(Array.isArray(rows) && rows.length >= (["flow","trend"].includes(type) ? 2 : 1) && rows.length <= (type === "trend" ? 6 : 32), "row count");
   const seen = new Set();
   for (const row of rows) {
-    requireValue(Array.isArray(row) && row.length === (type === "status" ? 3 : 1 + (block.series?.length ?? 1)), "row width");
+    requireValue(Array.isArray(row) && row.length === (type === "bullet" ? 4 : type === "status" ? 3 : 1 + (block.series?.length ?? 1)), "row width");
     const key = label(row[0]).trim();
     requireValue(!seen.has(key), "duplicate row label");
     seen.add(key);
     if (type === "checklist") requireValue(typeof row[1] === "boolean", "checked state");
+    else if (type === "bullet") row.slice(1).forEach(v => requireValue(magnitude(v) <= block.max, "scale"));
     else if (type === "score") requireValue(magnitude(row[1]) <= block.max, "score");
     else if (type === "compare" || type === "trend") row.slice(1).forEach(magnitude);
     else row.slice(1).forEach(label);
@@ -67,8 +74,23 @@ function display(block, row, i) {
   return row[i];
 }
 
+function bullet(block, row, w) {
+  const [, value, target, previous] = row;
+  const lower = block.direction === "lower";
+  const missed = lower ? value > target : value < target;
+  const vi = w === words.vi;
+  const status = vi ? (missed ? "chưa đạt" : "đạt") : (missed ? "outside target" : "on target");
+  const goal = [vi ? "mục tiêu" : "target", lower ? "≤" : "≥", target, block.unit].join(" ");
+  const before = (vi ? "trước đó " : "was ") + previous + " · " + block.baseline;
+  return { missed, status, goal, before };
+}
+
 function textBlock(block, w) {
   const rows = block.rows.map(row => {
+    if (block.type === "bullet") {
+      const { status, goal, before } = bullet(block, row, w);
+      return [row[0], display(block, row, 1), goal, status, before].join(" · ");
+    }
     if (block.type === "checklist") return display(block,row,1) + " " + row[0];
     return [row[0], ...row.slice(1).map((v, i) =>
       (block.series ? block.series[i] + " " : "") + display(block, row, i + 1))].join(" · ");
@@ -93,6 +115,13 @@ function chart(block) {
 
 function htmlRows(block, w, index) {
   const { type, rows } = block;
+  if (type === "bullet") return rows.map(row => {
+    const { missed, status, goal, before } = bullet(block, row, w);
+    const position = v => 100 * (v / block.max);
+    return `<div class="group"><div class="row"><b>${esc(row[0])}</b><strong>${esc(display(block,row,1))}</strong></div>
+      <div class="meter" aria-hidden="true"><i style="width:${position(row[1])}%"></i><span style="left:${position(row[2])}%"></span></div>
+      <div class="row"><span>${esc(goal)} · <b class="${missed ? "miss" : "met"}">${status}</b></span><small>${esc(before)}</small></div></div>`;
+  }).join("");
   if (["score","compare","trend"].includes(type)) return chart(block);
   if (type === "checklist") {
     const n = rows.filter(row => row[1]).length;
@@ -171,6 +200,11 @@ li::marker{color:var(--ink);font-weight:600}
 .flow li{padding:4px 0 4px 10px;border-inline-start:2px solid var(--faint)}
 .flow li:last-child{border-color:var(--ink)}
 .group+.group{margin-top:12px}
+.meter{position:relative;background:var(--faint);margin:9px 2px;height:16px;display:flex;align-items:center}
+.meter i{height:7px;background:var(--muted)}
+.meter span{position:absolute;top:-2px;bottom:-2px;width:3px;transform:translateX(-50%);background:var(--text);outline:1px solid var(--bg)}
+.miss{background:var(--warn-bg);color:var(--warn-fg);padding:2px 5px;border-radius:4px}
+.met{font-weight:400}
 .bar{font-size:14px;margin-top:4px}
 .track{height:8px;flex-basis:100%;border-radius:12px;background:var(--faint)}
 .track i{display:block;height:100%;border-radius:inherit;background:var(--ink)}

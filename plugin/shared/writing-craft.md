@@ -2,6 +2,12 @@
 
 Load on demand when drafting or editing human-facing prose: PR bodies, commit messages, PR review comments, Doc/Figma comments, tracker items, ADRs, changelogs, reports, or messages (`0` idle tokens otherwise).
 
+## What to protect
+
+Keep quoted text and punctuation intact. Check names, sources, dates, units, ties and limits against the original after editing. Preserve who owns a decision, the deadline, exceptions and the strength of the conclusion. A proposed action stays a proposal until evidence confirms it happened. Keep correlation separate from cause.
+
+In Vietnamese, omit a parenthetical English translation when the Vietnamese term is sufficient. Retain literal controls, identifiers, search terms and names the reader needs to recognize. A style sample supplies a voice only. Never transfer its facts to another person's situation.
+
 ## 1. Precedence & Stance Independence
 
 1. **User style samples outrank everything below:** When `<profile>/style/*.md` (resolved via `profile.mjs path style/<name>.md`: `pr-comment.md`, `commit-pr.md`, `doc-figma-comment.md`, `tracker-task.md`) defines channel voice, register, or formatting, match those real samples verbatim in spirit. Never overwrite a user's channel habit to satisfy a generic style rule.

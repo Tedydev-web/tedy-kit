@@ -2,7 +2,7 @@
 name: fagenorn/nix-config
 pinned: https://github.com/fagenorn/nix-config/tree/8212d8fb8e933120db864339e9a8d0d174462268
 license: NOASSERTION
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: agent-skills, ai-models
 use-when: you hold each agent's model and effort to a declared matrix
@@ -11,6 +11,10 @@ use-when: you hold each agent's model and effort to a declared matrix
 # fagenorn/nix-config
 
 A supplement of sweep 261021-canon, not reference-labelled: a personal Nix configuration (no LICENSE file, so `NOASSERTION`; studied and quoted in short excerpts, never copied) whose agent-skills unittest fails when a custom agent's `model` or `effort` drifts from a declared role matrix, and pins the exact set of agents that run with `omitClaudeMd`, studied for S32 techniques T4 (reviewer spawn context) and T6 (reviewer model pinned from measured parity, the pin-matrix test), though the matrix values are declared, not measured for parity, the evaluation runs deterministic trace fixtures without paid agents, and its full reviewer deliberately keeps CLAUDE.md.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/fagenorn/nix-config/tree/bb0c21ed4843b2c5d6df4ee43cbae61d03084a71), 7/13 quoted blob excerpts still appeared in their original files after whitespace normalization. The reviewer still declares model and effort in home/common/claude-code/agents/reviewer.md lines 4–5. The original acceptance records were absent at their old paths. Treat their token counts as historical.
 
 ## Evidence
 - https://github.com/fagenorn/nix-config/blob/8212d8fb8e933120db864339e9a8d0d174462268/home/common/agent-skills/tests/test_agent_model_matrix.py#L393-L394 "self.assertIn("model", metadata, path)"

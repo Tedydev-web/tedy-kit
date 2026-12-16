@@ -2,7 +2,7 @@
 name: JuliusBrussee/caveman
 pinned: https://github.com/JuliusBrussee/caveman/tree/9b68f7ed12b05e7efaff18e65c5a3fc2849fd0a4
 license: Apache-2.0
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: platform, cost
 use-when: one tool supports many coding agents and must record which host surfaces it uses on each
@@ -11,6 +11,10 @@ use-when: one tool supports many coding agents and must record which host surfac
 # JuliusBrussee/caveman
 
 A supplement of sweep 261021-canon, not reference-labelled: a skill, CLI and proxy that wrap many coding agents, with one profile per agent recording the surfaces caveman uses on it (environment injection, skill directories, a PreToolUse command hook and a UserPromptSubmit memory hook for Claude Code) next to the agent version they were verified on and what was observed. Studied for S27 because a probe fails when the installed agent differs from that version, CI installs exactly the pinned version, and a pin moves only after the recorded observation is re-run. Partial: the probe runs only `--version` and `--help`, the scheduled latest-drift lane is continue-on-error and files issues, and no need is matched against the agent's full surface inventory.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/JuliusBrussee/caveman/tree/c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97), 13/16 quoted blob excerpts still appeared in their original files after whitespace normalization. The tested Claude version advanced to 2.1.330 in agents/profiles/claude.json line 38. Rerun host probes locally before transferring a conformance claim.
 
 ## Evidence
 - https://github.com/JuliusBrussee/caveman/blob/9b68f7ed12b05e7efaff18e65c5a3fc2849fd0a4/agents/probe-installed.mjs#L117-L120 "const versionMatches = profile.tested_agent_version === "x" || observed === profile.tested_agent_version;"

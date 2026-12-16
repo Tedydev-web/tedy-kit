@@ -13,6 +13,7 @@ import { DOMAIN_TTL_DAYS } from "./prior-art-index.mjs";
 import { stateDir } from "./state-dir.mjs";
 
 export function resolveDefaultKbRepo(cwd = process.cwd(), env = process.env) {
+  if (existsSync(join(cwd, "kit.manifest.json")) && existsSync(join(cwd, "docs/prior-art"))) return resolve(cwd);
   const selfRepo = resolve(fileURLToPath(new URL("../..", import.meta.url)));
   const claudeSrc = resolveClaudeSource(undefined, env);
   const claudeRepo = claudeSrc ? dirname(claudeSrc) : null;
@@ -97,7 +98,7 @@ export function estimateTokensMultilingual(text) {
 function collectDocuments(repo, todayIso) {
   const docs = [];
   const readErrors = [];
-  const hash = createHash("sha256");
+  const hash = createHash("sha256").update(resolve(repo) + "\n");
   const recordStat = (abs, rel) => {
     const st = statSync(abs);
     hash.update(`${rel}:${st.mtimeMs}:${st.size}\n`);
@@ -146,28 +147,30 @@ function collectDocuments(repo, todayIso) {
     });
   }
 
-  const notesDir = join(repo, "docs/prior-art/private/notes");
-  for (const f of safeReaddir(notesDir, "docs/prior-art/private/notes").filter((n) => n.endsWith(".md")).sort()) {
-    const abs = join(notesDir, f);
-    const rel = `docs/prior-art/private/notes/${f}`;
-    const raw = safeRead(abs, rel);
-    if (raw === null) continue;
-    const { meta, body } = parseFrontmatter(raw);
-    const slug = basename(f, ".md");
-    const date = meta.read || meta.studied || "";
-    const stale = computeStaleInfo(meta.domains, date, todayIso);
-    docs.push({
-      id: `note:${slug}`,
-      slug,
-      kind: "note",
-      title: meta.title || slug,
-      domains: meta.domains || "",
-      path: rel,
-      date,
-      stale: stale ? `${stale.date}>${stale.ttlDays}d` : "",
-      summary: (meta.title || body.replace(/\s+/g, " ").trim()).slice(0, 260),
-      body,
-    });
+  for (const [folder, prefix] of [["docs/prior-art/private/notes", "note"], ["docs/prior-art/notes", "public-note"]]) {
+    const notesDir = join(repo, folder);
+    for (const f of safeReaddir(notesDir, folder).filter((n) => n.endsWith(".md")).sort()) {
+      const abs = join(notesDir, f);
+      const rel = `${folder}/${f}`;
+      const raw = safeRead(abs, rel);
+      if (raw === null) continue;
+      const { meta, body } = parseFrontmatter(raw);
+      const slug = basename(f, ".md");
+      const date = meta.read || meta.studied || "";
+      const stale = computeStaleInfo(meta.domains, date, todayIso);
+      docs.push({
+        id: `${prefix}:${slug}`,
+        slug,
+        kind: "note",
+        title: meta.title || slug,
+        domains: meta.domains || "",
+        path: rel,
+        date,
+        stale: stale ? `${stale.date}>${stale.ttlDays}d` : "",
+        summary: (meta.title || body.replace(/\s+/g, " ").trim()).slice(0, 260),
+        body,
+      });
+    }
   }
 
   const adrDir = join(repo, "docs/adr");

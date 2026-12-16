@@ -14,7 +14,7 @@ import {
 } from "../gates/profile-guard-gate.mjs";
 import { dispatchPreToolUse } from "../lib/gate-dispatch.mjs";
 import { createHandoff, lintHandoffText } from "../lib/handoff.mjs";
-import { queryKnowledgeBase } from "../lib/kb-search.mjs";
+import { getKnowledgeDoc, queryKnowledgeBase, resolveDefaultKbRepo } from "../lib/kb-search.mjs";
 import { inspectKit, traceSlice } from "../lib/kit-ctl.mjs";
 import { queryImpact } from "../lib/kit-graph.mjs";
 import { waitingText } from "../lib/pending.mjs";
@@ -338,4 +338,25 @@ test("gate-dispatch stages [AP-<8hex>] one-way hold (not deny-shape) for tedy ma
   assert.equal(verdict.kind, "deny");
   assert.match(verdict.reason, /\[AP-[0-9a-f]{8}\]/);
   assert.doesNotMatch(verdict.reason, /do not edit infra\.json or a project map through Bash/);
+});
+
+test("kb uses the current kit checkout and can retrieve public and private notes with the same name", () => {
+  const repo = tempDir("tedy-kb-public-");
+  const other = tempDir("tedy-kb-other-");
+  const state = tempDir("tedy-kb-state-");
+  const note = "docs/prior-art/notes/example.md";
+  const overlay = "docs/prior-art/private/notes/example.md";
+  mkdirSync(join(repo, "docs/prior-art/notes"), { recursive: true });
+  mkdirSync(join(other, "docs/prior-art/private"), { recursive: true });
+  writeFileSync(join(repo, "kit.manifest.json"), "{}");
+  writeFileSync(join(repo, note), "---\ntitle: Sample public note\nread: 2026-12-01\ndomains: evals\n---\nUseful observation.");
+  assert.equal(resolveDefaultKbRepo(repo, { TEDY_DEV_DIR: other }), repo);
+  const search = () => queryKnowledgeBase(repo, "Sample", { state, kind: "note" }).hits;
+  assert.deepEqual(search().map(hit => hit.path), [note]);
+  mkdirSync(join(repo, "docs/prior-art/private/notes"), { recursive: true });
+  writeFileSync(join(repo, overlay), "Sample private note");
+  const hits = search();
+  assert.equal(hits.length, 2);
+  for (const hit of hits) assert.equal(getKnowledgeDoc(repo, [hit.id]).docs[0].path, hit.path);
+  assert.equal(getKnowledgeDoc(repo, ["note:example"]).docs[0].path, overlay);
 });

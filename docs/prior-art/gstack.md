@@ -53,3 +53,10 @@ Garry Tan's Claude Code skill suite (about 65 skills such as `/review`, `/ship`,
 - Gate-integrity reading of every test, CI and lint-config hunk with one question, human decides: touches `plugin/agents/reviewer.md:33` and `plugin/skills/dev/SKILL.md:38`; partial; cost medium. The useful split is listed, read and finding: the tool tags hunks and never judges.
 - Generated skills from templates and shared resolvers: touches `plugin/shared/` (hand-written shared files read at run time); not taken for six skills; regeneration and merge rules (CLAUDE.md line 158) cost more than the duplication they remove at this size.
 - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted: overlap with the kit's project map (`plugin/scripts/project-map.mjs`); no change.
+
+## Follow-up on 2026-12-16
+
+- https://github.com/garrytan/gstack/blob/6bcda130f10340fa84911fddfbcbe4474f95b8df/test/review-inline-checklist-and-recall.test.ts#L466 "CLI select --markers emits ACTIVE_CHECKLIST"
+- https://github.com/garrytan/gstack/blob/6bcda130f10340fa84911fddfbcbe4474f95b8df/test/review-inline-checklist-and-recall.test.ts#L666 "Docs-only CLI select --markers emits NOT_APPLICABLE"
+
+Keep the review prompt close to the changed line. In domain-check, a docs-only change gets no questions and no extra model call. A matching line alone cannot justify a finding.

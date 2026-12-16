@@ -2,7 +2,7 @@
 name: orchidautomation/pluxx
 pinned: https://github.com/orchidautomation/pluxx/tree/80f67d2486e437e82839b06f2b7b9f9589b82b91
 license: MIT
-studied: 2026-10-28
+studied: 2026-12-16
 channel: github
 domains: platform, release
 use-when: one plugin source must build for Claude Code, Codex, Cursor and other hosts
@@ -11,6 +11,10 @@ use-when: one plugin source must build for Claude Code, Codex, Cursor and other 
 # orchidautomation/pluxx
 
 A TypeScript compiler that builds one plugin source into Claude Code, Codex, Cursor, OpenCode and other host bundles. Studied for the canon (sweep `261021-canon`, pass 2): it claims a mechanism for over twenty registry problems, so each claim is checked here for real code against docs; its proof-freshness gate is the strongest of them.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. The default branch still matched the pin. Keep a single source and inspect the built artifact on both hosts. A successful copy alone cannot establish tool compatibility.
 
 ## Evidence
 - https://github.com/orchidautomation/pluxx/blob/80f67d2486e437e82839b06f2b7b9f9589b82b91/scripts/check-proof-freshness.ts#L38-L39 "const expectedTag = `v${packageJson.version}` const tagExists = git('tag', '--list', expectedTag) === expectedTag"

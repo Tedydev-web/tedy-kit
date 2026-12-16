@@ -41,6 +41,7 @@ const HELP_TEXT = [
   "  inspect [--topic <q>] [--json]          Inspect component budgets, TTL staleness, and gate friction",
   "  check [--json]                          Verify manifest, kit-graph, living specs, and ADR symmetry",
   "  graph-write [--repo <dir>]              Regenerate deterministic docs/kit-graph.json",
+  "  mcp-pin <record|check> <server> <tools.json>   Compare a complete MCP tool list to its first snapshot",
   "  map-html <out.html> [--t3-inline] [--repo <dir>]  Render interactive zero-dep HTML architecture explorer",
   "  audit [--seed <n>] [--runs <n>] [--json] Run fuzzing, coding-agent red-team, gate mutations, and kill telemetry",
   "  trace-slice [--days <n>] [--json]       Raw gate-log & approval-load slice without LLM compression",
@@ -521,7 +522,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     }
     return 0;
   }
-  if (["check", "inspect", "adr", "impact", "audit", "verify-grader", "aa-noise", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {
+  if (["check", "mcp-pin", "inspect", "adr", "impact", "audit", "verify-grader", "aa-noise", "trace-slice", "graph-write", "map-html", "scaffold", "delete"].includes(cmd)) {
     return delegateScript("kit-ctl.mjs", [cmd, ...rest], env);
   }
   if (cmd === "sweep") return delegateScript("prior-art-sweep.mjs", rest, env);

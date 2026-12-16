@@ -35,3 +35,9 @@ Studied on 2026-12-04 at `46aeee2d`. Multi-harness engineering plugin (`pstack`)
 - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification): touches `plugin/lib/prior-art.mjs:136` and `plugin/lib/prior-art-sweep.mjs:11`; gap closed in ADR 0066; low cost.
 - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend: touches `plugin/lib/compat-check.mjs:215`; gap closed in ADR 0076; zero API cost.
 - Not taken: leaving Claude tool names uncompiled in `SKILL.md` and asking the model to load a runtime translation table at turn start (`agy-tools.md`); `antigravity-build.mjs` compiles native Antigravity tool names directly at zero session token cost.
+
+## Follow-up on 2026-12-16
+
+- https://github.com/michael-denyer/pstack-claude/blob/843f044e93e711ab78a4dbbf617570ca0873f676/plugins/pstack/pi/child.ts#L313 "process.kill(-pid, signal)"
+
+Use the existing group termination helper on cancellation as well as timeout. The fixture uses a grandchild that ignores the first signal. Test for a late write after the parent exits.

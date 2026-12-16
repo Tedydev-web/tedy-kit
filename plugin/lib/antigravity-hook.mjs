@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, readFileSync, readSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -708,6 +708,38 @@ async function handleSessionStart(raw) {
   }
 }
 
+function pairInvocation(raw, event, injected = false) {
+  if (isSubagent(raw) || typeof raw.conversationId !== "string" || !raw.conversationId) return;
+  const key = createHash("sha256").update(raw.conversationId).digest("hex");
+  const file = join(STATE_DIR, "agy-invocations", key);
+  try {
+    if (event === "Stop") {
+      unlinkSync(file);
+      return;
+    }
+    const { invocationNum, initialNumSteps } = raw;
+    if (![invocationNum, initialNumSteps].every(v => Number.isSafeInteger(v) && v >= 0)) return;
+    const marker = JSON.stringify([initialNumSteps, invocationNum]);
+    if (event === "PreInvocation") {
+      if (injected || (process.env.TEDY_SMOKE_PAIR === "1" && invocationNum === 0)) {
+        mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+        atomicWriteSync(file, marker);
+      }
+      return;
+    }
+    const { fd, stat } = openRegularFileReadOnly(file);
+    try {
+      if (stat.size !== marker.length || readFileSync(fd, "utf8") !== marker) return;
+    } finally {
+      closeSync(fd);
+    }
+    unlinkSync(file);
+    logGate({ hook: "agy-invocation", decision: "paired", session: raw.conversationId, invocationNum, initialNumSteps });
+  } catch (error) {
+    if (error.code !== "ENOENT") logGate({ hook: "agy-invocation", decision: "unavailable", error: error.code });
+  }
+}
+
 async function handlePreInvocation(raw) {
   if (isSubagent(raw)) return {};
   const lastInput = String(raw?.lastUserInput ?? "");
@@ -856,7 +888,12 @@ export async function dispatchAntigravityHook(rawText, eventArg = "") {
     if (event === "PreToolUse") return await handlePreToolUse(raw);
     if (event === "PostToolUse") return await handlePostToolUse(raw);
     if (event === "SessionStart") return await handleSessionStart(raw);
-    if (event === "PreInvocation") return await handlePreInvocation(raw);
+    if (event === "PreInvocation") {
+      const output = await handlePreInvocation(raw);
+      pairInvocation(raw, event, Boolean(output.injectSteps?.length));
+      return output;
+    }
+    if (event === "PostInvocation" || event === "Stop") pairInvocation(raw, event);
     if (event === "Stop") return await handleStop(raw);
     return {};
   } catch (error) {

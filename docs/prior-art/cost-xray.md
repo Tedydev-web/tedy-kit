@@ -2,7 +2,7 @@
 name: tigerless-labs/cost-xray
 pinned: https://github.com/tigerless-labs/cost-xray/tree/906ce15d931b8e145b5ed59c63f65eebe1d9f0a6
 license: MIT
-studied: 2026-10-28
+studied: 2026-12-16
 channel: github
 domains: cost
 use-when: you need to see what each request's context and cost are spent on
@@ -11,6 +11,10 @@ use-when: you need to see what each request's context and cost are spent on
 # tigerless-labs/cost-xray
 
 A supplement of sweep 261021-canon, not reference-labelled: a local proxy that splits every Claude Code and Codex request into what took its context and its cost, studied for S32 because it measures quota spend per artifact (MCP server, skill advertisement, skill load, 1-hour cache write), though it reports and never fails an artifact.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/tigerless-labs/cost-xray/tree/6b9f6d787c4ee494f1af4e6f7cda67df300a3562), 7/9 quoted blob excerpts still appeared in their original files after whitespace normalization. Recheck mixed TTL accounting before estimating savings. The Anthropic adapter passes write_1h at cost_xray/adapters/anthropic.py line 296 and the fallback now lives in cost_xray/cost.py line 139. The original classification formula is historical.
 
 ## Evidence
 - https://github.com/tigerless-labs/cost-xray/blob/906ce15d931b8e145b5ed59c63f65eebe1d9f0a6/cost_xray/analyze.py#L126-L127 "unused = [s for s in server_list if not s["used"]] unused_tok = sum(s["tokens"] for s in unused)"

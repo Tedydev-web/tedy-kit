@@ -20,3 +20,9 @@ Studied on 2026-12-06 at `ebd8654c`. Minimalist coding ruleset whose cross-provi
 
 ## Lessons
 - Track `unpricedCalls` explicitly per model in `kit-digest.mjs` (`spendByModel`) so new model IDs never masquerade as `$0` spend, and pair cost tracking with two-sided `TREATMENT_WORSE` checks (`beta-stats.mjs`): touches `plugin/lib/kit-digest.mjs:25`; gap closed in ADR 0076; low cost.
+
+## Follow-up on 2026-12-16
+
+- https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-review/SKILL.md#L35 "values just below and just above it"
+
+Check equality separately and derive the nearest amount from the declared scale. A floating point epsilon can test the wrong boundary.

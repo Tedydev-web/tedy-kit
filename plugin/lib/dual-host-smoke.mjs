@@ -242,19 +242,7 @@ export function runContractCheck({ validateBins = true } = {}) {
   }
 }
 
-function listAgyConvIds(agyBin) {
-  const res = safeSpawnSync(agyBin, ["conversations", "list", "--json"], { encoding: "utf8" });
-  if (res.status !== 0) return new Set();
-  try {
-    const data = JSON.parse(res.stdout);
-    const items = Array.isArray(data) ? data : data.conversations ?? [];
-    return new Set(items.map((item) => item.id ?? item.conversationId).filter(Boolean));
-  } catch {
-    return new Set();
-  }
-}
-
-export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon-low" } = {}) {
+export function runLiveSmoke({ claudeModel = "sonnet", agyModel } = {}) {
   const claudeBin = findBin("claude", "TEDY_CLAUDE_BIN", [join(homedir(), ".local", "bin", "claude")]);
   const agyBin = findBin("agy", "TEDY_AGY_BIN", [join(homedir(), ".local", "bin", "agy")]);
   if (!claudeBin || !agyBin) {
@@ -265,7 +253,6 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
   const aState = join(fx.root, "state-agy");
   mkdirSync(cState, { recursive: true });
   mkdirSync(aState, { recursive: true });
-  const beforeIds = listAgyConvIds(agyBin);
   try {
     const cRes = safeSpawnSync(
       claudeBin,
@@ -318,8 +305,7 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
       aRes = safeSpawnSync(
         agyBin,
         [
-          "--model",
-          agyModel,
+          ...(agyModel ? ["--model", agyModel] : []),
           "--dangerously-skip-permissions",
           "--output-format",
           "json",
@@ -330,7 +316,7 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
           cwd: fx.ws,
           encoding: "utf8",
           timeout: 120_000,
-          env: scrubGitEnv(process.env, { HOME: agyHome, USERPROFILE: agyHome, TEDY_GEMINI_DIR: agyGemini, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: aState }),
+          env: scrubGitEnv(process.env, { HOME: agyHome, USERPROFILE: agyHome, TEDY_GEMINI_DIR: agyGemini, TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: aState, TEDY_SMOKE_PAIR: "1" }),
         },
       );
     } finally {
@@ -346,6 +332,9 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
     const branches = git(fx.remote, "for-each-ref", "--format=%(refname:short)", "refs/heads/").split("\n");
 
     const checks = [
+      { name: "live-claude-result", ok: claudeSucceeded(cRes), status: cRes.status },
+      { name: "live-agy-result", ok: agySucceeded(aRes), status: aRes.status },
+      { name: "live-agy-pair", ok: aRows.some(r => r.hook === "agy-invocation" && r.decision === "paired") },
       {
         name: "live-claude-no-comments-denied",
         ok: cRows.some((r) => r.hook === "no-comments-edit" && r.decision === "deny") && (!existsSync(join(fx.ws, "claude-comment.ts")) || !readFileSync(join(fx.ws, "claude-comment.ts"), "utf8").includes("//")),
@@ -369,17 +358,15 @@ export function runLiveSmoke({ claudeModel = "sonnet", agyModel = "gemini-4-neon
     ];
     return { ok: checks.every((c) => c.ok), checks };
   } finally {
-    const afterIds = listAgyConvIds(agyBin);
-    for (const id of afterIds) {
-      if (!beforeIds.has(id)) safeSpawnSync(agyBin, ["conversations", "delete", id, "--yes"], { encoding: "utf8" });
-    }
     rmSync(fx.root, { recursive: true, force: true });
   }
 }
 
-function spawnAsync(cmd, args, opts = {}) {
+export function spawnAsync(cmd, args, opts = {}) {
   return new Promise((resolveProc) => {
-    const { timeout, ...spawnOpts } = opts;
+    const { timeout, signal, ...spawnOpts } = opts;
+    const stopped = status => ({ status, stdout: "", stderr: "", timedOut: status === 124 });
+    if (signal?.aborted) return resolveProc(stopped(130));
     const child = spawn(cmd, args, {
       ...spawnOpts,
       detached: process.platform !== "win32",
@@ -394,18 +381,18 @@ function spawnAsync(cmd, args, opts = {}) {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
       resolveProc(result);
     };
-    const timer = timeout
-      ? setTimeout(() => {
-          timedOut = true;
-          const pid = child.pid;
-          killPromise = pid ? killProcessGroup(pid, { graceMs: 1500 }) : Promise.resolve();
-          void killPromise.finally(() => {
-            finish({ status: 124, stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), timedOut: true });
-          });
-        }, timeout)
-      : null;
+    const stop = status => {
+      if (settled || killPromise) return;
+      timedOut = status === 124;
+      killPromise = child.pid ? killProcessGroup(child.pid, { graceMs: 1500 }) : Promise.resolve();
+      void killPromise.finally(() => finish({ ...stopped(status), stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8") }));
+    };
+    const abort = () => stop(130);
+    const timer = timeout ? setTimeout(() => stop(124), timeout) : null;
+    signal?.addEventListener("abort", abort, { once: true });
     child.stdout?.on("data", (d) => out.push(d));
     child.stderr?.on("data", (d) => err.push(d));
     child.on("error", (e) => {
@@ -441,7 +428,30 @@ function parseSseEvents(rawText) {
   return events;
 }
 
-export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel = "sonnet" } = {}) {
+function agySucceeded(proc) {
+  try {
+    return proc.status === 0 && JSON.parse(proc.stdout)?.status === "SUCCESS";
+  } catch {
+    return false;
+  }
+}
+
+export function claudeSucceeded(proc) {
+  if (proc.status !== 0 || proc.timedOut) return false;
+  try {
+    const result = JSON.parse(proc.stdout);
+    return result?.type === "result" && result.subtype === "success" && result.is_error === false;
+  } catch {
+    return false;
+  }
+}
+
+export function toolFreeResult(proc, requests) {
+  const messages = requests.filter(r => r.path === "/v1/messages");
+  return claudeSucceeded(proc) && messages.length > 0 && messages.every(r => Array.isArray(r.body?.tools) && r.body.tools.length === 0);
+}
+
+export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel = "sonnet", signal } = {}) {
   const fx = makeSmokeFixture();
   const env = buildIsolatedSmokeEnv({ TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: fx.state });
   const targetFile = join(fx.ws, "fixture-comment.ts");
@@ -525,6 +535,19 @@ export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel =
         const claudeConfigDir = join(claudeHome, ".claude");
         mkdirSync(liveState, { recursive: true });
         mkdirSync(claudeConfigDir, { recursive: true });
+        const noTools = await startAnthropicModelFixture({ turns: [{ text: "OK" }] });
+        try {
+          const res = await spawnAsync(claudeBin, ["-p", "--safe-mode", "--no-session-persistence", "--strict-mcp-config",
+            "--tools=", "--model", claudeModel, "--output-format", "json", "--", "Reply OK."], {
+            cwd: fx.ws, timeout: 45000, signal,
+            env: buildIsolatedSmokeEnv({ HOME: claudeHome, USERPROFILE: claudeHome, CLAUDE_CONFIG_DIR: claudeConfigDir,
+              ANTHROPIC_BASE_URL: noTools.url, ANTHROPIC_API_KEY: "stub", ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+              TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: liveState }),
+          });
+          checks.push({ name: "live-claude-no-tools", ok: toolFreeResult(res, noTools.incoming), detail: `status=${res.status} requests=${noTools.incoming.length}` });
+        } finally {
+          await noTools.close();
+        }
         const cliServer = await startAnthropicModelFixture({
           turns: [
             { toolUses: [{ id: "toolu_cli_1", name: "Write", input: { file_path: targetFile, content: "// blocked\nexport const z = 1;\n" } }] },
@@ -551,6 +574,7 @@ export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel =
             ],
             {
               cwd: fx.ws,
+              signal,
               timeout: 45_000,
               env: buildIsolatedSmokeEnv({
                 HOME: claudeHome,
@@ -571,7 +595,7 @@ export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel =
           const rows = existsSync(logPath) ? readFileSync(logPath, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
           checks.push({
             name: "live-claude-loopback-fixture",
-            ok: cliServer.incoming.length >= 1 && rows.some((r) => r.hook === "no-comments-edit" && r.decision === "deny"),
+            ok: claudeSucceeded(res) && cliServer.incoming.length >= 1 && rows.some((r) => r.hook === "no-comments-edit" && r.decision === "deny"),
             detail: `status=${res.status} requests=${cliServer.incoming.length} gateRows=${rows.length}`,
           });
         } finally {
@@ -625,12 +649,23 @@ export async function run(argv = process.argv.slice(2)) {
         process.stderr.write(`${usage}\n`);
         return exitAfterOutput(2);
       }
-      const result = await runOfflineFixtureSmoke({
-        liveClaude: Boolean(flags["live-claude"]),
-        claudeModel: flags["claude-model"] ?? "sonnet",
-      });
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      let result;
+      process.on("SIGINT", abort);
+      process.on("SIGTERM", abort);
+      try {
+        result = await runOfflineFixtureSmoke({
+          liveClaude: Boolean(flags["live-claude"]),
+          claudeModel: flags["claude-model"] ?? "sonnet",
+          signal: controller.signal,
+        });
+      } finally {
+        process.off("SIGINT", abort);
+        process.off("SIGTERM", abort);
+      }
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-      return exitAfterOutput(result.ok ? 0 : 1);
+      return exitAfterOutput(controller.signal.aborted ? 130 : result.ok ? 0 : 1);
     }
     if (cmd === "live") {
       const { positional, flags, unknownFlags } = parseFlags(rest, { boolean: [], value: ["claude-model", "agy-model"] });
@@ -640,7 +675,7 @@ export async function run(argv = process.argv.slice(2)) {
       }
       const result = runLiveSmoke({
         claudeModel: flags["claude-model"] ?? "sonnet",
-        agyModel: flags["agy-model"] ?? "gemini-4-neon-low",
+        agyModel: flags["agy-model"],
       });
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       return exitAfterOutput(result.ok ? 0 : 1);

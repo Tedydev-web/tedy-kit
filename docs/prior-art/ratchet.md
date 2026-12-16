@@ -2,7 +2,7 @@
 name: lloydjf/ratchet
 pinned: https://github.com/lloydjf/ratchet/tree/350a343f4d3e02df53d53f55697db788d87679cb
 license: Apache-2.0
-studied: 2026-10-28
+studied: 2026-12-16
 channel: github
 domains: evals, ai-models
 use-when: you replay recorded agent runs after each skill edit and pin the model they were recorded on
@@ -11,6 +11,10 @@ use-when: you replay recorded agent runs after each skill edit and pin the model
 # lloydjf/ratchet
 
 A supplement of sweep 261021-canon, not reference-labelled: a regression checker that replays an agent's recorded golden runs after each edit to its own skills, studied because it pins the model tier and harness a golden was recorded on and writes a measured reversal trigger into its decision records (S30, S31, partial).
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. The default branch still matched the pin. Use this source for replay controls only. The separate itsthecsguy-ratchet card covers instruction linting.
 
 ## Evidence
 - https://github.com/lloydjf/ratchet/blob/350a343f4d3e02df53d53f55697db788d87679cb/docs/adr/0003-hold-the-agents-model-tier-constant-across-replay.md#L9 "Replays run on the golden's agent tier; the proxy refuses a mismatch with 409 tier_mismatch."

@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -685,6 +685,36 @@ test("hardened cross-surface parity: compact double-encoded transcripts, O(1) su
   });
   assert.equal(manyHugeDeny.out.decision, "deny");
   assert.match(manyHugeDeny.out.reason, /context-firewall/);
+});
+
+test("pair a reminder only with the matching invocation, forget it on Stop, and never store the prompt", () => {
+  const state = tempDir("tedy-agy-invocation-");
+  const folder = join(state, "agy-invocations");
+  const profile = profileWith({ language: { chat: "vi" } });
+  const transcriptPath = join(state, "transcript.jsonl");
+  writeFileSync(transcriptPath, "");
+  const run = (hookEventName, extra) => runHook({
+    conversationId: "session", rootConversationId: "session", invocationNum: 0, initialNumSteps: 11,
+    lastUserInput: "<CONTEXT_SUMMARY> private data", hookEventName, transcriptPath, ...extra,
+  }, { state, profile }).out;
+  assert.ok(run("PreInvocation").injectSteps);
+  const [key] = readdirSync(folder);
+  assert.equal(readFileSync(join(folder, key), "utf8"), "[11,0]");
+  for (const extra of [{ initialNumSteps: 12 }, { invocationNum: 1 }, { invocationNum: null }, { conversationId: "child" }]) {
+    assert.deepEqual(run("PostInvocation", extra), {});
+    assert.deepEqual(readdirSync(folder), [key]);
+  }
+  assert.deepEqual(run("PostInvocation"), {});
+  assert.deepEqual(run("PostInvocation"), {});
+  assert.deepEqual(run("PreInvocation"), {});
+  assert.deepEqual(readdirSync(folder), []);
+  assert.ok(run("PreInvocation", { lastUserInput: "<CONTEXT_SUMMARY> second" }).injectSteps);
+  run("Stop", { fullyIdle: false });
+  assert.deepEqual(readdirSync(folder), []);
+  run("PostInvocation");
+  const log = readFileSync(join(state, "gate-log.jsonl"), "utf8");
+  assert.equal(log.match(/"paired"/g)?.length, 1);
+  assert.doesNotMatch(log, /private data/);
 });
 
 test("PreInvocation emits pressure once for a measured crossing in the main planner", () => {

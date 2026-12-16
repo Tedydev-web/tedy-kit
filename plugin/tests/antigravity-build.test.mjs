@@ -56,6 +56,7 @@ test("antigravity-build compiles a complete, self-contained Antigravity plugin b
   assert.equal(hooks["tedy-gates"].SessionStart[0].command, "node ./scripts/antigravity-hook.mjs SessionStart");
   assert.equal(hooks["tedy-gates"].PreToolUse[0].hooks[0].command, "node ./scripts/antigravity-hook.mjs PreToolUse");
   assert.equal(hooks["tedy-gates"].PostToolUse[0].hooks[0].command, "node ./scripts/antigravity-hook.mjs PostToolUse");
+  assert.equal(hooks["tedy-gates"].PostInvocation[0].command, "node ./scripts/antigravity-hook.mjs PostInvocation");
   assert.equal(hooks["tedy-gates"].Stop[0].command, "node ./scripts/antigravity-hook.mjs Stop");
 
   const builtSkills = readdirSync(join(target, "skills")).sort();

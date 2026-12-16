@@ -2,7 +2,7 @@
 name: dshakes/compass
 pinned: https://github.com/dshakes/compass/tree/fb41822123b4b556079b9a1c945c2521404ec978
 license: MIT
-studied: 2026-10-28
+studied: 2026-12-16
 channel: github
 domains: guardrails, cost, governance
 use-when: you set up hooks, a guardrail policy and a spend gate for Claude Code
@@ -11,6 +11,10 @@ use-when: you set up hooks, a guardrail policy and a spend gate for Claude Code
 # dshakes/compass
 
 A shell-based Claude Code configuration kit (hooks, skills, guardrail policy, spend gate, SDLC workflows). Studied for the canon (sweep `261021-canon`, pass 2): it claims a mechanism for fifteen registry problems, so each claim is checked here for real code against skill prose; its per-rule ablation gate is the only one in the sweep so far.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/dshakes/compass/tree/d283dbadd67b4a004e268f2ca96dfb2a3402f474), 12/13 quoted blob excerpts still appeared in their original files after whitespace normalization. The normalization description changed. The policy still folds lookalikes and treats dollar signs separately (claude/hooks/lib/policy.sh lines 375–376). Keep ordinary punctuation in the negative tests.
 
 ## Evidence
 - https://github.com/dshakes/compass/blob/fb41822123b4b556079b9a1c945c2521404ec978/scripts/compass-ablate.sh#L23 "unmeasured    removing it changes nothing. Add a corpus case, THEN decide. Never auto-delete."
