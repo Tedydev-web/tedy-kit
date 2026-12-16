@@ -2,6 +2,10 @@
 
 This page states how user-facing skills, verification subagents and shared capability modules are structured and bounded. Historical rationale lives in [ADR 0023](../adr/0023-roles-run-inline-and-the-job-layer-is-removed.md), [ADR 0054](../adr/0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0055](../adr/0055-dev-settles-a-plausible-reviewer-finding-by-one-check-and-shows-an-open-finding-by-its-consequence.md), [ADR 0057](../adr/0057-the-spec-lens-is-handed-the-work-item-text-and-a-lens-that-did-not-run-is-reported-as-not-run.md) and [ADR 0061](../adr/0061-each-capability-the-roles-share-has-one-owner-page.md).
 
+## Presenting results
+
+`plugin/shared/decision-points.md` governs delivery for the inline roles and Advisor research. State the decision first, attach evidence and identify unknowns. Use trends and comparisons for charts, exact values for tables and real captures for QA. A short confirmation needs only text. Respect explicit file requests. In T3 check the exact HTML at narrow and wide sizes in both themes using `html_preview` before `html_render`. Preserve an accessible answer when tools fail. Export standalone reports separately from the inline copy. Approval cards and quoted actions keep their required form.
+
 ## Inline role skills (`plugin/skills/`)
 
 Every shipped skill runs inline in the user's main session so the user sees its work, answers `AskUserQuestion` / `ask_question` cards directly, and retains control over external writes:
