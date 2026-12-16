@@ -120,6 +120,7 @@
     "instructions": ["AGENTS.md", "CLAUDE.md"],
     "advisorSkill": "plugin/skills/advisor/SKILL.md",
     "verifiedEval": "plugin/skills/dev/evals/harness/dev-eval.mjs",
+    "taskEvidence": "plugin/skills/dev/evals/harness/task-evidence.mjs",
     "responseEval": "plugin/skills/dev/evals/harness/response-eval.mjs",
     "leadReview": "plugin/skills/dev/evals/harness/lead-review.mjs",
     "decisionTrial": "plugin/skills/dev/evals/harness/outcome-matrix.mjs",

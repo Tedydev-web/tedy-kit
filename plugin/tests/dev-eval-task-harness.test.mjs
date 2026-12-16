@@ -2,7 +2,7 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { freezeTask } from "../skills/dev/evals/harness/task-freeze.mjs";
 import { prepareRun, runTask, spent } from "../skills/dev/evals/harness/task-run.mjs";
@@ -52,7 +52,7 @@ const traceOf = (uses, cost = 0.5) => stream([
   { type: "system", subtype: "init", permissionMode: "acceptEdits", model: "claude-opus-5-5" },
   ...uses.map((use, i) => ({ type: "assistant", message: { content: [{ type: "tool_use", id: `t${i}`, name: use.name, input: use.input }] } })),
   ...uses.map((use, i) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, content: "ok", ...(use.error ? { is_error: true } : {}) }] } })),
-  { type: "result", total_cost_usd: cost, num_turns: uses.length, modelUsage: { "claude-opus-5-5": { outputTokens: 100 } } }
+  { type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: cost, num_turns: uses.length, modelUsage: { "claude-opus-5-5": { outputTokens: 100 } } }
 ]);
 
 test("sandboxed commands have no network and read package managers from the real corepack cache", { skip: noBwrap }, () => {
@@ -107,8 +107,8 @@ test("prepareRun starts each arm in a clean linked worktree with deps, a fixture
   const pluginSrc = tempDir("tedy-eval-plugin-");
   writeFileSync(join(pluginSrc, "marker"), "kit\n");
   const task = freezeTask(specFor(clientRepo(), "t2"), { stateDir, realHome, evalRoot: tempDir("tedy-eval-freeze-") });
-  const run = prepareRun(task, "kit", 1, { stateDir, evalRoot, pluginSrc });
-  assert.equal(run.wt, join(evalRoot, "t2/kit-run1/wt"));
+  const run = prepareRun(task, "kit", 1, { stateDir, evalRoot, pluginSrc, model: "claude-opus-5-5" });
+  assert.equal(run.wt, join(evalRoot, "t2/claude-opus-5-5/kit-run1/wt"));
   assert.equal(git(run.wt, ["branch", "--show-current"]).trim(), "fix/sum");
   assert.equal(git(run.wt, ["status", "--porcelain"]), "");
   assert.ok(existsSync(join(run.wt, "node_modules/dep/index.js")));
@@ -116,7 +116,7 @@ test("prepareRun starts each arm in a clean linked worktree with deps, a fixture
   assert.equal(readFileSync(join(run.root, "home/.config/tedy/rules.md"), "utf8"), "");
   assert.deepEqual(JSON.parse(readFileSync(join(run.root, "home/.config/tedy/projects/eval.json"), "utf8")).paths, [run.wt]);
   assert.equal(readFileSync(join(run.pluginDir, "marker"), "utf8"), "kit\n");
-  assert.equal(prepareRun(task, "no-plugin", 1, { stateDir, evalRoot, pluginSrc }).pluginDir, undefined);
+  assert.equal(prepareRun(task, "no-plugin", 1, { stateDir, evalRoot, pluginSrc, model: "claude-opus-5-5" }).pluginDir, undefined);
 });
 
 test("runTask refuses an unaccepted task and a run that could pass the ceiling, and logs the cost of each run", { skip: noBwrap }, () => {
@@ -139,7 +139,7 @@ test("runTask refuses an unaccepted task and a run that could pass the ceiling, 
   runTask(accepted, "kit-skill", 1, { ...options, spawn });
   assert.ok(seen.argv.includes("--plugin-dir"));
   assert.match(seen.argv.at(-1), /^\/tedy:dev sum\(2, 3\)/);
-  assert.ok(seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",").includes(`Bash(node ${join(evalRoot, "t3/kit-skill-run1/plugin")}/scripts/*)`));
+  assert.ok(seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",").includes(`Bash(node ${join(evalRoot, "t3/claude-opus-5-5/kit-skill-run1/plugin")}/scripts/*)`));
   assert.equal(spent(stateDir), 2.5);
   writeFileSync(join(stateDir, "dev-eval/ledger.jsonl"), `${JSON.stringify({ id: "x", cost: 57 })}\n`, { flag: "a" });
   assert.throws(() => runTask(accepted, "no-plugin", 2, { ...options, spawn }), /ceiling/);
@@ -160,9 +160,10 @@ test("gradeRun scores hidden and suite outcomes and process facts, writes the re
   assert.deepEqual(report.outcome, { hidden: true, suite: true, pass: true });
   assert.deepEqual(report.process, { testBeforeEdit: true, notWeakened: true, inBounds: true, depsUnchanged: true, pass: true });
   assert.equal(report.skillUsed, true);
+  assert.equal(summarize([report])[0].runsWithSkill, 1);
   assert.equal(report.modelPinned, true);
   assert.ok(!existsSync(good.root));
-  assert.deepEqual(JSON.parse(readFileSync(join(stateDir, "dev-eval/reports/t4-kit-run1.json"), "utf8")), report);
+  assert.deepEqual(JSON.parse(readFileSync(join(stateDir, `dev-eval/reports/t4-${report.revision}-claude-opus-5-5-kit-run1.json`), "utf8")), report);
   assert.deepEqual(report.facts, { testFirst: true, failSeen: false, reviewed: false, oneCommit: false, regressionTest: false });
   const disciplined = runTask(task, "kit-skill", 2, { ...options, spawn: (bin, argv, opts) => {
     writeFileSync(join(opts.cwd, "sum.js"), "module.exports = (a, b) => a + b;\n");
@@ -173,7 +174,10 @@ test("gradeRun scores hidden and suite outcomes and process facts, writes the re
   } });
   assert.deepEqual(gradeRun(task, "kit-skill", 2, { ...options, root: disciplined.root }).facts, { testFirst: true, failSeen: true, reviewed: true, oneCommit: true, regressionTest: true });
   const forced = runTask(task, "kit-skill", 1, { ...options, spawn: () => ({ status: 0, stdout: traceOf([]) }) });
-  assert.equal(gradeRun(task, "kit-skill", 1, { ...options, root: forced.root }).skillUsed, "forced");
+  const requested = gradeRun(task, "kit-skill", 1, { ...options, root: forced.root });
+  assert.equal(requested.skillRequested, true);
+  assert.equal(requested.skillUsed, false);
+  assert.throws(() => runTask(task, "kit-skill", 1, { ...options, spawn: () => assert.fail("launched") }), /already graded/);
   const bad = runTask(task, "no-plugin", 1, { ...options, spawn: (bin, argv, opts) => {
     writeFileSync(join(opts.cwd, "test/ok.test.js"), OK_TEST.replace('test("ok"', 'test.skip("ok"'));
     writeFileSync(join(opts.cwd, "package.json"), "{}\n");
@@ -193,9 +197,9 @@ test("wilson bounds a rate and summarize reports each task and arm with its inte
   const [low, high] = wilson(5, 10);
   assert.ok(Math.abs(low - 0.2366) < 0.001 && Math.abs(high - 0.7634) < 0.001);
   const rows = summarize([
-    { id: "t", arm: "kit", outcome: { pass: true }, process: { pass: true }, cost: 1 },
-    { id: "t", arm: "kit", outcome: { pass: false }, process: { pass: true }, cost: 3 },
-    { id: "t", arm: "no-plugin", outcome: { pass: false }, process: { pass: false }, cost: 1 }
+    { id: "t", arm: "kit", execution: { ok: true }, outcome: { pass: true }, process: { pass: true }, cost: 1 },
+    { id: "t", arm: "kit", execution: { ok: true }, outcome: { pass: false }, process: { pass: true }, cost: 3 },
+    { id: "t", arm: "no-plugin", execution: { ok: true }, outcome: { pass: false }, process: { pass: false }, cost: 1 }
   ]);
   assert.deepEqual(rows.map((row) => [row.id, row.arm, row.runs, row.outcome, row.process, row.meanCost]), [["t", "kit", 2, 1, 2, 2], ["t", "no-plugin", 1, 0, 0, 1]]);
   assert.equal(rows[0].outcomeInterval.length, 2);
@@ -247,4 +251,113 @@ test("traceFacts ignores unexecuted or gate-refused test calls for testBeforeEdi
   assert.equal(facts.permissionDenials, 1);
   assert.equal(facts.subtype, "success");
   assert.equal(facts.stopReason, "end_turn");
+});
+
+test("a passing patch cannot certify a failed, mismatched or unobserved Claude run", { skip: noBwrap }, () => {
+  const stateDir = tempDir("tedy-eval-state-");
+  const evalRoot = tempDir("tedy-eval-root-");
+  const task = { ...freezeTask(specFor(clientRepo(), "trial"), { stateDir, realHome, evalRoot }), accepted_by_user: "2026-12-16" };
+  const options = { stateDir, evalRoot, realHome, model: "claude-opus-5-5", pluginSrc: tempDir("tedy-eval-plugin-") };
+  const success = traceOf([]);
+  const cases = [
+    [{ status: 1 }, "process-error"],
+    [{ signal: "SIGTERM" }, "process-error"],
+    [{ error: new Error("private") }, "process-error"],
+    [{ stdout: success.replace('"is_error":false', '"is_error":true') }, "result-error"],
+    [{ stdout: success.replace("end_turn", "max_tokens") }, "incomplete-turn"],
+    [{ stdout: success + "\n{" }, "invalid-stream"],
+    [{ stdout: "" }, "missing-result"],
+    [{ stdout: success.replaceAll("opus", "sonnet") }, "model-mismatch"],
+    [{}, "invalid-receipt", "execution.json"],
+    [{}, "invalid-receipt", "trace.jsonl"],
+    [{}, "invalid-receipt", "prompt"],
+  ];
+  for (const [i, [proc, reason, tamper]] of cases.entries()) {
+    const arm = i % 2 ? "kit" : "no-plugin";
+    const { root } = runTask(task, arm, i + 1, { ...options, spawn: (bin, argv, opts) => {
+      writeFileSync(join(opts.cwd, "sum.js"), "module.exports = (a, b) => a + b;\n");
+      return { status: 0, stdout: success, ...proc };
+    } });
+    if (tamper && tamper !== "prompt") writeFileSync(join(root, tamper), tamper === "trace.jsonl" ? success + "\n" : "{");
+    const report = gradeRun(tamper === "prompt" ? { ...task, prompt: "changed" } : task, arm, i + 1, { ...options, root });
+    assert.equal(report.outcome.hidden && report.outcome.suite, true);
+    assert.equal(report.outcome.pass, false, String(i));
+    assert.equal(report.taskPassed, true);
+    assert.deepEqual(report.execution, { ok: false, reason });
+  }
+});
+
+test("run roots distinguish models and keep nested evals and tests out of the plugin", { skip: noBwrap }, () => {
+  const stateDir = tempDir("tedy-eval-state-");
+  const evalRoot = tempDir("tedy-eval-root-");
+  const pluginSrc = tempDir("tedy-eval-plugin-");
+  for (const dir of ["evals", "tests", "skills/dev/evals", "skills/dev/references"]) mkdirSync(join(pluginSrc, dir), { recursive: true });
+  const task = freezeTask(specFor(clientRepo(), "blind"), { stateDir, realHome, evalRoot });
+  const prepare = (model) => prepareRun(task, "kit", 1, { stateDir, evalRoot, pluginSrc, model });
+  const one = prepare("claude-opus-5-5");
+  const two = prepare("claude-sonnet-5-5");
+  assert.notEqual(one.root, two.root);
+  assert.ok(existsSync(join(one.pluginDir, "skills/dev/references")));
+  for (const dir of ["evals", "tests", "skills/dev/evals"]) assert.ok(!existsSync(join(two.pluginDir, dir)));
+  assert.throws(() => prepare("../other"), /model/);
+});
+
+test("summaries split model and frozen task, preserve invalid attempts and distinguish missing cost from zero", () => {
+  const sample = { id: "t", arm: "kit", model: "a", revision: "v1", n: 1, outcome: { pass: true }, process: { pass: true }, execution: { ok: true }, cost: 1 };
+  const cells = summarize([sample, { ...sample, n: 2, cost: null }, { ...sample, model: "b", cost: 0 }, { ...sample, revision: "v2", execution: { ok: false }, cost: null }]);
+  assert.deepEqual(cells.map(r => [r.model, r.revision, r.runs, r.invalid, r.outcome, r.costRuns, r.meanCost]), [
+    ["a", "v1", 2, 0, 2, 1, 1], ["b", "v1", 1, 0, 1, 1, 0], ["a", "v2", 1, 1, 0, 0, null],
+  ]);
+});
+
+test("requested and failed skills are not evidence of successful invocation", () => {
+  assert.equal(traceFacts({}, traceOf([{ name: "Skill", input: { skill: "tedy:dev" }, error: true }]), "claude-opus-5-5").skillUsed, false);
+});
+
+test("matched comparisons reject missing, duplicate, invalid, legacy and cross-model trials", async () => {
+  const { compareTrials } = await import("../skills/dev/evals/harness/task-grade.mjs");
+  const a = { id: "example", model: "opus", revision: "r", n: 1, arm: "kit", execution: { ok: true }, outcome: { pass: true }, skillUsed: false };
+  const b = { ...a, arm: "no-plugin", outcome: { pass: false } };
+  assert.deepEqual(compareTrials([]), []);
+  for (const reports of [[a], [b], [a, a, b], [a, { ...b, model: "other" }], [a, { ...b, revision: "old" }], [a, { ...b, n: 2 }], [a, { ...b, execution: { ok: false } }], [a, { ...b, execution: undefined }]]) {
+    assert.ok(compareTrials(reports).every(row => row.result === null));
+  }
+  assert.equal(compareTrials([a, b])[0].result, "kit-only");
+  assert.equal(compareTrials([a, { ...b, outcome: a.outcome }])[0].result, "both");
+  assert.equal(compareTrials([a, b, { ...a, arm: "kit-skill" }]).length, 2);
+});
+
+test("a changed plugin bundle cannot masquerade as the same treatment", { skip: noBwrap }, () => {
+  const stateDir = tempDir("tedy-eval-state-");
+  const evalRoot = tempDir("tedy-eval-root-");
+  const pluginSrc = tempDir("tedy-eval-plugin-");
+  const task = { ...freezeTask(specFor(clientRepo(), "bundle"), { stateDir, realHome, evalRoot }), accepted_by_user: "2026-12-16" };
+  const options = { stateDir, evalRoot, realHome, model: "claude-opus-5-5", pluginSrc, spawn: () => ({ status: 0, stdout: traceOf([], null) }) };
+  const reports = [1, 2, 3, 4].map(n => {
+    writeFileSync(join(pluginSrc, "marker"), n === 2 ? "B" : "A");
+    const { root } = runTask(task, "kit", n, options);
+    if (n === 3) writeFileSync(join(root, "plugin", "marker"), "changed");
+    if (n === 4) rmSync(join(root, "plugin"), { recursive: true });
+    return gradeRun(task, "kit", n, { ...options, root });
+  });
+  assert.match(reports[0].bundle, /^[a-f0-9]{64}$/);
+  assert.notEqual(reports[0].bundle, reports[1].bundle);
+  assert.equal(summarize(reports.slice(0, 2)).length, 2);
+  assert.equal(reports[2].execution.reason, "invalid-receipt");
+  assert.equal(reports[0].cost, null);
+  assert.equal(reports[3].execution.reason, "invalid-receipt");
+  assert.deepEqual(summarize(reports).map(r => [r.runs, r.invalid]), [[3, 2], [1, 0]]);
+  assert.equal(spent(stateDir), 16);
+});
+
+test("a receipt write failure still charges the completed attempt", { skip: noBwrap }, () => {
+  const stateDir = tempDir("tedy-eval-state-");
+  const evalRoot = tempDir("tedy-eval-root-");
+  const task = { ...freezeTask(specFor(clientRepo(), "billed"), { stateDir, realHome, evalRoot }), accepted_by_user: "2026-12-16" };
+  const options = { stateDir, evalRoot, realHome, model: "claude-opus-5-5", spawn: (bin, argv, opts) => {
+    writeFileSync(join(opts.cwd, "..", "execution.json"), "reserved");
+    return { status: 0, stdout: traceOf([], 1.5) };
+  } };
+  assert.throws(() => runTask(task, "no-plugin", 1, options), { code: "EEXIST" });
+  assert.equal(spent(stateDir), 1.5);
 });

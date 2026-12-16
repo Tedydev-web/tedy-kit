@@ -10,10 +10,14 @@ export const DENIED_DIRS = [".aws", ".password-store", ".ssh", ".gnupg", ".confi
 const AUTH_ENV = ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"];
 const PASS_ENV = ["PATH", "LANG", "TMPDIR", ...AUTH_ENV];
 
+export function assertFullModel(model) {
+  if (!/^claude-[a-z]+-\d+(-\d+)*$/.test(model)) throw new Error(`model must be a full id, got ${model}`);
+}
+
 export function isolationLaunch({ set, arm, model, prompt, runRoot, pluginDir, env, budgetUsd = 1 }) {
   if (!SETS[set]) throw new Error(`unknown flag set ${set}`);
   if (!ARMS.includes(arm)) throw new Error(`arm must be one of ${ARMS.join(", ")}`);
-  if (!/^claude-[a-z]+-\d+(-\d+)*$/.test(model)) throw new Error(`model must be a full id, got ${model}`);
+  assertFullModel(model);
   if (arm === "kit" && !pluginDir) throw new Error("the kit arm needs a plugin dir");
   const argv = ["-p", "--model", model, "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--max-budget-usd", String(budgetUsd), ...SETS[set]];
   if (arm === "kit") argv.push("--plugin-dir", pluginDir, "--add-dir", pluginDir);

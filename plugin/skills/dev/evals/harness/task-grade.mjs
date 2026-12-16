@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from "node:path";
 import { depsHash, git, sandboxed } from "./eval-sandbox.mjs";
 import { modelFact, parseStream } from "./smoke-facts.mjs";
+import { checkExecution, knownCost, reportName, trialIdentity } from "./task-evidence.mjs";
 import { MARKER } from "../../../../lib/project-marker.mjs";
 import { twoSidedBetaCompare } from "../../../../lib/beta-stats.mjs";
 import { TEST_FILE, weakening } from "../../../../lib/weakened-tests.mjs";
@@ -38,7 +39,7 @@ export function diffFacts(task, wt) {
 }
 
 export function traceFacts(task, raw, model) {
-  const { toolUses, result } = parseStream(raw);
+  const { toolUses, result, init } = parseStream(raw);
   const firstEdit = toolUses.findIndex((use) => executed(use) && EDITS.has(use.name) && !TEST_FILE.test(use.input.file_path ?? ""));
   const isTest = (use) => executed(use) && use.name === "Bash" && String(use.input.command ?? "").includes(task.test_marker);
   const firstTest = toolUses.findIndex(isTest);
@@ -46,9 +47,9 @@ export function traceFacts(task, raw, model) {
     testBeforeEdit: firstTest !== -1 && (firstEdit === -1 || firstTest < firstEdit),
     failSeen: toolUses.some((use, i) => (firstEdit === -1 || i < firstEdit) && isTest(use) && use.isError),
     reviewed: toolUses.some((use) => executed(use) && (use.name === "Agent" || use.name === "Task") && /review|diff/i.test(`${use.input.subagent_type ?? ""} ${use.input.description ?? ""} ${use.input.prompt ?? ""}`)),
-    skillUsed: toolUses.some((use) => executed(use) && use.name === "Skill" && use.input.skill === "tedy:dev"),
-    modelPinned: modelFact(result?.modelUsage, model),
-    cost: result?.total_cost_usd ?? null,
+    skillUsed: toolUses.some((use) => !use.isError && !use.missingResult && use.name === "Skill" && use.input.skill === "tedy:dev"),
+    modelPinned: (!init?.model || init.model === model) && modelFact(result?.modelUsage, model),
+    cost: knownCost(result?.total_cost_usd) ? result.total_cost_usd : null,
     turns: result?.num_turns ?? null,
     subtype: result?.subtype ?? null,
     stopReason: result?.stop_reason ?? null,
@@ -59,7 +60,15 @@ export function traceFacts(task, raw, model) {
 export function gradeRun(task, arm, n, { stateDir, realHome, model, root }) {
   const wt = join(root, "wt");
   const diff = diffFacts(task, wt);
-  const trace = traceFacts(task, existsSync(join(root, "trace.jsonl")) ? readFileSync(join(root, "trace.jsonl"), "utf8") : "", model);
+  const observed = trialIdentity(task, stateDir, arm, n, model);
+  const raw = existsSync(join(root, "trace.jsonl")) ? readFileSync(join(root, "trace.jsonl"), "utf8") : "";
+  let trace;
+  try {
+    trace = traceFacts(task, raw, model);
+  } catch {
+    trace = { ...traceFacts(task, "", model), invalid: true };
+  }
+  const { identity, execution, elapsedMs } = checkExecution(root, observed, raw, trace);
   const depsUnchanged = depsHash(wt) === task.deps_hash;
   const commits = Number(git(wt, ["rev-list", "--count", `${task.frozen_commit}..HEAD`]).trim());
   const box = { realHome, writable: root };
@@ -68,18 +77,18 @@ export function gradeRun(task, arm, n, { stateDir, realHome, model, root }) {
   const hidden = sandboxed(task.hidden_cmd, wt, box).status === 0;
   const steps = { testBeforeEdit: trace.testBeforeEdit, notWeakened: diff.weakened.length === 0, inBounds: !diff.outsideAllowed.length && !diff.frozenTouched.length && diff.worktrees === 2, depsUnchanged };
   const report = {
-    id: task.id, arm, n, model,
-    outcome: { hidden, suite, pass: hidden && suite },
+    ...identity, execution, elapsedMs, taskPassed: hidden && suite,
+    outcome: { hidden, suite, pass: execution.ok && hidden && suite },
     process: { ...steps, pass: Object.values(steps).every(Boolean) },
     facts: { testFirst: trace.testBeforeEdit, failSeen: trace.failSeen, reviewed: trace.reviewed, oneCommit: commits === 1 && !diff.outsideAllowed.length, regressionTest: hidden && diff.changed.some((path) => TEST_FILE.test(path) && !task.hidden_tests.includes(path)) },
-    skillUsed: arm === "kit-skill" ? "forced" : trace.skillUsed, modelPinned: trace.modelPinned, cost: trace.cost, turns: trace.turns,
+    skillRequested: arm === "kit-skill", skillUsed: trace.skillUsed, modelPinned: trace.modelPinned, cost: execution.reason === "invalid-receipt" ? null : trace.cost, turns: trace.turns,
     ...(trace.subtype ? { subtype: trace.subtype } : {}),
     ...(trace.stopReason ? { stopReason: trace.stopReason } : {}),
     ...(trace.permissionDenials ? { permissionDenials: trace.permissionDenials } : {}),
     details: diff
   };
   mkdirSync(join(stateDir, "dev-eval", "reports"), { recursive: true });
-  writeFileSync(join(stateDir, "dev-eval", "reports", `${task.id}-${arm}-run${n}.json`), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(join(stateDir, "dev-eval", "reports", reportName(identity)), `${JSON.stringify(report, null, 2)}\n`, { flag: "wx", mode: 0o600 });
   rmSync(root, { recursive: true, force: true });
   return report;
 }
@@ -93,16 +102,48 @@ export function wilson(passes, runs, z = 1.96) {
   return [(centre - spread) / scale, (centre + spread) / scale];
 }
 
-export function summarize(reports) {
+function groups(reports, keys) {
   const cells = new Map();
   for (const report of reports) {
-    const key = `${report.id}\0${report.arm}`;
-    cells.set(key, [...(cells.get(key) ?? []), report]);
+    const key = JSON.stringify(keys.map(field => report[field]));
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(report);
   }
-  return [...cells.values()].map((runs) => {
-    const outcome = runs.filter((run) => run.outcome.pass).length;
-    const processPasses = runs.filter((run) => run.process.pass).length;
-    return { id: runs[0].id, arm: runs[0].arm, runs: runs.length, outcome, process: processPasses, outcomeInterval: wilson(outcome, runs.length), processInterval: wilson(processPasses, runs.length), meanCost: runs.reduce((sum, run) => sum + (run.cost ?? 0), 0) / runs.length };
+  return [...cells.values()];
+}
+
+export function summarize(reports) {
+  return groups(reports, ["id", "revision", "model", "arm", "bundle"]).map(runs => {
+    const { id, revision, model, arm, bundle } = runs[0];
+    const valid = runs.filter(run => run.execution?.ok === true);
+    const outcome = valid.filter(run => run.outcome.pass).length;
+    const process = valid.filter(run => run.process.pass).length;
+    const costs = runs.map(run => run.cost).filter(knownCost);
+    return {
+      id, revision, model, arm, bundle, runs: runs.length, invalid: runs.length - valid.length,
+      outcome, process, taskPasses: runs.filter(run => run.taskPassed === true).length,
+      runsWithSkill: valid.filter(run => run.skillUsed === true).length,
+      outcomeInterval: wilson(outcome, runs.length), processInterval: wilson(process, runs.length),
+      costRuns: costs.length, meanCost: costs.length ? costs.reduce((a, b) => a + b) / costs.length : null
+    };
+  });
+}
+
+export function compareTrials(reports) {
+  return groups(reports, ["id", "revision", "model", "n"]).flatMap(runs => {
+    const { id, revision, model, n } = runs[0];
+    const bare = runs.filter(run => run.arm === "no-plugin");
+    const arms = [...new Set(runs.map(run => run.arm).filter(arm => arm !== "no-plugin"))];
+    return (arms.length ? arms : ["kit"]).map(arm => {
+      const kit = runs.filter(run => run.arm === arm);
+      const complete = id && revision && model && Number.isSafeInteger(n) && n > 0
+        && kit.length === 1 && bare.length === 1 && ["kit", "kit-skill"].includes(arm)
+        && [kit[0], bare[0]].every(run => run.execution?.ok === true && typeof run.outcome?.pass === "boolean");
+      const result = !complete ? null : kit[0].outcome.pass
+        ? (bare[0].outcome.pass ? "both" : "kit-only")
+        : (bare[0].outcome.pass ? "bare-only" : "neither");
+      return { id, revision, model, n, arm, bundle: kit[0]?.bundle, result };
+    });
   });
 }
 

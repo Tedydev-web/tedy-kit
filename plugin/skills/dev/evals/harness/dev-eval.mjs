@@ -13,12 +13,13 @@ import { decisionTrial } from "./outcome-matrix.mjs";
 import { predicateTrial } from "./predicate-trial.mjs";
 import { freezeTask } from "./task-freeze.mjs";
 import { runTask } from "./task-run.mjs";
-import { gradeRun, killVerdict, summarize } from "./task-grade.mjs";
+import { trialRoot } from "./task-evidence.mjs";
+import { compareTrials, gradeRun, summarize } from "./task-grade.mjs";
 
 export { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, twoSidedBetaCompare, verifyCommittedFixtures };
 
 const USAGE = "response-judge <trial.json> --model <id> [--anchors <file>] | decision-run|predicate-run <full|boundaries|bare> <train|heldout> --model <id> | " +
-  "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|no-plugin> <n> --model <id> | grade <id> <kit|no-plugin> <n> --model <id> | response-views | response-reader <A1.json> <A2.json> <B.json> | response-run <A1|A2|B> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <id> [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--host claude|agy] | report";
+  "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|kit-skill|no-plugin> <n> --model <id> | grade <id> <kit|kit-skill|no-plugin> <n> --model <id> | response-views | response-reader <A1.json> <A2.json> <B.json> | response-run <A1|A2|B> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <id> [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--host claude|agy] | report";
 const EVAL_ROOT = "/var/tmp/tedy-eval";
 const taskFile = (id) => join(STATE_DIR, "dev-eval", "tasks", id, "task.json");
 const readTask = (id) => JSON.parse(readFileSync(taskFile(id), "utf8"));
@@ -57,14 +58,15 @@ export function run(argv = process.argv.slice(2)) {
   if (command === "verified-grade" && id && arm) return console.log(JSON.stringify(gradeVerifiedRun(id, arm, { traceFile, host }), null, 2));
   if (command === "freeze" && id) return console.log(JSON.stringify(freezeTask(JSON.parse(readFileSync(id, "utf8")), options), null, 2));
   if (command === "accept" && id) return writeFileSync(taskFile(id), `${JSON.stringify({ ...readTask(id), accepted_by_user: new Date().toISOString().slice(0, 10) }, null, 2)}\n`);
-  if ((command === "run" || command === "grade") && id && arm && n && argv.includes("--model")) {
-    const result = command === "run" ? runTask(readTask(id), arm, Number(n), options) : gradeRun(readTask(id), arm, Number(n), { ...options, root: join(EVAL_ROOT, id, `${arm}-run${n}`) });
+  if ((command === "run" || command === "grade") && id && arm && n && argv[4] === "--model" && model && argv.length === 6) {
+    const root = trialRoot(EVAL_ROOT, id, arm, Number(n), model);
+    const result = command === "run" ? runTask(readTask(id), arm, Number(n), options) : gradeRun(readTask(id), arm, Number(n), { ...options, root });
     return console.log(JSON.stringify(result, null, 2));
   }
   if (command === "report") {
     const dir = join(STATE_DIR, "dev-eval", "reports");
     const reports = existsSync(dir) ? readdirSync(dir).filter((file) => file.endsWith(".json")).map((file) => JSON.parse(readFileSync(join(dir, file), "utf8"))) : [];
-    return console.log(JSON.stringify({ cells: summarize(reports), verdict: killVerdict(reports) }, null, 2));
+    return console.log(JSON.stringify({ cells: summarize(reports), pairs: compareTrials(reports) }, null, 2));
   }
   console.error(USAGE);
   process.exitCode = 2;

@@ -25713,6 +25713,11 @@
     },
     {
       "from": "plugin/skills/dev/evals/harness/dev-eval.mjs",
+      "to": "plugin/skills/dev/evals/harness/task-evidence.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/dev-eval.mjs",
       "to": "plugin/skills/dev/evals/harness/task-freeze.mjs",
       "kind": "imports"
     },
@@ -25777,6 +25782,16 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/skills/dev/evals/harness/task-evidence.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/task-evidence.mjs",
+      "to": "plugin/skills/dev/evals/harness/arm-launch.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/skills/dev/evals/harness/task-freeze.mjs",
       "to": "plugin/skills/dev/evals/harness/eval-sandbox.mjs",
       "kind": "imports"
@@ -25807,6 +25822,16 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/skills/dev/evals/harness/task-grade.mjs",
+      "to": "plugin/skills/dev/evals/harness/task-evidence.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/task-run.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/skills/dev/evals/harness/task-run.mjs",
       "to": "plugin/skills/dev/evals/harness/arm-launch.mjs",
       "kind": "imports"
@@ -25819,6 +25844,11 @@
     {
       "from": "plugin/skills/dev/evals/harness/task-run.mjs",
       "to": "plugin/skills/dev/evals/harness/smoke-facts.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/task-run.mjs",
+      "to": "plugin/skills/dev/evals/harness/task-evidence.mjs",
       "kind": "imports"
     },
     {
@@ -31957,7 +31987,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 267,
+      "totalModules": 268,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {
