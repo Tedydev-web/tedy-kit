@@ -19718,12 +19718,22 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/tests/openproject-evidence.test.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/tests/tracker-contract.test.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/extensibility.md",
       "to": "plugin/tests/tracker-structure.test.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
+      "to": "plugin/trackers/openproject/reference.md",
       "kind": "specifies"
     },
     {
@@ -27712,6 +27722,41 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/openproject-evidence.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/openproject-evidence.test.mjs",
+      "to": "plugin/gates/tester-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/openproject-evidence.test.mjs",
+      "to": "plugin/gates/tracker-token-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/openproject-evidence.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/openproject-evidence.test.mjs",
+      "to": "plugin/scripts/openproject.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/openproject-evidence.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/openproject-evidence.test.mjs",
+      "to": "plugin/trackers/openproject/reference.md",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/openproject-merge.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
@@ -31438,6 +31483,11 @@
     },
     {
       "from": "plugin/trackers/openproject/cli.mjs",
+      "to": "plugin/trackers/openproject/evidence.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/cli.mjs",
       "to": "plugin/trackers/openproject/refs.mjs",
       "kind": "imports"
     },
@@ -31454,6 +31504,26 @@
     {
       "from": "plugin/trackers/openproject/client.mjs",
       "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/evidence.mjs",
+      "to": "plugin/trackers/openproject/client.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/evidence.mjs",
+      "to": "plugin/trackers/openproject/media.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/media.mjs",
+      "to": "plugin/lib/png-pixels.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/media.mjs",
+      "to": "plugin/trackers/openproject/client.mjs",
       "kind": "imports"
     },
     {
@@ -31482,7 +31552,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 252,
+      "totalModules": 254,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {
@@ -31506,7 +31576,7 @@
         {
           "file": "plugin/trackers/openproject/cli.mjs",
           "fanIn": 2,
-          "fanOut": 16,
+          "fanOut": 17,
           "sharedKernelExempt": false
         },
         {

@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { requestJson } from "../../lib/api-request.mjs";
-import { stripTerminalControls } from "../../lib/unicode-safety.mjs";
+import { requestJson, redact } from "../../lib/api-request.mjs";
+import { stripTerminalControls, stripInvisibleAndControls } from "../../lib/unicode-safety.mjs";
 
 const RESERVED = /^_/;
 const CHECK_LINE = /^\s*[-*]\s*\[[ xX]\]\s*(.+?)\s*$/;
@@ -107,6 +107,61 @@ export function addSlugs(text, added) {
   return JSON.stringify(mapping, null, 2);
 }
 
+export function networkCapture(text) {
+  return /["'](?:log|headers|cookies|postData|queryString)["']\s*:\s*[\[{]|["']name["']\s*:\s*["'](?:(?:set-)?cookie|(?:proxy-)?authorization|x-api-key)["']/i.test(stripInvisibleAndControls(text));
+}
+
+export function clean(text) {
+  if (networkCapture(text)) return "[network capture omitted]";
+  const safe = stripInvisibleAndControls(text).replace(/\b(?:(?:set-)?cookie|(?:proxy-)?authorization|x-api-key)["']?[ \t]*[:=][^\r\n]*/gi, "[private header omitted]");
+  return redact(safe.replace(/(?:https?:\/\/|\/\/|\/api\/v3\/)[^\s"'<>\])]+/gi, (link) => {
+    const url = URL.parse(link, "https://local.invalid");
+    if (!url || url.username || url.password) return "[private link]";
+    if (!url.search && !url.hash) return link;
+    const node = url.searchParams.get("node-id");
+    const base = link.split(/[?#]/, 1)[0];
+    if (/^(?:www\.)?figma\.com$/.test(url.hostname) && /^\d+[-:]\d+$/.test(node)) return base + "?node-id=" + node;
+    return base + "[parameters omitted]";
+  }));
+}
+
+async function readEvidence(url, auth, path, budget) {
+  const binary = /^\/api\/v3\/attachments\/[1-9]\d*\/content$/.test(path);
+  if (!binary && !/^\/api\/v3\/work_packages\/[1-9]\d*(?:\/(?:attachments|activities|file_links|relations)(?:\?offset=\d+)?)?$/.test(path)) throw new Error("invalid evidence path");
+  const limit = Math.min(binary ? 64 * 1024 ** 2 : 4 * 1024 ** 2, budget.bytes);
+  const remaining = budget.until - Date.now();
+  if (limit <= 0 || remaining <= 0) throw new Error("evidence budget exhausted");
+  const signal = AbortSignal.timeout(Math.min(remaining, binary ? 30000 : 15000));
+  const response = await fetch(url + path, { headers: { Authorization: auth, Accept: binary ? "*/*" : "application/hal+json" }, redirect: "manual", signal })
+    .catch(() => { throw new Error(signal.aborted ? "timeout" : "connection failed"); });
+  const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+  const length = Number(response.headers.get("content-length"));
+  const chunks = [];
+  let size = 0;
+  try {
+    if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
+    if (response.status !== 200) throw new Error("HTTP " + response.status);
+    if (length > limit) throw new Error("download limit");
+    if (binary ? /html|xml/.test(type) : !type.endsWith("json")) throw new Error("unexpected content type");
+    if (!response.body) throw new Error("empty response");
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      budget.bytes -= chunk.length;
+      if (size > limit || budget.bytes < 0) throw new Error("download limit");
+      chunks.push(chunk);
+    }
+  } finally {
+    if (!response.bodyUsed) await response.body?.cancel();
+  }
+  const bytes = Buffer.concat(chunks, size);
+  if (binary) return { bytes, type };
+  try {
+    return JSON.parse(bytes.toString("utf8"));
+  } catch {
+    throw new Error("invalid evidence JSON");
+  }
+}
+
 export function loadConfig() {
   const config = JSON.parse(readFileSync(join(homedir(), ".config", "op", "config.json"), "utf8"));
   const auth = `Basic ${Buffer.from(`apikey:${config.token}`).toString("base64")}`;
@@ -114,6 +169,7 @@ export function loadConfig() {
   return {
     url: config.url.replace(/\/$/, ""),
     host,
+    readEvidence: (path, budget) => readEvidence(config.url.replace(/\/$/, ""), auth, path, budget),
     request: (path, options = {}) => requestJson(`${config.url.replace(/\/$/, "")}${path}`, { ...options, headers: { Authorization: auth, "Content-Type": "application/json", ...options.headers } }),
   };
 }

@@ -50,6 +50,10 @@ A pack's CLI must offer `get` and `pr-body`. Every other command below is option
 
 Read-only request to the tracker API; prints the JSON response.
 
+### `evidence <id>`
+
+Packs with an `evidence <id>` read verb use it as the default role read in their reference. It supplies the task, source locations, private previews and gaps. A preview requires inspection before a role cites its contents. A tracker without this verb keeps its existing read command.
+
 ### `list [--parent <id>] [--assignee <name>] [--status open|<name>] [--type <name>]`
 
 Read-only. One line per matching item (id, type, status, assignee, dates, subject), across every page.

@@ -76,7 +76,7 @@
     { "id": "lens-yield", "module": "plugin/lib/lens-yield.mjs" },
     { "id": "merged-sweep", "module": "plugin/lib/merged-sweep.mjs" },
     { "id": "op-status", "module": "plugin/lib/op-status.mjs" },
-    { "id": "openproject", "module": "plugin/trackers/openproject/cli.mjs" },
+    { "id": "openproject", "module": "plugin/trackers/openproject/cli.mjs", "roleRead": "evidence" },
     { "id": "outbox", "module": "plugin/lib/outbox.mjs" },
     { "id": "pending", "module": "plugin/lib/pending.mjs" },
     { "id": "pr-env-names", "module": "plugin/lib/pr-env-names.mjs" },

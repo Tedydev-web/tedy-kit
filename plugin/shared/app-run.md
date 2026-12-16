@@ -16,6 +16,8 @@ The main checkout is the parent of the printed `.git` folder. The recipe is `<ma
 
 Dev, the tester skill, review-pr and reconcile hand the run to the `tedy:test-runner` agent, spawned in the foreground: it starts from the task and the spec in a context that never saw how the change was built. Devops runs the steps below itself, and so does any role on a host with no agent tool.
 
+For a reported bug, include the observed sequence from tracker media, source ids and timestamps, and any coverage gaps with the task. Reproduce those states and capture fresh evidence on the target commit. Keep private reporter media out of the run report.
+
 - Spawn it only when the main checkout has a recipe and the change has a runtime surface. The no-surface record and "Without a recipe" stay with the role.
 - When the main checkout's recipe contains `ios-safari: required` and the diff affects mobile UI, include the iOS checks in dev step 6 before the PR and in every tester run. Read `<plugin>/shared/ios-safari.md`. Pass the target host and device IDs, flow, acceptance criteria and evidence directory. Before accepting the report, the caller runs `node <plugin>/scripts/evidence.mjs check <evidence folder>/evidence.json --ios`, checks both appearances for every assigned device and checkpoint, and reports blocked steps explicitly.
 - When the recipe or acceptance criteria require Android Light/Dark coverage, follow `<plugin>/shared/device-session.md`. Pass the device, scenario and checkpoints. The tester uses `--android` for evidence check and build. For combined coverage add `--ios` as well. The caller rechecks the final manifest with all required flags and verifies coverage against the assignments. Ordinary Android runs keep their existing checks.

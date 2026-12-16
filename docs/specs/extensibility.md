@@ -19,6 +19,8 @@ This page states how `tedy-kit` separates engine code from personal configuratio
   - `plugin/trackers/openproject/` (`plugin/scripts/openproject.mjs`)
   - `plugin/trackers/github/` (`plugin/scripts/github-issues.mjs`)
   - `plugin/trackers/none/` (projects with `tracker: false` or omitted)
+- The OpenProject role read uses `openproject.mjs evidence <id>` in [the pack reference](../../plugin/trackers/openproject/reference.md). It joins task fields, activity history, comments, attachments, file links and relations. Only verified task attachments use the bounded GET content route. The reader rejects redirects and reports inaccessible sources separately from empty collections. Local previews require inspection and stay separate from test results. The raw JSON read and all approval and write paths remain available. Regression coverage lives in `plugin/tests/openproject-evidence.test.mjs`.
+- OpenProject previews suppress sensitive HTTP headers and withhold HAR files and recognized network capture data.
 - Adding or removing a tracker pack updates `plugin/lib/tracker.mjs`, `kit.manifest.json` (`trackers` and `clis`), and passes `plugin/tests/tracker-contract.test.mjs` + `scripts/kit-ctl.mjs check`.
 
 ## Deployer packs and infrastructure runner (`plugin/deployers/`)

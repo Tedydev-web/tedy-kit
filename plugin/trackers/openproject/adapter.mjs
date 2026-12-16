@@ -7,7 +7,7 @@ const KIT_BODY_HEADER = /^OP#(\d+)\r?\n(?:<!-- task read at |\r?\nTask read at )
 export const type = "openproject";
 export const label = "OpenProject";
 export const cli = "openproject.mjs";
-export const readVerbs = Object.freeze(["get", "list"]);
+export const readVerbs = Object.freeze(["get", "list", "evidence"]);
 export const writeVerbs = Object.freeze(["apply"]);
 export const applyVerbs = Object.freeze(["set", "comment", "comment-edit", "relation", "relation-delete", "rollback"]);
 

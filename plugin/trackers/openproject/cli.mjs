@@ -6,6 +6,7 @@ import { STATE_DIR } from "../../lib/hook-io.mjs";
 import { addSlugs, buildPayload, foreignActivity, forgetSlugs, isOnHold, loadConfig, loadRefs, mergePayload, planWrites, readSidecar, recordLastApply, setPayload, sidecarPath, workPackageFilters, workPackageLine, writeSidecar } from "./client.mjs";
 import { closedStatuses, closestWorkPackage, listWorkPackages } from "./dedup.mjs";
 import { deleteRelation, setRelation } from "./relation.mjs";
+import { collectEvidence } from "./evidence.mjs";
 import { resolveMap } from "../../lib/project-map.mjs";
 import { secretShaped } from "../../lib/public-scan.mjs";
 import { findUnsafeUnicode, stripTerminalControls } from "../../lib/unicode-safety.mjs";
@@ -359,6 +360,7 @@ async function commentEdit(client, id, flags, recorded) {
 
 export const getPaths = (target, flags) => {
   if (!/^\d+$/.test(target)) {
+    if (/^\/api\/v3\/attachments\/\d+\/content\b/.test(target)) throw new Error("binary attachment: use evidence <work-package-id> --only <attachment-id>");
     if (!target.startsWith("/")) throw new Error(`get takes a work package id or an API path starting with /, not "${target}"`);
     return [target];
   }
@@ -436,6 +438,10 @@ async function main(input) {
   const args = command === "rollback" || command === "list" ? [target, ...rest].filter((arg) => arg !== undefined) : rest;
   const flags = { ...Object.fromEntries(args.flatMap((arg, index) => (arg.startsWith("--") ? [[arg.slice(2), args[index + 1] === undefined || args[index + 1].startsWith("--") ? true : args[index + 1]]] : []))) };
   const client = loadConfig();
+  if (command === "evidence") {
+    console.log(JSON.stringify(await collectEvidence(client, target, rest), null, 1));
+    return 0;
+  }
   if (command === "get" && target) {
     for (const path of getPaths(target, flags)) console.log(stripTerminalControls(JSON.stringify(await client.request(path), null, 1)));
     return 0;
@@ -476,7 +482,7 @@ async function main(input) {
     const updated = planWrites(drafts, JSON.parse(readSidecar(sidecarPath(client.host, project)))).flatMap((step) => (step.id ? [record("wp", step.id)] : []));
     return withRecords([record("project", project), ...updated], (recorded) => apply(client, project, drafts, target, recorded));
   }
-  console.error("usage: openproject.mjs get <id> [--relations] [--activities] | get <api path> | list [--parent <id>] [--assignee <name>] [--status open|<name>] [--type <name>] [--project <id>] | preview <drafts.json> [--project <id>] | apply <drafts.json> [--project <id>] | set <id> [--status <name>] [--assignee <name>] [--accountable <name|none>] [--priority <name>] [--estimate <hours>] [--start <YYYY-MM-DD|none>] [--due <YYYY-MM-DD|none>] [--apply --lock <n>] | comment <id> --body-file <file> [--apply] | comment-edit <activity-id> --body-file <file> [--apply] | relation <from-id> <to-id> --type <relates|blocks|precedes|follows|…> [--apply] | relation-delete <relation-id> [--apply] | pr-body <id> | rollback [--project <id>] [--delete] [--apply]");
+  console.error("usage: openproject.mjs evidence <id> [--inventory|--only <attachment-id> [--at <seconds>|--page <number>]] | get <id> [--relations] [--activities] | get <api path> | list [--parent <id>] [--assignee <name>] [--status open|<name>] [--type <name>] [--project <id>] | preview <drafts.json> [--project <id>] | apply <drafts.json> [--project <id>] | set <id> [--status <name>] [--assignee <name>] [--accountable <name|none>] [--priority <name>] [--estimate <hours>] [--start <YYYY-MM-DD|none>] [--due <YYYY-MM-DD|none>] [--apply --lock <n>] | comment <id> --body-file <file> [--apply] | comment-edit <activity-id> --body-file <file> [--apply] | relation <from-id> <to-id> --type <relates|blocks|precedes|follows|…> [--apply] | relation-delete <relation-id> [--apply] | pr-body <id> | rollback [--project <id>] [--delete] [--apply]");
   return 2;
 }
 
