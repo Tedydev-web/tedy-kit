@@ -6,11 +6,11 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { cases, gradeAnswers, responsePrompt, scoreTrial } from "../skills/dev/evals/harness/response-eval.mjs";
 
-const answers = cases.map(({ id, formats, facts }) => ({ id, format: formats[0], facts, lead: id === "sha" ? "72fda09" : id === "rename" ? "function drawChart() {}" : "Kết luận để đọc đối chiếu." }));
+const answers = cases.map(({ id, formats, facts }) => ({ id, format: formats[0], facts, lead: id === "short" ? "blue" : id === "sha" ? "72fda09" : id === "rename" ? "function drawChart() {}" : "Kết luận để đọc đối chiếu." }));
 const result = (rows) => ({ type: "result", subtype: "success", is_error: false, result: JSON.stringify(rows), modelUsage: { sonnet: {} } });
 
 test("reply guidance reaches each role and only the candidate gets the extra instructions", () => {
-  for (const role of ["advisor", "dev", "review-pr", "tester", "devops", "pm"]) {
+  for (const role of ["advisor", "dev", "review-pr", "tester", "devops", "pm", "pending", "setup"]) {
     const skill = readFileSync(new URL("../skills/" + role + "/SKILL.md", import.meta.url), "utf8");
     assert.match(skill, /shared\/decision-points.md/);
   }
@@ -22,13 +22,13 @@ test("reply guidance reaches each role and only the candidate gets the extra ins
 });
 
 test("score exact facts apart from visual selection, including unnecessary visuals and unavailable tools", () => {
-  assert.equal(gradeAnswers(answers).correct, cases.length);
+  assert.equal(gradeAnswers(answers).planMatches, cases.length);
   const bad = structuredClone(answers);
   bad.find(r => r.id === "latency").facts.release = "0.45";
   bad.find(r => r.id === "sha").format = "bar";
   bad.find(r => r.id === "blocked").format = "line";
   const scores = gradeAnswers(bad);
-  assert.equal(scores.correct, cases.length - 3);
+  assert.equal(scores.planMatches, cases.length - 3);
   assert.equal(scores.facts, cases.length - 1);
   assert.equal(scores.format, cases.length - 2);
   assert.equal(scores.extraVisuals, 2);
@@ -41,7 +41,7 @@ test("process and model failures cannot earn points, measured zero and missing u
   const row = result(answers);
   const proc = { status: 0, stdout: JSON.stringify(row) };
   const good = scoreTrial(proc);
-  assert.equal(good.scores.correct, cases.length);
+  assert.equal(good.scores.planMatches, cases.length);
   assert.equal(good.scores.leadReview, "unscored");
   const usage = { input_tokens: 10, output_tokens: 8, cache_read_input_tokens: 7, cache_creation_input_tokens: 6 };
   assert.equal(scoreTrial({ ...proc, stdout: JSON.stringify({ ...row, usage, stop_reason: "end_turn" }) }).tokens, 31);
@@ -68,4 +68,33 @@ test("reader exercise balances arms, rejects mixed trials and treats model prose
   for (const change of [{ arm: "B" }, { scores: null }, { model: "other" }, { promptSha256: "old" }]) {
     assert.throws(() => readerItems([{ ...trials[0], ...change }, ...trials.slice(1)]));
   }
+});
+
+test("plan scores leave delivery unverified even if the lead contradicts correct data", () => {
+  const bad = structuredClone(answers);
+  bad.find(row => row.id === "qa").lead = "Both screenshots were verified.";
+  const result = gradeAnswers(bad);
+  assert.equal(result.planMatches, cases.length);
+  assert.equal(result.deliveryVerified, null);
+  assert.equal(result.results.find(row => row.id === "qa").leadReview, "required");
+  assert.equal(result.correct, undefined);
+  const expanded = new Set(cases.flatMap(c => c.formats));
+  for (const type of ["checklist", "details", "status", "cards", "metrics", "list", "score"]) assert.ok(expanded.has(type));
+  bad.find(row => row.id === "short").format = "cards";
+  assert.equal(gradeAnswers(bad).extraVisuals, 1);
+});
+
+test("complete view exercise balances independent tasks and renders the production charts", async () => {
+  const { viewItems, viewReaderHtml } = await import("../skills/dev/evals/harness/response-views.mjs");
+  const items = viewItems();
+  assert.equal(new Set(items.map(x => x.id)).size, 6);
+  assert.equal(items.filter(x => x.visual).length, 3);
+  for (const item of items) {
+    assert.equal(item.options.filter(o => o === item.answer).length, 1);
+    assert.ok(item.options.includes("Chưa rõ"));
+    assert.match(item.content, item.visual ? /<section>/ : /<pre>/);
+  }
+  const page = viewReaderHtml();
+  assert.match(page, /class="track"/);
+  assert.doesNotMatch(page, /<iframe|localStorage|fetch\(/);
 });

@@ -6,6 +6,8 @@ This page states how user-facing skills, verification subagents and shared capab
 
 `plugin/shared/decision-points.md` governs delivery for the inline roles and Advisor research. State the decision first, attach evidence and identify unknowns. Use trends and comparisons for charts, exact values for tables and real captures for QA. A short confirmation needs only text. Respect explicit file requests. In T3 check the exact HTML at narrow and wide sizes in both themes using `html_preview` before `html_render`. Preserve an accessible answer when tools fail. Export standalone reports separately from the inline copy. Approval cards and quoted actions keep their required form.
 
+For a richer reply, `plugin/shared/visual-replies.md` maps the user's task to a view. `node plugin/scripts/studio.mjs reply input.json --out new.html` renders validated plain data as standalone HTML. Add `--t3-inline` for a host-themed attachment or replace the output flags with `--text` for the same content in text. Files are exclusive creates. Counts are local to the page. Status labels report evidence independently of personal checklist marks. The agent picks and combines blocks or designs a custom visualization. This does not change the host output style, personal overrides or authorization flow.
+
 ## Inline role skills (`plugin/skills/`)
 
 Every shipped skill runs inline in the user's main session so the user sees its work, answers `AskUserQuestion` / `ask_question` cards directly, and retains control over external writes:

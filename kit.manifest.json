@@ -94,7 +94,7 @@
     { "id": "research-repeat-count", "module": "plugin/lib/research-repeat-count.mjs", "description": "Weekly research requests, re-asks and agenda lookups across both hosts" },
     { "id": "review-calibration", "module": "plugin/lib/review-calibration.mjs" },
     { "id": "review-worktree", "module": "plugin/lib/review-worktree.mjs" },
-    { "id": "studio", "module": "plugin/lib/studio.mjs", "description": "Standalone HTML reports and responsive T3 inline views with host colors" },
+    { "id": "studio", "module": "plugin/lib/studio.mjs", "description": "Standalone reports and adaptive reply blocks for text, HTML and T3 inline views" },
     { "id": "task-lint", "module": "plugin/lib/task-lint.mjs" },
     { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs", "description": "Kit management, knowledge search and runtime coordination for servers, simulators and emulators including Simlock catalog IDs" },
     { "id": "ui-layout-check", "module": "plugin/lib/ui-layout-check.mjs" },

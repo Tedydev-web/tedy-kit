@@ -1,3 +1,4 @@
+import { renderReply } from "./studio-reply.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -17,7 +18,7 @@ import { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, re
 
 export { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml };
 
-const USAGE = "usage: studio.mjs cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--t3-inline] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--t3-inline] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--repo-url <url>] [--pr-url <url>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--t3-inline] [--json] | --help";
+const USAGE = "usage: studio.mjs reply <input.json> (--text | --out <new.html> [--t3-inline]) | cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--t3-inline] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--t3-inline] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--repo-url <url>] [--pr-url <url>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--t3-inline] [--json] | --help";
 
 function inferGithubRepoUrl(repoDir) {
   try {
@@ -167,6 +168,28 @@ export function runStudioCli(argv = process.argv.slice(2), { cwd = process.cwd()
   const [sub = "--help", ...rest] = argv;
   if (sub === "--help" || sub === "-h" || sub === "help") {
     process.stdout.write(`${USAGE}\n`);
+    return 0;
+  }
+  if (sub === "reply") {
+    const [input, ...flags] = rest;
+    const text = flags.length === 1 && flags[0] === "--text";
+    const t3Inline = flags.includes("--t3-inline");
+    const options = flags.filter(a => a !== "--t3-inline");
+    if (!input || input.startsWith("-") || (!text && (options.length !== 2 || flags.length !== 2 + Number(t3Inline) ||
+        options[0] !== "--out" || options[1].startsWith("-") || !options[1].endsWith(".html")))) {
+      process.stderr.write(USAGE + "\n");
+      return 2;
+    }
+    const raw = readFileSync(resolve(cwd, input), "utf8");
+    let doc;
+    try { doc = JSON.parse(raw); } catch { throw new Error("Invalid reply JSON"); }
+    const output = renderReply(doc, { t3Inline, text });
+    if (text) process.stdout.write(output + "\n");
+    else {
+      const target = resolve(cwd, options[1]);
+      writeFileSync(target, output, { flag: "wx", mode: 0o600 });
+      process.stdout.write("wrote " + target + "\n");
+    }
     return 0;
   }
   if (sub === "canvas") {

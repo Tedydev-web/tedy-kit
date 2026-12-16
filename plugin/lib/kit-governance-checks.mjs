@@ -44,7 +44,7 @@ const EXTRA_CLI_VERBS = {
   "review-calibration.mjs": ["match", "record", "stale", "stamp"],
   "review-worktree.mjs": ["create", "remove", "path"],
   "session-search.mjs": ["search", "around", "recap", "recent", "stats"],
-  "studio.mjs": ["cockpit", "canvas", "risk-map", "help"],
+  "studio.mjs": ["reply", "cockpit", "canvas", "risk-map", "help"],
   "tedy-cli.mjs": ["init", "sync", "doctor", "compat", "clean-host", "uninstall", "release", "kb", "session", "adr", "impact", "inspect", "check", "graph-write", "map-html", "audit", "trace-slice", "sweep", "studio", "status", "handoff", "env", "runtime", "outbox", "undo", "map", "domain-check", "ui-check", "digest", "version", "help"],
   "undo.mjs": ["list", "pop"],
   "verify-secret.mjs": ["init", "set", "run", "list", "has", "probe", "unlock"],

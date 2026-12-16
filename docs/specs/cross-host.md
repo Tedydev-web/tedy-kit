@@ -1,5 +1,7 @@
 # Living specification: Native dual-host parity (Claude Code and Antigravity)
 
+The shared reply guide and Studio renderer ship with the plugin on both hosts. The installed personal core can override the bundled core. Role entry points still load the shared guidance. Inline HTML requires the host preview and render tools. On a text-only host, supply the result in chat and link standalone HTML when helpful. Local interactions do not cross into host approvals or external actions.
+
 This page states how one canonical codebase under `plugin/` delivers native execution, enforcement, compaction recovery and observability on both Claude Code and Google Antigravity (`agy` CLI, Desktop IDE and T3 Code `antigravity-acp`). Historical rationale lives in [ADR 0065](../adr/0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0066](../adr/0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md), [ADR 0068](../adr/0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0090](../adr/0090-security-p0-closures-dual-host-caching-compaction-and-compat.md), and [ADR 0091](../adr/0091-t3-native-ux-static-engine-closure-and-tier0-evals.md).
 
 ## Single-source compilation (`plugin/lib/antigravity-build.mjs`)

@@ -10,7 +10,7 @@ const questions = [
   ["blocked", "Lượng yêu cầu thay đổi thế nào?", "Giảm 20%", "Giảm 80%", "Tăng 20%"],
 ];
 
-function shuffle(items) {
+export function shuffle(items) {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
