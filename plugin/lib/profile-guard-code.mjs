@@ -320,3 +320,13 @@ export function namesInCode(dir, command, named, trusted = () => false, checkRaw
     return true;
   }
 }
+
+export const GRANTS_MENTION = /[\\/]grants[\\/](?:(?:AP-[0-9a-f]{8}|lease-[0-9a-f]{12})\.json|(?:staged|outbox|turn-intents)(?:[\\/]|$))|[\\/]\.local[\\/]state[\\/]tedy[\\/]grants(?:[\\/'"`\s)]|$)/;
+const LOCKS_MENTION = /[\\/]locks[\\/][0-9a-f]{16}\.lock\b|[\\/]\.local[\\/]state[\\/]tedy[\\/]locks(?:[\\/'"`\s)]|$)/;
+export const grantsCodeMention = (text, grantsRoots) => GRANTS_MENTION.test(text) || grantsRoots.some((root) => text.includes(root));
+export const locksCodeMention = (text, locksRoots) => LOCKS_MENTION.test(text) || locksRoots.some((root) => text.includes(root));
+
+export function protectedExample(command) {
+  const folded = foldLiteralConcat(command);
+  return grantsCodeMention(folded, []) || (locksCodeMention(folded, []) && /(?:^|\s)(?:rm|mv|cp|tee|unlink)\s|>/.test(command));
+}

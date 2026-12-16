@@ -42,7 +42,7 @@ test("process and model failures cannot earn points, measured zero and missing u
   const proc = { status: 0, stdout: JSON.stringify(row) };
   const good = scoreTrial(proc);
   assert.equal(good.scores.planMatches, cases.length);
-  assert.equal(good.scores.leadReview, "unscored");
+  assert.deepEqual(good.scores.leadReview, { status: "pending", required: 17 });
   const usage = { input_tokens: 10, output_tokens: 8, cache_read_input_tokens: 7, cache_creation_input_tokens: 6 };
   assert.equal(scoreTrial({ ...proc, stdout: JSON.stringify({ ...row, usage, stop_reason: "end_turn" }) }).tokens, 31);
   assert.equal(good.costUsd, null);

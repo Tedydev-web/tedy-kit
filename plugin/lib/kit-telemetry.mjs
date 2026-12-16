@@ -111,7 +111,7 @@ export function traceSlice(state = stateDir(), { days = 7, limit = 25, includeAp
   };
 }
 
-function readDedupedGateWindow(state, cutoffIso) {
+export function readDedupedGateWindow(state, cutoffIso) {
   const files = ["gate-log.1.jsonl", "gate-log.jsonl"].map((n) => join(state, n)).filter((f) => existsSync(f));
   const rawRows = [];
   for (const f of files) {

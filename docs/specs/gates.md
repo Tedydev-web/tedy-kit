@@ -4,6 +4,8 @@ This page states the current contract of every hook and gate in `tedy-kit`. Hist
 
 ## Dispatch architecture
 
+`tedy check` calls `plugin/lib/skill-gate-lint.mjs` on tracked skill, shared and agent Markdown. W110 flags positive shell examples that conflict with a deterministic gate. W112 flags explicit allow claims, including examples requiring approval. The checker reuses the shell parser, unreadable-command checks, stash naming, draft flags, protected state patterns and the reviewer command policy. Reviewer examples use a virtual plugin path. It never runs examples or reads their target files. Negative guidance, abbreviated alternatives and non-shell fences are outside the scan. Runtime checks still decide approval, repository state, actual paths, secrets and command effects.
+
 The git gate reports the specific unreadable shell construct. It accepts a literal GitHub repository URL printed by a plain Node or Python one-liner. Interpreter code supplied through stdin or a heredoc still needs a separate script file. The context firewall reports the byte limit on unbounded reads.
 
 The profile guard distinguishes string replacements from filesystem replacements in code mentioning protected paths. Ambiguous Python receivers, including imported aliases, remain guarded. Simple literal Python string examples and JavaScript string replacements can pass when other checks find no mutation. Access to grants remains blocked even for reads.

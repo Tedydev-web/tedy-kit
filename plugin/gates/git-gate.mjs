@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
-import { githubWriteDryRun, parseFlags } from "../lib/cli-flags.mjs";
+import { githubWriteDryRun, isDraft, parseFlags, stashVerdict } from "../lib/cli-flags.mjs";
 import { commandHead } from "../lib/gate-log-call.mjs";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
@@ -47,9 +47,8 @@ import { evaluateAll as trackerToken } from "./tracker-token-gate.mjs";
 import { trackerOf, trackerWriters } from "../lib/tracker.mjs";
 import { maskedTestRun, testExitReason } from "../lib/test-exit-status.mjs";
 
-export { CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, bashInputs, commandTokens, dataOnlyCommand, kitScriptCall, splitSegments, strippedWords, tokenize, unreadable, unreadableCause };
+export { isDraft, CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, bashInputs, commandTokens, dataOnlyCommand, kitScriptCall, splitSegments, strippedWords, tokenize, unreadable, unreadableCause };
 
-const STASH_MESSAGE = /^(-[a-zA-Z]*m|--message(=|$))/;
 const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "grep", "fetch", "rev-parse", "branch", "ls-files", "remote", "describe", "blame", "reflog"]);
 const READ_ONLY_GH_ACTIONS = new Set(["view", "list", "diff", "checks", "status", "watch", "download"]);
 const READ_ONLY_GH_AREAS = new Set(["search", "status", "browse", "help", "version"]);
@@ -61,7 +60,6 @@ const GIT_PUSH_TEXT = /\bgit\b[\s\S]*\b(?:push|send-pack)\b/;
 const RUNS_COMMAND = { submodule: (words) => words.includes("foreach"), rebase: (words) => words.some((word) => /^(?:-x|--exec)/.test(word)), bisect: (words) => words[0] === "run" };
 const SEARCH_TOOLS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "fdfind", "ag", "ack"]);
 const SEARCH_EXEC = /^(?:-x|-X|--exec|--exec-batch|--pre|--pre-glob)(?:=|$)/;
-const PR_CREATE_VALUE_FLAGS = new Set(["-t", "--title", "-b", "--body", "-F", "--body-file", "-B", "--base", "-H", "--head", "-a", "--assignee", "-l", "--label", "-m", "--milestone", "-p", "--project", "-r", "--reviewer", "-T", "--template"]);
 const API_MERGE = /pulls\/\d+\/merge\b|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge/;
 export const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no heredoc code and no command word in a variable. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
 export const UNREADABLE_REASON = `tedy gate: this command runs code the gate cannot read (a command word built at run time, eval, a shell or interpreter reading code from stdin, a heredoc, a pipe or a process substitution, a shell given -c, an interpreter one-liner that mentions gh or spawns a guarded CLI, or git -c alias/core). ${REWRITE}`;
@@ -386,14 +384,7 @@ function sharedLocalState(subcommand, after, dir, options = []) {
   const dirtyGuard = checkDirtyDestructive(subcommand, after, dir, options);
   if (dirtyGuard) return dirtyGuard;
   if (subcommand !== "stash") return null;
-  const end = after.indexOf("--");
-  const preSep = end < 0 ? after : after.slice(0, end);
-  if (preSep.some((word) => word === "-h" || word === "--help")) return null;
-  const verb = after[0];
-  if (verb === "drop" || verb === "clear") return { ask: `tedy gate: \`git stash ${verb}\` deletes from the one stash list that every worktree and session of this repository shares. Allow it only if the user asked for it.` };
-  if (verb !== undefined && verb !== "push" && verb !== "save" && !verb.startsWith("-")) return null;
-  const named = preSep.some((word) => STASH_MESSAGE.test(word)) || (verb === "save" && preSep.slice(1).some((word) => !word.startsWith("-")));
-  return named ? null : { rewrite: "tedy gate: a stash without a message lands unnamed on the one stash list that every worktree and session of this repository shares, where another session can pop or drop it. Name it with `git stash push -m <tag>` and restore that entry with `git stash apply`, or keep the work in a WIP commit on your branch." };
+  return stashVerdict(after);
 }
 
 export function classify(segment, cwd) {
@@ -600,14 +591,6 @@ export function prBody(args, dir) {
     }
   }
   return body;
-}
-
-export function isDraft(args) {
-  for (let index = 0; index < args.length; index += 1) {
-    if (PR_CREATE_VALUE_FLAGS.has(args[index])) index += 1;
-    else if (args[index] === "--draft" || args[index] === "--draft=true" || /^-d[A-Za-z]*$/.test(args[index])) return true;
-  }
-  return false;
 }
 
 function mentionsGhMerge(segment) {

@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { TRUSTED_FAST_PATH_BASES, collectInodes, inside, real, realDeep, resolveTrustedCli, sharesInode } from "../lib/cli-registry.mjs";
 import { callFields, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
-import { WRITE_CALL, codeChanges, foldLiteralConcat, namesInCode } from "../lib/profile-guard-code.mjs";
+import { GRANTS_MENTION, grantsCodeMention, locksCodeMention, WRITE_CALL, codeChanges, foldLiteralConcat, namesInCode } from "../lib/profile-guard-code.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { CLAUDE_SETTINGS } from "../lib/publish-approval-settings.mjs";
 import { inProjects, isTierFile, tierEditCheck, valueAt } from "../lib/deploy-tier-edits.mjs";
@@ -531,11 +531,6 @@ function weakensDomainOrTopology(profile, name, key, value) {
 
 const WEAKENING_SET = (profile, [name = "", key = "", value = ""]) =>
   /^deploy(?:\.|$)/.test(key) || (/^repos\.\d+\.readonly$/.test(key) && value !== "true") || /^repos(?:\.\d+)?$/.test(key) || (key === "tracker" && /^(?:false|null)$/.test(value)) || changesTrackerValue(profile, name, key, value) || weakensDomainOrTopology(profile, name, key, value);
-
-const GRANTS_MENTION = /[\\/]grants[\\/](?:(?:AP-[0-9a-f]{8}|lease-[0-9a-f]{12})\.json|(?:staged|outbox|turn-intents)(?:[\\/]|$))|[\\/]\.local[\\/]state[\\/]tedy[\\/]grants(?:[\\/'"`\s)]|$)/;
-const LOCKS_MENTION = /[\\/]locks[\\/][0-9a-f]{16}\.lock\b|[\\/]\.local[\\/]state[\\/]tedy[\\/]locks(?:[\\/'"`\s)]|$)/;
-const grantsCodeMention = (text, grantsRoots) => GRANTS_MENTION.test(text) || grantsRoots.some((root) => text.includes(root));
-const locksCodeMention = (text, locksRoots) => LOCKS_MENTION.test(text) || locksRoots.some((root) => text.includes(root));
 
 function touchesGrants(target, grantsRoots, recursive = false, inodeSet = null) {
   return sharesInode(target, inodeSet) || grantsRoots.some((root) => inside(root, target) || (recursive && inside(target, root)));
