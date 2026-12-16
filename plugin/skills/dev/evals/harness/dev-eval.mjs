@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { twoSidedBetaCompare } from "../../../../lib/beta-stats.mjs";
 import { STATE_DIR } from "../../../../lib/state-dir.mjs";
 import { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, verifyCommittedFixtures } from "../../../../lib/verified-eval.mjs";
+import { readerHtml } from "./response-reader.mjs";
+import { runResponseTrial } from "./response-eval.mjs";
 import { freezeTask } from "./task-freeze.mjs";
 import { runTask } from "./task-run.mjs";
 import { gradeRun, killVerdict, summarize } from "./task-grade.mjs";
@@ -12,7 +14,7 @@ import { gradeRun, killVerdict, summarize } from "./task-grade.mjs";
 export { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, twoSidedBetaCompare, verifyCommittedFixtures };
 
 const USAGE =
-  "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|no-plugin> <n> --model <id> | grade <id> <kit|no-plugin> <n> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <id> [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--host claude|agy] | report";
+  "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|no-plugin> <n> --model <id> | grade <id> <kit|no-plugin> <n> --model <id> | response-reader <A1.json> <A2.json> <B.json> | response-run <A1|A2|B> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <id> [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--host claude|agy] | report";
 const EVAL_ROOT = "/var/tmp/tedy-eval";
 const taskFile = (id) => join(STATE_DIR, "dev-eval", "tasks", id, "task.json");
 const readTask = (id) => JSON.parse(readFileSync(taskFile(id), "utf8"));
@@ -23,6 +25,15 @@ export function run(argv = process.argv.slice(2)) {
   const host = argv.includes("--host") ? argv[argv.indexOf("--host") + 1] : "claude";
   const traceFile = argv.includes("--trace") ? argv[argv.indexOf("--trace") + 1] : "";
   const options = { stateDir: STATE_DIR, realHome: homedir(), evalRoot: EVAL_ROOT, model, host, ceiling: 75, pluginSrc: fileURLToPath(new URL("../../../../", import.meta.url)) };
+  if (command === "response-reader" && argv.length === 4) {
+    return console.log(readerHtml(argv.slice(1).map(path => JSON.parse(readFileSync(path, "utf8")))));
+  }
+  if (command === "response-run" && argv.length === 4 && arm === "--model" && model) {
+    const result = runResponseTrial(id, model);
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.scores) process.exitCode = 1;
+    return;
+  }
   if (command === "verified-check") return console.log(JSON.stringify(verifyCommittedFixtures(), null, 2));
   if (command === "verified-run" && id && arm && argv.includes("--model")) {
     return console.log(JSON.stringify(runVerifiedTask(id, arm, { host, model, pluginDir: options.pluginSrc }), null, 2));

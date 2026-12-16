@@ -1,3 +1,4 @@
+import { reportTheme } from "./report-theme.mjs";
 import { createHash } from "node:crypto";
 import { classifyCostMetrics, formatCompactDuration } from "./kit-digest.mjs";
 import { secretShaped } from "./public-scan.mjs";
@@ -16,24 +17,6 @@ function escapeHtml(text) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function t3InlineCss(t3Inline) {
-  if (!t3Inline) return "";
-  return `
-  [data-t3-inline="1"] {
-    --bg:var(--t3-bg,#0f172a); --surface:var(--t3-surface,#0b1120); --panel:var(--t3-surface,#1e293b);
-    --border:var(--t3-border,#334155); --text:var(--t3-fg,#f1f5f9); --muted:var(--t3-muted,#cbd5e1);
-    --accent:var(--t3-accent,#7dd3fc);
-  }
-  [data-t3-inline="1"][data-theme="light"] {
-    --bg:var(--t3-bg,#f8fafc); --surface:var(--t3-surface,#ffffff); --panel:var(--t3-surface,#ffffff);
-    --border:var(--t3-border,#cbd5e1); --text:var(--t3-fg,#0f172a); --muted:var(--t3-muted,#334155);
-    --accent:var(--t3-accent,#0369a1);
-  }
-  [data-t3-inline="1"] header { padding:0.7rem 1rem; }
-  [data-t3-inline="1"] main { padding:0.85rem 1rem 1.5rem; }
-  [data-t3-inline="1"] .canvas-shell { margin:0.75rem auto; padding:0 0.85rem; }`;
 }
 
 function assertNoSecretsInCanvas(text, label) {
@@ -535,20 +518,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${String(title).replace(/[<>]/g, "")} — tedy studio canvas</title>
 <style>
-  :root {
-    --bg:#0f172a; --surface:#0b1120; --panel:#1e293b; --border:#334155;
-    --text:#f1f5f9; --muted:#cbd5e1; --accent:#7dd3fc;
-    --ok-fg:#6ee7b7; --ok-bg:#064e3b; --chg-fg:#fde68a; --chg-bg:#78350f;
-    --cut-fg:#fecaca; --cut-bg:#7f1d1d; --ask-fg:#e0e7ff; --ask-bg:#312e81;
-    --btn-fg:#082f49; --btn-bg:#38bdf8;
-  }
-  [data-theme="light"] {
-    --bg:#f8fafc; --surface:#ffffff; --panel:#ffffff; --border:#cbd5e1;
-    --text:#0f172a; --muted:#334155; --accent:#0369a1;
-    --ok-fg:#065f46; --ok-bg:#d1fae5; --chg-fg:#78350f; --chg-bg:#fef3c7;
-    --cut-fg:#991b1b; --cut-bg:#fee2e2; --ask-fg:#3730a3; --ask-bg:#e0e7ff;
-    --btn-fg:#ffffff; --btn-bg:#0369a1;
-  }${t3InlineCss(t3Inline)}
+  ${reportTheme(t3Inline)}
   * { box-sizing:border-box; }
   body { margin:0; padding-bottom:5.5rem; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; font-variant-numeric:tabular-nums; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -561,7 +531,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
   .mode-group { display:inline-flex; gap:0.25rem; }
   .canvas-shell { max-width:1040px; margin:1.2rem auto; padding:0 1.15rem; display:grid; grid-template-columns:240px minmax(0, 720px); gap:1.25rem; align-items:start; }
   @media (max-width: 960px) { .canvas-shell { grid-template-columns:minmax(0, 1fr); } .toc-rail { position:static; max-height:none; } }
-  .toc-rail { position:sticky; top:1rem; max-height:calc(100vh - 7rem); overflow-y:auto; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:0.85rem; }
+  .toc-rail { position:sticky; top:1rem; ${t3Inline ? "" : "max-height:calc(100vh - 7rem);"} overflow-y:auto; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:0.85rem; }
   .toc-list { display:flex; flex-direction:column; gap:0.3rem; }
   .toc-item { display:flex; justify-content:space-between; align-items:center; gap:0.4rem; width:100%; text-align:left; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:0.38rem 0.55rem; min-height:30px; cursor:pointer; font-size:0.8rem; }
   .toc-item.lvl-2 { padding-left:0.95rem; }
@@ -621,7 +591,7 @@ export function renderDecisionCanvasHtml({ title = "Decision Canvas", sourcePath
     <button class="sec-btn" id="theme-btn" type="button" aria-label="Toggle light or dark theme">Light Mode</button>
   </div>
 </header>
-<div class="canvas-shell">
+<div class="canvas-shell"${t3Inline ? ' role="region" tabindex="0" aria-label="Review document"' : ""}>
   <aside class="toc-rail" aria-label="Document outline">
     <h2>Sections (Alt+1..9)</h2>
     <div class="toc-list" id="toc-list"></div>
@@ -1055,7 +1025,9 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
   const activeLabel = Number(activeMs) > 0 ? formatCompactDuration(activeMs) : "";
   const payload = safeJsonPayload({
     inspect,
-    graph,
+    graph: t3Inline ? {
+      adrs: (graph?.adrs ?? []).map(({ id, authority, title, governingHeads }) => ({ id, authority, title, governingHeads })),
+    } : graph,
     sync,
     models,
     pendingText,
@@ -1070,18 +1042,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tedy studio cockpit — v${String(inspect?.version ?? "").replace(/[<>]/g, "")}</title>
 <style>
-  :root {
-    --bg:#0f172a; --surface:#0b1120; --panel:#1e293b; --border:#334155;
-    --text:#f1f5f9; --muted:#cbd5e1; --accent:#7dd3fc;
-    --ok-fg:#6ee7b7; --ok-bg:#064e3b; --warn-fg:#fde68a; --warn-bg:#78350f;
-    --crit-fg:#fecaca; --crit-bg:#7f1d1d; --info-fg:#e0e7ff; --info-bg:#312e81;
-  }
-  [data-theme="light"] {
-    --bg:#f8fafc; --surface:#ffffff; --panel:#ffffff; --border:#cbd5e1;
-    --text:#0f172a; --muted:#334155; --accent:#0369a1;
-    --ok-fg:#065f46; --ok-bg:#d1fae5; --warn-fg:#78350f; --warn-bg:#fef3c7;
-    --crit-fg:#991b1b; --crit-bg:#fee2e2; --info-fg:#3730a3; --info-bg:#e0e7ff;
-  }${t3InlineCss(t3Inline)}
+  ${reportTheme(t3Inline)}
   * { box-sizing:border-box; }
   body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; font-variant-numeric:tabular-nums; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -1150,7 +1111,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
   <button class="tab" type="button" data-tab="models">Model Evolution &amp; Cache</button>
   <button class="tab" type="button" data-tab="adrs">ADR Lineage (${Array.isArray(graph?.adrs) ? graph.adrs.length : 0})</button>
 </nav>
-<main>
+<main${t3Inline ? ' tabindex="0" aria-label="Cockpit results"' : ""}>
   <section class="kpi-strip" id="kpi-strip" aria-label="Executive metrics"></section>
   <div id="view"></div>
 </main>
@@ -1338,6 +1299,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
   document.querySelectorAll("button.tab").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("button.tab").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); tab = b.dataset.tab; render();
+    document.getElementById("view").parentElement.scrollTop = 0;
   }));
   render();
 </script>
@@ -1579,18 +1541,7 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} — tedy studio risk-map</title>
 <style>
-  :root {
-    --bg:#0f172a; --surface:#0b1120; --panel:#1e293b; --border:#334155;
-    --text:#f1f5f9; --muted:#cbd5e1; --accent:#7dd3fc;
-    --ok-fg:#6ee7b7; --ok-bg:#064e3b; --warn-fg:#fde68a; --warn-bg:#78350f;
-    --crit-fg:#fecaca; --crit-bg:#7f1d1d; --info-fg:#e0e7ff; --info-bg:#312e81;
-  }
-  [data-theme="light"] {
-    --bg:#f8fafc; --surface:#ffffff; --panel:#ffffff; --border:#cbd5e1;
-    --text:#0f172a; --muted:#334155; --accent:#0369a1;
-    --ok-fg:#065f46; --ok-bg:#d1fae5; --warn-fg:#78350f; --warn-bg:#fef3c7;
-    --crit-fg:#991b1b; --crit-bg:#fee2e2; --info-fg:#3730a3; --info-bg:#e0e7ff;
-  }${t3InlineCss(t3Inline)}
+  ${reportTheme(t3Inline)}
   * { box-sizing:border-box; }
   body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; font-variant-numeric:tabular-nums; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -1655,7 +1606,7 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
   </div>
 </header>
 <section id="freshness-banner" class="fresh-banner fresh-unknown" aria-label="Git freshness status"></section>
-<main>
+<main${t3Inline ? ' tabindex="0" aria-label="Review results"' : ""}>
   <section class="three-q" id="three-questions" aria-label="15-second review overview"></section>
   <div class="kpis" id="kpis"></div>
   <section class="card">

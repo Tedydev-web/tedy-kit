@@ -94,7 +94,7 @@
     { "id": "research-repeat-count", "module": "plugin/lib/research-repeat-count.mjs", "description": "Weekly research requests, re-asks and agenda lookups across both hosts" },
     { "id": "review-calibration", "module": "plugin/lib/review-calibration.mjs" },
     { "id": "review-worktree", "module": "plugin/lib/review-worktree.mjs" },
-    { "id": "studio", "module": "plugin/lib/studio.mjs" },
+    { "id": "studio", "module": "plugin/lib/studio.mjs", "description": "Standalone HTML reports and responsive T3 inline views with host colors" },
     { "id": "task-lint", "module": "plugin/lib/task-lint.mjs" },
     { "id": "tedy", "module": "plugin/lib/tedy-cli.mjs", "description": "Kit management, knowledge search and runtime coordination for servers, simulators and emulators including Simlock catalog IDs" },
     { "id": "ui-layout-check", "module": "plugin/lib/ui-layout-check.mjs" },
@@ -120,6 +120,7 @@
     "instructions": ["AGENTS.md", "CLAUDE.md"],
     "advisorSkill": "plugin/skills/advisor/SKILL.md",
     "verifiedEval": "plugin/skills/dev/evals/harness/dev-eval.mjs",
+    "responseEval": "plugin/skills/dev/evals/harness/response-eval.mjs",
     "verifiedTasks": "plugin/evals/verified/tasks.json",
     "cli": "scripts/kit-ctl.mjs"
   },

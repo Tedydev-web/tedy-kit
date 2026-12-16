@@ -1,3 +1,5 @@
+import { reportTheme } from "./report-theme.mjs";
+
 function safeJson(obj) {
   return JSON.stringify(obj)
     .replace(/</g, "\\u003c")
@@ -89,66 +91,7 @@ export function renderKitMapHtml(graph, manifest, { freshness = null, t3Inline =
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tedy-kit Architecture &amp; ADR Lineage Explorer</title>
 <style>
-  :root {
-    --bg: #0f172a;
-    --surface: #0b1120;
-    --panel: #1e293b;
-    --border: #334155;
-    --text: #f1f5f9;
-    --muted: #cbd5e1;
-    --accent: #7dd3fc;
-    --code-bg: #0b1120;
-    --ok-fg: #6ee7b7;
-    --ok-bg: #064e3b;
-    --warn-fg: #fde68a;
-    --warn-bg: #78350f;
-    --crit-fg: #fecaca;
-    --crit-bg: #7f1d1d;
-    --info-fg: #e0e7ff;
-    --info-bg: #312e81;
-  }
-  [data-theme="light"] {
-    --bg: #f8fafc;
-    --surface: #ffffff;
-    --panel: #ffffff;
-    --border: #cbd5e1;
-    --text: #0f172a;
-    --muted: #334155;
-    --accent: #0369a1;
-    --code-bg: #f1f5f9;
-    --ok-fg: #065f46;
-    --ok-bg: #d1fae5;
-    --warn-fg: #78350f;
-    --warn-bg: #fef3c7;
-    --crit-fg: #991b1b;
-    --crit-bg: #fee2e2;
-    --info-fg: #3730a3;
-    --info-bg: #e0e7ff;
-  }${
-    t3Inline
-      ? `
-  [data-t3-inline="1"] {
-    --bg: var(--t3-bg, #0f172a);
-    --surface: var(--t3-surface, #0b1120);
-    --panel: var(--t3-surface, #1e293b);
-    --border: var(--t3-border, #334155);
-    --text: var(--t3-fg, #f1f5f9);
-    --muted: var(--t3-muted, #cbd5e1);
-    --accent: var(--t3-accent, #7dd3fc);
-  }
-  [data-t3-inline="1"][data-theme="light"] {
-    --bg: var(--t3-bg, #f8fafc);
-    --surface: var(--t3-surface, #ffffff);
-    --panel: var(--t3-surface, #ffffff);
-    --border: var(--t3-border, #cbd5e1);
-    --text: var(--t3-fg, #0f172a);
-    --muted: var(--t3-muted, #334155);
-    --accent: var(--t3-accent, #0369a1);
-  }
-  [data-t3-inline="1"] header { padding: 0.75rem 1rem; }
-  [data-t3-inline="1"] main { padding: 0.85rem 1rem; }`
-      : ""
-  }
+  ${reportTheme(t3Inline)}
   * { box-sizing: border-box; }
   body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -212,7 +155,7 @@ export function renderKitMapHtml(graph, manifest, { freshness = null, t3Inline =
   <button type="button" class="tab" data-tab="hosts">Dual-Host Parity</button>
   <input id="search" type="search" aria-label="Filter ADRs, surfaces, modules, or gates" placeholder="Filter by ADR #, file path, skill, gate, or keyword...">
 </nav>
-<main id="view"></main>
+<main id="view"${t3Inline ? ' tabindex="0" aria-label="Explorer results"' : ""}></main>
 <script id="payload" type="application/json">${payload}</script>
 <script>
   const data = JSON.parse(document.getElementById("payload").textContent);
@@ -284,6 +227,7 @@ export function renderKitMapHtml(graph, manifest, { freshness = null, t3Inline =
   function render() {
     const q = query.toLowerCase().trim();
     const el = document.getElementById("view");
+    el.scrollTop = 0;
     if (activeTab === "health") {
       const rawCycles = Array.isArray(health.cycleWitnesses) && health.cycleWitnesses.length ? health.cycleWitnesses : (health.cycles || []);
       const cycles = rawCycles.filter(c => !q || JSON.stringify(c).toLowerCase().includes(q));

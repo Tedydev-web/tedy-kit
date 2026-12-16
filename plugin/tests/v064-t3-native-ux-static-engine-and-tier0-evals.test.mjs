@@ -50,10 +50,9 @@ test("V064-P1: --t3-inline theme-var integration across studio renderers, kit-ct
   const canvasInline = renderDecisionCanvasHtml({ title: "Plan", sourcePath: "plan.md", markdown: md, t3Inline: true });
   assert.doesNotMatch(canvasPlain, /data-t3-inline="1"/);
   assert.match(canvasInline, /<html lang="en" data-t3-inline="1">/);
-  for (const token of ["--t3-bg", "--t3-fg", "--t3-surface", "--t3-border", "--t3-accent", "--t3-muted"]) {
-    assert.ok(canvasInline.includes(token), `canvas --t3-inline missing ${token}`);
-  }
-
+  assert.match(canvasPlain, /100vh/);
+  assert.match(canvasPlain, /data-theme="light"/);
+  assert.doesNotMatch(canvasInline, /[0-9](?:d|s|l)?vh\b/i);
   const cockpitInline = renderCockpitHtml({
     inspect: { version: "0.64.0", counts: { skills: 9, clis: 47, gates: 14 }, skillBudgets: [], killCriteria: { standing: [], datedReviews: [] } },
     graph: { adrs: [], moduleEdges: [], surfaceOverlaps: {} },
@@ -61,7 +60,6 @@ test("V064-P1: --t3-inline theme-var integration across studio renderers, kit-ct
     t3Inline: true,
   });
   assert.match(cockpitInline, /<html lang="en" data-t3-inline="1">/);
-  assert.ok(cockpitInline.includes("var(--t3-bg"));
 
   const riskInline = renderPrRiskMapHtml({
     title: "PR #33",
@@ -69,11 +67,20 @@ test("V064-P1: --t3-inline theme-var integration across studio renderers, kit-ct
     t3Inline: true,
   });
   assert.match(riskInline, /<html lang="en" data-t3-inline="1">/);
-  assert.ok(riskInline.includes("var(--t3-accent"));
 
   const mapInline = renderKitMapHtml({ adrs: [], adrEdges: [], moduleEdges: [], surfaceOverlaps: {} }, { skills: [], gates: [], clis: [] }, { t3Inline: true });
   assert.match(mapInline, /<html lang="en" data-t3-inline="1">/);
-  assert.ok(mapInline.includes("var(--t3-surface"));
+
+  for (const page of [canvasInline, cockpitInline, riskInline, mapInline]) {
+    const css = page.match(/<style>([\s\S]*?)<\/style>/)[1];
+    assert.doesNotMatch(css, /--t3-|[0-9](?:d|s|l)?vh\b|(--[\w-]+):\s*var\(\1[,)]/i);
+    for (const token of ["background", "foreground", "card", "border", "accent", "muted-foreground"]) {
+      assert.ok(css.includes("var(--" + token + ","), "missing host token " + token);
+    }
+    assert.match(css, /max-height:760px; overflow:auto/);
+    assert.match(page, /tabindex="0" aria-label=/);
+    assert.match(css, /background:\s*transparent/);
+  }
 
   const dir = tempDir("tedy-v064-t3-cli-");
   const planFile = join(dir, "plan.md");
@@ -89,6 +96,10 @@ test("V064-P1: --t3-inline theme-var integration across studio renderers, kit-ct
   assert.equal(cockRes.ok, true);
   assert.equal(cockRes.t3Inline, true);
   assert.match(readFileSync(cockpitOut, "utf8"), /data-t3-inline="1"/);
+
+  const compactCockpit = readFileSync(cockpitOut, "utf8");
+  assert.ok(compactCockpit.length < 512000);
+  assert.doesNotMatch(compactCockpit, /"moduleEdges":/);
 
   const cliMapOk = safeSpawnSync(process.execPath, [KIT_CTL, "map-html", mapOut, "--t3-inline", "--repo", REPO], { encoding: "utf8" });
   assert.equal(cliMapOk.ok, true, cliMapOk.stderr);
@@ -133,6 +144,13 @@ test("V064-P1: --t3-inline theme-var integration across studio renderers, kit-ct
 
   const chrome = findChromeBinary();
   if (chrome) {
+    for (const [name, page] of Object.entries({ canvasInline, cockpitInline, riskInline, mapInline })) {
+      const path = join(dir, name + ".html");
+      const colors = "--background:#101012; --foreground:#f5f5f5; --muted-foreground:#b4b4b4; --accent:#75a6ff; --border:#555; --card:#1c1c1d";
+      writeFileSync(path, page.replace("<style>", "<style>:root{" + colors + ";background:var(--background);padding:8px}"));
+      const mobile = await auditHtmlFile(path, { viewportWidth: 360, viewportHeight: 800, chromeBin: chrome, timeoutMs: 45000 });
+      assert.equal(mobile.ok, true, name + " narrow dark host " + JSON.stringify(mobile.issues));
+    }
     for (const htmlFile of [cockpitOut, canvasOut, mapOut]) {
       const check = await auditHtmlFile(htmlFile, { viewportWidth: 1280, viewportHeight: 800, chromeBin: chrome });
       assert.equal(check.ok, true, `${htmlFile} failed WCAG layout check: ${JSON.stringify(check.issues)}`);
