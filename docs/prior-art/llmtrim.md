@@ -2,7 +2,7 @@
 name: fkiene/llmtrim
 pinned: https://github.com/fkiene/llmtrim/tree/9586780b3ed9bae2592203b2d4f93ba7228f1a2a
 license: MPL-2.0
-studied: 2026-10-28
+studied: 2026-12-16
 channel: github
 domains: cost, evals
 use-when: you compress model input and output while keeping the cached prefix, gated on a benchmark
@@ -11,6 +11,10 @@ use-when: you compress model input and output while keeping the cached prefix, g
 # fkiene/llmtrim
 
 A proxy and CLI that compresses LLM request input and output while leaving the cached prefix alone. Studied for the canon (sweep `261021-canon`, pass 1): it gates engine changes on a committed benchmark baseline, bills every bench case at pinned prices, and refuses a release unless CI is green on the pushed commit.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/fkiene/llmtrim/tree/20edd00aecaf3d55f2cdc27969c69accaf5b6792), 12/12 quoted blob excerpts still appeared in their original files after whitespace normalization. Keep the unchanged-prefix control. Revisit compression only with both cache reads and outcomes on the same replay.
 
 ## Evidence
 - https://github.com/fkiene/llmtrim/blob/9586780b3ed9bae2592203b2d4f93ba7228f1a2a/.github/workflows/bench-gate.yml#L1 "name: Bench gate (advisory)"

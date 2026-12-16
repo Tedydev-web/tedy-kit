@@ -43,6 +43,7 @@ Keep interactive headings stable as controls change. Put dynamic counts in the c
 | Type | Row | Additional fields |
 |---|---|---|
 | metrics | [label, formatted value with unit] | source |
+| bullet | [label, current, target, previous] | source, unit, positive max covering all values, baseline naming the earlier period, direction (`lower` or `higher`) |
 | compare | [label, number] or [label, number, number] | source, unit, series of one or two names |
 | score | [label, number] | source, positive max |
 | trend | [time label, number] in chronological order, two to six equally spaced observations with short labels | source, unit |
@@ -52,6 +53,8 @@ Keep interactive headings stable as controls change. Put dynamic counts in the c
 | details | [question, answer] | |
 
 Studio accepts nonnegative numbers up to the safe integer limit. Preserve exact decimals as text when precision matters. Keep missing values explicit in text or status rows. Do not substitute zero, silently truncate or drop an inconvenient sample. Use a custom view for signed axes, long series, branching, simulations and other shapes outside this helper.
+
+Use a bullet graph for a known target on a shared zero-based scale. Equality meets the target. Reserve emphasis for a miss. Supply the prior count and name its period, especially when a change from one to zero would make a percentage misleading. With no previous observation use a comparison with named series. Verify the narrow, normal and wide layouts at 360, 728 and 1200 CSS pixels. Check long labels, zero, equality and both ends of the scale in light and dark themes.
 
 ## Delivery
 

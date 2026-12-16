@@ -22,3 +22,10 @@ Studied on 2026-12-06 at `c2949a38` (`claude-flow` v3.82.1). 60-agent swarm and 
 ## Lessons
 - Enforce 3-state eval calibration (`base` fail, `naive` trap-taken fail, `reference` pass) and verify hook liveness directly from `gate-log.jsonl` and `permission_denials` instead of trusting synthetic telemetry: touches `plugin/lib/verified-eval.mjs:210`; gap closed in ADR 0076; low cost.
 - Not taken: 60-agent swarm coordination, vector-DB memory daemons, or unreviewed Q-learning routers (`ADR 0023`, `ADR 0032`).
+
+## Follow-up on 2026-12-16
+
+- https://github.com/ruvnet/ruflo/blob/9c032d260830b225d9c75e995d664b1a8cdfe625/v3/@claude-flow/mcp/src/tool-registry.ts#L159 "second identical override (A -> B -> B) cannot clear the flag."
+- https://github.com/ruvnet/ruflo/blob/9c032d260830b225d9c75e995d664b1a8cdfe625/v3/@claude-flow/mcp/src/tool-registry.ts#L161 "const driftDetected = definitionHash !== pinnedHash"
+
+Keep the original baseline through repeated changes. In mcp-pin, only the operator records a reviewed local snapshot. This leaves runtime implementation changes and server authenticity outside coverage.

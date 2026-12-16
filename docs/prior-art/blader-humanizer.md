@@ -20,3 +20,11 @@ Studied on 2026-12-06 at `a32f2440` (`v4.0.0`). Prose-editing skill cataloging s
 
 ## Lessons
 - Reject chatbot wrapper leftovers and unsafe Bidi/Tag/mid-word zero-width Unicode mechanically in `draft-lint.mjs` before PR/Doc/Figma drafts reach user approval: touches `plugin/lib/draft-lint.mjs:1` and `plugin/lib/unicode-safety.mjs:1`; gap closed in ADR 0076; low cost.
+
+## Follow-up on 2026-12-16
+
+- https://github.com/blader/humanizer/blob/a7d8ee075f06e624024beac0d4485b179a5e16ab/SKILL.md#L29 "Copy direct quotations exactly"
+- https://github.com/blader/humanizer/blob/a7d8ee075f06e624024beac0d4485b179a5e16ab/SKILL.md#L30 "a cause and a correlation"
+- https://github.com/blader/humanizer/blob/a7d8ee075f06e624024beac0d4485b179a5e16ab/SKILL.md#L33 "Use writing samples for style only."
+
+Protect conditions, quantities and attribution when shortening text. Retain identifiers a reader needs to find the actual control.

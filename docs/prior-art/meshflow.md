@@ -2,7 +2,7 @@
 name: Anteneh-T-Tessema/meshflow
 pinned: https://github.com/Anteneh-T-Tessema/meshflow/tree/081a368f238731d829a9f59201e57e02ad048a46
 license: Apache-2.0
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: evals, cost
 use-when: you gate CI on token, cost and pass-rate regressions against a stored baseline
@@ -11,6 +11,10 @@ use-when: you gate CI on token, cost and pass-rate regressions against a stored 
 # Anteneh-T-Tessema/meshflow
 
 A supplement of sweep 261021-canon, not reference-labelled: a multi-agent framework whose `meshflow/eval/ci_gate.py` compares a stored baseline eval with the current one on total tokens, total cost and pass rate and returns 1 on a rise or drop past a fixed threshold, studied for S32 (technique T5) as the simplest quota-and-score gate found, though it compares point totals with no noise interval, reads a missing field as a passing value, passes when no baseline exists, and in the repository's own CI runs mocked against a placeholder; the LICENSE file is Apache 2.0, while the GitHub API reports NOASSERTION; the kit lines cited below are the uncommitted T5 work in the worktree on 2026-10-30.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. The default branch still matched the pin. Preserve paired cost and correctness controls. A lower bill for an interrupted trial cannot count as an improvement.
 
 ## Evidence
 - https://github.com/Anteneh-T-Tessema/meshflow/blob/081a368f238731d829a9f59201e57e02ad048a46/meshflow/eval/ci_gate.py#L1-L5 "CI budget gate — blocks a build when token/cost regression exceeds threshold."

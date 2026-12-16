@@ -2,7 +2,7 @@
 name: TrogonStack/rusty-monorepo
 pinned: https://github.com/TrogonStack/rusty-monorepo/tree/c3904a6f333de0b35935327cfb1adc1479d5d352
 license: MIT
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: evals, cost
 use-when: you compare baseline and candidate eval runs on cost, tokens and pass rate beyond noise
@@ -11,6 +11,10 @@ use-when: you compare baseline and candidate eval runs on cost, tokens and pass 
 # TrogonStack/rusty-monorepo
 
 A supplement of sweep 261021-canon, not reference-labelled: the `trg` CLI in `crates/trg`, whose `ai skills eval iteration-summary` compares a baseline and a candidate eval run of the same suite on pass rate and on cost, duration and total tokens per run, studied for S32 (technique T5) because it fails a change whose cost or tokens rise beyond the noise the runs themselves measure, though every gate is opt-in through `--fail-on`, a first iteration with no previous report always exits 0, the token metric leaves out cache reads and writes, and it has no no-plugin arm; the kit lines cited below are the uncommitted T5 work in the worktree on 2026-10-30.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/TrogonStack/rusty-monorepo/tree/0a19553e21909792c1020fec9d96ee9063001d71), 20/21 quoted blob excerpts still appeared in their original files after whitespace normalization. The old runner comment no longer establishes cache accounting. arm_timing.rs lines 13 and 81 under crates/trg/src/agentskills preserve optional input counts. Confirm provider semantics separately.
 
 ## Evidence
 - https://github.com/TrogonStack/rusty-monorepo/blob/c3904a6f333de0b35935327cfb1adc1479d5d352/crates/trg/docs/how-to/gate-a-change-on-cost-and-latency.md#L4-L7 "The keep-or-revert recommendation reads pass rates only, so a change that holds its pass rate and triples its cost is still a `keep`."

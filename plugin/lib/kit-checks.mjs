@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize } from "node:path";
+import { lintSkillGates } from "./skill-gate-lint.mjs";
 import { findComments } from "./comment-scan.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
@@ -294,6 +295,11 @@ export function skillShellInjectionErrors(docs) {
       });
   }
   return errors;
+}
+
+export function skillInstructionErrors(repo) {
+  const docs = kitSkillMarkdownFiles(repo);
+  return [...skillShellInjectionErrors(docs), ...lintSkillGates(docs).errors];
 }
 
 export function kitSkillMarkdownFiles(repo) {

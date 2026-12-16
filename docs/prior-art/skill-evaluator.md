@@ -2,7 +2,7 @@
 name: EmadMokhtar/skill-evaluator
 pinned: https://github.com/EmadMokhtar/skill-evaluator/tree/1ce02bc689899cf801d4b6fa83c16e26b41be3e5
 license: MIT
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: evals, cost
 use-when: you score SKILL.md cases on assertions, trajectory and a token or cost budget
@@ -11,6 +11,10 @@ use-when: you score SKILL.md cases on assertions, trajectory and a token or cost
 # EmadMokhtar/skill-evaluator
 
 A supplement of sweep 261021-canon, not reference-labelled: skill-lens, an eval runner for SKILL.md cases that scores each case on assertions, trajectory, an optional judge and a token, cost and latency budget, studied for S32 because a case over its budget fails the case and the CLI exits non-zero, though it gates SKILL.md eval cases only, needs a `budget:` the author declares per case in the eval file, and reads no cache TTL, cached-prefix order or context share of the window.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/EmadMokhtar/skill-evaluator/tree/0761eb66911f5f9f67b951143812ece8b4d97b51), 15/15 quoted blob excerpts still appeared in their original files after whitespace normalization. Keep trajectory, assertions and budget as separate signals. Revisit if the same action can satisfy a case with an incorrect artifact.
 
 ## Evidence
 - https://github.com/EmadMokhtar/skill-evaluator/blob/1ce02bc689899cf801d4b6fa83c16e26b41be3e5/src/skill_lens/evaluators/budget.py#L1 "Scoring efficiency: a skill that works but costs too much has a real problem."

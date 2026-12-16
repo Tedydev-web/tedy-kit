@@ -3,9 +3,9 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { GATES_IN_DISPATCH } from "./gate-dispatch.mjs";
-import { lintSkillGates } from "./skill-gate-lint.mjs";
+import { runMcpPin } from "./mcp-pins.mjs";
 import { formatKitAudit, runKitAudit } from "./kit-audit.mjs";
-import { kitPackageScripts, kitSkillMarkdownFiles, livingSpecCoverageErrors, packageScriptReferenceErrors, skillShellInjectionErrors } from "./kit-checks.mjs";
+import { kitPackageScripts, livingSpecCoverageErrors, packageScriptReferenceErrors, skillInstructionErrors } from "./kit-checks.mjs";
 import { compareCountedBaseline, runGovernanceChecks } from "./kit-governance-checks.mjs";
 import { buildKitGraph, checkAdrSymmetry, collectGitFreshness, cyclicModuleComponents, formatAdrResult, formatImpactResult, queryAdrGraph, queryImpact, shortestDirectedCycle } from "./kit-graph.mjs";
 import { renderKitMapHtml } from "./kit-graph-html.mjs";
@@ -294,8 +294,7 @@ export function checkKit(repo = defaultRepo(), { expectedDispatch = GATES_IN_DIS
     }
   }
 
-  const docs = kitSkillMarkdownFiles(repo);
-  errors.push(...skillShellInjectionErrors(docs), ...lintSkillGates(docs).errors, ...packageScriptReferenceErrors(kitPackageScripts(repo)), ...runGovernanceChecks(repo, m));
+  errors.push(...skillInstructionErrors(repo), ...packageScriptReferenceErrors(kitPackageScripts(repo)), ...runGovernanceChecks(repo, m));
   return errors;
 }
 
@@ -620,7 +619,7 @@ function parseCliArgs(argv) {
 }
 
 const USAGE =
-  "usage: kit-ctl.mjs check [--repo <dir>] | inspect [--topic <words>] [--json] [--repo <dir>] | adr <id|path|topic> [--json] [--repo <dir>] | impact <path|id> [--json] [--repo <dir>] | audit [--seed <n>] [--runs <n>] [--json] [--repo <dir>] | verify-grader [--materialize <dir>] [--json] [--repo <dir>] | aa-noise <arm1.json> [<arm2.json>] [--json] | graph-write [--repo <dir>] | map-html <out.html> [--t3-inline] [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
+  "usage: kit-ctl.mjs check [--repo <dir>] | mcp-pin <record|check> <server> <tools.json> | inspect [--topic <words>] [--json] [--repo <dir>] | adr <id|path|topic> [--json] [--repo <dir>] | impact <path|id> [--json] [--repo <dir>] | audit [--seed <n>] [--runs <n>] [--json] [--repo <dir>] | verify-grader [--materialize <dir>] [--json] [--repo <dir>] | aa-noise <arm1.json> [<arm2.json>] [--json] | graph-write [--repo <dir>] | map-html <out.html> [--t3-inline] [--repo <dir>] | trace-slice [--days <n>] [--limit <n>] [--json] | scaffold <cli|skill> <id> [--repo <dir>] | delete <cli|skill> <id> [--dry-run] [--repo <dir>]\n";
 
 export function run(argv = process.argv.slice(2)) {
   if (argv.length === 0 || (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h"))) {
@@ -633,6 +632,7 @@ export function run(argv = process.argv.slice(2)) {
     return exitAfterOutput(2);
   }
   const [verb, ...rest] = parsed.positional;
+  if (verb === "mcp-pin") return exitAfterOutput(argv.length === 4 ? runMcpPin(stateDir(), rest) : 2);
   if (parsed.materialize && verb !== "verify-grader") {
     console.error(USAGE.trim());
     return exitAfterOutput(2);

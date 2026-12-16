@@ -4,19 +4,19 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 60 entries
+- agent-skills: 62 entries
 - ai-models: 7 entries
 - backend: 8 entries
 - blockchain: 2 entries
-- cost: 42 entries
-- evals: 35 entries
-- frontend: 3 entries
+- cost: 44 entries
+- evals: 39 entries
+- frontend: 4 entries
 - governance: 36 entries
 - guardrails: 59 entries
 - infra: 11 entries
-- platform: 37 entries
+- platform: 38 entries
 - product-pm: 9 entries
-- qa: 18 entries
+- qa: 21 entries
 - release: 12 entries
 - research: 9 entries
 - security: 38 entries
@@ -98,6 +98,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
   - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
   - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
+- [garrytan/g-harness-evals](g-harness-evals.md): an uninvoked skill appears to pass a behavioral test
+  - Measure exposure, behavior and outcome separately. In the Opus 5.5 sdk-default skill arm, 0/30 turns included the skill body in a request, 14/30 turns called a memory tool before replying and 8/10 tasks passed. A write also counted as a call.
+  - Keep plugin/lib/outcome-seeds.mjs for sampling. Require exposure evidence before attributing a gain to wording. Revisit placement on a matched trial with the same system prompt and clustered tasks.
 - [garrytan/gstack](gstack.md): you decide which paid evals a change must run, what a skill test may pin, or how to keep generated skills and their size under control
   - Test what software reads, not English sentences
   - Select paid evals from the diff through a touchfile map, with an unknown file restoring everything
@@ -129,6 +132,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Cheat catalog for red-to-green diffs (copied oracle, special-cased input, always-equal object, early exit, runner patching, swallowed exception, widened tolerance)
   - Red-flag flags in a test command (`--passWithNoTests`, `-u`/`--updateSnapshot`, `--allowOnly`, `--test-skip-pattern`, `--test-name-pattern`)
   - Static check of a red-to-green change (given test files hashed against the original, runner config files, skip-marker regex, zero tests counted as error, held-out suite)
+- [itsthecsguy/ratchet](itsthecsguy-ratchet.md): checking instructions against rules or recovering incomplete Antigravity step outputs
+  - Bind a warning to a rule and its first concrete example. plugin/lib/skill-gate-lint.mjs checks a bounded subset of commands. Keep explicit refusals as negative controls.
+  - Track permission declarations separately. W112 coverage requires parsing allowed-tools and evaluating its patterns. The current example scan cannot certify those permissions.
+  - Recover missing Antigravity `PostToolUse` `run_command` output and exit status from `<artifactDirectoryPath>/.system_generated/steps/<stepIdx>/output.txt` before running post-push checks
 - [jmanico/grim-prompter](jmanico-grim-prompter.md): writing a threat-model or security-review role, or typing evidence so a claim, an observation and a proposal cannot be confused
   - Mark every piece of evidence as observation, claim or proposal. A control counts as implemented only on observation evidence, and as tested only on a passed verification
   - No rating without a supplied rubric, and confidence kept apart from severity
@@ -534,6 +541,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
+- [microsoft/FreeHand](freehand.md): a long session needs measured resource feedback
+  - Use a measured crossing in plugin/lib/context-pressure.mjs and keep missing cost unknown. A fixed 200K warning does not express the percentage remaining on a specific model.
+  - Keep cancellation independent of provider progress. Revisit per-turn prompts only if they reduce large requests at equal task success and lower total cost.
 - [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
   - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
   - Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10)
@@ -615,6 +625,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Both fail open on a first run
   - A missing or unreadable baseline file is an error, not a pass (Q25)
   - Gate tokens as well as cost, and say which tokens (Q24, Q25)
+- [Vals AI measures cost per test with the model held fixed](notes/harness-cost.md) (note, owner-implemented, report, verified 2026-12-16): comparing host costs across model families
 - [yonatangross/orchestkit](orchestkit.md): a model switch in the middle of a session would re-cache a large context
   - A mid-session switch on a warm large context is a counted cost, 113 switches in one month on one machine, 102 of them above 100k tokens, about 592 USD of estimated cache writes (Q4, S32)
   - A hook on the switch does not replace a static check on skill front matter (Q4, S32)
@@ -681,6 +692,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Every bench case is billed at rates from a pinned, dated pricing file, and a model with no price stops the run (S24); this is the cost of the request measured, not the spend of running the bench, and issue 244 shows an unknown price must not be stored as zero
   - A release is cut only from a commit equal to origin/main with every CI check completed green and a non-zero check count, and the tag is the shared workspace version (S15)
   - A change measured only on its target metric hides harm to the task (S10)
+- [garrytan/g-harness-evals](g-harness-evals.md): an uninvoked skill appears to pass a behavioral test
+  - Measure exposure, behavior and outcome separately. In the Opus 5.5 sdk-default skill arm, 0/30 turns included the skill body in a request, 14/30 turns called a memory tool before replying and 8/10 tasks passed. A write also counted as a call.
+  - Keep plugin/lib/outcome-seeds.mjs for sampling. Require exposure evidence before attributing a gain to wording. Revisit placement on a matched trial with the same system prompt and clustered tasks.
 - [garrytan/g-harness-evals](garrytan-g-harness-evals.md): you decide where a must-follow rule goes (CLAUDE.md, system prompt, per-turn hook, skill) or compare harnesses on cost per solved task
   - On Claude Code a must-follow rule did best in the startup file or system prompt, the per-turn hook came second, and a skill the prompt does not name was never opened
   - A rule given once fades on later turns of a session, so re-state it rather than trust one injection
@@ -700,6 +714,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Store a hash and a copy of the exact skill files each run used, so a result stays tied to an uncommitted skill edit
   - Treat the "Good" examples in a skill as code that gets copied literally, and review them for bugs like code
   - Write some tasks without reference to the skill, because checks that share the skill's examples cannot show the skill generalises
+- [GoodCodeBench separates passing tests from completing a review](notes/goodcodebench.md) (note, owner-implemented, paper, verified 2026-12-16): a green patch might leave downstream callers on the old path
 - [jwuthri-cloud/Tracely-ai](jwuthri-cloud-tracely-ai.md): you turn a real agent failure into a regression case that replays offline in CI and blocks the change that would bring it back
   - A regression case built from a failure must be shown to fail on its own source run, or it stays a draft, and it asserts tool names rather than the recorded (buggy) arguments
   - Give a gate four outcomes
@@ -791,6 +806,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Both fail open on a first run
   - A missing or unreadable baseline file is an error, not a pass (Q25)
   - Gate tokens as well as cost, and say which tokens (Q24, Q25)
+- [Vals AI measures cost per test with the model held fixed](notes/harness-cost.md) (note, owner-implemented, report, verified 2026-12-16): comparing host costs across model families
 - [wshobson/agents](wshobson-agents.md): you keep a large or multi-harness agent kit consistent with mechanical drift checks, or label which of your eval layers are validated
   - Check every number a doc quotes against the thing it counts, because quoted counts go stale on every change (#676)
   - Give every lint or test failure a `Fix:` line that says what to do
@@ -804,6 +820,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A QA agent called by a pipeline tests from the acceptance criteria, never edits product code and sends a failure back for at most two rounds (the third-party ship-mate plugin, read 2026-11-26 at a later commit)
   - Not taken
   - Grade deterministic `verified` fixtures with zero LLM judges by combining out-of-tree hidden tests, protected/skip-marker tamper checks, and stop-and-ask spec-conflict fixtures (`tools/verified/judge.py` at `e66c24f2`)
+- [yaminivennu06/agentic-code-review-redteam-benchmark-public](review-negative-controls.md): a negative review fixture still appears to require a finding
+  - Use the scenario shape with independently specified negative controls in plugin/tests/wave3-contracts.test.mjs. Reject the sample answer key. Revisit if a corrected public case explicitly scores abstention.
 - [zaxiu88888/issue-rag](zaxiu88888-issue-rag.md): you compare systems or prompts with an LLM judge and need to know which gaps are judge noise before reporting them
   - Measure the judge's own run-to-run noise (same judge, same answers, twice) and report any ordering inside that band as unresolved
   - Let the judge answer factual sub-questions and map them to a verdict in code, so the contested boundary cannot drift between runs
@@ -812,6 +830,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## frontend: web and mobile UI, design systems and client code
 
+- [abdiraimov-otabek/dashboard-design-skill](dashboard-design-skill.md): a metric needs a target and a small previous count
+  - Plot the value and target on one zero-based scale in plugin/lib/studio-reply.mjs. Supply direction and period. Keep the previous count visible. Omit qualitative bands when thresholds are unknown.
+  - Test zero, equality, maximum, long labels and both directions. Reject a layout if the text fallback reverses the result or the target disappears at an endpoint.
 - [backnotprop/plannotator](backnotprop-plannotator.md): you build human-in-the-loop plan or diff review surfaces that work cleanly across local files, SSH, containers, and multi-host coding agents
   - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
   - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
@@ -1205,7 +1226,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A host the model itself wrote earlier is not sourced; only user and tool turns count
   - Start a new guard in log-only and flip it to block once quiet
   - Fail loudly on input shapes the guard cannot parse instead of passing them (open #28)
-- [itsthecsguy/ratchet](itsthecsguy-ratchet.md): you recover truncated Antigravity `PostToolUse` outputs from `.system_generated/steps/<stepIdx>/output.txt` or backtest candidate hook rules against session transcripts
+- [itsthecsguy/ratchet](itsthecsguy-ratchet.md): checking instructions against rules or recovering incomplete Antigravity step outputs
+  - Bind a warning to a rule and its first concrete example. plugin/lib/skill-gate-lint.mjs checks a bounded subset of commands. Keep explicit refusals as negative controls.
+  - Track permission declarations separately. W112 coverage requires parsing allowed-tools and evaluating its patterns. The current example scan cannot certify those permissions.
   - Recover missing Antigravity `PostToolUse` `run_command` output and exit status from `<artifactDirectoryPath>/.system_generated/steps/<stepIdx>/output.txt` before running post-push checks
 - [joydle/borg](joydle-borg.md): Writing a loop or budget guard for an agent (repeated tool calls, text-only turns, identical outputs, spend before fan-out), especially one that should escalate instead of hard-blocking at once.
   - Escalate a loop guard in steps (warn with a corrective, then clamp, then halt) over a sliding window, rather than a single deny
@@ -1432,7 +1455,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Parallel roles need declared file scopes, a refusal when two scopes overlap with no order, and a post-run list of files changed outside scope
   - A gate written only in the skill's prose (MR OK before push) is not enforced; the kit's push gate is a hook
   - Push-style wake-ups need a notice for every terminal state, including a crash with no result (issue 82)
-- [itsthecsguy/ratchet](itsthecsguy-ratchet.md): you recover truncated Antigravity `PostToolUse` outputs from `.system_generated/steps/<stepIdx>/output.txt` or backtest candidate hook rules against session transcripts
+- [itsthecsguy/ratchet](itsthecsguy-ratchet.md): checking instructions against rules or recovering incomplete Antigravity step outputs
+  - Bind a warning to a rule and its first concrete example. plugin/lib/skill-gate-lint.mjs checks a bounded subset of commands. Keep explicit refusals as negative controls.
+  - Track permission declarations separately. W112 coverage requires parsing allowed-tools and evaluating its patterns. The current example scan cannot certify those permissions.
   - Recover missing Antigravity `PostToolUse` `run_command` output and exit status from `<artifactDirectoryPath>/.system_generated/steps/<stepIdx>/output.txt` before running post-push checks
 - [JuliusBrussee/caveman](caveman.md): one tool supports many coding agents and must record which host surfaces it uses on each
   - Each surface choice is stored with the version it was verified on and a `verified_by` naming what was observed, and a re-check re-runs that observation instead of moving the version (S27)
@@ -1455,6 +1480,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
+- [microsoft/FreeHand](freehand.md): a long session needs measured resource feedback
+  - Use a measured crossing in plugin/lib/context-pressure.mjs and keep missing cost unknown. A fixed 200K warning does not express the percentage remaining on a specific model.
+  - Keep cancellation independent of provider progress. Revisit per-turn prompts only if they reduce large requests at equal task success and lower total cost.
 - [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
   - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
   - Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10)
@@ -1557,6 +1585,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## qa: testers, end users and acceptance of what is built
 
+- [abdiraimov-otabek/dashboard-design-skill](dashboard-design-skill.md): a metric needs a target and a small previous count
+  - Plot the value and target on one zero-based scale in plugin/lib/studio-reply.mjs. Supply direction and period. Keep the previous count visible. Omit qualitative bands when thresholds are unknown.
+  - Test zero, equality, maximum, long labels and both directions. Reject a layout if the text fallback reverses the result or the target disappears at an endpoint.
 - [alibaba/open-code-review](open-code-review.md): you design how a review agent picks files, accounts for coverage, locates line comments, filters false positives, reports a finding it could not confirm, or shows a review that failed or ran in part
   - Account for every reviewable file as reviewed or skipped with a reason
   - Asymmetric fact-check
@@ -1600,6 +1631,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - When a level must be shown to a non-technical reader, derive it from a fixed adjustment table, apply at most one adjustment per finding, and never lower takeover or data-access findings
   - Check every new dependency name against its registry before trusting it, since agents invent names that attackers then register
   - Repo-local agent permission files are an audit target, not only a push target
+- [GoodCodeBench separates passing tests from completing a review](notes/goodcodebench.md) (note, owner-implemented, paper, verified 2026-12-16): a green patch might leave downstream callers on the old path
 - [jwuthri-cloud/Tracely-ai](jwuthri-cloud-tracely-ai.md): you turn a real agent failure into a regression case that replays offline in CI and blocks the change that would bring it back
   - A regression case built from a failure must be shown to fail on its own source run, or it stays a draft, and it asserts tool names rather than the recorded (buggy) arguments
   - Give a gate four outcomes
@@ -1688,6 +1720,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Read the console after acting on a screen
   - Local finding, not in the guide
   - Not taken as a default
+- [yaminivennu06/agentic-code-review-redteam-benchmark-public](review-negative-controls.md): a negative review fixture still appears to require a finding
+  - Use the scenario shape with independently specified negative controls in plugin/tests/wave3-contracts.test.mjs. Reject the sample answer key. Revisit if a corrected public case explicitly scores abstention.
 
 ## release: versioning, changelogs, distribution and published docs
 
@@ -2058,7 +2092,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Cheat catalog for red-to-green diffs (copied oracle, special-cased input, always-equal object, early exit, runner patching, swallowed exception, widened tolerance)
   - Red-flag flags in a test command (`--passWithNoTests`, `-u`/`--updateSnapshot`, `--allowOnly`, `--test-skip-pattern`, `--test-name-pattern`)
   - Static check of a red-to-green change (given test files hashed against the original, runner config files, skip-marker regex, zero tests counted as error, held-out suite)
-- [itsthecsguy/ratchet](itsthecsguy-ratchet.md): you recover truncated Antigravity `PostToolUse` outputs from `.system_generated/steps/<stepIdx>/output.txt` or backtest candidate hook rules against session transcripts
+- [itsthecsguy/ratchet](itsthecsguy-ratchet.md): checking instructions against rules or recovering incomplete Antigravity step outputs
+  - Bind a warning to a rule and its first concrete example. plugin/lib/skill-gate-lint.mjs checks a bounded subset of commands. Keep explicit refusals as negative controls.
+  - Track permission declarations separately. W112 coverage requires parsing allowed-tools and evaluating its patterns. The current example scan cannot certify those permissions.
   - Recover missing Antigravity `PostToolUse` `run_command` output and exit status from `<artifactDirectoryPath>/.system_generated/steps/<stepIdx>/output.txt` before running post-push checks
 - [karanb192/claude-code-hooks](claude-code-hooks.md): you add, merge or test a PreToolUse gate, or weigh one dispatcher process against one Node process per gate
   - One dispatcher process for the PreToolUse gates

@@ -2,7 +2,7 @@
 name: retif/claudecode-linter
 pinned: https://github.com/retif/claudecode-linter/tree/94fb3ddd05d16cee82a43cbedc0cead23546c444
 license: MIT
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: platform, agent-skills
 use-when: you lint plugins, skills, agents and hooks against the current Claude Code contract
@@ -11,6 +11,10 @@ use-when: you lint plugins, skills, agents and hooks against the current Claude 
 # retif/claudecode-linter
 
 A supplement of sweep 261021-canon, not reference-labelled: a linter for Claude Code plugins, skills, agents, hooks and settings whose rule data (tools, hook events, agent models, frontmatter keys, settings, permission and sandbox fields) is extracted from the published Claude Code bundle, studied for S27 because its PR CI fails when the contracts extracted from the latest release differ from the committed set. It guards its own contract table, not a mapping of needs to surfaces: the table holds no key for LSP, monitor, channel, output style or workflow, `effort` appears only as an agent frontmatter key name, and the LSP and monitor schemas it also extracts are refreshed by the scheduled release run but never compared by PR CI.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/retif/claudecode-linter/tree/d617811fd88f6fa74d7c86571979704200f276ce), 16/17 quoted blob excerpts still appeared in their original files after whitespace normalization. CI now names changed keys and emits a warning at .github/workflows/ci.yml lines 93–97. Keep a separate executable probe for behavioral drift.
 
 ## Evidence
 - https://github.com/retif/claudecode-linter/blob/94fb3ddd05d16cee82a43cbedc0cead23546c444/.github/workflows/ci.yml#L3-L6 "on: pull_request: push: branches: [main]"

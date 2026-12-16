@@ -2,7 +2,7 @@
 name: dbrownjave/claude-token-saver
 pinned: https://github.com/dbrownjave/claude-token-saver/tree/437ba691a47b3f206a5783fe4bfe13a2f64c18ef
 license: MIT
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: cost, platform
 use-when: a model switch in the middle of a session would throw away a warm prompt cache
@@ -11,6 +11,10 @@ use-when: a model switch in the middle of a session would throw away a warm prom
 # dbrownjave/claude-token-saver
 
 A supplement of sweep 261021-canon, not reference-labelled: token-saver, a Claude Code mod and hook set whose model-switch guard answers `PreModelSwitch` with a priced dialog (Switch, One message, Stay) and denies a warm-cache switch of 20k tokens or more unless the user picks Switch, studied for S32 technique T3 (no `model:` on a kit skill) because it is the strictest runtime form of Q4, though it guards the main session's own switch only, waves through subagent and SDK switches, ships its plain-hook form `cache-guard` off by default, and checks no skill or agent front matter.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/dbrownjave/claude-token-saver/tree/9ae081b7d8c93c886ae554441941abef92402a7a), 8/11 quoted blob excerpts still appeared in their original files after whitespace normalization. The warm-cache decision now asks at plugins/token-saver/hooks/register.js lines 3488–3490. Retire the earlier deny-by-default characterization for current releases.
 
 ## Evidence
 - https://github.com/dbrownjave/claude-token-saver/blob/437ba691a47b3f206a5783fe4bfe13a2f64c18ef/plugins/token-saver/hooks/register.js#L3048 "Model-switch guard. The engine's own "Switch model?" dialog has no number in it; this event has them all"

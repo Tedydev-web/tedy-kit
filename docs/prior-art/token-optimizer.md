@@ -2,7 +2,7 @@
 name: alexgreensh/token-optimizer
 pinned: https://github.com/alexgreensh/token-optimizer/tree/734da4eb1e96e10f93c0a93cd1dfecfeae93713d
 license: NOASSERTION
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: cost
 use-when: you measure a session's context use and cost and act on it through hooks
@@ -11,6 +11,10 @@ use-when: you measure a session's context use and cost and act on it through hoo
 # alexgreensh/token-optimizer
 
 A supplement of sweep 261021-canon, not reference-labelled: token-optimizer, a plugin and Python CLI that measures a Claude Code session's context use and cost and acts on it through hooks, licensed PolyForm Noncommercial 1.0.0 with a custom small-business permission (`LICENSE`, `LICENSE-SMALL-BUSINESS.md`; `package.json` says `PolyForm-Noncommercial-1.0.0`), so it is studied, never copied, and excerpts stay short. Studied for S32 (T2 hook output, Q10; also Q1) because a CI pytest fails if its fresh-session nudge repeats within a session, its UserPromptSubmit quality warning re-fires only when the score drops into a new lower 10-point band, and its SessionStart hook writes diagnostics to a log instead of the model's context. The nudges are emitted as a `systemMessage` or plain stdout, not `additionalContext`; "once" is keyed by `session_id`, which subagents share with their parent (issue 189); no test caps a hook's output size; and the subagent 1h cache TTL with its auto-revert runs only under an opt-in environment variable.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/alexgreensh/token-optimizer/tree/50e19d9b416e6b196746a1ff19a38d3154ff328e), 10/19 quoted blob excerpts still appeared in their original files after whitespace normalization. The nudge moved to skills/token-optimizer/scripts/_measure/quality_archive.py line 4929. Recheck suppression and cooldown with repeated events before relying on the older implementation.
 
 ## Evidence
 - https://github.com/alexgreensh/token-optimizer/blob/734da4eb1e96e10f93c0a93cd1dfecfeae93713d/tests/test_fresh_nudge_once.py#L49 "def test_shows_once_even_when_the_cache_loses_its_flag(m):"

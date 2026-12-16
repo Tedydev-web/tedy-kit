@@ -131,6 +131,40 @@ function parseUnifiedDiff(patchText) {
   return files;
 }
 
+function comparesMoney(code) {
+  const expression = /\b([\w$]+)\s*(?:[<>]=?|[=!]==?)\s*(-?[\w$]+(?:\.[\w$]+)*)/g;
+  for (const match of code.matchAll(expression)) {
+    if (/^\s*(?:[>,]|<\/)/.test(code.slice(match.index + match[0].length))) continue;
+    if (MONEY_ID.test(match[1]) || MONEY_ID.test(match[2].split(".").at(-1))) return true;
+  }
+  return false;
+}
+
+export function reviewChecklist(patch, domainProfile, files = parseUnifiedDiff(patch), contents) {
+  if (!HIGH_RISK_DOMAINS.has(domainProfile)) return [];
+  const questions = new Map();
+  for (const file of files) {
+    const path = file.newPath;
+    if (!path || TEST_OR_DOC_PATH.test(path) || !/\.[cm]?[jt]sx?$/i.test(path)) continue;
+    const source = contents?.get(path);
+    if (contents && !source) continue;
+    const masked = source && maskStringsAndComments(source).split("\n");
+    for (const { line, text } of file.added) {
+      const code = masked ? masked[line - 1] ?? "" : maskStringsAndComments(text);
+      const add = (id, check) => {
+        if (!questions.has(id)) questions.set(id, { id, path, line, check });
+      };
+      if (MONEY_DOMAINS.has(domainProfile) && comparesMoney(code)) {
+        add("amount-boundary", "Check the smallest representable unit below, equal to and above the limit against the documented rounding and inclusion rules.");
+      }
+      if (/\b(?:principal|userId|user|identity|role|tenantId)\s*=\s*(?:request|req|ctx)\.headers\b/i.test(code)) {
+        add("identity-source", "Confirm the value reaches an authorization decision and identify the trusted verifier. Require a documented trust boundary and rejection test before reporting a defect.");
+      }
+    }
+  }
+  return [...questions.values()];
+}
+
 export function scanDiffText(patchText, { domainProfile = "web2", topology = "feature-owner", fileContents = null } = {}) {
   const findings = [];
   const files = parseUnifiedDiff(patchText);
@@ -393,7 +427,9 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
   for (const df of parsedDiff) {
     const rel = df.newPath && df.newPath !== "/dev/null" ? df.newPath : df.oldPath || "";
     if (!rel) continue;
-    const needsFullContext = WORKFLOW_PATH.test(rel) || df.added.some((a) => CORS_WILDCARD.test(a.text) || CORS_CREDENTIALS.test(a.text));
+    const reviewCandidate = HIGH_RISK_DOMAINS.has(effDomain) && /\.[cm]?[jt]sx?$/i.test(rel) && !TEST_OR_DOC_PATH.test(rel) &&
+      df.added.some(a => MONEY_ID.test(a.text) || a.text.includes(".headers"));
+    const needsFullContext = reviewCandidate || WORKFLOW_PATH.test(rel) || df.added.some((a) => CORS_WILDCARD.test(a.text) || CORS_CREDENTIALS.test(a.text));
     if (!needsFullContext) continue;
     try {
       const blob = execFileSync(
@@ -464,7 +500,7 @@ export function scanRepoRange(repoDir, { base = "HEAD~1", head = "HEAD", domainP
   if (effTopology === "multi-team") {
     findings.push(...checkCodeownersIntersections(repoDir, changedPaths));
   }
-  return { ok: findings.length === 0, domainProfile: effDomain, topology: effTopology, changedFiles: changedPaths.length, findings };
+  return { ok: findings.length === 0, domainProfile: effDomain, topology: effTopology, changedFiles: changedPaths.length, findings, checklist: reviewChecklist(patch, effDomain, parsedDiff, fileContents) };
 }
 
 export function runDomainCheckCli(argv = process.argv.slice(2), { cwd = process.cwd() } = {}) {
@@ -550,6 +586,7 @@ export function runDomainCheckCli(argv = process.argv.slice(2), { cwd = process.
         process.stdout.write(`[${f.severity}] ${f.rule} ${f.path}:${f.line} — ${f.detail}${f.blameSubject ? ` (blame: "${f.blameSubject}")` : ""}\n`);
       }
     }
+    if (!json) for (const q of res.checklist) process.stdout.write(`[CHECK] ${JSON.stringify(q.path)}:${q.line} — ${q.check}\n`);
     return res.ok ? 0 : 1;
   } catch (err) {
     process.stderr.write(`domain-check: ${err.message}\n`);

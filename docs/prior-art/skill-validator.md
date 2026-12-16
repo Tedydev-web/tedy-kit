@@ -2,7 +2,7 @@
 name: agent-ecosystem/skill-validator
 pinned: https://github.com/agent-ecosystem/skill-validator/tree/899dba96e0d0d7d964308ac4df9657c68f581347
 license: MIT
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: agent-skills, cost
 use-when: you validate a skill package's structure, links and token counts
@@ -11,6 +11,10 @@ use-when: you validate a skill package's structure, links and token counts
 # agent-ecosystem/skill-validator
 
 A supplement of sweep 261021-canon, not reference-labelled: skill-validator, a Go CLI that checks one Agent Skills package (structure, front matter, links, token counts) and scores it with an optional LLM judge, studied for S32 (T1 footprint) because it counts a SKILL.md body and its `references/` files with the o200k_base tokenizer, warns on a body over 5,000 tokens or 500 lines, and errors on a reference over 25,000 tokens or all references over 50,000, with a distinct exit code per outcome (0 clean, 1 errors, 2 warnings only, 1 for warnings under `--strict`). It gates one skill folder at a time: a body over budget fails CI only when the pipeline treats exit 2 as failure or passes `--strict`, o200k_base is an OpenAI tokenizer standing in for Claude's, only top-level files of `references/` are counted as on-demand text, and nothing sums the descriptions of several skills into a listing total.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/agent-ecosystem/skill-validator/tree/55626c009b2e291520f3d419051b58f0214ddb66), 16/16 quoted blob excerpts still appeared in their original files after whitespace normalization. Structural validation remains useful before runtime trials. Require a behavioral counterexample before promoting a structural warning to a quality gate.
 
 ## Evidence
 - https://github.com/agent-ecosystem/skill-validator/blob/899dba96e0d0d7d964308ac4df9657c68f581347/structure/tokens.go#L65 "cachedEnc, encoderErr = tokenizer.Get(tokenizer.O200kBase)"

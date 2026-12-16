@@ -2,7 +2,7 @@
 name: ryanthedev/code-foundations
 pinned: https://github.com/ryanthedev/code-foundations/tree/ca30ba90ebd3b44017365ad4d91938dd675808f9
 license: NOASSERTION
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: ai-models, evals, cost
 use-when: you pick the cheapest model per task from measured pass rates
@@ -11,6 +11,10 @@ use-when: you pick the cheapest model per task from measured pass rates
 # ryanthedev/code-foundations
 
 A supplement of sweep 261021-canon, not reference-labelled: a Claude Code plugin of software-engineering skills with a plan and build workflow, studied for S32 (technique T6) because it is the only source found where a measured floor, the cheapest of four models passing at least 4 of 5 runs per task, sits behind a role's model pin (`REVIEW always runs on sonnet` in `commands/build.md`), though the pin is command text with no test, its stated reason does not match the pre-registered verdict, and the floor rule itself picks fable, not sonnet, on one of the two review tasks; the tree has no LICENSE file, while README line 196 and `.claude-plugin/plugin.json` line 8 say MIT and the GitHub API reports no license, so the card records NOASSERTION.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/ryanthedev/code-foundations/tree/adacb89b7b9b13248461ccf62fbca436fea90c1b), 13/13 quoted blob excerpts still appeared in their original files after whitespace normalization. Compare costs within task class and model version. A routing change requires fresh held-out outcomes.
 
 ## Evidence
 - https://github.com/ryanthedev/code-foundations/blob/ca30ba90ebd3b44017365ad4d91938dd675808f9/benchmarks/model-tiers/REPORT.md#L92 "Floor rule: per task, floor(task) = cheapest ladder model with pass rate ≥4/5 at n=5."

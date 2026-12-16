@@ -2,7 +2,7 @@
 name: renchris/claude-infrastructure
 pinned: https://github.com/renchris/claude-infrastructure/tree/9a9c67ce8186d6206d48eca26abf8528d03e05ac
 license: NOASSERTION
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: agent-skills, cost
 use-when: you spawn subagents and weigh dropping CLAUDE.md from their context
@@ -11,6 +11,10 @@ use-when: you spawn subagents and weigh dropping CLAUDE.md from their context
 # renchris/claude-infrastructure
 
 A supplement of sweep 261021-canon, not reference-labelled: a personal Claude Code setup (no LICENSE file, so `NOASSERTION`; studied and quoted in short excerpts, never copied) whose bats suite pins `omitClaudeMd: true` on four research subagents, requires every write-capable one to restate the operating contract CLAUDE.md used to supply, and caps their descriptions, studied for S32 technique T4 (reviewer spawn context) because it measured 85,704 first-turn tokens removed per spawn, though it measured the token effect and a safety review only, never research quality, and leaves Workflow agents out.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. The default branch still matched the pin. Keep omission of parent instructions conditional on role isolation tests. Revisit when a reviewer needs facts available only in project instructions.
 
 ## Evidence
 - https://github.com/renchris/claude-infrastructure/blob/9a9c67ce8186d6206d48eca26abf8528d03e05ac/tests/agents-omit-claudemd.bats#L4-L7 "the flag removes exactly 85,704 first-turn tokens from every spawn in this repo"

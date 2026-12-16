@@ -2,7 +2,7 @@
 name: tardigrde/agent-skill-eval
 pinned: https://github.com/tardigrde/agent-skill-eval/tree/59de161f657b82bfaf8f6abe83dfff38552deb21
 license: MIT
-studied: 2026-10-30
+studied: 2026-12-16
 channel: github
 domains: evals, cost
 use-when: you run a skill's eval cases across several agents and fail a case over its token or cost budget
@@ -11,6 +11,10 @@ use-when: you run a skill's eval cases across several agents and fail a case ove
 # tardigrde/agent-skill-eval
 
 A supplement of sweep 261021-canon, not reference-labelled: a harness that runs a skill's `evals.json` cases through claude-code, codex or opencode and grades each run, studied for S32 because a case over its token, non-cached-input or cost limit gets a failed `budget` assertion and the only budget seen that touches prompt caching, though it gates SKILL.md eval cases only, takes one set of `--max-*-per-case` flags per invocation that the author chooses, exits non-zero only when the caller opts in (`--fail-on-assertions` defaults to False, or `--min-pass-rate`), and reads no cache TTL, cached-prefix order or context share of the window.
+
+## Recheck on 2026-12-16
+
+The original citations verified at the pin. At [the sampled revision](https://github.com/tardigrde/agent-skill-eval/tree/fbbc6fe728ca4b4fabc9430e23904e93ecab1c5a), 13/14 quoted blob excerpts still appeared in their original files after whitespace normalization. Budget semantics moved to docs/running.md lines 37 and 46. The container backend grades after the run, so budget failure cannot stop trials that already ran. Preserve unknown cost separately.
 
 ## Evidence
 - https://github.com/tardigrde/agent-skill-eval/blob/59de161f657b82bfaf8f6abe83dfff38552deb21/README.md#L21 "**Budget guards**: per-case token/cost/duration limits with `warn`, `fail`, or `stop-suite` actions, so a runaway recovery loop can't silently burn quota"

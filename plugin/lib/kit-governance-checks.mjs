@@ -29,7 +29,7 @@ const EXTRA_CLI_VERBS = {
   "handoff.mjs": ["create", "check", "list"],
   "infra-run.mjs": ["read", "preview", "run", "input"],
   "kb-search.mjs": ["search", "agenda", "get", "stats", "rebuild"],
-  "kit-ctl.mjs": ["check", "inspect", "adr", "impact", "audit", "verify-grader", "aa-noise", "graph-write", "map-html", "trace-slice", "scaffold", "delete"],
+  "kit-ctl.mjs": ["check", "mcp-pin", "inspect", "adr", "impact", "audit", "verify-grader", "aa-noise", "graph-write", "map-html", "trace-slice", "scaffold", "delete"],
   "lens-yield.mjs": ["report", "replies"],
   "op-status.mjs": ["plan"],
   "outbox.mjs": ["summary", "list", "stage", "clear"],

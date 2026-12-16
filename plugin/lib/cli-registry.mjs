@@ -220,7 +220,7 @@ export const CLI_CAPABILITIES = {
   "handoff.mjs": { id: "handoff", readVerbs: ["list", "check", ...HELP_ONLY], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "infra-run.mjs": { id: "infra-run", readVerbs: ["read", "preview", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
   "kb-search.mjs": { id: "kb-search", readVerbs: ["search", "agenda", "get", "stats", ...HELP_ONLY], reviewerVerbs: ["search", "agenda", "get", "stats"], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
-  "kit-ctl.mjs": { id: "kit-ctl", readVerbs: ["check", "inspect", "trace-slice", "adr", "impact", "audit", "aa-noise", ...HELP_ONLY], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "kit-ctl.mjs": { id: "kit-ctl", readVerbs: ["check", "inspect", "trace-slice", "adr", "impact", "audit", "aa-noise", ...HELP_ONLY], forbidReadFlags: ["--repo"], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "kit-digest.mjs": { id: "kit-digest", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "labels.mjs": { id: "labels", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "lens-yield.mjs": { id: "lens-yield", readVerbs: ["report", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },

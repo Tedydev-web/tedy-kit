@@ -170,3 +170,10 @@ Skills and markdown (Q7)
 - Not taken: Windows spawn hardening (cygpath, windowsHide, 1.5x timeouts): I am assuming the kit does not target Windows today. If it ever does, #2869 and #681 are the checklist.
 - Not taken: Stripping its own injected tags before storage: the kit stores no transcript content except a redacted 120-char tail in the Stop nudge log, so there is no loop to break.
 - Not taken: The `HANDOFF.md` file convention itself: the kit's drafts live in `plans/drafts/` (rule 20). Only the section wording is worth taking (lesson 4).
+
+## Follow-up on 2026-12-16
+
+- https://github.com/thedotmack/claude-mem/blob/780b7497788f33795acdf4b7cb9d6c985760dbc0/src/cli/adapters/antigravity-cli.ts#L244 "pairing === invocationPairing"
+- https://github.com/thedotmack/claude-mem/blob/780b7497788f33795acdf4b7cb9d6c985760dbc0/tests/integration/observer-real-cli-tools.test.ts#L106 "expect(tools).toEqual([])"
+
+Match the two counters observed on the local Antigravity host and discard a pending pair at Stop. For Claude, inspect the real outgoing tool list on a controlled loopback endpoint. Neither test proves general permission isolation.
