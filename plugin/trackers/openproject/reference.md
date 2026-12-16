@@ -23,6 +23,8 @@ For dev, tester, review and PM work on an existing issue, the primary session ru
 
 The reader checks task ownership, downloads each id once per call and never follows supplied URLs or redirects. Local previews cover PNG, JPEG, static WebP, GIF, MP4/MOV, WebM, PDF and UTF-8 text/logs. Video and GIF sampling uses local ffmpeg and ffprobe, other image conversion uses ffmpeg when needed, and PDF rendering uses pdftoppm. No audio transcription. Defaults are six seek points, one PDF page and up to 4096 text characters. Each run has limits of 20 pages per collection, 1000 rows per collection, 16 previews, 64 MiB per input, 128 MiB total reads, 96 MiB preview output and a two-minute budget. Partial results include gaps. Storage file links are metadata only.
 
+HAR files and recognized network captures are withheld from previews. Sensitive HTTP header lines are suppressed. Treat remaining text as private even after filtering.
+
 ## Writing for OpenProject
 
 - OpenProject turns every bare `#N` into a link to work package N, even after a backslash. A number that is not one of this project's work packages (a PRD message, a pull request, a version) goes in backticks, `` `#61` ``; `openproject.mjs` refuses a description or comment that would link one.

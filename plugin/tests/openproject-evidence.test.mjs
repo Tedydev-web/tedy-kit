@@ -183,6 +183,22 @@ test("log previews redact credentials, keep design locators and expose clipping,
   assert.match(data.files[2].error, /corrupt/);
 });
 
+test("multi-cookie headers and network captures never expose session values in evidence output", async (t) => {
+  const { wp, routes, read, calls } = await fixture(t);
+  const header = "Cookie: a=foo; sid=synthetic-session";
+  const fields = [{ name: "Cookie", value: "sid=synthetic-session" }];
+  wp.description = { raw: "Reproduce\n" + header };
+  routes.set(base + "/attachments", page([attachment(1), attachment(2, { fileName: "session.HAR" }), attachment(3), attachment(4)]));
+  const samples = ["visible\n" + header, "synthetic-session", JSON.stringify({ log: { entries: [{ request: { headers: fields } }] } }), JSON.stringify(fields, null, 2)];
+  samples.forEach((sample, i) => routes.set(content(i + 1), (res) => res.setHeader("Content-Type", "text/plain").end(sample)));
+  const data = await read();
+  assert.doesNotMatch(JSON.stringify(data), /synthetic-session/);
+  assert.match(data.files[0].text, /visible/);
+  assert.match(data.task.description, /Reproduce/);
+  assert.ok(!calls.includes(content(2)));
+  for (const file of data.files.slice(1)) assert.match(file.error, /network capture/);
+});
+
 test("the file limit leaves explicit gaps and an id retry can recover the last file", async (t) => {
   const { routes, read, calls } = await fixture(t);
   const items = Array.from({ length: 17 }, (_, i) => attachment(i + 1));

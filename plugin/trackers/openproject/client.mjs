@@ -107,8 +107,14 @@ export function addSlugs(text, added) {
   return JSON.stringify(mapping, null, 2);
 }
 
+export function networkCapture(text) {
+  return /["'](?:log|headers|cookies|postData|queryString)["']\s*:\s*[\[{]|["']name["']\s*:\s*["'](?:(?:set-)?cookie|(?:proxy-)?authorization|x-api-key)["']/i.test(stripInvisibleAndControls(text));
+}
+
 export function clean(text) {
-  return redact(stripInvisibleAndControls(text).replace(/(?:https?:\/\/|\/\/|\/api\/v3\/)[^\s"'<>\])]+/gi, (link) => {
+  if (networkCapture(text)) return "[network capture omitted]";
+  const safe = stripInvisibleAndControls(text).replace(/\b(?:(?:set-)?cookie|(?:proxy-)?authorization|x-api-key)["']?[ \t]*[:=][^\r\n]*/gi, "[private header omitted]");
+  return redact(safe.replace(/(?:https?:\/\/|\/\/|\/api\/v3\/)[^\s"'<>\])]+/gi, (link) => {
     const url = URL.parse(link, "https://local.invalid");
     if (!url || url.username || url.password) return "[private link]";
     if (!url.search && !url.hash) return link;

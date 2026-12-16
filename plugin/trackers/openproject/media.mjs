@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { clean } from "./client.mjs";
+import { clean, networkCapture } from "./client.mjs";
 import { pngPixelHash } from "../../lib/png-pixels.mjs";
 
 function identify(bytes, mime, name) {
@@ -15,7 +15,7 @@ function identify(bytes, mime, name) {
   if (head.startsWith("\x1a\x45\xdf\xa3")) return "matroska";
   if (head.startsWith("%PDF-")) return "pdf";
   if (/^\s*(?:<!doctype|<html|<svg|<\?xml)/i.test(bytes.subarray(0, 512).toString())) throw new Error("unexpected content type");
-  if (/^(?:text\/(?:plain|csv|markdown)|application\/(?:json|x-ndjson|x-log))$/.test(mime) || (mime === "application/octet-stream" && /\.(?:txt|log|csv|md|jsonl?|har)$/i.test(name))) return "text";
+  if (/^(?:text\/(?:plain|csv|markdown)|application\/(?:json|x-ndjson|x-log))$/.test(mime) || (mime === "application/octet-stream" && /\.(?:txt|log|csv|md|jsonl?)$/i.test(name))) return "text";
   throw new Error("unsupported or corrupt media");
 }
 
@@ -87,6 +87,7 @@ function render(dir, id, format, bytes, options, budget) {
 }
 
 export async function preview(client, item, options, budget, directory) {
+  if (/\.har(?:\.json)?\s*$/i.test(item.fileName)) throw new Error("network capture withheld");
   if (item.fileSize > Math.min(64 * 1024 ** 2, budget.bytes)) throw new Error("download limit");
   const { bytes, type } = await client.readEvidence("/api/v3/attachments/" + item.id + "/content", budget);
   if (!bytes.length || (item.fileSize != null && Number(item.fileSize) !== bytes.length)) throw new Error("file size mismatch");
@@ -105,5 +106,6 @@ export async function preview(client, item, options, budget, directory) {
   if (options.page || options.at !== undefined) throw new Error("cannot seek in text");
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, 16384), { stream: bytes.length > 16384 });
   if (text.includes("\0")) throw new Error("binary text file");
+  if (networkCapture(text)) throw new Error("network capture withheld");
   return { text: clean(text).slice(0, 4096), truncated: bytes.length > 16384 || text.length > 4096 };
 }
