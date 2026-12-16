@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { check, commitTypes, earlierWork, prOutcomes, spendBy, transcriptEntries } from "../lib/kit-digest.mjs";
+import { check, commitTypes, compareCacheCost, earlierWork, prOutcomes, spendBy, spendByModel, transcriptEntries } from "../lib/kit-digest.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SINCE = Date.parse("2026-11-15T00:00:00Z");
@@ -254,4 +254,40 @@ test("transcriptEntries aggregates Antigravity token spend (including subagents)
   assert.deepEqual(result.prompts, [{ at, cwd: "/w/shop", text: "viết mail giống lần trước" }]);
   const spend = spendBy(result.items, SINCE, (cwd) => (cwd.startsWith("/w/shop") ? "shop" : null));
   assert.deepEqual(spend, { shop: { calls: 2, input: 150, cacheRead: 400, output: 70 } });
+});
+
+test("spendByModel, spendBy and compareCacheCost reconcile aggregate and partial cache_creation splits", () => {
+  const entries = [
+    {
+      id: "m-agg",
+      at: "2026-11-20T00:00:00Z",
+      cwd: "/w/shop",
+      model: "claude-opus-5-5",
+      usage: { input_tokens: 100, cache_creation_input_tokens: 10_000, cache_read_input_tokens: 0, output_tokens: 50 },
+    },
+    {
+      id: "m-partial",
+      at: "2026-11-20T00:01:00Z",
+      cwd: "/w/shop",
+      model: "claude-opus-5-5",
+      usage: { input_tokens: 100, cache_creation_input_tokens: 10_000, cache_creation: { ephemeral_1h_input_tokens: 3_000 }, cache_read_input_tokens: 0, output_tokens: 50 },
+    },
+    {
+      id: "m-split-only",
+      at: "2026-11-20T00:02:00Z",
+      cwd: "/w/shop",
+      model: "claude-opus-5-5",
+      usage: { input_tokens: 100, cache_creation: { ephemeral_5m_input_tokens: 4_000, ephemeral_1h_input_tokens: 6_000 }, cache_read_input_tokens: 0, output_tokens: 50 },
+    },
+  ];
+  const models = spendByModel(entries, SINCE);
+  assert.equal(models["claude-opus-5-5"].cacheWrite, 30_000);
+  assert.equal(models["claude-opus-5-5"].ephemeral5m, 21_000);
+  assert.equal(models["claude-opus-5-5"].ephemeral1h, 9_000);
+  const byOwner = spendBy(entries, SINCE, () => "shop");
+  assert.equal(byOwner.shop.input, 30_300);
+  const cost = compareCacheCost(entries, SINCE);
+  assert.equal(cost.cacheWrite, 30_000);
+  assert.equal(cost.cacheWrite5m, 21_000);
+  assert.equal(cost.cacheWrite1h, 9_000);
 });

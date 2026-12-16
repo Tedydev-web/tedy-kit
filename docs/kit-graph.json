@@ -21273,6 +21273,11 @@
     },
     {
       "from": "plugin/lib/action-grant.mjs",
+      "to": "plugin/lib/shell-program-arguments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/action-grant.mjs",
       "to": "plugin/lib/shell-segments.mjs",
       "kind": "imports"
     },
@@ -27129,6 +27134,11 @@
     {
       "from": "plugin/tests/git-gate-publish-ask.test.mjs",
       "to": "plugin/lib/publish-approval-settings.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-publish-ask.test.mjs",
+      "to": "plugin/lib/publish-batch.mjs",
       "kind": "tests"
     },
     {

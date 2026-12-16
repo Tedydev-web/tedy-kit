@@ -243,13 +243,24 @@ function dedupeUsageEntries(entries, since) {
   return [...byId.values()];
 }
 
+function splitCacheWrites(usage) {
+  const rawCw = Math.max(0, Number(usage?.cache_creation_input_tokens) || 0);
+  const raw5m = Math.max(0, Number(usage?.cache_creation?.ephemeral_5m_input_tokens) || 0);
+  const raw1h = Math.max(0, Number(usage?.cache_creation?.ephemeral_1h_input_tokens) || 0);
+  const cw = Math.max(rawCw, raw5m + raw1h);
+  const e1h = Math.min(cw, raw1h);
+  const e5m = cw - e1h;
+  return { cw, e5m, e1h };
+}
+
 export function spendBy(entries, since, owner) {
   const totals = {};
   for (const entry of dedupeUsageEntries(entries, since)) {
     const name = owner(entry.cwd) ?? "unmapped";
     const row = (totals[name] ??= { calls: 0, input: 0, cacheRead: 0, output: 0 });
+    const { cw } = splitCacheWrites(entry.usage);
     row.calls += 1;
-    row.input += (Number(entry.usage?.input_tokens) || 0) + (Number(entry.usage?.cache_creation_input_tokens) || 0);
+    row.input += (Number(entry.usage?.input_tokens) || 0) + cw;
     row.cacheRead += Number(entry.usage?.cache_read_input_tokens) || 0;
     row.output += Number(entry.usage?.output_tokens) || 0;
     if (entry.costUsd > 0) row.costUsd = Number(((row.costUsd ?? 0) + entry.costUsd).toFixed(6));
@@ -279,9 +290,7 @@ export function spendByModel(entries, since) {
       errors: 0,
       gateHolds: 0,
     });
-    const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
-    const e5m = Number(entry.usage?.cache_creation?.ephemeral_5m_input_tokens) || 0;
-    const e1h = Number(entry.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
+    const { cw, e5m, e1h } = splitCacheWrites(entry.usage);
     const inp = (Number(entry.usage?.input_tokens) || 0) + cw;
     const cr = Number(entry.usage?.cache_read_input_tokens) || 0;
     const ctx = inp + cr;
@@ -435,9 +444,7 @@ export function cacheForensics(entries, since) {
     let seenCompaction = false;
     for (const item of list) {
       const { entry, model, baseModel, thinkingLevel, ts, idFamily } = item;
-      const cw = Number(entry.usage?.cache_creation_input_tokens) || 0;
-      const e5m = Number(entry.usage?.cache_creation?.ephemeral_5m_input_tokens) || 0;
-      const e1h = Number(entry.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
+      const { cw, e5m, e1h } = splitCacheWrites(entry.usage);
       const rawInp = Number(entry.usage?.input_tokens) || 0;
       const inp = rawInp + cw;
       const cr = Number(entry.usage?.cache_read_input_tokens) || 0;
@@ -607,11 +614,10 @@ export function compareCacheCost(entries, since) {
   let output = 0;
   for (const e of deduped) {
     uncachedInput += Number(e.usage?.input_tokens) || 0;
-    const cw = Number(e.usage?.cache_creation_input_tokens) || 0;
-    const e1h = Number(e.usage?.cache_creation?.ephemeral_1h_input_tokens) || 0;
+    const { cw, e1h } = splitCacheWrites(e.usage);
     const cr = Number(e.usage?.cache_read_input_tokens) || 0;
     cacheWrite += cw;
-    cacheWrite1h += Math.min(cw, e1h);
+    cacheWrite1h += e1h;
     cacheRead += cr;
     weightedCacheReadUnits += cr * cacheReadMultiplier(e.model);
     output += Number(e.usage?.output_tokens) || 0;

@@ -32,6 +32,7 @@ A gate checks every Bash command you run and refuses anything that is not a plai
 - gh: `gh pr view`, `diff`, `list` or `checks`, `gh issue view` or `list`, and `gh api` as a GET without fields.
 - node: only `node <plugin>/scripts/project-map.mjs resolve|missing|get`, `prd-section.mjs find|index|shard`, `figma-read.mjs text|style|props|diff|versions`, `review-calibration.mjs match|stale`, `kb-search.mjs search|agenda|get|stats` and `domain-check.mjs scan|verify-findings` (run `domain-check.mjs` and `kb-search.mjs` from inside the target directory via `cd <worktree> && ...`, never with `--repo`). The tracker scripts do not run from here: name in your report a work item you needed and could not read.
 - Paths: write every path in full, the plugin root included. A `NAME=value` assignment is refused, and so are `$(…)`, backticks and a redirect into a file; `> /dev/null` and `2>&1` pass. Chain reads with `&&`, `;` or `|`.
+- Avoid (most-denied): `VAR=val` assignments (inline literal paths and refs directly), `for`/`while` loops (pass multiple paths in one `rg`, `git diff`, or `head` call), `$(…)`/backticks (run one read first, then pass its literal output), and `--repo` on `domain-check.mjs` or `kb-search.mjs` (`cd <worktree> && node <plugin>/scripts/domain-check.mjs scan --base <base> --head <head>`).
 
 ## Lenses
 

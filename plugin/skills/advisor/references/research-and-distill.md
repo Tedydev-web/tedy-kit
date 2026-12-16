@@ -31,7 +31,7 @@ What the collector executes and verifies mechanically:
 
 Never judge a project by its README, star count, or marketing thread:
 
-1. Shallow-clone top candidates (including prominent projects you expect to **reject**, such as heavy daemons or competing paradigms) at a **40-character commit SHA** inside `/tmp/advisor-<slug>` and remove `/tmp/advisor-<slug>` when done.
+1. Shallow-clone top candidates (including prominent projects you expect to **reject**, such as heavy daemons or competing paradigms) at a **40-character commit SHA** inside `/var/tmp/advisor-<slug>` (check free space first; avoid small `/tmp` tmpfs mounts when cloning multiple repos) and remove `/var/tmp/advisor-<slug>` when done.
 2. Read the actual execution path (`file#Lstart-Lend`), configuration schemas, and test suite (check whether tests can actually fail — watch for missing `pipefail`, mocked-away boundaries, or self-reported booleans).
 3. Inspect the highest-comment **closed issues and merged PRs** (`gh issue list -R <owner>/<repo> --state closed -S "sort:comments-desc" -L 10`) to see what broke under real user load, upgrades, or multi-machine sync.
 4. Track **unread leads** explicitly in the report (`candidates.json` items left unread and why) so blind spots stay visible rather than silently dropped.

@@ -261,3 +261,24 @@ test("domainTtlDays and volatileStaleEntries apply 45d, 90d, and 180d volatility
   assert.deepEqual(stale.map((item) => item.slug), ["model-card"]);
   assert.equal(stale[0].ttlDays, 45);
 });
+
+test("security-web3-fintech domain queries Lobste.rs cryptography tag instead of broken crypto 404", async () => {
+  const outDir = tempDir("tedy-sweep-sec-");
+  const seenUrls = [];
+  await executeSweep("double entry ledger", {
+    domain: "security-web3-fintech",
+    outDir,
+    last30BinPath: join(outDir, "absent-last30days"),
+    probeRunner: () => ({ ok: false, status: 1, stdout: "", stderr: "disabled" }),
+    fetcher: async (url) => {
+      seenUrls.push(url);
+      if (url.includes("lobste.rs")) return JSON.stringify([{ short_id: "s1", title: "Ledger audit", url: "https://example.org/ledger" }]);
+      if (url.includes("algolia")) return JSON.stringify({ hits: [] });
+      if (url.includes("arxiv")) return "<feed></feed>";
+      if (url.includes("openalex")) return JSON.stringify({ results: [] });
+      return "";
+    },
+  });
+  assert.ok(seenUrls.includes("https://lobste.rs/t/cryptography.json"), `expected cryptography.json in ${seenUrls.join(", ")}`);
+  assert.ok(!seenUrls.includes("https://lobste.rs/t/crypto.json"), "broken /t/crypto.json must not be fetched");
+});
