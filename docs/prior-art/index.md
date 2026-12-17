@@ -4,8 +4,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 62 entries
-- ai-models: 7 entries
+- agent-skills: 63 entries
+- ai-models: 8 entries
 - backend: 8 entries
 - blockchain: 2 entries
 - cost: 44 entries
@@ -14,12 +14,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - governance: 36 entries
 - guardrails: 59 entries
 - infra: 11 entries
-- platform: 38 entries
+- platform: 39 entries
 - product-pm: 9 entries
 - qa: 21 entries
 - release: 12 entries
 - research: 9 entries
-- security: 38 entries
+- security: 39 entries
 - testing: 33 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -114,6 +114,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
 - [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while some projects add a tracker
   - Capability (a tracker pack) and process (how a project uses it) are separate layers
+- [google-gemini/gemini-skills](google-gemini-gemini-skills.md): you check Google/Gemini API key redaction shapes, live-docs-first skill patterns, CLI-for-agent ergonomics, or Gemini 4 model/API migration constraints
+  - Redact Google's newer `AQ.` API key format (`AQ\.[0-9A-Za-z_-]{30,}`, raised from upstream's `{20,}` floor to avoid 20–29 char uppercase namespace/SQL identifier false positives while matching `AIza`'s `{30,}` floor) alongside `AIza` and `ya29.` in `SECRET_SHAPE` so redaction, pushed-secret checks, evidence checks, and `public-scan` all catch it
+  - Measure migration scope by directory with `rg -l ... | cut -d/ -f1 | sort | uniq -c` before asking the user where to edit, and tag checklist items `[BLOCKS]` vs `[TUNE]`
+  - Enforce mechanical skill size budgets and syntax checks rather than relying on prose discipline alone — without them `gemini-api-dev/SKILL.md` bloated to 43.2 KB (past Antigravity's 24 KB inline cap) and `genie-4-live-world/SKILL.md` shipped duplicate `);` syntax errors
+  - Treat Gemini 4 `total_input_tokens` as cumulative across long-decode continuation hops rather than current context occupancy, and track `gemini-decision-2` (`v1beta`, `$0.10/1M` input, 0 output tokens, up to 1,000 calibrated rubric questions/call) as a future low-cost eval/triage option
 - [gotalab/skillport](skillport.md): you install, index and validate skills against a written front-matter standard
   - Every rule of the written frontmatter standard is a checker branch with a field, a message and a severity (S12, S23)
   - One budget, two checkers, two severities (S22, S4)
@@ -356,6 +361,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Pin the exact set of agents that omit CLAUDE.md, so adding or dropping the flag is a visible test change (Q16, S32)
   - The source omits CLAUDE.md only on brief-driven agents and keeps it on the full reviewer, a counter-signal to T4 as written (Q16)
   - Measure start-up tokens before and after per agent type, then run a no-regression eval (Q16, Q24, Q25)
+- [google-gemini/gemini-skills](google-gemini-gemini-skills.md): you check Google/Gemini API key redaction shapes, live-docs-first skill patterns, CLI-for-agent ergonomics, or Gemini 4 model/API migration constraints
+  - Redact Google's newer `AQ.` API key format (`AQ\.[0-9A-Za-z_-]{30,}`, raised from upstream's `{20,}` floor to avoid 20–29 char uppercase namespace/SQL identifier false positives while matching `AIza`'s `{30,}` floor) alongside `AIza` and `ya29.` in `SECRET_SHAPE` so redaction, pushed-secret checks, evidence checks, and `public-scan` all catch it
+  - Measure migration scope by directory with `rg -l ... | cut -d/ -f1 | sort | uniq -c` before asking the user where to edit, and tag checklist items `[BLOCKS]` vs `[TUNE]`
+  - Enforce mechanical skill size budgets and syntax checks rather than relying on prose discipline alone — without them `gemini-api-dev/SKILL.md` bloated to 43.2 KB (past Antigravity's 24 KB inline cap) and `genie-4-live-world/SKILL.md` shipped duplicate `);` syntax errors
+  - Treat Gemini 4 `total_input_tokens` as cumulative across long-decode continuation hops rather than current context occupancy, and track `gemini-decision-2` (`v1beta`, `$0.10/1M` input, 0 output tokens, up to 1,000 calibrated rubric questions/call) as a future low-cost eval/triage option
 - [lloydjf/ratchet](ratchet.md): you replay recorded agent runs after each skill edit and pin the model they were recorded on
   - Evidence is bound to the model it was measured on, and a run on another model is refused rather than compared (S30)
   - Each baseline records the harness version and the skills commit it ran against, and replays are grouped so none runs on a different harness (S16, S1)
@@ -1449,6 +1459,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Keep temporary stage and backup directories out of `~/.gemini/config/plugins/` during bundle swaps so concurrent `agy` startups never scan duplicate plugins
 - [git-bug/git-bug](git-bug.md): you bridge one local model of work items to several external trackers
   - A missing capability is the absence of a member plus one named refusal at the call site, not a separate manifest
+- [google-gemini/gemini-skills](google-gemini-gemini-skills.md): you check Google/Gemini API key redaction shapes, live-docs-first skill patterns, CLI-for-agent ergonomics, or Gemini 4 model/API migration constraints
+  - Redact Google's newer `AQ.` API key format (`AQ\.[0-9A-Za-z_-]{30,}`, raised from upstream's `{20,}` floor to avoid 20–29 char uppercase namespace/SQL identifier false positives while matching `AIza`'s `{30,}` floor) alongside `AIza` and `ya29.` in `SECRET_SHAPE` so redaction, pushed-secret checks, evidence checks, and `public-scan` all catch it
+  - Measure migration scope by directory with `rg -l ... | cut -d/ -f1 | sort | uniq -c` before asking the user where to edit, and tag checklist items `[BLOCKS]` vs `[TUNE]`
+  - Enforce mechanical skill size budgets and syntax checks rather than relying on prose discipline alone — without them `gemini-api-dev/SKILL.md` bloated to 43.2 KB (past Antigravity's 24 KB inline cap) and `genie-4-live-world/SKILL.md` shipped duplicate `);` syntax errors
+  - Treat Gemini 4 `total_input_tokens` as cumulative across long-decode continuation hops rather than current context occupancy, and track `gemini-decision-2` (`v1beta`, `$0.10/1M` input, 0 output tokens, up to 1,000 calibrated rubric questions/call) as a future low-cost eval/triage option
 - [hitianqi/troupe](hitianqi-troupe.md): you design a gate where a human approves a plan or a step and later actions must refuse if the approved text changed, or you split work across parallel agents in worktrees
   - Bind an approval to a hash of the exact approved bytes plus every file they reference, and re-check that hash at the moment of action
   - A cleanup that deletes work should refuse in code until a human gate is approved and each branch is provably merged (ancestor, or equal content after squash)
@@ -1904,6 +1919,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - When a level must be shown to a non-technical reader, derive it from a fixed adjustment table, apply at most one adjustment per finding, and never lower takeover or data-access findings
   - Check every new dependency name against its registry before trusting it, since agents invent names that attackers then register
   - Repo-local agent permission files are an audit target, not only a push target
+- [google-gemini/gemini-skills](google-gemini-gemini-skills.md): you check Google/Gemini API key redaction shapes, live-docs-first skill patterns, CLI-for-agent ergonomics, or Gemini 4 model/API migration constraints
+  - Redact Google's newer `AQ.` API key format (`AQ\.[0-9A-Za-z_-]{30,}`, raised from upstream's `{20,}` floor to avoid 20–29 char uppercase namespace/SQL identifier false positives while matching `AIza`'s `{30,}` floor) alongside `AIza` and `ya29.` in `SECRET_SHAPE` so redaction, pushed-secret checks, evidence checks, and `public-scan` all catch it
+  - Measure migration scope by directory with `rg -l ... | cut -d/ -f1 | sort | uniq -c` before asking the user where to edit, and tag checklist items `[BLOCKS]` vs `[TUNE]`
+  - Enforce mechanical skill size budgets and syntax checks rather than relying on prose discipline alone — without them `gemini-api-dev/SKILL.md` bloated to 43.2 KB (past Antigravity's 24 KB inline cap) and `genie-4-live-world/SKILL.md` shipped duplicate `);` syntax errors
+  - Treat Gemini 4 `total_input_tokens` as cumulative across long-decode continuation hops rather than current context occupancy, and track `gemini-decision-2` (`v1beta`, `$0.10/1M` input, 0 output tokens, up to 1,000 calibrated rubric questions/call) as a future low-cost eval/triage option
 - [gwatts/claude-compound-bash](gwatts-claude-compound-bash.md): you parse compound shell commands, prefix redirects or heredocs in a PreToolUse Bash gate
   - Strip statement-leading redirects (including `<<TAG`, `<<-TAG`, and spaced `<< TAG` heredocs) before resolving the command word while remembering leading stdin feeds for bare interpreters
 - [huggingface/safeagents](huggingface-safeagents.md): guarding agent tool calls at the model API boundary (undeclared tools, exfiltration to hosts the user never named, attacks on the guard itself), or rolling out a new guard in observe mode first
