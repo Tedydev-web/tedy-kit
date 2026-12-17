@@ -94,7 +94,7 @@ export const morePages =(data, since) => Boolean(since && data.versions.at(-1) &
 
 export const versionsSince = (versions, since) => (since ? versions.filter((version) => notBefore(version.created_at, since)) : versions);
 
-export const HASH_SCHEME = 2;
+export const HASH_SCHEME = 3;
 
 export function subtreeHash(node) {
   const origin = node.absoluteBoundingBox ?? { x: 0, y: 0 };

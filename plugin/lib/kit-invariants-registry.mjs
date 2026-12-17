@@ -23,6 +23,7 @@ export const DATA_FLOWS_INVENTORY = Object.freeze([
   { path: "plugin/lib/draft-lint.mjs", scope: "outbound-cli", purpose: "Read-only PR metadata checks for draft pinning" },
   { path: "plugin/lib/dual-host-smoke.mjs", scope: "outbound-http+cli", purpose: "Loopback fetch against anthropic-model-fixture plus optional live claude/agy CLI smoke" },
   { path: "plugin/lib/env-safe.mjs", scope: "outbound-cli", purpose: "Read-only mapped dev/staging .env retrieval over SSH for blind inspect, clip, and run" },
+  { path: "plugin/lib/figma-comments.mjs", scope: "outbound-http", purpose: "Optional --screenshot PNG fetch for pre-approval Figma pin preview" },
   { path: "plugin/lib/figma-read.mjs", scope: "outbound-http", purpose: "Figma rendered node PNG download" },
   { path: "plugin/lib/gdoc-comments.mjs", scope: "outbound-cli", purpose: "Google Docs/Drive read via rclone" },
   { path: "plugin/lib/github-write.mjs", scope: "outbound-cli", purpose: "Approved GitHub PR/review/comment API calls via gh" },

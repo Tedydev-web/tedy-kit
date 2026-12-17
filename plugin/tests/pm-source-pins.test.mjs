@@ -31,8 +31,9 @@ test("canonical JSON sorts keys at every depth, so key order never moves a pin",
 test("a Figma pin hashes the live JSON of each node, with no version parameter, and the file's lastModified", async () => {
   const stub = figmaStub({ nodes: { "1:2": node("Pay"), "3:4": node("Cancel") } });
   const pin = await figmaPin(stub.figma, ["1:2", "3:4"], false);
-  assert.deepEqual(Object.keys(pin), ["kind", "file", "lastModified", "whole", "nodes", "shapes"]);
+  assert.deepEqual(Object.keys(pin), ["kind", "file", "lastModified", "whole", "nodes", "shapes", "meta"]);
   assert.deepEqual(Object.keys(pin.shapes), ["1:2", "3:4"]);
+  assert.deepEqual(Object.keys(pin.meta), ["1:2", "3:4"]);
   assert.equal(pin.lastModified, "2026-10-01T00:00:00Z");
   assert.deepEqual(Object.keys(pin.nodes), ["1:2", "3:4"]);
   assert.match(pin.nodes["1:2"], /^[0-9a-f]{64}$/);

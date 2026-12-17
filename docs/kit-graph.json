@@ -193,13 +193,18 @@
       "date": "2026-10-15",
       "authority": "governing",
       "position": null,
-      "statusLine": "Status: accepted (2026-10-15, recorded 2026-10-17)",
+      "statusLine": "Status: accepted (2026-10-15, recorded 2026-10-17). Extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (hard-refuse bare Figma node IDs outside URLs/quotes and emit soft length/multi-item warnings for Figma comments).",
       "decisionBullets": [
         "A Doc or Figma comment reads like a quick teammate chat and names only a business rule that changes, or a place that is missing, wrong, redundant, contradictory or infeasible in wh",
         "Any scope cut that touches an existing rule goes to the user (rule 8)."
       ],
       "predecessors": [],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0096",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0005"
       ],
@@ -2069,7 +2074,7 @@
       "date": "2026-11-26",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: asked for an audit of how far the kit uses the tools it has, then chose \"one composed command plus one step\" over an automatic line at role start and over doing nothing, and asked for it to be built at once). Reviewed 2026-12-10 and extended by [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (measured `0/15` = `0%` adherence across Figma role sessions with `7/15` using MCP Figma directly; user chose to keep `figma-read.mjs changes` as an on-demand CLI and NOT add automatic role-start prints so the cached prefix stays clean).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: asked for an audit of how far the kit uses the tools it has, then chose \"one composed command plus one step\" over an automatic line at role start and over doing nothing, and asked for it to be built at once). Reviewed 2026-12-10 and extended by [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (measured `0/15` = `0%` adherence across Figma role sessions with `7/15` using MCP Figma directly; user chose to keep `figma-read.mjs changes` as an on-demand CLI and NOT add automatic role-start prints so the cached prefix stays clean), and extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (ignoring volatile `fontPostScriptName` in node/subtree hashes, element-targeted `FrameOffsetRegion` pinning, and zero-extra-call wireframe pin preview).",
       "decisionBullets": [
         "**One command.** `figma-read.mjs changes <node>` reads the node and rechecks every frame under it that a draft or ledger pinned, against each draft's own pin and not only the newes",
         "**New pins keep more.** A Figma pin also stores the file version it was read at and, for each frame, a shape hash. The shape hash ignores the frame's name and its place on the canv",
@@ -2081,6 +2086,10 @@
       "successors": [
         {
           "id": "0090",
+          "kind": "extends"
+        },
+        {
+          "id": "0096",
           "kind": "extends"
         }
       ],
@@ -2097,7 +2106,7 @@
       "date": "2026-11-26",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: once the noise in the snapshot hash was measured, asked for a plan to fix it and approved the five-line plan, including the version stamp on snapshot files). Reviewed 2026-12-10 and extended by [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (14-day live verification confirmed `79/80` = `98.75%` exact hash stability and `2/2` calibration pins matching; `HASH_SCHEME=2` retained).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: once the noise in the snapshot hash was measured, asked for a plan to fix it and approved the five-line plan, including the version stamp on snapshot files). Reviewed 2026-12-10 and extended by [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (14-day live verification confirmed `79/80` = `98.75%` exact hash stability and `2/2` calibration pins matching; `HASH_SCHEME=2` retained), and extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (bumped `HASH_SCHEME` to `3` when stripping volatile `fontPostScriptName` from `subtreeHash` so mixed-scheme diffs refuse cleanly).",
       "decisionBullets": [
         "**One hash.** `subtreeHash` becomes the rounded hash of ADR 0050: no name, boxes relative to the frame's origin and rounded to a hundredth of a pixel, render bounds left out. `snap",
         "**A snapshot says which hash it holds.** A snapshot file gains `hash: 2`. A file without the field is scheme 1.",
@@ -2109,6 +2118,10 @@
       "successors": [
         {
           "id": "0090",
+          "kind": "extends"
+        },
+        {
+          "id": "0096",
           "kind": "extends"
         }
       ],
@@ -5046,6 +5059,58 @@
         "plugin/shared/app-run.md"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0096",
+      "file": "docs/adr/0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md",
+      "title": "Figma element-targeted pinning, wireframe preview, bare-ID lint, and stable node hashing",
+      "date": "2026-12-17",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-17 (user decisions: local 0-extra-image-call SVG wireframe preview + Spatial Receipt by default with optional `--screenshot` PNG overlay; hard-block bare Figma node IDs, `SECTION`/hidden containers, and ungrounded screen pins while keeping soft warnings for Figma comment length > 280 chars and multi-item numbered lists; bundle `fontPostScriptName` hash stabilization). Extends [ADR 0005](0005-comments-for-non-developers.md), [ADR 0050](0050-the-roles-ask-whether-a-figma-frame-changed-since-it-was-pinned-before-they-read-it.md), and [ADR 0051](0051-one-rounded-frame-hash-serves-snapshot-diff-and-every-pin.md).",
+      "decisionBullets": [
+        "**Stable Figma node hashing (`plugin/lib/figma-comments.mjs`, `plugin/lib/figma-read.mjs`, `plugin/lib/figma-changes.mjs`).** Strip volatile `fontPostScriptName` before hashing in ",
+        "**Container validation and element-targeted `FrameOffsetRegion` pinning (`plugin/lib/figma-comments.mjs`, `plugin/lib/source-pins.mjs`, `plugin/lib/publish-args.mjs`, `plugin/lib/p",
+        "Refuse `SECTION`, `CANVAS`, `DOCUMENT`, hidden (`visible === false`), and zero-opacity nodes as comment targets in `draft-lint.mjs figma-comment` (including `--pinned-at` runs via ",
+        "Require one of `--target-node <child-id>`, `--target-text \"<exact copy>\"`, or `--whole-frame` on screen-sized frames (`height >= 300` with `>= 2` boxed descendants), while keeping ",
+        "Compute `FrameOffsetRegion` (4 px padded interval-clamped bounding box within frame bounds, `comment_pin_corner: \"bottom-right\"`, or `--point` `FrameOffset` on the target's right i",
+        "Upgrade `verify()` to require `posted.client_meta.node_id` and `node_offset` when `client_meta` is returned, verify drift, and print deepest hit-tested layers after posting."
+      ],
+      "predecessors": [
+        {
+          "id": "0005",
+          "kind": "extends"
+        },
+        {
+          "id": "0050",
+          "kind": "extends"
+        },
+        {
+          "id": "0051",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0096"
+      ],
+      "livePaths": [
+        "docs/specs/roles.md",
+        "plugin/lib/draft-lint.mjs",
+        "plugin/lib/draft-prose-lint.mjs",
+        "plugin/lib/figma-changes.mjs",
+        "plugin/lib/figma-comments.mjs",
+        "plugin/lib/figma-pin-preview.mjs",
+        "plugin/lib/figma-read.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/publish-args.mjs",
+        "plugin/lib/publish-batch.mjs",
+        "plugin/lib/source-pins.mjs",
+        "plugin/skills/pm/SKILL.md",
+        "plugin/skills/pm/references/anti-rationalization.md",
+        "plugin/skills/pm/references/comment-channels.md"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -6218,6 +6283,24 @@
       "target": "0054",
       "kind": "extends",
       "clause": "extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workf"
+    },
+    {
+      "source": "0096",
+      "target": "0005",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (hard-refuse bare Figma node IDs outside URLs/quotes and emit soft length/multi-it"
+    },
+    {
+      "source": "0096",
+      "target": "0050",
+      "kind": "extends",
+      "clause": "extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (ignoring volatile `fontPostScriptName` in node/subtree hashes, element-targeted `"
+    },
+    {
+      "source": "0096",
+      "target": "0051",
+      "kind": "extends",
+      "clause": "extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (bumped `HASH_SCHEME` to `3` when stripping volatile `fontPostScriptName` from `su"
     }
   ],
   "movedPaths": {
@@ -8511,9 +8594,10 @@
       "historicalAdrs": []
     },
     "docs/specs/roles.md": {
-      "totalAdrs": 5,
-      "headAdr": "0088",
+      "totalAdrs": 6,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0088",
         "0087",
         "0086",
@@ -10068,9 +10152,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/draft-lint.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0091",
+      "totalAdrs": 8,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0091",
         "0086",
         "0076",
@@ -10105,9 +10190,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/draft-prose-lint.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0091",
+      "totalAdrs": 2,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0091"
       ],
       "partiallyAmendedAdrs": [],
@@ -10181,9 +10267,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/figma-changes.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0051",
+      "totalAdrs": 3,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0051",
         "0050"
       ],
@@ -10191,9 +10278,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/figma-comments.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0051",
+      "totalAdrs": 7,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0051",
         "0050",
         "0023"
@@ -10219,10 +10307,20 @@
         "0015"
       ]
     },
-    "plugin/lib/figma-read.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0051",
+    "plugin/lib/figma-pin-preview.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/figma-read.mjs": {
+      "totalAdrs": 6,
+      "headAdr": "0096",
+      "governingAdrs": [
+        "0096",
         "0051",
         "0050",
         "0048",
@@ -10840,9 +10938,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0095",
+      "totalAdrs": 8,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0095",
         "0091",
         "0089",
@@ -11643,10 +11742,20 @@
         "0015"
       ]
     },
-    "plugin/lib/publish-batch.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0092",
+    "plugin/lib/publish-args.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/publish-batch.mjs": {
+      "totalAdrs": 8,
+      "headAdr": "0096",
+      "governingAdrs": [
+        "0096",
         "0092",
         "0078",
         "0074",
@@ -12245,9 +12354,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/source-pins.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0082",
+      "totalAdrs": 5,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0082",
         "0023"
       ],
@@ -14898,9 +15008,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/pm/SKILL.md": {
-      "totalAdrs": 17,
-      "headAdr": "0092",
+      "totalAdrs": 18,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096",
         "0092",
         "0080",
         "0067",
@@ -14958,10 +15069,20 @@
         "0015"
       ]
     },
-    "plugin/skills/pm/references/comment-channels.md": {
-      "totalAdrs": 8,
-      "headAdr": "0093",
+    "plugin/skills/pm/references/anti-rationalization.md": {
+      "totalAdrs": 1,
+      "headAdr": "0096",
       "governingAdrs": [
+        "0096"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/skills/pm/references/comment-channels.md": {
+      "totalAdrs": 9,
+      "headAdr": "0096",
+      "governingAdrs": [
+        "0096",
         "0093",
         "0086",
         "0064",
@@ -20183,6 +20304,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/lib/domain-check-rules.mjs",
       "kind": "specifies"
     },
@@ -20203,7 +20329,32 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/draft-prose-lint.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/lib/evidence.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/figma-changes.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/figma-comments.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/figma-pin-preview.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/figma-read.mjs",
       "kind": "specifies"
     },
     {
@@ -20229,6 +20380,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/lib/runtime-broker.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/source-pins.mjs",
       "kind": "specifies"
     },
     {
@@ -21993,6 +22149,11 @@
     },
     {
       "from": "plugin/lib/draft-lint.mjs",
+      "to": "plugin/lib/figma-comments.mjs",
+      "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/lib/draft-lint.mjs",
       "to": "plugin/lib/hook-io.mjs",
       "kind": "imports"
     },
@@ -22218,12 +22379,22 @@
     },
     {
       "from": "plugin/lib/figma-comments.mjs",
+      "to": "plugin/lib/figma-pin-preview.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/figma-comments.mjs",
       "to": "plugin/lib/figma-read.mjs",
       "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/figma-comments.mjs",
       "to": "plugin/lib/project-map.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/figma-comments.mjs",
+      "to": "plugin/lib/publish-args.mjs",
       "kind": "imports"
     },
     {
@@ -27157,6 +27328,31 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/figma-precision-pinning.test.mjs",
+      "to": "plugin/lib/draft-prose-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/figma-precision-pinning.test.mjs",
+      "to": "plugin/lib/figma-comments.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/figma-precision-pinning.test.mjs",
+      "to": "plugin/lib/figma-pin-preview.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/figma-precision-pinning.test.mjs",
+      "to": "plugin/lib/figma-read.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/figma-precision-pinning.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/figma-read.test.mjs",
       "to": "plugin/lib/figma-read.mjs",
       "kind": "tests"
@@ -31987,7 +32183,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 268,
+      "totalModules": 269,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

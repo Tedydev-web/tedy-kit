@@ -1,6 +1,6 @@
 # 0005: Doc and Figma comments speak to non-developers
 
-Status: accepted (2026-10-15, recorded 2026-10-17)
+Status: accepted (2026-10-15, recorded 2026-10-17). Extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (hard-refuse bare Figma node IDs outside URLs/quotes and emit soft length/multi-item warnings for Figma comments).
 
 ## Context
 - The PM and the designer are not developers. PRD, Figma and the PM are the source of truth.
