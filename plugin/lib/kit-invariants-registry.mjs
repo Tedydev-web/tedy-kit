@@ -220,6 +220,68 @@ export function readMaskedConstExpression(raw, symbol, { exportedOnly = false } 
   return m ? m[1].trim() : null;
 }
 
+export const STYLE_ENFORCEMENT_REGISTRY = Object.freeze([
+  { id: "bare-figma-id-helper", adr: "0097", file: "plugin/lib/draft-prose-lint.mjs", symbols: ["findBareFigmaNodeIds", "BARE_FIGMA_NODE_ID", "NAMED_FIGMA_NODE_ID"], reason: "Blocks bare Figma node IDs across Figma, Doc, PR, and tracker channels" },
+  { id: "vi-reader-e-address", adr: "0097", file: "plugin/lib/draft-prose-lint.mjs", symbols: ["READER_E_ADDRESS_VI"], reason: "Blocks addressing PMs/designers as 'e' in Vietnamese chat comments" },
+  { id: "figma-container-and-target-pin", adr: "0096", file: "plugin/lib/figma-comments.mjs", symbols: ["validatePinContainer", "resolvePinTarget", "buildClientMeta"], reason: "Prevents SECTION/hidden pins and blind 0.5w x 0.75h Figma placement" },
+  { id: "task-lint-blocks", adr: "0097", file: "plugin/lib/task-lint.mjs", symbols: ["DRAFT_SLUG_RE", "BACKEND_CLOSING_RE", "IMPL_LEAK_RE", "PATHY", "findBareFigmaNodeIds"], reason: "Hard-blocks bare node IDs, draft slugs, backend closing lines, and authored impl leaks" },
+  { id: "pr-reply-no-stacking", adr: "0097", file: "plugin/lib/github-write.mjs", symbols: ["stackedOwnReply"], reason: "Blocks consecutive stacked self-replies on a PR review thread" },
+  { id: "pr-figma-copy-verify", adr: "0098", file: "plugin/lib/github-write.mjs", symbols: ["figmaRefsIn", "loadFigmaTexts"], reason: "Verifies quoted PR review UI copy against cited Figma node text" },
+  { id: "figma-visible-text-loader", adr: "0098", file: "plugin/lib/figma-read.mjs", symbols: ["extractFigmaNodeRefs", "visibleTextLines", "readFigmaNodeTexts"], reason: "Extracts canonical Figma refs and visible TEXT nodes for PR copy verification" },
+  { id: "gdoc-reply-target-guard", adr: "0097", file: "plugin/lib/gdoc-comments.mjs", symbols: ["replyTarget"], reason: "Refuses replies to resolved or missing Google Doc comment threads" },
+  { id: "git-commit-attribution-and-dirty-push", adr: "0097", file: "plugin/gates/git-gate.mjs", symbols: ["commitAttributionRefusal", "dirtyTreePush"], reason: "Blocks commit AI/Co-Authored-By trailers and tracked dirty-tree pushes" },
+  { id: "stale-checkout-session-notice", adr: "0098", file: "plugin/lib/session-hooks.mjs", symbols: ["staleCheckoutNotice"], reason: "Warns on SessionStart when cwd sits on a stale git checkout" },
+]);
+
+export function styleEnforcementRegistryErrors(repo, registry = STYLE_ENFORCEMENT_REGISTRY) {
+  const errors = [];
+  const seenIds = new Set();
+  for (const entry of registry) {
+    if (seenIds.has(entry.id)) errors.push(`style-enforcement: duplicate id "${entry.id}"`);
+    seenIds.add(entry.id);
+    if (typeof entry.reason !== "string" || !entry.reason.trim()) {
+      errors.push(`style-enforcement: "${entry.id}" must declare a reason`);
+    }
+    const abs = join(repo, entry.file);
+    if (!existsSync(abs)) {
+      errors.push(`style-enforcement: "${entry.id}" references missing file "${entry.file}"`);
+      continue;
+    }
+    if (!Array.isArray(entry.symbols) || !entry.symbols.length) {
+      errors.push(`style-enforcement: "${entry.id}" must declare at least one symbol`);
+      continue;
+    }
+    const masked = scanCStyleSource(readFileSync(abs, "utf8"), { maskStrings: true, ext: "mjs" }).scrubbed;
+    for (const sym of entry.symbols) {
+      if (typeof sym !== "string" || !sym.trim()) {
+        errors.push(`style-enforcement: "${entry.id}" contains an empty symbol name`);
+        continue;
+      }
+      const escaped = sym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const symRe = new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`);
+      if (!symRe.test(masked)) {
+        errors.push(`style-enforcement: "${entry.id}" missing required symbol ${sym} in ${entry.file}`);
+      }
+    }
+  }
+  if (registry === STYLE_ENFORCEMENT_REGISTRY) {
+    const trackersDir = join(repo, "plugin/trackers");
+    if (existsSync(trackersDir)) {
+      for (const entry of readdirSync(trackersDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const rel = `plugin/trackers/${entry.name}/cli.mjs`;
+        const abs = join(repo, rel);
+        if (!existsSync(abs)) continue;
+        const masked = scanCStyleSource(readFileSync(abs, "utf8"), { maskStrings: true, ext: "mjs" }).scrubbed;
+        if (!/(?<![A-Za-z0-9_$])findBareFigmaNodeIds\s*\(/.test(masked)) {
+          errors.push(`style-enforcement: tracker pack "${entry.name}" missing findBareFigmaNodeIds(...) call in ${rel}`);
+        }
+      }
+    }
+  }
+  return errors.sort(cmp);
+}
+
 export function fixedCeilingRegistryErrors(repo, manifest, registry = FIXED_CEILINGS_REGISTRY) {
   const errors = [];
   const seenIds = new Set();

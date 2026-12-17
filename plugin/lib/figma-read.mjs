@@ -1,12 +1,40 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { client } from "./figma-comments.mjs";
+import { client, readNodes } from "./figma-comments.mjs";
+import { linkedDocs } from "./source-pin-links.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 const FRAME_TYPES = ["FRAME", "SECTION", "COMPONENT", "COMPONENT_SET"];
 const NODE_BATCH = 25;
+
+export function extractFigmaNodeRefs(line) {
+  const separated = String(line ?? "").replace(/([,;|])(?=https?:\/\/)/gi, "$1 ");
+  const { figma } = linkedDocs(separated);
+  return figma.flatMap((entry) => entry.nodes.map((node) => ({ file: entry.file, node, key: `${entry.file}:${node}` })));
+}
+
+export function visibleTextLines(node, lines = []) {
+  if (!node || node.visible === false || (typeof node.opacity === "number" && node.opacity <= 0)) return lines;
+  if (node.type === "TEXT") {
+    const clean = String(node.characters ?? "").replace(/\s+/g, " ").trim();
+    if (clean) lines.push(clean);
+  }
+  for (const child of node.children ?? []) visibleTextLines(child, lines);
+  return lines;
+}
+
+export async function readFigmaNodeTexts(fileKey, nodeIds) {
+  const figma = client({ file: fileKey });
+  const loaded = await readNodes(figma, [...nodeIds]);
+  const texts = {};
+  for (const nid of nodeIds) {
+    const doc = loaded.nodes.get(nid)?.document;
+    texts[`${fileKey}:${nid}`] = doc ? visibleTextLines(doc).join("\n") : null;
+  }
+  return texts;
+}
 
 export function textLines(node, depth = 0, lines = []) {
   const pad = "  ".repeat(depth);

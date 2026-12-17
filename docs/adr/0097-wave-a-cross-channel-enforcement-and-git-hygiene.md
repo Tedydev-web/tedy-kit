@@ -1,6 +1,6 @@
 # ADR 0097: Wave A Cross-Channel Rule Enforcement, Reply Target Guards, and Git Hygiene Gates
 
-Status: accepted 2026-12-17 (user approved 5-line Wave A plan after systemic Two-Strike audit of `v0.76.2`). Amends [ADR 0002](0002-publishing-and-push-approval.md); extends [ADR 0005](0005-comments-for-non-developers.md) and [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md).
+Status: accepted 2026-12-17 (user approved 5-line Wave A plan after systemic Two-Strike audit of `v0.76.2`). Amends [ADR 0002](0002-publishing-and-push-approval.md); extends [ADR 0005](0005-comments-for-non-developers.md) and [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (locks Two-Strike rules in `STYLE_ENFORCEMENT_REGISTRY`, adds Figma quoted-copy verification in `github-write.mjs`, and surfaces local stale-checkout notices on `SessionStart`).
 
 ## Context
 

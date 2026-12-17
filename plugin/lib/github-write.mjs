@@ -12,10 +12,12 @@ import { secretShaped } from "./public-scan.mjs";
 import { findUnsafeUnicode } from "./unicode-safety.mjs";
 import { withRecords } from "./record-lock.mjs";
 import { pinnedSources, recheckPinned } from "./source-pins.mjs";
+import { extractFigmaNodeRefs, readFigmaNodeTexts } from "./figma-read.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { recordUndo } from "./undo.mjs";
 
 const normalise = (text) => text.replace(/\s+/g, " ").trim();
+const figmaRefsIn = (line) => extractFigmaNodeRefs(line);
 
 export const alreadyOnPr = (existing, comments) =>
   comments.flatMap((comment) => {
@@ -64,7 +66,7 @@ function verifyWholePrd(header, id, quote, { prd, format = prdFormat(undefined),
   return refusals;
 }
 
-export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo, byEpic = false, wholePrd = false }) {
+export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo, figmaTexts = {}, byEpic = false, wholePrd = false }) {
   const refusals = [];
   const unverified = [];
   const [first, ...rest] = comment.body.split("\n");
@@ -97,9 +99,31 @@ export function verifyComment(comment, { prd, spec = {}, format, diff, inRepo, b
   }
   for (const [, copy] of first.replace(/`[^`]*`/g, "").matchAll(/"([^"]+)"/g)) {
     if (diff.includes(copy) || inRepo(copy) || Object.values(prd).some((text) => quoteInText(copy, text))) continue;
-    const figma = first.match(/figma\.com\/design\/[^\s)]*[?&]node-id=(\d+)-(\d+)/);
-    if (figma) unverified.push(`"${copy}" (Figma ${figma[1]}:${figma[2]})`);
-    else refusals.push(`"${copy}" is not in the diff, the repository at the pinned head, or the PRD; quote it exactly or cite its Figma node`);
+    const refs = figmaRefsIn(first);
+    if (!refs.length) {
+      refusals.push(`"${copy}" is not in the diff, the repository at the pinned head, or the PRD; quote it exactly or cite its Figma node`);
+      continue;
+    }
+    const needle = normalise(copy);
+    const present = [];
+    const missing = [];
+    const unchecked = [];
+    for (const ref of refs) {
+      const val = Object.hasOwn(figmaTexts, ref.key) ? figmaTexts[ref.key] : Object.hasOwn(figmaTexts, ref.node) ? figmaTexts[ref.node] : undefined;
+      if (typeof val === "string") present.push({ ref, text: val });
+      else if (val === null) missing.push(ref);
+      else unchecked.push(ref);
+    }
+    if (present.some((item) => normalise(item.text).includes(needle))) continue;
+    if (!unchecked.length) {
+      if (missing.length && !present.length) {
+        refusals.push(`"${copy}" could not be verified because cited Figma node(s) (${missing.map((ref) => ref.node).join(", ")}) were not found in the file`);
+      } else {
+        refusals.push(`"${copy}" is not in the cited Figma frame (${refs.map((ref) => ref.node).join(", ")}); quote the exact visible text shown on that frame`);
+      }
+    } else {
+      unverified.push(`"${copy}" (Figma ${unchecked.map((ref) => ref.node).join(", ")})`);
+    }
   }
   return { refusals, unverified };
 }
@@ -148,6 +172,33 @@ async function loadPrd(comments) {
   }
   if (map.prd.doc && !byEpic && comments.some((comment) => /^PRD · /m.test(comment.body))) prd.doc = await fetchTab(map.prd.doc);
   return { prd, spec, format, byEpic, wholePrd: !byEpic && Boolean(map.prd.doc || map.prd.files?.length) };
+}
+
+async function loadFigmaTexts(comments, { diff, inRepo, prd }) {
+  const byFile = new Map();
+  for (const comment of comments) {
+    const [first] = comment.body.split("\n");
+    const refs = figmaRefsIn(first);
+    if (!refs.length) continue;
+    const needsCheck = [...first.replace(/`[^`]*`/g, "").matchAll(/"([^"]+)"/g)].some(
+      ([, copy]) => !(diff.includes(copy) || inRepo(copy) || Object.values(prd).some((text) => quoteInText(copy, text))),
+    );
+    if (!needsCheck) continue;
+    for (const ref of refs) {
+      if (!byFile.has(ref.file)) byFile.set(ref.file, new Set());
+      byFile.get(ref.file).add(ref.node);
+    }
+  }
+  if (!byFile.size) return {};
+  const figmaTexts = {};
+  for (const [fileKey, nodes] of byFile) {
+    try {
+      Object.assign(figmaTexts, await readFigmaNodeTexts(fileKey, [...nodes]));
+    } catch (error) {
+      logGate({ hook: "github-write", decision: "figma-verify-skipped", file: fileKey, error: error?.message ?? String(error) });
+    }
+  }
+  return figmaTexts;
 }
 
 function refuse(layer, lines) {
@@ -203,7 +254,11 @@ async function postDraft(file, flags, repo, recorded) {
   if (final.problems.length) return refuse("github-write", final.problems.map((item) => `${item.index}. ${item.location}: ${item.problem}`));
   const head = prHead(repo, final.pr);
   if (!head.startsWith(final.sha)) return refuse("github-write", [`refused: PR head moved from ${final.sha} to ${head.slice(0, 8)}; if the new commits change no commented file, run draft-lint.mjs carry ${file} --repo ${repo}, otherwise review them and redraft`]);
-  const sources = { ...(await loadPrd(final.comments)), diff: readDiff(final.pr, repo), inRepo: inRepoAt(head) };
+  const prdSources = await loadPrd(final.comments);
+  const diff = readDiff(final.pr, repo);
+  const inRepo = inRepoAt(head);
+  const figmaTexts = await loadFigmaTexts(final.comments, { diff, inRepo, prd: prdSources.prd });
+  const sources = { ...prdSources, diff, inRepo, figmaTexts };
   const refused = [];
   for (const comment of final.comments) {
     const { refusals, unverified } = verifyComment(comment, sources);
