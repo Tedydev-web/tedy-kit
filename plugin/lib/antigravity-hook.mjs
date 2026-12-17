@@ -684,8 +684,9 @@ async function handleSessionStart(raw) {
     const cfgWarn = sessionHooks.configWarning();
     const appNotice = sessionHooks.approvalNotice();
     const rtNotice = sessionHooks.runtimeNotice();
-    const waitingCap = sessionHooks.sessionStartBodyRoom([useUserMarkdown ? "" : cfgWarn, appNotice, agenda, rtNotice, lang], sessionHooks.BLOCK_CAP);
-    const parts = [useUserMarkdown ? "" : cfgWarn, appNotice, agenda, rtNotice, resolved && sessionHooks.waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
+    const staleWarn = sessionHooks.staleCheckoutNotice(cwd);
+    const waitingCap = sessionHooks.sessionStartBodyRoom([useUserMarkdown ? "" : cfgWarn, appNotice, agenda, rtNotice, staleWarn, lang], sessionHooks.BLOCK_CAP);
+    const parts = [useUserMarkdown ? "" : cfgWarn, appNotice, agenda, rtNotice, staleWarn, resolved && sessionHooks.waitingNotice(resolved.map, waitingCap), lang].filter(Boolean).map(rewriteForAgy);
     const steps = [];
     if (parts.length) {
       const bounded = spillHookOutput(parts.join("\n\n"), { prefix: "agy-session-start" }).text;

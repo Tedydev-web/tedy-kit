@@ -1,4 +1,4 @@
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CLI_CAPABILITIES, REVIEWER_READ_SCRIPTS, isTrustedScriptPath, real } from "../lib/cli-registry.mjs";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
@@ -138,7 +138,11 @@ function nodeVerdict(segment, args, cwd, example) {
   if (!script || script.startsWith("-")) return refuse(segment, "node runs code");
   const path = example ? script : real(resolve(cwd, expandHome(script)));
   const trusted = example ? dirname(path) === "/plugin/scripts" : dirname(path) === SCRIPTS_DIR || isTrustedScriptPath(path, { cwd, allowWorktreeCandidates: false });
-  const name = trusted ? basename(path) : null;
+  const candidateName = basename(path);
+  if (!trusted && REVIEWER_READ_SCRIPTS[candidateName]?.includes(sub)) {
+    return refuse(segment, `${candidateName} must run from the live plugin (${join(SCRIPTS_DIR, candidateName)}) rather than a worktree copy`);
+  }
+  const name = trusted ? candidateName : null;
   if (!name || !REVIEWER_READ_SCRIPTS[name]?.includes(sub)) {
     return refuse(segment, "only the kit's read scripts (project-map resolve, prd-section find, figma-read text, review-calibration match, kb-search search, domain-check scan) may run");
   }
