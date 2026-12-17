@@ -5218,10 +5218,10 @@
       "decisionBullets": [
         "**Harden and expand user-provenance PR intent (`extractGhPrIntent`, `userTurnAuthorized`, `plainPromptText` in `plugin/lib/action-grant.mjs`).**",
         "Strip `<t3_code_instructions>...</t3_code_instructions>` and `<t3_context...>...</t3_context>` wrappers in `plainPromptText` before intent matching.",
-        "Accept natural imperative phrasing `(?:merged?|gộp)` and `ready` with a strict allowlist of up to 5 short Vietnamese/English imperative fillers (`luôn`, `ngay`, `đi`, `giúp`, `giùm",
-        "Fail closed on negated (`đừng`, `không`, `ko`, `chưa`, `khoan`, `do not`, `don't`, `được chưa`, `không?`) AND past-tense/conditional/question clauses (`đã`, `vừa`, `mới`, `sau khi`",
+        "Accept natural imperative phrasing `merge`/`gộp`, `ready`, and Vietlish `merged` paired with an explicit Vietnamese imperative particle (`luôn`, `ngay`, `đi`, `giúp`, `giùm`, `hộ`,",
+        "Fail closed on negated (`đừng`, `không`, `ko`, `chưa`, `khoan`, `do not`, `don't`, `được chưa`, `được không`, `không?`) AND past-tense/conditional/question clauses (both pre-match ",
         "Monotonic privilege: explicit `merge #<n>` authorizes prerequisite `gh pr ready <n>` once in the same turn (unless `ready` or `merge` is negated), while `ready #<n>` never authoriz",
-        "Workspace-child `cd` scope (`isWithinAuthorizedPrCwd`): permit `cd <child-repo> && gh pr ready|merge <n>` without `--repo` only when `callerCwd` is a non-git ancestor directory (`!"
+        "Workspace-child `cd` scope (`isWithinAuthorizedPrCwd`): permit `cd <child-repo> && gh pr ready|merge <n>` without `--repo` only when `callerCwd` has no `.git` in itself or any ance"
       ],
       "predecessors": [
         {

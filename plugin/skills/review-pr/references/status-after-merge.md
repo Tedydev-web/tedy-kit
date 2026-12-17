@@ -8,7 +8,7 @@ It finds the user's PRs opened, merged or reverted since the last sweep whose bo
 
 ## Merge step (step 12)
 
-When a re-review of a teammate's PR leaves no finding, every review thread is resolved, `gh pr checks <n>` passes and the PR is not a draft:
+When a re-review of a teammate's PR leaves no finding, every review thread is resolved, `gh pr checks <n>` passes and the PR is not a draft (or the user asked to mark it ready and merge):
 
 0. Run the Env names check of `stack-checks.md` again on the head being merged. A name an environment's store still lacks is shown first in the reply, with its `secret set` stub; the merge waits until the user has set it or says to merge without it.
 1. From the reviewed repo: `node <plugin>/scripts/op-status.mjs plan <id>... --merging <n>` for every work item the PR body links, then each work item's first printed `set` command without `--apply`, quoting its preview line (`<plugin>/shared/status-flow.md` step 3).

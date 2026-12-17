@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { atomicWriteSync, isUserPrompt, logGate, readTranscriptTail } from "./hook-io.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { parseArgs } from "./publish-args.mjs";
 import { withoutRedirects } from "./shell-program-arguments.mjs";
-import { expandHome, tokenize, walkCommands } from "./shell-segments.mjs";
+import { expandHome, substitutions, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 import { collapseDisplayPadding } from "./unicode-safety.mjs";
 
@@ -25,18 +25,21 @@ const AUTONOMOUS_OFF = /\b(?:stop autonomous|no autonomous)\b|(?:dừng chạy t
 const VALUE_FILE_FLAGS = new Set(["--body-file", "-F", "--input", "--file"]);
 const GH_PR_VALUE_FLAGS = new Set(["--repo", "-R", "--body", "-b", "--body-file", "-F", "--subject", "-t", "--author-email", "-A", "--match-head-commit"]);
 const NEGATED_BEFORE_ACTION = /(?:^|[^\p{L}\p{N}_])(?:do\s+not|don'?t|never|not|no|stop|hold|wait|without|skip|không|ko|đừng|chưa|khoan|hoãn|dừng)(?:$|[^\p{L}\p{N}_])/iu;
-const NEGATED_AFTER_ACTION = /^\s*(?:thì\s+)?(?:khoan|đừng|hoãn|dừng|chưa|được\s+chưa|không\s*\?|không\s+(?:làm|chạy|merge|gộp|push|release|phát hành)|do\s+not|don'?t|hold|wait|stop|not\s+yet)(?:$|[^\p{L}\p{N}_])/iu;
-const NON_IMPERATIVE_BEFORE_ACTION = /(?:^|[^\p{L}\p{N}_])(?:đã|vừa|mới|từng|sau\s+khi|trước\s+khi|nếu|khi|chỉ\s+khi|có\s+nên|liệu|was|were|is|are|been|has|have|had|already|just|recently|after|before|once|if|when|while|until|unless|since|whether|should\s+(?:we|i)|can\s+(?:we|i)|could\s+(?:we|i))(?:$|[^\p{L}\p{N}_])/iu;
-const PR_INTENT_FILLER_WORD = "(?:luôn|ngay|đi|giúp|giùm|hộ|cho|tôi|anh|em|mình|nhé|nha|cái|mấy|các|tất\\s+cả|all|now|please|pls|this|the|prs?|pull\\s+requests?)";
+const NEGATED_AFTER_ACTION = /^\s*(?:thì\s+)?(?:khoan|đừng|hoãn|dừng|chưa|được\s+(?:chưa|không)|không\s*\?|không\s+(?:làm|chạy|merge|gộp|push|release|phát hành)|do\s+not|don'?t|hold|wait|stop|not\s+yet)(?:$|[^\p{L}\p{N}_?])/iu;
+const NON_IMPERATIVE_BEFORE_ACTION = /(?:^|[^\p{L}\p{N}_])(?:đã|vừa|mới|từng|sau\s+khi|trước\s+khi|nếu|khi|chỉ\s+khi|có\s+nên|liệu|was|were|is|are|been|has|have|had|already|just|recently|after|before|once|if|when|while|until|unless|since|whether|(?:should|can|could|did|would|will)\s+(?:you|we|i|this|it))(?:$|[^\p{L}\p{N}_])/iu;
+const NON_IMPERATIVE_AFTER_ACTION = /^\s*(?:if|when|once|after|unless|until|provided|only\s+if|nếu|khi|chỉ\s+khi|sau\s+khi|trước\s+khi)(?:$|[^\p{L}\p{N}_])/iu;
+const VI_IMPERATIVE_PARTICLE = "(?:luôn|ngay|đi|giúp|giùm|hộ|nhé|nha|cho\\s+(?:tôi|anh|em|mình))";
+const PR_INTENT_FILLER_WORD = "(?:luôn|ngay|đi|giúp|giùm|hộ|cho|tôi|anh|em|mình|nhé|nha|cái|now|please|pls|prs?|pull\\s+requests?|(?:tất\\s+cả|mấy|các|all|this|the)\\s+(?:pull\\s+requests?|prs?))";
 const PR_INTENT_FILLERS = `(?:\\s+${PR_INTENT_FILLER_WORD}){0,5}`;
 const PR_INTENT_FIRST_TARGET = "(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)#(\\d+)|(?:(?:pull\\s+requests?|prs?)\\s+)?#?(\\d+))";
-const PR_INTENT_NEXT_TARGET = "(?:\\s*(?:,|/|&|\\+|\\bvà\\b|\\band\\b)\\s*(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)#(\\d+)|(?:(?:pull\\s+requests?|prs?)\\s+)?#?(\\d+))|\\s+(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)#(\\d+)|(?:(?:pull\\s+requests?|prs?)\\s+#?|#)(\\d+)))";
-const PR_MERGE_LEADING_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}_/-])(?:merged?|gộp)${PR_INTENT_FILLERS}\\s+(${PR_INTENT_FIRST_TARGET}(?:${PR_INTENT_NEXT_TARGET})*)(?=$|[^\\p{L}\\p{N}_])`, "giu");
+const PR_INTENT_NEXT_TARGET = "(?:(?:\\s*(?:,|/|&|\\+|(?<=^|[^\\p{L}\\p{N}_])và(?=$|[^\\p{L}\\p{N}_])|\\band\\b)\\s*|\\s+)(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)#(\\d+)|(?:(?:pull\\s+requests?|prs?)\\s+#?|#)(\\d+)))";
+const PR_MERGE_LEADING_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}_/-])(?:(?:merge|gộp)${PR_INTENT_FILLERS}|merged\\s+${VI_IMPERATIVE_PARTICLE}(?:\\s+${PR_INTENT_FILLER_WORD}){0,4})\\s+(${PR_INTENT_FIRST_TARGET}(?:${PR_INTENT_NEXT_TARGET})*)(?=$|[^\\p{L}\\p{N}_])`, "giu");
 const PR_READY_LEADING_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}_/-])ready${PR_INTENT_FILLERS}\\s+(${PR_INTENT_FIRST_TARGET}(?:${PR_INTENT_NEXT_TARGET})*)(?=$|[^\\p{L}\\p{N}_])`, "giu");
-const PR_MERGE_SUFFIX_RE = /(?:^|[^\p{L}\p{N}_/-])(?:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#(\d+)|(?:(?:pull\s+request|pr)\s+)?#(\d+))\s+(?:(?:merge|gộp)(?=$|[^\p{L}\p{N}_])|merged\s+(?:luôn|ngay|đi|giúp|giùm|hộ)(?=$|[^\p{L}\p{N}_]))/giu;
+const PR_MERGE_SUFFIX_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}_/-])(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)#(\\d+)|(?:(?:pull\\s+request|pr)\\s+)?#(\\d+))\\s+(?:(?:merge|gộp)(?:\\s+${VI_IMPERATIVE_PARTICLE}(?=$|[^\\p{L}\\p{N}_])|(?=$|[.!\\n;]))|merged\\s+${VI_IMPERATIVE_PARTICLE}(?=$|[^\\p{L}\\p{N}_]))`, "giu");
 const PR_TARGET_ITEM_RE = /([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#(\d+)|(?:(?:pull\s+requests?|prs?)\s+)?#?(\d+)/gi;
 const PR_REVIEW_MERGE_RE = /\/tedy[-:]review-pr\s+#?(\d+)\b[^\n]*--merge\b/gi;
-const T3_INSTRUCTIONS_RE = /<t3_code_instructions>[\s\S]*?<\/t3_code_instructions>/gi;
+const LITERAL_GH_REPO_RE = /^(?:[A-Za-z0-9_.-]+\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const T3_INSTRUCTIONS_RE = /<t3_code_instructions\b[^>]*>[\s\S]*?<\/t3_code_instructions>/gi;
 const T3_CONTEXT_RE = /<t3_context\b[^>]*>[\s\S]*?<\/t3_context>/gi;
 const BENIGN_LEADING_ENV_RE = /^NODE_OPTIONS=(?:--dns-result-order=ipv4first|"--dns-result-order=ipv4first"|'--dns-result-order=ipv4first')[ \t]+(?=\S)/;
 const LITERAL_UNQUOTED_FORBIDDEN = /[$`\\*?[\]{}();&|<>#!~\n\r]/;
@@ -747,18 +750,42 @@ export function actionFingerprint(input, { state = stateDir() } = {}) {
   return { fingerprint, token: fingerprint.slice(0, 8), kind: "tool", cwd };
 }
 
-function repoFromTokens(tokens) {
-  for (let index = 0; index < tokens.length; index += 1) {
-    if ((tokens[index] === "--repo" || tokens[index] === "-R") && tokens[index + 1]) return tokens[index + 1];
-    if (tokens[index].startsWith("--repo=")) return tokens[index].slice(7);
-    if (tokens[index].startsWith("-R") && tokens[index].length > 2) return tokens[index].slice(2);
+function collectGhPrRepos(tokens, startIndex = 3) {
+  const repos = [];
+  for (let index = startIndex; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === "--") break;
+    if (token === "--repo" || token === "-R") {
+      repos.push(tokens[index + 1] ?? "");
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("--repo=")) {
+      repos.push(token.slice(7));
+      continue;
+    }
+    if (token.startsWith("-R") && token.length > 2) {
+      repos.push(token.slice(2));
+      continue;
+    }
+    if (GH_PR_VALUE_FLAGS.has(token)) {
+      index += 1;
+    }
   }
-  return "";
+  return repos;
+}
+
+function repoFromTokens(tokens, startIndex = 3) {
+  const repos = collectGhPrRepos(tokens, startIndex);
+  if (!repos.length) return "";
+  const last = repos.at(-1) ?? "";
+  return LITERAL_GH_REPO_RE.test(last) ? last : "";
 }
 
 function firstGhPrPositional(tokens, startIndex) {
   for (let index = startIndex; index < tokens.length; index += 1) {
     const token = tokens[index];
+    if (token === "--") return tokens[index + 1] ?? "";
     if (GH_PR_VALUE_FLAGS.has(token)) {
       index += 1;
       continue;
@@ -770,50 +797,63 @@ function firstGhPrPositional(tokens, startIndex) {
 }
 
 function parseGhPrAction(text) {
-  const tokens = tokenize(text);
+  const quoted = [];
+  const tokens = tokenize(text, quoted);
   const ghAt = tokens.findIndex((token) => basename(token) === "gh");
   if (ghAt !== 0 || tokens[1] !== "pr" || (tokens[2] !== "merge" && tokens[2] !== "ready")) return null;
+  const repos = collectGhPrRepos(tokens, 3);
+  if (repos.length > 1) return null;
+  const repo = repos[0] ?? "";
+  if (repos.length === 1 && !LITERAL_GH_REPO_RE.test(repo)) return null;
   const verb = tokens[2];
   const pr = firstGhPrPositional(tokens, 3);
-  const repo = repoFromTokens(tokens);
   const method = tokens.find((token) => token === "--squash" || token === "--merge" || token === "--rebase") ?? "";
-  return { verb, pr, repo, method, tokens };
+  const hasRedirects = withoutRedirects(tokens, quoted).length !== tokens.length;
+  return { verb, pr, repo, method, tokens, hasRedirects };
 }
 
 function parseGhPrReadyAndMergePair(canonCommand, canonCwd) {
   const scan = scanTopLevel(canonCommand);
   if (scan.unclosed || scan.hasHeredoc || scan.hasTopNewline || scan.outputRedirects.length > 0) return null;
   if (scan.operators.length !== 1 || scan.operators[0].kind !== "&&") return null;
-  const { parts } = walkCommands(canonCommand, canonCwd);
-  if (parts.length !== 2) return null;
+  const { parts, tooDeep, unclosed } = walkCommands(canonCommand, canonCwd);
+  if (tooDeep || unclosed || parts.length !== 2) return null;
   const left = canonCommand.slice(0, scan.operators[0].start).trim();
   const right = canonCommand.slice(scan.operators[0].end).trim();
+  if (substitutions(left).length > 0 || substitutions(right).length > 0) return null;
   const a = parseGhPrAction(left);
   const b = parseGhPrAction(right);
-  if (!a || !b || a.verb !== "ready" || b.verb !== "merge") return null;
+  if (!a || !b || a.hasRedirects || b.hasRedirects || a.verb !== "ready" || b.verb !== "merge") return null;
   if (!/^\d+$/.test(a.pr) || a.pr !== b.pr) return null;
   if (a.repo.toLowerCase() !== b.repo.toLowerCase()) return null;
   return { pr: a.pr, repo: a.repo, method: b.method, ready: a, merge: b };
 }
 
 function isNonImperativeClause(text, matchIndex, matchLength, { checkPast = false } = {}) {
+  let effectiveStart = matchIndex;
+  const matchEnd = matchIndex + matchLength;
+  while (effectiveStart < matchEnd && /[\n.!?;]/.test(text[effectiveStart])) effectiveStart += 1;
   const clauseStart = Math.max(
-    text.lastIndexOf("\n", matchIndex - 1),
-    text.lastIndexOf(".", matchIndex - 1),
-    text.lastIndexOf("!", matchIndex - 1),
-    text.lastIndexOf("?", matchIndex - 1),
-    text.lastIndexOf(";", matchIndex - 1),
+    text.lastIndexOf("\n", effectiveStart - 1),
+    text.lastIndexOf(".", effectiveStart - 1),
+    text.lastIndexOf("!", effectiveStart - 1),
+    text.lastIndexOf("?", effectiveStart - 1),
+    text.lastIndexOf(";", effectiveStart - 1),
   ) + 1;
   let clauseEnd = text.length;
   for (const sep of ["\n", ".", "!", "?", ";"]) {
-    const idx = text.indexOf(sep, matchIndex + matchLength);
+    const idx = text.indexOf(sep, matchEnd);
     if (idx !== -1 && idx < clauseEnd) clauseEnd = idx;
   }
-  const before = text.slice(Math.max(clauseStart, matchIndex - 48), matchIndex);
+  const endsWithQuestion = clauseEnd < text.length && text[clauseEnd] === "?";
+  const before = text.slice(Math.max(clauseStart, effectiveStart - 48), effectiveStart);
   if (NEGATED_BEFORE_ACTION.test(before)) return true;
-  if (checkPast && NON_IMPERATIVE_BEFORE_ACTION.test(before)) return true;
-  const after = text.slice(matchIndex + matchLength, Math.min(clauseEnd, matchIndex + matchLength + 32));
-  return NEGATED_AFTER_ACTION.test(after);
+  if (checkPast && (endsWithQuestion || NON_IMPERATIVE_BEFORE_ACTION.test(before))) return true;
+  const afterEnd = endsWithQuestion ? clauseEnd + 1 : clauseEnd;
+  const after = text.slice(matchEnd, Math.min(afterEnd, matchEnd + 36));
+  if (NEGATED_AFTER_ACTION.test(after)) return true;
+  if (checkPast && NON_IMPERATIVE_AFTER_ACTION.test(after)) return true;
+  return false;
 }
 
 function isNegatedMatch(text, matchIndex, matchLength) {
@@ -919,7 +959,7 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
       if (ghAt !== -1 && tokens[ghAt + 1] === "pr" && (tokens[ghAt + 2] === "merge" || tokens[ghAt + 2] === "ready")) {
         const verb = tokens[ghAt + 2];
         const pr = firstGhPrPositional(tokens, ghAt + 3) || "?";
-        const repo = repoFromTokens(tokens);
+        const repo = repoFromTokens(tokens, ghAt + 3);
         const method = tokens.find((token) => token === "--squash" || token === "--merge" || token === "--rebase") ?? "";
         const target = `${repo ? `${repo}#` : "#"}${pr}`;
         const where = repo ? "" : cwdSuffix;
@@ -1040,14 +1080,18 @@ export function isAutonomousSession(input, { state = stateDir(), now = Date.now(
   return updateAutonomousState(text, session, state, now);
 }
 
+function turnIntentFile(key, { state }) {
+  return join(intentsDir(state), `used-${sha256(key).slice(0, 16)}.json`);
+}
+
 function hasTurnIntent(key, { state }) {
-  return existsSync(join(intentsDir(state), `used-${sha256(key).slice(0, 16)}.json`));
+  return existsSync(turnIntentFile(key, { state }));
 }
 
 function claimTurnIntent(key, { state, now }) {
   const dir = intentsDir(state);
   ensurePrivateDir(dir);
-  const file = join(dir, `used-${sha256(key).slice(0, 16)}.json`);
+  const file = turnIntentFile(key, { state });
   try {
     const fd = openSync(file, "wx", 0o600);
     try {
@@ -1061,11 +1105,25 @@ function claimTurnIntent(key, { state, now }) {
   }
 }
 
+function releaseTurnIntent(key, { state }) {
+  rmSync(turnIntentFile(key, { state }), { force: true });
+}
+
+function hasGitAncestor(dir) {
+  let cur = dir;
+  for (;;) {
+    if (existsSync(join(cur, ".git"))) return true;
+    const parent = dirname(cur);
+    if (!parent || parent === cur) return false;
+    cur = parent;
+  }
+}
+
 function isWithinAuthorizedPrCwd(callerCwd, canonCwd, repo) {
   if (canonCwd === callerCwd || Boolean(repo)) return true;
   if (!callerCwd || callerCwd === "/" || callerCwd === canonicalCwd(homedir())) return false;
   if (!canonCwd.startsWith(`${callerCwd}/`)) return false;
-  return !existsSync(join(callerCwd, ".git"));
+  return !hasGitAncestor(callerCwd);
 }
 
 export function userTurnAuthorized(input, { state = stateDir(), now = Date.now(), env = process.env } = {}) {
@@ -1090,11 +1148,13 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
     if (!matchesPrIntent(intent.merge, pair.pr, pair.repo) || intent.negatedMerge.has(pair.pr) || intent.negatedReady.has(pair.pr)) return null;
     const readyKey = `${session}:${turnId}:pr-ready:${pair.pr}`;
     const mergeKey = `${session}:${turnId}:pr-merge:${pair.pr}`;
-    if (hasTurnIntent(readyKey, { state })) return null;
-    if (claimTurnIntent(mergeKey, { state, now }) && claimTurnIntent(readyKey, { state, now })) {
-      return { allow: true, via: "user-intent", target: `pr-ready-merge:${pair.pr}` };
+    if (hasTurnIntent(readyKey, { state }) || hasTurnIntent(mergeKey, { state })) return null;
+    if (!claimTurnIntent(mergeKey, { state, now })) return null;
+    if (!claimTurnIntent(readyKey, { state, now })) {
+      releaseTurnIntent(mergeKey, { state });
+      return null;
     }
-    return null;
+    return { allow: true, via: "user-intent", target: `pr-ready-merge:${pair.pr}` };
   }
   const { parts } = walkCommands(canonCommand, canonCwd);
   if (parts.length !== 1) return null;

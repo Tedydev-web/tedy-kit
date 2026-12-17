@@ -111,9 +111,17 @@ function parseCli(argv, state = stateDir()) {
     const token = rest[index];
     if (token === "--") {
       const tail = rest.slice(index + 1);
-      if (tail.length > 1 && !ENV_ASSIGN_ARG.test(String(tail[0] ?? "")) && /\s/.test(String(tail[0] ?? ""))) {
-        error = 'outbox: pass multiple commands with repeated --cmd "<cmd1>" --cmd "<cmd2>" (after --, pass one command\'s argv tokens or one quoted string)';
-        break;
+      if (tail.length > 1) {
+        let cmdIdx = 0;
+        while (cmdIdx < tail.length && ENV_ASSIGN_ARG.test(String(tail[cmdIdx] ?? "")) && !/\s/.test(String(tail[cmdIdx] ?? ""))) {
+          cmdIdx += 1;
+        }
+        const candidate = String(tail[cmdIdx] ?? "");
+        const hasMoreAfterCmd = cmdIdx < tail.length - 1;
+        if (hasMoreAfterCmd && /\s/.test(candidate) && !existsSync(candidate)) {
+          error = 'outbox: pass multiple commands with repeated --cmd "<cmd1>" --cmd "<cmd2>" (after --, pass one command\'s argv tokens or one quoted string)';
+          break;
+        }
       }
       const remainder = joinShellArgs(tail);
       if (remainder) cmds.push(remainder);
