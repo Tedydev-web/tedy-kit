@@ -67,10 +67,13 @@ test("redact masks a URL password and the common vendor key shapes", () => {
     "github fine-grained": ["token github" + "_pat_" + "Zq9X".repeat(6) + "_" + "Wy7Zq".repeat(12), "Wy7Zq".repeat(12)],
     "google refresh": ["refresh 1/" + "/" + "0gZqW-x".repeat(9), "0gZqW-x".repeat(9)],
     "google client secret": ["secret GOC" + "SPX-" + "Zq9X".repeat(7), "Zq9X".repeat(7)],
+    "google aq api key": ["key AQ" + "." + "AbCd1234_-Xy".repeat(3) + " failed", "AbCd1234_-Xy".repeat(3)],
     "figma oauth": ["bearer fig" + "u_" + "Zq9X".repeat(10), "Zq9X".repeat(10)],
     "figma oauth refresh": ["refresh fig" + "ur_" + "Zq9X".repeat(10), "Zq9X".repeat(10)],
   };
   for (const [name, [text, secret]] of Object.entries(shapes)) assert.ok(!redact(text).includes(secret), name);
+  assert.equal(redact("check AQ.status ok"), "check AQ.status ok");
+  assert.equal(redact("const limit = AQ.MAX_CONCURRENT_REQUESTS; AQ.getActiveQuestionCount()"), "const limit = AQ.MAX_CONCURRENT_REQUESTS; AQ.getActiveQuestionCount()");
   assert.equal(redact("git push https://github.com/o/r.git main"), "git push https://github.com/o/r.git main");
   assert.equal(redact("ask the task-list owner; risk-sk-items stay"), "ask the task-list owner; risk-sk-items stay");
   const address = "0x" + "ab12".repeat(10);

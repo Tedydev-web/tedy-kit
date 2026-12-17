@@ -76,8 +76,8 @@ test("a commit pinned inside a GitHub blob, tree or commit link is not long hex;
 test("code that reads or forwards a token is not a secret; a quoted literal, a key header or a cloud key is", () => {
   const code = 'const token = readFileSync(join(homedir(), ".config", "figma", "token"), "utf8").trim();\nheaders: { Authorization: `Bearer ${bearer}` }\nclient_secret=<secret>\n';
   assert.deepEqual(scanText("a.mjs", code, deny), []);
-  const leaks = 'JSON.stringify({ url, token: "' + "test-token-value" + '" })\n-----BEGIN OPENSSH ' + 'PRIVATE KEY-----\naws AKIA' + "ABCDEFGHIJKLMNOP" + "\nkey sk-ant-" + "x".repeat(24) + '\ntoken: "x"\n';
-  assert.deepEqual(rulesOf(scanText("a.mjs", leaks, deny)), ["a.mjs:1 secret", "a.mjs:2 secret", "a.mjs:3 secret", "a.mjs:4 secret"]);
+  const leaks = 'JSON.stringify({ url, token: "' + "test-token-value" + '" })\n-----BEGIN OPENSSH ' + 'PRIVATE KEY-----\naws AKIA' + "ABCDEFGHIJKLMNOP" + "\nkey sk-ant-" + "x".repeat(24) + "\nkey AQ" + "." + "AbCd1234_-Xy".repeat(3) + '\ntoken: "x"\n';
+  assert.deepEqual(rulesOf(scanText("a.mjs", leaks, deny)), ["a.mjs:1 secret", "a.mjs:2 secret", "a.mjs:3 secret", "a.mjs:4 secret", "a.mjs:5 secret"]);
 });
 
 test("denylist terms match whole words, any case, and name the denylist line instead of the term", () => {
