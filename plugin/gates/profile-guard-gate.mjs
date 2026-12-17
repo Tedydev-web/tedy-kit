@@ -32,8 +32,8 @@ const RG_PREPROCESSOR = /^--(?:pre|hostname-bin)(?:=|$)/;
 const GIT_WRITES_OR_RUNS = /^(?:--output(?:=|$)|--ext-diff$|-O|--open-files-in-pager(?:=|$))/;
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
 const NAMES_SETTINGS = /\.claude\b[\s\S]{0,40}?settings(?:\.local)?\.json/;
-const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|keybindings\.json|GEMINI\.md|tedy-rules\.agy\.md|shared-core\.agy\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:antigravity-cli|hooks|plugins|rules|skills|agents)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)|(?:\.agents?|_agents?)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|(?:hooks|plugins)\b)|\.antigravity-plugin\b/;
-const WORKSPACE_AGY_EXEC = /(?:^|[\\/])(?:\.agents?|_agents?)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|(?:hooks|plugins)(?:[\\/]|$))|(?:^|[\\/])\.antigravity-plugin(?:[\\/]|$)/i;
+const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|keybindings\.json|GEMINI\.md|tedy-rules\.agy\.md|shared-core\.agy\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:antigravity-cli|hooks|plugins|rules|skills|agents)\b)|\.codex\b[\s\S]{0,60}?(?:hooks\.json|config\.toml|AGENTS\.md|tedy-rules\.codex\.md|shared-core\.codex\.md|\b(?:plugins|skills)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)|(?:\.agents?|_agents?|\.codex)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|config\.toml|(?:hooks|plugins)\b)|\.(?:antigravity|codex)-plugin\b/;
+const WORKSPACE_AGY_EXEC = /(?:^|[\\/])(?:\.agents?|_agents?|\.codex)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|config\.toml|(?:hooks|plugins)(?:[\\/]|$))|(?:^|[\\/])\.(?:antigravity|codex)-plugin(?:[\\/]|$)/i;
 const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<)/;
 const HOME_VARIABLE = /^\$(?:\{HOME\}|HOME(?![A-Za-z0-9_]))/;
 const NAMES_TIER_FILES = /\binfra\.json\b|deploy-tiers/;
@@ -51,6 +51,7 @@ const SHELL_RC_CODE_PAT = new RegExp(`(?<![\\w.-])(?:\\.(?:bashrc|bash_profile|b
 
 export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
 export const geminiDir = (env = process.env) => env.TEDY_GEMINI_DIR || join(homedir(), ".gemini");
+export const codexSettingsDir = (env = process.env) => (env.TEDY_CODEX_DIR || env.CODEX_HOME ? resolve(expandHome(env.TEDY_CODEX_DIR || env.CODEX_HOME)) : join(env.HOME || homedir(), ".codex"));
 export const t3ProvidersDir = (env = process.env) =>
   env.TEDY_T3_PROVIDERS_DIR || join(env.T3CODE_HOME ? resolve(expandHome(env.T3CODE_HOME)) : join(homedir(), ".t3"), "userdata", "providers", "antigravity");
 
@@ -190,6 +191,20 @@ export const AGY_SETTINGS_REASON =
 
 export const UNDIFFABLE_TIER_REASON =
   "tedy gate: this changes infra.json or a project map in a form the gate cannot diff for a lowered deploy tier. Allow it only if the user asked for this exact change in this turn; an Edit, MultiEdit or Write is diffed instead of asked.";
+
+export function isIntentionalMapShellCommand(input) {
+  const cwd = input?.cwd ?? process.cwd();
+  for (const item of bashInputs(input).inputs ?? []) {
+    if (typeof item?.tool_input?.command !== "string") continue;
+    for (const { text, changesDir } of walkCommands(item.tool_input.command, item.cwd ?? cwd).parts) {
+      if (changesDir) continue;
+      const tokens = tokenize(text);
+      const name = basename(commandTokens(text)[0] ?? "");
+      if (DELETERS.has(name) || name === "git" || tokens.some((t, at) => (/(?:^|\/)project-map\.mjs$/.test(t) && tokens[at + 1] === "set") || (/(?:^|\/)(?:tedy(?:-cli)?\.mjs|tedy)$/.test(t) && tokens[at + 1] === "map" && tokens[at + 2] === "set"))) return true;
+    }
+  }
+  return false;
+}
 
 export const TIER_RECORD_REASON =
   "tedy gate: this changes the deploy tier record that project-map doctor compares every tier against, and deleting it accepts any lowered tier. Allow it only if the user asked for this exact change in this turn.";
@@ -406,13 +421,16 @@ function changesSettings(dir, tokens, command, files, trusted = (path) => inside
 
 const AGY_EXACT_REL = ["settings.json", "settings.local.json", "GEMINI.md", "tedy-rules.agy.md", "shared-core.agy.md", "AGENTS.md", "antigravity/settings.json", "antigravity/settings.local.json", "antigravity/GEMINI.md", "antigravity-cli/settings.json", "antigravity-cli/settings.local.json", "antigravity-cli/keybindings.json", "antigravity-acp/settings.json", "config/config.json", "config/hooks.json", "config/mcp_config.json", "config/plugins.json", "config/skills.json", "config/AGENTS.md", "config/GEMINI.md"];
 const AGY_SUBTREE_REL = ["antigravity/rules", "antigravity-cli/plugins", "antigravity-cli/skills", "config/hooks", "config/plugins", "config/rules", "config/skills", "config/agents"];
+const CODEX_EXACT_REL = ["hooks.json", "config.toml", "AGENTS.md", "tedy-rules.codex.md", "shared-core.codex.md"];
+const CODEX_SUBTREE_REL = ["plugins", "skills"];
 
-function agySettingsPlaces(gemini, t3Providers) {
+function agySettingsPlaces(gemini, t3Providers, codex) {
   const geminiRoots = [...new Set([gemini, real(gemini), realFile(gemini)])];
+  const codexRoots = codex ? [...new Set([codex, real(codex), realFile(codex)])] : [];
   const t3Roots = [...new Set([t3Providers, real(t3Providers), realFile(t3Providers)])];
-  const exact = new Set(geminiRoots.flatMap((g) => AGY_EXACT_REL.map((rel) => join(g, ...rel.split("/")))));
-  const subtrees = geminiRoots.flatMap((g) => AGY_SUBTREE_REL.map((rel) => join(g, ...rel.split("/"))));
-  const parents = new Set([...geminiRoots, ...geminiRoots.flatMap((g) => ["config", "antigravity", "antigravity-cli"].map((d) => join(g, d))), ...t3Roots]);
+  const exact = new Set([...geminiRoots.flatMap((g) => AGY_EXACT_REL.map((r) => join(g, ...r.split("/")))), ...codexRoots.flatMap((c) => CODEX_EXACT_REL.map((r) => join(c, ...r.split("/"))))]);
+  const subtrees = [...geminiRoots.flatMap((g) => AGY_SUBTREE_REL.map((r) => join(g, ...r.split("/")))), ...codexRoots.flatMap((c) => CODEX_SUBTREE_REL.map((r) => join(c, ...r.split("/"))))];
+  const parents = new Set([...geminiRoots, ...geminiRoots.flatMap((g) => ["config", "antigravity", "antigravity-cli"].map((d) => join(g, d))), ...codexRoots, ...t3Roots]);
   return { exact, subtrees, parents, t3Roots };
 }
 
@@ -536,7 +554,7 @@ function touchesGrants(target, grantsRoots, recursive = false, inodeSet = null) 
   return sharesInode(target, inodeSet) || grantsRoots.some((root) => inside(root, target) || (recursive && inside(target, root)));
 }
 
-export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir() } = {}) {
+export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), codex = codexSettingsDir() } = {}) {
   const cwd = input.cwd ?? process.cwd();
   const grantsRaw = resolve(state, "grants");
   const grantsRoots = [...new Set([grantsRaw, real(grantsRaw), realFile(grantsRaw)])];
@@ -547,7 +565,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   const guarded = new Set(GUARDED_FILES.flatMap((name) => [real(join(profile, name)), realFile(join(profile, name))]));
   const settingsFiles = [settings, join(dirname(settings), "settings.local.json")];
   const files = new Set([...settingsFiles, ...settingsFiles.map(real), ...settingsFiles.map(realFile)]);
-  const agy = agySettingsPlaces(gemini, t3Providers);
+  const agy = agySettingsPlaces(gemini, t3Providers, codex);
   const shellRcFiles = shellRcTargets();
   const shellRcPats = shellRcPatterns();
   const releaseRoot = real(release);

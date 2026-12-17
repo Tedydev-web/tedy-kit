@@ -478,7 +478,9 @@ export function syncAntigravity({
     }
   }
   try {
-    saveTargetHashes(stateDir(env), { gemini: gDir, t3Providers });
+    const codexRoot = env.TEDY_CODEX_DIR || env.CODEX_HOME || join(env.HOME || homedir(), ".codex");
+    const codexSynced = existsSync(join(codexRoot, "plugins", "tedy"));
+    saveTargetHashes(stateDir(env), { gemini: gDir, t3Providers, ...(codexSynced ? { codex: codexRoot } : {}) });
   } catch {}
   return { pluginDir: pluginTarget, geminiMd, linkedProviders };
 }

@@ -161,6 +161,7 @@ export function isReadOnlyTedyArgs(args) {
     );
   }
   if (sub === "runtime") return ["ps", "pools", "--help", "-h"].includes(args[1] ?? "--help");
+  if (sub === "config") return ["explain", "--help", "-h"].includes(args[1] ?? "explain");
   if (sub === "outbox") return ["summary", "list", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "undo") return ["list", "--help", "-h"].includes(args[1] ?? "--help");
   if (sub === "sync") return args.includes("--check");

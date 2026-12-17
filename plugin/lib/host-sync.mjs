@@ -3,6 +3,10 @@ import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { compileRulesForCodex, isManagedCodexHookCommand, stripManagedAgentsBlock, stripManagedCodexHooks } from "./codex-build.mjs";
+export { codexDir, compileRulesForCodex, isManagedCodexHookCommand, syncCodex } from "./codex-build.mjs";
+export { runCodexHookCli } from "./codex-hook.mjs";
+export { collectEffectiveConfig, formatEffectiveConfigText } from "./config-explain.mjs";
 
 const RETIRED_MCP = new Set(["context-mode", "claude-mem"]);
 const DEAD_WIN_HOOK = /^[A-Za-z]:[\\/]|WindowsPowerShell/i;
@@ -24,7 +28,7 @@ function walkFilesSorted(rootDir, curDir = rootDir, out = []) {
   return out;
 }
 
-export function computeTargetHashes({ gemini, t3Providers }) {
+export function computeTargetHashes({ gemini, t3Providers, codex }) {
   const gDir = resolve(gemini);
   const hashes = {};
   const pluginDir = join(gDir, "config", "plugins", "tedy");
@@ -37,6 +41,21 @@ export function computeTargetHashes({ gemini, t3Providers }) {
     const abs = join(gDir, topFile);
     if (existsSync(abs) && lstatSync(abs).isFile()) {
       hashes[topFile] = sha256File(abs);
+    }
+  }
+  if (codex) {
+    const cDir = resolve(codex);
+    const codexPlugin = join(cDir, "plugins", "tedy");
+    if (existsSync(codexPlugin)) {
+      for (const rel of walkFilesSorted(codexPlugin)) {
+        hashes[`codex/plugins/tedy/${rel}`] = sha256File(join(codexPlugin, rel));
+      }
+    }
+    for (const topFile of ["tedy-rules.codex.md", "shared-core.codex.md"]) {
+      const abs = join(cDir, topFile);
+      if (existsSync(abs) && lstatSync(abs).isFile()) {
+        hashes[`codex/${topFile}`] = sha256File(abs);
+      }
     }
   }
   const unlinkedProviders = [];
@@ -52,21 +71,21 @@ export function computeTargetHashes({ gemini, t3Providers }) {
   return { hashes, unlinkedProviders };
 }
 
-export function saveTargetHashes(state, { gemini, t3Providers }) {
+export function saveTargetHashes(state, { gemini, t3Providers, codex }) {
   mkdirSync(state, { recursive: true });
-  const snap = computeTargetHashes({ gemini, t3Providers });
+  const snap = computeTargetHashes({ gemini, t3Providers, codex });
   const targetFile = join(state, "target-hashes.json");
   writeFileSync(
     targetFile,
-    `${JSON.stringify({ updatedAt: new Date().toISOString(), gemini: resolve(gemini), hashes: snap.hashes }, null, 2)}\n`,
+    `${JSON.stringify({ updatedAt: new Date().toISOString(), gemini: resolve(gemini), ...(codex ? { codex: resolve(codex) } : {}), hashes: snap.hashes }, null, 2)}\n`,
     "utf8",
   );
   return { targetFile, fileCount: Object.keys(snap.hashes).length };
 }
 
-export function verifyTargetSync({ state, gemini, t3Providers, sourceProblems = [] }) {
+export function verifyTargetSync({ state, gemini, t3Providers, codex, sourceProblems = [] }) {
   const targetFile = join(state, "target-hashes.json");
-  const current = computeTargetHashes({ gemini, t3Providers });
+  const current = computeTargetHashes({ gemini, t3Providers, codex });
   if (!existsSync(targetFile)) {
     return {
       ok: false,
@@ -396,7 +415,7 @@ function pointsInsideDir(linkPath, targetDir) {
   }
 }
 
-export function uninstallHostTargets({ gemini, t3Providers, state, dryRun = false }) {
+export function uninstallHostTargets({ gemini, t3Providers, codex, state, dryRun = false }) {
   const gDir = resolve(gemini);
   const removed = [];
   const pluginDir = join(gDir, "config", "plugins", "tedy");
@@ -455,6 +474,59 @@ export function uninstallHostTargets({ gemini, t3Providers, state, dryRun = fals
         if (!dryRun) rmSync(provPlugins, { force: true });
         removed.push(provPlugins);
       }
+    }
+  }
+  if (codex && existsSync(codex)) {
+    const cDir = resolve(codex);
+    const codexPlugin = join(cDir, "plugins", "tedy");
+    const codexRules = join(cDir, "tedy-rules.codex.md");
+    const codexCore = join(cDir, "shared-core.codex.md");
+    const codexSkills = join(cDir, "skills");
+    if (existsSync(codexSkills)) {
+      for (const entry of readdirSync(codexSkills, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (!entry.name.startsWith("tedy-")) continue;
+        const linkPath = join(codexSkills, entry.name);
+        if (pointsInsideDir(linkPath, codexPlugin)) {
+          if (!dryRun) rmSync(linkPath, { force: true });
+          removed.push(linkPath);
+        }
+      }
+    }
+    for (const p of [codexPlugin, codexRules, codexCore]) {
+      if (existsSync(p)) {
+        if (!dryRun) rmSync(p, { recursive: true, force: true });
+        removed.push(p);
+      }
+    }
+    const agentsMd = join(cDir, "AGENTS.md");
+    if (existsSync(agentsMd)) {
+      const stripped = stripManagedAgentsBlock(readFileSync(agentsMd, "utf8"));
+      if (stripped.hadManaged) {
+        if (!dryRun) {
+          if (stripped.text.trim()) writeFileSync(agentsMd, stripped.text, "utf8");
+          else rmSync(agentsMd, { force: true });
+        }
+        removed.push(agentsMd);
+      }
+    }
+    const hooksFile = join(cDir, "hooks.json");
+    if (existsSync(hooksFile)) {
+      try {
+        const parsed = JSON.parse(readFileSync(hooksFile, "utf8"));
+        const { cleaned, removed: removedHooks } = stripManagedCodexHooks(parsed);
+        if (removedHooks > 0) {
+          if (!dryRun) {
+            const hasRemainingHooks = Object.keys(cleaned.hooks ?? {}).length > 0;
+            const otherKeys = Object.keys(cleaned).filter((k) => k !== "hooks" && k !== "description");
+            if (hasRemainingHooks || otherKeys.length > 0) {
+              writeFileSync(hooksFile, `${JSON.stringify(cleaned, null, 2)}\n`, "utf8");
+            } else {
+              rmSync(hooksFile, { force: true });
+            }
+          }
+          removed.push(hooksFile);
+        }
+      } catch {}
     }
   }
   return { dryRun, removed };

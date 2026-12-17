@@ -59,7 +59,7 @@
       }
     },
     "language": {
-      "description": "languages per channel; an unset one is en",
+      "description": "languages per channel; unset inherits config.language.chat (fallback en)",
       "type": "object",
       "properties": {
         "pr_review": {
@@ -68,8 +68,7 @@
           "enum": [
             "vi",
             "en"
-          ],
-          "default": "en"
+          ]
         },
         "pr_body": {
           "description": "language of the prose the agent writes into a PR body",
@@ -77,8 +76,7 @@
           "enum": [
             "vi",
             "en"
-          ],
-          "default": "en"
+          ]
         },
         "tracker": {
           "description": "language of work item subjects and descriptions",
@@ -86,8 +84,7 @@
           "enum": [
             "vi",
             "en"
-          ],
-          "default": "en"
+          ]
         },
         "doc_figma": {
           "description": "language of Doc and Figma comments",
@@ -95,8 +92,7 @@
           "enum": [
             "vi",
             "en"
-          ],
-          "default": "en"
+          ]
         }
       },
       "required": [

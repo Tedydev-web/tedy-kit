@@ -14,9 +14,7 @@ asserting. Neither party is infallible. Optimize for maximum stability, structur
 clarity, and minimal code noise. Explicit beats implicit. No cute or over-engineered
 solutions.
 
-**Language:** think in English, respond in Vietnamese with full diacritics. Every field of
-a question shown to the user (the question text and every option) is Vietnamese too, also
-after a context compaction.
+**Language:** think in English; respond in the profile chat language configured in `config.json` (`language.chat`, injected at session start and after compaction), using full diacritics when Vietnamese. Every field of a question shown to the user (the question text and every option) uses that same language, also after a context compaction.
 
 ## Communication
 

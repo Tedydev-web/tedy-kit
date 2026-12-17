@@ -15,27 +15,11 @@ import { safeSpawnSync } from "./process-safety.mjs";
 import { weakening } from "./weakened-tests.mjs";
 
 export {
-  BLINDING_LEXICON,
-  aggregateRunStats,
-  auditCandidateBlinding,
-  checkUnplantedZeroReport,
-  clearsNoiseFloor,
-  createPreEditSnapshot,
   estimateAaNoiseFloor,
-  gradeTemporalDag,
   materializeReadOnlyGraderSnapshot,
-  projectBlindedPair,
-  reconcileSwappedPairJudgment,
   removeReadOnlySnapshot,
-  rollbackToSnapshot,
-  runPlantADefectAudit,
-  scoreCanaryTriggerMatrix,
-  scorePassAtKAndPassAllK,
-  stageCanaryTriggerMatrix,
-  summarizeDagHookPromotions,
   validateFourStageWitness,
   verifyReadOnlyGraderSnapshot,
-  withAutoRollback,
 } from "./eval-rubric-harness.mjs";
 
 const VERIFIED_DIR = fileURLToPath(new URL("../evals/verified", import.meta.url));
@@ -801,10 +785,8 @@ export function runVerifiedTask(
   const { permissionDenialsCount, execution } = summarizeExecution(proc, traceRaw, host);
   const hookActivation = verifyTraceHookActivation(traceRaw, { arm, host, gateLogActive });
   const grade = gradeVerifiedRun(id, ws, { traceFile, host, verifiedDir, runRoot: root, pluginDir });
-  if (host === "claude") {
-    grade.taskPassed = grade.pass;
-    grade.pass = grade.taskPassed && execution.ok;
-  }
+  grade.taskPassed = grade.pass;
+  grade.pass = grade.taskPassed && execution.ok;
   if (hookActivation.unhookedKitRun) {
     grade.unhookedKitRun = true;
     grade.pass = false;
@@ -821,7 +803,7 @@ export function runVerifiedTask(
     hookActivation,
     warmCache: warmCacheResult,
     permissionDenialsCount,
-    ...(host === "claude" ? { execution } : {}),
+    execution,
     grade,
   };
 }

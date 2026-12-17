@@ -2,7 +2,7 @@ import { flowOf } from "./status-flow.mjs";
 import { DEPLOY_SCHEMA } from "./deploy-schema.mjs";
 import { list, mapOf, object, string } from "./schema-builders.mjs";
 
-const language = (meaning, extra = {}) => string(meaning, { values: ["vi", "en"], fallback: "en", ...extra });
+const language = (meaning, extra = {}) => string(meaning, { values: ["vi", "en"], ...extra });
 const statuses = (meaning) => ({ type: "statuses", meaning });
 
 const FLOW_STEP = object(
@@ -45,7 +45,7 @@ export const MAP_SCHEMA = object({
       tracker: language("language of work item subjects and descriptions"),
       doc_figma: language("language of Doc and Figma comments"),
     },
-    "languages per channel; an unset one is en",
+    "languages per channel; unset inherits config.language.chat (fallback en)",
     { required: true },
   ),
   prd: object(

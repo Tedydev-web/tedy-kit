@@ -18,7 +18,7 @@ const settingsWith = (ask = [], deny = grantDenyRules()) => {
   return file;
 };
 const FULL_SETTINGS = settingsWith();
-const doctorEnv = (extra) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.302", TEDY_CLAUDE_SETTINGS: FULL_SETTINGS, ...extra });
+const doctorEnv = (extra) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.323", TEDY_CLAUDE_SETTINGS: FULL_SETTINGS, ...extra });
 const runDoctor = (extra) => spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: doctorEnv(extra) });
 
 function profileWith(files) {
@@ -55,7 +55,7 @@ test("a missing config gives the defaults, with every personal gate off", () => 
 
 test("a partial config keeps the defaults it does not set and expands ~ in pushExempt", () => {
   const dir = profileWith({ "config.json": JSON.stringify({ gates: { noComments: true, pushExempt: ["~/work/kit", "/abs/profile"] }, language: { chat: "vi" } }) });
-  assert.deepEqual(loadConfig(dir), { gates: { noComments: true, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: [join(homedir(), "work/kit"), "/abs/profile"], approvals: "standard" }, language: { chat: "vi" } });
+  assert.deepEqual(loadConfig(dir), { gates: { noComments: true, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: [join(homedir(), "work/kit"), "/abs/profile"], approvals: "standard" }, language: { chat: "vi" }, voice: { userAddress: "", agentSelf: "" } });
 });
 
 test("a config that still holds gates.roleGate loads, the key is ignored whatever its value, and init no longer writes it", () => {

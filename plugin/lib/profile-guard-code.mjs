@@ -196,7 +196,7 @@ function ambiguousReplace(text, language) {
   return false;
 }
 
-const mutatesOrSpawns = (text) => MUTATES_OR_SPAWNS.test(text) || hasSingleArgReplace(text);
+const mutatesOrSpawns = (text, language = "") => MUTATES_OR_SPAWNS.test(text) || (!JS_RUNTIME.test(language) && hasSingleArgReplace(text));
 const READ_CALLS = new Set(["readFileSync", "existsSync", "statSync", "lstatSync", "readdirSync", "require", "open"]);
 const ALLOWED_KW = new Set(["encoding", "errors", "mode"]);
 
@@ -294,7 +294,7 @@ export function codeChanges(text, named, language) {
   const folded = foldLiteralConcat(text);
   if (ambiguousReplace(folded, language) && named(folded)) return true;
   const stripped = stripReadCalls(folded);
-  return named(stripped) && mutatesOrSpawns(stripped);
+  return named(stripped) && mutatesOrSpawns(stripped, language);
 }
 
 export function namesInCode(dir, command, named, trusted = () => false, checkRaw = false) {
