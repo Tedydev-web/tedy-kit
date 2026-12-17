@@ -83,7 +83,10 @@ export function itemSummary(item, dir) {
   const tracker = trackerWriters().find((adapter) => adapter.cli === script);
   if (tracker) return tracker.summarize(verb, positional, flags, { body, excerpt, readJson: (file) => readJson(dir, file) });
   if (script === "figma-comments.mjs") {
-    if (verb === "post") return `Figma ${flags.file ?? "?"} ${positional[0] ?? "?"} comment${body}`;
+    if (verb === "post") {
+      const aim = flags["target-text"] ? ` @ "${flags["target-text"]}"` : flags["target-node"] ? ` @ ${flags["target-node"]}` : flags["whole-frame"] ? " (whole-frame)" : "";
+      return `Figma ${flags.file ?? "?"} ${positional[0] ?? "?"}${aim} comment${body}`;
+    }
     return `Figma ${verb} ${positional[0] ?? "?"}${body}`;
   }
   if (script === "gdoc-comments.mjs") return `Doc ${verb}${positional[0] ? ` ${positional[0]}` : ""}${body}`;

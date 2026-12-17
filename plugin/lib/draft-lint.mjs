@@ -6,12 +6,12 @@ import { STATE_DIR } from "./hook-io.mjs";
 import { chatLanguage } from "./labels.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { nodeId } from "./source-pin-links.mjs";
-import { describePin, pinSourcesOf, recordPins, writeReadPins } from "./source-pins.mjs";
+import { describePin, pinSourcesOf, readPinMeta, recordPins, writeReadPins } from "./source-pins.mjs";
 import { prdLocator } from "./prd-section.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { MAX_BODY, MAX_CHAT, PRD_HEADER, SPEC_HEADER, commentRules, lintChatComment, lintComment } from "./draft-prose-lint.mjs";
+import { MAX_BODY, MAX_CHAT, MAX_FIGMA_CHAT, PRD_HEADER, SPEC_HEADER, commentRules, lintChatComment, lintChatCommentWarnings, lintComment } from "./draft-prose-lint.mjs";
 
-export { MAX_BODY, MAX_CHAT, PRD_HEADER, SPEC_HEADER, commentRules, lintChatComment, lintComment };
+export { MAX_BODY, MAX_CHAT, MAX_FIGMA_CHAT, PRD_HEADER, SPEC_HEADER, commentRules, lintChatComment, lintChatCommentWarnings, lintComment };
 
 const HEADER = /^# PR #(\d+)(:| —) comment line by line \(head ([0-9a-f]{7,40})\)\s*$/m;
 const SECTION = /^## (\d+)\. `([^`]+):(\d+)`\s*$/gm;
@@ -164,8 +164,13 @@ async function pinSources(file, flag, flags) {
 }
 
 async function main([kind, file, ...flags]) {
-  const flag = (name) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : undefined);
-  const every = (name) => flags.flatMap((arg, index) => (arg === name && flags[index + 1] !== undefined ? [flags[index + 1]] : []));
+  const flag = (name) => {
+    const eq = flags.find((arg) => arg.startsWith(`${name}=`));
+    if (eq !== undefined) return eq.slice(name.length + 1);
+    return flags.includes(name) ? flags[flags.indexOf(name) + 1] : undefined;
+  };
+  const hasFlag = (name) => flags.includes(name) || flags.some((arg) => arg.startsWith(`${name}=`));
+  const every = (name) => flags.flatMap((arg, index) => (arg === name && flags[index + 1] !== undefined ? [flags[index + 1]] : arg.startsWith(`${name}=`) ? [arg.slice(name.length + 1)] : []));
   const pinnedAt = flag("--pinned-at");
   if (kind === "pin-sources" && file) return pinSources(file, flag, every);
   if (kind === "carry" && file) {
@@ -178,14 +183,43 @@ async function main([kind, file, ...flags]) {
   }
   if ((kind === "doc-comment" || kind === "figma-comment") && file) {
     const text = readFileSync(file, "utf8");
-    const problems = lintChatComment(text, kind.replace("-comment", ""), mapLanguage("doc_figma"), mapLocator());
+    const channel = kind.replace("-comment", "");
+    const problems = lintChatComment(text, channel, mapLanguage("doc_figma"), mapLocator());
     for (const problem of problems) console.log(problem);
     if (problems.length) return 1;
     const { extra, warnings } = chatTargets(kind, flag);
     const taken = await sourcePins(text, extra, { readKey: pinnedAt ?? file });
     if (!taken) return 1;
+    if (kind === "figma-comment") {
+      const targetFile = extra.figma?.[0]?.file;
+      const targetNodeId = extra.figma?.[0]?.nodes?.[0];
+      const targetFlags = {
+        "target-node": flag("--target-node"),
+        "target-text": flag("--target-text"),
+        "whole-frame": hasFlag("--whole-frame") && flag("--whole-frame") !== "false",
+        point: hasFlag("--point") && flag("--point") !== "false",
+      };
+      const hasExplicitTarget = Boolean(targetFlags["target-node"] || targetFlags["target-text"] || targetFlags["whole-frame"]);
+      if (targetFile && targetNodeId) {
+        const { client, readNodes, resolvePinTarget, validatePinContainer } = await import("./figma-comments.mjs");
+        const figma = client({ file: targetFile });
+        let cachedDoc = figma.read?.nodes?.get(targetNodeId)?.document;
+        if (!cachedDoc && hasExplicitTarget) {
+          const loaded = await readNodes(figma, [targetNodeId]);
+          cachedDoc = loaded.nodes.get(targetNodeId)?.document;
+        }
+        if (cachedDoc) {
+          validatePinContainer(cachedDoc, targetNodeId);
+          if (hasExplicitTarget) resolvePinTarget(cachedDoc, targetFlags, text);
+        } else {
+          const pinMeta = readPinMeta(pinnedAt ?? file, targetFile, targetNodeId);
+          if (pinMeta) validatePinContainer(pinMeta, targetNodeId);
+        }
+      }
+    }
+    const softWarnings = lintChatCommentWarnings(text, channel);
     const none = kind === "figma-comment" ? "no Figma file in the project map and no link in the comment" : "no PRD doc in the project map and no link in the comment";
-    return record(file, text, taken.pins, { clean: `clean: ${kind}`, none, texts: [text], pinnedAt, warnings: [...warnings, ...taken.warnings] });
+    return record(file, text, taken.pins, { clean: `clean: ${kind}`, none, texts: [text], pinnedAt, warnings: [...warnings, ...softWarnings, ...taken.warnings] });
   }
   if (kind === "pr-reply" && file) {
     const pr = prOf(flag);
@@ -198,7 +232,7 @@ async function main([kind, file, ...flags]) {
     return record(file, text, taken.pins, { clean: "clean: pr-reply", none: "no repo in the project map", texts: [text], pinnedAt, warnings: taken.warnings, freeze: false });
   }
   if (kind !== "pr-comment" || !file) {
-    console.error("usage: draft-lint.mjs pin-sources <draft or ledger> [--pr <n> [--repo <owner/repo>]] [--branch <repo>:<branch>]… [--doc <id>] [--file <key> --node <node-id>[,<node-id>…]] | pr-comment <draft.md> [--diff <file>] [--repo <owner/repo>] [--pinned-at <file>] | carry <draft.md> --repo <owner/repo> | pr-reply <body.txt> --pr <n> [--repo <owner/repo>] [--pinned-at <file>] | doc-comment <body.txt> [--doc <id>] [--pinned-at <file>] | figma-comment <body.txt> [--file <key>] [--node <node-id>] [--pinned-at <file>]");
+    console.error("usage: draft-lint.mjs pin-sources <draft or ledger> [--pr <n> [--repo <owner/repo>]] [--branch <repo>:<branch>]… [--doc <id>] [--file <key> --node <node-id>[,<node-id>…]] | pr-comment <draft.md> [--diff <file>] [--repo <owner/repo>] [--pinned-at <file>] | carry <draft.md> --repo <owner/repo> | pr-reply <body.txt> --pr <n> [--repo <owner/repo>] [--pinned-at <file>] | doc-comment <body.txt> [--doc <id>] [--pinned-at <file>] | figma-comment <body.txt> [--file <key>] [--node <node-id>] [--target-node <id> | --target-text <text> | --whole-frame] [--pinned-at <file>]");
     return 2;
   }
   const text = readFileSync(file, "utf8");

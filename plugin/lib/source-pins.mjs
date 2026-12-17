@@ -172,6 +172,12 @@ async function recheckSourcesOf(file, relint, { texts, covers, what }) {
 
 export const readPinsPath = (file) => statePath(file, ".read-pins.json");
 
+export function readPinMeta(key, file, node) {
+  const read = loadReadPins(key);
+  if (!read || read.problem) return null;
+  return read.sources.find((pin) => pin.kind === "figma" && pin.file === file)?.meta?.[node] ?? null;
+}
+
 export function writeReadPins(file, sources) {
   const at = new Date().toISOString();
   const stamped = sources.map((pin) => ({ ...pin, stage: "read", at }));

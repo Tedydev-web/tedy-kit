@@ -1,4 +1,4 @@
-const BOOLEAN_FLAGS = new Set(["apply", "delete", "dry-run", "summary"]);
+const BOOLEAN_FLAGS = new Set(["apply", "delete", "dry-run", "point", "screenshot", "summary", "whole-frame"]);
 
 export function parseArgs(args) {
   const positional = [];

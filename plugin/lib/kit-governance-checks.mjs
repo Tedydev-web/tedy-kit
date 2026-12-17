@@ -22,7 +22,7 @@ const EXTRA_CLI_VERBS = {
   "draft-lint.mjs": ["pin-sources", "pr-comment", "carry", "pr-reply", "doc-comment", "figma-comment"],
   "dual-host-smoke.mjs": ["check", "dist-check", "fixture-smoke", "live"],
   "evidence.mjs": ["build", "check", "none"],
-  "figma-comments.mjs": ["list", "post", "reply", "delete"],
+  "figma-comments.mjs": ["list", "preview", "post", "reply", "delete"],
   "figma-read.mjs": ["text", "style", "props", "diff", "versions", "changes", "image", "snapshot"],
   "gdoc-comments.mjs": ["list", "changed", "export", "reply", "anchor", "edit", "delete"],
   "github-write.mjs": ["post", "reply", "edit", "pr-body", "resolve", "unresolve"],

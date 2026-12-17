@@ -4,6 +4,7 @@ import { findUnsafeUnicode } from "./unicode-safety.mjs";
 
 export const MAX_BODY = 360;
 export const MAX_CHAT = 600;
+export const MAX_FIGMA_CHAT = 280;
 export const PRD_HEADER = /^PRD (?:EPIC (\d{2}) )?· (\S+) .+:$/;
 export const SPEC_HEADER = /^SPEC (\S+\.md):(\d+):$/;
 const FOREIGN_SCRIPT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
@@ -16,6 +17,11 @@ const CURLY_QUOTES = /[“”]/;
 const HEDGE_WEASELS = /\b(?:could potentially|may allow|could be used to|might possibly)\b|có thể tiềm ẩn khả năng/i;
 const DEV_WORDS = /(?<![\p{L}\d_])(BE|FE|backend|frontend|API|endpoint|schema|DB|database|Mongo|payload|relay|worker|cron|webhook|commit|merge|deploy|PR|on-chain|smart contract|contract(?! address)|v\d+)(?![\p{L}\d_])/giu;
 const MAX_LOCATORS = 3;
+const URL_SPAN = /https?:\/\/\S+/gi;
+const BARE_FIGMA_NODE_ID = /(?<![/\w=-])I?\d{3,}:\d{3,}(?:;\d+:\d+)*(?![\w-])/g;
+const NAMED_FIGMA_NODE_ID = /\b(?:frame|node)\s+(I?\d+[:\-]\d+(?:;\d+[:\-]\d+)*)\b/gi;
+const NUMBERED_LIST_1 = /(?:^|\n)\s*1\.\s/;
+const NUMBERED_LIST_2 = /(?:^|\n)\s*2\.\s/;
 
 export function commentRules(lang) {
   const rules = COMMENT_RULES[lang];
@@ -103,6 +109,16 @@ export function lintChatComment(text, channel, lang, locator = prdLocator(undefi
   if (HEDGE_WEASELS.test(withoutSpans(body))) problems.push("avoid vague hedge phrasing; state the concrete defect or reachable condition instead");
   if (FOREIGN_SCRIPT.test(withoutCodeSpans(body, ""))) problems.push("non-Latin characters outside backticks");
   if (channel === "figma" && !/^@\S/.test(body)) problems.push("a Figma comment opens with the @handle of whoever owns the fix");
+  if (channel === "figma") {
+    const bareSource = body.replace(/"[^"]*"|“[^”]*”/g, '""').replace(URL_SPAN, "");
+    const bareIds = new Set([
+      ...[...bareSource.matchAll(BARE_FIGMA_NODE_ID)].map((match) => match[0]),
+      ...[...bareSource.matchAll(NAMED_FIGMA_NODE_ID)].map((match) => match[1]),
+    ]);
+    for (const id of bareIds) {
+      problems.push(`bare Figma node id "${id}" cannot be searched in Figma; pin directly on that frame, describe its position relative to this frame, or link the full Figma URL`);
+    }
+  }
   if (channel === "doc" && /(^|\s)@\S/.test(body)) problems.push("a Doc comment tags nobody");
   const prose = body.replace(/"[^"]*"|“[^”]*”/g, "");
   const devWords = [...new Set([...prose.matchAll(DEV_WORDS)].map((match) => match[0]))];
@@ -111,4 +127,18 @@ export function lintChatComment(text, channel, lang, locator = prdLocator(undefi
   if (locators.length > MAX_LOCATORS) problems.push(`${locators.length} PRD places in one comment; one comment asks for one change, so split it (at most ${MAX_LOCATORS} places)`);
   if (/[→↔⇒]/.test(prose)) problems.push("write arrows out in words; a PM reads → and ↔ as code");
   return problems;
+}
+
+export function lintChatCommentWarnings(text, channel) {
+  if (channel !== "figma") return [];
+  const warnings = [];
+  const body = text.normalize("NFC").trim();
+  if (!body) return warnings;
+  if (body.length > MAX_FIGMA_CHAT) {
+    warnings.push(`warning: Figma comment is ${body.length} characters (recommended <= ${MAX_FIGMA_CHAT}); trim to 1-2 short sentences since the pin already carries screen context`);
+  }
+  if (NUMBERED_LIST_1.test(body) && NUMBERED_LIST_2.test(body)) {
+    warnings.push("warning: Figma comment lists multiple numbered items; prefer one comment per change/frame in the same batch so each thread can be resolved independently");
+  }
+  return warnings;
 }

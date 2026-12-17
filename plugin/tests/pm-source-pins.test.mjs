@@ -31,8 +31,9 @@ test("canonical JSON sorts keys at every depth, so key order never moves a pin",
 test("a Figma pin hashes the live JSON of each node, with no version parameter, and the file's lastModified", async () => {
   const stub = figmaStub({ nodes: { "1:2": node("Pay"), "3:4": node("Cancel") } });
   const pin = await figmaPin(stub.figma, ["1:2", "3:4"], false);
-  assert.deepEqual(Object.keys(pin), ["kind", "file", "lastModified", "whole", "nodes", "shapes"]);
+  assert.deepEqual(Object.keys(pin), ["kind", "file", "lastModified", "whole", "nodes", "shapes", "meta"]);
   assert.deepEqual(Object.keys(pin.shapes), ["1:2", "3:4"]);
+  assert.deepEqual(Object.keys(pin.meta), ["1:2", "3:4"]);
   assert.equal(pin.lastModified, "2026-10-01T00:00:00Z");
   assert.deepEqual(Object.keys(pin.nodes), ["1:2", "3:4"]);
   assert.match(pin.nodes["1:2"], /^[0-9a-f]{64}$/);
@@ -48,6 +49,10 @@ test("the Figma recheck refuses a changed or deleted node, notes a file change e
   assert.deepEqual(await recheckFigma(figmaStub({ nodes: { "1:2": node("Pay") } }).figma, pin), {});
   const reordered = { styles: {}, components: {}, document: { ...node("Pay").document } };
   assert.deepEqual(await recheckFigma(figmaStub({ nodes: { "1:2": reordered } }).figma, pin), {});
+  const font = (postScript, weight = 700) => ({ ...node("Pay"), document: { ...node("Pay").document, children: [{ id: "1:3", type: "TEXT", characters: "Pay", style: { fontFamily: "Inter", fontWeight: weight, fontPostScriptName: postScript } }] } });
+  const bold = await figmaPin(figmaStub({ nodes: { "1:2": font("Inter-Bold") } }).figma, ["1:2"], false);
+  assert.deepEqual(await recheckFigma(figmaStub({ nodes: { "1:2": font(null) } }).figma, bold), {});
+  assert.deepEqual(await recheckFigma(figmaStub({ nodes: { "1:2": font(null, 400) } }).figma, bold), { refusal: `refused: Figma F1 node 1:2 changed since it was pinned; ${RECHECK}` });
   assert.deepEqual(await recheckFigma(figmaStub({ lastModified: "2026-10-02T00:00:00Z", nodes: { "1:2": node("Pay") } }).figma, pin), {
     notice: "notice: Figma F1 lastModified changed from 2026-10-01T00:00:00Z to 2026-10-02T00:00:00Z since it was pinned; node 1:2 is unchanged, so it posts as drafted",
   });
