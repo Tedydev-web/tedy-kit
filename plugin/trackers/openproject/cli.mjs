@@ -12,6 +12,7 @@ import { secretShaped } from "../../lib/public-scan.mjs";
 import { findUnsafeUnicode, stripTerminalControls } from "../../lib/unicode-safety.mjs";
 import { approvalLines, renderRollbackItem, renderWorkPackageDraft } from "../../lib/publish-approval-render.mjs";
 import { snapshotPath } from "../../lib/draft-lint.mjs";
+import { findBareFigmaNodeIds } from "../../lib/draft-prose-lint.mjs";
 import { chatLanguage } from "../../lib/labels.mjs";
 import { withRecords } from "../../lib/record-lock.mjs";
 import { describePin, pinSourcesOf, recheckPinned, recordPins, sayNotices } from "../../lib/source-pins.mjs";
@@ -272,6 +273,11 @@ async function comment(client, id, flags, recorded) {
     console.log(`refused: unsafe invisible/Bidi Unicode (${unsafeUni[0].kind} ${unsafeUni[0].codePoint} at line ${unsafeUni[0].line}) in the comment body; remove it`);
     return 1;
   }
+  const bareFigma = findBareFigmaNodeIds(body, { stripCode: true });
+  if (bareFigma.length) {
+    console.log(`refused: bare Figma node id(s) ${bareFigma.slice(0, 3).join(", ")} in the comment body; link the Figma frame URL instead`);
+    return 1;
+  }
   const current = await client.request(`/api/v3/work_packages/${id}`);
   const foreign = await foreignWorkPackageRefs(client, current._links.project?.href, body);
   if (foreign.length) {
@@ -313,6 +319,11 @@ async function commentEdit(client, id, flags, recorded) {
   const unsafeUni = findUnsafeUnicode(body);
   if (unsafeUni.length) {
     console.log(`refused: unsafe invisible/Bidi Unicode (${unsafeUni[0].kind} ${unsafeUni[0].codePoint} at line ${unsafeUni[0].line}) in the comment body; remove it`);
+    return 1;
+  }
+  const bareFigma = findBareFigmaNodeIds(body, { stripCode: true });
+  if (bareFigma.length) {
+    console.log(`refused: bare Figma node id(s) ${bareFigma.slice(0, 3).join(", ")} in the comment body; link the Figma frame URL instead`);
     return 1;
   }
   const activity = await client.request(`/api/v3/activities/${id}`);

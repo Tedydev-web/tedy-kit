@@ -5,6 +5,7 @@ import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { secretShaped } from "./public-scan.mjs";
 import { findUnsafeUnicode } from "./unicode-safety.mjs";
+import { findBareFigmaNodeIds } from "./draft-prose-lint.mjs";
 
 const REQUIRED = {
   epic: [["outcome"], ["context"], ["acceptance criteria"], ["definition of done"]],
@@ -17,7 +18,7 @@ const AUTHORED_TYPES = new Set(["epic", "user story", "task"]);
 const WORD_CEILING = { task: 220, "user story": 180, epic: 300 };
 const CHECKBOX = /^\s*[-*]\s*\[[ xX]\]/gm;
 const CHECKBOX_LINE = /^\s*[-*]\s*\[[ xX]\]/;
-const PATHY = /\b[\w.-]+\/[\w./-]+\.\w{1,4}\b|\b\w+\.(?:ts|tsx|js|py|json|yaml)(?::\d+)?\b/g;
+const PATHY = /\b[\w.-]+\/[\w./-]+\.[A-Za-z][A-Za-z0-9]{0,3}\b|\b\w+\.(?:ts|tsx|js|py|json|yaml)(?::\d+)?\b/g;
 const PLACEHOLDER = /\b(TODO|TBD|TBC|FIXME)\b|\?\?\?/i;
 const VN_CHAR = /[Ạ-ỹÀ-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯư]/;
 const COMPONENT_TAG = /^\[[^\]]{1,12}\]\s/;
@@ -26,7 +27,8 @@ const HEADING = /^#{2,4}\s*(.+?)\s*$/gm;
 const CODE_SPAN = /`[^`]+`/g;
 const LINK_TARGET = /\]\([^)\s]+\)/g;
 const BARE_URL = /https?:\/\/\S+/g;
-const BARE_NODE_ID = /(?<![\w:/=.-])\d{3,6}:\d{3,6}(?![\w:])/g;
+const DRAFT_SLUG_RE = /(?<![/\w-])(?:task|story|epic|bug)-(?:fe|be|ui|wire|admin|mobile|api|qa)-[a-z0-9]+(?:-[a-z0-9]+)*/gi;
+const BACKEND_CLOSING_RE = /^\s*[-*]\s*\[[ xX]\]\s*(?:raised\s+with|report\s+the\s+gaps\s+below\s+to)\s+the\s+backend\s+team\.?\s*$/im;
 const WORD = /[\p{L}\p{M}\p{N}_]+/gu;
 const PARAM_SEGMENT_WORDS = 6;
 const LINE_WORD_CEILING = 30;
@@ -133,13 +135,17 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
       const ceiling = { task: taskWordCeiling, "user story": storyWordCeiling, epic: epicWordCeiling }[kind];
       if (words > ceiling) block("desc-over", `${words} words > ${ceiling}; condense to PM altitude`);
       if (description.includes("```")) block("desc-codedump", "code fence in the description");
-      const pathHits = readable(description).match(PATHY) ?? [];
+      const unquotedReadable = readable(description).replace(QUOTED, " ");
+      const pathHits = unquotedReadable.match(PATHY) ?? [];
       if (pathHits.length >= 3) block("desc-codedump", "3 or more file paths in the description");
-      else if (pathHits.length >= 1 || IMPL_LEAK_RE.test(prose(description).replace(QUOTED, " "))) {
-        warn("desc-impl-leak", "description names implementation details (file path, HTTP endpoint, SQL, or function call); keep work items at product/user altitude");
+      else if (pathHits.length >= 1 || IMPL_LEAK_RE.test(unquotedReadable)) {
+        block("desc-impl-leak", "description names implementation details (file path, HTTP endpoint, SQL, or function call); keep work items at product/user altitude");
       }
+      const slugHits = unquotedReadable.match(DRAFT_SLUG_RE) ?? [];
+      if (slugHits.length) block("draft-slug-leak", `draft slug(s) ${slugHits.slice(0, 3).join(", ")} in description; refer to the linked work item in plain words instead`);
       const checklist = findSection(found, ["checklist"]);
       if (checklist && checkboxes(checklist) > 8) block("checklist-over", `checklist has ${checkboxes(checklist)} items > 8; split the task`);
+      if (checklist && BACKEND_CLOSING_RE.test(checklist)) block("checklist-backend-closing", 'remove the closing "Raised with the backend team." line from Checklist; record who was asked in "## Open questions"');
       const ac = findSection(found, ["ac", "acceptance criteria"]);
       if (ac && checkboxes(ac) > 6) block("ac-over", `${checkboxes(ac)} acceptance criteria > 6`);
       if (ac) {
@@ -156,8 +162,8 @@ export function lintWorkPackage({ type, subject = "", description = "", estimate
   if (kind === "epic" && EPIC_ROLE_TAG.test(subject)) warn("epic-role-axis", "epic subjects slice by product capability rather than engineering role tag ([BE]/[FE]/etc.)");
   const fat = description.split("\n").filter((line) => CHECKBOX_LINE.test(line) && proseWords(line) > LINE_WORD_CEILING);
   if (fat.length) warn("line-oversize", `${fat.length} checklist line(s) over ${LINE_WORD_CEILING} words: ${fat[0].trim().slice(0, 70)}…`);
-  const bare = prose(description).match(BARE_NODE_ID) ?? [];
-  if (bare.length) warn("design-ref-bare", `bare design node id(s) ${bare.slice(0, 3).join(", ")}; link the on-screen title to the frame`);
+  const bare = findBareFigmaNodeIds(readable(description));
+  if (bare.length) block("design-ref-bare", `bare design node id(s) ${bare.slice(0, 3).join(", ")}; link the on-screen title to the frame`);
   if ((kind === "task" || kind === "bug") && estimate > OVERSIZE_HOURS) warn("estimate-oversize", `${estimate} h > ${OVERSIZE_HOURS} h; a task this big hides unknowns, split it`);
   return findings;
 }

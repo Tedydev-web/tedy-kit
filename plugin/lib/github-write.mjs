@@ -25,6 +25,17 @@ export const alreadyOnPr = (existing, comments) =>
 
 export const replyExists = (existing, id, body) => existing.find((candidate) => String(candidate.in_reply_to_id) === String(id) && normalise(candidate.body) === normalise(body))?.id ?? null;
 
+export function stackedOwnReply(existing, id, me) {
+  if (!me) return null;
+  const rootId = existing.find((candidate) => String(candidate.id) === String(id))?.in_reply_to_id ?? id;
+  const thread = existing
+    .filter((candidate) => String(candidate.id) === String(rootId) || String(candidate.in_reply_to_id) === String(rootId))
+    .sort((a, b) => (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0) || Number(a.id) - Number(b.id));
+  const last = thread.at(-1);
+  if (!last || !last.user?.login) return null;
+  return last.user.login.toLowerCase() === me.toLowerCase() ? last.id : null;
+}
+
 const prComments = (repo, pr) => JSON.parse(gh(["api", "--paginate", "--slurp", `repos/${repo}/pulls/${pr}/comments`])).flat();
 
 export function buildReviewPayload(comments, commitId) {
@@ -291,8 +302,15 @@ async function reply(pr, id, flags) {
   const repo = currentRepo(flags, "reply");
   const body = readBody(flags);
   return writing(flags, [prKey(repo, pr)], async (recorded) => {
-    const twin = replyExists(prComments(repo, pr), id, body);
+    const existing = prComments(repo, pr);
+    const twin = replyExists(existing, id, body);
     if (twin) return refuse("github-write", [`refused: reply ${twin} under ${id} already says this; nothing posted`]);
+    const rootId = existing.find((candidate) => String(candidate.id) === String(id))?.in_reply_to_id ?? id;
+    if (existing.some((candidate) => (String(candidate.id) === String(rootId) || String(candidate.in_reply_to_id) === String(rootId)) && candidate.user?.login)) {
+      const me = gh(["api", "user", "-q", ".login"]).trim();
+      const stacked = stackedOwnReply(existing, id, me);
+      if (stacked) return refuse("github-write", [`refused: your comment ${stacked} is already the latest message on thread ${rootId}; edit it with github-write.mjs edit ${stacked} instead of stacking a second reply`]);
+    }
     const relint = `draft-lint.mjs pr-reply ${flags["body-file"]} --pr ${pr} --repo ${repo}`;
     const fresh = await recheckSources(flags["body-file"], relint, [body]);
     if (!fresh) return 1;
