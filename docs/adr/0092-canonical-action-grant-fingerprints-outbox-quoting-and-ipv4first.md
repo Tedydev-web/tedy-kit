@@ -1,6 +1,6 @@
 # 0092: Strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quoting, and default `ipv4first` DNS
 
-Status: accepted 2026-12-10 (user decision: approved the 5-step `v0.64.1` fix eliminating repeated `[AP-<8hex>]` double-asking observed in live `~/.local/state/tedy/gate-log.jsonl` transcripts while preserving fail-closed SHA-256 command and file-digest binding). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (no-op same-cwd `cd;` and read-only stdin `grep`/`cut` wrappers).
+Status: accepted 2026-12-10 (user decision: approved the 5-step `v0.64.1` fix eliminating repeated `[AP-<8hex>]` double-asking observed in live `~/.local/state/tedy/gate-log.jsonl` transcripts while preserving fail-closed SHA-256 command and file-digest binding). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (no-op same-cwd `cd;` and read-only stdin `grep`/`cut` wrappers) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md) (multi-PR user-turn intent, implied draft ready, and same-PR `ready && merge` pairing).
 
 ## Context
 

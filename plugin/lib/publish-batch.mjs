@@ -220,7 +220,8 @@ export function run() {
     process.exit(2);
   }
   const summary = batchSummary(items, process.cwd());
-  const light = movesAllowed(items, gateSwitches().approvals);
+  const approvals = gateSwitches().approvals;
+  const light = movesAllowed(items, approvals);
   if (flags.summary) {
     const printedCmd = `node ${quote(join(SCRIPTS, "publish-batch.mjs"))} ${quote(positional[0])} ${light ? "--moves" : "--shows"} "${summary}"`;
     let tokenLine = "";
@@ -240,7 +241,12 @@ export function run() {
           summary,
           { extraFingerprints: extra, anyOf: true },
         );
-        tokenLine = `\nApproval token: [AP-${staged.token}] (run the printed command verbatim after approval — no cd ...; or $(...) wrappers)\n`;
+        const moveCount = approvals === "strict" ? 0 : items.filter(isMove).length;
+        const splitHint =
+          moveCount > 0
+            ? `\nNote: ${moveCount} of ${items.length} item(s) are reversible --moves; put them in a moves-only batch so status/PR-body updates run without approval and [AP-${staged.token}] covers only new external writes.`
+            : "";
+        tokenLine = `\nApproval token: [AP-${staged.token}] (run the printed command verbatim after approval — no cd ...; or $(...) wrappers)${splitHint}\n`;
       } catch (stageError) {
         logGate({ hook: "publish-batch", decision: "stage-summary-error", error: stageError.message });
       }

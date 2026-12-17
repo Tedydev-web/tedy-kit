@@ -67,6 +67,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0097",
         "0093",
         "0092",
@@ -107,6 +108,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -172,6 +174,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -336,6 +339,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -419,6 +423,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -488,6 +493,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -554,6 +560,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -596,6 +603,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -684,6 +692,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -770,6 +779,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -837,6 +847,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -895,6 +906,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -1020,6 +1032,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -1302,6 +1315,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -1549,6 +1563,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -1602,6 +1617,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -1644,6 +1660,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -1758,6 +1775,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -1940,6 +1958,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -2168,6 +2187,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -2536,6 +2556,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -2707,6 +2728,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -2775,6 +2797,7 @@
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -2816,7 +2839,7 @@
       "date": "2026-12-04",
       "authority": "governing",
       "position": "approval-to-absent-user",
-      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md) (strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quote preservation, and default `ipv4first` DNS across REST and batch clients) and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) (aligning remaining gate, skill, and tracker approval copy with `[AP-<8hex>]` one-way doors).",
+      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md) (strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quote preservation, and default `ipv4first` DNS across REST and batch clients) and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) (aligning remaining gate, skill, and tracker approval copy with `[AP-<8hex>]` one-way doors) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md) (natural-phrasing multi-PR user intent, implied draft `ready` for explicit `merge`, same-PR `ready && merge` pairing, `outbox.mjs stage --` multi-command guard, and mixed `--moves` batch split hints).",
       "decisionBullets": [
         "**Binary `PreToolUse` dispatcher (`allow` / `deny` only) and zero `Bash` `permissions.ask` rules.**",
         "`plugin/hooks/hooks.json` routes `PreToolUse` through a single fail-closed `plugin/lib/gate-dispatch.mjs` (`plugin/scripts/gate-dispatch.mjs`) process (`onFailure: \"block\"`) shared",
@@ -2923,9 +2946,18 @@
         {
           "id": "0093",
           "kind": "refines"
+        },
+        {
+          "id": "0099",
+          "kind": "extends"
+        },
+        {
+          "id": "0099",
+          "kind": "refines"
         }
       ],
       "governingHeads": [
+        "0099",
         "0093",
         "0092",
         "0081",
@@ -4879,7 +4911,7 @@
       "date": "2026-12-10",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-10 (user decision: approved the 5-step `v0.64.1` fix eliminating repeated `[AP-<8hex>]` double-asking observed in live `~/.local/state/tedy/gate-log.jsonl` transcripts while preserving fail-closed SHA-256 command and file-digest binding). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (no-op same-cwd `cd;` and read-only stdin `grep`/`cut` wrappers).",
+      "statusLine": "Status: accepted 2026-12-10 (user decision: approved the 5-step `v0.64.1` fix eliminating repeated `[AP-<8hex>]` double-asking observed in live `~/.local/state/tedy/gate-log.jsonl` transcripts while preserving fail-closed SHA-256 command and file-digest binding). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (no-op same-cwd `cd;` and read-only stdin `grep`/`cut` wrappers) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md) (multi-PR user-turn intent, implied draft ready, and same-PR `ready && merge` pairing).",
       "decisionBullets": [
         "**Strict-allowlist shell canonicalization and hardened grant boundaries (`plugin/lib/action-grant.mjs`, `plugin/gates/publish-quote-gate.mjs`).**",
         "Add and export `canonicalizeShellForFingerprint(command, cwd)` using a quote-aware, stack-balanced top-level scanner (`scanTopLevel`, `parseLiteralWords`, `isBenignReadOnlyFilter`)",
@@ -4901,6 +4933,10 @@
       "successors": [
         {
           "id": "0094",
+          "kind": "extends"
+        },
+        {
+          "id": "0099",
           "kind": "extends"
         }
       ],
@@ -5168,6 +5204,50 @@
         "plugin/lib/task-lint.mjs",
         "plugin/trackers/github/cli.mjs",
         "plugin/trackers/openproject/cli.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0099",
+      "file": "docs/adr/0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md",
+      "title": "Merge approval ergonomics — multi-PR user-turn intent, implied draft ready, `ready && merge` pairing, and `--moves` split guidance",
+      "date": "2026-12-17",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-17 (user request following live session friction on `#1146`–`#1151` and `#66` where draft PR merges triggered 2–4 confirmation cards per turn despite explicit user prompts). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md).",
+      "decisionBullets": [
+        "**Harden and expand user-provenance PR intent (`extractGhPrIntent`, `userTurnAuthorized`, `plainPromptText` in `plugin/lib/action-grant.mjs`).**",
+        "Strip `<t3_code_instructions>...</t3_code_instructions>` and `<t3_context...>...</t3_context>` wrappers in `plainPromptText` before intent matching.",
+        "Accept natural imperative phrasing `(?:merged?|gộp)` and `ready` with a strict allowlist of up to 5 short Vietnamese/English imperative fillers (`luôn`, `ngay`, `đi`, `giúp`, `giùm",
+        "Fail closed on negated (`đừng`, `không`, `ko`, `chưa`, `khoan`, `do not`, `don't`, `được chưa`, `không?`) AND past-tense/conditional/question clauses (`đã`, `vừa`, `mới`, `sau khi`",
+        "Monotonic privilege: explicit `merge #<n>` authorizes prerequisite `gh pr ready <n>` once in the same turn (unless `ready` or `merge` is negated), while `ready #<n>` never authoriz",
+        "Workspace-child `cd` scope (`isWithinAuthorizedPrCwd`): permit `cd <child-repo> && gh pr ready|merge <n>` without `--repo` only when `callerCwd` is a non-git ancestor directory (`!"
+      ],
+      "predecessors": [
+        {
+          "id": "0067",
+          "kind": "extends"
+        },
+        {
+          "id": "0067",
+          "kind": "refines"
+        },
+        {
+          "id": "0092",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0099"
+      ],
+      "livePaths": [
+        "docs/specs/approvals.md",
+        "plugin/lib/action-grant.mjs",
+        "plugin/lib/outbox.mjs",
+        "plugin/lib/publish-batch.mjs",
+        "plugin/shared/decision-points.md",
+        "plugin/skills/review-pr/references/status-after-merge.md"
       ],
       "historicalPaths": []
     }
@@ -6378,6 +6458,24 @@
       "target": "0096",
       "kind": "extends",
       "clause": "Extended by [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (lifts bare Figma node ID refusal to all comment and tracker channels and hardens reply/git gates)"
+    },
+    {
+      "source": "0099",
+      "target": "0067",
+      "kind": "extends",
+      "clause": "Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-q"
+    },
+    {
+      "source": "0099",
+      "target": "0067",
+      "kind": "refines",
+      "clause": "Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-adviso"
+    },
+    {
+      "source": "0099",
+      "target": "0092",
+      "kind": "extends",
+      "clause": "Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-q"
     }
   ],
   "movedPaths": {
@@ -8607,9 +8705,10 @@
       "historicalAdrs": []
     },
     "docs/specs/approvals.md": {
-      "totalAdrs": 1,
-      "headAdr": "0069",
+      "totalAdrs": 2,
+      "headAdr": "0099",
       "governingAdrs": [
+        "0099",
         "0069"
       ],
       "partiallyAmendedAdrs": [],
@@ -9676,9 +9775,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/action-grant.mjs": {
-      "totalAdrs": 10,
-      "headAdr": "0094",
+      "totalAdrs": 11,
+      "headAdr": "0099",
       "governingAdrs": [
+        "0099",
         "0094",
         "0092",
         "0090",
@@ -11213,9 +11313,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/outbox.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0092",
+      "totalAdrs": 5,
+      "headAdr": "0099",
       "governingAdrs": [
+        "0099",
         "0092",
         "0081",
         "0075",
@@ -11834,9 +11935,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/publish-batch.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0096",
+      "totalAdrs": 9,
+      "headAdr": "0099",
       "governingAdrs": [
+        "0099",
         "0096",
         "0092",
         "0078",
@@ -13290,9 +13392,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 22,
-      "headAdr": "0094",
+      "totalAdrs": 23,
+      "headAdr": "0099",
       "governingAdrs": [
+        "0099",
         "0094",
         "0092",
         "0091",
@@ -15510,9 +15613,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/review-pr/references/status-after-merge.md": {
-      "totalAdrs": 10,
-      "headAdr": "0078",
+      "totalAdrs": 11,
+      "headAdr": "0099",
       "governingAdrs": [
+        "0099",
         "0078",
         "0067",
         "0064",
@@ -31947,6 +32051,26 @@
     },
     {
       "from": "plugin/tests/v0650-runtime-broker-and-verify-secrets.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0765-merge-approval-ergonomics.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0765-merge-approval-ergonomics.test.mjs",
+      "to": "plugin/scripts/outbox.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0765-merge-approval-ergonomics.test.mjs",
+      "to": "plugin/scripts/publish-batch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v0765-merge-approval-ergonomics.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
