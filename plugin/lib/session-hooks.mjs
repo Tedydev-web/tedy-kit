@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { appendFileSync, closeSync, existsSync, readdirSync, readSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -8,6 +9,7 @@ import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
 import { secretShaped } from "./public-scan.mjs";
 import { formatActiveRuntimesLine } from "./runtime-broker.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { splitSegments, tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
@@ -472,6 +474,54 @@ export function agendaNotice(cwd, { dir = PROJECTS_DIR, today = new Date().toISO
   return (base && agendaLine(join(base, "docs/prior-art/private/agenda.md"), today)) || "";
 }
 
+export function staleCheckoutNotice(cwd, { minBehind, budgetMs = 500 } = {}) {
+  if (!cwd || !existsSync(cwd)) return "";
+  const deadline = Date.now() + Math.max(50, Number(budgetMs) || 500);
+  const git = (args) => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 20) return null;
+    try {
+      return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", cwd, ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: remaining,
+        env: scrubGitEnv(process.env),
+      }).trim();
+    } catch {
+      return null;
+    }
+  };
+  const top = git(["rev-parse", "--show-toplevel"]);
+  if (!top) return "";
+  const sha = git(["rev-parse", "--short", "HEAD"]);
+  const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
+  if (!sha || !branch) return "";
+  const isKitRepo = existsSync(join(top, "kit.manifest.json"));
+  const threshold = Number.isInteger(minBehind) && minBehind >= 1 ? minBehind : isKitRepo ? 1 : 5;
+  const existingRefs = (
+    git(["for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/main", "refs/heads/main", "refs/remotes/origin/master", "refs/heads/master"]) ?? ""
+  )
+    .split("\n")
+    .filter(Boolean);
+  const refs = [...existingRefs];
+  if (isKitRepo) {
+    const latestTag = (git(["-c", "versionsort.suffix=-", "tag", "--list", "v*.*.*", "--sort=-v:refname"]) ?? "")
+      .split("\n")
+      .find((tag) => /^v\d+\.\d+\.\d+$/.test(tag));
+    if (latestTag) refs.unshift(latestTag);
+  }
+  let worst = null;
+  for (const ref of refs) {
+    const raw = git(["rev-list", "--count", `HEAD..${ref}`]);
+    if (raw === null || !/^\d+$/.test(raw)) continue;
+    const count = Number(raw);
+    if (count >= threshold && (!worst || count > worst.count)) worst = { ref, count };
+  }
+  if (!worst) return "";
+  const where = branch === "HEAD" ? `${sha}, detached` : `${sha} on ${branch}`;
+  return `Stale checkout warning (${basename(top)}): HEAD (${where}) is ${worst.count} commit(s) behind ${worst.ref}; verify you are on the latest branch or worktree before auditing or editing.`;
+}
+
 export function runtimeNotice(env = process.env) {
   try {
     return formatActiveRuntimesLine(env);
@@ -493,8 +543,9 @@ function runPendingHandoffs() {
     const appNotice = approvalNotice();
     const agenda = agendaNotice(cwd);
     const rtNotice = runtimeNotice();
-    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda, rtNotice], BLOCK_CAP);
-    const notice = [cfgWarn, appNotice, agenda, rtNotice, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
+    const staleWarn = staleCheckoutNotice(cwd);
+    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda, rtNotice, staleWarn], BLOCK_CAP);
+    const notice = [cfgWarn, appNotice, agenda, rtNotice, staleWarn, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
     if (notice) {
       const bounded = spillHookOutput(notice, { prefix: "session-start" }).text;
       process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));

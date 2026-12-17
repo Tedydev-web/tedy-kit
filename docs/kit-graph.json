@@ -4963,7 +4963,7 @@
       "date": "2026-12-10",
       "authority": "governing",
       "position": "instruction-writing",
-      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md).",
+      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`).",
       "decisionBullets": [
         "**Synchronize all gate denials and skill/tracker references to ADR 0067 `[AP-<8hex>]` (`H1`).**",
         "Rewrite stale raw-permission-prompt copy in `plugin/gates/git-gate.mjs`, `plugin/gates/infra-gate.mjs`, `plugin/lib/shell-unreadable.mjs`, `plugin/skills/review-pr/references/follo",
@@ -4986,7 +4986,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0098",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0093"
       ],
@@ -5169,7 +5174,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-17 (user approved 5-line Wave A plan after systemic Two-Strike audit of `v0.76.2`). Amends [ADR 0002](0002-publishing-and-push-approval.md); extends [ADR 0005](0005-comments-for-non-developers.md) and [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md).",
+      "statusLine": "Status: accepted 2026-12-17 (user approved 5-line Wave A plan after systemic Two-Strike audit of `v0.76.2`). Amends [ADR 0002](0002-publishing-and-push-approval.md); extends [ADR 0005](0005-comments-for-non-developers.md) and [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (locks Two-Strike rules in `STYLE_ENFORCEMENT_REGISTRY`, adds Figma quoted-copy verification in `github-write.mjs`, and surfaces local stale-checkout notices on `SessionStart`).",
       "decisionBullets": [
         "**Cross-channel bare Figma node ID & Vietnamese reader-address blocks (`plugin/lib/draft-prose-lint.mjs`, `plugin/trackers/openproject/cli.mjs`, `plugin/trackers/github/cli.mjs`).*",
         "Extract shared `findBareFigmaNodeIds(text, { stripCode })` and apply it across `figma`, `doc`, `pr-comment`/`pr-reply` (`stripCode: true`), `plugin/lib/task-lint.mjs`, `plugin/trac",
@@ -5192,7 +5197,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0098",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0097"
       ],
@@ -5204,6 +5214,48 @@
         "plugin/lib/task-lint.mjs",
         "plugin/trackers/github/cli.mjs",
         "plugin/trackers/openproject/cli.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0098",
+      "file": "docs/adr/0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md",
+      "title": "Wave B — Figma Copy Verification, Stale Checkout Notice, Reviewer Live-Path Hints, and Style Enforcement Registry",
+      "date": "2026-12-17",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-17 (user approved 5-line Wave B plan on top of `v0.76.4`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) and [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md).",
+      "decisionBullets": [
+        "**Lazy Figma quoted-copy verification (`plugin/lib/github-write.mjs`, `plugin/lib/figma-read.mjs`).** Reuse `linkedDocs` (`plugin/lib/source-pin-links.mjs`) via `extractFigmaNodeRe",
+        "**Zero-network `SessionStart` stale-checkout notice (`plugin/lib/session-hooks.mjs`, `plugin/lib/antigravity-hook.mjs`).** Add `staleCheckoutNotice(cwd)` using `SAFE_GIT_FLAGS`, `s",
+        "**Actionable `reviewer-gate` live-script hints and loop replacements (`plugin/gates/reviewer-gate.mjs`, `plugin/agents/reviewer.md`).** Keep `allowWorktreeCandidates: false` unchan",
+        "**Mechanical `STYLE_ENFORCEMENT_REGISTRY` and zero-bloat `SKILL.md` posture (`plugin/lib/kit-invariants-registry.mjs`, `plugin/lib/kit-governance-checks.mjs`).** Register all Two-S"
+      ],
+      "predecessors": [
+        {
+          "id": "0093",
+          "kind": "extends"
+        },
+        {
+          "id": "0097",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0098"
+      ],
+      "livePaths": [
+        "kit.manifest.json",
+        "plugin/agents/reviewer.md",
+        "plugin/gates/reviewer-gate.mjs",
+        "plugin/lib/antigravity-hook.mjs",
+        "plugin/lib/figma-read.mjs",
+        "plugin/lib/github-write.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/kit-invariants-registry.mjs",
+        "plugin/lib/session-hooks.mjs",
+        "plugin/lib/source-pin-links.mjs"
       ],
       "historicalPaths": []
     },
@@ -6458,6 +6510,18 @@
       "target": "0096",
       "kind": "extends",
       "clause": "Extended by [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (lifts bare Figma node ID refusal to all comment and tracker channels and hardens reply/git gates)"
+    },
+    {
+      "source": "0098",
+      "target": "0093",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts"
+    },
+    {
+      "source": "0098",
+      "target": "0097",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (locks Two-Strike rules in `STYLE_ENFORCEMENT_REGISTRY`, adds Figma quote"
     },
     {
       "source": "0099",
@@ -8795,9 +8859,10 @@
       "historicalAdrs": []
     },
     "kit.manifest.json": {
-      "totalAdrs": 14,
-      "headAdr": "0095",
+      "totalAdrs": 15,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0095",
         "0094",
         "0090",
@@ -8869,9 +8934,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 23,
-      "headAdr": "0093",
+      "totalAdrs": 24,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0093",
         "0087",
         "0085",
@@ -9621,9 +9687,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/reviewer-gate.mjs": {
-      "totalAdrs": 15,
-      "headAdr": "0093",
+      "totalAdrs": 16,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0093",
         "0090",
         "0078",
@@ -9858,9 +9925,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-hook.mjs": {
-      "totalAdrs": 14,
-      "headAdr": "0095",
+      "totalAdrs": 15,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0095",
         "0091",
         "0090",
@@ -10497,9 +10565,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/figma-read.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0096",
+      "totalAdrs": 7,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0096",
         "0051",
         "0050",
@@ -10562,9 +10631,10 @@
       ]
     },
     "plugin/lib/github-write.mjs": {
-      "totalAdrs": 14,
-      "headAdr": "0097",
+      "totalAdrs": 15,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0097",
         "0076",
         "0067",
@@ -11120,9 +11190,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0096",
+      "totalAdrs": 9,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0096",
         "0095",
         "0091",
@@ -11165,9 +11236,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-invariants-registry.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0091",
+      "totalAdrs": 4,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0091",
         "0084",
         "0082"
@@ -12386,9 +12458,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 22,
-      "headAdr": "0095",
+      "totalAdrs": 23,
+      "headAdr": "0098",
       "governingAdrs": [
+        "0098",
         "0095",
         "0090",
         "0086",
@@ -12536,6 +12609,15 @@
           ]
         }
       ],
+      "historicalAdrs": []
+    },
+    "plugin/lib/source-pin-links.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0098",
+      "governingAdrs": [
+        "0098"
+      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/source-pins.mjs": {
@@ -22660,6 +22742,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/figma-read.mjs",
+      "to": "plugin/lib/source-pin-links.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/context-firewall-gate.mjs",
       "kind": "dynamic-imports"
@@ -22797,6 +22884,11 @@
     {
       "from": "plugin/lib/github-write.mjs",
       "to": "plugin/lib/draft-lint.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/github-write.mjs",
+      "to": "plugin/lib/figma-read.mjs",
       "kind": "imports"
     },
     {
@@ -24482,6 +24574,11 @@
     {
       "from": "plugin/lib/session-hooks.mjs",
       "to": "plugin/lib/runtime-broker.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-hooks.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
       "kind": "imports"
     },
     {
@@ -32126,6 +32223,41 @@
     },
     {
       "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-b-parity-freshness-and-figma-verify.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-b-parity-freshness-and-figma-verify.test.mjs",
+      "to": "plugin/lib/figma-read.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-b-parity-freshness-and-figma-verify.test.mjs",
+      "to": "plugin/lib/github-write.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-b-parity-freshness-and-figma-verify.test.mjs",
+      "to": "plugin/lib/kit-invariants-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-b-parity-freshness-and-figma-verify.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-b-parity-freshness-and-figma-verify.test.mjs",
+      "to": "plugin/lib/task-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-b-parity-freshness-and-figma-verify.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

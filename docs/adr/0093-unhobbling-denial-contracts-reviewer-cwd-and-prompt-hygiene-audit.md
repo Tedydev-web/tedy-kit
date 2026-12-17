@@ -1,6 +1,6 @@
 # 0093: Unhobbling Batch A — ADR 0067 denial-contract sync, `reviewer-gate` `domain-check` cwd contract, always-loaded prompt hygiene, and `kit-audit` self-checks
 
-Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md).
+Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`).
 
 ## Context
 

@@ -4,7 +4,7 @@ import { CLI_CAPABILITIES } from "./cli-registry.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
 import { isScaffoldStubCli, kitSkills } from "./kit-checks.mjs";
 import { moduleBoundaryErrors, moduleConcentrationMetrics } from "./kit-graph.mjs";
-import { FIXED_CEILINGS_REGISTRY, controlAvailabilityErrors, dataFlowEgressErrors, fixedCeilingRegistryErrors, readMaskedConstExpression } from "./kit-invariants-registry.mjs";
+import { FIXED_CEILINGS_REGISTRY, controlAvailabilityErrors, dataFlowEgressErrors, fixedCeilingRegistryErrors, readMaskedConstExpression, styleEnforcementRegistryErrors } from "./kit-invariants-registry.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { trackerWriters } from "./tracker.mjs";
 import { evaluateSkillRoutingLexical } from "./verified-eval.mjs";
@@ -751,6 +751,7 @@ export function runGovernanceChecks(repo, manifest) {
     ...dataFlowEgressErrors(repo),
     ...controlAvailabilityErrors(repo, manifest),
     ...fixedCeilingRegistryErrors(repo, manifest),
+    ...styleEnforcementRegistryErrors(repo),
     ...scanRepoCriticalRegexes(repo),
     ...routing.failures.map((f) => `skill-routing: ${f}`),
   ];
