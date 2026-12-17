@@ -106,10 +106,24 @@ function parseCli(argv, state = stateDir()) {
   const cmds = [];
   let explicitSession = process.env.TEDY_SESSION_ID || "";
   let cwd = process.cwd();
+  let error = "";
   for (let index = 0; index < rest.length; index += 1) {
     const token = rest[index];
     if (token === "--") {
-      const remainder = joinShellArgs(rest.slice(index + 1));
+      const tail = rest.slice(index + 1);
+      if (tail.length > 1) {
+        let cmdIdx = 0;
+        while (cmdIdx < tail.length && ENV_ASSIGN_ARG.test(String(tail[cmdIdx] ?? "")) && !/\s/.test(String(tail[cmdIdx] ?? ""))) {
+          cmdIdx += 1;
+        }
+        const candidate = String(tail[cmdIdx] ?? "");
+        const hasMoreAfterCmd = cmdIdx < tail.length - 1;
+        if (hasMoreAfterCmd && /\s/.test(candidate) && !existsSync(candidate)) {
+          error = 'outbox: pass multiple commands with repeated --cmd "<cmd1>" --cmd "<cmd2>" (after --, pass one command\'s argv tokens or one quoted string)';
+          break;
+        }
+      }
+      const remainder = joinShellArgs(tail);
       if (remainder) cmds.push(remainder);
       break;
     }
@@ -117,7 +131,7 @@ function parseCli(argv, state = stateDir()) {
     else if (token === "--session" && rest[index + 1]) explicitSession = rest[(index += 1)];
     else if (token === "--cwd" && rest[index + 1]) cwd = resolve(rest[(index += 1)]);
   }
-  return { verb, cmds, explicitSession, session: resolveOutboxSession(explicitSession, { state, verb, cwd }), cwd };
+  return { verb, cmds, explicitSession, session: resolveOutboxSession(explicitSession, { state, verb, cwd }), cwd, error };
 }
 
 export function loadOutbox(session = "default", { state = stateDir(), now = Date.now() } = {}) {
@@ -133,7 +147,11 @@ export function loadOutbox(session = "default", { state = stateDir(), now = Date
 
 export function run(argv = process.argv.slice(2)) {
   const state = stateDir();
-  const { verb, cmds, explicitSession, session, cwd } = parseCli(argv, state);
+  const { verb, cmds, explicitSession, session, cwd, error } = parseCli(argv, state);
+  if (error) {
+    process.stderr.write(`${error}\n`);
+    return exitAfterOutput(2);
+  }
   if (verb === "stage") {
     if (!cmds.length) {
       process.stderr.write("usage: outbox.mjs stage --cmd \"<command>\" [--cmd \"<command2>\"] [--cwd <dir>] [--session <id>]\n");
