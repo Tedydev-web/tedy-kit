@@ -1,6 +1,6 @@
 # 0096: Figma element-targeted pinning, wireframe preview, bare-ID lint, and stable node hashing
 
-Status: accepted 2026-12-17 (user decisions: local 0-extra-image-call SVG wireframe preview + Spatial Receipt by default with optional `--screenshot` PNG overlay; hard-block bare Figma node IDs, `SECTION`/hidden containers, and ungrounded screen pins while keeping soft warnings for Figma comment length > 280 chars and multi-item numbered lists; bundle `fontPostScriptName` hash stabilization). Extends [ADR 0005](0005-comments-for-non-developers.md), [ADR 0050](0050-the-roles-ask-whether-a-figma-frame-changed-since-it-was-pinned-before-they-read-it.md), and [ADR 0051](0051-one-rounded-frame-hash-serves-snapshot-diff-and-every-pin.md).
+Status: accepted 2026-12-17 (user decisions: local 0-extra-image-call SVG wireframe preview + Spatial Receipt by default with optional `--screenshot` PNG overlay; hard-block bare Figma node IDs, `SECTION`/hidden containers, and ungrounded screen pins while keeping soft warnings for Figma comment length > 280 chars and multi-item numbered lists; bundle `fontPostScriptName` hash stabilization). Extends [ADR 0005](0005-comments-for-non-developers.md), [ADR 0050](0050-the-roles-ask-whether-a-figma-frame-changed-since-it-was-pinned-before-they-read-it.md), and [ADR 0051](0051-one-rounded-frame-hash-serves-snapshot-diff-and-every-pin.md). Extended by [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (lifts bare Figma node ID refusal to all comment and tracker channels and hardens reply/git gates).
 
 ## Context
 

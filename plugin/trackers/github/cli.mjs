@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { resolveMap } from "../../lib/project-map.mjs";
 import { secretShaped } from "../../lib/public-scan.mjs";
 import { findUnsafeUnicode, stripTerminalControls } from "../../lib/unicode-safety.mjs";
+import { findBareFigmaNodeIds } from "../../lib/draft-prose-lint.mjs";
 import { approvalLines, renderRollbackItem } from "../../lib/publish-approval-render.mjs";
 import { withRecords } from "../../lib/record-lock.mjs";
 import { describePin } from "../../lib/source-pins.mjs";
@@ -104,6 +105,11 @@ async function comment(repo, number, flags, recorded) {
   const unsafeUni = findUnsafeUnicode(body);
   if (unsafeUni.length) {
     console.log(`refused: unsafe invisible/Bidi Unicode (${unsafeUni[0].kind} ${unsafeUni[0].codePoint} at line ${unsafeUni[0].line}) in the comment body; remove it`);
+    return 1;
+  }
+  const bareFigma = findBareFigmaNodeIds(body, { stripCode: true });
+  if (bareFigma.length) {
+    console.log(`refused: bare Figma node id(s) ${bareFigma.slice(0, 3).join(", ")} in the comment body; link the Figma frame URL instead`);
     return 1;
   }
   const current = readIssue(repo, number);

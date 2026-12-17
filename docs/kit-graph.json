@@ -39,7 +39,7 @@
       "date": "2026-10-07",
       "authority": "partially-amended",
       "position": null,
-      "statusLine": "Status: accepted (2026-10-07 to 2026-10-08, recorded 2026-10-17). Amended by [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) (gate config), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md) (approval modes and one approval per action), and [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (structured `[AP-<8hex>]` question grants replace shell permission prompts while user ownership of publishing, merges, and releases stays).",
+      "statusLine": "Status: accepted (2026-10-07 to 2026-10-08, recorded 2026-10-17). Amended by [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) (gate config), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md) (approval modes and one approval per action), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (structured `[AP-<8hex>]` question grants replace shell permission prompts while user ownership of publishing, merges, and releases stays), and [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (restores pre-push tracked dirty-tree denial and blocks commit AI-attribution/Co-Authored-By trailers in `git-gate.mjs`).",
       "decisionBullets": [
         "Everything published under the user's name starts as a draft and goes out after approval (rule 3).",
         "Merging and resolving threads belong to the user (rule 4).",
@@ -60,9 +60,14 @@
         {
           "id": "0067",
           "kind": "amends"
+        },
+        {
+          "id": "0097",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
+        "0097",
         "0093",
         "0092",
         "0081",
@@ -193,7 +198,7 @@
       "date": "2026-10-15",
       "authority": "governing",
       "position": null,
-      "statusLine": "Status: accepted (2026-10-15, recorded 2026-10-17). Extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (hard-refuse bare Figma node IDs outside URLs/quotes and emit soft length/multi-item warnings for Figma comments).",
+      "statusLine": "Status: accepted (2026-10-15, recorded 2026-10-17). Extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (hard-refuse bare Figma node IDs outside URLs/quotes and emit soft length/multi-item warnings for Figma comments) and [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (lifts bare Figma node ID refusal to Google Doc, PR review, tracker task, and tracker comment channels, plus blocks addressing PM/designers as `\"e\"` in Vietnamese chat comments).",
       "decisionBullets": [
         "A Doc or Figma comment reads like a quick teammate chat and names only a business rule that changes, or a place that is missing, wrong, redundant, contradictory or infeasible in wh",
         "Any scope cut that touches an existing rule goes to the user (rule 8)."
@@ -202,6 +207,10 @@
       "successors": [
         {
           "id": "0096",
+          "kind": "extends"
+        },
+        {
+          "id": "0097",
           "kind": "extends"
         }
       ],
@@ -5067,7 +5076,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-17 (user decisions: local 0-extra-image-call SVG wireframe preview + Spatial Receipt by default with optional `--screenshot` PNG overlay; hard-block bare Figma node IDs, `SECTION`/hidden containers, and ungrounded screen pins while keeping soft warnings for Figma comment length > 280 chars and multi-item numbered lists; bundle `fontPostScriptName` hash stabilization). Extends [ADR 0005](0005-comments-for-non-developers.md), [ADR 0050](0050-the-roles-ask-whether-a-figma-frame-changed-since-it-was-pinned-before-they-read-it.md), and [ADR 0051](0051-one-rounded-frame-hash-serves-snapshot-diff-and-every-pin.md).",
+      "statusLine": "Status: accepted 2026-12-17 (user decisions: local 0-extra-image-call SVG wireframe preview + Spatial Receipt by default with optional `--screenshot` PNG overlay; hard-block bare Figma node IDs, `SECTION`/hidden containers, and ungrounded screen pins while keeping soft warnings for Figma comment length > 280 chars and multi-item numbered lists; bundle `fontPostScriptName` hash stabilization). Extends [ADR 0005](0005-comments-for-non-developers.md), [ADR 0050](0050-the-roles-ask-whether-a-figma-frame-changed-since-it-was-pinned-before-they-read-it.md), and [ADR 0051](0051-one-rounded-frame-hash-serves-snapshot-diff-and-every-pin.md). Extended by [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (lifts bare Figma node ID refusal to all comment and tracker channels and hardens reply/git gates).",
       "decisionBullets": [
         "**Stable Figma node hashing (`plugin/lib/figma-comments.mjs`, `plugin/lib/figma-read.mjs`, `plugin/lib/figma-changes.mjs`).** Strip volatile `fontPostScriptName` before hashing in ",
         "**Container validation and element-targeted `FrameOffsetRegion` pinning (`plugin/lib/figma-comments.mjs`, `plugin/lib/source-pins.mjs`, `plugin/lib/publish-args.mjs`, `plugin/lib/p",
@@ -5090,7 +5099,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0097",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0096"
       ],
@@ -5109,6 +5123,51 @@
         "plugin/skills/pm/SKILL.md",
         "plugin/skills/pm/references/anti-rationalization.md",
         "plugin/skills/pm/references/comment-channels.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0097",
+      "file": "docs/adr/0097-wave-a-cross-channel-enforcement-and-git-hygiene.md",
+      "title": "Wave A Cross-Channel Rule Enforcement, Reply Target Guards, and Git Hygiene Gates",
+      "date": "2026-12-17",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-17 (user approved 5-line Wave A plan after systemic Two-Strike audit of `v0.76.2`). Amends [ADR 0002](0002-publishing-and-push-approval.md); extends [ADR 0005](0005-comments-for-non-developers.md) and [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md).",
+      "decisionBullets": [
+        "**Cross-channel bare Figma node ID & Vietnamese reader-address blocks (`plugin/lib/draft-prose-lint.mjs`, `plugin/trackers/openproject/cli.mjs`, `plugin/trackers/github/cli.mjs`).*",
+        "Extract shared `findBareFigmaNodeIds(text, { stripCode })` and apply it across `figma`, `doc`, `pr-comment`/`pr-reply` (`stripCode: true`), `plugin/lib/task-lint.mjs`, `plugin/trac",
+        "Reject Vietnamese reader-addressing `\"e\"` patterns (`nha e`, `đúng ko e?`, `đúng ko e ạ`, `chưa e nhé?`, `ơi e`) in `lintChatComment` (`lang === \"vi\"`) using Unicode-safe boundarie",
+        "**High-precision `plugin/lib/task-lint.mjs` escalations.**",
+        "Upgrade `design-ref-bare` and `desc-impl-leak` (on `task`, `user story`, `epic`; `bug` stays exempt) from `WARN` to `BLOCK`, requiring alphabetic file extensions in `PATHY` and str",
+        "Add `BLOCK` rules `draft-slug-leak` and `checklist-backend-closing`."
+      ],
+      "predecessors": [
+        {
+          "id": "0002",
+          "kind": "amends"
+        },
+        {
+          "id": "0005",
+          "kind": "extends"
+        },
+        {
+          "id": "0096",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0097"
+      ],
+      "livePaths": [
+        "plugin/gates/git-gate.mjs",
+        "plugin/lib/draft-prose-lint.mjs",
+        "plugin/lib/gdoc-comments.mjs",
+        "plugin/lib/github-write.mjs",
+        "plugin/lib/task-lint.mjs",
+        "plugin/trackers/github/cli.mjs",
+        "plugin/trackers/openproject/cli.mjs"
       ],
       "historicalPaths": []
     }
@@ -6301,6 +6360,24 @@
       "target": "0051",
       "kind": "extends",
       "clause": "extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (bumped `HASH_SCHEME` to `3` when stripping volatile `fontPostScriptName` from `su"
+    },
+    {
+      "source": "0097",
+      "target": "0002",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) (gate config), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md) (approval modes"
+    },
+    {
+      "source": "0097",
+      "target": "0005",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0096](0096-figma-element-targeted-pinning-wireframe-preview-and-bare-id-lint.md) (hard-refuse bare Figma node IDs outside URLs/quotes and emit soft length/multi-it"
+    },
+    {
+      "source": "0097",
+      "target": "0096",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (lifts bare Figma node ID refusal to all comment and tracker channels and hardens reply/git gates)"
     }
   ],
   "movedPaths": {
@@ -8960,9 +9037,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/git-gate.mjs": {
-      "totalAdrs": 27,
-      "headAdr": "0093",
+      "totalAdrs": 28,
+      "headAdr": "0097",
       "governingAdrs": [
+        "0097",
         "0093",
         "0078",
         "0075",
@@ -9077,7 +9155,8 @@
           "overriddenOrAmendedBy": [
             "0027 (amends)",
             "0035 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0097 (amends)"
           ]
         }
       ],
@@ -10190,9 +10269,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/draft-prose-lint.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0096",
+      "totalAdrs": 3,
+      "headAdr": "0097",
       "governingAdrs": [
+        "0097",
         "0096",
         "0091"
       ],
@@ -10353,9 +10433,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/gdoc-comments.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0030",
+      "totalAdrs": 6,
+      "headAdr": "0097",
       "governingAdrs": [
+        "0097",
         "0030",
         "0023"
       ],
@@ -10381,9 +10462,10 @@
       ]
     },
     "plugin/lib/github-write.mjs": {
-      "totalAdrs": 13,
-      "headAdr": "0076",
+      "totalAdrs": 14,
+      "headAdr": "0097",
       "governingAdrs": [
+        "0097",
         "0076",
         "0067",
         "0064",
@@ -11851,7 +11933,8 @@
           "overriddenOrAmendedBy": [
             "0027 (amends)",
             "0035 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0097 (amends)"
           ]
         }
       ],
@@ -12457,9 +12540,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/task-lint.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0076",
+      "totalAdrs": 7,
+      "headAdr": "0097",
       "governingAdrs": [
+        "0097",
         "0076",
         "0074",
         "0025"
@@ -16519,7 +16603,8 @@
           "overriddenOrAmendedBy": [
             "0027 (amends)",
             "0035 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0097 (amends)"
           ]
         }
       ],
@@ -16605,7 +16690,8 @@
           "overriddenOrAmendedBy": [
             "0027 (amends)",
             "0035 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0097 (amends)"
           ]
         }
       ],
@@ -18986,9 +19072,10 @@
       "historicalAdrs": []
     },
     "plugin/trackers/github/cli.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0076",
+      "totalAdrs": 4,
+      "headAdr": "0097",
       "governingAdrs": [
+        "0097",
         "0076",
         "0067",
         "0025"
@@ -19082,9 +19169,10 @@
       "historicalAdrs": []
     },
     "plugin/trackers/openproject/cli.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0076",
+      "totalAdrs": 7,
+      "headAdr": "0097",
       "governingAdrs": [
+        "0097",
         "0076",
         "0067",
         "0025"
@@ -20359,6 +20447,16 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/gdoc-comments.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/github-write.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/lib/kit-checks.mjs",
       "kind": "specifies"
     },
@@ -20390,6 +20488,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/lib/studio-reply.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/task-lint.mjs",
       "kind": "specifies"
     },
     {
@@ -20645,6 +20748,16 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/tests/skill-size.test.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/trackers/github/cli.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/trackers/openproject/cli.mjs",
       "kind": "specifies"
     },
     {
@@ -24550,6 +24663,11 @@
     {
       "from": "plugin/lib/task-lint.mjs",
       "to": "plugin/lib/cli-exit.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/task-lint.mjs",
+      "to": "plugin/lib/draft-prose-lint.mjs",
       "kind": "imports"
     },
     {
@@ -31853,6 +31971,41 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/lib/draft-prose-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/lib/gdoc-comments.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/lib/github-write.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/lib/task-lint.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/tests/fake-services-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/wave-a-cross-channel-enforcement.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/wave3-contracts.test.mjs",
       "to": "plugin/lib/domain-check.mjs",
       "kind": "tests"
@@ -31915,6 +32068,11 @@
     {
       "from": "plugin/trackers/github/cli.mjs",
       "to": "plugin/lib/cli-exit.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/github/cli.mjs",
+      "to": "plugin/lib/draft-prose-lint.mjs",
       "kind": "imports"
     },
     {
@@ -32050,6 +32208,11 @@
     {
       "from": "plugin/trackers/openproject/cli.mjs",
       "to": "plugin/lib/draft-lint.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/trackers/openproject/cli.mjs",
+      "to": "plugin/lib/draft-prose-lint.mjs",
       "kind": "imports"
     },
     {
@@ -32207,7 +32370,7 @@
         {
           "file": "plugin/trackers/openproject/cli.mjs",
           "fanIn": 2,
-          "fanOut": 17,
+          "fanOut": 18,
           "sharedKernelExempt": false
         },
         {

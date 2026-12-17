@@ -562,7 +562,7 @@ test("M08, M09, M12, M16, M17, M18, M19, M20, M21, M22, M23, M24, M26, M28: revi
     estimate: 4,
     description: "## Scope\nUpdate src/auth/login.ts for seamless intuitive login.\n\n## Checklist\n- [ ] Wire form\n\n## Acceptance Criteria\n- [ ] Fast user-friendly flow\n",
   });
-  assert.ok(wpWarns.some((f) => f.rule === "desc-impl-leak" && f.severity === "WARN"));
+  assert.ok(wpWarns.some((f) => f.rule === "desc-impl-leak" && f.severity === "BLOCK"));
   assert.ok(wpWarns.some((f) => f.rule === "ac-vague" && f.severity === "WARN"));
 
   assert.equal(canonicalJson({ b: 1, a: 2, skip: undefined }), '{"a":2,"b":1}');

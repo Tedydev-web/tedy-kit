@@ -224,6 +224,13 @@ export const alreadyPosted = (comments, command, target, body) =>
     ? comments.some((comment) => comment.id === target && comment.replies.some((reply) => squash(reply.content) === squash(body)))
     : comments.some((comment) => !comment.resolved && squash(comment.content) === squash(body));
 
+export function replyTarget(comments, commentId) {
+  const comment = comments.find((candidate) => candidate.id === commentId);
+  if (!comment) throw new Error(`no comment ${commentId} in the Doc`);
+  if (comment.resolved) throw new Error(`thread ${commentId} is already resolved; open a new anchored comment on the relevant passage instead of replying to a resolved thread`);
+  return comment;
+}
+
 export function editTarget(comments, commentId, replyId) {
   const comment = comments.find((candidate) => candidate.id === commentId);
   if (!comment) throw new Error(`no comment ${commentId} in the Doc`);
@@ -302,8 +309,14 @@ async function main(input) {
     const body = readBody(flags);
     const google = await session(flags, command === "anchor");
     return withRecords([docKey(google.doc)], async (recorded) => {
-      if (alreadyPosted(await listComments(google), command, target, body)) throw new Error(`the Doc already has this ${command === "reply" ? `reply in thread ${target}` : "comment"}; nothing posted`);
+      const existing = await listComments(google);
+      if (command === "reply") {
+        const foundThread = existing.find((candidate) => candidate.id === target);
+        if (foundThread?.resolved) replyTarget(existing, target);
+      }
+      if (alreadyPosted(existing, command, target, body)) throw new Error(`the Doc already has this ${command === "reply" ? `reply in thread ${target}` : "comment"}; nothing posted`);
       const { notices } = await recheckDocTarget(google.doc, flags["body-file"], relintDoc(flags["body-file"], google.doc), { texts: [body] });
+      if (command === "reply") replyTarget(existing, target);
       const approve = () => {
         sayNotices(notices);
       };

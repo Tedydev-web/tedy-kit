@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { closeSync, existsSync, readFileSync, readSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
 import { githubWriteDryRun, isDraft, parseFlags, stashVerdict, withoutRepoFlags } from "../lib/cli-flags.mjs";
 import { commandHead } from "../lib/gate-log-call.mjs";
-import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, openRegularFileReadOnly, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
 import { batchSummary, itemCommand, MOVES_REFUSAL, movesAllowed, parseArgs, readBatch, shownSummary, SHOWS_REFUSAL } from "../lib/publish-batch.mjs";
 import { readInfra } from "../lib/deploy-inventory.mjs";
@@ -461,6 +461,175 @@ const realDir = (path) => {
   }
 };
 
+const CO_AUTHOR_TRAILER = /^\s*co-authored-by\s*:/im;
+const AI_ATTRIBUTION_LINE = /^\s*(?:🤖\s*)?(?:generated\s+(?:with|by)|authored\s+by|signed-off-by)\s*:?[^\n]*\b(?:claude|anthropic|copilot|cursor|gemini|antigravity|openai|chatgpt|windsurf|aider|codex)\b|🤖\s*generated\s+with\b/im;
+const MAX_COMMIT_MSG_BYTES = 65536;
+const COMMIT_BOUNDED_CHUNK = 32768;
+const COMMIT_FLAG_BOUNDARY = /^-(?:m|F|-message|-file|-trailer)(?:=|$)/;
+
+function extractHeredocBodies(raw, { matchLine = null } = {}) {
+  const lines = String(raw ?? "").split(/\r?\n/);
+  const bodies = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = lines[i].match(/<<(-?)\s*(?:'([^']+)'|"([^"]+)"|\\([^\s;&|()<>]+)|([A-Za-z0-9_][\w-]*))/);
+    if (!match) continue;
+    const opener = lines[i];
+    const stripTabs = match[1] === "-";
+    const tag = match[2] ?? match[3] ?? match[4] ?? match[5];
+    const body = [];
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const candidate = stripTabs ? lines[j].replace(/^\t+/, "") : lines[j];
+      if (candidate === tag) {
+        i = j;
+        break;
+      }
+      body.push(lines[j]);
+    }
+    if (!matchLine || matchLine(opener)) bodies.push(body.join("\n"));
+  }
+  return bodies;
+}
+
+function readBoundedRegularFile(fullPath) {
+  let handle;
+  try {
+    handle = openRegularFileReadOnly(fullPath);
+    const size = handle.stat.size;
+    if (size <= MAX_COMMIT_MSG_BYTES) return readFileSync(handle.fd, "utf8");
+    const head = Buffer.alloc(COMMIT_BOUNDED_CHUNK);
+    const tail = Buffer.alloc(COMMIT_BOUNDED_CHUNK);
+    const headLen = readSync(handle.fd, head, 0, COMMIT_BOUNDED_CHUNK, 0);
+    const tailLen = readSync(handle.fd, tail, 0, COMMIT_BOUNDED_CHUNK, Math.max(0, size - COMMIT_BOUNDED_CHUNK));
+    return `${head.subarray(0, headLen).toString("utf8")}\n${tail.subarray(0, tailLen).toString("utf8")}`;
+  } finally {
+    if (handle) closeSync(handle.fd);
+  }
+}
+
+function isCommitNoOp(segment, dir) {
+  const tokens = commandTokens(segment);
+  const [program, ...args] = tokens;
+  const dashed = program?.match(DASHED_GIT)?.[1];
+  const words = dashed ? [dashed, ...args] : args;
+  const { index } = gitOptions(words, dir);
+  const { flags } = parseGitSubcommandArgs(words.slice(index + 1));
+  if (flags.some((w) => w === "-h" || w === "--help")) return true;
+  return isDryRunActive(flags);
+}
+
+export function commitAttributionRefusal(segment, dir, rawCommand = segment, { cwd = dir, pipedFrom = "" } = {}) {
+  const tokens = commandTokens(segment);
+  const [program, ...args] = tokens;
+  const dashed = program?.match(DASHED_GIT)?.[1];
+  const words = dashed ? [dashed, ...args] : args;
+  const { index } = gitOptions(words, dir);
+  const after = words.slice(index + 1);
+  const texts = [];
+  const missingFiles = [];
+  let readsStdin = false;
+  const readCommitFile = (filePath) => {
+    if (!filePath) return;
+    if (filePath === "-") {
+      readsStdin = true;
+      return;
+    }
+    const expanded = expandHome(filePath);
+    const candidates = [resolve(cwd, expanded)];
+    const alt = resolve(dir, expanded);
+    if (alt !== candidates[0]) candidates.push(alt);
+    for (const full of candidates) {
+      try {
+        texts.push(readBoundedRegularFile(full));
+        return;
+      } catch (error) {
+        if (error?.code !== "ENOENT") {
+          logGate({ hook: "git-gate", decision: "commit-file-skip", file: filePath, error: error?.code ?? error?.message ?? "unreadable" });
+          return;
+        }
+      }
+    }
+    missingFiles.push(filePath);
+    logGate({ hook: "git-gate", decision: "commit-file-skip", file: filePath, error: "ENOENT" });
+  };
+  for (let i = 0; i < after.length; i += 1) {
+    const token = after[i];
+    if (token === "--") break;
+    if (token === "-m" || token === "--message" || token === "--trailer") {
+      const next = after[i + 1];
+      if (next !== undefined && !COMMIT_FLAG_BOUNDARY.test(next)) {
+        texts.push(next);
+        i += 1;
+      }
+    } else if (token.startsWith("--message=")) {
+      texts.push(token.slice("--message=".length));
+    } else if (token.startsWith("--trailer=")) {
+      texts.push(token.slice("--trailer=".length));
+    } else if (token === "-F" || token === "--file") {
+      const next = after[i + 1];
+      if (next !== undefined && !COMMIT_FLAG_BOUNDARY.test(next)) {
+        readCommitFile(next);
+        i += 1;
+      }
+    } else if (token.startsWith("--file=")) {
+      readCommitFile(token.slice("--file=".length));
+    } else if (token.startsWith("-") && !token.startsWith("--") && token.length > 1) {
+      for (let c = 1; c < token.length; c += 1) {
+        const ch = token[c];
+        if (ch === "m") {
+          const rest = token.slice(c + 1);
+          if (rest) texts.push(rest);
+          else if (after[i + 1] !== undefined && !COMMIT_FLAG_BOUNDARY.test(after[i + 1])) texts.push(after[(i += 1)]);
+          break;
+        }
+        if (ch === "F") {
+          const rest = token.slice(c + 1);
+          if (rest) readCommitFile(rest);
+          else if (after[i + 1] !== undefined && !COMMIT_FLAG_BOUNDARY.test(after[i + 1])) readCommitFile(after[(i += 1)]);
+          break;
+        }
+      }
+    }
+  }
+  const rawTokens = tokenize(segment);
+  for (let i = 0; i < rawTokens.length; i += 1) {
+    if (rawTokens[i] === "<<<" && rawTokens[i + 1] !== undefined) texts.push(rawTokens[i + 1]);
+    else if (rawTokens[i].startsWith("<<<") && rawTokens[i].length > 3) texts.push(rawTokens[i].slice(3));
+    else if (readsStdin && rawTokens[i] === "<" && rawTokens[i + 1] !== undefined) readCommitFile(rawTokens[i + 1]);
+    else if (readsStdin && rawTokens[i].startsWith("<") && !rawTokens[i].startsWith("<<") && rawTokens[i].length > 1) readCommitFile(rawTokens[i].slice(1));
+  }
+  if (readsStdin && pipedFrom) texts.push(pipedFrom);
+  if (readsStdin || segment.includes("<<")) {
+    texts.push(...extractHeredocBodies(rawCommand, { matchLine: (line) => /\bcommit\b/.test(line) }));
+  }
+  if (missingFiles.length) {
+    texts.push(
+      ...extractHeredocBodies(rawCommand, {
+        matchLine: (line) => missingFiles.some((file) => line.includes(file) || line.includes(basename(file))),
+      }),
+    );
+  }
+  for (const text of texts) {
+    const normalized = String(text ?? "").replace(/\\n/g, "\n");
+    if (CO_AUTHOR_TRAILER.test(normalized) || AI_ATTRIBUTION_LINE.test(normalized)) {
+      return "tedy gate: commit message carries a Co-Authored-By trailer or AI attribution line; drop it and commit with a plain message (personal style: no AI attribution and no co-author trailer).";
+    }
+  }
+  return null;
+}
+
+const repoRootOf = (dir) => realDir(tryGit(dir, ["rev-parse", "--show-toplevel"]) ?? dir);
+
+export function dirtyTreePush(args, dir) {
+  if (isDryRunActive(args) || !existsSync(dir)) return null;
+  const status = tryGit(dir, ["status", "--porcelain", "--untracked-files=no"]);
+  if (!status) return null;
+  const files = status.split("\n").filter(Boolean).map((line) => line.replace(/^\s*[MADRCU?!]{1,2}\s+/, "").trim()).filter(Boolean);
+  if (!files.length) return null;
+  const shown = files.slice(0, 5).join(", ");
+  const extra = files.length > 5 ? `, +${files.length - 5} more` : "";
+  return `tedy gate: tracked file(s) have uncommitted changes in ${dir} (${shown}${extra}); commit or stash them before pushing.`;
+}
+
 export function passStorePush(dir) {
   const { infra, error } = readInfra(profileDir());
   if (error) return `tedy gate: infra.json could not be read, so the gate cannot tell whether this push publishes the pass store (${error}). Allow it only if the user asked for this push.`;
@@ -619,6 +788,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   let rewrite = null;
   let note = null;
   let gitEnv = null;
+  const committedRoots = new Set();
   const askFor = (reason) => {
     asked ??= { allow: false, ask: true, reason };
   };
@@ -661,7 +831,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     }
     return null;
   };
-  for (const { text: segment, piped, dir, comment } of parts) {
+  for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
+    const { text: segment, piped, dir, comment } = parts[partIndex];
     const action = classify(segment, dir);
     if (action.kind === "cd") continue;
     const unreadableWhy = comment ? null : unreadableCause(segment, piped);
@@ -683,9 +854,21 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       gitEnv ??= segment;
       continue;
     }
+    if (action.kind === "commit") {
+      if (comment) continue;
+      const prev = partIndex > 0 && piped ? parts[partIndex - 1].text : "";
+      const attribution = commitAttributionRefusal(segment, action.dir, command, { cwd: dir, pipedFrom: prev });
+      if (attribution) return { allow: false, reason: attribution };
+      if (!isCommitNoOp(segment, action.dir)) committedRoots.add(repoRootOf(action.dir));
+      continue;
+    }
     if (action.kind === "push") {
       const leak = pushedSettingsLeak(action.args, action.dir);
       if (leak) return { allow: false, reason: leak };
+      if (!committedRoots.size || !committedRoots.has(repoRootOf(action.dir))) {
+        const dirty = dirtyTreePush(action.args, action.dir);
+        if (dirty) return { allow: false, reason: dirty };
+      }
       const risk = action.risk ?? (gitEnv ? `\`${gitEnv.slice(0, 120)}\` sets a GIT_ variable that can change where this push goes` : pushRisk(action.args, action.dir, gates.pushExempt));
       if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
       const store = passStorePush(action.dir);

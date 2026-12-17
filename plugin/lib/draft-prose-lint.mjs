@@ -18,10 +18,23 @@ const HEDGE_WEASELS = /\b(?:could potentially|may allow|could be used to|might p
 const DEV_WORDS = /(?<![\p{L}\d_])(BE|FE|backend|frontend|API|endpoint|schema|DB|database|Mongo|payload|relay|worker|cron|webhook|commit|merge|deploy|PR|on-chain|smart contract|contract(?! address)|v\d+)(?![\p{L}\d_])/giu;
 const MAX_LOCATORS = 3;
 const URL_SPAN = /https?:\/\/\S+/gi;
-const BARE_FIGMA_NODE_ID = /(?<![/\w=-])I?\d{3,}:\d{3,}(?:;\d+:\d+)*(?![\w-])/g;
-const NAMED_FIGMA_NODE_ID = /\b(?:frame|node)\s+(I?\d+[:\-]\d+(?:;\d+[:\-]\d+)*)\b/gi;
+const BARE_FIGMA_NODE_ID = /(?<![/\w=:.-])I?\d{3,}:\d{3,}(?:;\d+:\d+)*(?![\w:-])/g;
+const NAMED_FIGMA_NODE_ID = /\b(?:frame|node|figma)\s+(I?\d+:\d+(?:;\d+:\d+)*|I?\d{3,}-\d+(?:;\d+-\d+)*|I?\d+-\d{3,}(?:;\d+-\d+)*)\b/gi;
+const READER_E_ADDRESS_VI = /(?:^|[\s,(])(?:nha|nhé|nhe|ơi|oi|ko|không|hả|ha|chưa|chua|nhỉ|nhi)\s+e(?=$|[?.!,…)]|\s+(?:nha|nhé|nhe|ơi|oi|ạ|ha|hả)(?=$|[^\p{L}\p{M}\p{N}_]))/iu;
 const NUMBERED_LIST_1 = /(?:^|\n)\s*1\.\s/;
 const NUMBERED_LIST_2 = /(?:^|\n)\s*2\.\s/;
+
+export function findBareFigmaNodeIds(text, { stripCode = false } = {}) {
+  let source = String(text ?? "").normalize("NFC");
+  if (stripCode) source = withoutCodeSpans(source, " ");
+  source = source.replace(/"[^"]*"|“[^”]*”/g, '""').replace(URL_SPAN, "");
+  return [
+    ...new Set([
+      ...[...source.matchAll(BARE_FIGMA_NODE_ID)].map((match) => match[0]),
+      ...[...source.matchAll(NAMED_FIGMA_NODE_ID)].map((match) => match[1]),
+    ]),
+  ];
+}
 
 export function commentRules(lang) {
   const rules = COMMENT_RULES[lang];
@@ -77,6 +90,9 @@ export function lintComment(body, lang) {
   if (CURLY_QUOTES.test(withoutCodeSpans(first))) problems.push('use straight double quotes ("...") instead of curly quotes so verbatim UI/PRD quote matching works');
   if (HEDGE_WEASELS.test(withoutSpans(first))) problems.push("avoid vague hedge phrasing; state the concrete defect or reachable condition instead");
   if (FOREIGN_SCRIPT.test(withoutCodeSpans(text, ""))) problems.push("non-Latin characters outside backticks");
+  for (const id of findBareFigmaNodeIds(first, { stripCode: true })) {
+    problems.push(`bare Figma node id "${id}" cannot be searched in Figma; link the Figma frame URL ([Figma](...node-id=...)) instead`);
+  }
   rest.forEach((line, offset) => {
     const previous = offset === 0 ? first : rest[offset - 1];
     if (!line.trim()) return;
@@ -109,15 +125,15 @@ export function lintChatComment(text, channel, lang, locator = prdLocator(undefi
   if (HEDGE_WEASELS.test(withoutSpans(body))) problems.push("avoid vague hedge phrasing; state the concrete defect or reachable condition instead");
   if (FOREIGN_SCRIPT.test(withoutCodeSpans(body, ""))) problems.push("non-Latin characters outside backticks");
   if (channel === "figma" && !/^@\S/.test(body)) problems.push("a Figma comment opens with the @handle of whoever owns the fix");
-  if (channel === "figma") {
-    const bareSource = body.replace(/"[^"]*"|“[^”]*”/g, '""').replace(URL_SPAN, "");
-    const bareIds = new Set([
-      ...[...bareSource.matchAll(BARE_FIGMA_NODE_ID)].map((match) => match[0]),
-      ...[...bareSource.matchAll(NAMED_FIGMA_NODE_ID)].map((match) => match[1]),
-    ]);
-    for (const id of bareIds) {
-      problems.push(`bare Figma node id "${id}" cannot be searched in Figma; pin directly on that frame, describe its position relative to this frame, or link the full Figma URL`);
-    }
+  for (const id of findBareFigmaNodeIds(body)) {
+    problems.push(
+      channel === "figma"
+        ? `bare Figma node id "${id}" cannot be searched in Figma; pin directly on that frame, describe its position relative to this frame, or link the full Figma URL`
+        : `bare Figma node id "${id}" cannot be searched in Figma; link the full Figma frame URL instead`,
+    );
+  }
+  if (lang === "vi" && READER_E_ADDRESS_VI.test(withoutSpans(body))) {
+    problems.push('the writer is always the youngest in the thread: never address the PM or designer as "e" (e.g. "nha e", "đúng ko e?"); end with "ạ" or "nha" instead');
   }
   if (channel === "doc" && /(^|\s)@\S/.test(body)) problems.push("a Doc comment tags nobody");
   const prose = body.replace(/"[^"]*"|“[^”]*”/g, "");

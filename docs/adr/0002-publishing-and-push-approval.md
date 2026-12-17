@@ -1,6 +1,6 @@
 # 0002: Publishing, pushing and asking go through the user
 
-Status: accepted (2026-10-07 to 2026-10-08, recorded 2026-10-17). Amended by [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) (gate config), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md) (approval modes and one approval per action), and [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (structured `[AP-<8hex>]` question grants replace shell permission prompts while user ownership of publishing, merges, and releases stays).
+Status: accepted (2026-10-07 to 2026-10-08, recorded 2026-10-17). Amended by [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) (gate config), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md) (approval modes and one approval per action), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (structured `[AP-<8hex>]` question grants replace shell permission prompts while user ownership of publishing, merges, and releases stays), and [ADR 0097](0097-wave-a-cross-channel-enforcement-and-git-hygiene.md) (restores pre-push tracked dirty-tree denial and blocks commit AI-attribution/Co-Authored-By trailers in `git-gate.mjs`).
 
 ## Context
 - Text posted under the user's name was read as theirs; they answer for every word.
