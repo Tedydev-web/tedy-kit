@@ -273,7 +273,16 @@ test("Voice config validation, fail-safe languageReminder, effective config expl
 test("Eval pruning enforces ADR 0081/0083 kill criterion, verified-eval fails non-zero agy runs, response-eval stages OAuth creds, and profile-guard allows read-only JS .replace()", () => {
   assert.deepEqual(
     Object.keys(evalRubric).sort(),
-    ["estimateAaNoiseFloor", "materializeReadOnlyGraderSnapshot", "removeReadOnlySnapshot", "validateFourStageWitness", "verifyReadOnlyGraderSnapshot"],
+    [
+      "estimateAaNoiseFloor",
+      "gradeSilencePairSet",
+      "gradeTrapFirstRubric",
+      "materializeReadOnlyGraderSnapshot",
+      "removeReadOnlySnapshot",
+      "validateFourStageWitness",
+      "validateJudgePayload",
+      "verifyReadOnlyGraderSnapshot",
+    ],
   );
 
   const agyFailRoot = tempDir("tedy-agy-nonzero-");

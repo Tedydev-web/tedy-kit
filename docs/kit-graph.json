@@ -5389,7 +5389,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke) and [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (fixes non-JSON `tedy sync` Codex summary and adds two-phase multi-host sync precheck + exact `n === 1` `AGENTS.md` marker validation).",
+      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (fixes non-JSON `tedy sync` Codex summary and adds two-phase multi-host sync precheck + exact `n === 1` `AGENTS.md` marker validation), and [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md) (trims routine Codex `PreCompact` notices and adds trap-first, judge key-order, and silence-pair eval helpers).",
       "decisionBullets": [
         "**First-class OpenAI Codex `0.178+` host adapter (`plugin/lib/codex-build.mjs`, `plugin/lib/codex-hook.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/prof",
         "Add `buildCodexPlugin` and `syncCodex` in `plugin/lib/codex-build.mjs` compiling `.codex-plugin/plugin.json`, `skills/tedy-<role>/` (rewriting `AskUserQuestion` -> `request_user_in",
@@ -5419,6 +5419,10 @@
         },
         {
           "id": "0102",
+          "kind": "extends"
+        },
+        {
+          "id": "0105",
           "kind": "extends"
         }
       ],
@@ -5589,7 +5593,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Cycle 1 clean-room upgrade from full live `v0.77.2` telemetry audit, `$300.31` historical eval forensics, 29-source external research ledger, and live Claude Code `2.1.352` probes). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md), and [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Cycle 1 clean-room upgrade from full live `v0.77.2` telemetry audit, `$300.31` historical eval forensics, 29-source external research ledger, and live Claude Code `2.1.352` probes). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md), and [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md). Extended by [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md) (adds fresh-anchor fast-path on `SessionStart:compact`, read-burst advisory, standalone `/tedy:dev` flow, and strict fail-on-unmatched eval stubs).",
       "decisionBullets": [
         "**Profile-guard & CLI registry precision (`plugin/lib/cli-registry.mjs`, `plugin/lib/profile-guard-code.mjs`, `plugin/gates/profile-guard-gate.mjs`):**",
         "Enable `trustedFastPath: true` on `verify-secret.mjs`, verify exact-depth semver sibling `~/.claude/plugins/cache/tedy-kit/tedy/<ver>/{scripts,lib}` via `.claude-plugin/plugin.json",
@@ -5620,7 +5624,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0105",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0103"
       ],
@@ -5705,6 +5714,60 @@
         "plugin/shared/reconcile-flow.md",
         "plugin/shared/standing-decisions.md",
         "plugin/skills/review-pr/references/anti-rationalization.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0105",
+      "file": "docs/adr/0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md",
+      "title": "Cycle 2 session/KB/API hygiene, compaction fast-path, read-burst guard, standalone dev flow, and anti-false-green evals",
+      "date": "2026-12-18",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Cycle 2 clean-room upgrade on `v0.79.0` distilling primary-source findings from `hindsightai/hindsight` `v1.3.2`, `mksglu/context-mode` `v2.2.21`, `oraios/serena`, `rtk-ai/rtk`, and installed `AgentKit`). Extends [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md).",
+      "decisionBullets": [
+        "**Session, KB, API, and NFC path hygiene (`plugin/lib/session-search.mjs`, `plugin/lib/kb-args.mjs`, `plugin/lib/kb-search.mjs`, `plugin/lib/api-request.mjs`, `plugin/lib/project-m",
+        "Bump `session-search.mjs` `SCHEMA_VERSION` to `\"3\"` inside an atomic `BEGIN IMMEDIATE` migration, add 1-pass stack-based `O(n)` `stripHostWrappers` (ASCII-only case fold preserving",
+        "Validate `--kind` against `VALID_KB_KINDS` (`card|note|adr|spec|agenda`, exit `2` on invalid), reject empty/whitespace flag values and `--limit < 1` in `plugin/lib/kb-args.mjs`, an",
+        "Track `crossOriginRedirect` across every redirect hop (catching `A -> B -> A` SSO bounces) and `finalUrl` in `plugin/lib/api-request.mjs` `send()`, and throw a clear error in `requ",
+        "NFC-normalize path comparisons in `plugin/lib/project-map.mjs` (`resolveMap`, `byRepository`, `unlistedRepoWarning`) and `plugin/lib/project-marker.mjs` (`noMapHint`) while keeping",
+        "**Compaction fast-path, Codex `PreCompact` hygiene, read-burst nudge, and `hook-io` bounds (`plugin/lib/session-hooks.mjs`, `plugin/lib/codex-hook.mjs`, `plugin/lib/context-pressur"
+      ],
+      "predecessors": [
+        {
+          "id": "0100",
+          "kind": "extends"
+        },
+        {
+          "id": "0103",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0105"
+      ],
+      "livePaths": [
+        "plugin/agents/reviewer.md",
+        "plugin/gates/context-firewall-gate.mjs",
+        "plugin/lib/anthropic-model-fixture.mjs",
+        "plugin/lib/api-request.mjs",
+        "plugin/lib/codex-hook.mjs",
+        "plugin/lib/context-pressure.mjs",
+        "plugin/lib/dual-host-smoke.mjs",
+        "plugin/lib/eval-rubric-harness.mjs",
+        "plugin/lib/hook-io.mjs",
+        "plugin/lib/kb-args.mjs",
+        "plugin/lib/kb-search.mjs",
+        "plugin/lib/kit-invariants-registry.mjs",
+        "plugin/lib/kit-telemetry.mjs",
+        "plugin/lib/project-map.mjs",
+        "plugin/lib/project-marker.mjs",
+        "plugin/lib/session-hooks.mjs",
+        "plugin/lib/session-search.mjs",
+        "plugin/lib/verified-eval.mjs",
+        "plugin/shared/reviewer-reply.md",
+        "plugin/shared/setup-flow.md"
       ],
       "historicalPaths": []
     }
@@ -7053,6 +7116,18 @@
       "target": "0102",
       "kind": "extends",
       "clause": "Extended by [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds Wave 2 global 6-state anti-laundering trust machine, honest"
+    },
+    {
+      "source": "0105",
+      "target": "0100",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room"
+    },
+    {
+      "source": "0105",
+      "target": "0103",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md) (adds fresh-anchor fast-path on `SessionStart:compact`, read-burst advisory, standalone"
     }
   ],
   "movedPaths": {
@@ -9451,9 +9526,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 26,
-      "headAdr": "0104",
+      "totalAdrs": 27,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0104",
         "0103",
         "0098",
@@ -9731,9 +9807,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/context-firewall-gate.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0078",
+      "totalAdrs": 5,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0078",
         "0077",
         "0076",
@@ -10421,9 +10498,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/anthropic-model-fixture.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0081",
+      "totalAdrs": 2,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0081"
       ],
       "partiallyAmendedAdrs": [],
@@ -10528,9 +10606,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/api-request.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0101",
+      "totalAdrs": 7,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0101",
         "0092",
         "0078",
@@ -10677,9 +10756,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/codex-hook.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0100",
+      "totalAdrs": 2,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0100"
       ],
       "partiallyAmendedAdrs": [],
@@ -10743,6 +10823,15 @@
       "headAdr": "0100",
       "governingAdrs": [
         "0100"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/context-pressure.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0105",
+      "governingAdrs": [
+        "0105"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -11038,9 +11127,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/dual-host-smoke.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0091",
+      "totalAdrs": 7,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0091",
         "0090",
         "0081",
@@ -11061,9 +11151,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/eval-rubric-harness.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0100",
+      "totalAdrs": 4,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0100",
         "0083",
         "0081"
@@ -11301,9 +11392,10 @@
       ]
     },
     "plugin/lib/hook-io.mjs": {
-      "totalAdrs": 18,
-      "headAdr": "0101",
+      "totalAdrs": 19,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0101",
         "0090",
         "0084",
@@ -11700,10 +11792,20 @@
       ],
       "historicalAdrs": []
     },
-    "plugin/lib/kb-search.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0079",
+    "plugin/lib/kb-args.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/kb-search.mjs": {
+      "totalAdrs": 4,
+      "headAdr": "0105",
+      "governingAdrs": [
+        "0105",
         "0079",
         "0076",
         "0071"
@@ -11851,9 +11953,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-invariants-registry.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0104",
+      "totalAdrs": 7,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0104",
         "0101",
         "0098",
@@ -11865,9 +11968,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-telemetry.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0100",
+      "totalAdrs": 9,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0100",
         "0091",
         "0090",
@@ -12521,9 +12625,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/project-map.mjs": {
-      "totalAdrs": 13,
-      "headAdr": "0101",
+      "totalAdrs": 14,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0101",
         "0100",
         "0067",
@@ -12563,9 +12668,10 @@
       ]
     },
     "plugin/lib/project-marker.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0037",
+      "totalAdrs": 2,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0037"
       ],
       "partiallyAmendedAdrs": [],
@@ -13109,9 +13215,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 25,
-      "headAdr": "0103",
+      "totalAdrs": 26,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0103",
         "0100",
         "0098",
@@ -13196,9 +13303,10 @@
       ]
     },
     "plugin/lib/session-search.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0101",
+      "totalAdrs": 6,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0101",
         "0090",
         "0089",
@@ -13501,9 +13609,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0103",
+      "totalAdrs": 12,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0103",
         "0102",
         "0100",
@@ -14452,9 +14561,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/reviewer-reply.md": {
-      "totalAdrs": 5,
-      "headAdr": "0089",
+      "totalAdrs": 6,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0089",
         "0088",
         "0080",
@@ -14524,9 +14634,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/setup-flow.md": {
-      "totalAdrs": 14,
-      "headAdr": "0068",
+      "totalAdrs": 15,
+      "headAdr": "0105",
       "governingAdrs": [
+        "0105",
         "0068",
         "0064",
         "0037",
@@ -20799,6 +20910,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/lib/project-marker.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/lib/record-lock.mjs",
       "kind": "specifies"
     },
@@ -21204,12 +21320,22 @@
     },
     {
       "from": "docs/specs/research-governance.md",
+      "to": "plugin/lib/dual-host-smoke.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
       "to": "plugin/lib/eval-rubric-harness.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/research-governance.md",
       "to": "plugin/lib/evidence.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
+      "to": "plugin/lib/kb-args.mjs",
       "kind": "specifies"
     },
     {
@@ -23100,6 +23226,11 @@
     {
       "from": "plugin/lib/context-pressure.mjs",
       "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/context-pressure.mjs",
+      "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
     },
     {
@@ -26095,6 +26226,11 @@
     {
       "from": "plugin/lib/undo.mjs",
       "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/verified-eval.mjs",
+      "to": "plugin/lib/anthropic-model-fixture.mjs",
       "kind": "imports"
     },
     {
@@ -33594,6 +33730,91 @@
     },
     {
       "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/gates/context-firewall-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/codex-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/context-pressure.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/kb-args.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/kb-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/project-map.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/project-marker.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/session-search.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/scripts/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/shared/reviewer-reply.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
+      "to": "plugin/shared/setup-flow.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v080-cycle2-context-session-ergonomics-eval.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

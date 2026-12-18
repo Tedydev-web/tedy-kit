@@ -295,3 +295,145 @@ export async function startAnthropicModelFixture({ turns = [], onRequest = null,
     close,
   };
 }
+
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let bytes = 0;
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      req.pause();
+      reject(err);
+    };
+    req.on("data", (chunk) => {
+      if (settled) return;
+      bytes += chunk.length;
+      if (bytes > MAX_BODY_BYTES) {
+        fail(Object.assign(new Error("request body too large"), { statusCode: 413 }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks).toString("utf8"));
+    });
+    req.on("error", (err) => fail(err));
+  });
+}
+
+export async function startStrictHttpStub(routes = []) {
+  const routeList = Array.isArray(routes) ? routes : [];
+  const requests = [];
+  const unmatchedRequests = [];
+
+  const server = createServer(async (req, res) => {
+    try {
+      const method = String(req.method || "GET").toUpperCase();
+      const parsedUrl = new URL(req.url || "/", "http://127.0.0.1");
+      const pathname = parsedUrl.pathname;
+      let rawBody = "";
+      try {
+        rawBody = await readRawBody(req);
+      } catch (err) {
+        const status = err?.statusCode || 400;
+        writeJson(
+          res,
+          status,
+          { error: status === 413 ? "request_too_large" : "invalid_request_error", message: err?.message || String(err) },
+          { connection: "close" },
+        );
+        if (status === 413) req.destroy();
+        return;
+      }
+      let body = null;
+      if (rawBody.trim()) {
+        try {
+          body = JSON.parse(rawBody);
+        } catch {
+          body = rawBody;
+        }
+      }
+      const record = {
+        index: requests.length,
+        method,
+        url: req.url || "/",
+        pathname,
+        query: Object.fromEntries(parsedUrl.searchParams.entries()),
+        headers: sanitizeHeaders(req.headers),
+        body,
+      };
+      requests.push(record);
+      const matched = routeList.find((r) => {
+        if (!r || typeof r !== "object") return false;
+        const mOk = !r.method || String(r.method).toUpperCase() === method;
+        if (!mOk) return false;
+        const hasPath = r.path instanceof RegExp || typeof r.path === "string";
+        if (hasPath) {
+          const pOk = r.path instanceof RegExp ? r.path.test(pathname) : r.path === pathname;
+          if (!pOk) return false;
+        }
+        if (typeof r.match === "function") return Boolean(r.match(record));
+        return hasPath;
+      });
+      if (!matched) {
+        unmatchedRequests.push({ index: record.index, method, url: record.url, pathname });
+        writeJson(res, 400, { error: "unmatched_stub_request", method, url: record.url }, { connection: "close" });
+        return;
+      }
+      if (typeof matched.handle === "function") {
+        await matched.handle(req, res, record);
+        return;
+      }
+      const status = Number.isInteger(matched.status) ? matched.status : 200;
+      const extraHeaders = { connection: "close", ...(matched.headers ?? {}) };
+      if (status === 204) {
+        res.writeHead(204, extraHeaders);
+        res.end();
+        return;
+      }
+      if (typeof matched.text === "string") {
+        const buf = Buffer.from(matched.text, "utf8");
+        res.writeHead(status, { "content-type": "text/plain; charset=utf-8", "content-length": String(buf.length), ...extraHeaders });
+        res.end(buf);
+        return;
+      }
+      const jsonPayload = Object.prototype.hasOwnProperty.call(matched, "json") ? matched.json : { ok: true };
+      writeJson(res, status, jsonPayload, extraHeaders);
+    } catch (err) {
+      if (!res.headersSent) {
+        writeJson(res, 500, { error: "stub_internal_error", message: err?.message || String(err) }, { connection: "close" });
+      } else if (!res.writableEnded) {
+        res.destroy();
+      }
+    }
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      server.removeListener("error", reject);
+      resolve();
+    });
+  });
+  const addr = server.address();
+  const port = typeof addr === "object" && addr ? addr.port : 0;
+  const close = () =>
+    new Promise((resolve) => {
+      server.closeIdleConnections?.();
+      server.closeAllConnections?.();
+      server.close(() => resolve());
+    });
+
+  return {
+    host: "127.0.0.1",
+    port,
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    unmatchedRequests,
+    close,
+  };
+}

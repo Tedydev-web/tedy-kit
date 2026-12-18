@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { releaseDir } from "../gates/profile-guard-gate.mjs";
 import { resolveClaudeSource } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { parseKbArgs } from "./kb-args.mjs";
+import { parseKbArgs, VALID_KB_KINDS } from "./kb-args.mjs";
 import { parseAdrRecord } from "./kit-graph.mjs";
 import { DOMAIN_TTL_DAYS } from "./prior-art-index.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -419,8 +419,34 @@ export function queryKnowledgeBase(
     .sort((a, b) => a.tier - b.tier || a.rank - b.rank)
     .slice(0, limit)
     .map(({ rank, _fallback, ...rest }) => ({ ...rest, score: Number((-rank).toFixed(4)) }));
+  let unknownSelector = null;
+  if (kindLower && !VALID_KB_KINDS.includes(kindLower)) {
+    unknownSelector = { field: "kind", value: kind, available: [...VALID_KB_KINDS] };
+  } else if (domLower && filtered.length === 0) {
+    const scopeDocs = kindLower ? handle.docs.filter((d) => d.kind === kindLower) : handle.docs;
+    const domainExists = scopeDocs.some((d) => d.domains.toLowerCase().includes(domLower));
+    if (!domainExists) {
+      const knownDomains = new Set();
+      for (const d of scopeDocs) {
+        for (const token of String(d.domains ?? "").split(",")) {
+          const clean = token.trim().toLowerCase();
+          if (clean) knownDomains.add(clean);
+        }
+      }
+      unknownSelector = { field: "domain", value: domain, available: [...knownDomains].sort().slice(0, 12) };
+    }
+  }
   const status = readErrors.length > 0 || degraded ? "INCOMPLETE" : "COMPLETE";
-  return { query: rawQuery, status, readErrors, totalIndexed: handle.docCount, dbPath: handle.dbPath, hits: filtered, results: filtered };
+  return {
+    query: rawQuery,
+    status,
+    readErrors,
+    totalIndexed: handle.docCount,
+    dbPath: handle.dbPath,
+    hits: filtered,
+    results: filtered,
+    ...(unknownSelector ? { unknownSelector } : {}),
+  };
 }
 
 export function getKnowledgeDoc(
@@ -519,10 +545,15 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
   const res = queryKnowledgeBase(resolvedRepo, words.join(" "), { state, domain, kind, freshOnly, limit });
   if (json) {
     process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
-    return 0;
+    return res.unknownSelector ? 1 : 0;
   }
   if (!res.hits.length) {
     const warn = res.status === "INCOMPLETE" ? ` [INCOMPLETE: ${res.readErrors.length} read error(s)]` : "";
+    if (res.unknownSelector) {
+      const avail = res.unknownSelector.available?.length ? `; available: ${res.unknownSelector.available.join(", ")}` : "";
+      process.stdout.write(`kb: unknown ${res.unknownSelector.field} "${res.unknownSelector.value}" (0 of ${res.totalIndexed} entries match${avail})${warn}\n`);
+      return 1;
+    }
     process.stdout.write(`kb: 0 matches for "${res.query}" (indexed ${res.totalIndexed} entries)${warn}\n`);
     return 0;
   }

@@ -33,11 +33,11 @@ const MAX_REDIRECTS = 5;
 const MAX_RETRY_AFTER_S = 60;
 const QUOTA = /quota exceeded|rateLimitExceeded|userRateLimitExceeded/i;
 
-function parse(text) {
+function parseJsonStrict(text) {
   try {
-    return JSON.parse(text);
+    return { ok: true, value: JSON.parse(text) };
   } catch {
-    return null;
+    return { ok: false, value: null };
   }
 }
 
@@ -69,13 +69,20 @@ function dropContentHeaders(headers) {
 export async function send(url, init = {}, timeout = REQUEST_TIMEOUT_MS) {
   const signal = AbortSignal.timeout(timeout);
   let currentUrl = new URL(url);
+  let crossedOrigin = false;
   let currentInit = { ...init, redirect: "manual", signal };
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
       const response = await fetch(currentUrl.toString(), currentInit);
       const location = response.headers.get("location");
       if (!REDIRECT_STATUSES.has(response.status) || !location) {
-        return { response, text: await response.text() };
+        return {
+          response,
+          text: await response.text(),
+          redirected: hop > 0,
+          finalUrl: currentUrl.toString(),
+          crossOriginRedirect: crossedOrigin,
+        };
       }
       if (hop === MAX_REDIRECTS) {
         throw new Error(`${currentInit.method ?? "GET"} ${currentUrl.pathname} exceeded ${MAX_REDIRECTS} redirects`);
@@ -89,6 +96,7 @@ export async function send(url, init = {}, timeout = REQUEST_TIMEOUT_MS) {
       }
       let nextHeaders = currentInit.headers ?? {};
       if (nextUrl.origin !== currentUrl.origin) {
+        crossedOrigin = true;
         nextHeaders = stripSensitiveHeaders(nextHeaders);
       }
       let nextMethod = currentInit.method ?? "GET";
@@ -110,8 +118,9 @@ export async function send(url, init = {}, timeout = REQUEST_TIMEOUT_MS) {
 
 export async function requestJson(url, { method = "GET", headers = {}, body, as = "json", retries = 3, retry429 = true, timeout = REQUEST_TIMEOUT_MS, wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000)) } = {}) {
   for (let attempt = 0; ; attempt += 1) {
-    const { response, text } = await send(url, { method, headers: body === undefined ? headers : { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }, timeout);
-    const data = text ? parse(text) : null;
+    const { response, text, finalUrl, crossOriginRedirect } = await send(url, { method, headers: body === undefined ? headers : { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }, timeout);
+    const parsed = text ? parseJsonStrict(text) : { ok: true, value: null };
+    const data = parsed.value;
     const quota = response.status === 403 && QUOTA.test(apiMessage(data, text) + JSON.stringify(data?.error?.errors ?? []));
     const retryAfter = Number(response.headers.get("retry-after")) || null;
     if (((response.status === 429 && retry429) || quota || (method === "GET" && SERVER_ERRORS.has(response.status))) && attempt < retries) {
@@ -122,6 +131,15 @@ export async function requestJson(url, { method = "GET", headers = {}, body, as 
     if (!response.ok) {
       const limit = response.headers.get("x-figma-rate-limit-type");
       throw Object.assign(new Error(`${method} ${new URL(url).pathname} returned HTTP ${response.status}: ${redact(apiMessage(data, text))}${limit ? ` (rate limit type ${limit})` : ""}`), { status: response.status, quota, retryAfter });
+    }
+    const contentType = response.headers.get("content-type") ?? "";
+    const emptyNon204 = !text.trim() && response.status !== 204;
+    if (as === "json" && crossOriginRedirect && (!parsed.ok || emptyNon204 || /^\s*text\/html\b/i.test(contentType))) {
+      const targetOrigin = finalUrl ? new URL(finalUrl).origin : "another origin";
+      throw Object.assign(
+        new Error(`${method} ${new URL(url).pathname} redirected cross-origin to ${targetOrigin} and returned non-JSON HTTP ${response.status} (possible SSO login page)`),
+        { status: response.status, crossOriginRedirect: true, finalUrl },
+      );
     }
     return as === "text" ? text : data;
   }

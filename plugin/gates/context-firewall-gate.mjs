@@ -2,7 +2,7 @@ import { realpathSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { callFields, head } from "../lib/gate-log-call.mjs";
-import { adviseRead } from "../lib/context-pressure.mjs";
+import { adviseRead, adviseReadBurst } from "../lib/context-pressure.mjs";
 import { addContext, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { expandHome, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 
@@ -151,8 +151,21 @@ export function run() {
       logGate({ hook: "context-firewall-gate", decision: "deny", tool: input.tool_name, cwd: input.cwd, ...callFields(input), reason: head(reason) });
       deny(reason);
     } else if (input.tool_name === "Read") {
-      const note = adviseRead(input);
-      if (note) addContext(note);
+      const notes = [];
+      const pressure = adviseRead(input);
+      if (pressure) notes.push(pressure);
+      const rawPath = input?.tool_input?.file_path;
+      if (typeof rawPath === "string" && rawPath) {
+        const info = inspectPath(resolve(input?.cwd ?? process.cwd(), expandHome(rawPath)));
+        if (info.kind === "file" && !matchesExt(VISUAL_MEDIA_EXT, rawPath, info.target)) {
+          const burst = adviseReadBurst(input, info.size);
+          if (burst) {
+            logGate({ hook: "context-firewall-gate", decision: "read-burst", tool: input.tool_name, cwd: input.cwd, session: input.session_id, fileBytes: info.size });
+            notes.push(burst);
+          }
+        }
+      }
+      if (notes.length) addContext(notes.join("\n"));
     }
   } catch (error) {
     logGate({ hook: "context-firewall-gate", decision: "deny-on-error", error: error.message });

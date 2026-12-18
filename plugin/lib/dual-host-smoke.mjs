@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildAntigravityPlugin } from "./antigravity-build.mjs";
 import { syncCodex } from "./codex-build.mjs";
-import { startAnthropicModelFixture } from "./anthropic-model-fixture.mjs";
+import { startAnthropicModelFixture, startStrictHttpStub } from "./anthropic-model-fixture.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
 import { runDistributionAcceptance } from "./distribution-acceptance.mjs";
@@ -585,6 +585,19 @@ export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel =
         turn2Json?.content?.[0]?.text === "DONE",
       detail: `decision=${gateDeny.out?.hookSpecificOutput?.permissionDecision ?? "none"}`,
     });
+
+    const strictStub = await startStrictHttpStub([{ method: "GET", path: "/v1/ping", status: 200, json: { pong: true } }]);
+    try {
+      const okPing = await fetch(`${strictStub.url}/v1/ping`);
+      const badRoute = await fetch(`${strictStub.url}/v1/unexpected`);
+      checks.push({
+        name: "strict-http-stub-fail-closed",
+        ok: okPing.status === 200 && badRoute.status === 400 && strictStub.unmatchedRequests.length === 1,
+        detail: `ok=${okPing.status} unmatched=${badRoute.status} recorded=${strictStub.unmatchedRequests.length}`,
+      });
+    } finally {
+      await strictStub.close();
+    }
 
     if (liveClaude) {
       const claudeBin = findBin("claude", "TEDY_CLAUDE_BIN", [join(homedir(), ".local", "bin", "claude")]);
