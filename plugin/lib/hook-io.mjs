@@ -419,9 +419,8 @@ export function logRefusal(layer, reason, fields = {}) {
 
 export const ALL_GATES_ON = Object.freeze({ noComments: true, draftPrOnly: true, ghWrites: true, publishQuote: true, pushExempt: Object.freeze([]), approvals: "strict" });
 
-export function gateSwitches() {
+export function gateSwitches(dir = profileDir()) {
   try {
-    const dir = profileDir();
     if (!existsSync(join(dir, "config.json")) && existsSync(join(dir, "rules.md"))) return ALL_GATES_ON;
     return loadConfig(dir).gates;
   } catch (error) {

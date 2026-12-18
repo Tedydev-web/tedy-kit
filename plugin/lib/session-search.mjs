@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { StringDecoder } from "node:string_decoder";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { defaultAgyBrainDirs, listAgyTranscriptFiles, unwrapAgyArg } from "./agy-transcripts.mjs";
+import { defaultCodexSessionDirs, listCodexTranscriptFiles, normalizeCodexRow } from "./codex-transcripts.mjs";
 import { redact } from "./secret-redact.mjs";
 import { openRegularFileReadOnly } from "./hook-io.mjs";
 import { buildFtsQuery, estimateTokensMultilingual, foldVietnameseD } from "./kb-search.mjs";
@@ -228,6 +229,16 @@ function discoverTranscriptFiles(home, env = process.env, readErrors = []) {
       knownSubagent: item.isSubagent,
     });
   }
+  const codexDirs = defaultCodexSessionDirs({ home: resolvedHome, env });
+  for (const item of listCodexTranscriptFiles(codexDirs, 0, readErrors)) {
+    found.push({
+      path: item.file,
+      host: "codex",
+      sessionId: item.sessionId,
+      project: "codex",
+      knownSubagent: false,
+    });
+  }
   return found;
 }
 
@@ -241,9 +252,11 @@ function extractAgyUserText(raw) {
 
 function summarizeToolArgs(name, args) {
   if (!args || typeof args !== "object") return name;
-  const cmd = unwrapAgyArg(args.command ?? args.CommandLine ?? "");
+  const rawCmd = unwrapAgyArg(args.command ?? args.cmd ?? args.CommandLine ?? "");
+  const cmd = Array.isArray(rawCmd) ? rawCmd.map(String).join(" ") : typeof rawCmd === "string" ? rawCmd : "";
   if (cmd && SEARCH_ECHO_RE.test(cmd)) return "";
-  const filePath = unwrapAgyArg(args.file_path ?? args.path ?? args.Path ?? args.TargetFile ?? "");
+  const rawFilePath = unwrapAgyArg(args.file_path ?? args.path ?? args.Path ?? args.TargetFile ?? "");
+  const filePath = typeof rawFilePath === "string" ? rawFilePath : "";
   const summaryParts = [name];
   if (filePath) summaryParts.push(filePath.slice(0, 180));
   else if (cmd) summaryParts.push(cmd.replace(/\s+/g, " ").trim().slice(0, 140));
@@ -261,6 +274,8 @@ function parseSessionTurns(fileInfo) {
   let firstUserLine = "";
   let lineageId = "";
   let detectedProject = nfc(fileInfo.project);
+  let detectedSessionId = fileInfo.sessionId;
+  const codexCalls = new Map();
 
   const flushTurn = () => {
     if (!currentParts.length) return;
@@ -295,6 +310,52 @@ function parseSessionTurns(fileInfo) {
     }
     const ts = row.timestamp ?? row.created_at ?? "";
     if (typeof ts === "string" && ts > lastTs) lastTs = ts;
+
+    if (fileInfo.host === "codex" || row.type === "session_meta" || row.type === "turn_context" || row.type === "response_item") {
+      const norm = normalizeCodexRow(row, codexCalls);
+      if (!norm) return;
+      if (norm.kind === "meta") {
+        if (norm.sessionId) detectedSessionId = norm.sessionId;
+        if (norm.cwd && (detectedProject === "codex" || !detectedProject)) detectedProject = nfc(norm.cwd);
+        if (norm.isSubagent) isSub = true;
+        if (!lineageId && norm.forkedFromId && norm.forkedFromId !== detectedSessionId) lineageId = norm.forkedFromId;
+        return;
+      }
+      if (norm.kind === "context") {
+        if (norm.cwd && detectedProject === "codex") detectedProject = nfc(norm.cwd);
+        return;
+      }
+      if (norm.kind === "user") {
+        const cleanText = stripHostWrappers(norm.text);
+        if (cleanText) {
+          if (currentParts.length) flushTurn();
+          currentTs = typeof ts === "string" ? ts : lastTs;
+          if (!firstUserLine) firstUserLine = cleanText;
+          if (!SEARCH_ECHO_RE.test(cleanText)) {
+            const slice = cleanText.slice(0, 1600);
+            currentParts.push(slice);
+            currentProseParts.push(slice);
+          }
+        }
+        return;
+      }
+      if (norm.kind === "assistant") {
+        const cleanText = stripHostWrappers(norm.text);
+        if (cleanText && !SEARCH_ECHO_RE.test(cleanText)) {
+          const slice = cleanText.slice(0, 1600);
+          currentParts.push(slice);
+          currentProseParts.push(slice);
+        }
+        if (currentParts.join("\n").length >= MAX_TURN_CHARS) flushTurn();
+        return;
+      }
+      if (norm.kind === "tool_use") {
+        const toolLine = summarizeToolArgs(norm.rawName, norm.input);
+        if (toolLine) currentParts.push(toolLine);
+        if (currentParts.join("\n").length >= MAX_TURN_CHARS) flushTurn();
+      }
+      return;
+    }
 
     if (row.type === "USER_INPUT" && typeof row.content === "string") {
       const { text, workspace } = extractAgyUserText(row.content);
@@ -363,7 +424,17 @@ function parseSessionTurns(fileInfo) {
 
   if (/^(?:\[cron|<scheduled_task|\/schedule\b)/i.test(firstUserLine)) isCron = true;
   const fallbackSnippet = redact((firstUserLine || turns[0]?.body || "").replace(/\s+/g, " ").trim()).slice(0, 220);
-  return { isSub, isCron, lastTs, lineageId, snippet: fallbackSnippet, turns, project: nfc(detectedProject), readError: scanRes.ok ? null : scanRes.error };
+  return {
+    isSub,
+    isCron,
+    lastTs,
+    lineageId,
+    sessionId: detectedSessionId,
+    snippet: fallbackSnippet,
+    turns,
+    project: nfc(detectedProject),
+    readError: scanRes.ok ? null : scanRes.error,
+  };
 }
 
 function ensureSessionSchema(db) {
@@ -484,7 +555,7 @@ export function syncSessionIndex({ home = homedir(), state = stateDir(), env = p
           st.mtimeMs,
           st.size,
           f.host,
-          f.sessionId,
+          parsed.sessionId || f.sessionId,
           parsed.lineageId,
           parsed.project,
           nfc(parsed.project).toLowerCase(),
@@ -791,7 +862,7 @@ function scanTranscriptRecap(filePath, home) {
     toolCounts.set(cleanName, (toolCounts.get(cleanName) ?? 0) + 1);
     if (!args || typeof args !== "object") return;
     const rawPath = unwrapAgyArg(args.file_path ?? args.path ?? args.Path ?? args.TargetFile ?? "");
-    if (rawPath && rawPath.trim()) {
+    if (typeof rawPath === "string" && rawPath.trim()) {
       const shortP = redact(shortenHomePath(rawPath.trim(), home));
       if (filesSet.has(shortP)) {
         const idx = filesSeen.indexOf(shortP);
@@ -803,6 +874,7 @@ function scanTranscriptRecap(filePath, home) {
     }
   };
 
+  const codexCalls = new Map();
   const scanRes = forEachJsonlLine(filePath, (line) => {
     let row;
     try {
@@ -811,6 +883,20 @@ function scanTranscriptRecap(filePath, home) {
       return;
     }
     if (isSkippedTranscriptRow(row)) return;
+    if (row.type === "session_meta" || row.type === "turn_context" || row.type === "response_item") {
+      const norm = normalizeCodexRow(row, codexCalls);
+      if (!norm) return;
+      if (norm.kind === "user") {
+        const cleanAsk = stripHostWrappers(norm.text);
+        if (cleanAsk && !SEARCH_ECHO_RE.test(cleanAsk)) lastAsk = cleanAsk;
+      } else if (norm.kind === "assistant") {
+        const cleanReply = stripHostWrappers(norm.text);
+        if (cleanReply) lastReply = cleanReply;
+      } else if (norm.kind === "tool_use") {
+        recordTool(norm.rawName, norm.input);
+      }
+      return;
+    }
     if (row.type === "USER_INPUT" && typeof row.content === "string") {
       const { text } = extractAgyUserText(row.content);
       if (text) lastAsk = text;

@@ -378,7 +378,7 @@ export function runCodexDistributionAcceptance({ sourceDir = PLUGIN_ROOT, manife
     if (!syncedHookCmds.includes(userHookCmd) || !syncedHookCmds.some(isManagedCodexHookCommand)) {
       errors.push("syncCodex did not inject managed hooks alongside preserved user hook");
     }
-    for (const ev of ["SessionStart", "PreToolUse", "PostToolUse", "PreCompact"]) {
+    for (const ev of ["SessionStart", "PreToolUse", "PostToolUse", "PreCompact", "Stop"]) {
       const evCmds = (Array.isArray(syncedHooks?.hooks?.[ev]) ? syncedHooks.hooks[ev] : []).flatMap((g) =>
         (Array.isArray(g?.hooks) ? g.hooks : []).map((h) => String(h?.command ?? "")),
       );

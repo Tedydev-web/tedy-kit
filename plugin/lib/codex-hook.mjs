@@ -1,39 +1,45 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { recordActionGrants } from "./action-grant.mjs";
-import { MAX_HOOK_STDIN_BYTES, logGate, readStdinBounded, spillHookOutput } from "./hook-io.mjs";
-import { buildCodexPreCompactContext, buildSessionStartContext } from "./session-hooks.mjs";
+import {
+  CODEX_ASK_TOOL_RE,
+  formatCodexShellCommand,
+  inspectCodexToolOutput,
+  normalizeCodexToolName,
+  readCodexTranscriptTail,
+} from "./codex-transcripts.mjs";
+import { MAX_HOOK_STDIN_BYTES, gateSwitches, logGate, readStdinBounded, spillHookOutput } from "./hook-io.mjs";
+import { loadConfig, profileDir } from "./profile-config.mjs";
+import { recordRunApprovals, runApprovalsDir } from "./review-run-approval.mjs";
+import {
+  activeRole,
+  buildCodexPreCompactContext,
+  buildCompactionCarryover,
+  buildSessionStartContext,
+  captureGitAnchors,
+  decideNudge,
+  readCompactAnchor,
+  resolveCompactRecovery,
+  writeCompactAnchor,
+} from "./session-hooks.mjs";
+import { stateDir } from "./state-dir.mjs";
 
-const SHELL_SAFE = /^[A-Za-z0-9_./:@%+=,-]+$/;
-
-function shellQuoteArg(value) {
-  const text = String(value ?? "");
-  if (!text) return "''";
-  if (SHELL_SAFE.test(text)) return text;
-  return `'${text.replace(/'/g, "'\\''")}'`;
-}
-
-function formatShellCommand(rawInput) {
-  const raw = rawInput?.command ?? rawInput?.cmd ?? "";
-  if (Array.isArray(raw)) {
-    return raw.map(shellQuoteArg).join(" ");
-  }
-  return typeof raw === "string" ? raw : "";
-}
+export { normalizeCodexToolName };
 
 function rewriteCodexReason(reason) {
   return String(reason ?? "")
     .replaceAll("AskUserQuestion", "request_user_input")
-    .replaceAll("ask_question", "request_user_input");
+    .replaceAll("ask_question", "request_user_input")
+    .replace(/\/tedy:([a-z][a-z0-9-]*)\b/g, "$$tedy-$1");
 }
 
-export function normalizeCodexToolName(name) {
-  const raw = String(name ?? "").trim();
-  if (raw === "exec_command" || raw === "shell" || raw === "shell_command" || raw === "Bash") return "Bash";
-  if (raw === "apply_patch" || raw === "Edit") return "Edit";
-  if (raw === "Write") return "Write";
-  if (raw === "spawn_agent" || raw === "Agent") return "Agent";
-  return raw;
+function resolveChatLang(env) {
+  try {
+    return loadConfig(profileDir(env)).language.chat;
+  } catch (error) {
+    logGate({ hook: "codex-hook", decision: "lang-config-fallback", error: error.message });
+    return undefined;
+  }
 }
 
 export function parseApplyPatchEntries(patchText, cwd = process.cwd()) {
@@ -89,7 +95,7 @@ export function normalizeCodexPreToolInputs(payload) {
     host: "codex",
   };
   if (toolName === "Bash") {
-    return [{ ...base, tool_name: "Bash", tool_input: { command: formatShellCommand(rawInputObj) } }];
+    return [{ ...base, tool_name: "Bash", tool_input: { command: formatCodexShellCommand(rawInputObj) } }];
   }
   if (rawName === "apply_patch") {
     const patchBody =
@@ -124,7 +130,7 @@ export function formatCodexPreToolOutput(verdict) {
     return {
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
-        additionalContext: verdict.context,
+        additionalContext: rewriteCodexReason(verdict.context),
       },
     };
   }
@@ -164,74 +170,246 @@ function normalizeCodexQuestionResponse(payload) {
   return null;
 }
 
+function handleSessionStart(payload, { cwd, env, resolvedState }) {
+  const source = String(payload?.source ?? "").trim().toLowerCase();
+  if (source === "compact") {
+    const lines = [];
+    let role = null;
+    let reusedFreshAnchor = false;
+    try {
+      const recovered = resolveCompactRecovery(payload, { readTail: readCodexTranscriptTail, state: resolvedState });
+      const { saved, carry } = recovered;
+      role = recovered.role;
+      reusedFreshAnchor = recovered.reusedFreshAnchor;
+      const codexRole = role && role.startsWith("tedy:") ? `$tedy-${role.slice(5)}` : null;
+      const gitLine = saved?.branch
+        ? `Active git state before compaction: branch=${saved.branch}${saved.head ? ` head=${saved.head}` : ""}${typeof saved.dirtyCount === "number" ? ` dirty=${saved.dirtyCount}` : ""}`
+        : "";
+      lines.push(
+        codexRole
+          ? `Active role before compaction: ${codexRole}. Its iron laws sit at the top of that skill; invoke ${codexRole} again before the next request of the same kind.`
+          : "",
+        gitLine,
+        carry ? rewriteCodexReason(carry) : "",
+      );
+    } catch (error) {
+      logGate({ hook: "codex-hook", decision: "compact-recovery-error", error: error.message, session: payload?.session_id });
+    }
+    const baseNotice = rewriteCodexReason(buildCodexPreCompactContext(cwd, { env }));
+    if (baseNotice) lines.push(baseNotice);
+    const text = lines.filter(Boolean).join("\n");
+    logGate({
+      hook: "codex-hook",
+      decision: text ? "compact-recovered" : "compact-empty",
+      role: role ?? null,
+      fastPath: reusedFreshAnchor,
+      session: payload?.session_id,
+    });
+    if (!text) return null;
+    const bounded = spillHookOutput(text, { prefix: "codex-compact-recovery", stateDir: resolvedState }).text;
+    return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } };
+  }
+  const notice = rewriteCodexReason(buildSessionStartContext(cwd, { host: "codex", env }));
+  if (!notice) return null;
+  const bounded = spillHookOutput(notice, { prefix: "codex-session-start", stateDir: resolvedState }).text;
+  return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } };
+}
+
+function handlePreCompact(payload, { cwd, env, resolvedState }) {
+  const stateOpts = { state: resolvedState };
+  let tail = [];
+  let role = null;
+  try {
+    tail = readCodexTranscriptTail(payload?.transcript_path, 4_000_000);
+    role = activeRole(tail);
+  } catch (error) {
+    logGate({ hook: "codex-hook", decision: "pre-compact-transcript-error", error: error.message, session: payload?.session_id });
+  }
+  try {
+    const prevSaved = readCompactAnchor(payload?.session_id, stateOpts);
+    const effectiveRole = role ?? prevSaved?.role ?? null;
+    const gitState = captureGitAnchors(cwd);
+    const carryover = buildCompactionCarryover(tail) || prevSaved?.carryover || "";
+    if (payload?.session_id && (effectiveRole || gitState || carryover)) {
+      writeCompactAnchor(payload.session_id, { role: effectiveRole, ...(gitState ?? {}), carryover }, stateOpts);
+    }
+    logGate({
+      hook: "codex-hook",
+      decision: "pre-compact-anchor",
+      trigger: payload?.trigger,
+      role: effectiveRole,
+      session: payload?.session_id,
+    });
+  } catch (error) {
+    logGate({ hook: "codex-hook", decision: "pre-compact-anchor-error", error: error.message, session: payload?.session_id });
+  }
+  const notice = rewriteCodexReason(buildCodexPreCompactContext(cwd, { env }));
+  if (!notice) return null;
+  const bounded = spillHookOutput(notice, { prefix: "codex-pre-compact", stateDir: resolvedState }).text;
+  return { systemMessage: bounded };
+}
+
+async function handlePostToolUse(payload, { cwd, env, resolvedState }) {
+  const stateOpts = { state: resolvedState };
+  const rawName = String(payload?.tool_name ?? "").trim();
+  if (CODEX_ASK_TOOL_RE.test(rawName)) {
+    const normalized = normalizeCodexQuestionResponse(payload);
+    if (!normalized) return null;
+    try {
+      const heads = recordRunApprovals(normalized, { dir: runApprovalsDir(resolvedState), lang: resolveChatLang(env) });
+      if (heads.length) {
+        logGate({ hook: "codex-hook", decision: "run-approved", heads, session: normalized.session_id, tool_use_id: normalized.tool_use_id });
+      }
+    } catch (error) {
+      logGate({ hook: "codex-hook", decision: "run-approval-error", error: error.message, session: normalized.session_id });
+    }
+    const grants = recordActionGrants(normalized, stateOpts);
+    if (grants.length) {
+      logGate({ hook: "codex-hook", decision: "minted", tokens: grants, session: normalized.session_id, tool_use_id: normalized.tool_use_id });
+    }
+    return null;
+  }
+  if (normalizeCodexToolName(rawName) !== "Bash") return null;
+  const rawInputObj = payload?.tool_input && typeof payload.tool_input === "object" && !Array.isArray(payload.tool_input)
+    ? payload.tool_input
+    : {};
+  const command = formatCodexShellCommand(rawInputObj);
+  if (!command || !/\b(?:publish-batch\.mjs|git|gh)\b/.test(command)) return null;
+  const workdir = typeof rawInputObj.workdir === "string" && rawInputObj.workdir ? resolve(cwd, rawInputObj.workdir) : cwd;
+  const outInfo = inspectCodexToolOutput(payload?.tool_response);
+  const rawRespObj = payload?.tool_response && typeof payload.tool_response === "object" && !Array.isArray(payload.tool_response)
+    ? payload.tool_response
+    : {};
+  const normalizedResp = {
+    ...rawRespObj,
+    ...(outInfo.exitCode !== null ? { exit_code: outInfo.exitCode } : {}),
+    ...(outInfo.interrupted ? { interrupted: true } : {}),
+  };
+  const postInput = {
+    session_id: payload?.session_id ?? "codex-default",
+    cwd: workdir,
+    hook_event_name: "PostToolUse",
+    tool_name: "Bash",
+    tool_input: { command },
+    tool_response: normalizedResp,
+    ...(payload?.error !== undefined ? { error: payload.error } : {}),
+    ...(payload?.is_interrupt === true ? { is_interrupt: true } : {}),
+  };
+  try {
+    const { pushFailed, pushFindings, pushTargets, reportText, revokeOnBatchFailure } = await import("./push-report.mjs");
+    const revoked = revokeOnBatchFailure(postInput, command, outInfo.text, stateOpts);
+    if (revoked > 0) {
+      logGate({ hook: "codex-hook", decision: "post-tool-revoked", revoked, session: postInput.session_id });
+    }
+    const targets = pushTargets(command, workdir);
+    if (!targets.length) return null;
+    if (outInfo.isError || pushFailed(outInfo.text)) {
+      logGate({ hook: "codex-hook", decision: "skipped-failed-push", cwd: workdir, session: postInput.session_id });
+      return null;
+    }
+    const checkComments = gateSwitches(profileDir(env)).noComments !== false;
+    const reports = targets
+      .filter((dir) => Boolean(captureGitAnchors(dir)))
+      .map((dir) => reportText(dir, pushFindings(dir, { comments: checkComments })))
+      .filter(Boolean);
+    logGate({ hook: "codex-hook", decision: reports.length ? "push-reported" : "push-clean", cwd: workdir, session: postInput.session_id });
+    if (reports.length) {
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PostToolUse",
+          additionalContext: spillHookOutput(reports.join("\n\n"), { prefix: "codex-push-report", stateDir: resolvedState }).text,
+        },
+      };
+    }
+  } catch (error) {
+    logGate({ hook: "codex-hook", decision: "post-tool-error", cwd: workdir, error: error.message, session: postInput.session_id });
+    return {
+      hookSpecificOutput: {
+        hookEventName: "PostToolUse",
+        additionalContext: spillHookOutput(
+          `tedy report could not check this push (${error.message}). Tell the user, and check \`git status\` and the pushed diff by hand.`,
+          { prefix: "codex-push-report", stateDir: resolvedState },
+        ).text,
+      },
+    };
+  }
+  return null;
+}
+
+function handleStop(payload, { resolvedState }) {
+  if (payload?.stop_hook_active === true) return null;
+  try {
+    const tail = readCodexTranscriptTail(payload?.transcript_path);
+    const decision = decideNudge(tail, false, payload?.last_assistant_message ?? undefined);
+    logGate({
+      hook: "codex-hook",
+      decision: decision.nudge ? "stop-nudge" : "stop-pass",
+      why: decision.why,
+      tail: decision.tail,
+      session: payload?.session_id,
+    });
+    if (decision.nudge) {
+      const bounded = spillHookOutput(rewriteCodexReason(decision.text), { prefix: "codex-stop-nudge", stateDir: resolvedState }).text;
+      return { decision: "block", reason: bounded };
+    }
+  } catch (error) {
+    logGate({ hook: "codex-hook", decision: "stop-pass-on-error", error: error.message, session: payload?.session_id });
+  }
+  return null;
+}
+
+async function handlePreToolUse(payload, { cwd, options }) {
+  const rawName = String(payload?.tool_name ?? "").trim();
+  if (!rawName) {
+    logGate({ hook: "codex-hook", decision: "deny-empty-tool", cwd });
+    return formatCodexPreToolOutput({
+      kind: "deny",
+      reason: "tedy gate: Codex PreToolUse payload is missing tool_name, so this tool call is refused.",
+    });
+  }
+  const normalized = normalizeCodexPreToolInputs(payload);
+  if (!normalized.length) {
+    return formatCodexPreToolOutput({
+      kind: "deny",
+      reason: "tedy gate: Codex PreToolUse payload could not be normalized, so this tool call is refused.",
+    });
+  }
+  const dispatch = options.dispatch ?? (async (item) => {
+    const { dispatchPreToolUse } = await import("./gate-dispatch.mjs");
+    return dispatchPreToolUse(item, options.state ? { state: options.state } : {});
+  });
+  const contexts = [];
+  for (const item of normalized) {
+    if (item.unparseablePatch) {
+      logGate({ hook: "codex-hook", decision: "deny-unparseable-patch", cwd: item.cwd });
+      return formatCodexPreToolOutput({
+        kind: "deny",
+        reason: "tedy gate: Codex apply_patch payload had no recognizable file headers, so this edit is refused.",
+      });
+    }
+    const verdict = await dispatch(item);
+    if (verdict.kind === "deny" || verdict.kind === "ask") {
+      return formatCodexPreToolOutput(verdict);
+    }
+    if (verdict.context) contexts.push(verdict.context);
+  }
+  if (contexts.length) {
+    return formatCodexPreToolOutput({ kind: "context", context: contexts.join("\n") });
+  }
+  return null;
+}
+
 export async function dispatchCodexHook(eventName, payload = {}, options = {}) {
   const event = String(eventName || payload?.hook_event_name || "").trim();
   const cwd = typeof payload?.cwd === "string" && payload.cwd ? payload.cwd : process.cwd();
   const env = options.env ?? process.env;
-  if (event === "SessionStart") {
-    const notice = buildSessionStartContext(cwd, { host: "codex", env });
-    if (!notice) return null;
-    const bounded = spillHookOutput(notice, { prefix: "codex-session-start" }).text;
-    return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } };
-  }
-  if (event === "PreCompact") {
-    const notice = buildCodexPreCompactContext(cwd, { env });
-    if (!notice) return null;
-    const bounded = spillHookOutput(notice, { prefix: "codex-pre-compact" }).text;
-    return { systemMessage: bounded };
-  }
-  if (event === "PostToolUse") {
-    const rawName = String(payload?.tool_name ?? "").trim();
-    if (rawName === "request_user_input" || rawName === "AskUserQuestion") {
-      const normalized = normalizeCodexQuestionResponse(payload);
-      if (!normalized) return null;
-      const grants = recordActionGrants(normalized, options.state ? { state: options.state } : {});
-      if (grants.length) {
-        logGate({ hook: "codex-hook", decision: "minted", tokens: grants, session: normalized.session_id, tool_use_id: normalized.tool_use_id });
-      }
-    }
-    return null;
-  }
-  if (event === "PreToolUse") {
-    const rawName = String(payload?.tool_name ?? "").trim();
-    if (!rawName) {
-      logGate({ hook: "codex-hook", decision: "deny-empty-tool", cwd });
-      return formatCodexPreToolOutput({
-        kind: "deny",
-        reason: "tedy gate: Codex PreToolUse payload is missing tool_name, so this tool call is refused.",
-      });
-    }
-    const normalized = normalizeCodexPreToolInputs(payload);
-    if (!normalized.length) {
-      return formatCodexPreToolOutput({
-        kind: "deny",
-        reason: "tedy gate: Codex PreToolUse payload could not be normalized, so this tool call is refused.",
-      });
-    }
-    const dispatch = options.dispatch ?? (async (item) => {
-      const { dispatchPreToolUse } = await import("./gate-dispatch.mjs");
-      return dispatchPreToolUse(item, options.state ? { state: options.state } : {});
-    });
-    const contexts = [];
-    for (const item of normalized) {
-      if (item.unparseablePatch) {
-        logGate({ hook: "codex-hook", decision: "deny-unparseable-patch", cwd: item.cwd });
-        return formatCodexPreToolOutput({
-          kind: "deny",
-          reason: "tedy gate: Codex apply_patch payload had no recognizable file headers, so this edit is refused.",
-        });
-      }
-      const verdict = await dispatch(item);
-      if (verdict.kind === "deny" || verdict.kind === "ask") {
-        return formatCodexPreToolOutput(verdict);
-      }
-      if (verdict.context) contexts.push(verdict.context);
-    }
-    if (contexts.length) {
-      return formatCodexPreToolOutput({ kind: "context", context: contexts.join("\n") });
-    }
-    return null;
-  }
+  const resolvedState = options.state ?? stateDir(env);
+  const ctx = { cwd, env, resolvedState, options };
+  if (event === "SessionStart") return handleSessionStart(payload, ctx);
+  if (event === "PreCompact") return handlePreCompact(payload, ctx);
+  if (event === "PostToolUse") return handlePostToolUse(payload, ctx);
+  if (event === "Stop") return handleStop(payload, ctx);
+  if (event === "PreToolUse") return handlePreToolUse(payload, ctx);
   return null;
 }
 

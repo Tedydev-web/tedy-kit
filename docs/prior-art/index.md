@@ -1386,6 +1386,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Index local session transcripts in an incremental SQLite FTS5 store (`tedy session search`) and carry settled `AskUserQuestion` decisions across compaction (`buildCompactionCarryover`)
 - [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
   - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
+  - Honor Codex `0.179.0` strict hook wire envelopes (`SessionStart(compact)` queued after compaction, `#[serde(deny_unknown_fields)]` on `PostToolUse` and matcher-less `Stop` `{ decision
 - [openqodex/openqodex](openqodex.md): you verify reviewer source quotes deterministically (`±2` line window), compare planted-bug vs real-PR recall, or prevent fail-open `incomplete` review receipts
   - Verify reviewer source quotes mechanically within a `±2` line window (`verifyFindingQuotes`), never treat planted-bug scores as real-PR proof, and keep errored/`BLOCKED` reviewer lenses fail-visible (`ADR 0057`)
 - [orwa-mahmoud/nightshift](orwa-mahmoud-nightshift.md): designing an unattended or long agent run that must not stop early, must park owner decisions instead of asking, and must leave a per-item receipt
@@ -1596,6 +1597,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - The pattern goes on to name U+2028 and U+2029. `JSON.stringify` leaves both unescaped inside a string, so readline cuts a JSON Lines record in two wherever a value holds one, and both halves fail to parse
 - [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
   - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
+  - Honor Codex `0.179.0` strict hook wire envelopes (`SessionStart(compact)` queued after compaction, `#[serde(deny_unknown_fields)]` on `PostToolUse` and matcher-less `Stop` `{ decision
 - [orchidautomation/pluxx](pluxx.md): one plugin source must build for Claude Code, Codex, Cursor and other hosts
   - A proof receipt marked current must match the package version, come from a commit reachable from the branch, pass every command, and for environment tiers be under 30 days old; CI runs this on every push and the release chain runs it first (S1, S2, S13)
   - The waiver is too cheap
@@ -2073,6 +2075,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Index local session transcripts in an incremental SQLite FTS5 store (`tedy session search`) and carry settled `AskUserQuestion` decisions across compaction (`buildCompactionCarryover`)
 - [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
   - Grant single-use turn authorization when the human's own prompt (`origin == "user"`) explicitly commands a named target action (`merge #N`, `ready #N`, `release vX.Y.Z`), while ignoring assistant and tool-result text
+  - Honor Codex `0.179.0` strict hook wire envelopes (`SessionStart(compact)` queued after compaction, `#[serde(deny_unknown_fields)]` on `PostToolUse` and matcher-less `Stop` `{ decision
 - [openqodex/openqodex](openqodex.md): you verify reviewer source quotes deterministically (`±2` line window), compare planted-bug vs real-PR recall, or prevent fail-open `incomplete` review receipts
   - Verify reviewer source quotes mechanically within a `±2` line window (`verifyFindingQuotes`), never treat planted-bug scores as real-PR proof, and keep errored/`BLOCKED` reviewer lenses fail-visible (`ADR 0057`)
 - [paperclipai/paperclip](paperclipai-paperclip.md): you reconcile interrupted agent executions or guard cross-thread and cross-provider task delegation boundaries
