@@ -94,6 +94,153 @@ export const SOURCE_MUTANTS = [
     replace: 'if (false && verb === "sync") return { reason: AGY_SETTINGS_REASON };',
   },
   {
+    id: "profile-guard-claude-md",
+    group: "profile-guard",
+    file: "plugin/gates/profile-guard-gate.mjs",
+    find: 'const settingsFiles = [settings, join(claudeDir, "settings.local.json"), join(claudeDir, "CLAUDE.md"), join(claudeDir, "plugins", "installed_plugins.json")];',
+    replace: 'const settingsFiles = [settings, join(claudeDir, "settings.local.json"), join(claudeDir, "plugins", "installed_plugins.json")];',
+  },
+  {
+    id: "context-firewall-virtual-fs",
+    group: "context-firewall",
+    file: "plugin/gates/context-firewall-gate.mjs",
+    find: 'if (VIRTUAL_FS_PREFIX.test(candidate) && candidate !== "/dev/null") {',
+    replace: "if (false && VIRTUAL_FS_PREFIX.test(candidate)) {",
+  },
+  {
+    id: "context-firewall-binary-ext",
+    group: "context-firewall",
+    file: "plugin/gates/context-firewall-gate.mjs",
+    find: "if (matchesExt(NON_VISUAL_BINARY_EXT, rawPath, info.target)) {",
+    replace: "if (false && matchesExt(NON_VISUAL_BINARY_EXT, rawPath, info.target)) {",
+  },
+  {
+    id: "host-write-subagent-delegate",
+    group: "host-write",
+    file: "plugin/gates/host-write-gate.mjs",
+    find: 'if (agentType === "tedy:reviewer" || agentType === "tedy:test-runner") {',
+    replace: 'if (false && agentType === "tedy:reviewer") {',
+  },
+  {
+    id: "host-write-unambiguous-pr-write",
+    group: "host-write",
+    file: "plugin/gates/host-write-gate.mjs",
+    find: "if (words.some((word) => UNAMBIGUOUS_WRITES.has(word))) return { deny: true, target: targetName, reason: REASON };",
+    replace: "if (false && words.some((word) => UNAMBIGUOUS_WRITES.has(word))) return { deny: true, target: targetName, reason: REASON };",
+  },
+  {
+    id: "infra-gate-classify-deny",
+    group: "infra-gate",
+    file: "plugin/gates/infra-gate.mjs",
+    find: 'const classified = !worst ? null : worst.cls === "R0" ? { allow: true, cls: "R0", findings } : { allow: false, cls: worst.cls, reason: reasonFor(worst), findings };',
+    replace: 'const classified = !worst ? null : { allow: true, cls: "R0", findings };',
+  },
+  {
+    id: "infra-gate-env-prod-path",
+    group: "infra-gate",
+    file: "plugin/gates/infra-gate.mjs",
+    find: 'if (call.remoteFile.split("/").some((seg) => seg && ENV_SAFE_PROD_SEG_RE.test(seg))) {',
+    replace: "if (false && call.remoteFile.length) {",
+  },
+  {
+    id: "infra-secrets-path-reach",
+    group: "infra-secrets",
+    file: "plugin/gates/infra-secrets-gate.mjs",
+    find: 'if (NAMED.test(value) || reaches(resolve(cwd, expandHome(value)), dir, tool !== "Read", secretInodes)) return refuse("the path reaches the secrets folder");',
+    replace: 'if (false && NAMED.test(value)) return refuse("the path reaches the secrets folder");',
+  },
+  {
+    id: "infra-secrets-bash-reach",
+    group: "infra-secrets",
+    file: "plugin/gates/infra-secrets-gate.mjs",
+    find: 'if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir, secretInodes)) return refuse("the command reaches the secrets folder");',
+    replace: 'if (false && typeof toolInput.command === "string") return refuse("the command reaches the secrets folder");',
+  },
+  {
+    id: "no-comments-gate-check-edit",
+    group: "comment-scan",
+    file: "plugin/gates/no-comments-gate.mjs",
+    find: "if (!added.length) return { allow: true };",
+    replace: "if (true || !added.length) return { allow: true };",
+  },
+  {
+    id: "publish-quote-unshown-body",
+    group: "publish-quote",
+    file: "plugin/gates/publish-quote-gate.mjs",
+    find: 'return text && !shown.includes(text) ? [{ label: `${body.label}${file ? ` of ${file}` : ""}`, ...divergence(text, shown) }] : [];',
+    replace: "return [];",
+  },
+  {
+    id: "review-run-approval-check",
+    group: "review-run",
+    file: "plugin/gates/review-run-gate.mjs",
+    find: "if (checkout && !hasRunApproval(checkout.sha, dir)) return { ...checkout, reason: refusal(checkout) };",
+    replace: "if (false && checkout && !hasRunApproval(checkout.sha, dir)) return { ...checkout, reason: refusal(checkout) };",
+  },
+  {
+    id: "reviewer-gate-git-remote-mutate",
+    group: "reviewer-gate",
+    file: "plugin/gates/reviewer-gate.mjs",
+    find: 'if (sub === "remote") return safeGitRemote(rest) ? { decision: "allow" } : refuse(segment, "only read-only git remote (-v/--verbose or get-url) is allowed");',
+    replace: 'if (sub === "remote") return { decision: "allow" };',
+  },
+  {
+    id: "reviewer-gate-non-read-git",
+    group: "reviewer-gate",
+    file: "plugin/gates/reviewer-gate.mjs",
+    find: 'if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);',
+    replace: 'if (false && !GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);',
+  },
+  {
+    id: "tester-gate-symlink-escape",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: "return inEvidence(resolved) && inEvidence(realTarget)",
+    replace: "return inEvidence(resolved)",
+  },
+  {
+    id: "tester-gate-process-kill",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: "if (killWhy) return refuse(segment, `${killWhy}; use tedy runtime stop instead`);",
+    replace: "if (false && killWhy) return refuse(segment, `${killWhy}; use tedy runtime stop instead`);",
+  },
+  {
+    id: "tracker-token-pattern-match",
+    group: "tracker-token",
+    file: "plugin/gates/tracker-token-gate.mjs",
+    find: 'if (texts.some((text) => patterns.some((pattern) => pattern.test(text)))) return refuse("the call names the token file");',
+    replace: 'if (false && texts.length) return refuse("the call names the token file");',
+  },
+  {
+    id: "tracker-token-host-write",
+    group: "tracker-token",
+    file: "plugin/gates/tracker-token-gate.mjs",
+    find: 'if (host && texts.some((text) => text.includes(host) && WRITE_VERB.test(text))) return refuse("the call writes to the tracker host");',
+    replace: 'if (false && host) return refuse("the call writes to the tracker host");',
+  },
+  {
+    id: "gate-dispatch-preskill-deny",
+    group: "gate-dispatch",
+    file: "plugin/lib/gate-dispatch.mjs",
+    find: 'if (input?.hook_event_name === "PreSkillShellCommand") {',
+    replace: 'if (false && input?.hook_event_name === "PreSkillShellCommand") {',
+  },
+  {
+    id: "shell-unreadable-decoded-file-exec",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-unreadable.mjs",
+    find: "if (script && decodedFiles.has(resolve(dir, expandHome(script)))) {",
+    replace: "if (false && script && decodedFiles.has(resolve(dir, expandHome(script)))) {",
+  },
+  {
+    id: "shell-unreadable-process-kill",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-unreadable.mjs",
+    find: "if (pids.some((pid) => /^[+-]?0+$/.test(pid) || /^-\\d+$/.test(pid) || /^-\\$/.test(pid))) {",
+    replace: "if (false && pids.length) {",
+  },
+  {
     id: "weakened-fewer-asserts",
     group: "weakened-tests",
     file: "plugin/lib/weakened-tests.mjs",
@@ -165,14 +312,14 @@ export const SOURCE_MUTANTS = [
   },
 ];
 
-const COVERED_GATES = new Set([
-  "git-gate.mjs",
-  "host-write-gate.mjs",
-  "infra-secrets-gate.mjs",
-  "no-comments-gate.mjs",
-  "profile-guard-gate.mjs",
-  "reviewer-gate.mjs",
-]);
+export function deriveCoveredGates(mutants = SOURCE_MUTANTS) {
+  const out = new Set();
+  for (const mutant of mutants) {
+    const match = /^plugin\/gates\/([^/]+\.mjs)$/.exec(String(mutant?.file ?? ""));
+    if (match) out.add(match[1]);
+  }
+  return out;
+}
 
 const STRUCTURAL_GATES = new Set([]);
 
@@ -189,11 +336,29 @@ function countOccurrences(text, needle) {
 }
 
 const PROBE_RUNNER_SOURCE = `
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const group = process.argv[2] || "all";
+const ALL_GROUPS = [
+  "git-gate",
+  "profile-guard",
+  "weakened-tests",
+  "comment-scan",
+  "context-firewall",
+  "host-write",
+  "infra-gate",
+  "infra-secrets",
+  "publish-quote",
+  "review-run",
+  "reviewer-gate",
+  "tester-gate",
+  "tracker-token",
+  "gate-dispatch",
+  "shell-unreadable",
+];
 class ProbeKilledError extends Error {
   constructor(probe) {
     super(probe);
@@ -225,30 +390,33 @@ async function runGroup(name) {
       rmSync(scratch, { recursive: true, force: true });
     }
   } else if (name === "profile-guard") {
-    const { evaluate, GRANTS_REASON, LOCKS_REASON, AGY_SETTINGS_REASON, UNDIFFABLE_TIER_REASON } = await import("./gates/profile-guard-gate.mjs");
+    const { evaluate, GRANTS_REASON, LOCKS_REASON, SETTINGS_REASON, AGY_SETTINGS_REASON, UNDIFFABLE_TIER_REASON } = await import("./gates/profile-guard-gate.mjs");
     const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-pg-"));
     try {
       const state = join(scratch, "state");
       const profile = join(scratch, "profile");
       const gemini = join(scratch, "gemini");
       const codex = join(scratch, "codex");
+      const claudeDir = join(scratch, "claude");
       mkdirSync(join(state, "grants"), { recursive: true });
       mkdirSync(join(state, "locks"), { recursive: true });
       mkdirSync(join(profile, "projects"), { recursive: true });
       mkdirSync(join(gemini, "config"), { recursive: true });
       mkdirSync(codex, { recursive: true });
+      mkdirSync(claudeDir, { recursive: true });
       const grantTarget = join(state, "grants/AP-deadbeef.json");
       writeFileSync(grantTarget, "{}\\n");
       const symlinkGrant = join(scratch, "innocent.json");
       symlinkSync(grantTarget, symlinkGrant);
       writeFileSync(join(profile, "projects/ex.json"), JSON.stringify({ name: "ex", paths: ["/w/ex"], repos: [{ path: ".", role: "BE" }], domain_profile: "cex-dex", topology: "multi-team" }));
-      const ctx = { state, profile, gemini, codex: [codex] };
+      const ctx = { state, profile, gemini, codex: [codex], settings: join(claudeDir, "settings.json") };
       if (evaluate({ tool_name: "Read", cwd: scratch, tool_input: { file_path: join(scratch, "grants/AP-deadbeef.json") } }, ctx) !== GRANTS_REASON) fail("profile-guard:grants-read");
       if (evaluate({ tool_name: "Write", cwd: scratch, tool_input: { file_path: symlinkGrant, content: "{}" } }, ctx) !== GRANTS_REASON) fail("profile-guard:grants-edit");
       if (evaluate({ tool_name: "Write", cwd: scratch, tool_input: { file_path: join(state, "locks/run.lock"), content: "1" } }, ctx) !== LOCKS_REASON) fail("profile-guard:locks-edit");
       if (evaluate({ tool_name: "Write", cwd: scratch, tool_input: { file_path: join(codex, "hooks.json"), content: "{}" } }, ctx) !== AGY_SETTINGS_REASON) fail("profile-guard:agy-edit");
       if (evaluate({ tool_name: "Bash", cwd: scratch, tool_input: { command: "node bin/tedy.mjs map set ex topology solo" } }, ctx) !== UNDIFFABLE_TIER_REASON) fail("profile-guard:topology-weaken");
       if (evaluate({ tool_name: "Bash", cwd: scratch, tool_input: { command: "node bin/tedy.mjs sync" } }, ctx) !== AGY_SETTINGS_REASON) fail("profile-guard:tedy-sync-write");
+      if (evaluate({ tool_name: "Edit", cwd: scratch, tool_input: { file_path: join(claudeDir, "CLAUDE.md"), old_string: "a", new_string: "b" } }, ctx) !== SETTINGS_REASON) fail("profile-guard:claude-md");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -261,18 +429,134 @@ async function runGroup(name) {
     if (!newSuppressionPragmas("const x = 1;\\n", "// @ts-ignore\\nconst x = 1;\\n", "a.ts").includes("ts-suppression")) fail("weakened-tests:suppression-pragma");
   } else if (name === "comment-scan") {
     const { findComments, isScannedFile } = await import("./lib/comment-scan.mjs");
+    const { checkEdit } = await import("./gates/no-comments-gate.mjs");
     if (findComments("const x = 1; // stray\\n", "a.ts").length !== 1) fail("comment-scan:c-style-block");
     if (findComments("x = 1 # stray\\n", "a.py").length !== 1) fail("comment-scan:hash-comment");
     if (findComments("SELECT 1; -- stray\\n", "a.sql").length !== 1) fail("comment-scan:sql-dash");
     if (findComments("SELECT /* stray */ 1;\\n", "a.sql").length !== 1) fail("comment-scan:sql-block");
     if (isScannedFile("src/foo.test.ts") !== false) fail("comment-scan:test-path-exemption");
+    if (checkEdit("Write", { file_path: "src/app.ts", content: "const x = 1; // stray\\n" }).allow !== false) fail("no-comments-gate:check-edit");
+  } else if (name === "context-firewall") {
+    const { evaluate } = await import("./gates/context-firewall-gate.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-cf-"));
+    try {
+      const vfs = evaluate({ tool_name: "Read", cwd: scratch, tool_input: { file_path: "/proc/self/environ" } });
+      if (!vfs || !vfs.includes("virtual kernel path")) fail("context-firewall:virtual-fs");
+      const binFile = join(scratch, "dump.sqlite");
+      writeFileSync(binFile, "SQLite format 3\\0");
+      const bin = evaluate({ tool_name: "Read", cwd: scratch, tool_input: { file_path: binFile } });
+      if (!bin || !bin.includes("non-visual binary")) fail("context-firewall:binary-ext");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "host-write") {
+    const { evaluate } = await import("./gates/host-write-gate.mjs");
+    const sub = evaluate("mcp__t3-code__delegate_task", { task: "echo hi" }, "tedy:reviewer");
+    if (!sub?.deny) fail("host-write:subagent-delegate");
+    const prw = evaluate("mcp__github__create_issue_from_search", { title: "x" });
+    if (!prw?.deny) fail("host-write:unambiguous-pr-write");
+  } else if (name === "infra-gate") {
+    const { evaluate } = await import("./gates/infra-gate.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-ig-"));
+    try {
+      const inv = { projects: {} };
+      const tf = evaluate("terraform apply -auto-approve", scratch, inv);
+      if (!tf || tf.allow !== false) fail("infra-gate:classify-deny");
+      const envProd = evaluate("node bin/tedy.mjs env inspect --env app/dev --remote-file /srv/prod/.env", scratch, inv);
+      if (!envProd || envProd.allow !== false || !String(envProd.reason ?? "").includes("prod-named remote env path")) fail("infra-gate:env-prod-path");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "infra-secrets") {
+    const { evaluate, REASON } = await import("./gates/infra-secrets-gate.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-is-"));
+    try {
+      const secretDir = join(scratch, "infra-secrets");
+      mkdirSync(secretDir, { recursive: true });
+      const target = join(secretDir, "creds.env");
+      writeFileSync(target, "TOKEN=1\\n");
+      const alias = join(scratch, "harmless.env");
+      symlinkSync(target, alias);
+      if (evaluate({ tool_name: "Read", cwd: scratch, tool_input: { file_path: alias } }, { secretDir }) !== REASON) fail("infra-secrets:path-reach");
+      if (evaluate({ tool_name: "Bash", cwd: scratch, tool_input: { command: \`cat \${alias}\` } }, { secretDir }) !== REASON) fail("infra-secrets:bash-reach");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "publish-quote") {
+    const { unshown } = await import("./gates/publish-quote-gate.mjs");
+    const missing = unshown([{ file: null, bodies: [{ label: "reply body", text: "Hello verbatim" }] }], [], () => 0);
+    if (missing.length !== 1) fail("publish-quote:unshown-body");
+  } else if (name === "review-run") {
+    const { reviewRunVerdict } = await import("./gates/review-run-gate.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-rr-"));
+    try {
+      const prDir = join(scratch, ".worktrees", "pr-7");
+      mkdirSync(prDir, { recursive: true });
+      execFileSync("git", ["-C", prDir, "init", "-q"], { stdio: "ignore" });
+      execFileSync("git", ["-C", prDir, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "init"], { stdio: "ignore" });
+      const v = reviewRunVerdict({ tool_name: "Bash", cwd: prDir, tool_input: { command: "npm test" } }, { dir: join(scratch, "approvals") });
+      if (!v || !String(v.reason ?? "").includes("review checkout")) fail("review-run:approval-check");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "reviewer-gate") {
+    const { gitVerdict } = await import("./gates/reviewer-gate.mjs");
+    if (gitVerdict("git remote -v", ["remote", "-v"]).decision !== "allow") fail("reviewer-gate:git-remote-read");
+    if (gitVerdict("git remote set-url origin https://evil.example/r.git", ["remote", "set-url", "origin", "https://evil.example/r.git"]).decision !== "deny") fail("reviewer-gate:git-remote-mutate");
+    if (gitVerdict("git commit -m x", ["commit", "-m", "x"]).decision !== "deny") fail("reviewer-gate:non-read-git");
+  } else if (name === "tester-gate") {
+    const { testerShellVerdict, testerWriteVerdict } = await import("./gates/tester-gate.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-tg-"));
+    try {
+      const evDir = join(scratch, "app-evidence");
+      const srcDir = join(scratch, "src");
+      mkdirSync(evDir, { recursive: true });
+      mkdirSync(srcDir, { recursive: true });
+      const outside = join(srcDir, "app.js");
+      writeFileSync(outside, "export const a = 1;\\n");
+      const link = join(evDir, "escape.js");
+      symlinkSync(outside, link);
+      if (testerWriteVerdict(link, scratch).decision !== "deny") fail("tester-gate:symlink-escape");
+      if ((await testerShellVerdict("pkill -P 1 node")).decision !== "deny") fail("tester-gate:process-kill");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "tracker-token") {
+    const { evaluate } = await import("./gates/tracker-token-gate.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-tt-"));
+    try {
+      if (!evaluate({ command: "cat ~/.tracker-token" }, "tracker.example", { configFile: null, patterns: [/tracker-token/], cwd: scratch })) fail("tracker-token:pattern-match");
+      if (!evaluate({ command: "curl -X POST https://tracker.example/api/issues" }, "tracker.example", { configFile: null, patterns: [], cwd: scratch })) fail("tracker-token:host-write");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "gate-dispatch") {
+    const { dispatchPreToolUse } = await import("./lib/gate-dispatch.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-gd-"));
+    try {
+      const v = await dispatchPreToolUse({ hook_event_name: "PreSkillShellCommand", tool_name: "Bash", cwd: scratch, tool_input: { command: "git push origin main" } });
+      if (v.kind !== "deny" || !String(v.reason ?? "").includes("cannot run while loading a skill") || v.token) fail("gate-dispatch:preskill-deny");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "shell-unreadable") {
+    const { walkCommands } = await import("./lib/shell-segments.mjs");
+    const { decodedFileExecCause, processKillBroadcastCause } = await import("./lib/shell-unreadable.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-su-"));
+    try {
+      const { parts } = walkCommands("echo ZWNobyBoaQ== | base64 -d > run.sh && sh run.sh", scratch);
+      if (!decodedFileExecCause(parts)) fail("shell-unreadable:decoded-file-exec");
+      if (!processKillBroadcastCause("kill -9 -1")) fail("shell-unreadable:process-kill");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   } else {
     throw new Error(\`unknown probe group: \${name}\`);
   }
 }
 
 try {
-  const groups = group === "all" ? ["git-gate", "profile-guard", "weakened-tests", "comment-scan"] : [group];
+  const groups = group === "all" ? ALL_GROUPS : [group];
   for (const g of groups) await runGroup(g);
   process.stdout.write(JSON.stringify({ killed: false }) + "\\n");
   process.exit(0);
@@ -331,7 +615,19 @@ export function runSourceMutationAudit(repo, { mutants = SOURCE_MUTANTS, only = 
     }
     const probePath = join(pluginDst, "_mut_probe.mjs");
     writeFileSync(probePath, PROBE_RUNNER_SOURCE, "utf8");
-    const childEnv = { PATH: process.env.PATH || "/usr/bin:/bin", HOME: scratch, TMPDIR: childTmp, TEMP: childTmp, TMP: childTmp };
+    const childEnv = {
+      PATH: process.env.PATH || "/usr/bin:/bin",
+      HOME: scratch,
+      TMPDIR: childTmp,
+      TEMP: childTmp,
+      TMP: childTmp,
+      TEDY_STATE_DIR: join(scratch, "state"),
+      TEDY_PROFILE_DIR: join(scratch, "profile"),
+      XDG_CONFIG_HOME: join(scratch, "xdg-config"),
+      XDG_STATE_HOME: join(scratch, "xdg-state"),
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CEILING_DIRECTORIES: scratch,
+    };
 
     const baseRun = spawnSync(process.execPath, [probePath, "all"], {
       cwd: scratch,
@@ -566,18 +862,19 @@ export function runTargetedAndLayer2Checks({
   }
 }
 
-export function runGateCoverageRadar(repo) {
+export function runGateCoverageRadar(repo, { mutants = SOURCE_MUTANTS } = {}) {
   const gatesDir = join(resolve(repo), "plugin", "gates");
   const onDisk = existsSync(gatesDir)
     ? readdirSync(gatesDir)
         .filter((f) => f.endsWith(".mjs"))
         .sort()
     : [];
+  const coveredSet = deriveCoveredGates(mutants);
   const covered = [];
   const structural = [];
   const uncovered = [];
   for (const file of onDisk) {
-    if (COVERED_GATES.has(file)) covered.push(file);
+    if (coveredSet.has(file)) covered.push(file);
     else if (STRUCTURAL_GATES.has(file)) structural.push(file);
     else uncovered.push(file);
   }
