@@ -8,6 +8,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -357,6 +358,88 @@ function ensureSymlink(linkPath, targetPath) {
   return { linked: true, skipped: false };
 }
 
+function countMarkerOccurrences(text, needle) {
+  let count = 0;
+  let pos = 0;
+  while (true) {
+    const next = text.indexOf(needle, pos);
+    if (next === -1) break;
+    count += 1;
+    pos = next + needle.length;
+  }
+  return count;
+}
+
+export function validateManagedAgentsBlock(text, filePath = "AGENTS.md") {
+  const raw = String(text ?? "");
+  const beginCount = countMarkerOccurrences(raw, MANAGED_BEGIN);
+  const endCount = countMarkerOccurrences(raw, MANAGED_END);
+  if (beginCount === 0 && endCount === 0) return { ok: true, count: 0 };
+  const start = raw.indexOf(MANAGED_BEGIN);
+  const end = raw.indexOf(MANAGED_END);
+  if (beginCount === 1 && endCount === 1 && end > start) return { ok: true, count: 1 };
+  return {
+    ok: false,
+    error: `invalid managed marker block in ${filePath} (begin=${beginCount}, end=${endCount}); fix duplicate or unclosed markers before syncing`,
+  };
+}
+
+export function precheckCodexTarget({ sourceDir, codex = codexDir() } = {}) {
+  const errors = [];
+  const src = sourceDir === undefined ? resolve(DEFAULT_SOURCE) : typeof sourceDir === "string" && sourceDir.trim() ? resolve(sourceDir) : null;
+  const manifestFile = src ? join(src, ".claude-plugin", "plugin.json") : null;
+  if (!manifestFile || !existsSync(manifestFile)) {
+    errors.push(`cannot locate canonical plugin source (.claude-plugin/plugin.json)${manifestFile ? `: ${manifestFile}` : ""}`);
+  } else {
+    try {
+      if (!statSync(manifestFile).isFile()) {
+        errors.push(`canonical plugin manifest is not a regular file: ${manifestFile}`);
+      } else {
+        const parsed = JSON.parse(readFileSync(manifestFile, "utf8"));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          errors.push(`invalid canonical plugin manifest JSON object: ${manifestFile}`);
+        }
+      }
+    } catch (error) {
+      errors.push(`invalid canonical plugin manifest ${manifestFile}: ${error.message}`);
+    }
+  }
+  const cDir = resolve(codex);
+  const pluginTarget = join(cDir, "plugins", "tedy");
+  if (src && resolve(src) === resolve(pluginTarget)) {
+    errors.push(`sourceDir cannot equal target Codex plugin directory: ${pluginTarget}`);
+  }
+  const hooksFile = join(cDir, "hooks.json");
+  if (existsSync(hooksFile)) {
+    try {
+      if (!statSync(hooksFile).isFile()) {
+        errors.push(`refusing to overwrite non-file Codex hooks path ${hooksFile}`);
+      } else {
+        const parsed = JSON.parse(readFileSync(hooksFile, "utf8"));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          errors.push(`refusing to overwrite non-object Codex hooks file ${hooksFile}`);
+        }
+      }
+    } catch (error) {
+      errors.push(`refusing to overwrite invalid Codex hooks file ${hooksFile}: ${error.message}`);
+    }
+  }
+  const agentsMd = join(cDir, "AGENTS.md");
+  if (existsSync(agentsMd)) {
+    try {
+      if (!statSync(agentsMd).isFile()) {
+        errors.push(`refusing to overwrite non-file Codex AGENTS.md path ${agentsMd}`);
+      } else {
+        const check = validateManagedAgentsBlock(readFileSync(agentsMd, "utf8"), agentsMd);
+        if (!check.ok) errors.push(check.error);
+      }
+    } catch (error) {
+      errors.push(`cannot read Codex AGENTS.md ${agentsMd}: ${error.message}`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export function stripManagedAgentsBlock(existing) {
   const start = existing.indexOf(MANAGED_BEGIN);
   const end = existing.indexOf(MANAGED_END);
@@ -367,11 +450,13 @@ export function stripManagedAgentsBlock(existing) {
   return { hadManaged: true, text: combined ? `${combined}\n` : "" };
 }
 
-function upsertManagedAgentsMd(existing, lines) {
+function upsertManagedAgentsMd(existing, lines, filePath = "AGENTS.md") {
+  const check = validateManagedAgentsBlock(existing, filePath);
+  if (!check.ok) throw new Error(check.error);
   const block = [MANAGED_BEGIN, ...lines, MANAGED_END].join("\n");
-  const start = existing.indexOf(MANAGED_BEGIN);
-  const end = existing.indexOf(MANAGED_END);
-  if (start !== -1 && end !== -1 && end > start) {
+  if (check.count === 1) {
+    const start = existing.indexOf(MANAGED_BEGIN);
+    const end = existing.indexOf(MANAGED_END);
     const before = existing.slice(0, start).trimEnd();
     const after = existing.slice(end + MANAGED_END.length).trimStart();
     return `${[before, block, after].filter(Boolean).join("\n\n")}\n`;
@@ -388,15 +473,11 @@ export function syncCodex({
   env = process.env,
 } = {}) {
   const effectiveSharedCore = sharedCoreFile ?? (env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md"));
-  const src = resolve(sourceDir ?? DEFAULT_SOURCE);
-  if (!existsSync(join(src, ".claude-plugin", "plugin.json"))) {
-    throw new Error("cannot locate canonical plugin source (.claude-plugin/plugin.json)");
-  }
   const cDir = resolve(codex);
+  const precheck = precheckCodexTarget({ sourceDir, codex: cDir });
+  if (!precheck.ok) throw new Error(precheck.errors.join("; "));
+  const src = resolve(sourceDir ?? DEFAULT_SOURCE);
   const pluginTarget = join(cDir, "plugins", "tedy");
-  if (resolve(src) === resolve(pluginTarget)) {
-    throw new Error(`sourceDir cannot equal target Codex plugin directory: ${pluginTarget}`);
-  }
   const built = buildCodexPlugin(pluginTarget, { sourceDir: src });
   const skillsDir = join(cDir, "skills");
   mkdirSync(skillsDir, { recursive: true });
@@ -435,7 +516,7 @@ export function syncCodex({
     existsSync(compiledRulesFile) ? `- Read and follow \`${compiledRulesFile}\`.` : null,
     `- Skills live under \`${skillsDir}/tedy-*\` (\`$tedy-dev\`, \`$tedy-review-pr\`, \`$tedy-advisor\`, etc.).`,
   ].filter(Boolean);
-  writeAtomicText(agentsMd, upsertManagedAgentsMd(existingAgents, managedLines));
+  writeAtomicText(agentsMd, upsertManagedAgentsMd(existingAgents, managedLines, agentsMd));
 
   const hooksFile = join(cDir, "hooks.json");
   let existingHooksObj = {};

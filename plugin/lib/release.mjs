@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stateDir } from "./state-dir.mjs";
-import { buildAntigravityPlugin, syncAntigravity } from "./antigravity-build.mjs";
+import { buildAntigravityPlugin, precheckAntigravityTarget, syncAntigravity } from "./antigravity-build.mjs";
 import { activeCodexDirs, syncCodex } from "./codex-build.mjs";
 import { runArchiveExportSmoke } from "./distribution-acceptance.mjs";
-import { checkClaudePluginCache, saveTargetHashes, syncClaudePluginCache } from "./host-sync.mjs";
+import { checkClaudePluginCache, precheckAllHostTargets, saveTargetHashes, syncClaudePluginCache } from "./host-sync.mjs";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
@@ -88,10 +88,22 @@ export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateD
   mkdirSync(state, { recursive: true });
   writeFileSync(join(state, "release-tag"), `${tag}\n`);
   const src = agySourceDir ?? join(live, "plugin");
-  if (existsSync(gemini) && existsSync(join(src, "skills"))) {
-    syncAntigravity({ sourceDir: src, gemini, t3Providers, profile });
-  }
   const codexRoots = activeCodexDirs(env);
+  if (existsSync(join(src, "skills")) && (existsSync(gemini) || codexRoots.length)) {
+    const pre = precheckAllHostTargets({
+      sourceDir: src,
+      gemini: existsSync(gemini) ? gemini : undefined,
+      codex: codexRoots,
+      env,
+      installedPluginsFile,
+      expectedPluginDir: src,
+      extraChecks: existsSync(gemini) ? [() => precheckAntigravityTarget({ sourceDir: src, gemini, profile, env })] : [],
+    });
+    if (!pre.ok) throw new Error(`release host precheck failed: ${pre.errors.join("; ")}`);
+  }
+  if (existsSync(gemini) && existsSync(join(src, "skills"))) {
+    syncAntigravity({ sourceDir: src, gemini, t3Providers, profile, env });
+  }
   const syncedCodex = [];
   if (existsSync(join(src, "skills"))) {
     for (const codexRoot of codexRoots) {
@@ -253,13 +265,27 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
       writeFileSync(join(state, "release-tag"), `${tag}\n`);
     });
     const src = agySourceDir ?? join(live, "plugin");
+    const codexRoots = activeCodexDirs(env);
+    if (existsSync(join(src, "skills")) && (existsSync(gemini) || codexRoots.length)) {
+      step("precheck hosts", () => {
+        const pre = precheckAllHostTargets({
+          sourceDir: src,
+          gemini: existsSync(gemini) ? gemini : undefined,
+          codex: codexRoots,
+          env,
+          installedPluginsFile,
+          expectedPluginDir: src,
+          extraChecks: existsSync(gemini) ? [() => precheckAntigravityTarget({ sourceDir: src, gemini, profile, env })] : [],
+        });
+        if (!pre.ok) throw new Error(pre.errors.join("; "));
+      });
+    }
     if (existsSync(gemini) && existsSync(join(src, "skills"))) {
       step("sync Antigravity", () => {
-        syncAntigravity({ sourceDir: src, gemini, t3Providers, profile });
+        syncAntigravity({ sourceDir: src, gemini, t3Providers, profile, env });
       });
       done.push("synced Antigravity");
     }
-    const codexRoots = activeCodexDirs(env);
     const syncedCodex = [];
     if (codexRoots.length && existsSync(join(src, "skills"))) {
       step(`sync Codex (${codexRoots.length} home${codexRoots.length > 1 ? "s" : ""})`, () => {

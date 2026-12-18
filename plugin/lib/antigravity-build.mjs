@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -408,6 +408,141 @@ function ensureSymlink(linkPath, targetPath) {
   symlinkSync(targetPath, linkPath);
 }
 
+function resolveExplicitOrDefaultSource(sourceDir, env = process.env) {
+  if (sourceDir === undefined) return resolveClaudeSource(DEFAULT_SOURCE, env);
+  if (typeof sourceDir !== "string" || !sourceDir.trim()) return null;
+  const direct = resolve(sourceDir);
+  if (existsSync(join(direct, ".claude-plugin", "plugin.json"))) return direct;
+  if (existsSync(join(direct, "plugin", ".claude-plugin", "plugin.json"))) return join(direct, "plugin");
+  return direct;
+}
+
+export function precheckAntigravityTarget({
+  sourceDir,
+  gemini = geminiDir(),
+  profile = profileDir(),
+  sharedCoreFile,
+  includeDefaultRulesTemplate = false,
+  env = process.env,
+} = {}) {
+  const errors = [];
+  const effectiveSharedCore = sharedCoreFile ?? (env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md"));
+  const src = resolveExplicitOrDefaultSource(sourceDir, env);
+  const manifestFile = src ? join(src, ".claude-plugin", "plugin.json") : null;
+  if (!manifestFile || !existsSync(manifestFile)) {
+    errors.push("cannot locate canonical plugin source (.claude-plugin/plugin.json)");
+    return { ok: false, errors };
+  }
+  try {
+    if (!statSync(manifestFile).isFile()) {
+      errors.push(`canonical plugin manifest is not a regular file: ${manifestFile}`);
+    } else {
+      const parsed = JSON.parse(readFileSync(manifestFile, "utf8"));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        errors.push(`invalid canonical plugin manifest JSON object: ${manifestFile}`);
+      }
+    }
+  } catch (error) {
+    errors.push(`invalid canonical plugin manifest ${manifestFile}: ${error.message}`);
+  }
+  const gDir = resolve(gemini);
+  const pluginTarget = join(gDir, "config", "plugins", "tedy");
+  if (resolve(src) === resolve(pluginTarget)) {
+    errors.push(`sourceDir cannot equal target Antigravity plugin directory: ${pluginTarget}`);
+  }
+  const readRegularFile = (filePath, label) => {
+    try {
+      if (!statSync(filePath).isFile()) {
+        errors.push(`${label} is not a regular file: ${filePath}`);
+        return null;
+      }
+      return readFileSync(filePath, "utf8");
+    } catch (error) {
+      errors.push(`cannot read ${label} ${filePath}: ${error.message}`);
+      return null;
+    }
+  };
+  const geminiMd = join(gDir, "GEMINI.md");
+  const rulesFile = join(profile, "rules.md");
+  const compiledCoreFile = join(gDir, "shared-core.agy.md");
+  const compiledRulesFile = join(gDir, "tedy-rules.agy.md");
+  const compiledTarget = toPortableHomePath(pluginTarget, env);
+  let existingLines = [];
+  if (existsSync(geminiMd)) {
+    const rawGemini = readRegularFile(geminiMd, "GEMINI.md");
+    if (rawGemini !== null) {
+      existingLines = rawGemini
+        .split("\n")
+        .filter((line) => line.trim() && !/^@\[(?:shared-core|tedy-rules)\]\(/.test(line.trim()));
+    }
+  }
+  const managedLines = [];
+  const inlinedBodies = [];
+  const home = env?.HOME || homedir();
+  const resolveImport = (raw) => (raw === "~" ? home : raw.startsWith("~/") ? join(home, raw.slice(2)) : expandHome(raw));
+  const seen = new Set([resolve(geminiMd), resolve(compiledCoreFile), resolve(compiledRulesFile)]);
+  let projectedBytes = 0;
+
+  const walkRefsFromBody = (baseFile, bodyText) => {
+    for (const line of bodyText.split("\n")) {
+      const m = AGY_IMPORT_LINE.exec(line.trim());
+      if (!m) continue;
+      const target = resolve(dirname(baseFile), resolveImport(m[2]));
+      if (!existsSync(target) || seen.has(target)) continue;
+      seen.add(target);
+      const rawTarget = readRegularFile(target, `GEMINI.md import ${m[2]}`);
+      if (rawTarget === null) continue;
+      const childBody = splitFrontmatter(rawTarget).body;
+      projectedBytes += Buffer.byteLength(childBody, "utf8");
+      walkRefsFromBody(target, childBody);
+    }
+  };
+
+  const fallbackCoreFile = join(src, "shared", "agent-core.md");
+  if (existsSync(effectiveSharedCore)) {
+    const rawCore = readRegularFile(effectiveSharedCore, "shared-core.md");
+    if (rawCore !== null) {
+      const compiled = compileRulesForAgy(rawCore, compiledTarget);
+      const body = splitFrontmatter(compiled).body;
+      projectedBytes += Buffer.byteLength(body, "utf8");
+      inlinedBodies.push({ base: compiledCoreFile, body });
+      managedLines.push(`@[shared-core](${toPortableHomePath(compiledCoreFile, env)})`);
+    }
+  } else if (existsSync(fallbackCoreFile)) {
+    const rawCore = readRegularFile(fallbackCoreFile, "agent-core.md");
+    if (rawCore !== null) {
+      const compiled = rewriteMarkdownBody(rawCore, pluginTarget, discoverRoles(src));
+      const body = splitFrontmatter(compiled).body;
+      projectedBytes += Buffer.byteLength(body, "utf8");
+      inlinedBodies.push({ base: join(pluginTarget, "shared", "agent-core.md"), body });
+      managedLines.push(`@[shared-core](${toPortableHomePath(join(pluginTarget, "shared", "agent-core.md"), env)})`);
+    }
+  }
+  const effectiveRulesFile = existsSync(rulesFile)
+    ? rulesFile
+    : includeDefaultRulesTemplate && existsSync(join(src, "shared", "rules-template.md"))
+      ? join(src, "shared", "rules-template.md")
+      : null;
+  if (effectiveRulesFile) {
+    const rawRules = readRegularFile(effectiveRulesFile, "rules.md");
+    if (rawRules !== null) {
+      const compiled = compileRulesForAgy(rawRules, compiledTarget);
+      const body = splitFrontmatter(compiled).body;
+      projectedBytes += Buffer.byteLength(body, "utf8");
+      inlinedBodies.push({ base: compiledRulesFile, body });
+      managedLines.push(`@[tedy-rules](${toPortableHomePath(compiledRulesFile, env)})`);
+    }
+  }
+  const nextGeminiMd = `${[...managedLines, ...existingLines].join("\n")}\n`;
+  projectedBytes += Buffer.byteLength(nextGeminiMd, "utf8");
+  for (const { base, body } of inlinedBodies) walkRefsFromBody(base, body);
+  walkRefsFromBody(geminiMd, existingLines.join("\n"));
+  if (projectedBytes > GEMINI_CAP_BYTES) {
+    errors.push(`${geminiMd} inlines to ${projectedBytes} bytes, over Antigravity's ${GEMINI_CAP_BYTES}-byte rule cap`);
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export function syncAntigravity({
   sourceDir,
   gemini = geminiDir(),
@@ -417,15 +552,11 @@ export function syncAntigravity({
   env = process.env,
 } = {}) {
   const effectiveSharedCore = sharedCoreFile ?? (env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md"));
-  const src = sourceDir !== undefined ? resolveClaudeSource(sourceDir, {}) ?? resolve(sourceDir) : resolveClaudeSource(DEFAULT_SOURCE, env);
-  if (!src || !existsSync(join(src, ".claude-plugin", "plugin.json"))) {
-    throw new Error("cannot locate canonical plugin source (.claude-plugin/plugin.json)");
-  }
   const gDir = resolve(gemini);
+  const precheck = precheckAntigravityTarget({ sourceDir, gemini: gDir, profile, sharedCoreFile: effectiveSharedCore, env });
+  if (!precheck.ok) throw new Error(precheck.errors.join("; "));
+  const src = resolveExplicitOrDefaultSource(sourceDir, env);
   const pluginTarget = join(gDir, "config", "plugins", "tedy");
-  if (resolve(src) === resolve(pluginTarget)) {
-    throw new Error(`sourceDir cannot equal target Antigravity plugin directory: ${pluginTarget}`);
-  }
   buildAntigravityPlugin(pluginTarget, { sourceDir: src });
 
   const geminiMd = join(gDir, "GEMINI.md");

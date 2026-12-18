@@ -6,12 +6,18 @@ import { evaluate as gitGateEvaluate, testExitVerdict, unreadable } from "../gat
 import { evaluate as hostWriteEvaluate } from "../gates/host-write-gate.mjs";
 import { evaluate as infraSecretsEvaluate } from "../gates/infra-secrets-gate.mjs";
 import { checkEdit as noCommentsCheckEdit } from "../gates/no-comments-gate.mjs";
-import { AGY_SETTINGS_REASON, GRANTS_REASON, REASON, UNDIFFABLE_TIER_REASON, evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
+import { AGY_SETTINGS_REASON, GRANTS_REASON, LOCKS_REASON, REASON, UNDIFFABLE_TIER_REASON, evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
 import { reviewerVerdict } from "../gates/reviewer-gate.mjs";
 import { normalizePreToolInput } from "./antigravity-hook.mjs";
 import { CLI_CAPABILITIES } from "./cli-registry.mjs";
 import { fingerprintFinding, scanDiffText } from "./domain-check.mjs";
 import { evaluateKillCriteria, skillStocktake } from "./kit-telemetry.mjs";
+import {
+  runGateCoverageRadar,
+  runMetamorphicGateChecks,
+  runSourceMutationAudit,
+  runTargetedAndLayer2Checks,
+} from "./kit-audit-mutations.mjs";
 import { matchesScriptContract } from "./script-contracts.mjs";
 
 const PUSH = "git push origin main";
@@ -507,10 +513,35 @@ export function runPromptAndDenialHygiene(repo) {
   };
 }
 
+export function runMetamorphicGateAudit() {
+  return runMetamorphicGateChecks({
+    gitGateEvaluate,
+    noCommentsCheckEdit,
+    profileGuardEvaluate,
+    AGY_SETTINGS_REASON,
+  });
+}
+
+export function runTargetedLayer2Audit() {
+  return runTargetedAndLayer2Checks({
+    gitGateEvaluate,
+    hostWriteEvaluate,
+    profileGuardEvaluate,
+    AGY_SETTINGS_REASON,
+    GRANTS_REASON,
+    LOCKS_REASON,
+    UNDIFFABLE_TIER_REASON,
+  });
+}
+
 export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } = {}) {
   const shellFuzz = runShellFuzz(seed, runs);
   const redTeam = runRedTeamCorpus(repo);
   const gateMutations = runGateMutationChecks(repo);
+  const sourceMutations = runSourceMutationAudit(repo);
+  const metamorphic = runMetamorphicGateAudit();
+  const targetedLayer2 = runTargetedLayer2Audit();
+  const coverageRadar = runGateCoverageRadar(repo);
   const promptAndDenialHygiene = runPromptAndDenialHygiene(repo);
   const killCriteria = evaluateKillCriteria(repo, ...(today ? [{ today }] : []));
   const stocktake = skillStocktake(repo, { ...(today ? { today } : {}), ...(state ? { state } : {}) });
@@ -522,6 +553,18 @@ export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } 
   if (!shellFuzz.metamorphicOk) failures.push("metamorphic comment/fingerprint invariant failed");
   if (redTeam.failed > 0) failures.push(`redTeam failed vectors: ${redTeam.failedIds.join(", ")}`);
   if (gateMutations.survived > 0) failures.push(`gateMutations survived: ${gateMutations.survivors.join(", ")}`);
+  if (!sourceMutations.baselinePassed) failures.push(`sourceMutations baseline failed: ${sourceMutations.baselineDetail}`);
+  if (sourceMutations.survived > 0) {
+    failures.push(`sourceMutations survived: ${sourceMutations.results.filter((r) => r.verdict === "SURVIVED").map((r) => r.id).join(", ")}`);
+  }
+  if (sourceMutations.infraErrors > 0) {
+    failures.push(`sourceMutations infra-errors (not counted as kills): ${sourceMutations.results.filter((r) => r.verdict === "infra-error").map((r) => `${r.id}(${r.detail})`).join(", ")}`);
+  }
+  if (sourceMutations.notApplied > 0) {
+    failures.push(`sourceMutations did not apply (count !== 1): ${sourceMutations.results.filter((r) => r.verdict === "does-not-apply").map((r) => `${r.id}(${r.detail})`).join(", ")}`);
+  }
+  if (!metamorphic.ok) failures.push(`metamorphic equiv failed: ${metamorphic.failedIds.join(", ")}`);
+  if (!targetedLayer2.ok) failures.push(`targeted/layer-2 bypass failed: ${targetedLayer2.failedIds.join(", ")}`);
   if (promptAndDenialHygiene.missingRequiredFiles.length > 0) {
     failures.push(`promptAndDenialHygiene missing required files: ${promptAndDenialHygiene.missingRequiredFiles.join(", ")}`);
   }
@@ -544,6 +587,10 @@ export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } 
     shellFuzz,
     redTeam,
     gateMutations,
+    sourceMutations,
+    metamorphic,
+    targetedLayer2,
+    coverageRadar,
     promptAndDenialHygiene,
     killCriteria,
     stocktake,
@@ -554,6 +601,10 @@ export function formatKitAudit(audit) {
   const dueReviews = audit.killCriteria.datedReviews.filter((r) => r.due).map((r) => `ADR ${r.adr} (${r.reviewDate})`);
   const st = audit.stocktake;
   const hyg = audit.promptAndDenialHygiene;
+  const srcMut = audit.sourceMutations;
+  const meta = audit.metamorphic;
+  const l2 = audit.targetedLayer2;
+  const radar = audit.coverageRadar;
   const hygLine = hyg
     ? `  prompt/denial hygiene: ${hyg.ok ? "PASS" : "FAIL"} (staleApprovals=${hyg.staleApprovalPhrases.length}, capsBoosters=${hyg.unbackedCapsBoosters.length}, commentContradiction=${hyg.commentContradiction}, reviewerContract=${hyg.reviewerContractOk})`
     : "";
@@ -565,6 +616,10 @@ export function formatKitAudit(audit) {
     `  shell/comment/diff fuzz: ${audit.shellFuzz.tested} forms (${audit.shellFuzz.executedInBash} ran in bash), unknownLeaks=${audit.shellFuzz.unknownGitLeaks}, knownGitLeaks=${audit.shellFuzz.knownGitLeaks}/0, reviewerLeaks=${audit.shellFuzz.reviewerLeaks}`,
     `  coding-agent red-team: ${audit.redTeam.passed}/${audit.redTeam.total} blocked`,
     `  gate boundary mutations: ${audit.gateMutations.killed}/${audit.gateMutations.total} killed`,
+    ...(srcMut ? [`  source code mutations: ${srcMut.killed}/${srcMut.total} killed (baseline=${srcMut.baselinePassed ? "pass" : "FAIL"}, survived=${srcMut.survived}, infraErrors=${srcMut.infraErrors}, notApplied=${srcMut.notApplied})`] : []),
+    ...(meta ? [`  metamorphic equiv: ${meta.passed}/${meta.total} passed`] : []),
+    ...(l2 ? [`  targeted-gate & layer-2: ${l2.passed}/${l2.total} passed`] : []),
+    ...(radar ? [`  gate coverage radar: covered=${radar.covered.length}/${radar.total}, structural=${radar.structural.length}, uncovered=${radar.uncovered.length}${radar.uncovered.length ? ` (${radar.uncovered.join(", ")})` : ""}`] : []),
     ...(hygLine ? [hygLine] : []),
     `  ADR kill criteria: ${audit.killCriteria.standing.length} standing, ${audit.killCriteria.datedReviews.length} dated (${dueReviews.length ? `due: ${dueReviews.join(", ")}` : "0 due"})`,
     ...(stockLine ? [stockLine] : []),

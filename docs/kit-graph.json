@@ -2578,7 +2578,7 @@
       "date": "2026-12-02",
       "authority": "governing",
       "position": "test-proof",
-      "statusLine": "Status: accepted 2026-12-02 (user decision after the X-first research run: \"P1: dò test bị làm yếu (Khuyến nghị)\", with its five-line plan). Amends [ADR 0010](0010-dev-red-step-and-honest-green.md), which left the weakening detector unmeasured, not rejected, and kept it out of the live flow. Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (adds worktree-scoped SHA-256 freeze for untracked red-step test files via `--freeze`/`--check-freeze`/`--clear-freeze`).",
+      "statusLine": "Status: accepted 2026-12-02 (user decision after the X-first research run: \"P1: dò test bị làm yếu (Khuyến nghị)\", with its five-line plan). Amends [ADR 0010](0010-dev-red-step-and-honest-green.md), which left the weakening detector unmeasured, not rejected, and kept it out of the live flow. Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (adds worktree-scoped SHA-256 freeze for untracked red-step test files via `--freeze`/`--check-freeze`/`--clear-freeze`) and [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds test-primitive anti-shadowing, global hard-fail transitive helper freeze, `.gitignore` rejection, and `--require-diff`).",
       "decisionBullets": [
         "**One detector, two callers.** The rules move from the eval grader into `plugin/lib/weakened-tests.mjs`, with the shim `plugin/scripts/weakened-tests.mjs --base <ref>`. The script ",
         "a test file that was deleted;",
@@ -2596,6 +2596,10 @@
       "successors": [
         {
           "id": "0101",
+          "kind": "extends"
+        },
+        {
+          "id": "0102",
           "kind": "extends"
         }
       ],
@@ -4984,7 +4988,7 @@
       "date": "2026-12-10",
       "authority": "governing",
       "position": "instruction-writing",
-      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`).",
+      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`) and [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds 22 real SUT code mutations, metamorphic `equiv`, targeted Layer-2 checks, and 3-set gate coverage radar to `kit-audit.mjs`).",
       "decisionBullets": [
         "**Synchronize all gate denials and skill/tracker references to ADR 0067 `[AP-<8hex>]` (`H1`).**",
         "Rewrite stale raw-permission-prompt copy in `plugin/gates/git-gate.mjs`, `plugin/gates/infra-gate.mjs`, `plugin/lib/shell-unreadable.mjs`, `plugin/skills/review-pr/references/follo",
@@ -5010,6 +5014,10 @@
       "successors": [
         {
           "id": "0098",
+          "kind": "extends"
+        },
+        {
+          "id": "0102",
           "kind": "extends"
         }
       ],
@@ -5331,7 +5339,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke).",
+      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke) and [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (fixes non-JSON `tedy sync` Codex summary and adds two-phase multi-host sync precheck + exact `n === 1` `AGENTS.md` marker validation).",
       "decisionBullets": [
         "**First-class OpenAI Codex `0.178+` host adapter (`plugin/lib/codex-build.mjs`, `plugin/lib/codex-hook.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/prof",
         "Add `buildCodexPlugin` and `syncCodex` in `plugin/lib/codex-build.mjs` compiling `.codex-plugin/plugin.json`, `skills/tedy-<role>/` (rewriting `AskUserQuestion` -> `request_user_in",
@@ -5357,6 +5365,10 @@
       "successors": [
         {
           "id": "0101",
+          "kind": "extends"
+        },
+        {
+          "id": "0102",
           "kind": "extends"
         }
       ],
@@ -5398,7 +5410,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "test-proof",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved clean-room distillation of three high-ROI mechanical invariants from `facebookresearch/code-proof` on `v0.77.1`). Extends [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved clean-room distillation of three high-ROI mechanical invariants from `facebookresearch/code-proof` on `v0.77.1`). Extends [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md). Extended by [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds Wave 1 clean-room hardening: multi-host sync precheck, global transitive helper freeze and primitive anti-shadowing, real SUT gate mutation audit, 4-state verdict precedence, and stdout defanging).",
       "decisionBullets": [
         "**Worktree-scoped untracked red-test freeze (`plugin/lib/weakened-tests.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/shared/scripted-checks.md`).**",
         "Add `--freeze <file...>`, `--check-freeze`, and `--clear-freeze` modes to `weakened-tests.mjs` (preserving `47` top-level CLIs). `--freeze` writes an atomic `0600` SHA-256 + baseli",
@@ -5421,7 +5433,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0102",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0101"
       ],
@@ -5447,6 +5464,62 @@
         "plugin/shared/scripted-checks.md",
         "plugin/skills/dev/SKILL.md",
         "plugin/trackers/"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0102",
+      "file": "docs/adr/0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md",
+      "title": "Two-phase multi-host sync precheck, global helper freeze & anti-shadowing, real SUT gate mutation audit, and 4-state verdict defanging",
+      "date": "2026-12-18",
+      "authority": "governing",
+      "position": "test-proof",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Wave 1 clean-room distillation from full 4-partition audit of `facebookresearch/code-proof` on `v0.77.2`; global strictness selected for helper import freeze and future Wave 2 trust states). Extends [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md), [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md).",
+      "decisionBullets": [
+        "**Two-phase multi-host sync precheck and `tedy sync` fix (`plugin/lib/tedy-cli.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/codex-build.mjs`, `plugin/lib/antigravity-build.mjs`, `",
+        "Fix `plugin/lib/tedy-cli.mjs` non-JSON `tedy sync` summary to read `codexSynced` cleanly across 0, 1, or N Codex homes.",
+        "Add read-only Phase-1 prechecks (`precheckCodexTarget`, `validateManagedAgentsBlock`, `precheckAntigravityTarget`, `precheckAllHostTargets`) validating canonical source manifests, ",
+        "**Global hard-fail test-helper freeze, primitive anti-shadowing, and `.gitignore`/empty-diff guards (`plugin/lib/weakened-tests.mjs`).**",
+        "Detect newly introduced test assertion shadowing (`countShadowedAssertionPrimitives`: local `expect`/`assert` rebinding excluding `require(...)`/`import(...)`, `function expect|ass",
+        "Extend `freezeRedTests` and `checkFrozenRedTests` to transitively hash imported local test helpers/fixtures/mocks/JSON files (matching `TEST_FILE` or `TEST_HELPER_FILE` while keepi"
+      ],
+      "predecessors": [
+        {
+          "id": "0063",
+          "kind": "extends"
+        },
+        {
+          "id": "0093",
+          "kind": "extends"
+        },
+        {
+          "id": "0100",
+          "kind": "extends"
+        },
+        {
+          "id": "0101",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0102"
+      ],
+      "livePaths": [
+        "AGENTS.md",
+        "plugin/lib/antigravity-build.mjs",
+        "plugin/lib/codex-build.mjs",
+        "plugin/lib/evidence.mjs",
+        "plugin/lib/host-sync.mjs",
+        "plugin/lib/kit-audit-mutations.mjs",
+        "plugin/lib/kit-audit.mjs",
+        "plugin/lib/kit-checks.mjs",
+        "plugin/lib/labels.mjs",
+        "plugin/lib/pending.mjs",
+        "plugin/lib/release.mjs",
+        "plugin/lib/tedy-cli.mjs",
+        "plugin/lib/verified-eval.mjs",
+        "plugin/lib/weakened-tests.mjs"
       ],
       "historicalPaths": []
     }
@@ -6723,6 +6796,30 @@
       "target": "0100",
       "kind": "extends",
       "clause": "Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room"
+    },
+    {
+      "source": "0102",
+      "target": "0063",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (adds worktree-scoped SHA-256 freeze for untracked red-step test files via `--freeze`/`--c"
+    },
+    {
+      "source": "0102",
+      "target": "0093",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts"
+    },
+    {
+      "source": "0102",
+      "target": "0100",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room"
+    },
+    {
+      "source": "0102",
+      "target": "0101",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds Wave 1 clean-room hardening: multi-host sync precheck, global transitive"
     }
   ],
   "movedPaths": {
@@ -8916,9 +9013,10 @@
   },
   "surfaceOverlaps": {
     "AGENTS.md": {
-      "totalAdrs": 3,
-      "headAdr": "0101",
+      "totalAdrs": 4,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0101",
         "0086",
         "0069"
@@ -10066,9 +10164,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/antigravity-build.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0081",
+      "totalAdrs": 9,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0081",
         "0077",
         "0071",
@@ -10297,9 +10396,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/codex-build.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0101",
+      "totalAdrs": 3,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0101",
         "0100"
       ],
@@ -10702,9 +10802,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/evidence.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0101",
+      "totalAdrs": 7,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0101",
         "0090",
         "0076"
@@ -11003,9 +11104,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/host-sync.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0100",
+      "totalAdrs": 7,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0100",
         "0081",
         "0077",
@@ -11336,10 +11438,20 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
-    "plugin/lib/kit-audit.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0093",
+    "plugin/lib/kit-audit-mutations.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/kit-audit.mjs": {
+      "totalAdrs": 6,
+      "headAdr": "0102",
+      "governingAdrs": [
+        "0102",
         "0093",
         "0079",
         "0076",
@@ -11350,9 +11462,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-checks.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0079",
+      "totalAdrs": 8,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0079",
         "0078",
         "0076",
@@ -11493,9 +11606,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/labels.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0100",
+      "totalAdrs": 12,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0100",
         "0061",
         "0025",
@@ -11644,9 +11758,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pending.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0091",
+      "totalAdrs": 12,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0091",
         "0090",
         "0089",
@@ -12396,9 +12511,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/release.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0101",
+      "totalAdrs": 13,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0101",
         "0100",
         "0090",
@@ -13011,9 +13127,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/tedy-cli.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0100",
+      "totalAdrs": 13,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0100",
         "0095",
         "0094",
@@ -13083,9 +13200,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0100",
+      "totalAdrs": 10,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0100",
         "0091",
         "0090",
@@ -13119,9 +13237,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/weakened-tests.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0101",
+      "totalAdrs": 6,
+      "headAdr": "0102",
       "governingAdrs": [
+        "0102",
         "0101",
         "0078",
         "0076",
@@ -20606,6 +20725,16 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/kit-audit-mutations.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/kit-audit.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/kit-invariants-registry.mjs",
       "kind": "specifies"
     },
@@ -20686,6 +20815,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/weakened-tests.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/scripts/antigravity-hook.mjs",
       "kind": "specifies"
     },
@@ -20746,7 +20880,17 @@
     },
     {
       "from": "docs/specs/research-governance.md",
+      "to": "plugin/lib/evidence.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
       "to": "plugin/lib/kb-search.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
+      "to": "plugin/lib/kit-audit-mutations.mjs",
       "kind": "specifies"
     },
     {
@@ -20762,6 +20906,11 @@
     {
       "from": "docs/specs/research-governance.md",
       "to": "plugin/lib/kit-telemetry.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
+      "to": "plugin/lib/pending.mjs",
       "kind": "specifies"
     },
     {
@@ -23655,6 +23804,46 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/lib/weakened-tests.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/scripts/git-gate.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/scripts/host-write-gate.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/scripts/infra-secrets-gate.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/scripts/no-comments-gate.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/scripts/profile-guard-gate.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/lib/kit-audit-mutations.mjs",
+      "to": "plugin/scripts/reviewer-gate.mjs",
+      "kind": "cli-call"
+    },
+    {
       "from": "plugin/lib/kit-audit.mjs",
       "to": "plugin/gates/git-gate.mjs",
       "kind": "imports"
@@ -23697,6 +23886,11 @@
     {
       "from": "plugin/lib/kit-audit.mjs",
       "to": "plugin/lib/domain-check.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-audit.mjs",
+      "to": "plugin/lib/kit-audit-mutations.mjs",
       "kind": "imports"
     },
     {
@@ -25537,6 +25731,11 @@
     {
       "from": "plugin/lib/verified-eval.mjs",
       "to": "plugin/lib/eval-rubric-harness.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/verified-eval.mjs",
+      "to": "plugin/lib/evidence.mjs",
       "kind": "imports"
     },
     {
@@ -32695,6 +32894,76 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/antigravity-build.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/codex-build.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/comment-scan.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/evidence.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/host-sync.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/kit-audit-mutations.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/kit-audit.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/kit-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/pending.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/script-contracts.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/lib/weakened-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-code-proof-wave1.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
       "to": "plugin/lib/api-request.mjs",
       "kind": "tests"
@@ -33170,7 +33439,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 274,
+      "totalModules": 275,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

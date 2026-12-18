@@ -4,10 +4,10 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
-import { checkAntigravityPlugin, compileRulesForAgy, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
+import { checkAntigravityPlugin, compileRulesForAgy, precheckAntigravityTarget, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { runEnvSafeCli } from "./env-safe.mjs";
-import { activeCodexDirs, auditHostSecurity, checkClaudePluginCache, cleanHostClutter, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, isManagedCodexHookCommand, resolveExpectedClaudePluginDir, runCodexHookCli, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
+import { activeCodexDirs, auditHostSecurity, checkClaudePluginCache, cleanHostClutter, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, isManagedCodexHookCommand, precheckAllHostTargets, resolveExpectedClaudePluginDir, runCodexHookCli, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
 import { initProfile, loadConfig, profileDir, sharedCoreDriftWarning } from "./profile.mjs";
@@ -324,6 +324,25 @@ function runInit(args, env = process.env) {
     return 0;
   }
 
+  const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
+  const codexRoots = activeCodexDirs(env);
+  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  const precheck = precheckAllHostTargets({
+    sourceDir: srcDir,
+    gemini,
+    codex: codexRoots,
+    claudeSettings,
+    env,
+    expectedPluginDir,
+    extraChecks: [() => precheckAntigravityTarget({ sourceDir: srcDir, gemini, profile, sharedCoreFile: sharedCore, includeDefaultRulesTemplate: true, env })],
+  });
+  if (!precheck.ok) {
+    const failPayload = { ok: false, precheckFailed: true, errors: precheck.errors };
+    if (json) process.stdout.write(`${JSON.stringify(failPayload, null, 2)}\n`);
+    else for (const err of precheck.errors) process.stderr.write(`tedy init precheck failed: ${err}\n`);
+    return 1;
+  }
+
   const profResult = initProfile(profile, ["noComments", "draftPrOnly"]);
   const denylist = join(profile, "public-denylist.txt");
   if (!existsSync(denylist)) {
@@ -337,17 +356,14 @@ function runInit(args, env = process.env) {
   const nextPerms = plannedPermissions(currentPerms, state);
   if (!unchanged(currentPerms, nextPerms)) writePermissions(claudeSettings, currentPerms, nextPerms);
 
-  const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
   const canonicalCore = existsSync(sharedCore) ? sharedCore : join(srcDir ?? PLUGIN_DIR, "shared", "agent-core.md");
   updateClaudeMdImports(claudeMd, canonicalCore, join(profile, "rules.md"));
 
   const agy = syncAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
-  const codexRoots = activeCodexDirs(env);
   const codexSynced = codexRoots.map((codexRoot) =>
     syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env }),
   );
   const hashSnap = saveTargetHashes(state, { gemini, t3Providers, codex: codexRoots.length ? codexRoots : undefined });
-  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
   const claudeCache = syncClaudePluginCache({
     env,
     expectedPluginDir,
@@ -405,12 +421,29 @@ function runSync(args, env = process.env) {
     return res.ok ? 0 : 1;
   }
 
+  const claudeSettings = env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS;
+  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  const precheck = precheckAllHostTargets({
+    sourceDir: srcDir,
+    gemini,
+    codex: codexRoots,
+    claudeSettings,
+    env,
+    expectedPluginDir,
+    extraChecks: [() => precheckAntigravityTarget({ sourceDir: srcDir, gemini, profile, sharedCoreFile: sharedCore, env })],
+  });
+  if (!precheck.ok) {
+    const failPayload = { ok: false, precheckFailed: true, errors: precheck.errors };
+    if (json) process.stdout.write(`${JSON.stringify(failPayload, null, 2)}\n`);
+    else for (const err of precheck.errors) process.stderr.write(`tedy sync precheck failed: ${err}\n`);
+    return 1;
+  }
+
   const agy = syncAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
   const codexSynced = codexRoots.map((codexRoot) =>
     syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env }),
   );
   const hashSnap = saveTargetHashes(state, { gemini, t3Providers, codex: codexRoots.length ? codexRoots : undefined });
-  const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
   const claudeCache = syncClaudePluginCache({
     env,
     expectedPluginDir,
@@ -435,7 +468,12 @@ function runSync(args, env = process.env) {
   if (json) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   else {
     const cacheNote = claudeCache.skipped ? "" : claudeCache.ok ? `, synced Claude cache (${claudeCache.updated.length})` : `, Claude cache drift remains`;
-    const codexNote = codex ? `, synced Codex (${codex.skillsLinked.length} skills)` : "";
+    const codexNote =
+      codexSynced.length === 1
+        ? `, synced Codex (${codexSynced[0].skillsLinked.length} skills)`
+        : codexSynced.length > 1
+          ? `, synced Codex (${codexSynced.length} homes, ${codexSynced[0].skillsLinked.length} skills)`
+          : "";
     process.stdout.write(`tedy sync: repaired & hashed ${hashSnap.fileCount} files (${agy.linkedProviders.length} T3 providers${codexNote}${cacheNote})\n`);
     for (const warning of claudeCache.warnings) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
     for (const warning of syncWarnings) process.stdout.write(`warn ${warning}\n`);

@@ -1,6 +1,6 @@
 # 0101: Untracked red-test freeze, static offline gate/CLI invariants, and clean-archive multi-host release smoke
 
-Status: accepted 2026-12-18 (user-approved clean-room distillation of three high-ROI mechanical invariants from `facebookresearch/code-proof` on `v0.77.1`). Extends [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md).
+Status: accepted 2026-12-18 (user-approved clean-room distillation of three high-ROI mechanical invariants from `facebookresearch/code-proof` on `v0.77.1`). Extends [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md). Extended by [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds Wave 1 clean-room hardening: multi-host sync precheck, global transitive helper freeze and primitive anti-shadowing, real SUT gate mutation audit, 4-state verdict precedence, and stdout defanging).
 
 ## Context
 

@@ -181,12 +181,22 @@ export function skillSectionErrors(skills) {
   });
 }
 
+function hasUnsafePlainYamlEdge(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('"')) return !/^"(?:\\.|[^"\\])*"$/.test(trimmed);
+  if (trimmed.startsWith("'")) return !/^'(?:''|[^'])*'$/.test(trimmed);
+  if (/^[[{|>]/.test(trimmed)) return false;
+  return /:$/.test(trimmed) || /^[-?:](?:\s|$)/.test(trimmed) || /^[!&#*%@`,\]}]/.test(trimmed) || /^(?:---|\.\.\.)(?:\s|$)/.test(trimmed);
+}
+
 export function skillDescriptionErrors(skills) {
   return skills.flatMap(({ name, text }) => {
     const description = text.match(FRONT_MATTER)?.[1].match(/^description: (.*)$/m)?.[1];
     if (description === undefined || /^[|>]/.test(description)) return [`${name}: no one-line description in the front matter`];
     const errors = description.length < 1024 ? [] : [`${name}: the description is ${description.length} characters, not under 1,024`];
     if (/ #|: /.test(description)) errors.push(`${name}: the description holds " #" or ": ", which plain YAML reads as a comment or a mapping`);
+    if (hasUnsafePlainYamlEdge(description)) errors.push(`${name}: the description holds unquoted YAML syntax (trailing ":", leading indicator, or document marker)`);
     if (/(?:^|\s)@[\w./-]+\.(?:md|json|mjs)\b/.test(description)) errors.push(`${name}: the description holds an @file force-load token`);
     if (!/(?:^|[.\s])Use (?:when|for)\b/.test(description)) errors.push(`${name}: the description lacks a "Use when" or "Use for" trigger clause`);
     if (!/(?:^|[.\s])Not for\b/.test(description)) errors.push(`${name}: the description lacks a "Not for" negative-boundary clause`);
@@ -217,6 +227,7 @@ export function frontMatterKeyErrors(files, known) {
         ...(keys.indexOf(key) === keys.lastIndexOf(key) ? [] : [`${name}: the front matter sets ${key} twice`]),
       ]),
       ...pairs.filter(([, , value = ""]) => !/^["'[{|>]/.test(value) && / #|: /.test(value)).map(([, key]) => `${name}: the value of ${key} holds " #" or ": " outside quotes, which plain YAML reads as a comment or a mapping`),
+      ...pairs.filter(([, , value = ""]) => hasUnsafePlainYamlEdge(value)).map(([, key]) => `${name}: the value of ${key} holds unquoted YAML syntax (trailing ":", leading indicator, or document marker)`),
     ];
   });
 }
