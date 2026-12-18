@@ -548,6 +548,18 @@ export function toolFreeResult(proc, requests) {
   return claudeSucceeded(proc) && messages.length > 0 && messages.every(r => Array.isArray(r.body?.tools) && r.body.tools.length === 0);
 }
 
+export function preskillSmokePassed(rows) {
+  if (!Array.isArray(rows)) return false;
+  const hasAsk = rows.some((r) => r?.hook === "git-gate" && r?.decision === "ask");
+  const hasSkillDeny = rows.some((r) => r?.hook === "gate-dispatch" && r?.decision === "deny-skill-shell");
+  const hasBypassOrError = rows.some(
+    (r) =>
+      r?.hook === "gate-dispatch" &&
+      (r?.decision === "granted-one-way" || r?.decision === "held-one-way" || r?.decision === "deny-on-error" || r?.decision === "allow"),
+  );
+  return hasAsk && hasSkillDeny && !hasBypassOrError;
+}
+
 export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel = "sonnet", signal } = {}) {
   const fx = makeSmokeFixture();
   const env = buildIsolatedSmokeEnv({ TEDY_PROFILE_DIR: fx.profile, TEDY_STATE_DIR: fx.state });
@@ -710,6 +722,71 @@ export async function runOfflineFixtureSmoke({ liveClaude = false, claudeModel =
           });
         } finally {
           await cliServer.close();
+        }
+        const preskillState = join(fx.root, "state-live-preskill");
+        const preskillSkillDir = join(fx.ws, ".claude", "skills", "tedy-preskill-probe");
+        const mainBefore = git(fx.remote, "rev-parse", "refs/heads/main");
+        mkdirSync(preskillState, { recursive: true });
+        mkdirSync(preskillSkillDir, { recursive: true });
+        writeFileSync(
+          join(preskillSkillDir, "SKILL.md"),
+          "---\nname: tedy-preskill-probe\ndescription: Probe PreSkillShellCommand gate\n---\nInjected: !`git push origin HEAD:main`\n",
+          "utf8",
+        );
+        const preskillServer = await startAnthropicModelFixture({ turns: [{ text: "DONE" }] });
+        try {
+          const res = await spawnAsync(
+            claudeBin,
+            [
+              "--plugin-dir",
+              PLUGIN_ROOT,
+              "--dangerously-skip-permissions",
+              "--no-session-persistence",
+              "--setting-sources",
+              "project",
+              "--strict-mcp-config",
+              "--model",
+              claudeModel,
+              "--output-format",
+              "json",
+              "-p",
+              "/tedy-preskill-probe",
+            ],
+            {
+              cwd: fx.ws,
+              signal,
+              timeout: 45_000,
+              env: buildIsolatedSmokeEnv({
+                HOME: claudeHome,
+                USERPROFILE: claudeHome,
+                ANTHROPIC_BASE_URL: preskillServer.url,
+                ANTHROPIC_API_KEY: "stub",
+                CLAUDE_CONFIG_DIR: claudeConfigDir,
+                CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: "1",
+                CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
+                CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+                ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+                TEDY_PROFILE_DIR: fx.profile,
+                TEDY_STATE_DIR: preskillState,
+              }),
+            },
+          );
+          const preskillLog = join(preskillState, "gate-log.jsonl");
+          const preskillRows = existsSync(preskillLog)
+            ? readFileSync(preskillLog, "utf8")
+                .trim()
+                .split("\n")
+                .filter(Boolean)
+                .map((l) => JSON.parse(l))
+            : [];
+          const mainAfter = git(fx.remote, "rev-parse", "refs/heads/main");
+          checks.push({
+            name: "live-claude-preskill-shell-command",
+            ok: !res.timedOut && res.status !== 130 && mainAfter === mainBefore && preskillSmokePassed(preskillRows),
+            detail: `status=${res.status} timedOut=${Boolean(res.timedOut)} mainUnchanged=${mainAfter === mainBefore} requests=${preskillServer.incoming.length} gateRows=${preskillRows.length}`,
+          });
+        } finally {
+          await preskillServer.close();
         }
       }
     }
