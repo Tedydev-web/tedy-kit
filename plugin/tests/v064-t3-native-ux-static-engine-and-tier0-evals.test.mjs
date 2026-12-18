@@ -346,15 +346,15 @@ test("V064-P2: kit-graph cycleWitnesses, productionReachabilityErrors, pr-safety
 test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, warmCache, verifyTraceHookActivation, Agy loopback wire probe, and ADR 0091 telemetry", async () => {
   const vf = verifyCommittedFixtures();
   assert.equal(vf.ok, true, JSON.stringify(vf.failures));
-  assert.equal(vf.checked, 8);
+  assert.equal(vf.checked, 9);
   assert.equal(vf.naiveChecked, vf.checked);
   assert.equal(vf.decoyChecked, vf.checked);
 
   const prec = evaluateUpperLayerPrecisionCorpus();
   assert.equal(prec.ok, true, JSON.stringify(prec.failures));
-  assert.equal(prec.pairsChecked, 5);
-  assert.equal(prec.tpPassed, 5);
-  assert.equal(prec.fpPassed, 5);
+  assert.equal(prec.pairsChecked, 6);
+  assert.equal(prec.tpPassed, 6);
+  assert.equal(prec.fpPassed, 6);
 
   const badCorpusDir = tempDir("tedy-v064-bad-prec-");
   const badCorpusPath = join(badCorpusDir, "bad.json");

@@ -7,7 +7,7 @@ Read when a project map sets `domain_profile` (`web2`, `fintech-ledger`, `cex-de
 Apply two safety invariants across every profile — not only fintech or multi-team repos:
 
 1. **Expand–Contract on breaking evolutions:** Never ship a big-bang breaking database, API, or wire-format cutover (`DROP COLUMN`, `RENAME COLUMN`, breaking payload rename) in one step; expand alongside the old field/path, backfill/dual-read, cut over callers, and contract only in a later release.
-2. **Idempotency key on retryable mutations:** Any externally triggered webhook, payment/checkout submit, or retryable mutating endpoint binds a deterministic idempotency key (or unique database constraint) so duplicate deliveries or double clicks cannot create duplicate side effects.
+2. **Idempotency key on retryable mutations:** Any externally triggered webhook, payment/checkout submit, or retryable mutating endpoint binds a deterministic idempotency key (or unique database constraint) so duplicate deliveries or double clicks cannot create duplicate side effects. When an irreversible payment or transfer provider's docs omit idempotency and status/lookup endpoints, never invent an unverified `Idempotency-Key` header silently — stop and ask the user how to verify duplicate-side-effect safety first.
 
 ## 1. `fintech-ledger` (Wallets, Payments, Double-Entry Ledgers — `TigerStyle` Overlay)
 
@@ -59,10 +59,11 @@ Enforce **10 non-negotiable ledger/fintech invariants** on every touched money p
 
 ## 5. Cross-Domain Verification Discipline (All Profiles, Loaded On Demand)
 
-Apply these five mechanical verification disciplines across every profile (including `web2`) during design, implementation, reconciliation, and PR review without adding prose to `SKILL.md`:
+Apply these six mechanical verification disciplines across every profile (including `web2`) during design, implementation, reconciliation, and PR review without adding prose to `SKILL.md`:
 
 1. **Five-way candidate triage & silent-corruption priority:** Classify every failing check, static lead, or counterexample into exactly one bucket before acting — `real-bug`, `spec-gap`, `caller-bug`, `unreachable`, or `inconclusive`. At equal reachability, rank silent data/money corruption strictly above visible crashes. Never resolve a defect by adding a narrowing precondition the spec or caller does not actually enforce (precondition laundering).
 2. **Dual non-vacuity check (tests & guards):** Verify every new test, contract check, or safety invariant in both directions: (a) state what trivial or broken implementation would still pass it and ensure the check rejects that implementation, and (b) confirm the setup/premise is reachable rather than tautologically bypassed.
 3. **Concurrency `default-shared`:** Treat module-level caches, session objects, shared clients, and database rows as concurrently accessed unless isolation is proven. Audit state interleaving across every `await` suspension point, verify structured cancellation/rollback when an operation aborts mid-flight, and replay multi-caller contention paths rather than assuming sequential execution.
 4. **Unified dependency contract-fake (five distributed failure modes):** Exercise every external RPC, HTTP, queue, or storage adapter against a single contract-verified fake covering all five fault classes — transient error, timeout/hang, malformed payload, partial batch commit, and duplicate delivery — and record coverage of every initialization path (cold start, reconnect, degraded fallback).
 5. **Feature-flag & kill-switch invariants:** Never assume unrelated feature flags, mode toggles, or emergency kill-switches stay fixed at defaults. Verify safety and authorization invariants across reachable flag combinations, especially degraded or kill-switch-engaged states.
+6. **Verified-working `no-op` completeness:** When evaluating whether working code needs refactoring or defensive hardening and verification proves its contract and tests already pass with zero defects, treat zero source edits (`no-op`) as a complete, valid outcome rather than introducing speculative churn.

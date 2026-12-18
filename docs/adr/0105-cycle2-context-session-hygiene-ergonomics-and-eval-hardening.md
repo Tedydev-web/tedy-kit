@@ -1,6 +1,6 @@
 # 0105: Cycle 2 session/KB/API hygiene, compaction fast-path, read-burst guard, standalone dev flow, and anti-false-green evals
 
-Status: accepted 2026-12-18 (user-approved Cycle 2 clean-room upgrade on `v0.79.0` distilling primary-source findings from `hindsightai/hindsight` `v1.3.2`, `mksglu/context-mode` `v2.2.21`, `oraios/serena`, `rtk-ai/rtk`, and installed `AgentKit`). Extends [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md).
+Status: accepted 2026-12-18 (user-approved Cycle 2 clean-room upgrade on `v0.79.0` distilling primary-source findings from `hindsightai/hindsight` `v1.3.2`, `mksglu/context-mode` `v2.2.21`, `oraios/serena`, `rtk-ai/rtk`, and installed `AgentKit`). Extends [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md). Extended by [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md) (`SessionStart:fork`, `trusted-header-auth`, `undocumented-payment-timeout`, failed-run OAuth `authDiagnostic`, and per-envelope `isAgyTransient404`).
 
 ## Context
 

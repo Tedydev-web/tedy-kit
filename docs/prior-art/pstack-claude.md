@@ -2,7 +2,7 @@
 name: michael-denyer/pstack-claude
 pinned: https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3
 license: MIT
-studied: 2026-12-06
+studied: 2026-12-18
 channel: github
 domains: guardrails, platform, governance, cost, agent-skills
 use-when: you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
@@ -41,3 +41,10 @@ Studied on 2026-12-04 at `46aeee2d`. Multi-harness engineering plugin (`pstack`)
 - https://github.com/michael-denyer/pstack-claude/blob/843f044e93e711ab78a4dbbf617570ca0873f676/plugins/pstack/pi/child.ts#L313 "process.kill(-pid, signal)"
 
 Use the existing group termination helper on cancellation as well as timeout. The fixture uses a grandchild that ignores the first signal. Test for a late write after the parent exits.
+
+## Follow-up on 2026-12-18 (`v1.0.0`, `e7a33843`)
+
+- https://github.com/michael-denyer/pstack-claude/pull/697 "OMP refuses a `task` item for `poteto-agent` that has no `model` when the model sheet saves concrete role models."
+  - Enforced fail-closed subagent model selection when a concrete model sheet is configured instead of silently falling back to the parent model.
+- https://github.com/michael-denyer/pstack-claude/pull/764 "The eval set is maintainer tooling that nobody else runs, so it doesn't fit in the published repo."
+  - Kept maintainer-only evals out of shipped plugin installs (matches `tedy-kit`'s `bundleCleanPluginDir` exclusion of `evals/` and `tests/`).

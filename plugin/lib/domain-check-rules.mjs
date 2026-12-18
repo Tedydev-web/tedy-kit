@@ -23,6 +23,16 @@ export const CORS_WILDCARD = /(?:['"]?origin['"]?\s*:\s*['"]\*['"]|['"]?Access-C
 export const CORS_CREDENTIALS = /(?:['"]?credentials['"]?\s*:\s*true\b|['"]?Access-Control-Allow-Credentials['"]?\s*[:=,]\s*['"]?true\b)/i;
 const UNTRUSTED_XFF = /x-forwarded-for/i;
 const XFF_SECURITY_HINT = /\b(?:rate|limit|allow|block|ban|ip|auth|whitelist|trust|geo)\b/i;
+const TRUSTED_AUTH_HEADER_NAME = "x-(?:forwarded-user|forwarded-email|forwarded-preferred-username|remote-user|authenticated-user|auth-request-user|consumer-username|consumer-custom-id|webauth-user|is-admin|original-url|rewrite-url)";
+const TRUSTED_AUTH_HEADER_LITERAL = new RegExp(`['"\`]${TRUSTED_AUTH_HEADER_NAME}['"\`]`, "i");
+const TRUSTED_HEADER_DEFENSIVE_CALL = new RegExp(
+  `(?:\\b(?:delete|removeHeader|unset)\\s*\\(\\s*['"\`]${TRUSTED_AUTH_HEADER_NAME}['"\`]\\s*\\)|\\b(?:delete|del)\\s+[A-Za-z0-9_$.?]{1,80}\\[\\s*['"\`]${TRUSTED_AUTH_HEADER_NAME}['"\`]\\s*\\])`,
+  "gi",
+);
+const TRUSTED_HEADER_STRIP_LIST_DECL = /\b(?:STRIP|DENY|BLOCK|FORBIDDEN|DROP)_[A-Z0-9_]{0,32}HEADERS?\s*=\s*(?:new\s+Set\s*\(\s*)?\[/i;
+const TRUSTED_HEADER_READ_EXPR = /\b(?:req|request)\.headers\b|\.(?:get|getHeader|header)\s*\(/i;
+const PURE_HEADER_ARRAY_ITEM = /^\s*['"`]x-[a-z-]+['"`]\s*,?\s*$/i;
+const JSON_DATA_FILE_RE = /\.jsonc?$/i;
 const NODE_SHA3_256 = /\bcreateHash\s*\(\s*['"]sha3-256['"]\s*\)/i;
 const WEB3_CONTEXT_PATH = /(?:^|[/_.-])(?:eth|ethereum|evm|sol|solidity|ton|web3|wallet|signer|tx|contract|contracts|chain|abi|keccak|merkle)(?:$|[/_.-])/i;
 export const WORKFLOW_PATH = /(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/i;
@@ -150,6 +160,35 @@ function hasCorsPairInWindow(lines, idx, fullFileLines, lineNumber) {
     if (CORS_WILDCARD.test(win) && CORS_CREDENTIALS.test(win)) return true;
   }
   return false;
+}
+
+function isTrustedHeaderStripListLine(lines, idx, fullFileLines, lineNumber) {
+  const nc = lines[idx].noComments;
+  if (TRUSTED_HEADER_STRIP_LIST_DECL.test(nc) && !TRUSTED_HEADER_READ_EXPR.test(nc)) return true;
+  if (!PURE_HEADER_ARRAY_ITEM.test(nc)) return false;
+  if (fullFileLines && lineNumber >= 2) {
+    const start = Math.max(0, lineNumber - 13);
+    for (let i = lineNumber - 2; i >= start; i -= 1) {
+      const prev = fullFileLines[i] ?? "";
+      if (TRUSTED_HEADER_STRIP_LIST_DECL.test(prev)) return true;
+      if (/[\];]/.test(prev)) break;
+    }
+  }
+  for (let j = idx - 1; j >= 0 && j >= idx - 12; j -= 1) {
+    if (lines[j].line !== lines[j + 1].line - 1) break;
+    const prev = lines[j].noComments;
+    if (TRUSTED_HEADER_STRIP_LIST_DECL.test(prev)) return true;
+    if (/[\];]/.test(prev)) break;
+  }
+  return false;
+}
+
+function hasUnsafeTrustedAuthHeader(nc, lines, idx, fullFileLines, lineNumber, path) {
+  if (JSON_DATA_FILE_RE.test(path)) return false;
+  if (!TRUSTED_AUTH_HEADER_LITERAL.test(nc)) return false;
+  if (isTrustedHeaderStripListLine(lines, idx, fullFileLines, lineNumber)) return false;
+  const residual = nc.replace(TRUSTED_HEADER_DEFENSIVE_CALL, "");
+  return TRUSTED_AUTH_HEADER_LITERAL.test(residual);
 }
 
 export function scanStackSecurityRules(fileDiff, { path, domainProfile, highRiskDomains, criticalPath, migrationPath, fullFileText = null }) {
@@ -290,6 +329,16 @@ export function scanStackSecurityRules(fileDiff, { path, domainProfile, highRisk
         line: a.line,
         fingerprint: fingerprintFinding({ rule: "untrusted-forwarded-for", path }, a.text),
         detail: "trusting client-supplied X-Forwarded-For for rate-limiting or IP allowlisting is spoofable without pinned proxy hops",
+      });
+    }
+    if (hasUnsafeTrustedAuthHeader(nc, prepared, idx, fullFileLines, a.line, path)) {
+      findings.push({
+        rule: "trusted-header-auth",
+        severity: "CONFIRMED",
+        path,
+        line: a.line,
+        fingerprint: fingerprintFinding({ rule: "trusted-header-auth", path }, a.text),
+        detail: "trusting spoofable internal identity or routing header (X-Forwarded-User/X-Remote-User/X-Original-URL/etc.) enables auth or access-control bypass unless stripped and verified at a trusted edge",
       });
     }
     if (NODE_SHA3_256.test(nc) && (WEB3_CONTEXT_PATH.test(path) || domainProfile === "cex-dex")) {

@@ -27,5 +27,5 @@ Walk the ladder in order without skipping rungs:
 6. Check concurrency, ordering, clock/timezone, and cleanup/abort invariants on that boundary.
 7. Verify contract, schema, and environment assumptions (env vars, migrations, stale artifacts).
 8. Write a deterministic failing test asserting literal expected values, then apply the minimal surgical fix at the root boundary.
-9. Run a Sibling Sweep (`git -C <repo> grep -n -w -F`, `<plugin>/shared/source-access.md`) for adjacent call sites sharing the same flawed pattern.
+9. Run a Sibling Sweep (`git -C <repo> grep -n -w -F -I`, `<plugin>/shared/source-access.md`) for adjacent call sites sharing the same flawed pattern.
 10. Verify the full affected suite passes, temporarily revert the fix to confirm the test fails again, restore the fix, and confirm `rg` finds zero leftover `[DEBUG-*]` probes.

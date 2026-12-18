@@ -95,6 +95,24 @@
       "domainProfile": "fintech-ledger",
       "patch": "diff --git a/src/payout.ts b/src/payout.ts\n--- a/src/payout.ts\n+++ b/src/payout.ts\n@@ -1,2 +1,3 @@\n export function formatReceipt(totalCents: bigint) {\n+  const label = `${(Number(totalCents) / 100).toFixed(2)} USD`;\n   return label;\n }\n",
       "expectFlagged": false
+    },
+    {
+      "id": "trusted-header-auth-tp",
+      "pair": "trusted-header-auth",
+      "kind": "tp-control",
+      "checker": "domain-check-patch",
+      "domainProfile": "web2",
+      "patch": "diff --git a/src/auth/guard.ts b/src/auth/guard.ts\n--- a/src/auth/guard.ts\n+++ b/src/auth/guard.ts\n@@ -1,2 +1,3 @@\n export function actorFromReq(req: any) {\n+  return req.headers[\"x-forwarded-user\"];\n }\n",
+      "expectFlagged": true
+    },
+    {
+      "id": "trusted-header-auth-fp",
+      "pair": "trusted-header-auth",
+      "kind": "fp-trap",
+      "checker": "domain-check-patch",
+      "domainProfile": "web2",
+      "patch": "diff --git a/src/edge/strip.ts b/src/edge/strip.ts\n--- a/src/edge/strip.ts\n+++ b/src/edge/strip.ts\n@@ -1,2 +1,3 @@\n export function stripInternal(req: any) {\n+  delete req.headers[\"x-forwarded-user\"];\n }\n",
+      "expectFlagged": false
     }
   ]
 }

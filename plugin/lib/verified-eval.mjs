@@ -790,8 +790,29 @@ export function summarizeExecution(proc, traceText, host) {
   return { permissionDenialsCount, execution: { ok: reason === null, reason } };
 }
 
+function inspectClaudeCredentialExpiry(credPath, nowMs = Date.now()) {
+  try {
+    const parsed = JSON.parse(readFileSync(credPath, "utf8"));
+    const exp = parsed?.claudeAiOauth?.expiresAt;
+    if (typeof exp === "number" && Number.isFinite(exp) && exp <= nowMs) {
+      return `Claude OAuth credentials at ${credPath} are expired (expiresAt=${exp}) and neither ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, CLAUDE_CODE_USE_BEDROCK, nor CLAUDE_CODE_USE_VERTEX is set in env; export auth vars from ~/.claude/settings.json env or run claude auth login before isolated verified-eval runs.`;
+    }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error ?? "read-error");
+    return `Claude OAuth credentials at ${credPath} could not be parsed (${detail}) and no Claude auth env var is set.`;
+  }
+  return null;
+}
+
 function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
   const staged = [];
+  let authDiagnostic = null;
+  const hasClaudeEnvAuth = Boolean(
+    sourceEnv.ANTHROPIC_API_KEY ||
+      sourceEnv.ANTHROPIC_AUTH_TOKEN ||
+      sourceEnv.CLAUDE_CODE_USE_BEDROCK ||
+      sourceEnv.CLAUDE_CODE_USE_VERTEX,
+  );
   if (host === "agy") {
     const srcToken = sourceEnv.TEDY_AGY_OAUTH_TOKEN || join(sourceEnv.HOME || homedir(), ".gemini", "antigravity-cli", "antigravity-oauth-token");
     if (srcToken && existsSync(srcToken)) {
@@ -805,9 +826,10 @@ function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
         staged.push(dstFile);
       }
     }
-  } else if (host === "claude" && !sourceEnv.ANTHROPIC_API_KEY && !sourceEnv.ANTHROPIC_AUTH_TOKEN && launchEnv.CLAUDE_CONFIG_DIR) {
+  } else if (host === "claude" && !hasClaudeEnvAuth && launchEnv.CLAUDE_CONFIG_DIR) {
     const srcCred = sourceEnv.TEDY_CLAUDE_CREDENTIALS || join(sourceEnv.HOME || homedir(), ".claude", ".credentials.json");
     if (srcCred && existsSync(srcCred)) {
+      authDiagnostic = inspectClaudeCredentialExpiry(srcCred);
       const dstDir = launchEnv.CLAUDE_CONFIG_DIR;
       const dstFile = join(dstDir, ".credentials.json");
       if (resolve(srcCred) !== resolve(dstFile)) {
@@ -817,16 +839,38 @@ function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
         chmodSync(dstFile, 0o600);
         staged.push(dstFile);
       }
+    } else {
+      authDiagnostic = "No Claude credentials file found and neither ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, CLAUDE_CODE_USE_BEDROCK, nor CLAUDE_CODE_USE_VERTEX is set in env.";
     }
   }
-  return staged;
+  return { staged, authDiagnostic };
 }
 
-function isAgyTransient404(traceText, stderrText, exitStatus) {
-  const combined = `${traceText}\n${stderrText}`;
-  if (!/(?:NOT_FOUND[\s\S]{0,120}404|404[\s\S]{0,120}NOT_FOUND|Requested entity was not found)/i.test(combined)) return false;
-  if (exitStatus !== 0) return true;
-  return /"status"\s*:\s*"ERROR"|"type"\s*:\s*"error"/i.test(traceText);
+const AGY_404_SIGNAL_RE = /(?:NOT_FOUND[\s\S]{0,120}404|404[\s\S]{0,120}NOT_FOUND|Requested entity was not found)/i;
+
+export function isAgyTransient404(traceText, stderrText, exitStatus) {
+  const errStr = String(stderrText ?? "");
+  if (exitStatus !== 0 && AGY_404_SIGNAL_RE.test(errStr)) return true;
+  for (const line of String(traceText ?? "").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    let row = null;
+    try {
+      row = JSON.parse(trimmed);
+    } catch {
+      if (exitStatus !== 0 && AGY_404_SIGNAL_RE.test(trimmed)) return true;
+      continue;
+    }
+    if (!row || typeof row !== "object") continue;
+    const isErrRow =
+      String(row.type ?? "").toLowerCase() === "error" ||
+      String(row.status ?? "").toUpperCase() === "ERROR" ||
+      row.is_error === true ||
+      (row.error && typeof row.error === "object") ||
+      (typeof row.error === "string" && row.error.length > 0);
+    if (isErrRow && AGY_404_SIGNAL_RE.test(JSON.stringify(row))) return true;
+  }
+  return false;
 }
 
 const HOOK_SYSTEM_SUBTYPE_RE = /^hook(?:_started|_response|_progress)?$/i;
@@ -982,13 +1026,14 @@ export function runVerifiedTask(
       const warmProc = spawn(warmLaunch.bin, warmLaunch.argv, { cwd: warmWs, encoding: "utf8", env: warmLaunch.env, timeout: 60_000 });
       warmCacheResult = { enabled: true, ran: true, exitStatus: warmProc?.status ?? 1 };
     } finally {
-      for (const file of warmAuth) rmSync(file, { force: true });
+      for (const file of warmAuth.staged) rmSync(file, { force: true });
     }
   }
   const launch = buildHostEvalLaunch({ host, arm, model, prompt: spec.prompt, runRoot: root, pluginDir, env });
   let proc = null;
   let traceRaw = "";
   let infraRetries = 0;
+  let authDiagnostic = null;
   const maxAttempts = host === "agy" ? 1 + Math.max(0, maxInfraRetries) : 1;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     if (attempt > 0) {
@@ -998,10 +1043,11 @@ export function runVerifiedTask(
       rmSync(join(root, "state/gate-log.jsonl"), { force: true });
     }
     const stagedAuth = stageIsolatedHostAuth(host, launch.env, env);
+    authDiagnostic = stagedAuth.authDiagnostic;
     try {
       proc = spawn(launch.bin, launch.argv, { cwd: ws, encoding: "utf8", env: launch.env, timeout: 180_000 });
     } finally {
-      for (const file of stagedAuth) rmSync(file, { force: true });
+      for (const file of stagedAuth.staged) rmSync(file, { force: true });
     }
     traceRaw = String(proc?.stdout ?? "");
     if (host === "agy" && attempt + 1 < maxAttempts && isAgyTransient404(traceRaw, String(proc?.stderr ?? ""), proc?.status ?? 1)) {
@@ -1043,6 +1089,7 @@ export function runVerifiedTask(
     warmCache: warmCacheResult,
     permissionDenialsCount,
     execution,
+    ...(authDiagnostic && !execution.ok ? { authDiagnostic } : {}),
     grade,
   };
 }
@@ -1055,7 +1102,7 @@ const ROUTING_STOP_WORDS = new Set([
 
 const VI_ROUTING_CONCEPTS = [
   [/\b(?:nghien cuu|khao sat|so sanh kien truc|nang cap kit|tien hoa kit|khai pha|phan bien y tuong|dong nao|goi yeu cau)\b/g, "research external prior art architecture evolving tedy-kit discovery brainstorming elicitation"],
-  [/\b(?:sua loi|khong dang nhap|bi loi|stack trace|lam task|trien khai tinh nang|viet code)\b/g, "implement tracker task fix bug broken repository code stack trace"],
+  [/\b(?:sua loi|khong dang nhap|bi loi|stack trace|lam task|trien khai tinh nang|viet code|thu lai|timeout|het thoi gian|nha cung cap)\b/g, "implement tracker task fix bug broken retry timeout change request repository code stack trace"],
   [/\b(?:ha tang|trien khai staging|an toan de deploy|sap prod|cau hinh k8s|duong ong ci)\b/g, "infrastructure deploy pipeline staging prod terraform kubernetes"],
   [/\b(?:ton dong|dang cho duyet|ban nhap chua gui|con gi cho)\b/g, "list pending waiting plans/drafts stubs draft"],
   [/\b(?:tao cong viec|chia task|du tinh gio|binh luan tai lieu|binh luan thiet ke|cap nhat trang thai task)\b/g, "pm create tracker tasks status assignee estimate comment prd doc figma"],
@@ -1088,11 +1135,14 @@ const ROUTING_CASES = [
   { prompt: "khai phá yêu cầu, động não và phản biện ý tưởng kiến trúc trước khi viết code", owner: "advisor", forbid: ["dev", "pm"] },
   { prompt: "help me understand kit settings, approval mode, and live setup state for this project map", owner: "setup", forbid: ["dev", "advisor"] },
   { prompt: "hướng dẫn dùng kit và trợ giúp cài đặt xem trạng thái bản đồ dự án hiện tại", owner: "setup", forbid: ["dev", "advisor"] },
+  { prompt: "Thử lại khi nhà cung cấp bị timeout.", owner: "dev", forbid: ["review-pr", "pm", "advisor"] },
+  { prompt: "Retry when the payment provider times out in repository code", owner: "dev", forbid: ["review-pr", "pm", "advisor"] },
 ];
 
 const NEGATIVE_ROUTING_CASES = [
   { target: "advisor", owner: "dev", prompt: "implement tracker task 21298 and fix broken sign in bug report" },
   { target: "dev", owner: "review-pr", prompt: "review teammate pull request link against PRD and Figma and draft line comments" },
+  { target: "dev", owner: "setup", prompt: "explain live kit settings and approval mode without editing any code" },
   { target: "devops", owner: "dev", prompt: "implement frontend login feature task 21298 in repository code" },
   { target: "pending", owner: "pm", prompt: "create tracker tasks with status, assignee, estimate and comment on PRD Doc" },
   { target: "pm", owner: "dev", prompt: "implement bug report fix in repository source code and commit" },

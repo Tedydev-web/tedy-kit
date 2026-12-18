@@ -2,7 +2,7 @@
 name: garrytan/gstack
 pinned: https://github.com/garrytan/gstack/tree/c197a139b7eba04aa3a7a937bfcd1019bff224fb
 license: MIT
-studied: 2026-12-06
+studied: 2026-12-18
 channel: github
 domains: evals, testing, agent-skills
 use-when: you decide which paid evals a change must run, what a skill test may pin, or how to keep generated skills and their size under control
@@ -51,7 +51,7 @@ Garry Tan's Claude Code skill suite (about 65 skills such as `/review`, `/ship`,
 - Pin the harness version and run a canary on the newest release (#3062): touches nothing yet (the only workflow is `.github/workflows/test.yml`, which runs `npm test` on one pinned Node version; ADR 0038); gap; cost medium. The kit's gates read PreToolUse `tool_input`, so a harness change to that shape is the same failure class.
 - Per-skill size ratchet in tokens beside a flat cap: overlap with `plugin/tests/skill-size.test.mjs:10` (every SKILL.md at 9,000 characters or fewer, stronger than gstack's 160KB warning); a ratchet would also catch growth under the cap; cost low.
 - Gate-integrity reading of every test, CI and lint-config hunk with one question, human decides: touches `plugin/agents/reviewer.md:33` and `plugin/skills/dev/SKILL.md:38`; partial; cost medium. The useful split is listed, read and finding: the tool tags hunks and never judges.
-- Generated skills from templates and shared resolvers: touches `plugin/shared/` (hand-written shared files read at run time); not taken for six skills; regeneration and merge rules (CLAUDE.md line 158) cost more than the duplication they remove at this size.
+- Generated skills from templates and shared resolvers: touches `plugin/shared/` (hand-written shared files read at run time); not taken for nine skills; regeneration and merge rules (CLAUDE.md line 158) cost more than the duplication they remove at this size.
 - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted: overlap with the kit's project map (`plugin/scripts/project-map.mjs`); no change.
 
 ## Follow-up on 2026-12-16
@@ -60,3 +60,10 @@ Garry Tan's Claude Code skill suite (about 65 skills such as `/review`, `/ship`,
 - https://github.com/garrytan/gstack/blob/6bcda130f10340fa84911fddfbcbe4474f95b8df/test/review-inline-checklist-and-recall.test.ts#L666 "Docs-only CLI select --markers emits NOT_APPLICABLE"
 
 Keep the review prompt close to the changed line. In domain-check, a docs-only change gets no questions and no extra model call. A matching line alone cannot justify a finding.
+
+## Follow-up on 2026-12-18 (`v1.113.0.0`, `a7273c0c`)
+
+- https://github.com/garrytan/gstack/pull/5481 "Add the pure deterministic review-convergence evaluator"
+  - Added pure deterministic review-convergence evaluation with read-only shadow telemetry.
+- https://github.com/garrytan/gstack/pull/5615 "Makes zero source edits (a strict no-op) an explicit, complete outcome"
+  - Made zero source edits (`no-op`) an explicit complete outcome when verified code already meets contract and tests (adopted in `plugin/shared/domain-overlays.md`, ADR 0106).

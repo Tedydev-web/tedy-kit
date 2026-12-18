@@ -355,9 +355,9 @@ test("V052-05: verified-eval parses agy DONE step_update.tool_info, removes 0600
   assert.equal(agyProbeBad.ok, false, "non-empty findings in agy plugin validate must fail probe");
 });
 
-test("V052-07 & V052-09: kit-digest filters <synthetic>, computes 1h TTL G/W and drop taxonomy, and hooks.json matches SessionStart startup|resume|clear", async () => {
+test("V052-07 & V052-09: kit-digest filters <synthetic>, computes 1h TTL G/W and drop taxonomy, and hooks.json matches SessionStart startup|resume|clear|fork", async () => {
   const hooks = JSON.parse(readFileSync(join(REPO, "plugin/hooks/hooks.json"), "utf8")).hooks;
-  assert.equal(hooks.SessionStart[0].matcher, "startup|resume|clear");
+  assert.equal(hooks.SessionStart[0].matcher, "startup|resume|clear|fork");
   assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PostToolUseFailure", "PreCompact", "PreModelSwitch", "PreToolUse", "SessionStart", "Stop"]);
 
   const dir = tempDir("tedy-v052-digest-");

@@ -254,7 +254,7 @@ test("v0.60.0 Layer 3 FE & Cross-Host: discovery playbook, D<N> briefs, /aside &
   assert.match(read("plugin/shared/scripted-checks.md"), /## 0` baseline Expand–Contract & Idempotency Key apply to `web2`/);
   assert.match(read("plugin/shared/standing-decisions.md"), /Prior ruling applied: <title> \(<date>\)/);
   assert.match(read("plugin/shared/reconcile-flow.md"), /to-questionnaire/);
-  assert.match(read("docs/specs/research-governance.md"), /31-case bilingual/);
+  assert.match(read("docs/specs/research-governance.md"), /34-case bilingual/);
 
   const outDir = tempDir("tedy-v060-agy-");
   try {

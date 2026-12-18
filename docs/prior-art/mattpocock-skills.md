@@ -2,7 +2,7 @@
 name: mattpocock/skills
 pinned: https://github.com/mattpocock/skills/tree/fe3b143d813e0d9f0b22531e4e4c5f239745d643
 license: MIT
-studied: 2026-12-04
+studied: 2026-12-18
 channel: github
 domains: agent-skills, governance, testing
 use-when: you write or prune a skill's text, decide model- versus user-invocation, or record why a requested change was refused
@@ -74,3 +74,10 @@ Matt Pocock's small, curated set of about 25 promoted engineering and productivi
 - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26): touches `docs/adr/`, where 6 fully superseded ADRs stay with their successor named on the Status line (17% of the folder's bytes, no skill page cites them, 0 Read calls on them after they were superseded, measured 2026-12-02); not taken: the kit's Status line already points an early-stopping reader to the successor, the fix is owner-implemented and two days old with #1114 still open, and the trial lane keys a trial's end date on the Status line (`docs/prior-art/procedure.md`). Revisit when an agent is seen reasoning from a superseded kit ADR.
 - Not taken: slicing tickets vertically (to-tickets.md line 29); the shape of a work item belongs to the project's PM, and the kit drafts tasks to the tracker's own rules.
 - Not taken: pre-agreed test seams confirmed with the user before any test (tdd line 22) would add a question to every `/tedy:dev` run while the user is often away; the kit keys red-first to bug fixes and logic changes instead (`plugin/skills/dev/SKILL.md:35`).
+
+## Follow-up on 2026-12-18 (`v1.3.2`, `61703f8f`)
+
+- https://github.com/mattpocock/skills/pull/1580 "It misses the third: mocks that don't match reality."
+  - Added mock-drift auditing to TDD alongside tautological and implementation-coupled test checks.
+- https://github.com/mattpocock/skills/issues/299 "writes ADRs into `docs/adr/` inline as decisions crystallise."
+  - Warned that unimplemented proposed ADRs can poison `docs/adr/` as in-force context (already guarded in `tedy-kit` via `kit-graph.mjs` authority labels and `kit-ctl check` path verification).

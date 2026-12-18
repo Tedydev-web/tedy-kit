@@ -2,7 +2,7 @@
 name: thedotmack/claude-mem
 pinned: https://github.com/thedotmack/claude-mem/tree/e22c58353b950b15e6e16d98719801224840f046
 license: Apache-2.0
-studied: 2026-12-06
+studied: 2026-12-18
 channel: github
 domains: agent-skills, platform, security, cost
 use-when: you design a hook that injects context at SessionStart, a hook that must never break the session, or a redactor for hook logs
@@ -165,7 +165,7 @@ Skills and markdown (Q7)
 - Not taken: A PreToolUse gate that denies whole-file Reads when memory exists (`CLAUDE_MEM_FILE_READ_GATE_ENABLED` defaults to true): a third-party plugin overriding the host's tool permission. Record it as a confound: a kit reviewer's Read can be denied wherever claude-mem is installed.
 - Not taken: Async hooks: every kit hook either gates (it must be sync to block) or returns model context, so none can go async. The context-returning hooks are push-report (plugin/lib/push-report.mjs:90), the Stop nudge and both SessionStart hooks.
 - Not taken: An env kill switch for the tool hooks (#3106): kit gates fail closed by design (`onFailure: "block"`), and a switch would bypass them. The kit already has a scoped `infra-off` kill file for its runner (plugin/lib/state-dir.mjs:10).
-- Not taken: A no-op envelope for strict host validators (hook-command.ts:44-58): the kit targets Claude Code only.
+- Not taken: A no-op envelope for strict host validators (hook-command.ts:44-58): `tedy-kit` emits host-specific hook envelopes directly (`gate-dispatch.mjs` for Claude Code, `antigravity-hook.mjs` for Antigravity, `codex-hook.mjs` for Codex).
 - Not taken: Bundle-version guards (#3857): the kit ships plain `.mjs` with no build step. Its reload hint on the hooks.json mtime (plugin/lib/session-hooks.mjs:118-112) already covers stale hooks.
 - Not taken: Windows spawn hardening (cygpath, windowsHide, 1.5x timeouts): I am assuming the kit does not target Windows today. If it ever does, #2869 and #681 are the checklist.
 - Not taken: Stripping its own injected tags before storage: the kit stores no transcript content except a redacted 120-char tail in the Stop nudge log, so there is no loop to break.
@@ -177,3 +177,8 @@ Skills and markdown (Q7)
 - https://github.com/thedotmack/claude-mem/blob/780b7497788f33795acdf4b7cb9d6c985760dbc0/tests/integration/observer-real-cli-tools.test.ts#L106 "expect(tools).toEqual([])"
 
 Match the two counters observed on the local Antigravity host and discard a pending pair at Stop. For Claude, inspect the real outgoing tool list on a controlled loopback endpoint. Neither test proves general permission isolation.
+
+## Follow-up on 2026-12-18 (`v17.13.0`, `3e78a796`)
+
+- https://github.com/thedotmack/claude-mem/blob/3e78a796177cd05f4053882f27196e759c96b411/LICENSE#L2-L3 "Apache License"
+- Confirmed `Apache-2.0` at `3e78a796` (`v17.13.0`); PR `#7294` added bounded per-session child detection (`MAX_TRACKED_SESSIONS = 1000`) and PR `#7396` fixed spaceless transcript word matching. Background observer-LLM daemon remains rejected (`ADR 0007`).

@@ -2,7 +2,7 @@
 name: obra/superpowers
 pinned: https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7
 license: MIT
-studied: 2026-12-01
+studied: 2026-12-18
 channel: github
 domains: testing, agent-skills, qa
 use-when: you need test-first work, fresh verification evidence before claiming done, a plan or review that names the cases nobody wrote down, or skill-writing discipline
@@ -77,3 +77,8 @@ Restudied on 2026-12-01 at v7.0.2. The first study (2026-10-18) took the test-fi
 - A check that ran and was still wrong (#2186: a search that could not match, a tool that reported success with no effect, a check on another surface): overlap for one source at `plugin/shared/source-access.md:18` (saying the PRD is silent needs the `0 hits … tried:` line); gap elsewhere: no line asks an outcome that rests on something being absent to say where it looked; cost low. Upstream confirms the gap and has not worded a fix.
 - Skill text past 20,000 characters is lost after a compaction (v7.0.1, the owner's statement about the host): overlap with `plugin/tests/skill-size.test.mjs:12` (9,000 characters per SKILL.md); no change.
 - Not taken: an adversarial review of every plan by default (#1803); the owner removed it for latency and token cost.
+
+## Follow-up on 2026-12-18 (`v7.1.0`)
+
+- https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/RELEASE-NOTES.md#L11-L12 "**Small fixes can skip the design doc and plan.**"
+- `v7.1.0` (`#2792`, `#2756`) added a shorter path for small changes and standalone one-file tools (Sonnet 5.5 unnecessary opening questions dropped from `15/35` to `6/35`), `#2706` protected uncommitted and gitignored files during worktree cleanup, and `#2714` kept startup message timestamps stable between compactions to preserve prompt caching. Validates standalone `/tedy:dev` ergonomics and prompt-cache hygiene in `tedy-kit`.
