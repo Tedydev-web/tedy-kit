@@ -5,9 +5,10 @@ import { pathToFileURL } from "node:url";
 import { parseFlags } from "./cli-flags.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { resolveMap } from "./project-map.mjs";
+import { summarizeTrustGraph } from "./trust-state.mjs";
 
 export const STALE_DAYS = 90;
-const FIELD = /^- (Kind|Trigger|Check|Decision|Source|Pin|Revisit|Last matched): ?(.*)$/;
+const FIELD = /^- (Kind|Trigger|Check|Decision|Source|Pin|Revisit|Last matched|Trust|Reviewed-by|Reviewed-on|Review-evidence|Reviewed-diff-hash|Depends-on): ?(.*)$/;
 const TERM = /`([^`]+)`|\/((?:\\.|[^\\/\n])+)\/([a-z]*)/g;
 const DATE = /\d{4}-\d{2}-\d{2}/;
 const DAY = 86_400_000;
@@ -88,14 +89,42 @@ export function parseCalibration(text) {
       item.end = index + 1;
     } else if (line.trim()) item.end = index + 1;
   });
-  const triggered = items.map((entry) => ({ entry, ...settled(entry) })).filter(({ entry }) => entry.fields.Trigger).map(({ entry, ...rest }) => ({
+  const triggeredRaw = items.map((entry) => ({ entry, ...settled(entry) })).filter(({ entry }) => entry.fields.Trigger).map(({ entry, ...rest }) => {
+    const hasExplicitTrust =
+      entry.fields.Trust !== undefined ||
+      entry.fields["Reviewed-by"] !== undefined ||
+      entry.fields["Reviewed-on"] !== undefined ||
+      entry.fields["Review-evidence"] !== undefined ||
+      entry.fields["Reviewed-diff-hash"] !== undefined ||
+      entry.fields["Depends-on"] !== undefined;
+    return {
+      ...entry,
+      ...rest,
+      ...parseItem(entry),
+      lastMatched: entry.fields["Last matched"]?.value.match(DATE)?.[0] ?? null,
+      sourceDate: entry.fields.Source?.value.match(DATE)?.[0] ?? null,
+      hasExplicitTrust,
+      rawTrustInput: {
+        id: entry.title,
+        state: entry.fields.Trust !== undefined ? entry.fields.Trust.value : "unreviewed",
+        reviewed_by: entry.fields["Reviewed-by"]?.value,
+        reviewed_on: entry.fields["Reviewed-on"]?.value,
+        review_evidence: entry.fields["Review-evidence"]?.value,
+        reviewed_diff_hash: entry.fields["Reviewed-diff-hash"]?.value,
+        depends_on: entry.fields["Depends-on"]?.value,
+      },
+    };
+  });
+  const trustSummary = summarizeTrustGraph(triggeredRaw.map((entry) => entry.rawTrustInput));
+  const triggered = triggeredRaw.map(({ rawTrustInput: _raw, ...entry }, index) => ({
     ...entry,
-    ...rest,
-    ...parseItem(entry),
-    lastMatched: entry.fields["Last matched"]?.value.match(DATE)?.[0] ?? null,
-    sourceDate: entry.fields.Source?.value.match(DATE)?.[0] ?? null,
+    trust: trustSummary.records[index],
   }));
-  return { lines, items: triggered };
+  return { lines, items: triggered, trustSummary };
+}
+
+export function evaluateCalibrationTrust(text) {
+  return parseCalibration(text).trustSummary;
 }
 
 export function diffChanges(diff) {
@@ -179,19 +208,34 @@ function changesFrom(flags) {
 
 const todayOf = (flags) => (typeof flags.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(flags.today) ? flags.today : new Date().toISOString().slice(0, 10));
 
-const USAGE = 'usage: review-calibration.mjs match|stamp (--diff <file> | --base <ref> --head <ref>) [--file <calibration.md>] | match --source "<prd:… | figma:…>[; …]" [--file <calibration.md>] | record --kind decision|dismissal --title <t> --trigger "<term>[; <term>]" --decision <answer> --source <where, date> [--pin "<term> <pin>[; …]"] [--revisit <YYYY-MM-DD>] [--file <calibration.md>] | stale [--days <n>] [--file <calibration.md>]';
+const USAGE = 'usage: review-calibration.mjs match|stamp (--diff <file> | --base <ref> --head <ref>) [--file <calibration.md>] | match --source "<prd:… | figma:…>[; …]" [--file <calibration.md>] | record --kind decision|dismissal --title <t> --trigger "<term>[; <term>]" --decision <answer> --source <where, date> [--pin "<term> <pin>[; …]"] [--revisit <YYYY-MM-DD>] [--trust <state>] [--reviewed-by <name>] [--reviewed-on <YYYY-MM-DD>] [--review-evidence <text>] [--reviewed-diff-hash <hex>] [--depends-on "<id>; …"] [--file <calibration.md>] | stale [--days <n>] [--file <calibration.md>] | trust [--strict] [--file <calibration.md>]';
 
 async function main(input) {
   const [command, ...args] = input;
   const { flags, unknownFlags } = parseFlags(args, {
-    boolean: [],
-    value: ["diff", "base", "head", "file", "source", "kind", "title", "trigger", "decision", "pin", "revisit", "days", "today"],
+    boolean: ["strict"],
+    value: ["diff", "base", "head", "file", "source", "kind", "title", "trigger", "decision", "pin", "revisit", "days", "today", "trust", "reviewed-by", "reviewed-on", "review-evidence", "reviewed-diff-hash", "depends-on"],
   });
-  if (unknownFlags.length || !["match", "stamp", "stale", "record"].includes(command)) {
+  if (unknownFlags.length || !["match", "stamp", "stale", "record", "trust"].includes(command)) {
     console.error(USAGE);
     return 2;
   }
   if (command === "record") return record(flags);
+  if (command === "trust") {
+    const { file, none } = calibrationFile(flags);
+    if (none) {
+      console.log(`calibration: none (${none})`);
+      return flags.strict ? 1 : 0;
+    }
+    const summary = evaluateCalibrationTrust(readFileSync(file, "utf8"));
+    console.log(`calibration: ${file}: trust ${summary.summaryLine}`);
+    for (const rec of summary.records) {
+      const demoteNote = rec.demoted ? ` (demoted from ${rec.demotedFrom}: ${rec.downgradeReason})` : "";
+      const depNote = rec.trustingOn.length ? ` [trusting: ${rec.trustingOn.join(", ")}]` : "";
+      console.log(`- ${rec.id}: ${rec.effectiveState}${demoteNote}${depNote}`);
+    }
+    return flags.strict && summary.verdict !== "clean" ? 1 : 0;
+  }
   if (command === "match" && typeof flags.source === "string") {
     const { matchBySource, sourceQueries } = await import("./review-calibration-settled.mjs");
     const queries = sourceQueries(flags.source);
@@ -211,7 +255,15 @@ async function main(input) {
     console.log(`calibration: ${file}: ${result.matched.length} of ${result.triggered} triggered items match this diff; free-form parts always load\n`);
     const directApplied = result.matched.filter((item) => item.kind !== "lesson" && !item.sources.length);
     if (directApplied.length) {
-      for (const item of directApplied) console.log(formatPriorRulingApplied(item));
+      for (const item of directApplied) {
+        if (item.hasExplicitTrust && !item.trust.effectiveSettled) {
+          const demote = item.trust.demoted ? `, demoted from ${item.trust.demotedFrom}: ${item.trust.downgradeReason}` : "";
+          const deps = item.trust.trustingOn.length ? `, trusting unsettled: ${item.trust.trustingOn.join(", ")}` : "";
+          console.log(`unsettled: ### ${item.title} (${item.trust.effectiveState}${demote}${deps}); requires human confirmation before applying`);
+        } else {
+          console.log(formatPriorRulingApplied(item));
+        }
+      }
       console.log("");
     }
     const pinned = result.matched.filter((item) => item.sources.length);

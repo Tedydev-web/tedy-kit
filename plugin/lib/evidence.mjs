@@ -10,6 +10,9 @@ import { parseFlags } from "./cli-flags.mjs";
 import { openRegularFileReadOnly } from "./hook-io.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 import { pngPixelHash } from "./png-pixels.mjs";
+import { TRUST_STATES, isIsoCalendarDate, isValidDiffHash, normalizeTrustRecord, summarizeTrustGraph } from "./trust-state.mjs";
+
+export { TRUST_STATES, normalizeTrustRecord, summarizeTrustGraph };
 
 const MEDIA_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4" };
 export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
@@ -74,10 +77,11 @@ export function resolveFourStateVerdict(statuses) {
   if (hasNotRun) return { status: "not-run", exitCode: VERDICT_EXIT_CODES["not-run"] };
   return { status: "pass", exitCode: VERDICT_EXIT_CODES.pass };
 }
-const TOP_KEYS = ["title", "lang", "facts", "setup", "items"];
+const TOP_KEYS = ["title", "lang", "facts", "setup", "items", "trust"];
 const FACT_KEYS = ["name", "value", "url"];
 const PLATFORMS = { ios: "iOS", android: "Android" };
-const ITEM_KEYS = ["title", "where", "link", "steps", "expected", "status", "seen", "derived", "reason", "media", ...Object.keys(PLATFORMS)];
+const ITEM_KEYS = ["title", "where", "link", "steps", "expected", "status", "seen", "derived", "reason", "media", "trust", ...Object.keys(PLATFORMS)];
+const TRUST_KEYS = ["id", "state", "reviewed_by", "reviewed_on", "review_evidence", "reviewed_diff_hash", "depends_on"];
 const MEDIA_KEYS = ["file", "caption", "marks"];
 const MARK_KEYS = ["x", "y", "width", "height", "label"];
 const MARK_SLACK_PX = 1;
@@ -210,6 +214,25 @@ function appearanceProblems(items, dir, platform, hashes) {
   return found;
 }
 
+export function evaluateManifestTrust(manifest) {
+  const records = [];
+  list(manifest?.items).forEach((item, index) => {
+    const fallbackId = `item-${index + 1}`;
+    const defaultState = item?.status === "seen" || item?.status === "fail" ? "agent-reviewed" : "unreviewed";
+    if (item?.trust && typeof item.trust === "object" && !Array.isArray(item.trust)) {
+      records.push({ id: fallbackId, ...item.trust });
+    } else {
+      records.push({ id: fallbackId, state: defaultState });
+    }
+  });
+  for (const [index, entry] of list(manifest?.trust).entries()) {
+    if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+      records.push({ id: `trust-${index + 1}`, ...entry });
+    }
+  }
+  return summarizeTrustGraph(records);
+}
+
 export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES, required = {}) {
   if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) return ["the manifest is not a JSON object"];
   const found = [];
@@ -249,6 +272,59 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES, required = {
     url(fact.url, `facts[${at}].url`);
   }
   for (const [at, step] of rows(manifest.setup, "setup", "text")) text(step, `setup[${at}]`);
+  const validateTrustObject = (trustObj, at) => {
+    if (trustObj === null || typeof trustObj !== "object" || Array.isArray(trustObj)) {
+      found.push(`${at}: must be an object`);
+      return;
+    }
+    unknown(trustObj, TRUST_KEYS, at);
+    text(trustObj.id, `${at}.id`, false);
+    text(trustObj.reviewed_by, `${at}.reviewed_by`, false);
+    text(trustObj.review_evidence, `${at}.review_evidence`, false);
+    if (trustObj.reviewed_on !== undefined) {
+      if (typeof trustObj.reviewed_on !== "string" || !trustObj.reviewed_on.trim()) {
+        found.push(`${at}.reviewed_on: must be a YYYY-MM-DD calendar date`);
+      } else if (secretShaped(trustObj.reviewed_on)) {
+        found.push(`${at}.reviewed_on: holds text shaped like a secret`);
+      } else if (!isIsoCalendarDate(trustObj.reviewed_on)) {
+        found.push(`${at}.reviewed_on: must be a valid YYYY-MM-DD calendar date`);
+      }
+    }
+    if (trustObj.reviewed_diff_hash !== undefined) {
+      if (typeof trustObj.reviewed_diff_hash !== "string" || !trustObj.reviewed_diff_hash.trim()) {
+        found.push(`${at}.reviewed_diff_hash: must be a 7-64 character hex digest`);
+      } else if (!isValidDiffHash(trustObj.reviewed_diff_hash)) {
+        found.push(
+          secretShaped(trustObj.reviewed_diff_hash)
+            ? `${at}.reviewed_diff_hash: holds text shaped like a secret`
+            : `${at}.reviewed_diff_hash: must be a 7-64 character hex digest`,
+        );
+      }
+    }
+    if (trustObj.depends_on !== undefined) {
+      for (const [depIdx, depVal] of rows(trustObj.depends_on, `${at}.depends_on`, "text")) {
+        text(depVal, `${at}.depends_on[${depIdx}]`);
+      }
+    }
+    const rawState = typeof trustObj.state === "string" ? trustObj.state.trim().toLowerCase() : "";
+    if (!TRUST_STATES.includes(rawState)) {
+      found.push(`${at}.state: must be one of ${TRUST_STATES.join(", ")}`);
+      return;
+    }
+    const norm = normalizeTrustRecord(trustObj);
+    if (norm.demoted && norm.downgradeReason === "agent-cannot-self-certify-reviewed") {
+      found.push(`${at}: "reviewed" cannot be certified by agent/bot "${trustObj.reviewed_by}"; use "agent-reviewed" or a human reviewer`);
+    } else if (norm.demoted) {
+      const reasons = [
+        ...norm.missingFields.map((fieldName) => `missing ${fieldName}`),
+        ...norm.invalidFields.map((fieldName) => `invalid ${fieldName}`),
+      ].join(", ");
+      found.push(`${at}: "reviewed" demoted to "unreviewed" (${reasons})`);
+    }
+  };
+  for (const [at, trustEntry] of rows(manifest.trust, "trust")) {
+    validateTrustObject(trustEntry, `trust[${at}]`);
+  }
   if (!list(manifest.items).length) found.push("items: at least one item is needed");
   let bytes = 0;
   for (const [at, item] of rows(manifest.items, "items")) {
@@ -259,6 +335,7 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES, required = {
     text(item.where, `${here}.where`, false);
     url(item.link, `${here}.link`);
     text(item.expected, `${here}.expected`);
+    if (item.trust !== undefined) validateTrustObject(item.trust, `${here}.trust`);
     for (const [step, value] of rows(item.steps, `${here}.steps`, "text")) text(value, `${here}.steps[${step}]`);
     if (!STATUSES.includes(item.status)) found.push(`${here}.status: must be "seen", "fail", "not-run" or "error"`);
     if (item.status === "seen" || item.status === "fail") {
@@ -310,6 +387,8 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES, required = {
   const spec = specLines(dir);
   if (spec && spec.ids.length === 0) found.push("spec.md: holds no numbered line (S1, S2, …), so nothing can be checked against checks.md");
   for (const id of spec?.missing ?? []) found.push(`spec.md: ${id} is not in checks.md; add it beside the check that covers it, under Unclear, or under Not checked with the reason`);
+  const trustAudit = evaluateManifestTrust(manifest);
+  for (const dupId of trustAudit.duplicateIds) found.push(`trust: duplicate id "${dupId}"`);
   if (!found.length) {
     const hashes = new Map();
     for (const platform of Object.keys(PLATFORMS)) {
@@ -352,6 +431,7 @@ code{background:#f3f4f6;padding:1px 4px;border-radius:4px;font-size:13px}
 h3{margin:0 0 4px}h4{margin:10px 0 2px;font-size:13px;color:#4b5563}.where{margin:0 0 4px;color:#4b5563;font-size:13px}
 .chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .chip.seen{background:#dcfce7;color:#166534}.chip.not-run{background:#fef3c7;color:#92400e}.chip.fail{background:#fee2e2;color:#991b1b}.chip.error{background:#ede9fe;color:#5b21b6}
+.chip.trust-settled{background:#e0f2fe;color:#075985}.chip.trust-unsettled{background:#ffedd5;color:#9a3412}
 .card table{border-collapse:collapse;width:100%;margin:8px 0}.card th{width:130px;text-align:left;vertical-align:top;color:#4b5563;font-weight:600}
 .card td,.card th{border-top:1px solid #f0f0f0;padding:6px 8px}
 .media{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
@@ -374,13 +454,21 @@ figcaption{font-size:13px;color:#374151}.meta{display:block;color:#6b7280}
 
 export function render(manifest, dir, lang) {
   const text = labels(lang);
-  const items = manifest.items.map((item, at) => ({ ...item, number: at + 1 }));
+  const trustSummary = evaluateManifestTrust(manifest);
+  const items = manifest.items.map((item, at) => ({ ...item, number: at + 1, trustRecord: trustSummary.records[at] }));
   const ran = items.filter((item) => item.status === "seen");
   const failed = items.filter((item) => item.status === "fail");
   const errored = items.filter((item) => item.status === "error");
   const notRun = items.filter((item) => item.status === "not-run");
   const CHIPS = { seen: "report.ran", fail: "report.failed", "not-run": "report.notRun", error: "report.errored" };
   const chip = (item) => `<span class="chip ${item.status}">${escape(text[CHIPS[item.status]])}</span>`;
+  const trustChip = (item) => {
+    const rec = item.trustRecord;
+    if (!rec) return "";
+    const cls = rec.effectiveSettled ? "trust-settled" : "trust-unsettled";
+    const suffix = rec.trustingOn.length ? ` (trusting: ${rec.trustingOn.join(", ")})` : "";
+    return `<span class="chip ${cls}">${escape(rec.effectiveState + suffix)}</span>`;
+  };
   const figure = (item, media, at) => {
     const path = mediaPath(dir, media.file);
     const type = MEDIA_TYPES[extname(path).toLowerCase()];
@@ -406,7 +494,7 @@ export function render(manifest, dir, lang) {
   };
   const card = (item) => `
 <section class="card ${item.status}" id="item-${item.number}">
-  <header><h3>${item.number}. ${appearance(item)}${inline(item.title)}</h3>${chip(item)}</header>
+  <header><h3>${item.number}. ${appearance(item)}${inline(item.title)}</h3><span>${chip(item)} ${trustChip(item)}</span></header>
   ${item.where || item.link ? `<p class="where">${[item.where && `<code>${escape(item.where)}</code>`, item.link && `<a href="${escape(item.link)}">${escape(text["report.link"])}</a>`].filter(Boolean).join(" · ")}</p>` : ""}
   ${list(item.steps).length ? `<h4>${escape(text["report.steps"])}</h4><ol>${item.steps.map((step) => `<li>${inline(step)}</li>`).join("")}</ol>` : ""}
   <table>
@@ -428,7 +516,7 @@ export function render(manifest, dir, lang) {
 ${STYLE}
 </style></head><body>
 <h1>${inline(manifest.title)}</h1>
-<div class="facts">${list(manifest.facts).map(fact).join("")}<div><b>${escape(text["report.resultName"])}</b>${escape(result)}</div></div>
+<div class="facts">${list(manifest.facts).map(fact).join("")}<div><b>${escape(text["report.resultName"])}</b>${escape(result)}</div><div><b>${escape(text["report.trustName"])}</b>${escape(trustSummary.summaryLine)}</div></div>
 <table class="sum"><tr><th>#</th><th>${escape(text["report.item"])}</th><th>${escape(text["report.where"])}</th><th>${escape(text["report.status"])}</th><th>${escape(text["report.media"])}</th></tr>${items.map(row).join("")}</table>
 ${list(manifest.setup).length ? `<h2>${escape(text["report.setup"])}</h2><ol>${manifest.setup.map((step) => `<li>${inline(step)}</li>`).join("")}</ol>` : ""}
 ${errored.length ? `<h2>${escape(fill(text["report.groupErrored"], { count: errored.length }))}</h2>${errored.map(card).join("")}` : ""}
@@ -439,10 +527,10 @@ ${notRun.length ? `<h2>${escape(fill(text["report.groupNotRun"], { count: notRun
 `;
 }
 
-const usage = "usage: evidence.mjs status --repo <worktree>\n       evidence.mjs build|check <manifest.json> [--ios] [--android] [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n";
+const usage = "usage: evidence.mjs status --repo <worktree>\n       evidence.mjs build|check <manifest.json> [--ios] [--android] [--require-clean-trust] [--lang <code>] [--repo <worktree>]\n       evidence.mjs none --repo <worktree> --reason <text>\n";
 
 function main(args) {
-  const { positional, flags, unknownFlags } = parseFlags(args, { boolean: Object.keys(PLATFORMS), value: ["lang", "repo", "reason"] });
+  const { positional, flags, unknownFlags } = parseFlags(args, { boolean: [...Object.keys(PLATFORMS), "require-clean-trust"], value: ["lang", "repo", "reason"] });
   if (unknownFlags.length) {
     process.stderr.write(`evidence: unknown or incomplete flag ${unknownFlags[0]}\n${usage}`);
     return 2;
@@ -493,15 +581,20 @@ function main(args) {
   const notRun = manifest.items.length - ran - failed - errored;
   const videos = manifest.items.filter((item) => (item.media ?? []).some((entry) => isVideo(entry.file))).length;
   const spec = specLines(dirname(path));
+  const trust = evaluateManifestTrust(manifest);
+  if (flags["require-clean-trust"] && trust.verdict !== "clean") {
+    process.stderr.write(`evidence: refused, trust state is ${trust.summaryLine}\n`);
+    return 1;
+  }
   const counts = `${manifest.items.length} item(s), ${ran} seen, ${notRun} not run${failed ? `, ${failed} failed` : ""}${errored ? `, ${errored} errored` : ""}, ${videos} with video${attached ? ` (${attached} attached to its contact sheet)` : ""}${spec ? `, ${spec.ids.length} of ${spec.ids.length} spec lines in checks.md` : ""}`;
   if (command === "check") {
-    process.stdout.write(`evidence: ok, ${counts}\n`);
+    process.stdout.write(`evidence: ok, ${counts}\nevidence: trust ${trust.summaryLine}\n`);
     return 0;
   }
   const html = render(manifest, dirname(path), flags.lang ?? manifest.lang ?? chatLanguage());
   const out = `${path.replace(/\.json$/, "")}.html`;
   writeFileSync(out, html);
-  process.stdout.write(`evidence: wrote ${out} (${Math.round(html.length / 1024)} KB), ${counts}\n`);
+  process.stdout.write(`evidence: wrote ${out} (${Math.round(html.length / 1024)} KB), ${counts}\nevidence: trust ${trust.summaryLine}\n`);
   if (command !== "build" || flags.repo === undefined) return 0;
   if (failed || errored) {
     const cleared = clearAppRun(flags.repo);

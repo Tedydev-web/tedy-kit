@@ -1,6 +1,6 @@
 # 0042: A release stops on a public-scan hit that is not on the known list
 
-Status: accepted 2026-11-23 (user decision: maintainer plan steps 1-5 approved). Amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md): `release.mjs` and its `--check` now also run `public-scan` with the profile's denylist before anything is tagged or pushed. Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` allows clean external forks without a personal denylist file to run built-in scanners).
+Status: accepted 2026-11-23 (user decision: maintainer plan steps 1-5 approved). Amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md): `release.mjs` and its `--check` now also run `public-scan` with the profile's denylist before anything is tagged or pushed. Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` allows clean external forks without a personal denylist file to run built-in scanners) and [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (upgrades `docs/public-scan-known.txt` to a two-way exact source-bound ratchet enforced in both `release.mjs` and `kit-ctl check`).
 
 ## Context
 

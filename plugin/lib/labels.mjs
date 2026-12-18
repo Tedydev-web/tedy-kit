@@ -90,6 +90,7 @@ export const LABELS = {
     "report.captured": "saved {at}",
     "report.context": "Context only, not evidence",
     "report.zoom": "click to enlarge",
+    "report.trustName": "Trust",
   },
   vi: {
     "next.header": "Bước tiếp",
@@ -178,6 +179,7 @@ export const LABELS = {
     "report.captured": "lưu lúc {at}",
     "report.context": "Ảnh bối cảnh, không phải bằng chứng",
     "report.zoom": "bấm để xem cỡ gốc",
+    "report.trustName": "Độ tin cậy",
   },
 };
 

@@ -1899,7 +1899,7 @@
       "date": "2026-11-23",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-23 (user decision: maintainer plan steps 1-5 approved). Amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md): `release.mjs` and its `--check` now also run `public-scan` with the profile's denylist before anything is tagged or pushed. Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` allows clean external forks without a personal denylist file to run built-in scanners).",
+      "statusLine": "Status: accepted 2026-11-23 (user decision: maintainer plan steps 1-5 approved). Amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md): `release.mjs` and its `--check` now also run `public-scan` with the profile's denylist before anything is tagged or pushed. Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` allows clean external forks without a personal denylist file to run built-in scanners) and [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (upgrades `docs/public-scan-known.txt` to a two-way exact source-bound ratchet enforced in both `release.mjs` and `kit-ctl check`).",
       "decisionBullets": [
         "**The release check runs the scan.** `releaseProblems` scans the working tree with `scanTree` and the denylist at `<profile>/public-denylist.txt`. Its problems stop `--check` and t",
         "**Known hits are a tracked list.** `docs/public-scan-known.txt` holds one `<path> <rule> <count>` line per file and rule. A hit in a file and rule the list does not name, or more h",
@@ -1915,6 +1915,10 @@
       "successors": [
         {
           "id": "0069",
+          "kind": "extends"
+        },
+        {
+          "id": "0104",
           "kind": "extends"
         }
       ],
@@ -5456,7 +5460,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "test-proof",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved clean-room distillation of three high-ROI mechanical invariants from `facebookresearch/code-proof` on `v0.77.1`). Extends [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md). Extended by [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds Wave 1 clean-room hardening: multi-host sync precheck, global transitive helper freeze and primitive anti-shadowing, real SUT gate mutation audit, 4-state verdict precedence, and stdout defanging).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved clean-room distillation of three high-ROI mechanical invariants from `facebookresearch/code-proof` on `v0.77.1`). Extends [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md). Extended by [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds Wave 1 clean-room hardening: multi-host sync precheck, global transitive helper freeze and primitive anti-shadowing, real SUT gate mutation audit, 4-state verdict precedence, and stdout defanging) and [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds `plugin/lib/trust-state.mjs` to `OFFLINE_TRANSITIVE_ROOTS` and upgrades `OFFLINE_HTTP_EXEMPTIONS_BASELINE` to exact source-bound ratchets).",
       "decisionBullets": [
         "**Worktree-scoped untracked red-test freeze (`plugin/lib/weakened-tests.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/shared/scripted-checks.md`).**",
         "Add `--freeze <file...>`, `--check-freeze`, and `--clear-freeze` modes to `weakened-tests.mjs` (preserving `47` top-level CLIs). `--freeze` writes an atomic `0600` SHA-256 + baseli",
@@ -5482,6 +5486,10 @@
       "successors": [
         {
           "id": "0102",
+          "kind": "extends"
+        },
+        {
+          "id": "0104",
           "kind": "extends"
         }
       ],
@@ -5520,7 +5528,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "test-proof",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Wave 1 clean-room distillation from full 4-partition audit of `facebookresearch/code-proof` on `v0.77.2`; global strictness selected for helper import freeze and future Wave 2 trust states). Extends [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md), [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Wave 1 clean-room distillation from full 4-partition audit of `facebookresearch/code-proof` on `v0.77.2`; global strictness selected for helper import freeze and future Wave 2 trust states). Extends [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md), [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md). Extended by [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds Wave 2 global 6-state anti-laundering trust machine, honest studio compaction, on-demand verification overlays, and exact source-bound exemption ratchets).",
       "decisionBullets": [
         "**Two-phase multi-host sync precheck and `tedy sync` fix (`plugin/lib/tedy-cli.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/codex-build.mjs`, `plugin/lib/antigravity-build.mjs`, `",
         "Fix `plugin/lib/tedy-cli.mjs` non-JSON `tedy sync` summary to read `codexSynced` cleanly across 0, 1, or N Codex homes.",
@@ -5547,7 +5555,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0104",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0102"
       ],
@@ -5634,6 +5647,64 @@
         "plugin/lib/verified-eval.mjs",
         "plugin/skills/advisor/references/kit-and-model-evolution.md",
         "scripts/"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0104",
+      "file": "docs/adr/0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md",
+      "title": "Global 6-state anti-laundering trust machine, honest studio compaction, on-demand verification overlays, and exact source-bound exemption ratchets",
+      "date": "2026-12-18",
+      "authority": "governing",
+      "position": "test-proof",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Wave 2 clean-room distillation from `facebookresearch/code-proof` on `v0.78.1`; global strict enforcement selected in D2 for all projects including `web2`). Extends [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), and [ADR 0042](0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md).",
+      "decisionBullets": [
+        "**Global 6-state anti-laundering trust engine (`plugin/lib/trust-state.mjs`, `plugin/lib/evidence.mjs`, `plugin/lib/review-calibration.mjs`, `plugin/lib/review-calibration-record.m",
+        "Add pure zero-network `plugin/lib/trust-state.mjs` (registered in `OFFLINE_TRANSITIVE_ROOTS`) defining closed `TRUST_STATES = [\"unreviewed\", \"agent-reviewed\", \"reviewed\", \"enforced",
+        "Enforce globally across every project including `web2`: free-form states coerce to `unknown`; `agent-reviewed` is never in `SETTLED_TRUST_STATES`; invisible Unicode control/format ",
+        "Integrate into `evidence.mjs` (`evaluateManifestTrust`, strict validation including secret/format checks on `reviewed_on`/`reviewed_diff_hash` regardless of state and duplicate-ID ",
+        "**Honest studio telemetry, disjoint progress partitions, and clean-leaf-only compaction (`plugin/lib/studio-render.mjs`, `plugin/lib/studio.mjs`).**",
+        "Export `formatHonestMetric`, `partitionProgressSegments`, `compactCleanLeafNodes`, and `compactCleanTree`."
+      ],
+      "predecessors": [
+        {
+          "id": "0042",
+          "kind": "extends"
+        },
+        {
+          "id": "0101",
+          "kind": "extends"
+        },
+        {
+          "id": "0102",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0104"
+      ],
+      "livePaths": [
+        "plugin/agents/reviewer.md",
+        "plugin/lib/cli-registry.mjs",
+        "plugin/lib/evidence.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/kit-invariants-registry.mjs",
+        "plugin/lib/public-scan.mjs",
+        "plugin/lib/release.mjs",
+        "plugin/lib/review-calibration-record.mjs",
+        "plugin/lib/review-calibration-settled.mjs",
+        "plugin/lib/review-calibration.mjs",
+        "plugin/lib/secret-redact.mjs",
+        "plugin/lib/studio-render.mjs",
+        "plugin/lib/studio.mjs",
+        "plugin/lib/trust-state.mjs",
+        "plugin/lib/ui-layout-check.mjs",
+        "plugin/lib/unicode-safety.mjs",
+        "plugin/shared/domain-overlays.md",
+        "plugin/shared/reconcile-flow.md",
+        "plugin/shared/standing-decisions.md",
+        "plugin/skills/review-pr/references/anti-rationalization.md"
       ],
       "historicalPaths": []
     }
@@ -6964,6 +7035,24 @@
       "target": "0090",
       "kind": "extends",
       "clause": "Extended by [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (Slice 2 `v0.64.0`: `--t3-inline` T3 native UX surfaces, ADR `0082–0083` static-engine closure & "
+    },
+    {
+      "source": "0104",
+      "target": "0042",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` allows clean external forks without a personal denylist fi"
+    },
+    {
+      "source": "0104",
+      "target": "0101",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds Wave 1 clean-room hardening: multi-host sync precheck, global transitive"
+    },
+    {
+      "source": "0104",
+      "target": "0102",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds Wave 2 global 6-state anti-laundering trust machine, honest"
     }
   ],
   "movedPaths": {
@@ -9362,9 +9451,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 25,
-      "headAdr": "0103",
+      "totalAdrs": 26,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0103",
         "0098",
         "0093",
@@ -10555,9 +10645,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/cli-registry.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0103",
+      "totalAdrs": 12,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0103",
         "0101",
         "0100",
@@ -10981,9 +11072,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/evidence.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0102",
+      "totalAdrs": 8,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0102",
         "0101",
         "0090",
@@ -11710,9 +11802,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0101",
+      "totalAdrs": 12,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0101",
         "0100",
         "0098",
@@ -11758,9 +11851,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-invariants-registry.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0101",
+      "totalAdrs": 6,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0101",
         "0098",
         "0091",
@@ -12488,9 +12582,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/public-scan.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0101",
+      "totalAdrs": 6,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0101",
         "0078",
         "0076",
@@ -12696,9 +12791,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/release.mjs": {
-      "totalAdrs": 13,
-      "headAdr": "0102",
+      "totalAdrs": 14,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0102",
         "0101",
         "0100",
@@ -12774,9 +12870,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-calibration-record.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0090",
+      "totalAdrs": 3,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0090",
         "0031"
       ],
@@ -12784,9 +12881,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-calibration-settled.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0087",
+      "totalAdrs": 3,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0087",
         "0031"
       ],
@@ -12803,9 +12901,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-calibration.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0087",
+      "totalAdrs": 4,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0087",
         "0031"
       ],
@@ -13000,9 +13099,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/secret-redact.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0101",
+      "totalAdrs": 2,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0101"
       ],
       "partiallyAmendedAdrs": [],
@@ -13251,9 +13351,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio-render.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0091",
+      "totalAdrs": 8,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0091",
         "0089",
         "0088",
@@ -13266,9 +13367,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/studio.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0091",
+      "totalAdrs": 7,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0091",
         "0089",
         "0088",
@@ -13354,10 +13456,20 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
-    "plugin/lib/ui-layout-check.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0083",
+    "plugin/lib/trust-state.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/ui-layout-check.mjs": {
+      "totalAdrs": 5,
+      "headAdr": "0104",
+      "governingAdrs": [
+        "0104",
         "0083",
         "0078",
         "0076",
@@ -13377,9 +13489,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/unicode-safety.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0083",
+      "totalAdrs": 4,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0083",
         "0078",
         "0076"
@@ -14092,9 +14205,10 @@
       ]
     },
     "plugin/shared/domain-overlays.md": {
-      "totalAdrs": 3,
-      "headAdr": "0087",
+      "totalAdrs": 4,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0087",
         "0080",
         "0073"
@@ -14285,9 +14399,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/reconcile-flow.md": {
-      "totalAdrs": 14,
-      "headAdr": "0087",
+      "totalAdrs": 15,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0087",
         "0080",
         "0076",
@@ -14488,9 +14603,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/standing-decisions.md": {
-      "totalAdrs": 2,
-      "headAdr": "0087",
+      "totalAdrs": 3,
+      "headAdr": "0104",
       "governingAdrs": [
+        "0104",
         "0087",
         "0031"
       ],
@@ -16059,6 +16175,15 @@
         "0020",
         "0015"
       ]
+    },
+    "plugin/skills/review-pr/references/anti-rationalization.md": {
+      "totalAdrs": 1,
+      "headAdr": "0104",
+      "governingAdrs": [
+        "0104"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
     },
     "plugin/skills/review-pr/references/checkout.md": {
       "totalAdrs": 12,
@@ -21354,12 +21479,22 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/lib/studio-render.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/lib/studio-reply.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/lib/task-lint.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/lib/trust-state.mjs",
       "kind": "specifies"
     },
     {
@@ -23423,6 +23558,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/evidence.mjs",
+      "to": "plugin/lib/trust-state.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/figma-changes.mjs",
       "to": "plugin/lib/figma-comments.mjs",
       "kind": "imports"
@@ -24264,6 +24404,11 @@
     },
     {
       "from": "plugin/lib/kit-governance-checks.mjs",
+      "to": "plugin/lib/public-scan.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/kit-governance-checks.mjs",
       "to": "plugin/lib/publish-approval-settings.mjs",
       "kind": "imports"
     },
@@ -24993,11 +25138,6 @@
       "kind": "imports"
     },
     {
-      "from": "plugin/lib/public-scan.mjs",
-      "to": "plugin/lib/unicode-safety.mjs",
-      "kind": "imports"
-    },
-    {
       "from": "plugin/lib/publish-approval-settings.mjs",
       "to": "plugin/lib/hook-io.mjs",
       "kind": "imports"
@@ -25199,6 +25339,11 @@
     },
     {
       "from": "plugin/lib/release.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/release.mjs",
       "to": "plugin/lib/profile-config.mjs",
       "kind": "imports"
     },
@@ -25278,6 +25423,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/review-calibration-record.mjs",
+      "to": "plugin/lib/trust-state.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/review-calibration-settled.mjs",
       "to": "plugin/lib/review-calibration-sources.mjs",
       "kind": "dynamic-imports"
@@ -25326,6 +25476,11 @@
       "from": "plugin/lib/review-calibration.mjs",
       "to": "plugin/lib/review-calibration-settled.mjs",
       "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/lib/review-calibration.mjs",
+      "to": "plugin/lib/trust-state.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/lib/review-precision.mjs",
@@ -25639,12 +25794,17 @@
     },
     {
       "from": "plugin/lib/studio-render.mjs",
-      "to": "plugin/lib/public-scan.mjs",
+      "to": "plugin/lib/report-theme.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/studio-render.mjs",
-      "to": "plugin/lib/report-theme.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/studio-render.mjs",
+      "to": "plugin/lib/trust-state.mjs",
       "kind": "imports"
     },
     {
@@ -25900,6 +26060,11 @@
     {
       "from": "plugin/lib/tracker.mjs",
       "to": "plugin/trackers/openproject/adapter.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/trust-state.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
       "kind": "imports"
     },
     {
@@ -33328,6 +33493,111 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/.claude-plugin/plugin.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/dual-host-smoke.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/evidence.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/kit-invariants-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/release.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/review-calibration-record.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/review-calibration-settled.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/review-calibration.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/studio-render.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/studio.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/trust-state.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/lib/ui-layout-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/scripts/evidence.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/scripts/review-calibration.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/shared/domain-overlays.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/shared/reconcile-flow.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/skills/review-pr/references/anti-rationalization.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v079-code-proof-wave2.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/verification-contracts.test.mjs",
       "to": "plugin/shared/app-run.md",
       "kind": "tests"
@@ -33758,7 +34028,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 275,
+      "totalModules": 276,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

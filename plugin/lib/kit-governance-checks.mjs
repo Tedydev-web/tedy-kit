@@ -4,7 +4,8 @@ import { CLI_CAPABILITIES } from "./cli-registry.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
 import { isScaffoldStubCli, kitSkills } from "./kit-checks.mjs";
 import { moduleBoundaryErrors, moduleConcentrationMetrics } from "./kit-graph.mjs";
-import { FIXED_CEILINGS_REGISTRY, controlAvailabilityErrors, dataFlowEgressErrors, fixedCeilingRegistryErrors, offlineCapabilityInvariantErrors, readMaskedConstExpression, styleEnforcementRegistryErrors } from "./kit-invariants-registry.mjs";
+import { FIXED_CEILINGS_REGISTRY, controlAvailabilityErrors, dataFlowEgressErrors, exactSourceRuleRatchetErrors, fixedCeilingRegistryErrors, offlineCapabilityInvariantErrors, readMaskedConstExpression, styleEnforcementRegistryErrors } from "./kit-invariants-registry.mjs";
+import { scanTree } from "./public-scan.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { trackerWriters } from "./tracker.mjs";
 import { evaluateSkillRoutingLexical } from "./verified-eval.mjs";
@@ -41,7 +42,7 @@ const EXTRA_CLI_VERBS = {
   "project-map.mjs": ["resolve", "missing", "get", "set", "doctor", "explain", "schema", "init-schema", "migrate", "discover"],
   "project-state.mjs": ["get", "set", "migrate"],
   "public-scan.mjs": ["tree", "file", "history"],
-  "review-calibration.mjs": ["match", "record", "stale", "stamp"],
+  "review-calibration.mjs": ["match", "record", "stale", "stamp", "trust"],
   "review-worktree.mjs": ["create", "remove", "path"],
   "session-search.mjs": ["search", "around", "recap", "recent", "stats"],
   "studio.mjs": ["reply", "cockpit", "canvas", "risk-map", "help"],
@@ -726,6 +727,43 @@ export function productionReachabilityErrors(repo, graph) {
   return errors;
 }
 
+const KNOWN_PUBLIC_SCAN_FILE = "docs/public-scan-known.txt";
+
+export function parsePublicScanKnownFile(repo, knownRel = KNOWN_PUBLIC_SCAN_FILE) {
+  const knownFile = join(repo, knownRel);
+  const entries = [];
+  const formatErrors = [];
+  if (!existsSync(knownFile)) return { entries, formatErrors };
+  const lines = readFileSync(knownFile, "utf8").split("\n");
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    const match = /^(.+) (\S+) (\d+)$/.exec(trimmed);
+    if (!match) {
+      formatErrors.push(`${knownRel}:${index + 1} is not "<path> <rule> <count>"`);
+      return;
+    }
+    const count = Number(match[3]);
+    if (!Number.isInteger(count) || count <= 0) {
+      formatErrors.push(`${knownRel}:${index + 1} must have a positive integer count`);
+      return;
+    }
+    entries.push({ sourcePath: match[1], ruleId: match[2], exactCount: count });
+  });
+  return { entries, formatErrors };
+}
+
+export function publicScanKnownRatchetErrors(repo, hits = null, { knownRel = KNOWN_PUBLIC_SCAN_FILE, checkDenylistRules = false } = {}) {
+  const { entries, formatErrors } = parsePublicScanKnownFile(repo, knownRel);
+  const actualHits = hits ?? scanTree(repo, []);
+  const currentEntries = actualHits.map(({ label, rule }) => ({ sourcePath: label, ruleId: rule, exactCount: 1 }));
+  const ratchetErrors = exactSourceRuleRatchetErrors(currentEntries, entries, "public-scan", {
+    repo,
+    skipShrinkForRule: checkDenylistRules ? null : (ruleId) => ruleId.startsWith("denylist#"),
+  });
+  return [...formatErrors, ...ratchetErrors];
+}
+
 export function runGovernanceChecks(repo, manifest) {
   const routing = evaluateSkillRoutingLexical(repo);
   const graphPath = manifest?.graph ? join(repo, manifest.graph) : "";
@@ -755,6 +793,7 @@ export function runGovernanceChecks(repo, manifest) {
     ...controlAvailabilityErrors(repo, manifest),
     ...fixedCeilingRegistryErrors(repo, manifest),
     ...styleEnforcementRegistryErrors(repo),
+    ...publicScanKnownRatchetErrors(repo),
     ...scanRepoCriticalRegexes(repo),
     ...routing.failures.map((f) => `skill-routing: ${f}`),
   ];

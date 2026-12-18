@@ -13,6 +13,7 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { loadDenylist, scanTree } from "./public-scan.mjs";
+import { publicScanKnownRatchetErrors } from "./kit-governance-checks.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -124,25 +125,11 @@ export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateD
 const KNOWN_HITS = "docs/public-scan-known.txt";
 
 function publicScanProblems(repo, denylist, { allowMissingDenylist = false } = {}) {
-  if (!existsSync(denylist) && !allowMissingDenylist) return [`no public-scan denylist at ${denylist}`];
-  const terms = existsSync(denylist) ? loadDenylist(denylist) : [];
-  const problems = [];
-  const known = new Map();
-  const knownFile = join(repo, KNOWN_HITS);
-  const lines = existsSync(knownFile) ? readFileSync(knownFile, "utf8").split("\n") : [];
-  lines.forEach((line, index) => {
-    if (!line.trim()) return;
-    const match = /^(.+) (\S+) (\d+)$/.exec(line.trim());
-    if (match) known.set(`${match[1]} ${match[2]}`, Number(match[3]));
-    else problems.push(`${KNOWN_HITS}:${index + 1} is not "<path> <rule> <count>"`);
-  });
-  const found = new Map();
-  for (const { label, rule } of scanTree(repo, terms)) found.set(`${label} ${rule}`, (found.get(`${label} ${rule}`) ?? 0) + 1);
-  for (const [key, count] of found) {
-    const listed = known.get(key) ?? 0;
-    if (count > listed) problems.push(`public-scan finds ${key} ${count} time(s), ${KNOWN_HITS} lists ${listed}`);
-  }
-  return problems;
+  const hasDenylist = existsSync(denylist);
+  if (!hasDenylist && !allowMissingDenylist) return [`no public-scan denylist at ${denylist}`];
+  const terms = hasDenylist ? loadDenylist(denylist) : [];
+  const hits = scanTree(repo, terms);
+  return publicScanKnownRatchetErrors(repo, hits, { knownRel: KNOWN_HITS, checkDenylistRules: hasDenylist });
 }
 
 export function releaseProblems(repo, tag, release = releaseDir(), { denylist = join(profileDir(), "public-denylist.txt"), fetch = true, allowMissingDenylist = false } = {}) {

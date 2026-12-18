@@ -14,9 +14,9 @@ import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { stateDir } from "./state-dir.mjs";
-import { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml } from "./studio-render.mjs";
+import { compactCleanLeafNodes, compactCleanTree, computePlanDiffBlocks, computeTableRowDiffHtml, formatHonestMetric, parseMarkdownBlocks, partitionProgressSegments, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml } from "./studio-render.mjs";
 
-export { computePlanDiffBlocks, computeTableRowDiffHtml, parseMarkdownBlocks, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml };
+export { compactCleanLeafNodes, compactCleanTree, computePlanDiffBlocks, computeTableRowDiffHtml, formatHonestMetric, parseMarkdownBlocks, partitionProgressSegments, renderCockpitHtml, renderDecisionCanvasHtml, renderPrRiskMapHtml };
 
 const USAGE = "usage: studio.mjs reply <input.json> (--text | --out <new.html> [--t3-inline]) | cockpit [--repo <dir>] [--out <file.html>] [--no-transcripts] [--t3-inline] [--json] | canvas <file.md> [--prev <old.md>] [--out <file.html>] [--title <t>] [--t3-inline] [--json] | risk-map [--repo <dir>] [--base <ref>] [--head <ref>] [--repo-url <url>] [--pr-url <url>] [--domain <d>] [--topology <t>] [--title <t>] [--out <file.html>] [--t3-inline] [--json] | --help";
 
@@ -41,7 +41,7 @@ export async function generateCockpit({ repo, outFile, includeTranscripts = true
   const kitRepo = repo ? resolve(repo) : resolveDefaultKbRepo(cwd, env);
   const inspect = inspectKit(kitRepo, { state: stateDir(env), profile: profileDir(env) });
   const graphPath = join(kitRepo, "docs/kit-graph.json");
-  const graph = existsSync(graphPath) ? JSON.parse(readFileSync(graphPath, "utf8")) : { adrs: [], surfaceOverlaps: {}, moduleEdges: [] };
+  const graph = existsSync(graphPath) ? JSON.parse(readFileSync(graphPath, "utf8")) : null;
   const claudeCache = checkClaudePluginCache({ env, expectedPluginDir: resolveExpectedClaudePluginDir(env) });
   const sourceProblems = claudeCache.ok ? [] : [`source-drift:claude-plugin-cache ${claudeCache.detail}`];
   const sync = verifyTargetSync({ gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), state: stateDir(env), sourceProblems });
@@ -56,7 +56,8 @@ export async function generateCockpit({ repo, outFile, includeTranscripts = true
     models = spendByModel(entries.items, since);
     activeMs = activeSessionMs(entries.items, since);
   }
-  const costQuality = classifyCostMetrics(models);
+  const telemetryRecorded = includeTranscripts && Object.keys(models).length > 0;
+  const costQuality = { ...classifyCostMetrics(models), telemetryRecorded };
   const target = outFile ? resolve(cwd, outFile) : repo ? join(kitRepo, "plans/reports/kit-cockpit.html") : resolve(cwd, "plans/reports/kit-cockpit.html");
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, renderCockpitHtml({ inspect, graph, sync, models, pendingText, pendingSummary, costQuality, activeMs, t3Inline }), "utf8");

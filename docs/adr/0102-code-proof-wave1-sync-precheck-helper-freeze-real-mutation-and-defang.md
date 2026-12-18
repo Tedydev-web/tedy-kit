@@ -1,6 +1,6 @@
 # 0102: Two-phase multi-host sync precheck, global helper freeze & anti-shadowing, real SUT gate mutation audit, and 4-state verdict defanging
 
-Status: accepted 2026-12-18 (user-approved Wave 1 clean-room distillation from full 4-partition audit of `facebookresearch/code-proof` on `v0.77.2`; global strictness selected for helper import freeze and future Wave 2 trust states). Extends [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md), [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md).
+Status: accepted 2026-12-18 (user-approved Wave 1 clean-room distillation from full 4-partition audit of `facebookresearch/code-proof` on `v0.77.2`; global strictness selected for helper import freeze and future Wave 2 trust states). Extends [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md), [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md). Extended by [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds Wave 2 global 6-state anti-laundering trust machine, honest studio compaction, on-demand verification overlays, and exact source-bound exemption ratchets).
 
 ## Context
 

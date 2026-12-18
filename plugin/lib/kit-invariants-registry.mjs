@@ -286,7 +286,67 @@ export function styleEnforcementRegistryErrors(repo, registry = STYLE_ENFORCEMEN
 const MUTATING_HTTP_METHOD_RE = /\bmethod\s*:\s*["'](?:POST|PUT|PATCH|DELETE)["']/gi;
 const NETWORK_WRITE_MODULE_IMPORT_RE = /\bfrom\s+["'](?:\.\/|\.\.\/lib\/)(?:github-write|publish-batch|release|doc-comment-file|gdoc-comments|merged-sweep|undo)\.mjs["']|\bimport\s*\(\s*["'](?:\.\/|\.\.\/lib\/)(?:github-write|publish-batch|release|doc-comment-file|gdoc-comments|merged-sweep|undo)\.mjs["']\s*\)/g;
 const MUTATING_GH_OR_GIT_CLI_RE = /\b(?:execFile|execFileSync|spawn|spawnSync|safeSpawnSync)\s*\(\s*["']gh["']\s*,\s*\[\s*["'](?:pr|issue)["']\s*,\s*["'](?:create|merge|edit|review|ready|comment|close)["']|\b(?:execFile|execFileSync|spawn|spawnSync|safeSpawnSync)\s*\(\s*["']git["']\s*,\s*\[[^\]]*["']push["']/g;
-const LOOPBACK_HTTP_TEST_EXEMPT = new Set(["plugin/lib/dual-host-smoke.mjs", "plugin/lib/ui-layout-check.mjs"]);
+
+export const OFFLINE_HTTP_EXEMPTIONS_BASELINE = Object.freeze([
+  Object.freeze({ ruleId: "loopback-mutating-http", sourcePath: "plugin/lib/dual-host-smoke.mjs", exactCount: 3 }),
+]);
+
+export function exactSourceRuleRatchetErrors(currentEntries, baselineEntries, label, { repo = null, skipShrinkForRule = null } = {}) {
+  const errors = [];
+  const normPath = (p) => String(p ?? "").replace(/\\/g, "/");
+  const currentMap = new Map();
+  for (const row of Array.isArray(currentEntries) ? currentEntries : []) {
+    const sourcePath = normPath(row?.sourcePath);
+    const ruleId = String(row?.ruleId ?? "");
+    const count = Number(row?.exactCount ?? row?.count ?? 0);
+    if (!sourcePath || !ruleId || !Number.isInteger(count) || count < 0) continue;
+    const key = `${sourcePath}\0${ruleId}`;
+    currentMap.set(key, (currentMap.get(key) ?? 0) + count);
+  }
+
+  const baselineMap = new Map();
+  for (const row of Array.isArray(baselineEntries) ? baselineEntries : []) {
+    const sourcePath = normPath(row?.sourcePath);
+    const ruleId = String(row?.ruleId ?? "");
+    const exactCount = Number(row?.exactCount ?? row?.count);
+    if (!sourcePath || !ruleId || !Number.isInteger(exactCount) || exactCount <= 0) {
+      errors.push(`${label}: invalid baseline entry (${sourcePath || "<missing-path>"} ${ruleId || "<missing-rule>"} ${String(row?.exactCount ?? row?.count)})`);
+      continue;
+    }
+    const key = `${sourcePath}\0${ruleId}`;
+    if (baselineMap.has(key)) {
+      errors.push(`${label}: duplicate baseline entry for (${sourcePath}, ${ruleId})`);
+      continue;
+    }
+    baselineMap.set(key, exactCount);
+    if (repo && !existsSync(join(repo, sourcePath))) {
+      errors.push(`${label}: baseline entry (${sourcePath}, ${ruleId}) points to missing file "${sourcePath}"`);
+    }
+  }
+
+  const allKeys = [...new Set([...currentMap.keys(), ...baselineMap.keys()])].sort(cmp);
+  for (const key of allKeys) {
+    const [sourcePath, ruleId] = key.split("\0");
+    const cur = currentMap.get(key) ?? 0;
+    const base = baselineMap.get(key) ?? 0;
+    if (cur > base) {
+      errors.push(`${label}: ${sourcePath} ${ruleId} ${cur} time(s), baseline lists ${base} (grew; fix the violation or update baseline)`);
+    } else if (cur < base) {
+      if (typeof skipShrinkForRule === "function" && skipShrinkForRule(ruleId)) continue;
+      errors.push(`${label}: ${sourcePath} ${ruleId} ${cur} time(s), baseline lists ${base} (shrank; lower or remove baseline entry to prevent stale headroom)`);
+    }
+  }
+  return errors;
+}
+
+export function countCodeMatches(noComments, masked, re) {
+  re.lastIndex = 0;
+  let count = 0;
+  for (const m of noComments.matchAll(re)) {
+    if (/^[A-Za-z_]/.test(masked.slice(m.index))) count += 1;
+  }
+  return count;
+}
 
 export const OFFLINE_TRANSITIVE_ROOTS = Object.freeze([
   "plugin/gates/context-firewall-gate.mjs",
@@ -303,11 +363,12 @@ export const OFFLINE_TRANSITIVE_ROOTS = Object.freeze([
   "plugin/lib/secret-redact.mjs",
   "plugin/lib/source-tokens.mjs",
   "plugin/lib/test-exit-status.mjs",
+  "plugin/lib/trust-state.mjs",
   "plugin/lib/unicode-safety.mjs",
   "plugin/lib/weakened-tests.mjs",
 ]);
 
-export function offlineCapabilityInvariantErrors(repo, graph, cliCapabilities = {}, inventory = DATA_FLOWS_INVENTORY, offlineRoots = OFFLINE_TRANSITIVE_ROOTS) {
+export function offlineCapabilityInvariantErrors(repo, graph, cliCapabilities = {}, inventory = DATA_FLOWS_INVENTORY, offlineRoots = OFFLINE_TRANSITIVE_ROOTS, httpExemptions = OFFLINE_HTTP_EXEMPTIONS_BASELINE) {
   const errors = [];
   const outbound = new Set(inventory.filter((row) => row.scope !== "loopback-only").map((row) => row.path));
   for (const file of walkPluginMjs(repo)) {
@@ -344,6 +405,8 @@ export function offlineCapabilityInvariantErrors(repo, graph, cliCapabilities = 
       }
     }
   }
+  const exemptSet = new Set((httpExemptions ?? []).filter((e) => e?.ruleId === "loopback-mutating-http").map((e) => e.sourcePath));
+  const actualExemptHits = [];
   for (const [script, cap] of Object.entries(cliCapabilities).sort(([a], [b]) => cmp(a, b))) {
     if (cap?.effects?.networkWrite !== false) continue;
     for (const rel of [`plugin/lib/${script}`, `plugin/scripts/${script}`]) {
@@ -352,7 +415,12 @@ export function offlineCapabilityInvariantErrors(repo, graph, cliCapabilities = 
       const raw = readFileSync(abs, "utf8");
       const noComments = scanCStyleSource(raw, { maskStrings: false, ext: "mjs" }).scrubbed;
       const masked = scanCStyleSource(raw, { maskStrings: true, ext: "mjs" }).scrubbed;
-      if (!LOOPBACK_HTTP_TEST_EXEMPT.has(rel) && hasCodeMatch(noComments, masked, MUTATING_HTTP_METHOD_RE)) {
+      const mutatingHttpCount = countCodeMatches(noComments, masked, MUTATING_HTTP_METHOD_RE);
+      if (exemptSet.has(rel)) {
+        if (mutatingHttpCount > 0) {
+          actualExemptHits.push({ ruleId: "loopback-mutating-http", sourcePath: rel, exactCount: mutatingHttpCount });
+        }
+      } else if (mutatingHttpCount > 0) {
         errors.push(`offline-invariant: "${rel}" declares networkWrite:false but sends mutating HTTP method (POST/PUT/PATCH/DELETE)`);
       }
       if (hasCodeMatch(noComments, masked, NETWORK_WRITE_MODULE_IMPORT_RE)) {
@@ -362,6 +430,9 @@ export function offlineCapabilityInvariantErrors(repo, graph, cliCapabilities = 
         errors.push(`offline-invariant: "${rel}" declares networkWrite:false but invokes a mutating gh/git push CLI command`);
       }
     }
+  }
+  if (Object.keys(cliCapabilities).length > 0 && Array.isArray(httpExemptions) && httpExemptions.length > 0) {
+    errors.push(...exactSourceRuleRatchetErrors(actualExemptHits, httpExemptions, "offline-http-exemption", { repo }));
   }
   return errors.sort(cmp);
 }

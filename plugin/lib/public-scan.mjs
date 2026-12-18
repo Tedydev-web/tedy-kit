@@ -2,20 +2,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SECRET_SHAPE } from "./secret-redact.mjs";
+import { lineTokenShaped, secretShaped } from "./secret-redact.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { stripInvisibleAndControls } from "./unicode-safety.mjs";
+
+export { secretShaped };
 
 const HOME_PATH = /\/(?:home|Users)\/[A-Za-z0-9._-]+\//;
 const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const LONG_HEX = /\b[A-Fa-f0-9]{32,}\b/g;
 const PINNED_GITHUB_SHA = /(github\.com\/[\w.-]+\/[\w.-]+\/(?:blob|tree|commit)\/)[0-9a-f]{40}(?![0-9A-Fa-f])/g;
 const SWEEP_RECEIPT_SHA = /^(sweep-receipt: sha256:)[0-9a-f]{16,64}(?=\s+\()/gm;
-const TOKEN_SHAPE = new RegExp(SECRET_SHAPE.source);
-const QUOTED_SECRET = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)["']?\s*[:=]\s*["'][^"'\s$<>{}]{8,}["']/i;
-const HEX_SECRET_ASSIGN = /\b(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|signing[_-]?key|secret[_-]?key|leaked[_ -]?key|token[_-]?value|auth[_-]?token|token|secret|password)\b\s*(?:[:=]|\s)\s*["']?[A-Fa-f0-9]{24,}\b/i;
-const URL_PASSWORD = /\b[a-z][\w+.-]*:\/\/[^\s/:@$<{]+:[^\s/@$<{]{4,}@/i;
-const KEY_MATERIAL = /-----(?:BEGIN|END) [A-Z0-9 ]*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}/;
 const ALLOWED_LOCAL = new Set(["git", "noreply"]);
 const ALLOWED_DOMAIN = /(^|\.)(users\.noreply\.github\.com|example\.(com|org|net))$/i;
 const OBJECT_HEADER = /^(tree|parent|object) [0-9a-f]{40}$/;
@@ -38,16 +34,6 @@ function emailHit(line) {
   }
   return false;
 }
-
-const lineTokenShaped = (line) => TOKEN_SHAPE.test(String(line ?? "").replace(PINNED_GITHUB_SHA, "$1").replace(SWEEP_RECEIPT_SHA, "$1").replace(LONG_HEX, "")) || QUOTED_SECRET.test(line) || KEY_MATERIAL.test(line);
-
-export const secretShaped = (line) => {
-  const raw = String(line ?? "");
-  const hit = (candidate) => lineTokenShaped(candidate) || HEX_SECRET_ASSIGN.test(candidate) || URL_PASSWORD.test(candidate);
-  if (hit(raw)) return true;
-  const cleaned = stripInvisibleAndControls(raw);
-  return cleaned !== raw && hit(cleaned);
-};
 
 function lineRules(line, denylist) {
   const rules = [];
@@ -92,7 +78,7 @@ function walk(dir, root = dir) {
     if (SKIPPED_DIRS.has(entry.name)) return [];
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return walk(path, root);
-    return entry.isFile() ? [relative(root, path)] : [];
+    return entry.isFile() ? [relative(root, path).replace(/\\/g, "/")] : [];
   });
 }
 
