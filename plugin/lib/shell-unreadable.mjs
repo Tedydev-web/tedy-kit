@@ -2,7 +2,7 @@ import { basename, isAbsolute, resolve } from "node:path";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { INTERPRETER, SHELLS, STDIN_FEED, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "./shell-program-arguments.mjs";
-import { splitSegments, substitutions, tokenize } from "./shell-segments.mjs";
+import { expandHome, splitSegments, substitutions, tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
 export const DATA_PROGRAMS = new Set(["printf", "echo", "cat", "tee", "mkdir", "cp", "mv", "rm", "touch", "chmod", "cd", "true"]);
@@ -72,12 +72,23 @@ const GITHUB_PATH = /(^|[\s'"`(=,/])\.github(?=[/'"`\s),]|$)/gi;
 const RAW_GITHUB_URL = /https?:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9._~:/?#[\]@!&+,=%-]*/gi;
 const SUBPROCESS_CALL = /\b(?:child_process|execSync|execFileSync|spawnSync|execFile|spawn|fork|subprocess|os\.(?:system|popen|exec\w*|spawn\w*)|Bun\.spawn(?:Sync)?|Deno\.Command)\b|(?<!\.)\b(?:system|exec|shell_exec|popen)\s*\(/;
 const GUARDED_SUBPROCESS_TARGET = /\b(?:git|aws|ssh|scp|sftp|rsync|kubectl|terraform|ansible(?:-playbook)?|pass|gpg2?)\b/;
+const OBFUSCATED_DECODE_CALL = /\b(?:b64decode|standard_b64decode|urlsafe_b64decode|b16decode|b32decode|b85decode|a85decode|decodebytes|decodestring|atob|fromhex|unhexlify|decode_base64|base64_decode|FromBase64String)\b|\b(?:base64\.(?:b64|urlsafe_b64|standard_b64|b16|b32|b85|a85)?decode|codecs\.decode)\b/i;
+const hasObfuscatedDecode = (text) => OBFUSCATED_DECODE_CALL.test(text) || (/\bBuffer\.from\s*\(/.test(text) && /["'](?:base64|base64url|hex)["']/i.test(text));
+const DYNAMIC_CODE_EXEC = /(?:^|[^\w$.])(?:(?:globalThis|window|self|builtins|__builtins__)\.)?(?:eval|exec|Function)\s*\(|\(\s*0\s*,\s*eval\s*\)|\bnew\s+Function\s*\(|\bvm\.runIn(?:New|This)?Context\s*\(|(?<!\.)\bcompile\s*\(|\bimportlib\b|\bInvoke-Expression\b|\biex\b/;
+const POWERSHELL_BIN = /^(?:powershell|pwsh)(?:\.exe)?$/i;
+const POWERSHELL_ENCODED_FLAG = /^-(?:e|ec|enc|encodedcommand)$/i;
 const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1"));
 const PRINT_REPO_URL = /^\s*(?:node -e 'console\.log|python3? -c 'print)\("https:\/\/github\.com\/[\w.-]+\/[\w./-]+"\)'\s*$/;
-const inlineCodeBlocked = (text) => {
-  if (PRINT_REPO_URL.test(text)) return false;
+const inlineCodeCause = (program, text) => {
+  if (PRINT_REPO_URL.test(text)) return null;
   const cleaned = text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1");
-  return /\bgh\b|github/i.test(cleaned) || (SUBPROCESS_CALL.test(cleaned) && GUARDED_SUBPROCESS_TARGET.test(cleaned));
+  if (/\bgh\b|github/i.test(cleaned) || (SUBPROCESS_CALL.test(cleaned) && GUARDED_SUBPROCESS_TARGET.test(cleaned))) {
+    return `inline "${shortToken(program)}" code mentions gh/GitHub or spawns a guarded CLI`;
+  }
+  if (hasObfuscatedDecode(cleaned) && (SUBPROCESS_CALL.test(cleaned) || DYNAMIC_CODE_EXEC.test(cleaned))) {
+    return `inline "${shortToken(program)}" code decodes and executes obfuscated code`;
+  }
+  return null;
 };
 export { CTX_TOOL };
 
@@ -479,10 +490,17 @@ export function unreadableCause(segment, piped = false) {
       ? `shell "${shortToken(program)}" runs code from -c/-s, stdin, heredoc, or pipe`
       : null;
   }
+  if (POWERSHELL_BIN.test(program)) {
+    if (args.some((arg) => POWERSHELL_ENCODED_FLAG.test(arg))) return `shell "${shortToken(program)}" runs an encoded command`;
+    const psInlineWhy = inlineCodeCause(program, segment);
+    if (psInlineWhy) return psInlineWhy;
+  }
   if (INTERPRETER.test(program) && readsUnreadableCode(program, args, piped || leadingStdin)) return `interpreter "${shortToken(program)}" reads code from stdin, heredoc, or pipe`;
   const variable = INTERPRETER.test(program) ? variableScriptArguments(program, args) : null;
   if (variable?.some((_, at) => KIT_SCRIPTS.some((name) => PUBLISH.test(`${name} ${variable.slice(at).join(" ")}`)))) return `interpreter "${shortToken(program)}" builds a publish script path dynamically`;
-  if (INTERPRETER.test(program) && scriptOperand(program, args).inline && !args.some((arg) => arg === "--test" || arg === "--run") && inlineCodeBlocked(segment)) return `inline "${shortToken(program)}" code mentions gh/GitHub or spawns a guarded CLI`;
+  const operand = INTERPRETER.test(program) ? scriptOperand(program, args) : {};
+  const inlineWhy = operand.inline && !(program.startsWith("node") && (operand.inlineFlag === "--test" || operand.inlineFlag === "--run")) ? inlineCodeCause(program, segment) : null;
+  if (inlineWhy) return inlineWhy;
   if (program === "git") {
     const cleanArgs = withoutRedirects(args, stripped.quoted.slice(1));
     const { config, configEnv, index } = gitOptions(cleanArgs, "/");
@@ -494,6 +512,345 @@ export function unreadableCause(segment, piped = false) {
 }
 
 export const unreadable = (segment, piped = false) => Boolean(unreadableCause(segment, piped));
+
+function writeRedirectTargets(raw, quoted, dir) {
+  const targets = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    if (quoted[i]) continue;
+    const tok = raw[i];
+    if (/^(?:1|&)?(?:>>?\|?|<>)$/.test(tok)) {
+      const next = raw[i + 1];
+      if (next && !/^&/.test(next) && !/^\/dev\/(?:null|stdout|stderr)$/.test(next)) {
+        targets.push(resolve(dir, expandHome(next)));
+      }
+      i += 1;
+      continue;
+    }
+    const glued = /^(?:1|&)?(?:>>?\|?|<>)(.+)$/.exec(tok);
+    if (glued) {
+      const target = glued[1];
+      if (target && !/^&/.test(target) && !/^\/dev\/(?:null|stdout|stderr)$/.test(target)) {
+        targets.push(resolve(dir, expandHome(target)));
+      }
+    }
+  }
+  return targets;
+}
+
+function effectiveSegmentDir(raw, baseDir) {
+  let dir = baseDir;
+  for (let i = 0; i < raw.length; i += 1) {
+    if (basename(raw[i]) !== "env") continue;
+    for (let j = i + 1; j < raw.length; j += 1) {
+      const a = raw[j];
+      if (a === "--") break;
+      if ((a === "-C" || a === "--chdir") && raw[j + 1]) {
+        dir = resolve(dir, expandHome(raw[++j]));
+        continue;
+      }
+      if (a.startsWith("--chdir=")) {
+        dir = resolve(dir, expandHome(a.slice("--chdir=".length)));
+        continue;
+      }
+      if (a.startsWith("-")) {
+        if (a === "-u" || a === "--unset" || a === "-S" || a === "--split-string") j += 1;
+        continue;
+      }
+      if (!ENV_ASSIGNMENT.test(a)) break;
+    }
+    break;
+  }
+  return dir;
+}
+
+function inlineWrittenPathTargets(segment, dir) {
+  if (!/(?:\bopen\s*\(|\bwriteFile(?:Sync)?\s*\(|\bwrite_bytes\s*\(|\bwrite_text\s*\(|\bcreateWriteStream\s*\(|\bFile\.write\s*\()/i.test(segment)) return [];
+  const targets = [];
+  for (const m of segment.matchAll(/["']((?:\/|\.\.?\/|~\/)[^"'\r\n]{1,200})["']/g)) {
+    targets.push(resolve(dir, expandHome(m[1])));
+  }
+  return targets;
+}
+
+function decoderOutputTargets(program, args, raw, quoted, dir, segment) {
+  const targets = writeRedirectTargets(raw, quoted, dir);
+  if (program === "tee") {
+    let afterDashDash = false;
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (afterDashDash) {
+        if (a !== "-") targets.push(resolve(dir, expandHome(a)));
+        continue;
+      }
+      if (a === "--") {
+        afterDashDash = true;
+        continue;
+      }
+      if (a.startsWith("-")) continue;
+      targets.push(resolve(dir, expandHome(a)));
+    }
+    return targets;
+  }
+  if (program === "openssl") {
+    for (let i = 0; i < args.length; i += 1) {
+      if (args[i] === "-out" && args[i + 1]) targets.push(resolve(dir, expandHome(args[++i])));
+    }
+    return targets;
+  }
+  if (program === "base64" || program === "gbase64" || program === "uudecode") {
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if ((a === "-o" || a === "--output") && args[i + 1]) targets.push(resolve(dir, expandHome(args[++i])));
+      else if (a.startsWith("--output=")) targets.push(resolve(dir, expandHome(a.slice("--output=".length))));
+      else if (/^-[a-zA-Z]*o.+$/.test(a)) targets.push(resolve(dir, expandHome(a.slice(a.indexOf("o") + 1))));
+    }
+    return targets;
+  }
+  if (program === "xxd") {
+    const positionals = [];
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (a === "--") {
+        positionals.push(...args.slice(i + 1));
+        break;
+      }
+      if (["-c", "-g", "-l", "-n", "-o", "-s"].includes(a)) {
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("-")) continue;
+      positionals.push(a);
+    }
+    if (positionals.length >= 2) targets.push(resolve(dir, expandHome(positionals[1])));
+    return targets;
+  }
+  if (program === "dd") {
+    for (const a of args) {
+      if (a.startsWith("of=") && a.length > 3) targets.push(resolve(dir, expandHome(a.slice(3))));
+    }
+    return targets;
+  }
+  if (INTERPRETER.test(program)) {
+    targets.push(...inlineWrittenPathTargets(segment, dir));
+  }
+  return targets;
+}
+
+function isDecoderSegment(program, args, segment, piped, prevDecodedPipe) {
+  if ((program === "base64" || program === "gbase64") && args.some((a) => a === "--decode" || /^-[a-zA-Z]*[dD]/.test(a))) return true;
+  if (program === "xxd" && args.some((a) => a === "--revert" || /^-[a-zA-Z]*r/.test(a))) return true;
+  if (program === "openssl" && args.some((a) => a === "base64" || a === "enc") && args.some((a) => a === "-d" || a === "-decode")) return true;
+  if (program === "uudecode") return true;
+  if (INTERPRETER.test(program) && scriptOperand(program, args).inline && hasObfuscatedDecode(segment)) return true;
+  if (piped && prevDecodedPipe) return true;
+  return false;
+}
+
+function propagateDecodedCopy(program, cleanArgs, raw, rawQuoted, dir, decodedFiles) {
+  if (program === "cp" || program === "mv" || program === "ln") {
+    let targetDir = null;
+    const positionals = [];
+    for (let i = 0; i < cleanArgs.length; i += 1) {
+      const a = cleanArgs[i];
+      if (a === "--") {
+        positionals.push(...cleanArgs.slice(i + 1));
+        break;
+      }
+      if ((a === "-t" || a === "--target-directory") && cleanArgs[i + 1]) {
+        targetDir = resolve(dir, expandHome(cleanArgs[++i]));
+        continue;
+      }
+      if (a.startsWith("--target-directory=")) {
+        targetDir = resolve(dir, expandHome(a.slice("--target-directory=".length)));
+        continue;
+      }
+      if (a.startsWith("-")) continue;
+      positionals.push(a);
+    }
+    if (targetDir) {
+      for (const src of positionals) {
+        const srcResolved = resolve(dir, expandHome(src));
+        if (decodedFiles.has(srcResolved)) decodedFiles.add(resolve(targetDir, basename(srcResolved)));
+      }
+      return;
+    }
+    if (positionals.length >= 2) {
+      const destRaw = positionals.at(-1);
+      const destResolved = resolve(dir, expandHome(destRaw));
+      const sources = positionals.slice(0, -1).map((s) => resolve(dir, expandHome(s)));
+      for (const src of sources) {
+        if (!decodedFiles.has(src)) continue;
+        decodedFiles.add(destRaw.endsWith("/") ? resolve(destResolved, basename(src)) : destResolved);
+      }
+    }
+    return;
+  }
+  if (program === "cat") {
+    const inputs = cleanArgs.filter((a) => a !== "--" && !a.startsWith("-")).map((a) => resolve(dir, expandHome(a)));
+    if (inputs.some((src) => decodedFiles.has(src))) {
+      for (const target of writeRedirectTargets(raw, rawQuoted, dir)) decodedFiles.add(target);
+    }
+  }
+}
+
+export function decodedFileExecCause(parts) {
+  if (!Array.isArray(parts) || !parts.length) return null;
+  const decodedFiles = new Set();
+  const decodedBasenames = new Set();
+  const trackDecoded = (file) => {
+    decodedFiles.add(file);
+    decodedBasenames.add(basename(file));
+  };
+  let prevDecodedPipe = false;
+  let prevDecodedAny = false;
+  for (const part of parts) {
+    if (!part || part.comment || part.changesDir) {
+      prevDecodedPipe = false;
+      continue;
+    }
+    const rawQuoted = [];
+    const raw = tokenize(part.text, rawQuoted);
+    const dir = effectiveSegmentDir(raw, part.dir ?? "/");
+    const stripped = strippedWords(part.text);
+    const rawHead = stripped.tokens[0] ?? "";
+    const program = basename(rawHead);
+    const cleanArgs = withoutRedirects(stripped.tokens.slice(1), stripped.quoted.slice(1));
+    if (!rawHead && prevDecodedAny) {
+      for (const target of writeRedirectTargets(raw, rawQuoted, dir)) trackDecoded(target);
+      prevDecodedPipe = false;
+      continue;
+    }
+    if (decodedFiles.size > 0) {
+      if (rawHead.includes("/") && decodedFiles.has(resolve(dir, expandHome(rawHead)))) {
+        return "decodes an obfuscated payload to a file and executes it in the same command";
+      }
+      if (!rawHead.includes("/") && rawHead && decodedBasenames.has(rawHead) && /\bPATH\s*=/.test(part.text)) {
+        return "decodes an obfuscated payload to a file and executes it in the same command";
+      }
+      if (SHELLS.has(program) || INTERPRETER.test(program)) {
+        const { script } = scriptOperand(program, cleanArgs);
+        if (script && decodedFiles.has(resolve(dir, expandHome(script)))) {
+          return "decodes an obfuscated payload to a file and executes it in the same command";
+        }
+      }
+      const beforeSize = decodedFiles.size;
+      propagateDecodedCopy(program, cleanArgs, raw, rawQuoted, dir, decodedFiles);
+      if (decodedFiles.size > beforeSize) {
+        for (const f of decodedFiles) decodedBasenames.add(basename(f));
+      }
+    }
+    const isDecoder = isDecoderSegment(program, cleanArgs, part.text, Boolean(part.piped), prevDecodedPipe);
+    if (isDecoder) {
+      for (const target of decoderOutputTargets(program, cleanArgs, raw, rawQuoted, dir, part.text)) {
+        trackDecoded(target);
+      }
+    }
+    prevDecodedPipe = isDecoder;
+    prevDecodedAny = isDecoder;
+  }
+  return null;
+}
+
+const hasZeroIdInList = (value) =>
+  String(value ?? "")
+    .split(",")
+    .some((item) => /^[+]?0+$/.test(item.trim()));
+
+const isSignalNameFlag = (arg) => /^-(?:SIG)?[A-Z]{2,}$/.test(arg) || /^-\d+$/.test(arg);
+
+export function processKillBroadcastCause(segment) {
+  const { tokens, quoted } = commandWords(segment);
+  const clean = withoutRedirects(tokens, quoted);
+  let [program = "", ...args] = clean;
+  if (program === "busybox" && args.length > 0) {
+    program = basename(args[0]);
+    args = args.slice(1);
+  }
+  if (program === "killall") {
+    if (args.length > 0 && args.every((a) => /^-(?:h|V|l)$|^--(?:help|version|list)$/.test(a))) return null;
+    return "killall can terminate all matching processes across user sessions";
+  }
+  if (program === "pkill") {
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (a === "--") break;
+      if (isSignalNameFlag(a)) continue;
+      if (a === "-P" || a === "--parent" || a.startsWith("--parent=") || /^-[a-z0-9]*P/.test(a)) {
+        return "pkill -P/--parent can terminate an entire parent process tree (including systemd --user)";
+      }
+      if (a === "-g" || a === "--pgroup") {
+        if (hasZeroIdInList(args[i + 1])) return "pkill -g 0 terminates the current process group";
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("--pgroup=")) {
+        if (hasZeroIdInList(a.slice("--pgroup=".length))) return "pkill -g 0 terminates the current process group";
+        continue;
+      }
+      const shortG = /^-[a-z]*g(.*)$/.exec(a);
+      if (shortG) {
+        const val = shortG[1] || args[++i];
+        if (hasZeroIdInList(val)) return "pkill -g 0 terminates the current process group";
+        continue;
+      }
+      if (a === "-s" || a === "--session") {
+        if (hasZeroIdInList(args[i + 1])) return "pkill -s 0 terminates the current session";
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("--session=")) {
+        if (hasZeroIdInList(a.slice("--session=".length))) return "pkill -s 0 terminates the current session";
+        continue;
+      }
+      const shortS = /^-[a-z]*s(.*)$/.exec(a);
+      if (shortS) {
+        const val = shortS[1] || args[++i];
+        if (hasZeroIdInList(val)) return "pkill -s 0 terminates the current session";
+      }
+    }
+    return null;
+  }
+  if (program === "kill") {
+    let seenSignal = false;
+    let afterDashDash = false;
+    const pids = [];
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (afterDashDash) {
+        pids.push(a);
+        continue;
+      }
+      if (a === "--") {
+        afterDashDash = true;
+        continue;
+      }
+      if (!seenSignal && pids.length === 0 && /^-(?:l|L|h|V)$|^--(?:list|table|help|version)$/.test(a)) return null;
+      if (a === "-s" || a === "-n" || a === "--signal") {
+        seenSignal = true;
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("--signal=")) {
+        seenSignal = true;
+        continue;
+      }
+      if (a === "-q" || a === "--queue") {
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("--")) continue;
+      if (!seenSignal && pids.length === 0 && /^-(?:\d+|[A-Za-z][A-Za-z0-9+-]*)$/.test(a)) {
+        seenSignal = true;
+        continue;
+      }
+      pids.push(a);
+    }
+    if (pids.some((pid) => /^[+-]?0+$/.test(pid) || /^-\d+$/.test(pid) || /^-\$/.test(pid))) {
+      return "kill targeting 0, -1, or a negative process group terminates an entire process group or session";
+    }
+  }
+  return null;
+}
 
 function batchCommands(commands) {
   let list = commands;
@@ -512,7 +869,7 @@ function batchCommands(commands) {
 }
 
 export function bashInputs(input) {
-  if (input.tool_name === "Monitor") return { inputs: [{ ...input, tool_name: "Bash" }] };
+  if (input.tool_name === "Monitor" || input.tool_name === "PowerShell") return { inputs: [{ ...input, tool_name: "Bash" }] };
   const tool = String(input.tool_name ?? "").match(CTX_TOOL)?.[1];
   if (!tool) return { inputs: [input] };
   const toolInput = input.tool_input;

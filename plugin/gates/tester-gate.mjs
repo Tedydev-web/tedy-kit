@@ -4,7 +4,7 @@ import { realDeep } from "../lib/cli-registry.mjs";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { walkCommands } from "../lib/shell-segments.mjs";
-import { commandTokens } from "../lib/shell-unreadable.mjs";
+import { commandTokens, processKillBroadcastCause } from "../lib/shell-unreadable.mjs";
 import { ghVerdict, gitVerdict } from "./reviewer-gate.mjs";
 
 const TESTER = "tedy:test-runner";
@@ -23,6 +23,8 @@ export async function testerShellVerdict(command) {
   let asked = null;
   for (const { text: segment, comment } of parts) {
     if (comment) continue;
+    const killWhy = processKillBroadcastCause(segment);
+    if (killWhy) return refuse(segment, `${killWhy}; use tedy runtime stop instead`);
     const [program, ...args] = commandTokens(segment);
     const word = basename(program ?? "");
     const verdict = word === "git" ? gitVerdict(segment, args) : word === "gh" ? ghVerdict(segment, args) : null;

@@ -264,7 +264,7 @@ test("Voice config validation, fail-safe languageReminder, effective config expl
   assert.equal(JSON.parse(cliExplain.stdout).project.name, "demo");
 
   const doc = spawnSync(process.execPath, [PROFILE_CLI, "doctor"], { encoding: "utf8", env });
-  assert.match(doc.stdout, /fail claude-version: 2\.1\.320, below 2\.1\.323/);
+  assert.match(doc.stdout, /fail claude-version: 2\.1\.320, below 2\.1\.332/);
   assert.match(doc.stdout, /ok codex-version: 0\.178\.0/);
   assert.match(doc.stdout, /warn override writing-craft\.md: unwired/);
   assert.match(doc.stdout, /fail runtime-pools dynamicRange:/);

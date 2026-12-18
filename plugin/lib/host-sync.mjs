@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants as fsConstants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { activeCodexDirs, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, precheckCodexTarget, stripManagedAgentsBlock, stripManagedCodexHooks } from "./codex-build.mjs";
 export { activeCodexDirs, codexDir, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, precheckCodexTarget, syncCodex, validateManagedAgentsBlock } from "./codex-build.mjs";
 export { runCodexHookCli } from "./codex-hook.mjs";
@@ -13,6 +13,97 @@ const DEAD_WIN_HOOK = /^[A-Za-z]:[\\/]|WindowsPowerShell/i;
 const TEDY_PLUGIN_KEY_RE = /^tedy@([A-Za-z0-9][A-Za-z0-9._-]*)$/;
 const VALID_CLAUDE_SCOPES = new Set(["user", "project", "local", "managed"]);
 const UPDATABLE_CLAUDE_SCOPES = new Set(["user", "project", "local"]);
+const DANGEROUS_SCOPED_BASH_ALLOW_RE = /^Bash\(\s*\*?(?:\/[\w./-]+\/)?(?:git\s+(?:push|reset|clean|checkout|rebase|merge|branch\s+-D|remote|config)|rm|rmdir|sudo|doas|ssh|scp|rsync|curl|wget|chmod|chown|docker|kubectl|terraform|npm\s+publish|gh\s+(?:pr\s+(?:merge|create|edit|close|ready|comment|review)|issue\s+(?:create|edit|close|comment)|api|release|repo\s+(?:create|delete|edit))|pkill|killall|sh|bash|zsh|python[\d.]*|node)(?:\b|:)/;
+const WILDCARD_BASH_ALLOW_RE = /^Bash(?:\(\s*(?:\*+|:?\*)\s*\))?$/i;
+const BROAD_READ_DENY_GLOB_RE = /^Read\(\s*(?:\*\*|(?:\/|~\/|\.\/)\*\*\s*\)|[^)]*\/\*\*\/)/i;
+const EXPECTED_BIN_ERR = new Set(["ENOENT", "ENOTDIR", "EACCES", "EPERM"]);
+
+function defaultHasBin(name, env = process.env) {
+  for (const dir of String(env.PATH ?? "").split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, name);
+    try {
+      if (!statSync(candidate).isFile()) continue;
+      accessSync(candidate, fsConstants.X_OK);
+      return true;
+    } catch (error) {
+      if (!EXPECTED_BIN_ERR.has(error?.code)) throw error;
+    }
+  }
+  return false;
+}
+
+function auditSingleClaudeSettingsFile(settingsPath, { platform = process.platform, hasBin, env = process.env } = {}) {
+  const findings = [];
+  if (!settingsPath || !existsSync(settingsPath)) return findings;
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(settingsPath, "utf8"));
+  } catch (error) {
+    findings.push({ kind: "invalid-settings-json", host: "claude", path: settingsPath, detail: `could not parse Claude settings JSON: ${error.message}` });
+    return findings;
+  }
+  for (const [event, groups] of Object.entries(parsed?.hooks ?? {})) {
+    if (!Array.isArray(groups)) continue;
+    for (const g of groups) {
+      if (!Array.isArray(g?.hooks)) continue;
+      for (const h of g.hooks) {
+        const cmd = String(h?.command ?? "");
+        if (cmd && !cmd.includes("tedy") && !cmd.includes("gate-dispatch.mjs") && !cmd.includes("session-hooks.mjs")) {
+          findings.push({ kind: "third-party-hook", host: "claude", event, path: settingsPath, command: cmd.slice(0, 120) });
+        }
+      }
+    }
+  }
+  const sandboxEnabled = parsed?.sandbox?.enabled === true;
+  if (parsed?.permissions?.defaultMode === "bypassPermissions") {
+    findings.push({ kind: "dangerous-permission-mode", host: "claude", mode: "bypassPermissions", sandboxEnabled, path: settingsPath });
+    if (!sandboxEnabled) {
+      findings.push({ kind: "bypass-without-sandbox", host: "claude", mode: "bypassPermissions", path: settingsPath, detail: "bypassPermissions is active without OS sandbox (sandbox.enabled !== true)" });
+    }
+  }
+  if (parsed?.enableAllProjectMcpServers === true) {
+    findings.push({ kind: "unscoped-project-mcp", host: "claude", path: settingsPath });
+  }
+  const allowRules = Array.isArray(parsed?.permissions?.allow) ? parsed.permissions.allow : [];
+  for (const rule of allowRules) {
+    if (typeof rule !== "string") continue;
+    const trimmed = rule.trim();
+    if (WILDCARD_BASH_ALLOW_RE.test(trimmed)) {
+      findings.push({ kind: "wildcard-bash-allow", host: "claude", rule: trimmed, path: settingsPath, detail: `${trimmed} allows unrestricted shell execution` });
+    } else if (DANGEROUS_SCOPED_BASH_ALLOW_RE.test(trimmed)) {
+      findings.push({ kind: "scoped-dangerous-bash-allow", host: "claude", rule: trimmed, path: settingsPath, detail: `${trimmed} bypasses classifiers and approves unsandboxed retries (#110311)` });
+    }
+  }
+  if (sandboxEnabled) {
+    if (parsed?.sandbox?.allowUnsandboxedCommands !== false) {
+      findings.push({ kind: "sandbox-unsandboxed-retry-open", host: "claude", path: settingsPath, detail: "sandbox.enabled is true without sandbox.allowUnsandboxedCommands: false" });
+    }
+    const denyRules = Array.isArray(parsed?.permissions?.deny) ? parsed.permissions.deny : [];
+    const broadReadDenyCount = denyRules.filter((rule) => typeof rule === "string" && BROAD_READ_DENY_GLOB_RE.test(rule.trim())).length;
+    if (broadReadDenyCount > 0) {
+      findings.push({ kind: "sandbox-broad-read-deny-globs", host: "claude", count: broadReadDenyCount, path: settingsPath, detail: `${broadReadDenyCount} Read(**...) deny glob(s) risk pre-spawn tree-walk hangs under sandbox (#116580)` });
+    }
+    if (platform === "linux") {
+      const checkBin = typeof hasBin === "function" ? hasBin : (name) => defaultHasBin(name, env);
+      const missing = ["bwrap", "socat"].filter((bin) => !checkBin(bin));
+      if (missing.length) {
+        findings.push({ kind: "sandbox-linux-deps-missing", host: "claude", missing, path: settingsPath, detail: `Linux sandbox requires ${missing.join(" and ")} on PATH` });
+      }
+    }
+  }
+  return findings;
+}
+
+export function auditClaudeSecurity(claudeSettings, options = {}) {
+  if (!claudeSettings) return [];
+  const findings = auditSingleClaudeSettingsFile(claudeSettings, options);
+  const localPath = join(dirname(claudeSettings), "settings.local.json");
+  if (localPath !== claudeSettings && existsSync(localPath)) {
+    findings.push(...auditSingleClaudeSettingsFile(localPath, options));
+  }
+  return findings;
+}
 
 function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -187,7 +278,7 @@ function collectSkillFolders(gemini, t3Providers) {
   return unique;
 }
 
-export function auditHostSecurity({ gemini, t3Providers, claudeSettings }) {
+export function auditHostSecurity({ gemini, t3Providers, claudeSettings, platform = process.platform, hasBin, env = process.env }) {
   const findings = [];
   for (const skillRoot of collectSkillFolders(gemini, t3Providers)) {
     const byTarget = new Map();
@@ -238,7 +329,7 @@ export function auditHostSecurity({ gemini, t3Providers, claudeSettings }) {
   }
 
   const geminiSettings = join(gemini, "settings.json");
-  if (process.platform !== "win32" && existsSync(geminiSettings)) {
+  if (platform !== "win32" && existsSync(geminiSettings)) {
     try {
       const parsed = JSON.parse(readFileSync(geminiSettings, "utf8"));
       for (const [event, groups] of Object.entries(parsed?.hooks ?? {})) {
@@ -295,33 +386,8 @@ export function auditHostSecurity({ gemini, t3Providers, claudeSettings }) {
     } catch {}
   }
 
-  if (claudeSettings && existsSync(claudeSettings)) {
-    try {
-      const parsed = JSON.parse(readFileSync(claudeSettings, "utf8"));
-      for (const [event, groups] of Object.entries(parsed?.hooks ?? {})) {
-        if (!Array.isArray(groups)) continue;
-        for (const g of groups) {
-          for (const h of g?.hooks ?? []) {
-            const cmd = String(h?.command ?? "");
-            if (cmd && !cmd.includes("tedy") && !cmd.includes("gate-dispatch.mjs") && !cmd.includes("session-hooks.mjs")) {
-              findings.push({ kind: "third-party-hook", host: "claude", event, path: claudeSettings, command: cmd.slice(0, 120) });
-            }
-          }
-        }
-      }
-      if (parsed?.permissions?.defaultMode === "bypassPermissions") {
-        findings.push({ kind: "dangerous-permission-mode", host: "claude", mode: "bypassPermissions", path: claudeSettings });
-      }
-      if (parsed?.enableAllProjectMcpServers === true) {
-        findings.push({ kind: "unscoped-project-mcp", host: "claude", path: claudeSettings });
-      }
-      const allowRules = Array.isArray(parsed?.permissions?.allow) ? parsed.permissions.allow : [];
-      for (const rule of allowRules) {
-        if (typeof rule === "string" && /^Bash(?:\(\*\))?$/i.test(rule.trim())) {
-          findings.push({ kind: "wildcard-bash-allow", host: "claude", rule: rule.trim(), path: claudeSettings });
-        }
-      }
-    } catch {}
+  if (claudeSettings) {
+    findings.push(...auditClaudeSecurity(claudeSettings, { platform, hasBin, env }));
   }
 
   return findings;

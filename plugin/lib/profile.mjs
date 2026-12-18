@@ -8,7 +8,7 @@ import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, RETIRED_ASK_RULES, grantDenyRules, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { activeCodexDirs, checkClaudePluginCache, resolveExpectedClaudePluginDir } from "./host-sync.mjs";
+import { activeCodexDirs, auditClaudeSecurity, checkClaudePluginCache, resolveExpectedClaudePluginDir } from "./host-sync.mjs";
 import { hostTools } from "./host-tools-check.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir } from "./state-dir.mjs";
@@ -84,7 +84,7 @@ function manifestMinVersion(hostKey, fallback) {
   return fallback;
 }
 
-const MIN_CLAUDE_VERSION = manifestMinVersion("claude", [2, 1, 323]);
+const MIN_CLAUDE_VERSION = manifestMinVersion("claude", [2, 1, 332]);
 const MIN_AGY_VERSION = manifestMinVersion("antigravity", [1, 5, 23]);
 const MIN_CODEX_VERSION = manifestMinVersion("codex", [0, 178, 0]);
 const AGY_RULES_CAP = 24_000;
@@ -220,14 +220,14 @@ function settingsGuard(file, env = process.env) {
   };
   let missed;
   try {
-    missed = [file, join(dirname(file), "settings.local.json")].filter((path) => !holds(path));
+    missed = [file, join(dirname(file), "settings.local.json"), join(dirname(file), "CLAUDE.md")].filter((path) => !holds(path));
   } catch (error) {
     return [false, `gate-dispatch could not be run: ${error.message}`];
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
   if (missed.length) return [false, `profile-guard-gate does not hold an edit to ${missed.join(" or ")}`];
-  return [true, `profile-guard-gate holds an edit to ${file} and the settings.local.json beside it`];
+  return [true, `profile-guard-gate holds an edit to ${file}, settings.local.json and CLAUDE.md beside it`];
 }
 
 function agyVersion(env) {
@@ -684,6 +684,20 @@ function doctor(dir, env = process.env) {
   }
   const driftWarn = sharedCoreDriftWarning({ claudeSrc, env });
   if (driftWarn) lines.push(`warn ${driftWarn}`);
+  const DOCTOR_CLAUDE_SECURITY_KINDS = new Set([
+    "invalid-settings-json",
+    "bypass-without-sandbox",
+    "wildcard-bash-allow",
+    "scoped-dangerous-bash-allow",
+    "sandbox-unsandboxed-retry-open",
+    "sandbox-broad-read-deny-globs",
+    "sandbox-linux-deps-missing",
+  ]);
+  for (const f of auditClaudeSecurity(settingsFile, { env })) {
+    if (DOCTOR_CLAUDE_SECURITY_KINDS.has(f.kind)) {
+      lines.push(`warn claude-security [${f.kind}]: ${f.detail ?? f.rule ?? f.mode ?? f.path}`);
+    }
+  }
   for (const w of memoryHygieneWarnings(env)) lines.push(w);
   if (existsSync(join(dir, "rules.md"))) {
     const size = statSync(join(dir, "rules.md")).size;

@@ -18,7 +18,7 @@ const settingsWith = (ask = [], deny = grantDenyRules()) => {
   return file;
 };
 const FULL_SETTINGS = settingsWith();
-const doctorEnv = (extra) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.323", TEDY_CLAUDE_SETTINGS: FULL_SETTINGS, ...extra });
+const doctorEnv = (extra) => ({ ...process.env, TEDY_CLAUDE_MD: "/nonexistent/CLAUDE.md", TEDY_KNOWN_MARKETPLACES: "/nonexistent/known.json", TEDY_CLAUDE_VERSION: "2.1.332", TEDY_CLAUDE_SETTINGS: FULL_SETTINGS, ...extra });
 const runDoctor = (extra) => spawnSync(process.execPath, [SCRIPT, "doctor"], { encoding: "utf8", env: doctorEnv(extra) });
 
 function profileWith(files) {
@@ -156,12 +156,12 @@ test("doctor verifies zero retired kit ask rules and reports grant-guard deny ru
   assert.match(missing.stdout, /^fail retired-ask-rules: \/nonexistent\/settings\.json: not readable as JSON .*; run profile\.mjs publish-approval ask$/m);
 });
 
-test("doctor names the settings guard, which holds an edit to the user settings and the settings.local.json beside it", () => {
+test("doctor names the settings guard, which holds an edit to the user settings, settings.local.json and CLAUDE.md beside it", () => {
   const dir = profileWith({ "config.json": "{}", "rules.md": "r\n" });
   const run = runDoctor({ TEDY_PROFILE_DIR: dir });
   assert.equal(run.status, 0, run.stdout);
   const file = FULL_SETTINGS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  assert.match(run.stdout, new RegExp(`^ok settings-guard: profile-guard-gate holds an edit to ${file} and the settings\\.local\\.json beside it$`, "m"));
+  assert.match(run.stdout, new RegExp(`^ok settings-guard: profile-guard-gate holds an edit to ${file}, settings\\.local\\.json and CLAUDE\\.md beside it$`, "m"));
 });
 
 test("doctor prints one obsolete line, and still passes, for a config that says publishApproval answer", () => {

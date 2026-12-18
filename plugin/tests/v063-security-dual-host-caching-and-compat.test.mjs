@@ -609,7 +609,7 @@ test("Batch 2 & 3: completed external-write carryover (Claude + parallel/cancele
   assert.ok(memWarns.some((w) => w.includes("GEMINI.md") && w.includes("missing-rules.agy.md") && !w.includes("shared-core.agy.md")));
 
   const manifest = JSON.parse(readFileSync(join(REPO, "kit.manifest.json"), "utf8"));
-  assert.equal(manifest.hosts.claude.minVersion, "2.1.323");
+  assert.equal(manifest.hosts.claude.minVersion, "2.1.332");
 
   const kills = evaluateKillCriteria(REPO, { today: "2026-12-10" });
   const adr50 = kills.datedReviews.find((r) => r.adr === "0050");

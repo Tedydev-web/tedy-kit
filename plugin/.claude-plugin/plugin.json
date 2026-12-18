@@ -7,6 +7,6 @@
   },
   "license": "MIT",
   "engines": {
-    "claude-code": ">=2.1.323"
+    "claude-code": ">=2.1.332"
   }
 }

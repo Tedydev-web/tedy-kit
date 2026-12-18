@@ -14,7 +14,7 @@ import { expandHome } from "./shell-segments.mjs";
 const MANIFEST_FILE = fileURLToPath(new URL("../../kit.manifest.json", import.meta.url));
 const SHARED_DIR = fileURLToPath(new URL("../shared/", import.meta.url));
 const MAP_LANG_CHANNELS = ["pr_review", "pr_body", "tracker", "doc_figma"];
-const DEFAULT_HOST_MIN_VERSIONS = Object.freeze({ claude: "2.1.323", antigravity: "1.5.22", codex: "0.178.0" });
+const DEFAULT_HOST_MIN_VERSIONS = Object.freeze({ claude: "2.1.332", antigravity: "1.5.23", codex: "0.178.0" });
 
 export function isWiredOverride(rel) {
   return WIRED_OVERRIDE_PREFIXES.some((prefix) => rel.startsWith(prefix));

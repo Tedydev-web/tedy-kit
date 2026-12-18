@@ -9,17 +9,17 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - backend: 8 entries
 - blockchain: 2 entries
 - cost: 45 entries
-- evals: 41 entries
+- evals: 42 entries
 - frontend: 5 entries
-- governance: 38 entries
-- guardrails: 64 entries
+- governance: 39 entries
+- guardrails: 65 entries
 - infra: 11 entries
-- platform: 43 entries
+- platform: 44 entries
 - product-pm: 9 entries
 - qa: 21 entries
 - release: 13 entries
 - research: 9 entries
-- security: 39 entries
+- security: 40 entries
 - testing: 35 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -695,6 +695,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Audit guard denial messages for stale host contracts and overly broad prohibitions, because models adopt the widest reading of a denial and waste turns retrying when error messages omit the valid form
   - Separate mechanical prompt hygiene (contradictions, CAPS boosters without gates, hard numeric word/sentence ceilings like `<=20 words/sentence` that make Fable 5.2 prose choppy) from behavioral verification changes, and add a regression test for the prevented failure before loosening any check
   - Provide unattended agents and evals a single fixed-ack problem-reporting path (deduplicated, no secrets) so silent environment or tool-contract failures surface alongside gate denials in digests
+- [claude.dev / Rethinking Claude Code best practices](claude-dev-rethinking-best-practices.md): you design Claude Code hook boundaries, sandbox or auto-mode posture, pre-commit test/CI protection, or REVIEW.md and CODEOWNERS conventions
+  - Register `PreSkillShellCommand` (`^(Bash|PowerShell)$`, `onFailure` set to `block`) alongside `PreToolUse` in `gate-dispatch.mjs` and deny one-way skill-injected shell commands unconditionally without consuming human `[AP-<8hex>]` grants
+  - Block inline interpreter decode+exec (`b64decode`/`fromhex`/`atob`/`Buffer.from(..., 'base64'|'hex')` paired with subprocess or `eval`/`exec`) and same-command decode-to-file + execute (`base64 -d`/`xxd -r`/`openssl -d` redirect or `tee` + shell/interpreter run) across local and remote SSH commands while keeping data-only decoding open
+  - Guard global `~/.claude/CLAUDE.md` identically to `~/.gemini/GEMINI.md` and `~/.codex/AGENTS.md` while keeping project `CLAUDE.md` and `MEMORY.md` editable, and deny `pkill -P`/`killall`/broadcast `kill` (`0`, `-1`, negative PGID) in `tester-gate.mjs` while holding them in `git-gate.mjs`
+  - Surface read-only `doctor` and `auditHostSecurity` diagnostics for `bypassPermissions` without sandbox, dangerous scoped `Bash(...)` allow rules, `sandbox.allowUnsandboxedCommands`, broad `**` `Read(...)` deny globs under sandbox, and missing Linux `bwrap`/`socat`, and enforce `kit-ctl check`, `dual-host-smoke`, `kit-ctl audit`, `.github/CODEOWNERS`, and `REVIEW.md` in CI
 - [danjdewhurst/story-skills](story-skills.md): you measure each skill against a no-skill baseline or refuse a release without a changelog
   - A skill is measured against a no-skill arm on the fixture's own fact checks, and must beat it by a stated margin per fixture (S10)
   - A model judge, when used, sees both drafts unlabelled and in both orders, a split counts as a tie, and a loss is a flag to read the drafts, not a verdict (S10, S8)
@@ -928,6 +933,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generated output records the template version it came from, and an upgrade compares, re-vendors, re-verifies and rolls back on a failed verify (S1, S2)
   - A rule enforced only by review was broken by the maintainer's own PR (S23, S12)
   - Static checks are not evidence a script works; a behavioral suite that drives the real scripts found a bug on its first run (S8)
+- [claude.dev / Rethinking Claude Code best practices](claude-dev-rethinking-best-practices.md): you design Claude Code hook boundaries, sandbox or auto-mode posture, pre-commit test/CI protection, or REVIEW.md and CODEOWNERS conventions
+  - Register `PreSkillShellCommand` (`^(Bash|PowerShell)$`, `onFailure` set to `block`) alongside `PreToolUse` in `gate-dispatch.mjs` and deny one-way skill-injected shell commands unconditionally without consuming human `[AP-<8hex>]` grants
+  - Block inline interpreter decode+exec (`b64decode`/`fromhex`/`atob`/`Buffer.from(..., 'base64'|'hex')` paired with subprocess or `eval`/`exec`) and same-command decode-to-file + execute (`base64 -d`/`xxd -r`/`openssl -d` redirect or `tee` + shell/interpreter run) across local and remote SSH commands while keeping data-only decoding open
+  - Guard global `~/.claude/CLAUDE.md` identically to `~/.gemini/GEMINI.md` and `~/.codex/AGENTS.md` while keeping project `CLAUDE.md` and `MEMORY.md` editable, and deny `pkill -P`/`killall`/broadcast `kill` (`0`, `-1`, negative PGID) in `tester-gate.mjs` while holding them in `git-gate.mjs`
+  - Surface read-only `doctor` and `auditHostSecurity` diagnostics for `bypassPermissions` without sandbox, dangerous scoped `Bash(...)` allow rules, `sandbox.allowUnsandboxedCommands`, broad `**` `Read(...)` deny globs under sandbox, and missing Linux `bwrap`/`socat`, and enforce `kit-ctl check`, `dual-host-smoke`, `kit-ctl audit`, `.github/CODEOWNERS`, and `REVIEW.md` in CI
 - [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
   - Put a spawned role's rules in its agent definition, not in hook text or the parent's prose (#264, worker.md line 4)
   - Keep one table that pairs each rule with what enforces it, and prove a new check fails on a past mistake (correct lines 26 and 30)
@@ -1225,6 +1235,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface, silent skip and retries
 - [chhoumann/t3-pstack](chhoumann-t3-pstack.md): you guard T3 Code orchestration MCP tools across main and subagent sessions or resolve T3CODE_HOME provider directories
   - Honor `T3CODE_HOME` in `profile-guard-gate.mjs` and gate T3 orchestration tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`, `t3_mcp_server_update`) in `host-write-gate.mjs` with hard subagent `deny` and main-session `ask` on cross-provider, elevated `runtimeMode`, or one-way thread/MCP mutations
+- [claude.dev / Rethinking Claude Code best practices](claude-dev-rethinking-best-practices.md): you design Claude Code hook boundaries, sandbox or auto-mode posture, pre-commit test/CI protection, or REVIEW.md and CODEOWNERS conventions
+  - Register `PreSkillShellCommand` (`^(Bash|PowerShell)$`, `onFailure` set to `block`) alongside `PreToolUse` in `gate-dispatch.mjs` and deny one-way skill-injected shell commands unconditionally without consuming human `[AP-<8hex>]` grants
+  - Block inline interpreter decode+exec (`b64decode`/`fromhex`/`atob`/`Buffer.from(..., 'base64'|'hex')` paired with subprocess or `eval`/`exec`) and same-command decode-to-file + execute (`base64 -d`/`xxd -r`/`openssl -d` redirect or `tee` + shell/interpreter run) across local and remote SSH commands while keeping data-only decoding open
+  - Guard global `~/.claude/CLAUDE.md` identically to `~/.gemini/GEMINI.md` and `~/.codex/AGENTS.md` while keeping project `CLAUDE.md` and `MEMORY.md` editable, and deny `pkill -P`/`killall`/broadcast `kill` (`0`, `-1`, negative PGID) in `tester-gate.mjs` while holding them in `git-gate.mjs`
+  - Surface read-only `doctor` and `auditHostSecurity` diagnostics for `bypassPermissions` without sandbox, dangerous scoped `Bash(...)` allow rules, `sandbox.allowUnsandboxedCommands`, broad `**` `Read(...)` deny globs under sandbox, and missing Linux `bwrap`/`socat`, and enforce `kit-ctl check`, `dual-host-smoke`, `kit-ctl audit`, `.github/CODEOWNERS`, and `REVIEW.md` in CI
 - [cleartax/jira-lint](cleartax-jira-lint.md): you lint PRs for a Jira key and decide which PRs are exempt
   - Exemption by branch pattern or author is a repository-wide rule, so a single PR cannot record why it has no ticket
 - [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
@@ -1525,6 +1540,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
 - [chhoumann/t3-pstack](chhoumann-t3-pstack.md): you guard T3 Code orchestration MCP tools across main and subagent sessions or resolve T3CODE_HOME provider directories
   - Honor `T3CODE_HOME` in `profile-guard-gate.mjs` and gate T3 orchestration tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`, `t3_mcp_server_update`) in `host-write-gate.mjs` with hard subagent `deny` and main-session `ask` on cross-provider, elevated `runtimeMode`, or one-way thread/MCP mutations
+- [claude.dev / Rethinking Claude Code best practices](claude-dev-rethinking-best-practices.md): you design Claude Code hook boundaries, sandbox or auto-mode posture, pre-commit test/CI protection, or REVIEW.md and CODEOWNERS conventions
+  - Register `PreSkillShellCommand` (`^(Bash|PowerShell)$`, `onFailure` set to `block`) alongside `PreToolUse` in `gate-dispatch.mjs` and deny one-way skill-injected shell commands unconditionally without consuming human `[AP-<8hex>]` grants
+  - Block inline interpreter decode+exec (`b64decode`/`fromhex`/`atob`/`Buffer.from(..., 'base64'|'hex')` paired with subprocess or `eval`/`exec`) and same-command decode-to-file + execute (`base64 -d`/`xxd -r`/`openssl -d` redirect or `tee` + shell/interpreter run) across local and remote SSH commands while keeping data-only decoding open
+  - Guard global `~/.claude/CLAUDE.md` identically to `~/.gemini/GEMINI.md` and `~/.codex/AGENTS.md` while keeping project `CLAUDE.md` and `MEMORY.md` editable, and deny `pkill -P`/`killall`/broadcast `kill` (`0`, `-1`, negative PGID) in `tester-gate.mjs` while holding them in `git-gate.mjs`
+  - Surface read-only `doctor` and `auditHostSecurity` diagnostics for `bypassPermissions` without sandbox, dangerous scoped `Bash(...)` allow rules, `sandbox.allowUnsandboxedCommands`, broad `**` `Read(...)` deny globs under sandbox, and missing Linux `bwrap`/`socat`, and enforce `kit-ctl check`, `dual-host-smoke`, `kit-ctl audit`, `.github/CODEOWNERS`, and `REVIEW.md` in CI
 - [dbrownjave/claude-token-saver](claude-token-saver.md): a model switch in the middle of a session would throw away a warm prompt cache
   - Default to keeping the model and make the switch the deliberate choice, with the price shown (Q4, S32)
   - A cold cache makes a switch free and a small warm one cheap, so a fair rule exempts them (Q4)
@@ -1994,6 +2014,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Benchmark under the product's own defaults, and pre-register criteria with run noise stated
 - [chhoumann/t3-pstack](chhoumann-t3-pstack.md): you guard T3 Code orchestration MCP tools across main and subagent sessions or resolve T3CODE_HOME provider directories
   - Honor `T3CODE_HOME` in `profile-guard-gate.mjs` and gate T3 orchestration tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`, `t3_mcp_server_update`) in `host-write-gate.mjs` with hard subagent `deny` and main-session `ask` on cross-provider, elevated `runtimeMode`, or one-way thread/MCP mutations
+- [claude.dev / Rethinking Claude Code best practices](claude-dev-rethinking-best-practices.md): you design Claude Code hook boundaries, sandbox or auto-mode posture, pre-commit test/CI protection, or REVIEW.md and CODEOWNERS conventions
+  - Register `PreSkillShellCommand` (`^(Bash|PowerShell)$`, `onFailure` set to `block`) alongside `PreToolUse` in `gate-dispatch.mjs` and deny one-way skill-injected shell commands unconditionally without consuming human `[AP-<8hex>]` grants
+  - Block inline interpreter decode+exec (`b64decode`/`fromhex`/`atob`/`Buffer.from(..., 'base64'|'hex')` paired with subprocess or `eval`/`exec`) and same-command decode-to-file + execute (`base64 -d`/`xxd -r`/`openssl -d` redirect or `tee` + shell/interpreter run) across local and remote SSH commands while keeping data-only decoding open
+  - Guard global `~/.claude/CLAUDE.md` identically to `~/.gemini/GEMINI.md` and `~/.codex/AGENTS.md` while keeping project `CLAUDE.md` and `MEMORY.md` editable, and deny `pkill -P`/`killall`/broadcast `kill` (`0`, `-1`, negative PGID) in `tester-gate.mjs` while holding them in `git-gate.mjs`
+  - Surface read-only `doctor` and `auditHostSecurity` diagnostics for `bypassPermissions` without sandbox, dangerous scoped `Bash(...)` allow rules, `sandbox.allowUnsandboxedCommands`, broad `**` `Read(...)` deny globs under sandbox, and missing Linux `bwrap`/`socat`, and enforce `kit-ctl check`, `dual-host-smoke`, `kit-ctl audit`, `.github/CODEOWNERS`, and `REVIEW.md` in CI
 - [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
   - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows

@@ -4,7 +4,7 @@ import { addContext, allow, deny, logGate, readHookInput, withHookCapture } from
 
 const CODE_EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit"]);
 const ALL_EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-const SHELL_TOOLS = new Set(["Bash", "Monitor"]);
+const SHELL_TOOLS = new Set(["Bash", "Monitor", "PowerShell"]);
 const CTX_INDEX_TOOL = /^mcp__.*__ctx_(?:index|fetch_and_index)$/;
 const HOST_WRITE_TOOL = /^mcp__.+__(?:tool_call|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|\w*(?:pull_?requests?|issues?|reviews?|comments?)\w*)$/;
 
@@ -76,7 +76,8 @@ export async function dispatchPreToolUse(input, options = {}) {
   const gates = gatesForTool(tool);
   if (!gates.length) return { kind: "pass" };
 
-  const decisions = await withHookCapture(input, async () => {
+  const gateInput = tool === "PowerShell" ? { ...input, tool_name: "Bash" } : input;
+  const decisions = await withHookCapture(gateInput, async () => {
     for (const gate of gates) await gate();
   });
 
@@ -85,13 +86,19 @@ export async function dispatchPreToolUse(input, options = {}) {
 
   const asked = decisions.find((item) => item.kind === "ask");
   if (asked) {
+    if (input?.hook_event_name === "PreSkillShellCommand") {
+      const { callFields, head } = await import("./gate-log-call.mjs");
+      const reason = `tedy gate: skill-injected shell command requires explicit confirmation and cannot run while loading a skill (${asked.reason}).`;
+      logGate({ hook: "gate-dispatch", decision: "deny-skill-shell", tool, cwd: input?.cwd, ...callFields(input), reason: head(reason) });
+      return { kind: "deny", reason };
+    }
     const [{ holdOrAllow }, { callFields, head }] = await Promise.all([import("./action-grant.mjs"), import("./gate-log-call.mjs")]);
     const shapeDeny = await agentShapeRefusal(input, asked.reason);
     if (shapeDeny) {
       logGate({ hook: "gate-dispatch", decision: "deny-shape", tool, cwd: input?.cwd, ...callFields(input), reason: head(shapeDeny) });
       return { kind: "deny", reason: shapeDeny };
     }
-    const verdict = holdOrAllow(input, asked.reason, options);
+    const verdict = holdOrAllow(gateInput, asked.reason, options);
     if (verdict.allow) {
       logGate({
         hook: "gate-dispatch",
@@ -111,7 +118,7 @@ export async function dispatchPreToolUse(input, options = {}) {
   }
 
   const notes = decisions.filter((item) => item.kind === "context").map((item) => item.reason);
-  if (tool === "Bash") {
+  if (tool === "Bash" && input?.hook_event_name !== "PreSkillShellCommand") {
     const { matchesScriptContract } = await import("./script-contracts.mjs");
     if (matchesScriptContract(String(input?.tool_input?.command ?? ""), input?.cwd ?? process.cwd())) {
       return { kind: "allow", ...(notes.length ? { context: notes.join("\n") } : {}) };
