@@ -8,19 +8,19 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - ai-models: 8 entries
 - backend: 8 entries
 - blockchain: 2 entries
-- cost: 44 entries
-- evals: 40 entries
+- cost: 45 entries
+- evals: 41 entries
 - frontend: 5 entries
 - governance: 37 entries
-- guardrails: 62 entries
+- guardrails: 64 entries
 - infra: 11 entries
-- platform: 42 entries
+- platform: 43 entries
 - product-pm: 9 entries
 - qa: 21 entries
 - release: 13 entries
 - research: 9 entries
 - security: 39 entries
-- testing: 34 entries
+- testing: 35 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -546,6 +546,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Compare setups by cost per solved task with a range, and check task difficulty first, because easy tasks hide pass-rate gaps
 - [getzep/graphiti](getzep-graphiti.md): you evaluate temporal knowledge-graph background workers or async ingestion queues for agent memory
   - Not taken
+- [hindsightai/hindsight](hindsightai-hindsight.md): designing cross-host transcript cleaners, path normalization, auth-redirect guards, memory abstention, or anti-false-green evaluation harnesses
+  - Strip host prompt wrappers (`<t3_code_instructions>`, `<CONTEXT_SUMMARY>`, `<system-reminder>`, `<runtime_info>`, `<task-notification>`, `[T3 Code:]`/`[Orca:]`) and skip `isMeta`/`isCompactSummary`/forked-parent turns when indexing session history
+  - Reject cross-origin `302 -> 200 HTML` SSO login redirects in JSON API requests instead of returning silent `null`
+  - NFC-normalize path comparisons and project keys without mutating raw OS paths
+  - Avoid routine `systemMessage` hook output on Codex Desktop (`PreCompact`)
+  - Adopt anti-false-green eval discipline (trap-first grading, `reasoning` before `meets_criteria`, near-miss distractors, positive+negative silence pairs, fail-on-unmatched HTTP stubs)
+  - Keep opaque block-ID Markdown delta-ops (`structured_doc.py`) and end-of-loop abstention (`answer_found=false`) documented as prior art only (YAGNI until `tedy-kit` owns an LLM-rewritten document workflow), and keep Postgres/vector/LLM-extractor daemons rejected
 - [joydle/borg](joydle-borg.md): Writing a loop or budget guard for an agent (repeated tool calls, text-only turns, identical outputs, spend before fan-out), especially one that should escalate instead of hard-blocking at once.
   - Escalate a loop guard in steps (warn with a corrective, then clamp, then halt) over a sliding window, rather than a single deny
   - Count text-only turns and identical outputs (by hash) as loop signals, not just repeated tool calls
@@ -573,13 +580,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [microsoft/FreeHand](freehand.md): a long session needs measured resource feedback
   - Use a measured crossing in plugin/lib/context-pressure.mjs and keep missing cost unknown. A fixed 200K warning does not express the percentage remaining on a specific model.
   - Keep cancellation independent of provider progress. Revisit per-turn prompts only if they reduce large requests at equal task success and lower total cost.
-- [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
-  - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
-  - Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10)
-  - "Once" by type is not "on change", and it fights compaction (S32, Q10)
-  - No UserPromptSubmit output (S32, Q10, Q3)
-  - A once-marker keyed by `session_id` is shared by a parent and its subagents (S32, Q10)
-  - Another plugin's text in every subagent is outside the kit's artifacts (Q16)
+- [mksglu/context-mode](context-mode.md): evaluating tool-output sandboxes, compaction state budgets, multi-host doctor/remove, or explicit-selector search errors
+  - Reject unknown explicit search selectors instead of returning silent `0 matches` with exit `0`
+  - Never rely on a passive compaction pointer line alone and avoid redundant transcript rescans on `SessionStart:compact`
+  - Cap hook injection bytes in the hook and perform surgical key-scoped uninstalls
+  - Keep `context-mode` MCP server/sandbox retired
 - [mralexivy/AutoMode](mralexivy-automode.md): Deciding from a change's paths and wording when work needs a stronger model or an independent review, or keeping a keyword list from over-triggering review.
   - Base review triggers on hard evidence (edited paths, operations, a production target), and let topic words or a judge alone reach only the level below, because a word list sent 14 of 16 benchmark runs to review
   - Match risky surfaces by path shape, not bare words (`db/schema`, not any `schema.py`)
@@ -744,6 +749,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Treat the "Good" examples in a skill as code that gets copied literally, and review them for bugs like code
   - Write some tasks without reference to the skill, because checks that share the skill's examples cannot show the skill generalises
 - [GoodCodeBench separates passing tests from completing a review](notes/goodcodebench.md) (note, owner-implemented, paper, verified 2026-12-16): a green patch might leave downstream callers on the old path
+- [hindsightai/hindsight](hindsightai-hindsight.md): designing cross-host transcript cleaners, path normalization, auth-redirect guards, memory abstention, or anti-false-green evaluation harnesses
+  - Strip host prompt wrappers (`<t3_code_instructions>`, `<CONTEXT_SUMMARY>`, `<system-reminder>`, `<runtime_info>`, `<task-notification>`, `[T3 Code:]`/`[Orca:]`) and skip `isMeta`/`isCompactSummary`/forked-parent turns when indexing session history
+  - Reject cross-origin `302 -> 200 HTML` SSO login redirects in JSON API requests instead of returning silent `null`
+  - NFC-normalize path comparisons and project keys without mutating raw OS paths
+  - Avoid routine `systemMessage` hook output on Codex Desktop (`PreCompact`)
+  - Adopt anti-false-green eval discipline (trap-first grading, `reasoning` before `meets_criteria`, near-miss distractors, positive+negative silence pairs, fail-on-unmatched HTTP stubs)
+  - Keep opaque block-ID Markdown delta-ops (`structured_doc.py`) and end-of-loop abstention (`answer_found=false`) documented as prior art only (YAGNI until `tedy-kit` owns an LLM-rewritten document workflow), and keep Postgres/vector/LLM-extractor daemons rejected
 - [jwuthri-cloud/Tracely-ai](jwuthri-cloud-tracely-ai.md): you turn a real agent failure into a regression case that replays offline in CI and blocks the change that would bring it back
   - A regression case built from a failure must be shown to fail on its own source run, or it stays a draft, and it asserts tool names rather than the recorded (buggy) arguments
   - Give a gate four outcomes
@@ -1263,6 +1275,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A pattern scanner that refuses needs a way to pass a known test value
 - [gwatts/claude-compound-bash](gwatts-claude-compound-bash.md): you parse compound shell commands, prefix redirects or heredocs in a PreToolUse Bash gate
   - Strip statement-leading redirects (including `<<TAG`, `<<-TAG`, and spaced `<< TAG` heredocs) before resolving the command word while remembering leading stdin feeds for bare interpreters
+- [hindsightai/hindsight](hindsightai-hindsight.md): designing cross-host transcript cleaners, path normalization, auth-redirect guards, memory abstention, or anti-false-green evaluation harnesses
+  - Strip host prompt wrappers (`<t3_code_instructions>`, `<CONTEXT_SUMMARY>`, `<system-reminder>`, `<runtime_info>`, `<task-notification>`, `[T3 Code:]`/`[Orca:]`) and skip `isMeta`/`isCompactSummary`/forked-parent turns when indexing session history
+  - Reject cross-origin `302 -> 200 HTML` SSO login redirects in JSON API requests instead of returning silent `null`
+  - NFC-normalize path comparisons and project keys without mutating raw OS paths
+  - Avoid routine `systemMessage` hook output on Codex Desktop (`PreCompact`)
+  - Adopt anti-false-green eval discipline (trap-first grading, `reasoning` before `meets_criteria`, near-miss distractors, positive+negative silence pairs, fail-on-unmatched HTTP stubs)
+  - Keep opaque block-ID Markdown delta-ops (`structured_doc.py`) and end-of-loop abstention (`answer_found=false`) documented as prior art only (YAGNI until `tedy-kit` owns an LLM-rewritten document workflow), and keep Postgres/vector/LLM-extractor daemons rejected
 - [hitianqi/troupe](hitianqi-troupe.md): you design a gate where a human approves a plan or a step and later actions must refuse if the approved text changed, or you split work across parallel agents in worktrees
   - Bind an approval to a hash of the exact approved bytes plus every file they reference, and re-check that hash at the moment of action
   - A cleanup that deletes work should refuse in code until a human gate is approved and each branch is provably merged (ancestor, or equal content after squash)
@@ -1316,6 +1335,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Replace unverified prose claims in ADRs with mechanical checks (`prior-art-sweep.mjs` receipts on `no social prior art:` / `no prior art:` lines and `## Decision` `plugin/...` path existence verification)
   - Probe local CLI tool wire schemas against a `$0` loopback `127.0.0.1:0` `node:http` stub server (`compat-check.mjs --wire-probe`) with zero API credentials or token spend
   - Not taken
+- [mksglu/context-mode](context-mode.md): evaluating tool-output sandboxes, compaction state budgets, multi-host doctor/remove, or explicit-selector search errors
+  - Reject unknown explicit search selectors instead of returning silent `0 matches` with exit `0`
+  - Never rely on a passive compaction pointer line alone and avoid redundant transcript rescans on `SessionStart:compact`
+  - Cap hook injection bytes in the hook and perform surgical key-scoped uninstalls
+  - Keep `context-mode` MCP server/sandbox retired
 - [mokevnin/dev-quality-gates](mokevnin-dev-quality-gates.md): choosing lint, format, security or dependency gates for a project an agent works in, and proving each one can fail before trusting it
   - A check never seen failing is not known to work; introduce a real violation, see non-zero, revert
   - One aggregate command shared by hook and CI so the two cannot drift
@@ -1509,6 +1533,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Measure migration scope by directory with `rg -l ... | cut -d/ -f1 | sort | uniq -c` before asking the user where to edit, and tag checklist items `[BLOCKS]` vs `[TUNE]`
   - Enforce mechanical skill size budgets and syntax checks rather than relying on prose discipline alone — without them `gemini-api-dev/SKILL.md` bloated to 43.2 KB (past Antigravity's 24 KB inline cap) and `genie-4-live-world/SKILL.md` shipped duplicate `);` syntax errors
   - Treat Gemini 4 `total_input_tokens` as cumulative across long-decode continuation hops rather than current context occupancy, and track `gemini-decision-2` (`v1beta`, `$0.10/1M` input, 0 output tokens, up to 1,000 calibrated rubric questions/call) as a future low-cost eval/triage option
+- [hindsightai/hindsight](hindsightai-hindsight.md): designing cross-host transcript cleaners, path normalization, auth-redirect guards, memory abstention, or anti-false-green evaluation harnesses
+  - Strip host prompt wrappers (`<t3_code_instructions>`, `<CONTEXT_SUMMARY>`, `<system-reminder>`, `<runtime_info>`, `<task-notification>`, `[T3 Code:]`/`[Orca:]`) and skip `isMeta`/`isCompactSummary`/forked-parent turns when indexing session history
+  - Reject cross-origin `302 -> 200 HTML` SSO login redirects in JSON API requests instead of returning silent `null`
+  - NFC-normalize path comparisons and project keys without mutating raw OS paths
+  - Avoid routine `systemMessage` hook output on Codex Desktop (`PreCompact`)
+  - Adopt anti-false-green eval discipline (trap-first grading, `reasoning` before `meets_criteria`, near-miss distractors, positive+negative silence pairs, fail-on-unmatched HTTP stubs)
+  - Keep opaque block-ID Markdown delta-ops (`structured_doc.py`) and end-of-loop abstention (`answer_found=false`) documented as prior art only (YAGNI until `tedy-kit` owns an LLM-rewritten document workflow), and keep Postgres/vector/LLM-extractor daemons rejected
 - [hitianqi/troupe](hitianqi-troupe.md): you design a gate where a human approves a plan or a step and later actions must refuse if the approved text changed, or you split work across parallel agents in worktrees
   - Bind an approval to a hash of the exact approved bytes plus every file they reference, and re-check that hash at the moment of action
   - A cleanup that deletes work should refuse in code until a human gate is approved and each branch is provably merged (ancestor, or equal content after squash)
@@ -1543,13 +1574,11 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [microsoft/FreeHand](freehand.md): a long session needs measured resource feedback
   - Use a measured crossing in plugin/lib/context-pressure.mjs and keep missing cost unknown. A fixed 200K warning does not express the percentage remaining on a specific model.
   - Keep cancellation independent of provider progress. Revisit per-turn prompts only if they reduce large requests at equal task success and lower total cost.
-- [mksglu/context-mode](context-mode.md): large tool output floods the conversation and should stay in a sandbox
-  - Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10)
-  - Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10)
-  - "Once" by type is not "on change", and it fights compaction (S32, Q10)
-  - No UserPromptSubmit output (S32, Q10, Q3)
-  - A once-marker keyed by `session_id` is shared by a parent and its subagents (S32, Q10)
-  - Another plugin's text in every subagent is outside the kit's artifacts (Q16)
+- [mksglu/context-mode](context-mode.md): evaluating tool-output sandboxes, compaction state budgets, multi-host doctor/remove, or explicit-selector search errors
+  - Reject unknown explicit search selectors instead of returning silent `0 matches` with exit `0`
+  - Never rely on a passive compaction pointer line alone and avoid redundant transcript rescans on `SessionStart:compact`
+  - Cap hook injection bytes in the hook and perform surgical key-scoped uninstalls
+  - Keep `context-mode` MCP server/sandbox retired
 - [netil/oh-my-hi](netil-oh-my-hi.md): you design read-only multi-host configuration inspection, startup context budgeting, or harness analytics across Claude Code and Codex
   - Discover installed hosts cleanly from their canonical config directories (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `~/.gemini`) and skip absent hosts without noisy errors
   - Keep configuration visibility read-only and zero-daemon (`tedy config explain` and `tedy studio cockpit`) instead of adding a local HTTP server or CRUD write daemon that expands port/CSRF/profile-guard attack surface.
@@ -2170,6 +2199,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted
 - [happycodelucky/porta](happycodelucky-porta.md): reconciling persisted local port registries with live OS listener and worktree truth and tracking missing worktrees
   - Reconcile persisted registry entries against live worktree existence on disk (`orphan` state) so removed worktrees never hold port slots forever
+- [hindsightai/hindsight](hindsightai-hindsight.md): designing cross-host transcript cleaners, path normalization, auth-redirect guards, memory abstention, or anti-false-green evaluation harnesses
+  - Strip host prompt wrappers (`<t3_code_instructions>`, `<CONTEXT_SUMMARY>`, `<system-reminder>`, `<runtime_info>`, `<task-notification>`, `[T3 Code:]`/`[Orca:]`) and skip `isMeta`/`isCompactSummary`/forked-parent turns when indexing session history
+  - Reject cross-origin `302 -> 200 HTML` SSO login redirects in JSON API requests instead of returning silent `null`
+  - NFC-normalize path comparisons and project keys without mutating raw OS paths
+  - Avoid routine `systemMessage` hook output on Codex Desktop (`PreCompact`)
+  - Adopt anti-false-green eval discipline (trap-first grading, `reasoning` before `meets_criteria`, near-miss distractors, positive+negative silence pairs, fail-on-unmatched HTTP stubs)
+  - Keep opaque block-ID Markdown delta-ops (`structured_doc.py`) and end-of-loop abstention (`answer_found=false`) documented as prior art only (YAGNI until `tedy-kit` owns an LLM-rewritten document workflow), and keep Postgres/vector/LLM-extractor daemons rejected
 - [IonDen/skills](ionden-skills.md): you write tests that can actually fail, or a skill that teaches it
   - Spec-literal oracle (expected values and boundary inputs are literals from the spec, never the code's constants or current output)
   - Proof a test can fail by breaking the code (flip a comparison, return a constant, delete the body)
