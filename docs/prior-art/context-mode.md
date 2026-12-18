@@ -1,46 +1,52 @@
 ---
 name: mksglu/context-mode
-pinned: https://github.com/mksglu/context-mode/tree/849c8690bdf86eef60156e13d98efd10fcfd46fb
+pinned: https://github.com/mksglu/context-mode/tree/5882697a190aac9288ae14de8179df31ddbb0ae5
 license: Elastic-2.0
-studied: 2026-11-25
+studied: 2026-12-18
 channel: github
-domains: cost, platform
-use-when: large tool output floods the conversation and should stay in a sandbox
+domains: cost, platform, guardrails
+use-when: evaluating tool-output sandboxes, compaction state budgets, multi-host doctor/remove, or explicit-selector search errors
 ---
 
 # mksglu/context-mode
 
-A supplement of sweep 261021-canon, not reference-labelled: context-mode, an MCP server and hook set that routes large tool output into a sandbox and an index so it stays out of the conversation, licensed Elastic License 2.0 (source-available), so it is studied, never copied, and excerpts stay short. Studied at commit `849c869` for S32 (T2 hook output, Q10) and re-checked against installed `2.2.3` on 2026-11-25 (`Q23`): at `849c869` its PreToolUse advisories went out at most once per type per session through an `O_EXCL` marker file, its compaction re-injection was capped at 500 estimated tokens, and every Agent call got the routing block appended; by `2.2.3`, the routing block moved to MCP server `instructions` (~508 chars), SessionStart `compact` injects a `<= 2,048` B journal state block, PreToolUse emits no advisories and never rewrites `Agent` inputs (`0` `updatedInput`), PostToolUse replaces tool outputs over `4,096` B via `updatedToolOutput`, and `ctx_execute_file`, `ctx_batch_execute` and `ctx_fetch_and_index` were folded into `ctx_execute`, `ctx_batch` and `ctx_index` (the kit's gates keep matching both names defensively).
+An MCP server and hook bundle (`v2.2.21`, zero runtime npm dependencies on Node `>=24.15` using `node:sqlite`) that isolates large tool outputs in a per-project SQLite FTS5/trigram index. Licensed under Elastic License 2.0 (source-available; prohibits hosted/managed third-party services), so patterns are studied clean-room and never copied. Earlier studied at `849c8690` (`2026-11-25`, `2.2.3`) for S32/Q10/Q23 (`O_EXCL` once-per-session advisories, 500-token cap, removal of subagent prompt injection); re-audited on `2026-12-18` at `5882697a` (`v2.2.21`). Wholesale adoption remains rejected for `tedy-kit`: its own `bench/RESULTS.md` documents only `6.8%` byte savings across 2,986 real Claude Code transcripts (the README's `99.4%` figure comes from synthetic micro-benchmarks and a `>4 KB`-only denominator, while live tasks prohibit pipes/grep on the baseline arm), `+5.6-5.7%` token overhead on small tasks (`~2,000` fixed schema/hook tokens), `-19.6%` worse total session tokens on large tasks (`ab-final2`) from extra prefix-rereading turns, Antigravity dropped to `UNSUPPORTED_HOSTS` (`0` hooks), Codex lacking `updatedToolOutput` (`hasReplace=false`), and no OS/container isolation in its "sandbox". Four clean-room mechanical lessons remain valuable.
 
 ## Evidence
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L121-L123 "function guidanceOnce(type, content, sessionId) {"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L130 "Atomic create-or-fail: O_CREAT | O_EXCL | O_WRONLY"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L143 "return { action: "context", additionalContext: content };"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L839-L840 "inject routing nudge (once per session)"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L853-L855 "?? { action: "context", additionalContext: readGuidance };"
-  - A Read of a file over 50,000 bytes gets the guidance every time, throttled or not.
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L151 "A single one-shot nudge gets lost"
-  - `guidancePeriodic` re-fires the external-MCP nudge every N calls because a one-shot nudge is lost after compaction (lines 146-160).
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L892 "inject context-mode routing into subagent prompts"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/core/routing.mjs#L913 ": { ...toolInput, [fieldName]: prompt + subagentBlock };"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/sessionstart.mjs#L166 "let additionalContext = ROUTING_BLOCK;"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/sessionstart.mjs#L206 "additionalContext += buildSessionDirective("compact", eventMeta, toolNamer);"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/auto-injection.mjs#L13 "Hard cap: 500 tokens (~2000 chars at 4 chars/token)."
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/auto-injection.mjs#L61 "let budget = 500; // hard cap in tokens"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/hooks/userpromptsubmit.mjs#L8 "Must be fast (<10ms). Just a single SQLite write."
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/tests/guidance-throttle.test.ts#L34 "Bash: first call returns guidance, second returns null"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/tests/guidance-throttle.test.ts#L188 "different sessionIds get independent throttles"
-- https://github.com/mksglu/context-mode/blob/849c8690bdf86eef60156e13d98efd10fcfd46fb/.github/workflows/ci.yml#L73-L75 "if grep -q "Tests.*failed" /tmp/vitest-output.txt; then"
-  - CI fails on a failed test by parsing vitest's summary, not its exit code, because worker teardown can exit non-zero after a pass (lines 63-66).
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/LICENSE#L18-L20 "You may not provide the software to third parties as a hosted or managed"
+  - Source-available Elastic License 2.0; study architecture only, never copy code or prose.
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/bench/RESULTS.md#L16 "On small tasks it costs a fixed 5.7 % more than no plugin (about 2,000 tokens of tool schemas and hooks"
+  - Fixed MCP tool-schema overhead turns short-session savings negative (`+2.2%` pooled USD on short Opus tasks).
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/bench/RESULTS.md#L466 "v2 does not save session tokens vs off in this run. It is 5.7% worse on SMALL and 19.6% worse on LARGE."
+  - Extra `ctx_*` turns re-read the cached prefix (`L468-L469`); offline replay over 2,986 real Claude Code transcripts (`L25`) saved only `6.8%` whole-corpus bytes.
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/bench/RESULTS.md#L366 "the model never called `ctx_resume` or `ctx_search` from the pointer line, so no arm returned a byte."
+  - Passive compaction pointer failed `0/50` live sessions (`T-CMP`, `L353-L367`), empirically validating proactive post-compaction carryover over pointer-only hints.
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/bench/live/score-tasks.mjs#L35 "Run cat on data/part1.txt, then data/part2.txt, then data/part3.txt (one Bash call each)."
+  - Live `score-tasks.mjs` (`multi-1`, `big-tests`, `big-json`) artificially forbids pipes, `grep`, redirects, and `jq` on the `off` baseline arm.
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/src/core/journal/read.ts#L36-L37 "SELECT seq, session_id, kind, NULL AS tool, NULL AS key, path, ok, '' AS body, turn"
+  - Covering-index metadata scan + selective PK fetch avoids reading multi-KB bodies on `SessionStart:compact` (`#1457`), paired with deferred background `CREATE INDEX` migrations.
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/src/core/tools/search.ts#L71 "an explicit source with no stored row in the scope names where it is, or the"
+  - Unknown explicit source selectors return `isError: true` with available stored sources (`L82`) instead of silent zero-hit success (`#1390`).
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/src/core/ops/unsupported-host.ts#L33-L34 "Antigravity's plugin entry can run the global npm server.mjs,"
+  - Antigravity is listed in `UNSUPPORTED_HOSTS` (dropped in v2); doctor detects spawn-dir path segments to avoid misreporting Gemini CLI failures (`#1556`).
+- https://github.com/mksglu/context-mode/blob/5882697a190aac9288ae14de8179df31ddbb0ae5/src/setup/engine.ts#L1644-L1646 "setup owns only its own keys"
+  - Surgical `--remove` checks SHA-256 against written config and undoes only keys/array items setup owns (`undoKeys`, `L1649-L1663`) without clobbering user or sibling-tool settings.
 
 ## Issues and changelog
-None citable: the repository has issues disabled (the API answers HTTP 410), its pulls listing answers 404, and there is no changelog at the pinned commit. The code names the upstream numbers it fixed (298, a marker directory keyed by a parent pid that shifts on Windows, now keyed by session id; 567, the periodic external-MCP nudge; 724, the subagent block's ToolSearch bootstrap; 233, ctx commands left out of the subagent block), but none can be fetched.
+- https://github.com/mksglu/context-mode/issues/1457 "First the index columns for all of the session's rows."
+  - Broke: Full table scan over multi-KB event bodies stalled compaction recovery for 68 s cold on a 2.2 GB store. Fixed: covering-index scan + selective PK fetches (`src/core/journal/read.ts:32-76`, 68 s -> 1.5 s) and deferred `worker_threads` index builds.
+- https://github.com/mksglu/context-mode/issues/1390 "ctx_search returns isError: false when an explicit source"
+  - Broke: Typo or missing explicit `source` silently succeeded with zero hits. Fixed: scope-first resolution (`src/core/store/fts.ts:794-802`) and explicit `isError: true` listing stored sources (`src/core/tools/search.ts:66-83`).
+- https://github.com/mksglu/context-mode/issues/1556 "D3 host config FAIL on gemini: wrong: MCP entry, hook entries"
+  - Broke: Global npm `server.mjs` spawned from `~/.gemini/config/plugins/context-mode` was misclassified as broken Gemini CLI config. Fixed: path-segment detection of Antigravity spawn dir in `unsupportedHostOf` (`src/core/ops/unsupported-host.ts:33-40`).
+- https://github.com/mksglu/context-mode/issues/426 "injects a routing block that instructs the LLM to use"
+  - Broke: Routing block instructed the LLM to call `ctx_*` tools that were never registered, adding pure prompt cost with zero utility. Fixed: tool registration parity enforced per host adapter.
 
 ## Lessons
-- Cap the bytes a hook injects, in the hook, and say the unit (S32, Q10): auto-injection.mjs lines 13 and 61. Touches plugin/lib/session-hooks.mjs:204 (the SessionStart notice joins the config warning, role card, pending list, waiting list and learn line with no length bound; the pending and waiting lists grow with the drafts waiting) and plugin/lib/push-report.mjs:90 (joins every report); gap; low cost, a unit test that each hook's output for its fixtures stays under a committed byte cap, well below the platform's 10,000-character cap on `additionalContext` (Q10 row) (T2).
-- Throttle a standing reminder at the hook with an atomic marker, and pin it with a test (S32, Q10): routing.mjs lines 121-143, guidance-throttle.test.ts lines 34 and 188, run in CI. Touches plugin/lib/session-hooks.mjs:67 (the Stop nudge has no repetition bound; `decideNudge` decides from the last reply alone); partial; low cost if T2 wants one; the kit's pilot measured the nudge at 50 fires in 1,002 passes (Q10 row), so the gain is small.
-- "Once" by type is not "on change", and it fights compaction (S32, Q10): routing.mjs lines 151 and 853-855 show the author re-firing on purpose after compaction and for large reads. Touches plugin/hooks/hooks.json:86-91 (the kit re-sends its role reminder on `compact` only); overlap, the kit already re-injects only on compaction; none.
-- No UserPromptSubmit output (S32, Q10, Q3): userpromptsubmit.mjs line 8, a capture-only hook. Touches plugin/hooks/hooks.json (no UserPromptSubmit or InstructionsLoaded entry today); overlap; none, a static test that the two events stay absent would hold it (T2).
-- A once-marker keyed by `session_id` is shared by a parent and its subagents (S32, Q10): `guidanceDirFor(sessionId)` (routing.mjs lines 116-119) keys the marker by session; token-optimizer issue 189 reports that subagents share their parent's `session_id`, so a subagent whose parent already got a nudge would not get its own. Touches no kit file today (the kit's hooks keep no per-session marker); note for T2.
-- Another plugin's text in every subagent is outside the kit's artifacts (Q16): at `849c869`, routing.mjs lines 892-913 appended the routing block to every Agent prompt; by `2.2.3` that subagent prompt injection was removed (`0` `Agent` matchers and `0` `updatedInput`), leaving subagent isolation clean (`plugin/agents/reviewer.md`).
-- Not covered: skill or rules footprint (Q7-Q9), cache TTL or prefix order (Q1, Q3); the SessionStart routing block itself has no size test.
+- Reject unknown explicit search selectors instead of returning silent `0 matches` with exit `0`: touches `plugin/lib/kb-args.mjs:11-12`, `plugin/lib/kb-search.mjs:414-423`, and `plugin/lib/session-search.mjs:420`; gap (verified live on `v0.78.1`: `--kind cards`, unknown `--domain`, and unknown `--project` all returned exit `0` + 0 matches); low cost (Cycle 2 / ADR 0105).
+- Never rely on a passive compaction pointer line alone and avoid redundant transcript rescans on `SessionStart:compact`: touches `plugin/lib/session-hooks.mjs:479,560-563`; partial overlap (`PreCompact` already persists `<state>/compact-anchors/<session>.json` and injects proactive carryover, so `runRoleReminder` can fast-path a fresh anchor instead of re-reading 4 MB); low cost (Cycle 2 / ADR 0105).
+- Cap hook injection bytes in the hook and perform surgical key-scoped uninstalls: touches `plugin/lib/session-hooks.mjs:629` (`BLOCK_CAP=3000`), `plugin/lib/host-sync.mjs:453-568`, and `plugin/lib/publish-approval-settings.mjs:74-103`; overlap (already enforced by `tedy-kit` + ADR 0102 two-phase precheck); none.
+- Keep `context-mode` MCP server/sandbox retired: its own benchmarks prove fixed schema overhead, `6.8%` real whole-corpus byte savings, `-19.6%` token regression on large cached sessions, and dropped Antigravity support; overlap with `docs/specs/caching-and-context.md:38-43` anti-goals; none.
+
+## Revisit trigger
+Reconsider `context-mode` output replacement only if Claude Code removes native large-output persistence (`persistedOutputPath`) or local `kit-digest` telemetry shows raw `tool_result` payloads exceeding `35%` of uncached input tokens.
