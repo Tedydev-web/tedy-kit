@@ -283,6 +283,89 @@ export function styleEnforcementRegistryErrors(repo, registry = STYLE_ENFORCEMEN
   return errors.sort(cmp);
 }
 
+const MUTATING_HTTP_METHOD_RE = /\bmethod\s*:\s*["'](?:POST|PUT|PATCH|DELETE)["']/gi;
+const NETWORK_WRITE_MODULE_IMPORT_RE = /\bfrom\s+["'](?:\.\/|\.\.\/lib\/)(?:github-write|publish-batch|release|doc-comment-file|gdoc-comments|merged-sweep|undo)\.mjs["']|\bimport\s*\(\s*["'](?:\.\/|\.\.\/lib\/)(?:github-write|publish-batch|release|doc-comment-file|gdoc-comments|merged-sweep|undo)\.mjs["']\s*\)/g;
+const MUTATING_GH_OR_GIT_CLI_RE = /\b(?:execFile|execFileSync|spawn|spawnSync|safeSpawnSync)\s*\(\s*["']gh["']\s*,\s*\[\s*["'](?:pr|issue)["']\s*,\s*["'](?:create|merge|edit|review|ready|comment|close)["']|\b(?:execFile|execFileSync|spawn|spawnSync|safeSpawnSync)\s*\(\s*["']git["']\s*,\s*\[[^\]]*["']push["']/g;
+const LOOPBACK_HTTP_TEST_EXEMPT = new Set(["plugin/lib/dual-host-smoke.mjs", "plugin/lib/ui-layout-check.mjs"]);
+
+export const OFFLINE_TRANSITIVE_ROOTS = Object.freeze([
+  "plugin/gates/context-firewall-gate.mjs",
+  "plugin/gates/host-write-gate.mjs",
+  "plugin/gates/no-comments-gate.mjs",
+  "plugin/lib/action-grant.mjs",
+  "plugin/lib/comment-scan.mjs",
+  "plugin/lib/deploy-inventory.mjs",
+  "plugin/lib/evidence.mjs",
+  "plugin/lib/hook-io.mjs",
+  "plugin/lib/public-scan.mjs",
+  "plugin/lib/review-precision.mjs",
+  "plugin/lib/review-run-approval.mjs",
+  "plugin/lib/secret-redact.mjs",
+  "plugin/lib/source-tokens.mjs",
+  "plugin/lib/test-exit-status.mjs",
+  "plugin/lib/unicode-safety.mjs",
+  "plugin/lib/weakened-tests.mjs",
+]);
+
+export function offlineCapabilityInvariantErrors(repo, graph, cliCapabilities = {}, inventory = DATA_FLOWS_INVENTORY, offlineRoots = OFFLINE_TRANSITIVE_ROOTS) {
+  const errors = [];
+  const outbound = new Set(inventory.filter((row) => row.scope !== "loopback-only").map((row) => row.path));
+  for (const file of walkPluginMjs(repo)) {
+    if (!file.rel.startsWith("plugin/deployers/") && !file.rel.startsWith("plugin/trackers/")) continue;
+    if (classifyModuleEgress(readFileSync(file.abs, "utf8")).hasEgress) outbound.add(file.rel);
+  }
+  if (graph && Array.isArray(graph.moduleEdges)) {
+    const adj = new Map();
+    for (const edge of graph.moduleEdges) {
+      if (edge.kind !== "imports" && edge.kind !== "dynamic-imports") continue;
+      if (!adj.has(edge.from)) adj.set(edge.from, []);
+      adj.get(edge.from).push(edge.to);
+    }
+    for (const root of offlineRoots) {
+      if (!existsSync(join(repo, root))) {
+        errors.push(`offline-invariant: listed offline root "${root}" does not exist`);
+        continue;
+      }
+      const seen = new Set([root]);
+      const queue = [[root]];
+      for (let i = 0; i < queue.length; i += 1) {
+        const path = queue[i];
+        const cur = path[path.length - 1];
+        if (outbound.has(cur)) {
+          errors.push(`offline-invariant: "${root}" transitively reaches outbound module "${cur}" via ${path.join(" -> ")}`);
+          continue;
+        }
+        for (const next of adj.get(cur) ?? []) {
+          if (!seen.has(next)) {
+            seen.add(next);
+            queue.push([...path, next]);
+          }
+        }
+      }
+    }
+  }
+  for (const [script, cap] of Object.entries(cliCapabilities).sort(([a], [b]) => cmp(a, b))) {
+    if (cap?.effects?.networkWrite !== false) continue;
+    for (const rel of [`plugin/lib/${script}`, `plugin/scripts/${script}`]) {
+      const abs = join(repo, rel);
+      if (!existsSync(abs)) continue;
+      const raw = readFileSync(abs, "utf8");
+      const noComments = scanCStyleSource(raw, { maskStrings: false, ext: "mjs" }).scrubbed;
+      const masked = scanCStyleSource(raw, { maskStrings: true, ext: "mjs" }).scrubbed;
+      if (!LOOPBACK_HTTP_TEST_EXEMPT.has(rel) && hasCodeMatch(noComments, masked, MUTATING_HTTP_METHOD_RE)) {
+        errors.push(`offline-invariant: "${rel}" declares networkWrite:false but sends mutating HTTP method (POST/PUT/PATCH/DELETE)`);
+      }
+      if (hasCodeMatch(noComments, masked, NETWORK_WRITE_MODULE_IMPORT_RE)) {
+        errors.push(`offline-invariant: "${rel}" declares networkWrite:false but imports a network-writing module`);
+      }
+      if (hasCodeMatch(noComments, masked, MUTATING_GH_OR_GIT_CLI_RE)) {
+        errors.push(`offline-invariant: "${rel}" declares networkWrite:false but invokes a mutating gh/git push CLI command`);
+      }
+    }
+  }
+  return errors.sort(cmp);
+}
+
 export function fixedCeilingRegistryErrors(repo, manifest, registry = FIXED_CEILINGS_REGISTRY) {
   const errors = [];
   const seenIds = new Set();

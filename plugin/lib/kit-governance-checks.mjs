@@ -4,7 +4,7 @@ import { CLI_CAPABILITIES } from "./cli-registry.mjs";
 import { maskStringsAndComments } from "./comment-scan.mjs";
 import { isScaffoldStubCli, kitSkills } from "./kit-checks.mjs";
 import { moduleBoundaryErrors, moduleConcentrationMetrics } from "./kit-graph.mjs";
-import { FIXED_CEILINGS_REGISTRY, controlAvailabilityErrors, dataFlowEgressErrors, fixedCeilingRegistryErrors, readMaskedConstExpression, styleEnforcementRegistryErrors } from "./kit-invariants-registry.mjs";
+import { FIXED_CEILINGS_REGISTRY, controlAvailabilityErrors, dataFlowEgressErrors, fixedCeilingRegistryErrors, offlineCapabilityInvariantErrors, readMaskedConstExpression, styleEnforcementRegistryErrors } from "./kit-invariants-registry.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { trackerWriters } from "./tracker.mjs";
 import { evaluateSkillRoutingLexical } from "./verified-eval.mjs";
@@ -343,6 +343,7 @@ function scanRepoCriticalRegexes(repo) {
   const collected = [];
   for (const rel of [
     "plugin/lib/api-request.mjs",
+    "plugin/lib/secret-redact.mjs",
     "plugin/lib/public-scan.mjs",
     "plugin/lib/domain-check.mjs",
     "plugin/lib/domain-check-rules.mjs",
@@ -750,6 +751,7 @@ export function runGovernanceChecks(repo, manifest) {
     ...crossHostSkillCompatErrors(repo),
     ...specNumericSymmetryErrors(repo),
     ...dataFlowEgressErrors(repo),
+    ...offlineCapabilityInvariantErrors(repo, graph, CLI_CAPABILITIES),
     ...controlAvailabilityErrors(repo, manifest),
     ...fixedCeilingRegistryErrors(repo, manifest),
     ...styleEnforcementRegistryErrors(repo),

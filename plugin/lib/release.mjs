@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { stateDir } from "./state-dir.mjs";
 import { buildAntigravityPlugin, syncAntigravity } from "./antigravity-build.mjs";
 import { activeCodexDirs, syncCodex } from "./codex-build.mjs";
+import { runArchiveExportSmoke } from "./distribution-acceptance.mjs";
 import { checkClaudePluginCache, saveTargetHashes, syncClaudePluginCache } from "./host-sync.mjs";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -193,6 +194,10 @@ function hasCommand(name) {
 
 function smokeChecks(dir) {
   step("smoke npm test", () => quiet("npm", ["test"], dir));
+  step("smoke git archive + multi-host bundles", () => {
+    const res = runArchiveExportSmoke(dir, { ref: "HEAD" });
+    if (!res.ok) throw new Error(res.errors.join("; "));
+  });
   if (hasCommand("claude")) {
     step("smoke plugin validate", () => quiet("claude", ["plugin", "validate", "plugin"], dir));
   }

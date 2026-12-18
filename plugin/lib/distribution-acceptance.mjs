@@ -1,10 +1,13 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { syncAntigravity } from "./antigravity-build.mjs";
+import { isManagedCodexHookCommand, syncCodex } from "./codex-build.mjs";
 import { uninstallHostTargets } from "./host-sync.mjs";
+import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "");
 const REPO_ROOT = resolve(PLUGIN_ROOT, "..");
@@ -283,6 +286,228 @@ export function runDistributionAcceptance({ sourceDir = PLUGIN_ROOT, manifestPat
       bundleFileCount,
       verifiedRuntimeFiles,
       invariants,
+    };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+export function runCodexDistributionAcceptance({ sourceDir = PLUGIN_ROOT, manifestPath = join(REPO_ROOT, "kit.manifest.json") } = {}) {
+  const srcRoot = resolve(sourceDir);
+  const claudeManifest = JSON.parse(readFileSync(join(srcRoot, ".claude-plugin", "plugin.json"), "utf8"));
+  const kitManifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : null;
+  const scratch = mkdtempSync(join(tmpdir(), "tedy-codex-dist-accept-"));
+  const errors = [];
+
+  try {
+    const codexDir = join(scratch, "codex");
+    const targetPlugin = join(codexDir, "plugins", "tedy");
+    const skillsRoot = join(codexDir, "skills");
+    const profileDir = join(scratch, "profile");
+    const stateDir = join(scratch, "state");
+    const noSharedCore = join(scratch, "absent-shared-core.md");
+    for (const d of [codexDir, profileDir, stateDir]) mkdirSync(d, { recursive: true });
+
+    const profileMarker = `${JSON.stringify({ preserved: true, marker: "codex-dist-accept" }, null, 2)}\n`;
+    writeFileSync(join(profileDir, "config.json"), profileMarker, "utf8");
+    writeFileSync(join(profileDir, "rules.md"), "# User rules\nUse AskUserQuestion for one-way doors.\n", "utf8");
+    const userAgentsCustom = "# User custom Codex instructions\nKeep this unrelated section intact.";
+    writeFileSync(join(codexDir, "AGENTS.md"), `${userAgentsCustom}\n`, "utf8");
+    const userHookCmd = "echo user-custom-codex-hook";
+    writeFileSync(
+      join(codexDir, "hooks.json"),
+      `${JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: userHookCmd }] }] } }, null, 2)}\n`,
+      "utf8",
+    );
+
+    const syncOpts = {
+      sourceDir: srcRoot,
+      codex: codexDir,
+      profile: profileDir,
+      sharedCoreFile: noSharedCore,
+      env: { TEDY_STATE_DIR: stateDir },
+    };
+    syncCodex(syncOpts);
+    const { map: initialTree, symlinks: bundleSymlinks } = hashTree(targetPlugin);
+    if (bundleSymlinks.length > 0) {
+      errors.push(`unexpected symlinks inside built Codex bundle: ${bundleSymlinks.join(", ")}`);
+    }
+    const codexManifestPath = join(targetPlugin, ".codex-plugin", "plugin.json");
+    if (!existsSync(codexManifestPath)) {
+      errors.push("missing built Codex .codex-plugin/plugin.json");
+    } else {
+      const codexManifest = JSON.parse(readFileSync(codexManifestPath, "utf8"));
+      if (codexManifest.version !== claudeManifest.version) {
+        errors.push(`codex version mismatch: codex=${codexManifest.version} claude=${claudeManifest.version}`);
+      }
+      if (codexManifest.name !== "tedy") {
+        errors.push(`unexpected Codex plugin name: ${codexManifest.name}`);
+      }
+    }
+    for (const rel of Object.keys(initialTree)) {
+      const top = rel.split("/")[0];
+      if (FORBIDDEN_BUNDLE_TOP.has(top)) {
+        errors.push(`forbidden dev artifact shipped in Codex bundle: ${rel}`);
+      }
+      if (rel.endsWith(".md")) {
+        const leak = CLAUDE_ONLY_LEAK_RE.exec(readFileSync(join(targetPlugin, rel), "utf8"));
+        if (leak) errors.push(`Claude-only token "${leak[0]}" leaked into Codex ${rel}`);
+      }
+    }
+    const expectedSkills = Array.isArray(kitManifest?.skills)
+      ? kitManifest.skills.map((s) => s.id)
+      : readdirSync(join(srcRoot, "skills"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(cmp);
+    for (const skillId of expectedSkills) {
+      const linkPath = join(skillsRoot, `tedy-${skillId}`);
+      if (!pathExistsOrSymlink(linkPath)) {
+        errors.push(`missing Codex skill symlink tedy-${skillId}`);
+      }
+      const skillFile = join(targetPlugin, "skills", `tedy-${skillId}`, "SKILL.md");
+      if (!existsSync(skillFile) || !hasFrontmatterName(readFileSync(skillFile, "utf8"), `tedy-${skillId}`)) {
+        errors.push(`invalid Codex compiled skill frontmatter for tedy-${skillId}`);
+      }
+    }
+    const extractCodexHookCommands = (parsed) =>
+      Object.values(parsed?.hooks ?? {}).flatMap((groups) =>
+        (Array.isArray(groups) ? groups : []).flatMap((group) =>
+          (Array.isArray(group?.hooks) ? group.hooks : []).map((h) => String(h?.command ?? "")),
+        ),
+      );
+    const syncedHooks = JSON.parse(readFileSync(join(codexDir, "hooks.json"), "utf8"));
+    const syncedHookCmds = extractCodexHookCommands(syncedHooks);
+    if (!syncedHookCmds.includes(userHookCmd) || !syncedHookCmds.some(isManagedCodexHookCommand)) {
+      errors.push("syncCodex did not inject managed hooks alongside preserved user hook");
+    }
+    for (const ev of ["SessionStart", "PreToolUse", "PostToolUse", "PreCompact"]) {
+      const evCmds = (Array.isArray(syncedHooks?.hooks?.[ev]) ? syncedHooks.hooks[ev] : []).flatMap((g) =>
+        (Array.isArray(g?.hooks) ? g.hooks : []).map((h) => String(h?.command ?? "")),
+      );
+      if (!evCmds.some(isManagedCodexHookCommand)) {
+        errors.push(`syncCodex missing managed Codex hook for ${ev}`);
+      }
+    }
+    const syncedAgents = readFileSync(join(codexDir, "AGENTS.md"), "utf8");
+    if (!syncedAgents.includes(userAgentsCustom) || !syncedAgents.includes("<!-- tedy-kit:begin -->")) {
+      errors.push("syncCodex did not preserve user AGENTS.md alongside managed block");
+    }
+
+    const staleSkillDir = join(targetPlugin, "skills", "tedy-legacy-removed");
+    mkdirSync(staleSkillDir, { recursive: true });
+    writeFileSync(join(staleSkillDir, "SKILL.md"), "---\nname: tedy-legacy-removed\n---\nstale\n", "utf8");
+    const tamperedRuntime = join(targetPlugin, "lib", "cli-exit.mjs");
+    if (existsSync(tamperedRuntime)) {
+      writeFileSync(tamperedRuntime, "export function exitAfterOutput() { return -1; }\n", "utf8");
+    }
+    syncCodex(syncOpts);
+    if (existsSync(staleSkillDir)) {
+      errors.push("stale removed skill survived upgrade syncCodex");
+    }
+    const { map: upgradedTree } = hashTree(targetPlugin);
+    if (JSON.stringify(upgradedTree) !== JSON.stringify(initialTree)) {
+      errors.push("upgrade syncCodex did not restore byte-identical SHA-256 tree");
+    }
+
+    uninstallHostTargets({
+      gemini: join(scratch, "absent-gemini"),
+      t3Providers: join(scratch, "absent-t3"),
+      codex: [codexDir],
+      state: stateDir,
+      dryRun: false,
+    });
+    if (pathExistsOrSymlink(targetPlugin)) {
+      errors.push("Codex plugin directory remained after uninstallHostTargets");
+    }
+    const remainingLinks = existsSync(skillsRoot) ? readdirSync(skillsRoot).filter((n) => n.startsWith("tedy-")) : [];
+    if (remainingLinks.length > 0) {
+      errors.push(`leftover Codex skill symlinks after uninstallHostTargets: ${remainingLinks.join(", ")}`);
+    }
+    const afterAgents = readFileSync(join(codexDir, "AGENTS.md"), "utf8");
+    if (!afterAgents.includes(userAgentsCustom) || afterAgents.includes("<!-- tedy-kit:begin -->")) {
+      errors.push("uninstallHostTargets failed to strip managed block cleanly from Codex AGENTS.md");
+    }
+    const afterHooks = JSON.parse(readFileSync(join(codexDir, "hooks.json"), "utf8"));
+    const afterHookCmds = extractCodexHookCommands(afterHooks);
+    if (!afterHookCmds.includes(userHookCmd) || afterHookCmds.some(isManagedCodexHookCommand)) {
+      errors.push("uninstallHostTargets failed to strip managed Codex hooks while preserving user hook");
+    }
+    if (readFileSync(join(profileDir, "config.json"), "utf8") !== profileMarker) {
+      errors.push("isolated user profile config was damaged during Codex lifecycle");
+    }
+
+    return { ok: errors.length === 0, version: claudeManifest.version, bundleFileCount: Object.keys(initialTree).length, errors };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+export function runArchiveExportSmoke(repo = REPO_ROOT, { ref = "HEAD" } = {}) {
+  const scratch = mkdtempSync(join(tmpdir(), "tedy-archive-smoke-"));
+  const archiveDir = join(scratch, "export");
+  const isoHome = join(scratch, "home");
+  const errors = [];
+  let agyResult = null;
+  let codexResult = null;
+
+  try {
+    mkdirSync(archiveDir, { recursive: true });
+    mkdirSync(isoHome, { recursive: true });
+    const gitEnv = scrubGitEnv(process.env);
+    const tarBuf = execFileSync("git", [...SAFE_GIT_FLAGS, "-C", resolve(repo), "archive", "--format=tar", ref], {
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
+      env: gitEnv,
+    });
+    execFileSync("tar", ["-xf", "-", "-C", archiveDir], {
+      input: tarBuf,
+      stdio: ["pipe", "pipe", "pipe"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+
+    if (existsSync(join(archiveDir, ".git"))) {
+      errors.push("archive export unexpectedly contains .git");
+    }
+    if (existsSync(join(archiveDir, "docs", "prior-art", "private"))) {
+      errors.push("archive export leaked gitignored docs/prior-art/private");
+    }
+    const manifestPath = join(archiveDir, "kit.manifest.json");
+    const pluginDir = join(archiveDir, "plugin");
+    const pluginJson = JSON.parse(readFileSync(join(pluginDir, ".claude-plugin", "plugin.json"), "utf8"));
+
+    agyResult = runDistributionAcceptance({ sourceDir: pluginDir, manifestPath });
+    if (!agyResult.ok) {
+      for (const inv of agyResult.invariants.filter((i) => !i.ok)) {
+        errors.push(`archive agy ${inv.id}: ${inv.detail}`);
+      }
+    }
+    codexResult = runCodexDistributionAcceptance({ sourceDir: pluginDir, manifestPath });
+    if (!codexResult.ok) {
+      for (const err of codexResult.errors) errors.push(`archive codex: ${err}`);
+    }
+
+    const cliEnv = {
+      ...gitEnv,
+      HOME: isoHome,
+      TEDY_PROFILE_DIR: join(isoHome, ".config", "tedy"),
+      TEDY_STATE_DIR: join(isoHome, ".local", "state", "tedy"),
+      TEDY_CODEX_DIR: join(isoHome, ".codex"),
+    };
+    const cliPath = join(archiveDir, "bin", "tedy.mjs");
+    const helpOut = execFileSync(process.execPath, [cliPath, "--help"], { cwd: archiveDir, env: cliEnv, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    if (!helpOut.includes("tedy ")) {
+      errors.push("archive bin/tedy.mjs --help did not print usage");
+    }
+    const verOut = execFileSync(process.execPath, [cliPath, "version"], { cwd: archiveDir, env: cliEnv, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    if (!verOut.includes(pluginJson.version)) {
+      errors.push(`archive bin/tedy.mjs version ("${verOut}") did not match plugin.json (${pluginJson.version})`);
+    }
+
+    return {
+      ok: errors.length === 0,
+      ref,
+      version: pluginJson.version,
+      agyOk: Boolean(agyResult?.ok),
+      codexOk: Boolean(codexResult?.ok),
+      errors,
     };
   } finally {
     rmSync(scratch, { recursive: true, force: true });

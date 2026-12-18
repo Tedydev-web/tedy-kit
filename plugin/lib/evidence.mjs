@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SECRET_SHAPE } from "./api-request.mjs";
+import { SECRET_SHAPE } from "./secret-redact.mjs";
 import { appRunStatus, clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
 import { canonicalSha256 } from "./canonical-json.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";

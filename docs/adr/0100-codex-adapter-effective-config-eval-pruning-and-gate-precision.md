@@ -1,6 +1,6 @@
 # 0100: OpenAI Codex `0.178+` host adapter, effective-config visibility & voice config, ADR 0081 eval pruning, and JS `.replace()` gate precision
 
-Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md).
+Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke).
 
 ## Context
 

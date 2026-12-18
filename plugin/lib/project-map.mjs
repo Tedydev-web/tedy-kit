@@ -8,7 +8,7 @@ import { exitAfterOutput } from "./cli-exit.mjs";
 import { registeredTypes, trackerOf } from "./tracker.mjs";
 import { degradedRoles, jsonSchema, schemaEntries, validateMap, versionCheck } from "./project-map-schema.mjs";
 import { formatChecks, initSchema, loadMaps, migrateMap, PROJECTS_DIR } from "./project-map-files.mjs";
-import { redact } from "./api-request.mjs";
+import { redact } from "./secret-redact.mjs";
 import { deployDoctor, infraJsonSchema, INFRA_SCHEMA_FILE } from "./deploy-inventory.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 import { effectiveChatLanguage, setMapValue } from "./profile-settings.mjs";

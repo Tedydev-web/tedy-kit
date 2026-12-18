@@ -225,7 +225,14 @@ export function buildCodexPlugin(targetDir, { sourceDir = DEFAULT_SOURCE } = {})
   try {
     for (const dir of COPY_CODE_DIRS) {
       const from = join(src, dir);
-      if (existsSync(from)) copyTree(from, join(stage, dir));
+      if (!existsSync(from)) continue;
+      if (dir === "deployers" || dir === "trackers") {
+        copyTree(from, join(stage, dir), (text, srcFile) =>
+          srcFile.endsWith(".md") ? rewriteMarkdownBodyForCodex(text, dst, roles) : text,
+        );
+      } else {
+        copyTree(from, join(stage, dir));
+      }
     }
     const sharedFrom = join(src, "shared");
     if (existsSync(sharedFrom)) {

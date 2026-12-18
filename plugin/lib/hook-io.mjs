@@ -1,7 +1,7 @@
 import { appendFileSync, chmodSync, closeSync, constants as fsConstants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
-import { redact } from "./api-request.mjs";
+import { redact } from "./secret-redact.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
 
