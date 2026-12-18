@@ -16,6 +16,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readT3CodexHomes } from "./codex-transcripts.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
@@ -25,7 +26,8 @@ const COPY_CODE_DIRS = ["gates", "lib", "scripts", "deployers", "trackers"];
 const MANAGED_BEGIN = "<!-- tedy-kit:begin -->";
 const MANAGED_END = "<!-- tedy-kit:end -->";
 const CODEX_HOOK_MARKER = "codex-hook";
-const CODEX_PRETOOL_MATCHER = "Bash|exec_command|shell|shell_command|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob|apply_patch|Agent|spawn_agent|mcp__.*";
+const CODEX_PRETOOL_MATCHER = "Bash|exec|exec_command|shell|shell_command|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob|apply_patch|Agent|spawn_agent|mcp__.*";
+const CODEX_POSTTOOL_MATCHER = "Bash|exec|exec_command|shell|shell_command|request_user_input|request_user_input_async|AskUserQuestion";
 
 export function codexDir(env = process.env) {
   const explicit = env.TEDY_CODEX_DIR || env.CODEX_HOME;
@@ -42,27 +44,10 @@ function safeReal(p) {
 }
 
 export function t3CodexHomePaths(env = process.env) {
-  const t3Home = env.T3CODE_HOME ? resolve(expandHome(env.T3CODE_HOME)) : join(env.HOME || homedir(), ".t3");
+  const home = env.HOME || homedir();
+  const t3Home = env.T3CODE_HOME ? resolve(expandHome(env.T3CODE_HOME)) : join(home, ".t3");
   const settingsFile = env.TEDY_T3_SETTINGS || join(t3Home, "userdata", "settings.json");
-  if (!existsSync(settingsFile)) return [];
-  try {
-    const parsed = JSON.parse(readFileSync(settingsFile, "utf8"));
-    const containers = [parsed?.providerInstances, parsed?.providers];
-    const out = [];
-    for (const map of containers) {
-      if (!map || typeof map !== "object") continue;
-      for (const provider of Object.values(map)) {
-        if (provider?.driver !== "codex") continue;
-        const homePath = provider?.config?.homePath;
-        if (typeof homePath === "string" && homePath.trim()) {
-          out.push(resolve(expandHome(homePath.trim())));
-        }
-      }
-    }
-    return out;
-  } catch {
-    return [];
-  }
+  return readT3CodexHomes(settingsFile, home);
 }
 
 export function discoverCodexDirs(env = process.env) {
@@ -195,7 +180,7 @@ export function buildCodexHooksConfig(targetDir) {
       ],
       PostToolUse: [
         {
-          matcher: "request_user_input|AskUserQuestion",
+          matcher: CODEX_POSTTOOL_MATCHER,
           hooks: [{ type: "command", command: cmd("PostToolUse"), timeout: 10 }],
         },
       ],
@@ -203,6 +188,11 @@ export function buildCodexHooksConfig(targetDir) {
         {
           matcher: "manual|auto",
           hooks: [{ type: "command", command: cmd("PreCompact"), timeout: 10 }],
+        },
+      ],
+      Stop: [
+        {
+          hooks: [{ type: "command", command: cmd("Stop"), timeout: 10 }],
         },
       ],
     },

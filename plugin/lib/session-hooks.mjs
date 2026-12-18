@@ -44,6 +44,7 @@ function lastAssistantText(turn) {
 }
 
 const TERMINAL_BG_STATUS = /^(?:completed|done|failed|error|cancelled|canceled|stopped|exited)$/i;
+const NUDGE_ASK_TOOLS = new Set(["AskUserQuestion", "request_user_input", "request_user_input_async"]);
 
 export function decideNudge(entries, stopHookActive, lastMessage, { backgroundTasks = [] } = {}) {
   if (stopHookActive) return { nudge: false, why: "stop-hook-active" };
@@ -56,7 +57,7 @@ export function decideNudge(entries, stopHookActive, lastMessage, { backgroundTa
   const uses = toolUses(turn);
   const commands = uses.map((use) => String(use.input?.command ?? use.input?.code ?? ""));
   if (commands.findLastIndex((command) => PREVIEW.test(command)) > commands.findLastIndex((command) => PUBLISH.test(command))) return { nudge: true, why: "unpublished-preview", text: PUBLISH_NUDGE };
-  if (uses.some((use) => use.name === "AskUserQuestion")) return { nudge: false, why: "asked" };
+  if (uses.some((use) => NUDGE_ASK_TOOLS.has(use.name))) return { nudge: false, why: "asked" };
   const tail = visibleTail(lastMessage ?? lastAssistantText(turn));
   if (!tail) return { nudge: false, why: "no-text" };
   return PROSE_QUESTION.test(tail) ? { nudge: true, why: "prose-question", tail: tail.slice(-120), text: NUDGE } : { nudge: false, why: "no-question" };
@@ -79,7 +80,8 @@ function discoverKnownRoles() {
 const KNOWN_ROLES = discoverKnownRoles();
 const AGY_SKILL_PATH = /[\\/]skills[\\/](?:tedy-)?([a-z][a-z0-9-]*)[\\/]SKILL\.md$/;
 const SLASH_ROLE_RE = /<command-name>\s*\/tedy[:\-]([a-z][a-z0-9-]*)\s*<\/command-name>/g;
-const COMPACT_ROLE_RE = /Active role(?: before compaction)?:\s*\/tedy[:\-]([a-z][a-z0-9-]*)\b/g;
+const CODEX_ROLE_RE = /(?<![A-Za-z0-9_])\$tedy-([a-z][a-z0-9-]*)\b/g;
+const COMPACT_ROLE_RE = /Active role(?: before compaction)?:\s*[/$]tedy[:\-]([a-z][a-z0-9-]*)\b/g;
 const READ_CALL_NAME = /^(?:Read|read_file|view_file)$/;
 
 function isValidRoleName(role) {
@@ -97,12 +99,17 @@ function extractRoleMatches(text, regex, out) {
   }
 }
 
+function stripCodeSpansForRole(text) {
+  return String(text ?? "").replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ");
+}
+
 export function activeRole(entries) {
   if (!Array.isArray(entries) || !entries.length) return null;
   const roles = [];
   for (const entry of entries) {
-    if (!entry || typeof entry !== "object") continue;
+    if (!entry || typeof entry !== "object" || entry.isMeta === true) continue;
     const isUser = entry.type === "user" || entry.message?.role === "user";
+    const isCodexUser = isUser && entry.host === "codex";
     const isSystemLike = entry.type === "attachment" || entry.type === "system" || entry.role === "system" || Boolean(entry.attachment);
     if (entry.type === "attachment") {
       extractRoleMatches(entry.attachment?.additionalContext, COMPACT_ROLE_RE, roles);
@@ -110,16 +117,25 @@ export function activeRole(entries) {
       extractRoleMatches(entry.attachment?.text, COMPACT_ROLE_RE, roles);
     }
     const content = entry.message?.content;
-    if (isUser && typeof content === "string") extractRoleMatches(content, SLASH_ROLE_RE, roles);
+    if (isUser && typeof content === "string") {
+      extractRoleMatches(content, SLASH_ROLE_RE, roles);
+      if (isCodexUser) extractRoleMatches(stripCodeSpansForRole(content), CODEX_ROLE_RE, roles);
+    }
     if (isSystemLike && typeof content === "string") extractRoleMatches(content, COMPACT_ROLE_RE, roles);
     if (typeof entry.content === "string") {
-      if (isUser) extractRoleMatches(entry.content, SLASH_ROLE_RE, roles);
+      if (isUser) {
+        extractRoleMatches(entry.content, SLASH_ROLE_RE, roles);
+        if (isCodexUser) extractRoleMatches(stripCodeSpansForRole(entry.content), CODEX_ROLE_RE, roles);
+      }
       if (isSystemLike) extractRoleMatches(entry.content, COMPACT_ROLE_RE, roles);
     }
     if (Array.isArray(content)) {
       for (const part of content) {
         if (part?.type === "text" && typeof part.text === "string") {
-          if (isUser) extractRoleMatches(part.text, SLASH_ROLE_RE, roles);
+          if (isUser) {
+            extractRoleMatches(part.text, SLASH_ROLE_RE, roles);
+            if (isCodexUser) extractRoleMatches(stripCodeSpansForRole(part.text), CODEX_ROLE_RE, roles);
+          }
           if (isSystemLike) extractRoleMatches(part.text, COMPACT_ROLE_RE, roles);
         } else if (part?.type === "tool_use") {
           if (part.name === "Skill" && typeof part.input?.skill === "string" && isValidRoleName(part.input.skill)) {
@@ -212,10 +228,10 @@ export function reloadHint(path, changedMs) {
   return `This session last loaded the tedy hooks before hooks.json changed at ${new Date(changedMs).toISOString()}, so newer gates do not run here yet. Tell the user in this reply to run /reload-plugins in this session.`;
 }
 
-export const languageReminder = (language, host = "claude") => {
+export const languageReminder = (language, host = "claude", dir = profileDir()) => {
   const cfg = (() => {
     try {
-      return loadConfig();
+      return loadConfig(dir);
     } catch {
       return { language: { chat: "en" }, voice: { userAddress: "", agentSelf: "" } };
     }
@@ -236,7 +252,7 @@ export const languageReminder = (language, host = "claude") => {
   return `Chat language: ${lang}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.${voiceSuffix}`;
 };
 
-const EXTERNAL_WRITE_FAIL_RE = /failed to push|\[rejected\]|^fatal:|Command exited with code [1-9]\d*\b|publish-batch: item \d+ of \d+ failed|refused by publish-batch|release: failed|tedy gate:/im;
+const EXTERNAL_WRITE_FAIL_RE = /failed to push|\[rejected\]|^fatal:|(?:Command|Process) exited with code [1-9]\d*\b|publish-batch: item \d+ of \d+ failed|refused by publish-batch|release: failed|tedy gate:/im;
 const GH_PR_WRITE_VERBS = new Set(["create", "merge", "ready", "comment", "edit"]);
 const GITHUB_WRITE_VERBS = new Set(["post", "reply", "edit", "pr-body"]);
 
@@ -354,14 +370,46 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     if (!prev || hint === "edited" || (hint && prev !== "edited")) touchedFiles.set(clean, hint || prev);
   };
 
-  const cleanAskAnswer = (raw) =>
-    safeSliceUtf16(
-      String(raw ?? "")
+  const scanProsePrAnchors = (txt) => {
+    const str = String(txt ?? "");
+    if (!str) return;
+    for (const pm of str.matchAll(/\bPR\s+#(\d+)\b/gi)) prs.add(`#${pm[1]}`);
+  };
+
+  const cleanAskAnswer = (raw) => {
+    let text = String(raw ?? "");
+    const trimmed = text.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          if (parsed.answers && typeof parsed.answers === "object") {
+            const vals = [];
+            for (const v of Object.values(parsed.answers)) {
+              if (typeof v === "string" && v.trim()) vals.push(v.trim());
+              else if (Array.isArray(v)) vals.push(...v.map((x) => String(x ?? "").trim()).filter(Boolean));
+              else if (v && typeof v === "object" && Array.isArray(v.answers)) {
+                vals.push(...v.answers.map((x) => String(x ?? "").trim()).filter(Boolean));
+              }
+            }
+            if (!vals.length) return "";
+            text = vals.join("; ");
+          } else if ("accepted" in parsed) {
+            return "";
+          }
+        }
+      } catch {
+        text = String(raw ?? "");
+      }
+    }
+    return safeSliceUtf16(
+      text
         .replace(/^(?:(?:Created|Completed)\s+At|Duration):[^\n]*\n?/gim, "")
         .replace(/\s+/g, " ")
         .trim(),
       140,
     );
+  };
 
   for (const entry of entries) {
     if (Array.isArray(entry?.tool_calls)) {
@@ -408,24 +456,32 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         entry?.type === "USER_INPUT");
     if (isProseEntry && typeof entry?.content === "string") {
       scanUnverifiedLines(entry.content);
+      scanProsePrAnchors(entry.content);
     }
     const content = entry?.message?.content;
     if (isProseEntry && typeof content === "string") {
       scanUnverifiedLines(content);
+      scanProsePrAnchors(content);
     }
     if (!Array.isArray(content)) continue;
     for (const part of content) {
       if (part?.type === "text" && typeof part.text === "string") {
-        if (isProseEntry) scanUnverifiedLines(part.text);
+        if (isProseEntry) {
+          scanUnverifiedLines(part.text);
+          scanProsePrAnchors(part.text);
+        }
       } else if (part?.type === "tool_use") {
         const name = String(part.name ?? "");
         const inp = part.input ?? {};
-        if ((name === "AskUserQuestion" || name === "ask_question") && part.id) {
-          const qs = Array.isArray(inp.questions) ? inp.questions.map((q) => String(q?.question ?? "").trim()).filter(Boolean) : [];
+        if ((name === "AskUserQuestion" || name === "ask_question" || name === "request_user_input") && part.id) {
+          const qs = Array.isArray(inp.questions)
+            ? inp.questions.map((q) => String(q?.question ?? q?.title ?? "").trim()).filter(Boolean)
+            : [];
           askMap.set(part.id, safeSliceUtf16(qs.join(" / "), 120) || "decision");
         }
-        const cmdText = String(inp.command ?? inp.CommandLine ?? "");
-        if ((name === "Bash" || name === "run_command") && part.id) {
+        const rawCmd = inp.command ?? inp.cmd ?? inp.CommandLine ?? "";
+        const cmdText = Array.isArray(rawCmd) ? rawCmd.map(String).join(" ") : String(rawCmd);
+        if ((name === "Bash" || name === "run_command" || name === "exec" || name === "exec_command" || name === "shell" || name === "shell_command") && part.id) {
           const sum = summarizeExternalWrite(cmdText);
           if (sum) pendingWrites.set(part.id, sum);
         }
@@ -481,12 +537,12 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   return joined.length <= maxChars ? joined : `${safeSliceUtf16(joined, maxChars - 3)}...`;
 }
 
-function safeAnchorFile(sessionId) {
+function safeAnchorFile(sessionId, state = stateDir()) {
   if (typeof sessionId !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(sessionId)) return "";
-  return join(stateDir(), "compact-anchors", `${sessionId}.json`);
+  return join(state, "compact-anchors", `${sessionId}.json`);
 }
 
-function captureGitAnchors(cwd) {
+export function captureGitAnchors(cwd) {
   if (!cwd || !existsSync(cwd)) return null;
   const runGit = (args) => {
     try {
@@ -504,10 +560,10 @@ function captureGitAnchors(cwd) {
   return { worktree: top, branch, head, dirtyCount };
 }
 
-export function writeCompactAnchor(sessionId, anchor) {
-  const file = safeAnchorFile(sessionId);
+export function writeCompactAnchor(sessionId, anchor, { state = stateDir() } = {}) {
+  const file = safeAnchorFile(sessionId, state);
   if (!file) return;
-  const dir = join(stateDir(), "compact-anchors");
+  const dir = join(state, "compact-anchors");
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (!lstatSync(dir).isDirectory()) return;
@@ -517,12 +573,12 @@ export function writeCompactAnchor(sessionId, anchor) {
   }
 }
 
-export function readCompactAnchor(sessionId) {
-  const file = safeAnchorFile(sessionId);
+export function readCompactAnchor(sessionId, { state = stateDir() } = {}) {
+  const file = safeAnchorFile(sessionId, state);
   if (!file || !existsSync(file)) return null;
   let fd;
   try {
-    const dir = join(stateDir(), "compact-anchors");
+    const dir = join(state, "compact-anchors");
     if (!lstatSync(dir).isDirectory()) return null;
     const opened = openRegularFileReadOnly(file);
     fd = opened.fd;
@@ -555,8 +611,8 @@ export function readCompactAnchor(sessionId) {
 
 export const FRESH_COMPACT_ANCHOR_MS = 60_000;
 
-export function resolveCompactRecovery(input, { now = Date.now(), freshMs = FRESH_COMPACT_ANCHOR_MS, readTail = readTranscriptTail } = {}) {
-  const saved = readCompactAnchor(input?.session_id);
+export function resolveCompactRecovery(input, { now = Date.now(), freshMs = FRESH_COMPACT_ANCHOR_MS, readTail = readTranscriptTail, state = stateDir() } = {}) {
+  const saved = readCompactAnchor(input?.session_id, { state });
   const ageMs = saved?.savedAtMs != null ? now - saved.savedAtMs : null;
   const isFresh = Boolean(saved && ageMs !== null && ageMs >= 0 && ageMs <= freshMs && (saved.role || saved.carryover));
   if (isFresh) {
@@ -734,10 +790,11 @@ export function runtimeNotice(env = process.env) {
 }
 
 export function buildSessionStartContext(cwd = process.cwd(), { host = "claude", env = process.env } = {}) {
+  const pDir = profileDir(env);
   const resolved = resolveMap(cwd);
-  const cfgWarn = configWarning();
-  const appNotice = approvalNotice();
-  const langNote = languageReminder(undefined, host);
+  const cfgWarn = configWarning(pDir);
+  const appNotice = approvalNotice(pDir);
+  const langNote = languageReminder(undefined, host, pDir);
   const agenda = agendaNotice(cwd);
   const rtNotice = runtimeNotice(env);
   const staleWarn = staleCheckoutNotice(cwd);
@@ -746,12 +803,13 @@ export function buildSessionStartContext(cwd = process.cwd(), { host = "claude",
 }
 
 export function buildCodexPreCompactContext(cwd = process.cwd(), { env = process.env } = {}) {
-  const cfgWarn = configWarning();
+  const pDir = profileDir(env);
+  const cfgWarn = configWarning(pDir);
   const staleWarn = staleCheckoutNotice(cwd);
   const quiet = String(env?.TEDY_CODEX_QUIET_NOTICES ?? "").trim() === "1";
   if (quiet) return [cfgWarn, staleWarn].filter(Boolean).join("\n\n");
-  const appNotice = approvalNotice();
-  const langNote = languageReminder(undefined, "codex");
+  const appNotice = approvalNotice(pDir);
+  const langNote = languageReminder(undefined, "codex", pDir);
   return [cfgWarn, appNotice, langNote, staleWarn].filter(Boolean).join("\n\n");
 }
 

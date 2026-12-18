@@ -153,7 +153,7 @@ export function batchFailed(input, output) {
   if (input?.tool_response?.interrupted === true) return true;
   const code = input?.tool_response?.exitCode ?? input?.tool_response?.exit_code;
   if (typeof code === "number" && code !== 0) return true;
-  return /publish-batch: item \d+ of \d+ failed|refused by publish-batch|^Command exited with code [1-9]\d*\b/m.test(String(output ?? ""));
+  return /publish-batch: item \d+ of \d+ failed|refused by publish-batch|^(?:Command|Process) exited with code [1-9]\d*\b/m.test(String(output ?? ""));
 }
 
 export function revokeOnBatchFailure(input, command, output, options = {}) {

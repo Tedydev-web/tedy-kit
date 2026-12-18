@@ -285,6 +285,36 @@ export function runContractCheck({ validateBins = true } = {}) {
       env,
       fx.ws,
     );
+    const codexTx = join(fx.root, "codex-tx.jsonl");
+    writeFileSync(
+      codexTx,
+      [
+        JSON.stringify({ timestamp: "2026-12-18T08:00:00Z", type: "session_meta", payload: { id: "cx1", cwd: fx.ws, source: "vscode" } }),
+        JSON.stringify({ timestamp: "2026-12-18T08:00:01Z", type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "$tedy-review-pr check PR #7" }] } }),
+      ].join("\n") + "\n",
+    );
+    const codexPreCompact = invokeJsonHook(
+      codexCli,
+      ["codex-hook", "PreCompact"],
+      { session_id: "cx1", cwd: fx.ws, transcript_path: codexTx, trigger: "auto" },
+      env,
+      fx.ws,
+    );
+    const codexCompactStart = invokeJsonHook(
+      codexCli,
+      ["codex-hook", "SessionStart"],
+      { session_id: "cx1", cwd: fx.ws, transcript_path: join(fx.root, "absent-after-compact.jsonl"), source: "compact" },
+      env,
+      fx.ws,
+    );
+    const codexCompactCtx = codexCompactStart.out?.hookSpecificOutput?.additionalContext ?? "";
+    const codexStopBlock = invokeJsonHook(
+      codexCli,
+      ["codex-hook", "Stop"],
+      { session_id: "cx1", cwd: fx.ws, transcript_path: codexTx, stop_hook_active: false, last_assistant_message: "Should I proceed with the merge?" },
+      env,
+      fx.ws,
+    );
     checks.push({
       name: "codex-hook-and-bundle-symmetry",
       ok: Boolean(
@@ -293,7 +323,13 @@ export function runContractCheck({ validateBins = true } = {}) {
           codexMainHold.out?.hookSpecificOutput?.permissionDecision === "deny" &&
           cxReason.includes("request_user_input") &&
           cxTok &&
-          Object.keys(codexMainAllow.out).length === 0,
+          Object.keys(codexMainAllow.out).length === 0 &&
+          typeof codexPreCompact.out?.systemMessage === "string" &&
+          !("hookSpecificOutput" in codexPreCompact.out) &&
+          codexCompactCtx.includes("Active role before compaction: $tedy-review-pr") &&
+          codexStopBlock.out?.decision === "block" &&
+          String(codexStopBlock.out?.reason ?? "").includes("request_user_input") &&
+          !("hookSpecificOutput" in codexStopBlock.out),
       ),
     });
 

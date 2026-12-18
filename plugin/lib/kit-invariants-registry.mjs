@@ -62,11 +62,11 @@ export const CONTROL_AVAILABILITY_MATRIX = Object.freeze({
   }),
   hooks: Object.freeze({
     "antigravity-hook": { claudeCli: "absent", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Native Antigravity lifecycle & tool dispatcher" },
-    "codex-hook": { claudeCli: "absent", agyCli: "absent", agyIde: "absent", t3Acp: "absent", note: "Native OpenAI Codex CLI 0.178+ lifecycle & tool dispatcher (SessionStart, PreToolUse, PostToolUse, PreCompact)" },
+    "codex-hook": { claudeCli: "absent", agyCli: "absent", agyIde: "absent", t3Acp: "absent", note: "Native OpenAI Codex CLI 0.178+ lifecycle & tool dispatcher (SessionStart, PreToolUse, PostToolUse, PreCompact, Stop)" },
     "gate-dispatch": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Shared PreToolUse gate orchestrator" },
     "push-report": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse push audit and grant revocation on batch fail (plus PostToolUseFailure on Claude Code)" },
     "review-run-approval": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse question parser minting [AP-<8hex>] grants" },
-    "session-hooks": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "SessionStart, compaction recovery, and Stop decision nudge (PreCompact and PreModelSwitch active on Claude Code only)" },
+    "session-hooks": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "SessionStart, compaction recovery, and Stop decision nudge (PreCompact active on Claude Code and Codex; PreModelSwitch active on Claude Code only)" },
   }),
 });
 
@@ -359,6 +359,7 @@ export const OFFLINE_TRANSITIVE_ROOTS = Object.freeze([
   "plugin/gates/host-write-gate.mjs",
   "plugin/gates/no-comments-gate.mjs",
   "plugin/lib/action-grant.mjs",
+  "plugin/lib/codex-transcripts.mjs",
   "plugin/lib/comment-scan.mjs",
   "plugin/lib/deploy-inventory.mjs",
   "plugin/lib/evidence.mjs",
