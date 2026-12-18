@@ -267,7 +267,7 @@ export const CLI_CAPABILITIES = {
   },
   "release.mjs": { id: "release", readPredicate: (args) => args.includes("--check") || (args.length === 1 && HELP_ONLY.includes(args[0])), effects: { writesState: true, networkWrite: true, mutatesHost: true } },
   "research-repeat-count.mjs": { id: "research-repeat-count", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
-  "review-calibration.mjs": { id: "review-calibration", readVerbs: ["match", "stale", ...HELP_ONLY], reviewerVerbs: ["match", "stale"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "review-calibration.mjs": { id: "review-calibration", readVerbs: ["match", "stale", "trust", ...HELP_ONLY], reviewerVerbs: ["match", "stale", "trust"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "review-worktree.mjs": { id: "review-worktree", readVerbs: ["path", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "studio.mjs": { id: "studio", readVerbs: [...HELP_ONLY, "help"], trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "task-lint.mjs": { id: "task-lint", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },

@@ -96,7 +96,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
   - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
   - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) globally across all projects, add honest studio metrics plus clean-leaf-only compaction, on-demand verification overlays, and exact source-bound exemption ratchets
 - [fagenorn/nix-config](nix-config.md): you hold each agent's model and effort to a declared matrix
   - Pin each agent's `model` and `effort` against one declared matrix and fail on drift or omission (Q20, S32)
   - Pin the exact set of agents that omit CLAUDE.md, so adding or dropping the flag is a visible test change (Q16, S32)
@@ -953,7 +953,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
   - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
   - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) globally across all projects, add honest studio metrics plus clean-leaf-only compaction, on-demand verification overlays, and exact source-bound exemption ratchets
 - [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
   - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
   - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
@@ -1231,7 +1231,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
   - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
   - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) globally across all projects, add honest studio metrics plus clean-leaf-only compaction, on-demand verification overlays, and exact source-bound exemption ratchets
 - [flavien-ia/claude-plugin-port](claude-plugin-port.md): you compile a Claude Code plugin into a native Google Antigravity bundle, pass hook event names via argv, or swap installed plugin directories without duplicate discovery
   - Self-checking scripts inside a compiled Antigravity bundle must resolve the canonical Claude source outside the bundle instead of assuming `.claude-plugin/plugin.json` and `hooks/hooks.json` sit beside them
   - Pass the hook event name on `argv[2]` in `hooks.json` and prefer `toolCall.args.Cwd` for `run_command` working directory resolution
@@ -1848,7 +1848,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
   - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
   - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) globally across all projects, add honest studio metrics plus clean-leaf-only compaction, on-demand verification overlays, and exact source-bound exemption ratchets
 - [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
   - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
   - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
@@ -2138,7 +2138,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
   - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
   - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) globally across all projects, add honest studio metrics plus clean-leaf-only compaction, on-demand verification overlays, and exact source-bound exemption ratchets
 - [fsantibanezleal/CAOS_Batuta](caos-batuta.md): you want proof from git history that every green test run came after a red one
   - A red counts only when one of the new tests fails by its own name
   - History replay

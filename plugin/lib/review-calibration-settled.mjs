@@ -18,6 +18,12 @@ export function sourceHits(text, queries) {
 export function pinVerdict(item, readings) {
   const notes = [];
   let status = "live";
+  if (item.hasExplicitTrust && !item.trust?.effectiveSettled) {
+    const demote = item.trust?.demoted ? ` (demoted from ${item.trust.demotedFrom}: ${item.trust.downgradeReason})` : "";
+    const deps = item.trust?.trustingOn?.length ? ` (trusting unsettled: ${item.trust.trustingOn.join(", ")})` : "";
+    notes.push(`trust state is ${item.trust?.effectiveState ?? "unknown"}${demote}${deps}`);
+    status = "unsettled";
+  }
   for (const [term, pin] of Object.entries(item.pins)) {
     const now = readings[term];
     if (!now || now.error) {
@@ -31,7 +37,12 @@ export function pinVerdict(item, readings) {
   return { status, notes };
 }
 
-const ADVICE = { live: "apply it and cite it, do not ask again", reopen: "show the old decision beside the new source text and let the user choose", unverified: "ask the user" };
+const ADVICE = {
+  live: "apply it and cite it, do not ask again",
+  reopen: "show the old decision beside the new source text and let the user choose",
+  unverified: "ask the user",
+  unsettled: "do not apply silently; requires human review fields or explicit user confirmation",
+};
 
 export function verdictLine(item, { status, notes }) {
   const head = `${status}: ### ${item.title} (${item.kind}${item.sourceDate ? `, settled ${item.sourceDate}` : ""})${item.decision ? `: ${item.decision}` : ""}`;

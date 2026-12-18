@@ -1,7 +1,158 @@
 import { reportTheme } from "./report-theme.mjs";
 import { createHash } from "node:crypto";
 import { classifyCostMetrics, formatCompactDuration } from "./kit-digest.mjs";
-import { secretShaped } from "./public-scan.mjs";
+import { secretShaped } from "./secret-redact.mjs";
+import { SETTLED_TRUST_STATES } from "./trust-state.mjs";
+
+const SETTLED_TRUST_SET = new Set(SETTLED_TRUST_STATES);
+
+export function formatHonestMetric(value, { unit = "", format = null, missingLabel = "not recorded" } = {}) {
+  if (value === null || value === undefined || typeof value === "boolean" || typeof value === "object") return missingLabel;
+  if (typeof value === "string" && value.trim() === "") return missingLabel;
+  if (typeof value === "number" && !Number.isFinite(value)) return missingLabel;
+  const rendered = typeof format === "function" ? format(value) : String(value);
+  if (rendered === null || rendered === undefined) return missingLabel;
+  const text = String(rendered).trim();
+  if (!text || text === "NaN" || text === "Infinity" || text === "-Infinity") return missingLabel;
+  return unit ? `${text}${unit}` : text;
+}
+
+export function partitionProgressSegments(parts, total) {
+  const list = Array.isArray(parts) ? parts : [];
+  const validTotal = Number.isInteger(total) && total >= 0;
+  let sum = 0;
+  let invalidCount = false;
+  const normalized = list.map((part, index) => {
+    const rawCount = part?.count;
+    const okCount = Number.isInteger(rawCount) && rawCount >= 0;
+    if (!okCount) invalidCount = true;
+    const count = okCount ? rawCount : 0;
+    sum += count;
+    return {
+      id: String(part?.id ?? `part-${index + 1}`),
+      label: String(part?.label ?? part?.id ?? `Part ${index + 1}`),
+      count,
+      tone: String(part?.tone ?? "info"),
+    };
+  });
+  const consistent = validTotal && !invalidCount && sum === total;
+  const denom = validTotal && total > 0 ? total : 0;
+  const segments = normalized.map((seg) => ({
+    ...seg,
+    pct: denom > 0 ? Number(((100 * seg.count) / denom).toFixed(2)) : 0,
+  }));
+  const delta = validTotal ? sum - total : null;
+  const error = consistent
+    ? null
+    : !validTotal
+      ? `partition total is invalid (${String(total)})`
+      : invalidCount
+        ? "partition contains negative or non-integer bucket count"
+        : `partition mismatch: sum(parts)=${sum} !== total=${total}`;
+  return { ok: consistent, consistent, sum, total: validTotal ? total : null, delta, segments, error };
+}
+
+function defaultIsCleanNode(node) {
+  if (!node || typeof node !== "object") return false;
+  const confirmed = Number(node.confirmed ?? 0);
+  const lead = Number(node.lead ?? 0);
+  if (!Number.isFinite(confirmed) || !Number.isFinite(lead) || confirmed > 0 || lead > 0) return false;
+  if (node.unsettled === true || node.hasUnsettledChild === true) return false;
+  if (node.effectiveSettled === false || node.settled === false) return false;
+  const status = String(node.status ?? "").trim().toLowerCase();
+  if (status === "fail" || status === "error" || status === "not-run" || status === "not_run" || status === "unsettled" || status === "dirty" || status === "stale") {
+    return false;
+  }
+  const trustRaw = node.trustState ?? node.trust_state ?? node.effectiveState;
+  if (trustRaw !== undefined && trustRaw !== null && String(trustRaw).trim() !== "") {
+    if (!SETTLED_TRUST_SET.has(String(trustRaw).trim().toLowerCase())) return false;
+  }
+  return true;
+}
+
+export function compactCleanLeafNodes(nodes, { minGroupSize = 5, isClean = null } = {}) {
+  const list = Array.isArray(nodes) ? nodes : [];
+  const threshold = Number.isInteger(minGroupSize) && minGroupSize >= 2 ? minGroupSize : 5;
+  const predicate = typeof isClean === "function" ? isClean : defaultIsCleanNode;
+  const entries = [];
+  let cleanRun = [];
+  let compactedCount = 0;
+  let compactedGroups = 0;
+
+  const flushRun = () => {
+    if (!cleanRun.length) return;
+    if (cleanRun.length >= threshold) {
+      compactedGroups += 1;
+      compactedCount += cleanRun.length;
+      entries.push({
+        kind: "compacted-clean-group",
+        count: cleanRun.length,
+        label: `${cleanRun.length} clean items compacted`,
+        items: cleanRun,
+      });
+    } else {
+      for (const item of cleanRun) entries.push({ kind: "node", node: item });
+    }
+    cleanRun = [];
+  };
+
+  for (const node of list) {
+    if (predicate(node)) {
+      cleanRun.push(node);
+    } else {
+      flushRun();
+      entries.push({ kind: "node", node });
+    }
+  }
+  flushRun();
+
+  return {
+    entries,
+    totalNodes: list.length,
+    compactedCount,
+    compactedGroups,
+    expandedCount: list.length - compactedCount,
+  };
+}
+
+export function compactCleanTree(root, { minGroupSize = 5, isClean = null } = {}) {
+  const predicate = typeof isClean === "function" ? isClean : defaultIsCleanNode;
+  const visit = (node) => {
+    if (!node || typeof node !== "object") {
+      return { allClean: false, node: { allClean: false, compactedChildren: [], compactedCount: 0, compactedGroups: 0 } };
+    }
+    const rawChildren = Array.isArray(node.children) ? node.children : [];
+    const visitedChildren = rawChildren.map(visit);
+    const selfClean = predicate(node);
+    const childrenClean = visitedChildren.every((entry) => entry.allClean);
+    const allClean = selfClean && childrenClean;
+    const compacted = compactCleanLeafNodes(
+      visitedChildren.map((entry) => ({ ...entry.node, __allCleanSubtree: entry.allClean })),
+      { minGroupSize, isClean: (child) => child.__allCleanSubtree === true },
+    );
+    const cleanedEntries = compacted.entries.map((entry) => {
+      if (entry.kind === "compacted-clean-group") {
+        return {
+          ...entry,
+          items: entry.items.map(({ __allCleanSubtree: _flag, ...rest }) => rest),
+        };
+      }
+      const { __allCleanSubtree: _flag, ...rest } = entry.node;
+      return { kind: "node", node: rest };
+    });
+    return {
+      allClean,
+      node: {
+        ...node,
+        allClean,
+        compactedChildren: cleanedEntries,
+        compactedCount: compacted.compactedCount,
+        compactedGroups: compacted.compactedGroups,
+      },
+    };
+  };
+  return visit(root).node;
+}
 
 function safeJsonPayload(obj) {
   return JSON.stringify(obj)
@@ -1020,13 +1171,26 @@ function normalizeCockpitPending(pendingSummary) {
 }
 
 export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingText = "", pendingSummary = null, costQuality = null, activeMs = 0, t3Inline = false } = {}) {
-  const effectiveCost = costQuality && typeof costQuality === "object" ? costQuality : classifyCostMetrics(models);
+  const hasModels = Boolean(models && typeof models === "object" && Object.keys(models).length > 0);
+  const hasExplicitCost = Boolean(costQuality && typeof costQuality === "object");
+  const telemetryRecorded = hasExplicitCost ? costQuality.telemetryRecorded !== false : hasModels;
+  const baseCost = hasExplicitCost ? costQuality : classifyCostMetrics(models);
+  const effectiveCost = telemetryRecorded
+    ? { ...baseCost, telemetryRecorded: true }
+    : {
+        ...baseCost,
+        telemetryRecorded: false,
+        totalOutput: null,
+        cacheHitPct: null,
+        totalCalls: null,
+        totalErrors: null,
+      };
   const normalizedPending = normalizeCockpitPending(pendingSummary);
   const activeLabel = Number(activeMs) > 0 ? formatCompactDuration(activeMs) : "";
   const payload = safeJsonPayload({
     inspect,
     graph: t3Inline ? {
-      adrs: (graph?.adrs ?? []).map(({ id, authority, title, governingHeads }) => ({ id, authority, title, governingHeads })),
+      adrs: Array.isArray(graph?.adrs) ? graph.adrs.map(({ id, authority, title, governingHeads }) => ({ id, authority, title, governingHeads })) : null,
     } : graph,
     sync,
     models,
@@ -1109,7 +1273,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
 <nav aria-label="Cockpit views">
   <button class="tab active" type="button" data-tab="overview">Health &amp; Telemetry</button>
   <button class="tab" type="button" data-tab="models">Model Evolution &amp; Cache</button>
-  <button class="tab" type="button" data-tab="adrs">ADR Lineage (${Array.isArray(graph?.adrs) ? graph.adrs.length : 0})</button>
+  <button class="tab" type="button" data-tab="adrs">ADR Lineage (${Array.isArray(graph?.adrs) ? graph.adrs.length : "not recorded"})</button>
 </nav>
 <main${t3Inline ? ' tabindex="0" aria-label="Cockpit results"' : ""}>
   <section class="kpi-strip" id="kpi-strip" aria-label="Executive metrics"></section>
@@ -1152,10 +1316,13 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
   });
 
   const ps = d.pendingSummary || {};
-  const cq = d.costQuality || { costStatus: "UNAVAILABLE", label: "UNAVAILABLE", qualityNote: "", totalOutput: 0, cacheHitPct: 0, totalErrors: 0 };
-  const adrCount = Array.isArray(d.graph?.adrs) ? d.graph.adrs.length : 0;
-  const staleCards = num(d.inspect?.staleKnowledgeCount);
-  const tightSkills = (d.inspect?.skillBudgets || []).filter(s => num(s.headroom) < 500);
+  const hasMetric = (v) => v !== null && v !== undefined && typeof v !== "boolean" && typeof v !== "object" && String(v).trim() !== "" && Number.isFinite(Number(v));
+  const fmtOrMissing = (v, fn) => (hasMetric(v) ? (fn ? fn(Number(v)) : String(Number(v))) : "not recorded");
+  const cq = d.costQuality || { costStatus: "UNAVAILABLE", label: "UNAVAILABLE", qualityNote: "", telemetryRecorded: false, totalOutput: null, cacheHitPct: null, totalCalls: null, totalErrors: null };
+  const adrCount = Array.isArray(d.graph?.adrs) ? d.graph.adrs.length : null;
+  const staleCards = hasMetric(d.inspect?.staleKnowledgeCount) ? Number(d.inspect.staleKnowledgeCount) : null;
+  const publicCards = hasMetric(d.inspect?.counts?.publicCards) ? Number(d.inspect.counts.publicCards) : null;
+  const tightSkills = (d.inspect?.skillBudgets || []).filter(s => hasMetric(s.headroom) && Number(s.headroom) < 500);
   const needsNowCount =
     (ps.drafts || []).length +
     (ps.unpushed || []).length +
@@ -1163,20 +1330,22 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
     (ps.draftPrs || []).length +
     (ps.unchecked || []).length;
 
+  const syncPillClass = !d.sync ? "pill-warn" : d.sync.ok ? "pill-ok" : "pill-crit";
   document.getElementById("pills").innerHTML = [
-    '<span class="pill">v' + esc(d.inspect?.version || "n/a") + '</span>',
-    '<span class="pill ' + (d.sync?.ok ? "pill-ok" : "pill-crit") + '">Sync: ' + (d.sync?.ok ? "OK" : "DRIFT") + '</span>',
-    '<span class="pill">Cards: ' + num(d.inspect?.counts?.publicCards) + ' · Stale: ' + staleCards + '</span>',
-    '<span class="pill">ADRs: ' + adrCount + '</span>'
+    '<span class="pill">v' + esc(d.inspect?.version || "not recorded") + '</span>',
+    '<span class="pill ' + syncPillClass + '">Sync: ' + (d.sync ? (d.sync.ok ? "OK" : "DRIFT") : "not recorded") + '</span>',
+    '<span class="pill">Cards: ' + esc(fmtOrMissing(publicCards)) + ' · Stale: ' + esc(fmtOrMissing(staleCards)) + '</span>',
+    '<span class="pill">ADRs: ' + esc(fmtOrMissing(adrCount)) + '</span>'
   ].join("");
 
   const incidents = [];
-  if (d.sync && d.sync.ok === false) incidents.push({ sev: "crit", text: "Host sync drift detected — run tedy sync --check" });
+  if (!d.sync) incidents.push({ sev: "warn", text: "Host sync status not recorded" });
+  else if (d.sync.ok === false) incidents.push({ sev: "crit", text: "Host sync drift detected — run tedy sync --check" });
   if (!ps.supplied) incidents.push({ sev: "warn", text: "No structured pending summary supplied (unmapped cwd or raw text-only snapshot)" });
   if ((ps.hazardousWorktrees || []).length > 0) incidents.push({ sev: "warn", text: ps.hazardousWorktrees.length + " dirty/detached/reflog-only worktree(s) need attention" });
   if ((ps.agingDrafts || []).length > 0) incidents.push({ sev: "warn", text: ps.agingDrafts.length + " draft(s) aging >3d in plans/drafts/" });
-  if (staleCards > 0) incidents.push({ sev: "warn", text: staleCards + " stale prior-art card(s) past domain TTL" });
-  if (num(cq.totalErrors) > 0) incidents.push({ sev: "warn", text: num(cq.totalErrors) + " model/tool error(s) recorded in 7d window" });
+  if (staleCards !== null && staleCards > 0) incidents.push({ sev: "warn", text: staleCards + " stale prior-art card(s) past domain TTL" });
+  if (hasMetric(cq.totalErrors) && Number(cq.totalErrors) > 0) incidents.push({ sev: "warn", text: Number(cq.totalErrors) + " model/tool error(s) recorded in 7d window" });
   if (tightSkills.length > 0) incidents.push({ sev: "warn", text: tightSkills.length + " skill(s) under 500 chars headroom (" + tightSkills.map(s => s.id).join(", ") + ")" });
 
   const banner = document.getElementById("incident-banner");
@@ -1186,10 +1355,11 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
     banner.innerHTML = '<div><strong>INCIDENT:</strong> ' + esc(incidents.map(x => x.text).join(" · ")) + '</div><div><strong>Action:</strong> resolve host drift before shipping</div>';
   } else if (incidents.length > 0) {
     banner.className = "incident-banner inc-warn";
-    banner.innerHTML = '<div><strong>ATTENTION (' + incidents.length + '):</strong> ' + esc(incidents.slice(0, 3).map(x => x.text).join(" · ")) + '</div><div><strong>Sync:</strong> OK</div>';
+    banner.innerHTML = '<div><strong>ATTENTION (' + incidents.length + '):</strong> ' + esc(incidents.slice(0, 3).map(x => x.text).join(" · ")) + '</div><div><strong>Sync:</strong> ' + (d.sync ? "OK" : "not recorded") + '</div>';
   } else {
     banner.className = "incident-banner inc-ok";
-    banner.innerHTML = '<div><strong>NOMINAL:</strong> Host sync OK · 0 hazardous worktrees · 0 aging drafts · 0 stale cards · 0 model errors</div><div><strong>Read-only snapshot</strong></div>';
+    const errPart = hasMetric(cq.totalErrors) ? "0 model errors" : "model telemetry not recorded";
+    banner.innerHTML = '<div><strong>NOMINAL:</strong> Host sync OK · 0 hazardous worktrees · 0 aging drafts · ' + esc(staleCards === null ? "stale cards not recorded" : "0 stale cards") + ' · ' + esc(errPart) + '</div><div><strong>Read-only snapshot</strong></div>';
   }
 
   const fmtUsd = (u) => u < 0.0001 ? "<$0.0001" : u < 0.01 ? "$" + u.toFixed(4) : "$" + u.toFixed(2);
@@ -1201,11 +1371,15 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
         : "UNAVAILABLE";
 
   const activePart = d.activeLabel ? " · active " + d.activeLabel : "";
+  const outVal = hasMetric(cq.totalOutput) ? fmtCompact(cq.totalOutput) : "not recorded";
+  const outSub = (hasMetric(cq.cacheHitPct) ? Number(cq.cacheHitPct) + "% cache hit" : "cache hit not recorded") + " · " + (hasMetric(cq.totalCalls) ? Number(cq.totalCalls) + " call(s)" : "calls not recorded") + activePart;
+  const kitHealthHead = (d.sync ? (d.sync.ok ? "OK" : "DRIFT") : "not recorded") + " · " + (adrCount === null ? "ADRs not recorded" : adrCount + " ADRs");
+  const kitHealthSub = (publicCards === null ? "cards not recorded" : publicCards + " cards") + " · " + (staleCards === null ? "stale not recorded" : staleCards + " stale") + " · " + (ps.supplied ? (ps.safeToPruneWorktrees || []).length + " pruneable wt" : "worktrees not recorded");
   document.getElementById("kpi-strip").innerHTML = [
-    [ps.supplied ? String(needsNowCount) : "N/A", "Needs You Now", ps.supplied ? ((ps.agingDrafts || []).length + " aging >3d · " + num(ps.hiddenScheduledCount) + " hidden scheduled") : "No project map resolved"],
-    [fmtCompact(cq.totalOutput), "7d Output Tokens", num(cq.cacheHitPct) + "% cache hit · " + num(cq.totalCalls) + " call(s)" + activePart],
-    [costHeadline, "Cost Data Status", cq.costStatus === "UNAVAILABLE" ? "Unpriced logs — never $0" : num(cq.pricedCalls) + "/" + num(cq.mainCalls) + " main calls priced"],
-    [(d.sync?.ok ? "OK" : "DRIFT") + " · " + adrCount + " ADRs", "Kit Health", num(d.inspect?.counts?.publicCards) + " cards · " + staleCards + " stale · " + (ps.safeToPruneWorktrees || []).length + " pruneable wt"],
+    [ps.supplied ? String(needsNowCount) : "not recorded", "Needs You Now", ps.supplied ? ((ps.agingDrafts || []).length + " aging >3d · " + (hasMetric(ps.hiddenScheduledCount) ? Number(ps.hiddenScheduledCount) + " hidden scheduled" : "scheduled not recorded")) : "No project map resolved"],
+    [outVal, "7d Output Tokens", outSub],
+    [costHeadline, "Cost Data Status", cq.costStatus === "UNAVAILABLE" ? "Unpriced logs — never $0" : fmtOrMissing(cq.pricedCalls) + "/" + fmtOrMissing(cq.mainCalls) + " main calls priced"],
+    [kitHealthHead, "Kit Health", kitHealthSub],
   ].map(([val, lbl, sub]) =>
     '<div class="kpi"><div class="kpi-val">' + esc(val) + '</div><div class="kpi-lbl">' + esc(lbl) + '</div><div class="kpi-sub">' + esc(sub) + '</div></div>'
   ).join("");
@@ -1236,7 +1410,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
       ];
 
       const agingItems = (ps.agingDrafts || []).map(dr =>
-        '<li class="curtain-item"><code>' + esc(dr.displayPath || dr.path) + '</code><span class="pill pill-warn">' + num(dr.ageDays) + 'd old</span></li>'
+        '<li class="curtain-item"><code>' + esc(dr.displayPath || dr.path) + '</code><span class="pill pill-warn">' + (hasMetric(dr.ageDays) ? Number(dr.ageDays) + 'd old' : 'age not recorded') + '</span></li>'
       );
 
       const scheduledItems = (ps.scheduled || []).map(s =>
@@ -1266,12 +1440,16 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
         : '<details class="curtain" open><summary><span>Pending Status (Unstructured / Unmapped)</span><span class="pill pill-warn">text</span></summary><div class="curtain-body"><pre>' + esc(d.pendingText || "No structured pending summary supplied.") + '</pre><div class="curtain-note">Run from a mapped project directory to populate structured Needs You Now / Aging / Scheduled / Safe-to-Prune curtains.</div></div></details>';
 
       const budgets = (d.inspect?.skillBudgets || []).map(s => {
-        const chars = num(s.chars); const cap = Math.max(1, num(s.capChars)); const left = num(s.headroom);
-        const pct = Math.min(100, Math.round((100 * chars) / cap));
-        return '<div style="margin-bottom:0.55rem;"><div style="display:flex;justify-content:space-between;gap:0.5rem;font-size:0.8rem;"><span><code>' + esc(s.id) + '</code></span><span>' + chars + '/' + cap + ' (' + left + ' left)</span></div><div class="bar-wrap"><div class="bar' + (left < 500 ? " tight" : "") + '" style="width:' + pct + '%"></div></div></div>';
+        const hasBudget = hasMetric(s.chars) && hasMetric(s.capChars) && Number(s.capChars) > 0;
+        const chars = hasBudget ? Number(s.chars) : null;
+        const cap = hasBudget ? Number(s.capChars) : null;
+        const left = hasMetric(s.headroom) ? Number(s.headroom) : (hasBudget ? cap - chars : null);
+        const pct = hasBudget ? Math.min(100, Math.round((100 * chars) / cap)) : 0;
+        const label = hasBudget ? (chars + '/' + cap + ' (' + (left === null ? 'not recorded' : left + ' left') + ')') : 'not recorded';
+        return '<div style="margin-bottom:0.55rem;"><div style="display:flex;justify-content:space-between;gap:0.5rem;font-size:0.8rem;"><span><code>' + esc(s.id) + '</code></span><span>' + esc(label) + '</span></div><div class="bar-wrap"><div class="bar' + (left !== null && left < 500 ? " tight" : "") + '" style="width:' + pct + '%"></div></div></div>';
       }).join("") || '<div class="sub">No skill budget data supplied.</div>';
 
-      const friction = Object.entries(d.inspect?.recentGateFriction || {}).map(([k,v]) => "<tr><td><code>" + esc(k) + "</code></td><td>" + num(v) + "</td></tr>").join("") || "<tr><td colspan='2'>No gate friction in window</td></tr>";
+      const friction = Object.entries(d.inspect?.recentGateFriction || {}).map(([k,v]) => "<tr><td><code>" + esc(k) + "</code></td><td>" + esc(fmtOrMissing(v)) + "</td></tr>").join("") || "<tr><td colspan='2'>No gate friction in window</td></tr>";
 
       el.innerHTML =
         '<div class="card"><h2>Worth Your Attention (Top 3)</h2><ul class="attn-list">' + attentionList + '</ul></div>' +
@@ -1283,7 +1461,7 @@ export function renderCockpitHtml({ inspect, graph, sync, models = {}, pendingTe
     }
     if (tab === "models") {
       const rows = Object.entries(d.models || {}).sort((a,b) => num(b[1]?.output) - num(a[1]?.output)).map(([m, r]) =>
-        "<tr><td><code>" + esc(m) + "</code></td><td>" + num(r?.calls) + " (" + num(r?.subagentCalls) + " sub)</td><td>" + num(r?.unpricedCalls) + "</td><td title='" + num(r?.cacheWrite) + "'>" + esc(fmtCompact(r?.cacheWrite)) + " (" + num(r?.sawtoothCalls) + " &gt;200K)</td><td title='" + num(r?.cacheRead) + "'>" + esc(fmtCompact(r?.cacheRead)) + "</td><td>" + num(r?.cacheHitPct) + "%</td><td title='" + num(r?.output) + "'>" + esc(fmtCompact(r?.output)) + "</td><td>" + num(r?.errors) + "</td></tr>"
+        "<tr><td><code>" + esc(m) + "</code></td><td>" + esc(fmtOrMissing(r?.calls)) + " (" + esc(fmtOrMissing(r?.subagentCalls)) + " sub)</td><td>" + esc(fmtOrMissing(r?.unpricedCalls)) + "</td><td title='" + esc(fmtOrMissing(r?.cacheWrite)) + "'>" + esc(hasMetric(r?.cacheWrite) ? fmtCompact(r.cacheWrite) : "not recorded") + " (" + esc(fmtOrMissing(r?.sawtoothCalls)) + " &gt;200K)</td><td title='" + esc(fmtOrMissing(r?.cacheRead)) + "'>" + esc(hasMetric(r?.cacheRead) ? fmtCompact(r.cacheRead) : "not recorded") + "</td><td>" + esc(hasMetric(r?.cacheHitPct) ? Number(r.cacheHitPct) + "%" : "not recorded") + "</td><td title='" + esc(fmtOrMissing(r?.output)) + "'>" + esc(hasMetric(r?.output) ? fmtCompact(r.output) : "not recorded") + "</td><td>" + esc(fmtOrMissing(r?.errors)) + "</td></tr>"
       ).join("") || "<tr><td colspan='8'>No transcript model entries in window</td></tr>";
       el.innerHTML =
         '<div class="card"><h2>Cost Data Quality</h2><div id="cost-quality-box" class="cost-box cost-' + esc(cq.costStatus || "UNAVAILABLE") + '"><strong>' + esc(cq.costStatus || "UNAVAILABLE") + ':</strong> ' + esc(cq.label || "") + '<div style="margin-top:0.35rem;">' + esc(cq.qualityNote || "") + '</div></div>' +
@@ -1442,6 +1620,14 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
     const p = String(r?.path ?? "");
     coveredPaths.add(p);
     const fileStats = byFile.get(p);
+    const normalizedTrustState = typeof r?.trustState === "string" && r.trustState.trim()
+      ? r.trustState.trim()
+      : typeof r?.trust_state === "string" && r.trust_state.trim()
+        ? r.trust_state.trim()
+        : typeof r?.effectiveState === "string" && r.effectiveState.trim()
+          ? r.effectiveState.trim()
+          : undefined;
+    const normalizedStatus = typeof r?.status === "string" && r.status.trim() ? r.status.trim() : undefined;
     return {
       path: p,
       diffAnchor: diffAnchorId(p),
@@ -1452,6 +1638,12 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
       reasons: Array.isArray(r?.reasons) ? r.reasons.map(String) : [],
       confirmed: fileStats?.confirmed ?? 0,
       lead: fileStats?.lead ?? 0,
+      ...(normalizedTrustState !== undefined ? { trustState: normalizedTrustState } : {}),
+      ...(r?.unsettled !== undefined ? { unsettled: Boolean(r.unsettled) } : {}),
+      ...(r?.hasUnsettledChild ? { hasUnsettledChild: true } : {}),
+      ...(r?.effectiveSettled === false ? { effectiveSettled: false } : {}),
+      ...(r?.settled === false ? { settled: false } : {}),
+      ...(normalizedStatus !== undefined ? { status: normalizedStatus } : {}),
     };
   });
   const fallbackPaths = new Set([
@@ -1498,6 +1690,28 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
 
   const normalizedFreshness = normalizeRiskFreshness(freshness);
   const diffBaseUrl = normalizeGithubDiffBase(repoUrl, base, head);
+  const confirmedFilesCount = readingOrder.filter((r) => r.confirmed > 0).length;
+  const leadOrUnsettledFilesCount = readingOrder.filter((r) => r.confirmed === 0 && !defaultIsCleanNode(r)).length;
+  const cleanFilesCount = readingOrder.filter((r) => r.confirmed === 0 && defaultIsCleanNode(r)).length;
+  const progressPartition = partitionProgressSegments(
+    [
+      { id: "confirmed", label: "CONFIRMED", count: confirmedFilesCount, tone: "crit" },
+      { id: "lead-unsettled", label: "LEAD / Unsettled", count: leadOrUnsettledFilesCount, tone: "warn" },
+      { id: "clean", label: "Clean", count: cleanFilesCount, tone: "ok" },
+    ],
+    readingOrder.length,
+  );
+  const chapterGroups = new Map();
+  for (const r of readingOrder) {
+    if (!chapterGroups.has(r.chapter)) chapterGroups.set(r.chapter, []);
+    chapterGroups.get(r.chapter).push(r);
+  }
+  const chapterCompaction = Object.fromEntries(
+    [...chapterGroups.entries()].map(([chap, rows]) => {
+      const compacted = compactCleanLeafNodes(rows, { minGroupSize: 5 });
+      return [chap, { total: compacted.totalNodes, compactedCount: compacted.compactedCount, compactedGroups: compacted.compactedGroups, expandedCount: compacted.expandedCount }];
+    }),
+  );
   const diffKey = createHash("sha256")
     .update(
       JSON.stringify({
@@ -1523,11 +1737,14 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
     findings,
     heatmap: [...byFile.values()].sort((a, b) => b.confirmed - a.confirmed || b.lead - a.lead || a.path.localeCompare(b.path)),
     readingOrder,
+    progressPartition,
+    chapterCompaction,
     neighbors,
     callers,
     feeders,
     removedStillReferenced,
     killList,
+    contextPackSupplied: Boolean(contextPack && typeof contextPack === "object"),
     truncation,
     uncertainties,
     freshness: normalizedFreshness,
@@ -1593,6 +1810,14 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
   .f-btn.active { border-color:var(--accent); color:var(--accent); font-weight:700; }
   .trunc-box { background:var(--warn-bg); color:var(--warn-fg); padding:0.6rem 0.85rem; border-radius:6px; margin-bottom:0.75rem; font-size:0.83rem; font-weight:600; }
   details.dirty-list summary { cursor:pointer; font-weight:600; min-height:24px; }
+  details.clean-compact-group { margin:0.45rem 0; border:1px dashed var(--border); border-radius:6px; padding:0.4rem 0.65rem; background:var(--panel); }
+  details.clean-compact-group summary { cursor:pointer; font-size:0.82rem; font-weight:600; color:var(--muted); min-height:24px; }
+  .part-bar { display:flex; height:10px; border-radius:999px; overflow:hidden; background:var(--surface); border:1px solid var(--border); margin:0.35rem 0 0.55rem; }
+  .part-seg-crit { background:var(--crit-fg); }
+  .part-seg-warn { background:var(--warn-fg); }
+  .part-seg-ok { background:var(--ok-fg); }
+  .part-seg-info { background:var(--accent); }
+  .part-legend { display:flex; flex-wrap:wrap; gap:0.6rem; font-size:0.78rem; color:var(--muted); margin-bottom:0.65rem; }
   ul.unc-list { margin:0; padding-left:1.2rem; font-size:0.84rem; color:var(--text); }
   ul.unc-list li { margin-bottom:0.3rem; overflow-wrap:anywhere; }
 </style>
@@ -1617,6 +1842,7 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
         <button type="button" class="f-btn" id="reset-reviewed-btn">Reset Reviewed</button>
       </div>
     </div>
+    <div id="risk-progress-bar"></div>
     <div id="chapters"></div>
   </section>
   <section class="card">
@@ -1733,36 +1959,117 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
     try { localStorage.setItem(revStoreKey, JSON.stringify(Object.fromEntries(Object.entries(reviewedMap)))); } catch {}
   }
 
+  const openCompactGroups = new Set();
+
+  function isCleanChapterRow(r) {
+    const confirmed = Number(r.confirmed ?? 0);
+    const lead = Number(r.lead ?? 0);
+    if (!Number.isFinite(confirmed) || !Number.isFinite(lead) || confirmed > 0 || lead > 0) return false;
+    if (r.unsettled === true || r.hasUnsettledChild === true) return false;
+    if (r.effectiveSettled === false || r.settled === false) return false;
+    const st = String(r.status ?? "").trim().toLowerCase();
+    if (st === "fail" || st === "error" || st === "not-run" || st === "not_run" || st === "unsettled" || st === "dirty" || st === "stale") return false;
+    const ts = String(r.trustState ?? r.trust_state ?? r.effectiveState ?? "").trim().toLowerCase();
+    if (ts && ts !== "reviewed" && ts !== "enforced" && ts !== "proved") return false;
+    return true;
+  }
+
+  function renderProgressPartitionBar(items) {
+    const total = items.length;
+    const barEl = document.getElementById("risk-progress-bar");
+    if (!barEl) return;
+    if (d.progressPartition && d.progressPartition.ok === false) {
+      barEl.innerHTML = '<div class="trunc-box">PARTITION MISMATCH: ' + esc(d.progressPartition.error || "server partition inconsistent") + '</div>';
+      return;
+    }
+    let cCrit = 0; let cWarn = 0; let cCleanDone = 0; let cCleanTodo = 0;
+    for (const r of items) {
+      if (Number(r.confirmed || 0) > 0) cCrit += 1;
+      else if (!isCleanChapterRow(r)) cWarn += 1;
+      else if (reviewedMap[r.path] === true) cCleanDone += 1;
+      else cCleanTodo += 1;
+    }
+    const parts = [
+      { id: "confirmed", label: "CONFIRMED", count: cCrit, tone: "crit" },
+      { id: "lead-unsettled", label: "LEAD/Unsettled", count: cWarn, tone: "warn" },
+      { id: "clean-reviewed", label: "Clean Reviewed", count: cCleanDone, tone: "ok" },
+      { id: "clean-pending", label: "Clean Pending", count: cCleanTodo, tone: "info" },
+    ];
+    const sum = parts.reduce((acc, p) => acc + p.count, 0);
+    const expectedTotal = Number.isInteger(d.changedFiles) && d.changedFiles > total ? d.changedFiles : total;
+    if (sum !== expectedTotal) {
+      barEl.innerHTML = '<div class="trunc-box">PARTITION MISMATCH: sum(parts)=' + sum + ' !== total=' + expectedTotal + ' (' + (expectedTotal - sum) + ' unmapped changed file(s))</div>';
+      return;
+    }
+    const segs = expectedTotal > 0
+      ? parts.filter(p => p.count > 0).map(p => '<div class="part-seg-' + esc(p.tone) + '" style="width:' + ((100 * p.count) / expectedTotal).toFixed(2) + '%" title="' + esc(p.label + ': ' + p.count) + '"></div>').join("")
+      : "";
+    const legend = parts.map(p => '<span>' + esc(p.label) + ': <strong>' + p.count + '</strong></span>').join("") + '<span>Total: <strong>' + expectedTotal + '</strong> (sum verified)</span>';
+    barEl.innerHTML = '<div class="part-bar">' + segs + '</div><div class="part-legend">' + legend + '</div>';
+  }
+
   function renderChapters(focusPath = "") {
     const groups = new Map();
     for (const item of d.readingOrder || []) {
       if (!groups.has(item.chapter)) groups.set(item.chapter, []);
       groups.get(item.chapter).push(item);
     }
-    const total = (d.readingOrder || []).length;
-    const done = (d.readingOrder || []).filter(r => reviewedMap[r.path] === true).length;
+    const items = d.readingOrder || [];
+    const total = items.length;
+    const done = items.filter(r => reviewedMap[r.path] === true).length;
     document.getElementById("review-progress").textContent = done + " / " + total + " reviewed";
+    renderProgressPartitionBar(items);
     const el = document.getElementById("chapters");
     if (!groups.size) {
       el.innerHTML = '<div class="sub">No changed files reported for this range.</div>';
       return;
     }
+    const renderOneRow = (r) => {
+      const checked = reviewedMap[r.path] === true;
+      return '<div class="chapter-row' + (checked ? " reviewed" : "") + '" id="' + esc(r.diffAnchor) + '">' +
+        '<div class="chk-wrap">' +
+          '<input type="checkbox" class="rev-chk" data-path="' + esc(r.path) + '" aria-label="Mark ' + esc(r.path) + ' as reviewed"' + (checked ? " checked" : "") + '>' +
+          '<div><a class="diff-link" href="' + esc(diffHref(r.diffAnchor, 1)) + '">' + esc(r.path) + '</a>' +
+          '<div class="sub">score ' + esc(r.score) + ' · ' + esc((r.reasons || []).join(", ")) + '</div></div>' +
+        '</div>' +
+        '<div class="row-meta">' +
+          (r.confirmed ? '<span class="pill pill-crit">' + r.confirmed + ' CONFIRMED</span>' : '') +
+          (r.lead ? '<span class="pill pill-warn">' + r.lead + ' LEAD</span>' : '') +
+          (r.trustState && !isCleanChapterRow(r) ? '<span class="pill pill-warn">' + esc(r.trustState) + '</span>' : '') +
+          (r.status && !isCleanChapterRow(r) ? '<span class="pill pill-warn">' + esc(r.status) + '</span>' : '') +
+        '</div></div>';
+    };
     el.innerHTML = [...groups.entries()].map(([chap, rows]) => {
-      const rowsHtml = rows.map(r => {
-        const checked = reviewedMap[r.path] === true;
-        return '<div class="chapter-row' + (checked ? " reviewed" : "") + '" id="' + esc(r.diffAnchor) + '">' +
-          '<div class="chk-wrap">' +
-            '<input type="checkbox" class="rev-chk" data-path="' + esc(r.path) + '" aria-label="Mark ' + esc(r.path) + ' as reviewed"' + (checked ? " checked" : "") + '>' +
-            '<div><a class="diff-link" href="' + esc(diffHref(r.diffAnchor, 1)) + '">' + esc(r.path) + '</a>' +
-            '<div class="sub">score ' + esc(r.score) + ' · ' + esc((r.reasons || []).join(", ")) + '</div></div>' +
-          '</div>' +
-          '<div class="row-meta">' +
-            (r.confirmed ? '<span class="pill pill-crit">' + r.confirmed + ' CONFIRMED</span>' : '') +
-            (r.lead ? '<span class="pill pill-warn">' + r.lead + ' LEAD</span>' : '') +
-          '</div></div>';
-      }).join("");
-      return '<div class="chapter-block"><h3>' + esc(chap) + ' (' + rows.length + ')</h3>' + rowsHtml + '</div>';
+      const chunks = [];
+      let cleanRun = [];
+      let groupIdx = 0;
+      const flushClean = () => {
+        if (!cleanRun.length) return;
+        if (cleanRun.length >= 5) {
+          const gKey = chap + "::" + groupIdx;
+          groupIdx += 1;
+          const isOpen = openCompactGroups.has(gKey) ? " open" : "";
+          chunks.push('<details class="clean-compact-group" data-group-key="' + esc(gKey) + '"' + isOpen + '><summary>' + cleanRun.length + ' clean files compacted (expand to inspect)</summary>' + cleanRun.map(renderOneRow).join("") + '</details>');
+        } else {
+          for (const item of cleanRun) chunks.push(renderOneRow(item));
+        }
+        cleanRun = [];
+      };
+      for (const r of rows) {
+        if (isCleanChapterRow(r)) cleanRun.push(r);
+        else { flushClean(); chunks.push(renderOneRow(r)); }
+      }
+      flushClean();
+      return '<div class="chapter-block"><h3>' + esc(chap) + ' (' + rows.length + ')</h3>' + chunks.join("") + '</div>';
     }).join("");
+    el.querySelectorAll("details.clean-compact-group").forEach(det => {
+      det.addEventListener("toggle", () => {
+        const key = det.dataset.groupKey;
+        if (!key) return;
+        if (det.open) openCompactGroups.add(key);
+        else openCompactGroups.delete(key);
+      });
+    });
     el.querySelectorAll(".rev-chk").forEach(chk => {
       chk.addEventListener("change", () => {
         const p = chk.dataset.path;
@@ -1801,9 +2108,11 @@ export function renderPrRiskMapHtml({ title = "PR Risk Map", base = "main", head
   }
 
   const trunc = d.truncation || {};
-  document.getElementById("truncation-box").innerHTML = trunc.truncated
-    ? '<div class="trunc-box">Context pack truncated: cappedSymbols=' + esc(trunc.cappedSymbols) + ', cappedNeighbors=' + esc(trunc.cappedNeighbors) + ', cappedUncertainties=' + esc(trunc.cappedUncertainties) + ' (scanned ' + esc(trunc.scannedSymbols) + '/' + esc(trunc.totalSymbols) + ' symbols; included ' + esc(trunc.includedNeighbors) + '/' + esc(trunc.totalNeighborsFound) + ' neighbors).</div>'
-    : '<div class="sub" style="margin-bottom:0.5rem;">Context pack complete: 0 truncated symbols, neighbors, or uncertainties.</div>';
+  document.getElementById("truncation-box").innerHTML = !d.contextPackSupplied
+    ? '<div class="sub" style="margin-bottom:0.5rem;">Context pack not recorded (static diff findings only).</div>'
+    : trunc.truncated
+      ? '<div class="trunc-box">Context pack truncated: cappedSymbols=' + esc(trunc.cappedSymbols) + ', cappedNeighbors=' + esc(trunc.cappedNeighbors) + ', cappedUncertainties=' + esc(trunc.cappedUncertainties) + ' (scanned ' + esc(trunc.scannedSymbols) + '/' + esc(trunc.totalSymbols) + ' symbols; included ' + esc(trunc.includedNeighbors) + '/' + esc(trunc.totalNeighborsFound) + ' neighbors).</div>'
+      : '<div class="sub" style="margin-bottom:0.5rem;">Context pack complete: 0 truncated symbols, neighbors, or uncertainties.</div>';
 
   document.getElementById("uncertainties-body").innerHTML = (d.uncertainties || []).map(u =>
     '<li>' + esc(u) + '</li>'

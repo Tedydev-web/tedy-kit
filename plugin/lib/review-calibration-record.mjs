@@ -1,5 +1,6 @@
 import { atomicWriteSync } from "./hook-io.mjs";
 import { parseCalibration, sourceTerm } from "./review-calibration.mjs";
+import { TRUST_STATES, normalizeTrustRecord } from "./trust-state.mjs";
 
 const SECTION = "## Settled decisions";
 const oneLine = (value) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
@@ -46,6 +47,44 @@ export function recordItem(text, options) {
   const source = field(options, "source");
   const pins = parts(field(options, "pin", false)).map(pinEntry);
   const revisit = field(options, "revisit", false);
+  const rawTrust = field(options, "trust", false);
+  const reviewedBy = oneLine(options["reviewed-by"] ?? options.reviewedBy);
+  const reviewedOn = oneLine(options["reviewed-on"] ?? options.reviewedOn);
+  const reviewEvidence = oneLine(options["review-evidence"] ?? options.reviewEvidence);
+  const reviewedDiffHash = oneLine(options["reviewed-diff-hash"] ?? options.reviewedDiffHash);
+  const dependsOn = oneLine(options["depends-on"] ?? options.dependsOn);
+  const hasTrustInput = Boolean(rawTrust || reviewedBy || reviewedOn || reviewEvidence || reviewedDiffHash || dependsOn);
+  const trustLines = [];
+  if (hasTrustInput) {
+    const stateValue = rawTrust ? rawTrust.toLowerCase() : "unreviewed";
+    if (!TRUST_STATES.includes(stateValue)) {
+      throw new Error(`--trust must be one of ${TRUST_STATES.join(", ")}, not ${JSON.stringify(rawTrust)}`);
+    }
+    const norm = normalizeTrustRecord({
+      state: stateValue,
+      reviewed_by: reviewedBy,
+      reviewed_on: reviewedOn,
+      review_evidence: reviewEvidence,
+      reviewed_diff_hash: reviewedDiffHash,
+      depends_on: dependsOn,
+    });
+    if (stateValue === "reviewed" && norm.demoted) {
+      if (norm.downgradeReason === "agent-cannot-self-certify-reviewed") {
+        throw new Error(`--trust reviewed cannot be certified by agent/bot ${JSON.stringify(reviewedBy)}; use agent-reviewed or a human reviewer`);
+      }
+      const details = [
+        ...norm.missingFields.map((f) => `missing ${f}`),
+        ...norm.invalidFields.map((f) => `invalid ${f}`),
+      ].join(", ");
+      throw new Error(`--trust reviewed requires valid human review fields (${details})`);
+    }
+    trustLines.push(`- Trust: ${norm.effectiveState}`);
+    if (norm.reviewed_by) trustLines.push(`- Reviewed-by: ${norm.reviewed_by}`);
+    if (norm.reviewed_on) trustLines.push(`- Reviewed-on: ${norm.reviewed_on}`);
+    if (norm.review_evidence) trustLines.push(`- Review-evidence: ${norm.review_evidence}`);
+    if (norm.reviewed_diff_hash) trustLines.push(`- Reviewed-diff-hash: ${norm.reviewed_diff_hash}`);
+    if (norm.depends_on.length) trustLines.push(`- Depends-on: ${norm.depends_on.join("; ")}`);
+  }
   const block = [
     `### ${title}`,
     `- Kind: ${options.kind}`,
@@ -54,6 +93,7 @@ export function recordItem(text, options) {
     `- Source: ${/\d{4}-\d{2}-\d{2}/.test(source) ? source : `${source}, ${options.today}`}`,
     ...(pins.length ? [`- Pin: ${pins.join("; ")}`] : []),
     ...(revisit ? [`- Revisit: ${revisit}`] : []),
+    ...trustLines,
   ];
   const [item] = parseCalibration(`${block.join("\n")}\n`).items;
   const duplicate = parseCalibration(text).items.find((existing) => triggerKey(existing) === triggerKey(item));
