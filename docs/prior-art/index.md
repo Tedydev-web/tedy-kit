@@ -91,10 +91,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Native Antigravity plugins read `<plugin-root>/hooks.json` (named-group format, flat arrays on `SessionStart` and `Stop`) and never stage `hooks/hooks.json`
   - Prefix generated skill and agent names (`tedy-*`) so kebab-case skill folders never collide with user or third-party skills in `~/.gemini/config/`
 - [facebookresearch/code-proof](facebookresearch-code-proof.md): you design pre-edit test or spec freeze hashes, anti-self-certification provenance, offline AST import invariants, verdict output defanging, or clean-archive release checks
-  - Freeze untracked red-step test files with a SHA-256 and assertion baseline before the first source edit
+  - Freeze untracked red-step test files and transitively imported local test helpers with a SHA-256 baseline, anti-shadowing primitive checks, and `.gitignore` guards before the first source edit
   - Enforce offline/no-network invariants statically across `plugin/gates/`, `plugin/hooks/`, and `CLI_CAPABILITIES` (`networkWrite=false`) instead of metadata declarations alone
-  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` alongside its detached smoke worktree
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence), defang child stdout prefixes matching harness verdicts, and triage findings into confirmed/model-error/tooling-failure/domain-gap/unresolved
+  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
+  - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
+  - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
 - [fagenorn/nix-config](nix-config.md): you hold each agent's model and effort to a declared matrix
   - Pin each agent's `model` and `effort` against one declared matrix and fail on drift or omission (Q20, S32)
   - Pin the exact set of agents that omit CLAUDE.md, so adding or dropping the flag is a visible test change (Q16, S32)
@@ -946,10 +948,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A fix to one writer's guard is applied to its sibling writer and to the next field with the same failure (S17)
   - The reference's cites for S4 and S14 do not show the mechanism at this sha
 - [facebookresearch/code-proof](facebookresearch-code-proof.md): you design pre-edit test or spec freeze hashes, anti-self-certification provenance, offline AST import invariants, verdict output defanging, or clean-archive release checks
-  - Freeze untracked red-step test files with a SHA-256 and assertion baseline before the first source edit
+  - Freeze untracked red-step test files and transitively imported local test helpers with a SHA-256 baseline, anti-shadowing primitive checks, and `.gitignore` guards before the first source edit
   - Enforce offline/no-network invariants statically across `plugin/gates/`, `plugin/hooks/`, and `CLI_CAPABILITIES` (`networkWrite=false`) instead of metadata declarations alone
-  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` alongside its detached smoke worktree
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence), defang child stdout prefixes matching harness verdicts, and triage findings into confirmed/model-error/tooling-failure/domain-gap/unresolved
+  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
+  - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
+  - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
 - [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
   - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
   - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
@@ -1222,10 +1226,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [dubzzz/fast-check](dubzzz-fast-check.md): you fuzz shell/diff/comment parsers with seed-reproducible PRNG shrinking or verify stateful gate/grant invariants against a reference model
   - Audit shell, diff, and comment parsers with seed-reproducible grammar fuzzers, batched `bash` subshell differential oracles, and shrink-only leak ratchets
 - [facebookresearch/code-proof](facebookresearch-code-proof.md): you design pre-edit test or spec freeze hashes, anti-self-certification provenance, offline AST import invariants, verdict output defanging, or clean-archive release checks
-  - Freeze untracked red-step test files with a SHA-256 and assertion baseline before the first source edit
+  - Freeze untracked red-step test files and transitively imported local test helpers with a SHA-256 baseline, anti-shadowing primitive checks, and `.gitignore` guards before the first source edit
   - Enforce offline/no-network invariants statically across `plugin/gates/`, `plugin/hooks/`, and `CLI_CAPABILITIES` (`networkWrite=false`) instead of metadata declarations alone
-  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` alongside its detached smoke worktree
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence), defang child stdout prefixes matching harness verdicts, and triage findings into confirmed/model-error/tooling-failure/domain-gap/unresolved
+  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
+  - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
+  - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
 - [flavien-ia/claude-plugin-port](claude-plugin-port.md): you compile a Claude Code plugin into a native Google Antigravity bundle, pass hook event names via argv, or swap installed plugin directories without duplicate discovery
   - Self-checking scripts inside a compiled Antigravity bundle must resolve the canonical Claude source outside the bundle instead of assuming `.claude-plugin/plugin.json` and `hooks/hooks.json` sit beside them
   - Pass the hook event name on `argv[2]` in `hooks.json` and prefer `toolCall.args.Cwd` for `run_command` working directory resolution
@@ -1837,10 +1843,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A fix to one writer's guard is applied to its sibling writer and to the next field with the same failure (S17)
   - The reference's cites for S4 and S14 do not show the mechanism at this sha
 - [facebookresearch/code-proof](facebookresearch-code-proof.md): you design pre-edit test or spec freeze hashes, anti-self-certification provenance, offline AST import invariants, verdict output defanging, or clean-archive release checks
-  - Freeze untracked red-step test files with a SHA-256 and assertion baseline before the first source edit
+  - Freeze untracked red-step test files and transitively imported local test helpers with a SHA-256 baseline, anti-shadowing primitive checks, and `.gitignore` guards before the first source edit
   - Enforce offline/no-network invariants statically across `plugin/gates/`, `plugin/hooks/`, and `CLI_CAPABILITIES` (`networkWrite=false`) instead of metadata declarations alone
-  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` alongside its detached smoke worktree
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence), defang child stdout prefixes matching harness verdicts, and triage findings into confirmed/model-error/tooling-failure/domain-gap/unresolved
+  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
+  - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
+  - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
 - [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
   - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
   - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
@@ -2125,10 +2133,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [dubzzz/fast-check](dubzzz-fast-check.md): you fuzz shell/diff/comment parsers with seed-reproducible PRNG shrinking or verify stateful gate/grant invariants against a reference model
   - Audit shell, diff, and comment parsers with seed-reproducible grammar fuzzers, batched `bash` subshell differential oracles, and shrink-only leak ratchets
 - [facebookresearch/code-proof](facebookresearch-code-proof.md): you design pre-edit test or spec freeze hashes, anti-self-certification provenance, offline AST import invariants, verdict output defanging, or clean-archive release checks
-  - Freeze untracked red-step test files with a SHA-256 and assertion baseline before the first source edit
+  - Freeze untracked red-step test files and transitively imported local test helpers with a SHA-256 baseline, anti-shadowing primitive checks, and `.gitignore` guards before the first source edit
   - Enforce offline/no-network invariants statically across `plugin/gates/`, `plugin/hooks/`, and `CLI_CAPABILITIES` (`networkWrite=false`) instead of metadata declarations alone
-  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` alongside its detached smoke worktree
-  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence), defang child stdout prefixes matching harness verdicts, and triage findings into confirmed/model-error/tooling-failure/domain-gap/unresolved
+  - Validate a `.git`-free `git archive HEAD` release export (Claude/AGY/Codex bundles + CLI smoke) inside `release.mjs` and precheck all host sync targets with exact `n === 1` markers before mutating any host
+  - Run real SUT source-code mutations on a verified-passing baseline where `infra-error` never counts as `killed`, pair with metamorphic equivalences, targeted Layer-2 bypass checks, and a 3-set `{covered, structural, uncovered}` coverage radar
+  - Defang untrusted child stdout prefixes matching harness verdicts (`| `) and enforce strict 4-state verdict precedence (`error=4 > fail=1 > not-run=3 > pass=0`) plus plain-YAML edge checks and HTML-comment stripping
+  - Keep `agent-reviewed` mechanically distinct from human `reviewed` (requiring reviewer, date, evidence, diff hash) and expand clean-leaf-only graph compaction plus concurrency/distributed/non-vacuity overlays
 - [fsantibanezleal/CAOS_Batuta](caos-batuta.md): you want proof from git history that every green test run came after a red one
   - A red counts only when one of the new tests fails by its own name
   - History replay

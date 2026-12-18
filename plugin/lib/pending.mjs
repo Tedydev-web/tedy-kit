@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { resolveMap } from "./project-map.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { openRegularFileReadOnly } from "./hook-io.mjs";
-import { assessPrMergeReadiness, sanitizePrCommentBody } from "./pr-safety.mjs";
+import { assessPrMergeReadiness, sanitizePrCommentBody, stripHiddenHtmlComments } from "./pr-safety.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { shortenHomePath } from "./shell-segments.mjs";
 
@@ -131,8 +131,10 @@ export const clip = (text, size = 120) => {
   const value = clean(text);
   return value.length > size ? `${value.slice(0, size - 1)}…` : value;
 };
+export const stripHtmlComments = stripHiddenHtmlComments;
+
 export function classifyPendingActionability(text = "", filePath = "") {
-  const raw = String(text ?? "");
+  const raw = stripHtmlComments(text);
   const name = basename(String(filePath ?? ""));
   const explicitBlocked = /^\s*(?:[-*]\s*)?blocked\s+by\s*:\s*(.+)$/im.exec(raw)?.[1]?.trim() ?? "";
   const explicitGated = /^\s*(?:[-*]\s*)?gated\s+by\s*:\s*(.+)$/im.exec(raw)?.[1]?.trim() ?? "";
@@ -150,14 +152,15 @@ export const MORE = "/tedy:pending lists them all";
 const render = (groups, limit) => groups.filter(([, items]) => items.length).map(([title, items]) => `${title}:\n${items.slice(0, limit).map((item) => `- ${clean(item)}`).join("\n")}${items.length > limit ? `\n- … ${items.length - limit} more; ${MORE}` : ""}`).join("\n\n");
 
 export function parseDraftDueDate(filePath, text = "") {
-  const dueLine = /^due:\s*(20\d{2}-\d{2}-\d{2})\b/im.exec(text);
+  const body = stripHtmlComments(text);
+  const dueLine = /^due:\s*(20\d{2}-\d{2}-\d{2})\b/im.exec(body);
   if (dueLine) return dueLine[1];
   const base = basename(filePath, ".md");
   const isoInName = /^\d{6}-\d{4}-(20\d{2}-\d{2}-\d{2})\b/.exec(base);
   if (isoInName) return isoInName[1];
-  const isoInBody = /^(20\d{2}-\d{2}-\d{2})\b/.exec(text.trim());
+  const isoInBody = /^(20\d{2}-\d{2}-\d{2})\b/.exec(body.trim());
   if (isoInBody) return isoInBody[1];
-  const ymdRaw = /^\d{6}-\d{4}-(\d{6})-/.exec(base)?.[1] ?? /^(\d{6})\s+[A-Za-z]/.exec(text.trim())?.[1];
+  const ymdRaw = /^\d{6}-\d{4}-(\d{6})-/.exec(base)?.[1] ?? /^(\d{6})\s+[A-Za-z]/.exec(body.trim())?.[1];
   if (ymdRaw) {
     const yy = Number(ymdRaw.slice(0, 2));
     const mm = Number(ymdRaw.slice(2, 4));
@@ -481,7 +484,7 @@ export function collectPendingSummary(
     let sample = "";
     let ageDays = 0;
     try {
-      sample = readFileSync(file, "utf8").slice(0, 600);
+      sample = stripHtmlComments(readFileSync(file, "utf8")).slice(0, 600);
       const st = statSync(file);
       ageDays = Math.max(0, Math.floor((nowMs - st.mtimeMs) / 86_400_000));
     } catch {}

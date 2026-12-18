@@ -229,8 +229,8 @@ test("the manifest is refused when the evidence does not back its claim", () => 
   refused([seen({ seen: undefined })], /items\[0\]\.seen: text is missing/);
   refused([notRun({ reason: " " })], /items\[0\]\.reason: text is missing/);
   refused([notRun({ seen: "It worked" })], /items\[0\]\.seen: an item that was not run has nothing seen/);
-  refused([seen({ reason: "x" })], /items\[0\]\.reason: belongs to a "not-run" item/);
-  refused([seen({ status: "passed" })], /items\[0\]\.status: must be "seen", "fail" or "not-run"/);
+  refused([seen({ reason: "x" })], /items\[0\]\.reason: belongs to a "not-run" or "error" item/);
+  refused([seen({ status: "passed" })], /items\[0\]\.status: must be "seen", "fail", "not-run" or "error"/);
   refused([seen({ media: [{ file: "shots/missing.png" }] })], /shots\/missing\.png does not exist/);
   refused([seen({ media: [{ file: "../outside.png" }] })], /must be a relative path inside the manifest's folder/);
   refused([seen({ media: [{ file: join(dir, "shots", "phone.png") }] })], /must be a relative path inside the manifest's folder/);
@@ -282,8 +282,8 @@ test("a failed item needs what was seen and its media, and is shown as failed ah
   const failed = seen({ status: "fail", title: "Header stays in view", media: [{ file: "shots/phone.png", caption: "after a scroll", marks: [{ x: 10, y: 20, width: 300, height: 40, label: "the header row is gone" }] }] });
   assert.deepEqual(problems(manifest([failed]), dir), []);
   assert.ok(problems(manifest([{ ...failed, media: [] }]), dir).some((line) => /marked "fail" needs at least one screenshot or video/.test(line)));
-  assert.ok(problems(manifest([{ ...failed, reason: "no clock" }]), dir).some((line) => /belongs to a "not-run" item/.test(line)));
-  assert.ok(problems(manifest([{ ...failed, status: "failed" }]), dir).some((line) => /must be "seen", "fail" or "not-run"/.test(line)));
+  assert.ok(problems(manifest([{ ...failed, reason: "no clock" }]), dir).some((line) => /belongs to a "not-run" or "error" item/.test(line)));
+  assert.ok(problems(manifest([{ ...failed, status: "failed" }]), dir).some((line) => /must be "seen", "fail", "not-run" or "error"/.test(line)));
   const html = render(manifest([seen(), failed, notRun()]), dir, "en");
   assert.match(html, /3 items · 1 run · 1 not run · 1 failed/);
   assert.match(html, /class="card fail"/);

@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { activeCodexDirs, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, stripManagedAgentsBlock, stripManagedCodexHooks } from "./codex-build.mjs";
-export { activeCodexDirs, codexDir, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, syncCodex } from "./codex-build.mjs";
+import { activeCodexDirs, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, precheckCodexTarget, stripManagedAgentsBlock, stripManagedCodexHooks } from "./codex-build.mjs";
+export { activeCodexDirs, codexDir, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, precheckCodexTarget, syncCodex, validateManagedAgentsBlock } from "./codex-build.mjs";
 export { runCodexHookCli } from "./codex-hook.mjs";
 export { collectEffectiveConfig, formatEffectiveConfigText } from "./config-explain.mjs";
 
@@ -877,4 +877,91 @@ export function syncClaudePluginCache({ env = process.env, installedPluginsFile,
     };
   }
   return { ok: true, skipped: false, reason: "updated", updated, warnings, check: after };
+}
+
+export function precheckAllHostTargets({
+  sourceDir,
+  gemini,
+  codex,
+  claudeSettings,
+  env,
+  installedPluginsFile,
+  expectedPluginDir,
+  extraChecks = [],
+} = {}) {
+  const errors = [];
+  if (sourceDir !== undefined) {
+    const src = typeof sourceDir === "string" && sourceDir.trim() ? resolve(sourceDir) : null;
+    const manifestFile = src ? join(src, ".claude-plugin", "plugin.json") : null;
+    if (!manifestFile || !existsSync(manifestFile)) {
+      errors.push(`cannot locate canonical plugin source (.claude-plugin/plugin.json)${manifestFile ? `: ${manifestFile}` : ""}`);
+    } else {
+      try {
+        if (!statSync(manifestFile).isFile()) {
+          errors.push(`canonical plugin manifest is not a regular file: ${manifestFile}`);
+        } else {
+          const parsed = JSON.parse(readFileSync(manifestFile, "utf8"));
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            errors.push(`invalid canonical plugin manifest JSON object: ${manifestFile}`);
+          }
+        }
+      } catch (error) {
+        errors.push(`invalid canonical plugin manifest ${manifestFile}: ${error.message}`);
+      }
+    }
+  }
+  if (claudeSettings && existsSync(claudeSettings)) {
+    try {
+      if (!statSync(claudeSettings).isFile()) {
+        errors.push(`refusing to overwrite non-file Claude settings path ${claudeSettings}`);
+      } else {
+        const parsed = JSON.parse(readFileSync(claudeSettings, "utf8"));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          errors.push(`refusing to overwrite non-object Claude settings file ${claudeSettings}`);
+        } else if (parsed.permissions !== undefined) {
+          if (!parsed.permissions || typeof parsed.permissions !== "object" || Array.isArray(parsed.permissions)) {
+            errors.push(`invalid Claude settings permissions object in ${claudeSettings}`);
+          } else {
+            if (parsed.permissions.ask !== undefined && !Array.isArray(parsed.permissions.ask)) {
+              errors.push(`invalid Claude settings permissions.ask array in ${claudeSettings}`);
+            }
+            if (parsed.permissions.deny !== undefined && !Array.isArray(parsed.permissions.deny)) {
+              errors.push(`invalid Claude settings permissions.deny array in ${claudeSettings}`);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      errors.push(`refusing to overwrite invalid Claude settings file ${claudeSettings}: ${error.message}`);
+    }
+  }
+  if (env || installedPluginsFile) {
+    const cacheCheck = checkClaudePluginCache({
+      env: env ?? process.env,
+      installedPluginsFile,
+      expectedPluginDir: expectedPluginDir ?? (typeof sourceDir === "string" && sourceDir.trim() ? sourceDir : undefined),
+    });
+    if (cacheCheck.status === "unreadable") {
+      errors.push(`unreadable Claude plugin registry: ${cacheCheck.detail}`);
+    }
+  }
+  if (gemini && typeof sourceDir === "string" && sourceDir.trim()) {
+    const gTarget = resolve(join(resolve(gemini), "config", "plugins", "tedy"));
+    if (resolve(sourceDir) === gTarget) {
+      errors.push(`sourceDir cannot equal target Antigravity plugin directory: ${gTarget}`);
+    }
+  }
+  for (const checkFn of extraChecks) {
+    try {
+      const res = typeof checkFn === "function" ? checkFn() : null;
+      if (res && !res.ok && Array.isArray(res.errors)) errors.push(...res.errors);
+    } catch (error) {
+      errors.push(`host precheck error: ${error.message}`);
+    }
+  }
+  for (const cDir of normalizeCodexList(codex)) {
+    const res = precheckCodexTarget({ sourceDir, codex: cDir });
+    if (!res.ok) errors.push(...res.errors);
+  }
+  return { ok: errors.length === 0, errors: [...new Set(errors)] };
 }
