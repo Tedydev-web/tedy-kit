@@ -2578,7 +2578,7 @@
       "date": "2026-12-02",
       "authority": "governing",
       "position": "test-proof",
-      "statusLine": "Status: accepted 2026-12-02 (user decision after the X-first research run: \"P1: dò test bị làm yếu (Khuyến nghị)\", with its five-line plan). Amends [ADR 0010](0010-dev-red-step-and-honest-green.md), which left the weakening detector unmeasured, not rejected, and kept it out of the live flow.",
+      "statusLine": "Status: accepted 2026-12-02 (user decision after the X-first research run: \"P1: dò test bị làm yếu (Khuyến nghị)\", with its five-line plan). Amends [ADR 0010](0010-dev-red-step-and-honest-green.md), which left the weakening detector unmeasured, not rejected, and kept it out of the live flow. Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (adds worktree-scoped SHA-256 freeze for untracked red-step test files via `--freeze`/`--check-freeze`/`--clear-freeze`).",
       "decisionBullets": [
         "**One detector, two callers.** The rules move from the eval grader into `plugin/lib/weakened-tests.mjs`, with the shim `plugin/scripts/weakened-tests.mjs --base <ref>`. The script ",
         "a test file that was deleted;",
@@ -2593,7 +2593,12 @@
           "kind": "amends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0101",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0063"
       ],
@@ -4154,7 +4159,7 @@
       "date": "2026-12-07",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-07 (user decisions: ship Track 4 — the final track of the 100%-manifest 29-project distillation approved in-thread — adding a zero-dependency loopback Anthropic `/v1/messages` SSE/JSON model fixture for `$0` offline Claude smoke verification, deterministic blinding/swapped-pair/pass@k-vs-pass^k/canary-matrix/plant-a-defect/temporal-DAG/`EVAL_REPORT_UNPLANTED_ZERO`/4-stage-Witness eval primitives in `plugin/lib/eval-rubric-harness.mjs` + `plugin/lib/verified-eval.mjs`, a 4-invariant dual-host packaging/upgrade/uninstall acceptance suite in `plugin/lib/distribution-acceptance.mjs`, and per-cwd/default session isolation for `plugin/lib/outbox.mjs` + `plugin/lib/action-grant.mjs` while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (closing pre-existing wildcard `session === \"default\"` grant/staged asymmetry in `plugin/lib/action-grant.mjs`) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md) (Track 6 `0444` read-only grader materialization, `A/A` noise-floor estimator, and pre-edit auto-rollback) and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) (enforces the v0.56.0 kill criterion by pruning 16 zero-caller exports from `plugin/lib/eval-rubric-harness.mjs` while keeping the 5 live witness, snapshot, and A/A noise-floor helpers).",
+      "statusLine": "Status: accepted 2026-12-07 (user decisions: ship Track 4 — the final track of the 100%-manifest 29-project distillation approved in-thread — adding a zero-dependency loopback Anthropic `/v1/messages` SSE/JSON model fixture for `$0` offline Claude smoke verification, deterministic blinding/swapped-pair/pass@k-vs-pass^k/canary-matrix/plant-a-defect/temporal-DAG/`EVAL_REPORT_UNPLANTED_ZERO`/4-stage-Witness eval primitives in `plugin/lib/eval-rubric-harness.mjs` + `plugin/lib/verified-eval.mjs`, a 4-invariant dual-host packaging/upgrade/uninstall acceptance suite in `plugin/lib/distribution-acceptance.mjs`, and per-cwd/default session isolation for `plugin/lib/outbox.mjs` + `plugin/lib/action-grant.mjs` while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md), and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (closing pre-existing wildcard `session === \"default\"` grant/staged asymmetry in `plugin/lib/action-grant.mjs`) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md) (Track 6 `0444` read-only grader materialization, `A/A` noise-floor estimator, and pre-edit auto-rollback) and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) (enforces the v0.56.0 kill criterion by pruning 16 zero-caller exports from `plugin/lib/eval-rubric-harness.mjs` while keeping the 5 live witness, snapshot, and A/A noise-floor helpers), and [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (adds Codex clean-room distribution acceptance and `.git`-free `git archive` release smoke to `plugin/lib/distribution-acceptance.mjs`).",
       "decisionBullets": [
         "**Zero-dep loopback Anthropic fixture (`plugin/lib/anthropic-model-fixture.mjs` + `plugin/lib/dual-host-smoke.mjs` `fixture-smoke`).**",
         "Bind strictly to `127.0.0.1:0`, enforce an immediate `2 MiB` body cap (`413`), strip transport auth/secret/session headers before recording incoming payloads (`claude-incoming-N.js",
@@ -4196,6 +4201,10 @@
         },
         {
           "id": "0100",
+          "kind": "extends"
+        },
+        {
+          "id": "0101",
           "kind": "extends"
         }
       ],
@@ -5322,7 +5331,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md).",
+      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke).",
       "decisionBullets": [
         "**First-class OpenAI Codex `0.178+` host adapter (`plugin/lib/codex-build.mjs`, `plugin/lib/codex-hook.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/prof",
         "Add `buildCodexPlugin` and `syncCodex` in `plugin/lib/codex-build.mjs` compiling `.codex-plugin/plugin.json`, `skills/tedy-<role>/` (rewriting `AskUserQuestion` -> `request_user_in",
@@ -5345,7 +5354,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0101",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0100"
       ],
@@ -5374,6 +5388,65 @@
         "plugin/lib/verified-eval.mjs",
         "plugin/shared/agent-core.md",
         "plugin/skills/dev/evals/harness/response-eval.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0101",
+      "file": "docs/adr/0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md",
+      "title": "Untracked red-test freeze, static offline gate/CLI invariants, and clean-archive multi-host release smoke",
+      "date": "2026-12-18",
+      "authority": "governing",
+      "position": "test-proof",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved clean-room distillation of three high-ROI mechanical invariants from `facebookresearch/code-proof` on `v0.77.1`). Extends [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md).",
+      "decisionBullets": [
+        "**Worktree-scoped untracked red-test freeze (`plugin/lib/weakened-tests.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/shared/scripted-checks.md`).**",
+        "Add `--freeze <file...>`, `--check-freeze`, and `--clear-freeze` modes to `weakened-tests.mjs` (preserving `47` top-level CLIs). `--freeze` writes an atomic `0600` SHA-256 + baseli",
+        "`weakenedTests(repo, base)` automatically runs `checkFrozenRedTests(repo)` alongside committed diff checks, reporting deleted red tests, external symlink replacements, any post-red",
+        "Restrict `CLI_CAPABILITIES[\"weakened-tests.mjs\"]` `readPredicate` (blocking both `--freeze`/`--clear-freeze` and `--freeze=`/`--clear-freeze=` forms) so state-mutating freeze opera",
+        "**Pure offline `secret-redact.mjs` extraction and static offline/CLI invariants (`plugin/lib/secret-redact.mjs`, `plugin/lib/api-request.mjs`, `plugin/lib/hook-io.mjs`, `plugin/lib",
+        "Extract `SECRET_SHAPE` and `redact` into zero-network `plugin/lib/secret-redact.mjs` (re-exported from `plugin/lib/api-request.mjs` for full compatibility) and keep `secret-redact."
+      ],
+      "predecessors": [
+        {
+          "id": "0063",
+          "kind": "extends"
+        },
+        {
+          "id": "0081",
+          "kind": "extends"
+        },
+        {
+          "id": "0100",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0101"
+      ],
+      "livePaths": [
+        "AGENTS.md",
+        "plugin/deployers/",
+        "plugin/lib/api-request.mjs",
+        "plugin/lib/cli-registry.mjs",
+        "plugin/lib/codex-build.mjs",
+        "plugin/lib/deploy-inventory.mjs",
+        "plugin/lib/distribution-acceptance.mjs",
+        "plugin/lib/evidence.mjs",
+        "plugin/lib/hook-io.mjs",
+        "plugin/lib/infra-run-secrets.mjs",
+        "plugin/lib/kit-governance-checks.mjs",
+        "plugin/lib/kit-invariants-registry.mjs",
+        "plugin/lib/project-map.mjs",
+        "plugin/lib/public-scan.mjs",
+        "plugin/lib/release.mjs",
+        "plugin/lib/secret-redact.mjs",
+        "plugin/lib/session-search.mjs",
+        "plugin/lib/weakened-tests.mjs",
+        "plugin/shared/scripted-checks.md",
+        "plugin/skills/dev/SKILL.md",
+        "plugin/trackers/"
       ],
       "historicalPaths": []
     }
@@ -6632,6 +6705,24 @@
       "target": "0083",
       "kind": "extends",
       "clause": "Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `pl"
+    },
+    {
+      "source": "0101",
+      "target": "0063",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (adds worktree-scoped SHA-256 freeze for untracked red-step test files via `--freeze`/`--c"
+    },
+    {
+      "source": "0101",
+      "target": "0081",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md) (closing pre-existing wildcard `session === \"default\"` grant/staged "
+    },
+    {
+      "source": "0101",
+      "target": "0100",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room"
     }
   ],
   "movedPaths": {
@@ -8825,9 +8916,10 @@
   },
   "surfaceOverlaps": {
     "AGENTS.md": {
-      "totalAdrs": 2,
-      "headAdr": "0086",
+      "totalAdrs": 3,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0086",
         "0069"
       ],
@@ -9110,9 +9202,10 @@
       "historicalAdrs": []
     },
     "plugin/deployers/": {
-      "totalAdrs": 1,
-      "headAdr": "0091",
+      "totalAdrs": 2,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0091"
       ],
       "partiallyAmendedAdrs": [],
@@ -10070,9 +10163,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/api-request.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0092",
+      "totalAdrs": 6,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0092",
         "0078",
         "0076",
@@ -10185,9 +10279,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/cli-registry.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0100",
+      "totalAdrs": 10,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0100",
         "0095",
         "0094",
@@ -10202,9 +10297,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/codex-build.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0100",
+      "totalAdrs": 2,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0100"
       ],
       "partiallyAmendedAdrs": [],
@@ -10301,9 +10397,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/deploy-inventory.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0059",
+      "totalAdrs": 4,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0059",
         "0025"
       ],
@@ -10417,9 +10514,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/distribution-acceptance.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0081",
+      "totalAdrs": 2,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0081"
       ],
       "partiallyAmendedAdrs": [],
@@ -10604,9 +10702,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/evidence.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0090",
+      "totalAdrs": 6,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0090",
         "0076"
       ],
@@ -10828,9 +10927,10 @@
       ]
     },
     "plugin/lib/hook-io.mjs": {
-      "totalAdrs": 17,
-      "headAdr": "0090",
+      "totalAdrs": 18,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0090",
         "0084",
         "0082",
@@ -11160,9 +11260,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/infra-run-secrets.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0025",
+      "totalAdrs": 5,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0025"
       ],
       "partiallyAmendedAdrs": [
@@ -11315,9 +11416,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-governance-checks.mjs": {
-      "totalAdrs": 10,
-      "headAdr": "0100",
+      "totalAdrs": 11,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0100",
         "0098",
         "0096",
@@ -11362,9 +11464,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-invariants-registry.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0098",
+      "totalAdrs": 5,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0098",
         "0091",
         "0084",
@@ -12026,9 +12129,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/project-map.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0100",
+      "totalAdrs": 13,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0100",
         "0067",
         "0064",
@@ -12086,9 +12190,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/public-scan.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0078",
+      "totalAdrs": 5,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0078",
         "0076",
         "0069"
@@ -12291,9 +12396,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/release.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0100",
+      "totalAdrs": 12,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0100",
         "0090",
         "0078",
@@ -12592,6 +12698,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/lib/secret-redact.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0101",
+      "governingAdrs": [
+        "0101"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/session-hooks.mjs": {
       "totalAdrs": 24,
       "headAdr": "0100",
@@ -12679,9 +12794,10 @@
       ]
     },
     "plugin/lib/session-search.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0090",
+      "totalAdrs": 5,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0090",
         "0089",
         "0079",
@@ -13003,9 +13119,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/weakened-tests.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0078",
+      "totalAdrs": 5,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0078",
         "0076",
         "0075",
@@ -13953,9 +14070,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/scripted-checks.md": {
-      "totalAdrs": 5,
-      "headAdr": "0087",
+      "totalAdrs": 6,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0087",
         "0085",
         "0073",
@@ -14322,9 +14440,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/dev/SKILL.md": {
-      "totalAdrs": 22,
-      "headAdr": "0087",
+      "totalAdrs": 23,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0087",
         "0085",
         "0080",
@@ -19372,9 +19491,10 @@
       "historicalAdrs": []
     },
     "plugin/trackers/": {
-      "totalAdrs": 1,
-      "headAdr": "0091",
+      "totalAdrs": 2,
+      "headAdr": "0101",
       "governingAdrs": [
+        "0101",
         "0091"
       ],
       "partiallyAmendedAdrs": [],
@@ -20527,6 +20647,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "specifies"
     },
     {
@@ -22086,7 +22211,7 @@
     },
     {
       "from": "plugin/lib/api-request.mjs",
-      "to": "plugin/lib/unicode-safety.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "imports"
     },
     {
@@ -22486,11 +22611,6 @@
     },
     {
       "from": "plugin/lib/deploy-inventory.mjs",
-      "to": "plugin/lib/api-request.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/lib/deploy-inventory.mjs",
       "to": "plugin/lib/deploy-schema.mjs",
       "kind": "imports"
     },
@@ -22512,6 +22632,11 @@
     {
       "from": "plugin/lib/deploy-inventory.mjs",
       "to": "plugin/lib/project-map-schema.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/deploy-inventory.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "imports"
     },
     {
@@ -22576,8 +22701,23 @@
     },
     {
       "from": "plugin/lib/distribution-acceptance.mjs",
+      "to": "plugin/lib/codex-build.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/distribution-acceptance.mjs",
       "to": "plugin/lib/host-sync.mjs",
       "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/distribution-acceptance.mjs",
+      "to": "plugin/lib/safe-git-env.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/distribution-acceptance.mjs",
+      "to": "plugin/scripts/tedy.mjs",
+      "kind": "cli-call"
     },
     {
       "from": "plugin/lib/doc-comment-file.mjs",
@@ -22886,11 +23026,6 @@
     },
     {
       "from": "plugin/lib/evidence.mjs",
-      "to": "plugin/lib/api-request.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/lib/evidence.mjs",
       "to": "plugin/lib/app-run-record.mjs",
       "kind": "imports"
     },
@@ -22922,6 +23057,11 @@
     {
       "from": "plugin/lib/evidence.mjs",
       "to": "plugin/lib/png-pixels.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/evidence.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "imports"
     },
     {
@@ -23241,12 +23381,12 @@
     },
     {
       "from": "plugin/lib/hook-io.mjs",
-      "to": "plugin/lib/api-request.mjs",
+      "to": "plugin/lib/profile-config.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/hook-io.mjs",
-      "to": "plugin/lib/profile-config.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "imports"
     },
     {
@@ -23401,11 +23541,6 @@
     },
     {
       "from": "plugin/lib/infra-run-secrets.mjs",
-      "to": "plugin/lib/api-request.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/lib/infra-run-secrets.mjs",
       "to": "plugin/lib/deployers.mjs",
       "kind": "imports"
     },
@@ -23417,6 +23552,11 @@
     {
       "from": "plugin/lib/infra-run-secrets.mjs",
       "to": "plugin/lib/infra-run-preview.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/infra-run-secrets.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "imports"
     },
     {
@@ -24361,11 +24501,6 @@
     },
     {
       "from": "plugin/lib/project-map.mjs",
-      "to": "plugin/lib/api-request.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/lib/project-map.mjs",
       "to": "plugin/lib/cli-exit.mjs",
       "kind": "imports"
     },
@@ -24406,6 +24541,11 @@
     },
     {
       "from": "plugin/lib/project-map.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/project-map.mjs",
       "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
     },
@@ -24436,12 +24576,12 @@
     },
     {
       "from": "plugin/lib/public-scan.mjs",
-      "to": "plugin/lib/api-request.mjs",
+      "to": "plugin/lib/cli-exit.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/public-scan.mjs",
-      "to": "plugin/lib/cli-exit.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "imports"
     },
     {
@@ -24637,6 +24777,11 @@
     {
       "from": "plugin/lib/release.mjs",
       "to": "plugin/lib/codex-build.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/release.mjs",
+      "to": "plugin/lib/distribution-acceptance.mjs",
       "kind": "imports"
     },
     {
@@ -24840,6 +24985,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/secret-redact.mjs",
+      "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/session-hooks.mjs",
       "to": "plugin/lib/hook-io.mjs",
       "kind": "imports"
@@ -24916,17 +25066,17 @@
     },
     {
       "from": "plugin/lib/session-search.mjs",
-      "to": "plugin/lib/api-request.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/lib/session-search.mjs",
       "to": "plugin/lib/hook-io.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/session-search.mjs",
       "to": "plugin/lib/kb-search.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/session-search.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
       "kind": "imports"
     },
     {
@@ -32545,6 +32695,51 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/lib/api-request.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/lib/distribution-acceptance.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/lib/kit-invariants-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/lib/secret-redact.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/lib/weakened-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/scripts/weakened-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v078-red-test-freeze-offline-invariants-and-archive-smoke.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/verification-contracts.test.mjs",
       "to": "plugin/shared/app-run.md",
       "kind": "tests"
@@ -32975,7 +33170,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 273,
+      "totalModules": 274,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

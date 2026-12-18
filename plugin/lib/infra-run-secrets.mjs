@@ -1,4 +1,4 @@
-import { redact } from "./api-request.mjs";
+import { redact } from "./secret-redact.mjs";
 import { awsWords } from "./infra-classify-aws.mjs";
 import { packSecretReads, packSyncs } from "./deployers.mjs";
 import { valueOf } from "./infra-run-preview.mjs";

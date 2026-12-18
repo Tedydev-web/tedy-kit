@@ -1,6 +1,6 @@
 # 0063: /tedy:dev lists weakened tests on its commit
 
-Status: accepted 2026-12-02 (user decision after the X-first research run: "P1: dò test bị làm yếu (Khuyến nghị)", with its five-line plan). Amends [ADR 0010](0010-dev-red-step-and-honest-green.md), which left the weakening detector unmeasured, not rejected, and kept it out of the live flow.
+Status: accepted 2026-12-02 (user decision after the X-first research run: "P1: dò test bị làm yếu (Khuyến nghị)", with its five-line plan). Amends [ADR 0010](0010-dev-red-step-and-honest-green.md), which left the weakening detector unmeasured, not rejected, and kept it out of the live flow. Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (adds worktree-scoped SHA-256 freeze for untracked red-step test files via `--freeze`/`--check-freeze`/`--clear-freeze`).
 
 ## Context
 

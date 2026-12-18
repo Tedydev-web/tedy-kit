@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { redact } from "./api-request.mjs";
+import { redact } from "./secret-redact.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { sharedNames } from "./project-map-files.mjs";
 import { check, toJsonSchema } from "./project-map-schema.mjs";

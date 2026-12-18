@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { StringDecoder } from "node:string_decoder";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { defaultAgyBrainDirs, listAgyTranscriptFiles, unwrapAgyArg } from "./agy-transcripts.mjs";
-import { redact } from "./api-request.mjs";
+import { redact } from "./secret-redact.mjs";
 import { openRegularFileReadOnly } from "./hook-io.mjs";
 import { buildFtsQuery, estimateTokensMultilingual, foldVietnameseD } from "./kb-search.mjs";
 import { shortenHomePath } from "./shell-segments.mjs";

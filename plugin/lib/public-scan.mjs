@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SECRET_SHAPE } from "./api-request.mjs";
+import { SECRET_SHAPE } from "./secret-redact.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { stripInvisibleAndControls } from "./unicode-safety.mjs";
 

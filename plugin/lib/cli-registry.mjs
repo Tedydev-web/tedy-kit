@@ -264,7 +264,7 @@ export const CLI_CAPABILITIES = {
   },
   "undo.mjs": { id: "undo", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
   "verify-secret.mjs": { id: "verify-secret", readVerbs: [...HELP_ONLY, "list", "has", "probe"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
-  "weakened-tests.mjs": { id: "weakened-tests", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "weakened-tests.mjs": { id: "weakened-tests", readPredicate: (args) => !args.some((a) => a === "--freeze" || a.startsWith("--freeze=") || a === "--clear-freeze" || a.startsWith("--clear-freeze=")), effects: { writesState: true, networkWrite: false, mutatesHost: false } },
 };
 
 export const TRUSTED_FAST_PATH_BASES = new Set(
