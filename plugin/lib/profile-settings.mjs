@@ -8,10 +8,12 @@ import { ALL_GATES_ON, atomicWriteSync } from "./hook-io.mjs";
 const SETTINGS = Object.freeze({
   ...Object.fromEntries([...PERSONAL_GATES, "pushExempt", "approvals"].map((key) => [key, ["gates", key]])),
   chat: ["language", "chat"],
+  userAddress: ["voice", "userAddress"],
+  agentSelf: ["voice", "agentSelf"],
 });
 
 function settingPath(key) {
-  const short = key.replace(/^(gates|language)\./, "");
+  const short = key.replace(/^(gates|language|voice)\./, "");
   const path = SETTINGS[short];
   if (!path || (key.includes(".") && key !== path.join("."))) throw new Error(`unknown setting "${key}"; settings are ${Object.keys(SETTINGS).join(", ")}`);
   return path;
@@ -83,6 +85,15 @@ function walk(data, segments) {
     node = node[segment];
   }
   return node;
+}
+
+export function effectiveChatLanguage(dir) {
+  try {
+    const value = loadConfig(dir).language.chat;
+    return value === "vi" || value === "en" ? value : "en";
+  } catch {
+    return "en";
+  }
 }
 
 export function setMapValue(file, key, text) {

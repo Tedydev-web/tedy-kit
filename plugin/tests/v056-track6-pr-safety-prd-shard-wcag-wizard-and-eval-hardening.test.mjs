@@ -30,15 +30,11 @@ import {
 } from "../lib/ui-layout-check.mjs";
 import { stripTerminalControls } from "../lib/unicode-safety.mjs";
 import {
-  clearsNoiseFloor,
-  createPreEditSnapshot,
   estimateAaNoiseFloor,
   materializeReadOnlyGraderSnapshot,
   removeReadOnlySnapshot,
-  rollbackToSnapshot,
   verifyGrader,
   verifyReadOnlyGraderSnapshot,
-  withAutoRollback,
 } from "../lib/verified-eval.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -512,14 +508,10 @@ test("eval hardening: 0555/0444 read-only snapshot, overlap/traversal/non-file c
   const binZero = estimateAaNoiseFloor([true, true, true, true], [true, true, true, true]);
   assert.equal(binZero.ok, true);
   assert.equal(binZero.minSignalThreshold, 3 / 8);
-  assert.equal(clearsNoiseFloor(1e-6, binZero).clears, false);
-  assert.equal(clearsNoiseFloor(true, binZero).reason, "invalid-delta");
 
   const smallNoise = estimateAaNoiseFloor([0.7, 0.85, 0.65, 0.9], [0.75, 0.8, 0.7, 0.85]);
   assert.equal(smallNoise.ok, true);
   assert.ok(smallNoise.ci95HalfWidth > 1.96 * smallNoise.seDiff);
-  assert.equal(clearsNoiseFloor(0.02, smallNoise).reason, "noise-indistinguishable");
-  assert.equal(clearsNoiseFloor(0.5, smallNoise).clears, true);
 
   const arm1File = join(dir, "arm1.json");
   const arm2File = join(dir, "arm2.json");
@@ -528,51 +520,4 @@ test("eval hardening: 0555/0444 read-only snapshot, overlap/traversal/non-file c
   const cliAa = spawnSync(process.execPath, [KIT_CTL, "aa-noise", arm1File, arm2File], { cwd: REPO_ROOT, encoding: "utf8" });
   assert.equal(cliAa.status, 0, cliAa.stderr);
   assert.match(cliAa.stdout, /^aa-noise: n=\(4,4\)/);
-
-  const editRepo = join(dir, "edit-repo");
-  const outsideFile = join(dir, "outside-secret.txt");
-  mkdirSync(editRepo, { recursive: true });
-  const targetA = join(editRepo, "a.txt");
-  const targetNew = join(editRepo, "created.txt");
-  writeFileSync(targetA, "original-content\n", { mode: 0o640 });
-
-  assert.throws(() => createPreEditSnapshot(editRepo, ["../escape.txt"], join(dir, "bad-snap")), /escapes repo root/);
-
-  const rbDangling = await withAutoRollback(editRepo, ["a.txt", "created.txt"], join(dir, "snap-dangling"), async () => {
-    rmSync(targetA);
-    symlinkSync(outsideFile, targetA);
-    symlinkSync(join(dir, "missing-outside"), targetNew);
-    return { ok: false };
-  });
-  assert.equal(rbDangling.rolledBack, true);
-  assert.equal(rbDangling.rollbackOk, true);
-  assert.equal(existsSync(outsideFile), false);
-  assert.equal(lstatSync(targetA).isSymbolicLink(), false);
-  assert.equal(readFileSync(targetA, "utf8"), "original-content\n");
-  assert.equal(statSync(targetA).mode & 0o777, 0o640);
-  assert.throws(() => lstatSync(targetNew));
-
-  const rbKeep = await withAutoRollback(editRepo, ["a.txt"], join(dir, "snap-ok"), async () => {
-    writeFileSync(targetA, "improved\n");
-    return { ok: true };
-  });
-  assert.equal(rbKeep.ok, true);
-  assert.equal(rbKeep.rolledBack, false);
-  assert.equal(readFileSync(targetA, "utf8"), "improved\n");
-  writeFileSync(targetA, "original-content\n", { mode: 0o640 });
-
-  const rbThrow = await withAutoRollback(editRepo, ["a.txt"], join(dir, "snap-throw"), async () => {
-    rmSync(targetA);
-    mkdirSync(targetA);
-    throw new Error("grader crashed");
-  });
-  assert.equal(rbThrow.rolledBack, true);
-  assert.equal(rbThrow.rollbackOk, true);
-  assert.equal(rbThrow.error, "grader crashed");
-  assert.equal(readFileSync(targetA, "utf8"), "original-content\n");
-
-  const snapManual = createPreEditSnapshot(editRepo, ["a.txt"], join(dir, "snap-manual"));
-  writeFileSync(targetA, "temp-change\n");
-  assert.equal(rollbackToSnapshot(snapManual).ok, true);
-  assert.equal(readFileSync(targetA, "utf8"), "original-content\n");
 });

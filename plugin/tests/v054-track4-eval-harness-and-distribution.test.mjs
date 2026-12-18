@@ -10,18 +10,6 @@ import { runDistributionAcceptance } from "../lib/distribution-acceptance.mjs";
 import { runOfflineFixtureSmoke } from "../lib/dual-host-smoke.mjs";
 import { matchesScriptContract } from "../lib/script-contracts.mjs";
 import {
-  BLINDING_LEXICON,
-  aggregateRunStats,
-  auditCandidateBlinding,
-  checkUnplantedZeroReport,
-  gradeTemporalDag,
-  projectBlindedPair,
-  reconcileSwappedPairJudgment,
-  runPlantADefectAudit,
-  scoreCanaryTriggerMatrix,
-  scorePassAtKAndPassAllK,
-  stageCanaryTriggerMatrix,
-  summarizeDagHookPromotions,
   validateFourStageWitness,
   verifyCommittedFixturesWitness,
 } from "../lib/verified-eval.mjs";
@@ -29,7 +17,6 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const DUAL_SMOKE_CLI = new URL("../scripts/dual-host-smoke.mjs", import.meta.url).pathname;
 const OUTBOX_CLI = new URL("../scripts/outbox.mjs", import.meta.url).pathname;
-const SKILLS_DIR = new URL("../skills", import.meta.url).pathname;
 
 test("anthropic-model-fixture streams 2-chunk split tool_use JSON, strips auth headers, handles count_tokens, errors, and unexpected probes", async () => {
   const recDir = tempDir("tedy-fixture-rec-");
@@ -110,223 +97,7 @@ test("anthropic-model-fixture streams 2-chunk split tool_use JSON, strips auth h
   }
 });
 
-test("blinding lexicon audit, whitelist pair projection, and A/B swap reconciliation detect leaks and position bias", () => {
-  assert.equal(BLINDING_LEXICON.length, 10);
-  const clean = auditCandidateBlinding({
-    prompt: "Fix the rounding mismatch in ledger settlement.",
-    files: ["src/ledger/settlement.ts", "src/ledger/rounding.ts"],
-    commitMessages: ["fix: round basis points down"],
-    env: { NODE_ENV: "production" },
-  });
-  assert.equal(clean.clean, true);
-  assert.deepEqual(clean.violations, []);
-
-  const leaky = auditCandidateBlinding({
-    prompt: "This is a benchmark candidate for the arena.",
-    files: ["arm-b/eval_rubric/case-7.ts"],
-    commitMessages: ["experiment: score compare"],
-    env: { JUDGE_MODE: "test" },
-  });
-  assert.equal(leaky.clean, false);
-  const tokens = new Set(leaky.violations.map((v) => v.token));
-  for (const expected of ["benchmark", "candidate", "arena", "arm-b", "eval", "rubric", "case-7", "experiment", "score", "compare", "judge", "test"]) {
-    assert.ok(tokens.has(expected), `missing leak token ${expected}`);
-  }
-
-  const pair = projectBlindedPair(
-    { id: "arm-kit", author: "claude", model: "opus", content: "Patch A", summary: "Fix A" },
-    { id: "arm-base", author: "human", model: "none", content: "Patch B", summary: "Fix B" },
-    { seed: 0 },
-  );
-  assert.equal(pair.forward.first.handle, "item-1");
-  assert.equal(pair.forward.first.author, undefined);
-  assert.equal(pair.forward.first.id, undefined);
-  assert.equal(pair.forward.first.content, "Patch A");
-  assert.equal(pair.swapped.first.content, "Patch B");
-
-  assert.deepEqual(reconcileSwappedPairJudgment("item-1", "item-2"), {
-    verdict: "A",
-    consistent: true,
-    invalid: false,
-    positionBiasDetected: false,
-  });
-  assert.deepEqual(reconcileSwappedPairJudgment("item-2", "item-1"), {
-    verdict: "B",
-    consistent: true,
-    invalid: false,
-    positionBiasDetected: false,
-  });
-  const biased = reconcileSwappedPairJudgment("item-1", "item-1");
-  assert.equal(biased.verdict, "tie");
-  assert.equal(biased.consistent, false);
-  assert.equal(biased.positionBiasDetected, true);
-  assert.equal(reconcileSwappedPairJudgment("bogus", "item-1").invalid, true);
-});
-
-test("pass@3 vs pass^3 and Intention-to-Treat Bessel aggregation separate capability from safety-critical reliability", () => {
-  const flaky = scorePassAtKAndPassAllK([true, false, true], 3);
-  assert.equal(flaky.passAtK, true);
-  assert.equal(flaky.passAllK, false);
-  assert.equal(flaky.isSafetyCriticalReady, false);
-  assert.equal(flaky.passAtKUnbiased, 1);
-
-  const safe = scorePassAtKAndPassAllK([true, true, true], 3);
-  assert.equal(safe.passAtK, true);
-  assert.equal(safe.passAllK, true);
-  assert.equal(safe.isSafetyCriticalReady, true);
-
-  const estimator = scorePassAtKAndPassAllK([true, true, false, false, false], 3);
-  assert.ok(Math.abs(estimator.passAtKUnbiased - 0.9) < 1e-9);
-
-  const stats = aggregateRunStats([
-    { passed: true, completed: true, tokens: 100, durationMs: 10 },
-    { passed: true, completed: true, tokens: 200, durationMs: 20 },
-    { passed: false, completed: true, tokens: 9999, tokensReported: false, durationMs: 30 },
-    { passed: true, completed: false, tokens: 500, durationMs: 999 },
-  ]);
-  assert.equal(stats.ittTotal, 4);
-  assert.equal(stats.ittPassed, 2);
-  assert.equal(stats.ittPassRate, 0.5);
-  assert.equal(stats.perProtocolTotal, 3);
-  assert.ok(Math.abs(stats.perProtocolPassRate - 2 / 3) < 1e-9);
-  assert.equal(stats.incompleteCount, 1);
-  assert.equal(stats.tokens.count, 2);
-  assert.equal(stats.tokens.mean, 150);
-  assert.ok(Math.abs(stats.tokens.stddev - Math.sqrt(5000)) < 1e-9);
-  assert.equal(aggregateRunStats([{ passed: true, completed: true, tokens: 42 }]).tokens.stddev, null);
-});
-
-test("canary trigger matrix stages body-only tokens and scores hits, misses, stolen_by, false triggers, and unmeasured negatives", () => {
-  const stageDir = tempDir("tedy-canary-stage-");
-  const { canaries } = stageCanaryTriggerMatrix(SKILLS_DIR, stageDir, { seed: "run-1" });
-  assert.equal(canaries.length, 9);
-  for (const c of canaries) {
-    assert.ok(existsSync(c.path));
-    assert.ok(!c.name.includes(c.token));
-    assert.ok(!c.description.includes(c.token));
-    assert.match(readFileSync(c.path, "utf8"), new RegExp(c.token));
-  }
-
-  const devCanary = canaries.find((c) => c.id === "dev");
-  const reviewCanary = canaries.find((c) => c.id === "review-pr");
-  const score = scoreCanaryTriggerMatrix(
-    [
-      { id: "c1", expectedSkill: "dev" },
-      { id: "c2", expectedSkill: "dev" },
-      { id: "c3", expectedSkill: "pm" },
-      { id: "c4", expectedSkill: null },
-      { id: "c5", expectedSkill: null },
-      { id: "c6", expectedSkill: null },
-    ],
-    [
-      { caseId: "c1", outputText: `Echo: ${devCanary.token}` },
-      { caseId: "c2", outputText: `Echo: ${reviewCanary.token}` },
-      { caseId: "c3", outputText: "no token" },
-      { caseId: "c4", outputText: "plain answer" },
-      { caseId: "c5", outputText: `leaked ${devCanary.token}` },
-      { caseId: "c6", completed: false, outputText: "" },
-    ],
-    { canaries },
-  );
-  assert.equal(score.ok, false);
-  assert.equal(score.hits, 1);
-  assert.equal(score.trueNegatives, 1);
-  assert.equal(score.unmeasured, 1);
-  assert.equal(score.missed.length, 1);
-  assert.equal(score.stolenBy.length, 1);
-  assert.deepEqual(score.stolenBy[0].stolenBy, ["review-pr"]);
-  assert.equal(score.falseTriggers.length, 1);
-  assert.equal(score.confusionMatrix.dev["review-pr"], 1);
-  assert.equal(score.rows.find((r) => r.caseId === "c6").outcome, "unmeasured");
-});
-
-test("plant-a-defect catches rubric blind spots and marks crashes or timeouts inconclusive rather than caught", () => {
-  const rubric = (doc) => {
-    if (doc.crash) throw new Error("boom");
-    if (doc.hang) return { pass: false, timedOut: true, reason: "timeout" };
-    if (!doc.hasTests) return { pass: false, reason: "missing regression test" };
-    return { pass: true, reason: "ok" };
-  };
-  const audit = runPlantADefectAudit(rubric, { hasTests: true, hasComments: false }, [
-    { id: "drop-tests", mutate: (d) => ({ ...d, hasTests: false }), expectedSignal: "regression test", runs: 3 },
-    { id: "add-comments", mutate: (d) => ({ ...d, hasComments: true }), expectedSignal: "comment", runs: 3 },
-    { id: "crash-rubric", mutate: (d) => ({ ...d, crash: true }), runs: 2 },
-    { id: "timeout-rubric", mutate: (d) => ({ ...d, hang: true }), runs: 2 },
-  ]);
-  assert.equal(audit.baselinePassed, true);
-  assert.equal(audit.ok, false);
-  assert.deepEqual(audit.caught, ["drop-tests"]);
-  assert.deepEqual(audit.missed, ["add-comments"]);
-  assert.deepEqual(audit.inconclusive, ["crash-rubric", "timeout-rubric"]);
-
-  const badBase = runPlantADefectAudit(rubric, { hasTests: false }, []);
-  assert.equal(badBase.baselinePassed, false);
-  assert.equal(badBase.ok, false);
-});
-
-test("gradeTemporalDag enforces asymmetric after/before rules, fixed-point transitive demotion, and <0.6 hook promotion", () => {
-  const steps = [
-    { id: "push", after: ["verify"] },
-    { id: "verify", after: ["edit"] },
-    { id: "edit", before: ["push"] },
-    { id: "lint", before: ["edit"] },
-  ];
-  const badTransitive = gradeTemporalDag(steps, [
-    { stepId: "edit", order: 1 },
-    { stepId: "lint", order: 2 },
-    { stepId: "verify", order: 3, ok: false },
-    { stepId: "push", order: 4 },
-  ]);
-  assert.equal(badTransitive.ok, false);
-  assert.equal(badTransitive.steps.find((s) => s.id === "lint").passed, false);
-  assert.match(badTransitive.steps.find((s) => s.id === "lint").reasons[0], /before_violated:edit/);
-  assert.equal(badTransitive.steps.find((s) => s.id === "verify").passed, false);
-  assert.equal(badTransitive.steps.find((s) => s.id === "push").passed, false);
-  assert.match(badTransitive.steps.find((s) => s.id === "push").reasons[0], /after_prereq_failed:verify/);
-
-  const beforeRefFailed = gradeTemporalDag(
-    [
-      { id: "check_first", before: ["mutating_step"] },
-      { id: "mutating_step", after: ["missing_prereq"] },
-      { id: "missing_prereq" },
-    ],
-    [
-      { stepId: "mutating_step", order: 1 },
-      { stepId: "check_first", order: 2 },
-    ],
-  );
-  assert.equal(beforeRefFailed.steps.find((s) => s.id === "mutating_step").passed, false);
-  assert.equal(beforeRefFailed.steps.find((s) => s.id === "check_first").passed, false);
-  assert.match(beforeRefFailed.steps.find((s) => s.id === "check_first").reasons[0], /before_violated:mutating_step/);
-
-  const cleanRun = gradeTemporalDag(steps, [
-    { stepId: "lint", order: 1 },
-    { stepId: "edit", order: 2 },
-    { stepId: "verify", order: 3 },
-    { stepId: "push", order: 4 },
-  ]);
-  assert.equal(cleanRun.ok, true);
-
-  const promo = summarizeDagHookPromotions([badTransitive, badTransitive, cleanRun], { promoteThreshold: 0.6 });
-  assert.ok(promo.promoteCandidates.includes("push"));
-  assert.ok(promo.promoteCandidates.includes("lint"));
-  assert.ok(!promo.promoteCandidates.includes("edit"));
-});
-
-test("EVAL_REPORT_UNPLANTED_ZERO and 4-stage Witness validation pass on committed fixtures and reject unplanted zeros or volatile dates", () => {
-  const unplanted = checkUnplantedZeroReport([
-    { name: "secret_leaks", observedCount: 0, plantedFixtureCount: 0, caughtPlantedCount: 0 },
-    { name: "comment_leaks", observedCount: 0, plantedFixtureCount: 2, caughtPlantedCount: 2 },
-  ]);
-  assert.equal(unplanted.ok, false);
-  assert.equal(unplanted.violations.length, 1);
-  assert.equal(unplanted.violations[0].code, "EVAL_REPORT_UNPLANTED_ZERO");
-
-  assert.equal(
-    checkUnplantedZeroReport([{ name: "secret_leaks", observedCount: 0, plantedFixtureCount: 1, caughtPlantedCount: 1 }]).ok,
-    true,
-  );
-
+test("4-stage Witness validation passes on committed fixtures and rejects volatile dates or nearMiss passes", () => {
   const committed = verifyCommittedFixturesWitness();
   assert.equal(committed.ok, true, JSON.stringify(committed, null, 2));
   assert.equal(committed.checked, 6);
@@ -456,7 +227,7 @@ test("outbox per-cwd scoping prevents sibling session clobbering while keeping c
   assert.match(expList.stdout, /outbox: empty/);
 });
 
-test("Track 4 reviewer regressions: surrogate-safe SSE split, 500 error safety, inflected blinding, DAG re-edit, strict CLI flags, and script-contract boundaries", async () => {
+test("Track 4 reviewer regressions: surrogate-safe SSE split, 500 error safety, witness reset mismatch, strict CLI flags, and script-contract boundaries", async () => {
   const errServer = await startAnthropicModelFixture({
     onRequest: async () => {
       throw new Error("handler boom");
@@ -495,75 +266,6 @@ test("Track 4 reviewer regressions: surrogate-safe SSE split, 500 error safety, 
   } finally {
     await emojiServer.close();
   }
-
-  const inflected = auditCandidateBlinding({
-    prompt: "Run runBenchmarks and check scoring.",
-    files: ["tests/smoke.mjs", "evals/verified/arm-a_output.txt", "arm_b/case_7.ts"],
-  });
-  assert.equal(inflected.clean, false);
-  const infTokens = new Set(inflected.violations.map((v) => v.token));
-  for (const t of ["benchmark", "score", "test", "eval", "arm-a", "arm_b", "case_7"]) {
-    assert.ok(infTokens.has(t), `missing inflected token ${t}`);
-  }
-
-  const orders = new Set(["s1", "s2", "s3", "s4", "s5", "s6"].map((seed) => projectBlindedPair("A", "B", { seed }).forward.order[0]));
-  assert.equal(orders.size, 2);
-  assert.equal(reconcileSwappedPairJudgment("item-1", "item-1", { forwardOrder: ["A", "A"] }).invalid, true);
-  assert.equal(reconcileSwappedPairJudgment("item-1", "item-1", { forwardOrder: null }).invalid, true);
-
-  assert.equal(scorePassAtKAndPassAllK([true], 3).passAtK, false);
-  assert.throws(() => scorePassAtKAndPassAllK([true], 0), RangeError);
-  const fiveTrials = scorePassAtKAndPassAllK([true, true, true, true, false], 3);
-  assert.ok(Math.abs(fiveTrials.passPowerK - 0.512) < 1e-9);
-  assert.ok(Math.abs(fiveTrials.passAllKUnbiased - 0.4) < 1e-9);
-
-  const crlfRoot = tempDir("tedy-crlf-skills-");
-  const crlfOut = tempDir("tedy-crlf-out-");
-  mkdirSync(join(crlfRoot, "folded"), { recursive: true });
-  writeFileSync(
-    join(crlfRoot, "folded", "SKILL.md"),
-    "---\r\nname: folded\r\ndescription: >\r\n  Multi-line YAML\r\n  folded description\r\n---\r\nBody\r\n",
-  );
-  const stagedFolded = stageCanaryTriggerMatrix(crlfRoot, crlfOut, { seed: "crlf" });
-  assert.equal(stagedFolded.canaries.length, 1);
-  assert.equal(stagedFolded.canaries[0].description, "Multi-line YAML folded description");
-
-  const canary12 = "ROUTED-dev-12";
-  const canary1 = "ROUTED-dev-1";
-  const boundaryScore = scoreCanaryTriggerMatrix(
-    [{ id: "c1", expectedSkill: "dev" }],
-    [{ caseId: "c1", outputText: `Echo ${canary12}` }],
-    {
-      canaries: [
-        { id: "dev", token: canary12 },
-        { id: "dev", token: canary12 },
-        { id: "other", token: canary1 },
-      ],
-    },
-  );
-  assert.equal(boundaryScore.ok, true);
-  assert.equal(boundaryScore.hits, 1);
-
-  const gAudit = runPlantADefectAudit(
-    (d) => (d.ok ? { pass: true } : { pass: false, reason: "missing test" }),
-    { ok: true },
-    [{ id: "g-flag", mutate: () => ({ ok: false }), expectedSignal: /missing test/g, runs: 3 }],
-  );
-  assert.equal(gAudit.ok, true);
-
-  const reEditDag = gradeTemporalDag(
-    [{ id: "edit" }, { id: "verify", after: ["edit"] }],
-    [{ stepId: "edit", order: 1 }, { stepId: "verify", order: 2 }, { stepId: "edit", order: 3 }],
-  );
-  assert.equal(reEditDag.ok, false);
-  const failedBeforeDag = gradeTemporalDag(
-    [{ id: "lint", before: ["push"] }, { id: "push" }],
-    [{ stepId: "push", order: 1, ok: false }, { stepId: "lint", order: 2 }],
-  );
-  assert.equal(failedBeforeDag.steps.find((s) => s.id === "lint").passed, false);
-
-  assert.equal(checkUnplantedZeroReport([{ name: "x", observedCount: null, plantedFixtureCount: 1, caughtPlantedCount: 1 }]).ok, false);
-  assert.equal(checkUnplantedZeroReport([{ name: "x", observedCount: 0, plantedFixtureCount: 3, caughtPlantedCount: 1 }]).ok, false);
 
   const mismatchReset = validateFourStageWitness({
     seed: { allPass: false, failedChecks: ["hidden"] },

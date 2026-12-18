@@ -15,6 +15,7 @@ test("dual-host-smoke check verifies symmetric Claude and Antigravity hook contr
     "clean-push-auto-allow-symmetry",
     "one-way-grant-unlock-symmetry",
     "compaction-role-recovery-symmetry",
+    "codex-hook-and-bundle-symmetry",
   ]);
 });
 

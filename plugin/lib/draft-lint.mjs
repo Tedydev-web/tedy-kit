@@ -98,7 +98,12 @@ export function readDiff(pr, repo, run = (args) => execFileSync("gh", args, { en
   }
 }
 
-export const mapLanguage = (field) => resolveMap(process.cwd())?.map.language?.[field] ?? chatLanguage();
+export const mapLanguage = (field) => {
+  const fromMap = resolveMap(process.cwd())?.map.language?.[field];
+  if (fromMap === "vi" || fromMap === "en") return fromMap;
+  const chat = chatLanguage();
+  return chat === "vi" || chat === "en" ? chat : "en";
+};
 
 export const mapLocator = () => prdLocator(resolveMap(process.cwd())?.map);
 

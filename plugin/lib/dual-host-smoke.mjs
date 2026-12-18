@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildAntigravityPlugin } from "./antigravity-build.mjs";
+import { syncCodex } from "./codex-build.mjs";
 import { startAnthropicModelFixture } from "./anthropic-model-fixture.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
@@ -234,6 +235,66 @@ export function runContractCheck({ validateBins = true } = {}) {
     checks.push({
       name: "compaction-role-recovery-symmetry",
       ok: cCtx.includes("/tedy:review-pr") && cCtx.includes("AskUserQuestion") && aCtx.includes("/tedy-review-pr") && aCtx.includes("ask_question") && !aCtx.includes("AskUserQuestion"),
+    });
+
+    const codexRoot = join(fx.root, "codex");
+    mkdirSync(codexRoot, { recursive: true });
+    const codexSynced = syncCodex({ sourceDir: PLUGIN_ROOT, codex: codexRoot, profile: fx.profile, sharedCoreFile: join(PLUGIN_ROOT, "shared", "agent-core.md"), env });
+    const codexCli = join(codexSynced.pluginDir, "scripts", "tedy.mjs");
+    const codexSkillText = readFileSync(join(codexSynced.pluginDir, "skills", "tedy-dev", "SKILL.md"), "utf8");
+    const codexPatchDeny = invokeJsonHook(
+      codexCli,
+      ["codex-hook", "PreToolUse"],
+      {
+        session_id: "cx1",
+        cwd: fx.ws,
+        tool_name: "apply_patch",
+        tool_input: { command: "*** Begin Patch\n*** Add File: demo.mjs\n+const x = 1; // comment\n*** End Patch" },
+      },
+      env,
+      fx.ws,
+    );
+    const codexMainHold = invokeJsonHook(
+      codexCli,
+      ["codex-hook", "PreToolUse"],
+      { session_id: "cx1", cwd: fx.ws, tool_name: "Bash", tool_input: { command: "git push origin main" } },
+      env,
+      fx.ws,
+    );
+    const cxReason = codexMainHold.out?.hookSpecificOutput?.permissionDecisionReason ?? "";
+    const cxTok = /\[AP-([0-9a-f]{8})\]/.exec(cxReason)?.[1];
+    if (cxTok) {
+      invokeJsonHook(
+        codexCli,
+        ["codex-hook", "PostToolUse"],
+        {
+          session_id: "cx1",
+          cwd: fx.ws,
+          tool_name: "request_user_input",
+          tool_input: { questions: [{ id: "q1", question: `Push [AP-${cxTok}]?`, options: [{ label: "(Recommended) Approve" }, { label: "Hold" }] }] },
+          tool_response: { answers: { q1: { answers: ["(Recommended) Approve"] } } },
+        },
+        env,
+        fx.ws,
+      );
+    }
+    const codexMainAllow = invokeJsonHook(
+      codexCli,
+      ["codex-hook", "PreToolUse"],
+      { session_id: "cx1", cwd: fx.ws, tool_name: "Bash", tool_input: { command: "git push origin main" } },
+      env,
+      fx.ws,
+    );
+    checks.push({
+      name: "codex-hook-and-bundle-symmetry",
+      ok: Boolean(
+        !codexSkillText.includes("AskUserQuestion") &&
+          codexPatchDeny.out?.hookSpecificOutput?.permissionDecision === "deny" &&
+          codexMainHold.out?.hookSpecificOutput?.permissionDecision === "deny" &&
+          cxReason.includes("request_user_input") &&
+          cxTok &&
+          Object.keys(codexMainAllow.out).length === 0,
+      ),
     });
 
     return { ok: checks.every((c) => c.ok), checks };

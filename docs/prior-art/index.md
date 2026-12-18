@@ -4,17 +4,17 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 63 entries
+- agent-skills: 67 entries
 - ai-models: 8 entries
 - backend: 8 entries
 - blockchain: 2 entries
 - cost: 44 entries
-- evals: 39 entries
-- frontend: 4 entries
+- evals: 40 entries
+- frontend: 5 entries
 - governance: 36 entries
-- guardrails: 59 entries
+- guardrails: 61 entries
 - infra: 11 entries
-- platform: 39 entries
+- platform: 42 entries
 - product-pm: 9 entries
 - qa: 21 entries
 - release: 12 entries
@@ -198,6 +198,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A worked example in a reference can cause the regression it should prevent when it resembles the task, so measure the skill with and without before trusting an example
 - [MrBinnacle/skill-harness](mrbinnacle-skill-harness.md): you compare skill-enabled versus baseline evaluation arms and need to detect skill reactance (TREATMENT_WORSE) without scipy dependencies
   - Implement two-sided Beta posterior quadrature (`TREATMENT_BETTER | NULL | TREATMENT_WORSE`) in pure JS (`lgamma` + Lentz incomplete Beta + Simpson quadrature, zero npm/Python deps) so model upgrades flag skills that hurt pass rates
+- [netil/oh-my-hi](netil-oh-my-hi.md): you design read-only multi-host configuration inspection, startup context budgeting, or harness analytics across Claude Code and Codex
+  - Discover installed hosts cleanly from their canonical config directories (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `~/.gemini`) and skip absent hosts without noisy errors
+  - Keep configuration visibility read-only and zero-daemon (`tedy config explain` and `tedy studio cockpit`) instead of adding a local HTTP server or CRUD write daemon that expands port/CSRF/profile-guard attack surface.
 - [nicobailon/skill-diet](nicobailon-skill-diet.md): you shrink or edit a SKILL.md and need a size budget plus a before/after eval gate, or a skill works worse on another model
   - Budget a skill's size against its last diet commit (over 10% growth or one idea in two places triggers a full diet) beside a flat cap
   - A gate that an agent ships on unattended must fail on missing or uneven runs and must check banned patterns against executed commands, not only the final text
@@ -233,6 +236,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [openai/symphony](openai-symphony.md): an agent workflow reads and moves work items in a tracker the project chooses
   - Keep the port to what the core calls, and let each adapter own its writes; do not force every tracker into one CRUD surface
   - A fake adapter in tests is the proof that a new tracker fits
+- [pandra-io/pandra](pandra-io-pandra.md): you separate shared repository or team agent configuration from personal user settings across Claude Code and Codex
+  - Keep personal profile defaults (`~/.config/tedy/config.json`, `rules.md`, `voice`) strictly separated from project-scoped facts (`projects/<slug>.json`) and never silently overwrite user-authored host files (`~/.codex/AGENTS.md` managed delimiters, `~/.codex/hooks.json` user-group preservation in `plugin/lib/codex-build.mjs`, ADR 0100).
+  - Reject adopting `pandra.toml` wrapper runtime as a dependency; `tedy-kit` compiles directly to native host surfaces (`Claude`, `Antigravity`, `Codex`) without an extra outer runner.
 - [phuryn/product-engineering](phuryn-product-engineering.md): you want each skill rule tied to the dated incident that taught it and checked by a lint, or you want a fresh reviewer process, of another model family when one can run, whose isolation is verified from its event log
   - Run the independent reviewer as a fresh separate process, preferring another model family and falling back to a fresh session of the builder's model, never as a subagent of the author session
   - Accept a review round only when its own event log proves it read something and touched nothing outside the repository (a completed command, no file change, no outside MCP call, no web search)
@@ -266,12 +272,18 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scope writes per repo at the network layer, with reads open and push allowed only to configured repos
   - Review the plan once, revise once, then carry unresolved issues forward, with no unbounded review loop
   - A learning-only commit must touch only knowledge paths, else the run fails
+- [runtypelabs/rsim](runtypelabs-rsim.md): you evaluate agent prompt, skill, or tool-schema changes with offline trace replay instead of expensive synthetic end-to-end suites
+  - Favor recorded real-failure trace replay and `$0` offline deterministic regression fixtures over broad saturated live LLM suites (confirmed by our `$132.79` Nov-2026 `dev-eval` postmortem where `no-plugin` already hit `30/30` outcome); prune dead offline rubric scaffolding (`16` zero-caller exports in `eval-rubric-harness.mjs`, ADR 0100) rather than maintaining unused eval frameworks.
+  - Keep report rendering decoupled from evaluation logic and emitted as a single self-contained HTML file (aligning with `studio-render.mjs`).
 - [ruvnet/ruflo](ruvnet-ruflo.md): you evaluate multi-agent swarm claims, self-learning hook telemetry, or benchmark multipliers
   - Enforce 3-state eval calibration (`base` fail, `naive` trap-taken fail, `reference` pass) and verify hook liveness directly from `gate-log.jsonl` and `permission_denials` instead of trusting synthetic telemetry
   - Not taken
 - [rvdbreemen/adr-kit](rvdbreemen-adr-kit.md): you build a deterministic ADR lineage and surface-overlap graph, separate governing ADRs from superseded or partially-amended ones at query time, or validate ADR retrieval with deterministic include/exclude probes
   - Separate `governing`, `partially-amended`, and `superseded`/`archived` ADRs in a committed graph (`docs/kit-graph.json`) and enforce reciprocal two-way `Status:` links whenever a newer ADR modifies an older one
   - Lock ADR and surface-overlap retrieval quality with deterministic `include`/`exclude` historical-trap probes in `npm test`
+- [sd0xdev/sd0x-harness](sd0xdev-sd0x-harness.md): you compare multi-host hook enforcement vs skills-only distribution across Claude Code and Codex CLI
+  - Do not settle for skills-only Codex distribution now that Codex `0.178.0` ships stable `hooks.json` (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreCompact`) and `.codex-plugin/plugin.json`
+  - Preserve compact always-on launch rules while keeping detailed craft and procedures on-demand (consistent with ADR 0086 three-layer spine).
 - [singhharsh1708/kitbash](singhharsh1708-kitbash.md): you enforce standing versus lazy context token budgets or strip UTF-8 BOMs from cross-OS skill and hook inputs
   - Separate standing description cost (`< 1,024` chars) from lazy body caps (`<= 9,000` chars) and strip UTF-8 BOMs (`0xfeff`) before parsing frontmatter or hook JSON
 - [SonarSource/SonarJS](sonarsource-sonarjs.md): you require every PR or commit to name its ticket and need a written form for the change that has none
@@ -779,6 +791,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Verify reviewer source quotes mechanically within a `±2` line window (`verifyFindingQuotes`), never treat planted-bug scores as real-PR proof, and keep errored/`BLOCKED` reviewer lenses fail-visible (`ADR 0057`)
 - [promptfoo/promptfoo](promptfoo.md): you build deterministic coding-agent red-team corpora (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`), trajectory assertions, or DAG architecture ratchets
   - Reject installing Promptfoo's monorepo runner; replay deterministic coding-agent red-team vectors (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`) and architecture ratchets directly inside `tedy audit`
+- [runtypelabs/rsim](runtypelabs-rsim.md): you evaluate agent prompt, skill, or tool-schema changes with offline trace replay instead of expensive synthetic end-to-end suites
+  - Favor recorded real-failure trace replay and `$0` offline deterministic regression fixtures over broad saturated live LLM suites (confirmed by our `$132.79` Nov-2026 `dev-eval` postmortem where `no-plugin` already hit `30/30` outcome); prune dead offline rubric scaffolding (`16` zero-caller exports in `eval-rubric-harness.mjs`, ADR 0100) rather than maintaining unused eval frameworks.
+  - Keep report rendering decoupled from evaluation logic and emitted as a single self-contained HTML file (aligning with `studio-render.mjs`).
 - [ruvnet/ruflo](ruvnet-ruflo.md): you evaluate multi-agent swarm claims, self-learning hook telemetry, or benchmark multipliers
   - Enforce 3-state eval calibration (`base` fail, `naive` trap-taken fail, `reference` pass) and verify hook liveness directly from `gate-log.jsonl` and `permission_denials` instead of trusting synthetic telemetry
   - Not taken
@@ -848,6 +863,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
 - [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
   - Not taken
+- [netil/oh-my-hi](netil-oh-my-hi.md): you design read-only multi-host configuration inspection, startup context budgeting, or harness analytics across Claude Code and Codex
+  - Discover installed hosts cleanly from their canonical config directories (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `~/.gemini`) and skip absent hosts without noisy errors
+  - Keep configuration visibility read-only and zero-daemon (`tedy config explain` and `tedy studio cockpit`) instead of adding a local HTTP server or CRUD write daemon that expands port/CSRF/profile-guard attack surface.
 - [ngocanhnckh/renderlint](ngocanhnckh-renderlint.md): you gate an agent's UI work on a rendered check, or design a Stop hook that keeps the agent working until a check passes without trapping it
   - A Stop-hook gate needs a block cap that hands back to the user naming what is left, re-arms only on new changes, and fails open on its own crash
   - Each lint rule gets a defect fixture that must produce exactly its errors and clean fixtures that must stay silent, and a false positive is fixed by adding a clean fixture
@@ -1321,6 +1339,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Parked decisions carry a closed disposition vocabulary and resurface at the next planning session
   - The "stop only outside the coding boundary" list (publish, merge, deploy, delete prod data, secrets, money, license) matches the kit's ask-list
   - Plan gate enforced by a PreToolUse hook bound to one session, not by prose
+- [pandra-io/pandra](pandra-io-pandra.md): you separate shared repository or team agent configuration from personal user settings across Claude Code and Codex
+  - Keep personal profile defaults (`~/.config/tedy/config.json`, `rules.md`, `voice`) strictly separated from project-scoped facts (`projects/<slug>.json`) and never silently overwrite user-authored host files (`~/.codex/AGENTS.md` managed delimiters, `~/.codex/hooks.json` user-group preservation in `plugin/lib/codex-build.mjs`, ADR 0100).
+  - Reject adopting `pandra.toml` wrapper runtime as a dependency; `tedy-kit` compiles directly to native host surfaces (`Claude`, `Antigravity`, `Codex`) without an extra outer runner.
 - [parthh01/sphinx](parthh01-sphinx.md): making sure the human who ships an agent-written change understands its behavior, or giving a reviewer model only the immutable diff and tree, not the coding conversation
   - Give the reviewer only immutable blobs of base and head through bounded read tools, never the coding conversation
   - Invalidate a pending approval when the source or policy hash changes while waiting
@@ -1336,6 +1357,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - One in-flight change per target with the target version re-checked right before dispatch
 - [RooCodeInc/Roo-Code](roocodeinc-roo-code.md): you evaluate mode-scoped file write regexes, subtask delegation invariants, or post-compaction workflow and file-signature preservation
   - Keep user-facing roles inline rather than stacking multi-mode subtask trees, preserve active role identity across compaction, and never rely on stateful shell prompt escape sequences
+- [sd0xdev/sd0x-harness](sd0xdev-sd0x-harness.md): you compare multi-host hook enforcement vs skills-only distribution across Claude Code and Codex CLI
+  - Do not settle for skills-only Codex distribution now that Codex `0.178.0` ships stable `hooks.json` (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreCompact`) and `.codex-plugin/plugin.json`
+  - Preserve compact always-on launch rules while keeping detailed craft and procedures on-demand (consistent with ADR 0086 three-layer spine).
 - [sscarduzio/elasticsearch-readonlyrest-plugin](readonlyrest-pr-conventions.md): a CI check refuses a PR without a ticket key and you design the escape hatch for a change that needs none
   - The ticket check stays strict and names its own escape hatch in the refusal, so the author learns the opt-out at the moment it is needed
 - [stevedcc/TokenSwap](stevedcc-tokenswap.md): designing blind secret execution wrappers for coding agents with exfiltrator blocklists and multi-encoding output scrubbing
@@ -1505,6 +1529,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - No UserPromptSubmit output (S32, Q10, Q3)
   - A once-marker keyed by `session_id` is shared by a parent and its subagents (S32, Q10)
   - Another plugin's text in every subagent is outside the kit's artifacts (Q16)
+- [netil/oh-my-hi](netil-oh-my-hi.md): you design read-only multi-host configuration inspection, startup context budgeting, or harness analytics across Claude Code and Codex
+  - Discover installed hosts cleanly from their canonical config directories (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `~/.gemini`) and skip absent hosts without noisy errors
+  - Keep configuration visibility read-only and zero-daemon (`tedy config explain` and `tedy studio cockpit`) instead of adding a local HTTP server or CRUD write daemon that expands port/CSRF/profile-guard attack surface.
 - [nodejs/node](nodejs-node.md): a script reads JSON Lines files, such as agent transcripts, line by line
   - The pattern goes on to name U+2028 and U+2029. `JSON.stringify` leaves both unescaped inside a string, so readline cuts a JSON Lines record in two wherever a value holds one, and both halves fail to parse
 - [openai/codex](openai-codex.md): you authorize a one-way action directly from user-provenance turn prompts while rejecting model- or tool-originated text
@@ -1517,6 +1544,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generated bundles are scanned for a planted sentinel secret, so a literal secret value can never reach a build (S14)
   - A moved file keeps a pointer shim
   - Plan, review and receipt per ticket is a docs convention, not a check (S21, S20)
+- [pandra-io/pandra](pandra-io-pandra.md): you separate shared repository or team agent configuration from personal user settings across Claude Code and Codex
+  - Keep personal profile defaults (`~/.config/tedy/config.json`, `rules.md`, `voice`) strictly separated from project-scoped facts (`projects/<slug>.json`) and never silently overwrite user-authored host files (`~/.codex/AGENTS.md` managed delimiters, `~/.codex/hooks.json` user-group preservation in `plugin/lib/codex-build.mjs`, ADR 0100).
+  - Reject adopting `pandra.toml` wrapper runtime as a dependency; `tedy-kit` compiles directly to native host surfaces (`Claude`, `Antigravity`, `Codex`) without an extra outer runner.
 - [paperclipai/paperclip](paperclipai-paperclip.md): you reconcile interrupted agent executions or guard cross-thread and cross-provider task delegation boundaries
   - Gate cross-thread and cross-provider delegation tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`) in `host-write-gate.mjs` while keeping role skills inline (`ADR 0023`) instead of running a persistent control-plane server
 - [renovatebot/renovate](renovatebot-renovate.md): you put several hosts or trackers behind one interface and let some of them lack an operation
@@ -1535,6 +1565,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Keep user-facing roles inline rather than stacking multi-mode subtask trees, preserve active role identity across compaction, and never rely on stateful shell prompt escape sequences
 - [ryoppippi/ccusage](ccusage.md): you aggregate local coding-agent JSONL transcripts by model, cache-hit rate, and time window without running a background telemetry daemon
   - Aggregate per-model token spend, prompt-cache hit ratio, and tool/planner error counts directly from `mtime`-filtered Claude Code and Antigravity JSONL transcripts on demand
+- [sd0xdev/sd0x-harness](sd0xdev-sd0x-harness.md): you compare multi-host hook enforcement vs skills-only distribution across Claude Code and Codex CLI
+  - Do not settle for skills-only Codex distribution now that Codex `0.178.0` ships stable `hooks.json` (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreCompact`) and `.codex-plugin/plugin.json`
+  - Preserve compact always-on launch rules while keeping detailed craft and procedures on-demand (consistent with ADR 0086 three-layer spine).
 - [singhharsh1708/kitbash](singhharsh1708-kitbash.md): you enforce standing versus lazy context token budgets or strip UTF-8 BOMs from cross-OS skill and hook inputs
   - Separate standing description cost (`< 1,024` chars) from lazy body caps (`<= 9,000` chars) and strip UTF-8 BOMs (`0xfeff`) before parsing frontmatter or hook JSON
 - [SWE-agent/mini-swe-agent](mini-swe-agent.md): you design stateless bash execution loops, subprocess process-group timeouts, or eval cost/truncation accounting without heavyweight agent frameworks

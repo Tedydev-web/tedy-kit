@@ -1,4 +1,3 @@
-import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
 import { addContext, allow, deny, logGate, readHookInput, withHookCapture } from "./hook-io.mjs";
@@ -8,7 +7,6 @@ const ALL_EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const SHELL_TOOLS = new Set(["Bash", "Monitor"]);
 const CTX_INDEX_TOOL = /^mcp__.*__ctx_(?:index|fetch_and_index)$/;
 const HOST_WRITE_TOOL = /^mcp__.+__(?:tool_call|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|\w*(?:pull_?requests?|issues?|reviews?|comments?)\w*)$/;
-const DESTRUCTIVE_MAP_OPS = new Set(["rm", "rmdir", "mv", "unlink", "shred", "trash", "trash-put", "git"]);
 
 export const GATES_IN_DISPATCH = Object.freeze([
   "no-comments-gate",
@@ -51,27 +49,6 @@ function gatesForTool(tool) {
   return gates;
 }
 
-async function isIntentionalMapShellCommand(input) {
-  const [{ bashInputs, commandTokens }, { tokenize, walkCommands }] = await Promise.all([
-    import("../gates/git-gate.mjs"),
-    import("./shell-segments.mjs"),
-  ]);
-  const cwd = input?.cwd ?? process.cwd();
-  for (const item of bashInputs(input).inputs ?? []) {
-    const cmd = item?.tool_input?.command;
-    if (typeof cmd !== "string") continue;
-    for (const { text, changesDir } of walkCommands(cmd, item.cwd ?? cwd).parts) {
-      if (changesDir) continue;
-      const tokens = tokenize(text);
-      if (tokens.some((token, at) => /(?:^|\/)project-map\.mjs$/.test(token) && tokens[at + 1] === "set")) return true;
-      if (tokens.some((token, at) => /(?:^|\/)(?:tedy(?:-cli)?\.mjs|tedy)$/.test(token) && tokens[at + 1] === "map" && tokens[at + 2] === "set")) return true;
-      const name = basename(commandTokens(text)[0] ?? "");
-      if (DESTRUCTIVE_MAP_OPS.has(name)) return true;
-    }
-  }
-  return false;
-}
-
 async function agentShapeRefusal(input, askedReason) {
   const tool = String(input?.tool_name ?? "");
   if (SHELL_TOOLS.has(tool)) {
@@ -86,8 +63,8 @@ async function agentShapeRefusal(input, askedReason) {
     return "tedy gate: pass a literal `name` string inside `tool_call` so the gate can check it.";
   }
   if (SHELL_TOOLS.has(tool) || CTX_TOOL.test(tool)) {
-    const { UNDIFFABLE_TIER_REASON } = await import("../gates/profile-guard-gate.mjs");
-    if (askedReason === UNDIFFABLE_TIER_REASON && !(await isIntentionalMapShellCommand(input))) {
+    const { UNDIFFABLE_TIER_REASON, isIntentionalMapShellCommand } = await import("../gates/profile-guard-gate.mjs");
+    if (askedReason === UNDIFFABLE_TIER_REASON && !isIntentionalMapShellCommand(input)) {
       return "tedy gate: do not edit infra.json or a project map through Bash or context-mode, because shell writes cannot be diffed for lowered deploy tiers. Use Edit, MultiEdit or Write on the file (safe edits pass with no prompt), or `node <plugin>/scripts/project-map.mjs get|set`.";
     }
   }

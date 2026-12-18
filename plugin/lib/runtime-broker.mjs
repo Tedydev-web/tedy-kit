@@ -6,7 +6,8 @@ import { basename, join, resolve } from "node:path";
 import { real } from "./cli-registry.mjs";
 import { atomicWriteSync } from "./hook-io.mjs";
 import { isSameProcess, killProcessGroupSync, readProcessStartTicks, safeSpawnSync, safeStopPid } from "./process-safety.mjs";
-import { profileDir } from "./profile-config.mjs";
+import { profileDir, validatePoolsConfig } from "./profile-config.mjs";
+export { validatePoolsConfig };
 import { stateDir } from "./state-dir.mjs";
 
 export const USAGE = [
@@ -82,7 +83,7 @@ function isInside(child, parent) {
 const runtimeDir = (env = process.env) => join(resolve(stateDir(env)), "runtime");
 const leasesFilePath = (env = process.env) => join(runtimeDir(env), "leases.json");
 const ledgerLockPath = (env = process.env) => join(runtimeDir(env), "ledger.lock");
-const poolsConfigPath = (env = process.env) => env.TEDY_RUNTIME_POOLS || join(profileDir(env), "runtime-pools.json");
+export const poolsConfigPath = (env = process.env) => env.TEDY_RUNTIME_POOLS || join(profileDir(env), "runtime-pools.json");
 
 export function callerThreadId(env = process.env) {
   for (const key of ["T3CODE_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID", "TEDY_SESSION_ID", "CLAUDE_CODE_SESSION_ID"]) {

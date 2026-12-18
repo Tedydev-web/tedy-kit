@@ -153,11 +153,27 @@ export function reloadHint(path, changedMs) {
 }
 
 export const languageReminder = (language, host = "claude") => {
-  if (language === "en") return "";
+  const cfg = (() => {
+    try {
+      return loadConfig();
+    } catch {
+      return { language: { chat: "en" }, voice: { userAddress: "", agentSelf: "" } };
+    }
+  })();
+  const lang = language ?? cfg.language.chat;
+  const userAddr = cfg.voice?.userAddress ?? "";
+  const selfAddr = cfg.voice?.agentSelf ?? "";
+  const voiceSuffix = userAddr || selfAddr
+    ? ` Address the user as "${userAddr || "you"}"${selfAddr ? ` and refer to yourself as "${selfAddr}"` : ""}.`
+    : "";
+  if (lang === "en") return voiceSuffix.trim();
   if (host === "agy") {
-    return `Chat language: ${language}. Write replies and every field of an ask_question call (question text and each plain-string entry in options) in it.`;
+    return `Chat language: ${lang}. Write replies and every field of an ask_question call (question text and each plain-string entry in options) in it.${voiceSuffix}`;
   }
-  return `Chat language: ${language}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.`;
+  if (host === "codex") {
+    return `Chat language: ${lang}. Write replies and every user-facing question in it.${voiceSuffix}`;
+  }
+  return `Chat language: ${lang}. Write replies and every field of a question to the user (AskUserQuestion header, question, option labels and descriptions) in it.${voiceSuffix}`;
 };
 
 const EXTERNAL_WRITE_FAIL_RE = /failed to push|\[rejected\]|^fatal:|Command exited with code [1-9]\d*\b|publish-batch: item \d+ of \d+ failed|refused by publish-batch|release: failed|tedy gate:/im;
@@ -531,6 +547,18 @@ export function runtimeNotice(env = process.env) {
   }
 }
 
+export function buildSessionStartContext(cwd = process.cwd(), { host = "claude", env = process.env } = {}) {
+  const resolved = resolveMap(cwd);
+  const cfgWarn = configWarning();
+  const appNotice = approvalNotice();
+  const langNote = languageReminder(undefined, host);
+  const agenda = agendaNotice(cwd);
+  const rtNotice = runtimeNotice(env);
+  const staleWarn = staleCheckoutNotice(cwd);
+  const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, langNote, agenda, rtNotice, staleWarn], BLOCK_CAP);
+  return [cfgWarn, appNotice, langNote, agenda, rtNotice, staleWarn, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
+}
+
 function runPendingHandoffs() {
   const input = readHookInput();
   try {
@@ -538,14 +566,7 @@ function runPendingHandoffs() {
       appendFileSync(process.env.CLAUDE_ENV_FILE, `export TEDY_SESSION_ID=${JSON.stringify(input.session_id)}\n`);
     }
     const cwd = input.cwd ?? process.cwd();
-    const resolved = resolveMap(cwd);
-    const cfgWarn = configWarning();
-    const appNotice = approvalNotice();
-    const agenda = agendaNotice(cwd);
-    const rtNotice = runtimeNotice();
-    const staleWarn = staleCheckoutNotice(cwd);
-    const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, agenda, rtNotice, staleWarn], BLOCK_CAP);
-    const notice = [cfgWarn, appNotice, agenda, rtNotice, staleWarn, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
+    const notice = buildSessionStartContext(cwd, { host: "claude", env: process.env });
     if (notice) {
       const bounded = spillHookOutput(notice, { prefix: "session-start" }).text;
       process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));

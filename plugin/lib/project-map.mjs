@@ -11,7 +11,7 @@ import { formatChecks, initSchema, loadMaps, migrateMap, PROJECTS_DIR } from "./
 import { redact } from "./api-request.mjs";
 import { deployDoctor, infraJsonSchema, INFRA_SCHEMA_FILE } from "./deploy-inventory.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
-import { setMapValue } from "./profile-settings.mjs";
+import { effectiveChatLanguage, setMapValue } from "./profile-settings.mjs";
 import { MARKER, noMapHint, writeMarker } from "./project-marker.mjs";
 
 const SCRIPT_PATH = join(dirname(new URL(import.meta.url).pathname), "..", "scripts", "project-map.mjs");
@@ -300,10 +300,12 @@ function explain(key) {
     return 1;
   }
   const entries = schemaEntries();
+  const chatLang = effectiveChatLanguage();
   const line = (entry) => {
     if (!entry.concrete) return `${entry.path}: ${entry.meaning}`;
     const value = valueAt(resolved.map, entry.path);
-    const text = value !== undefined ? shown(value) : entry.fallback ? `(unset, ${entry.fallback})` : "(unset)";
+    const fallback = entry.path.startsWith("language.") ? chatLang : entry.fallback;
+    const text = value !== undefined ? shown(value) : fallback ? `(unset, ${fallback})` : "(unset)";
     return `${entry.path}: ${entry.meaning} = ${text}`;
   };
   if (key) {

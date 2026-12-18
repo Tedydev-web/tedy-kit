@@ -173,7 +173,17 @@ export const LABELS = {
   },
 };
 
-export const labels = (lang) => ({ ...LABELS.en, ...(LABELS[lang] ?? {}) });
+export const labels = (lang) => {
+  const merged = { ...LABELS.en, ...(LABELS[lang] ?? {}) };
+  if (lang === "vi") {
+    let address = "";
+    try {
+      address = loadConfig().voice?.userAddress ?? "";
+    } catch {}
+    if (address) merged["batch.summary"] = `Đăng {count} mục dưới tên ${address}: {items}`;
+  }
+  return merged;
+};
 
 export const fill = (text, values) => text.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
 

@@ -12,14 +12,16 @@ import { checkClaudePluginCache, resolveExpectedClaudePluginDir } from "./host-s
 import { hostTools } from "./host-tools-check.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir } from "./state-dir.mjs";
-import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES, profileDir } from "./profile-config.mjs";
+import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES, profileDir, validatePoolsConfig, WIRED_OVERRIDE_PREFIXES } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { setConfig, showConfig } from "./profile-settings.mjs";
 import { infraPathChecks, INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF, readInfra, validateInfra } from "./deploy-inventory.mjs";
 
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
+const MANIFEST_PATH = fileURLToPath(new URL("../../kit.manifest.json", import.meta.url));
 const INIT_GATES = ["ghWrites", "publishQuote"];
 const CONVENTION_GATES = ["noComments", "draftPrOnly"];
+export { WIRED_OVERRIDE_PREFIXES };
 
 export { DEFAULT_CONFIG, loadConfig, profileDir };
 
@@ -71,8 +73,20 @@ export function initProfile(dir = profileDir(), conventions = []) {
   return result;
 }
 
-const MIN_CLAUDE_VERSION = [2, 1, 301];
-const MIN_AGY_VERSION = [1, 5, 23];
+function manifestMinVersion(hostKey, fallback) {
+  try {
+    if (existsSync(MANIFEST_PATH)) {
+      const raw = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"))?.hosts?.[hostKey]?.minVersion;
+      const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(raw ?? ""));
+      if (m) return m.slice(1).map(Number);
+    }
+  } catch {}
+  return fallback;
+}
+
+const MIN_CLAUDE_VERSION = manifestMinVersion("claude", [2, 1, 323]);
+const MIN_AGY_VERSION = manifestMinVersion("antigravity", [1, 5, 23]);
+const MIN_CODEX_VERSION = manifestMinVersion("codex", [0, 178, 0]);
 const AGY_RULES_CAP = 24_000;
 const SHIP_SINCE = [2, 1, 330];
 const SHIP_SWITCH_SINCE = [2, 1, 331];
@@ -498,6 +512,47 @@ function agyT3LinksCheck(gemini, t3Providers) {
   return issues.length ? [false, issues.join("; ")] : [true, `${dirs.length} provider(s) linked`];
 }
 
+function codexVersion(env) {
+  let text = env.TEDY_CODEX_VERSION;
+  if (!text) {
+    try {
+      text = execFileSync("codex", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      return [true, "codex CLI not found in PATH"];
+    }
+  }
+  const found = text.match(/(\d+)\.(\d+)\.(\d+)/);
+  if (!found) return [false, `could not read a version from "${text.trim()}"`];
+  const version = found.slice(1).map(Number);
+  const below = version.findIndex((part, index) => part !== MIN_CODEX_VERSION[index]);
+  const ok = below === -1 || version[below] > MIN_CODEX_VERSION[below];
+  return [ok, `${found[0]}${ok ? "" : `, below ${MIN_CODEX_VERSION.join(".")}`}`];
+}
+
+function codexPluginCheck(codex) {
+  const manifest = join(codex, "plugins", "tedy", ".codex-plugin", "plugin.json");
+  if (!existsSync(manifest)) return [true, "not synced yet (run `tedy sync`)"];
+  try {
+    const parsed = JSON.parse(readFileSync(manifest, "utf8"));
+    return parsed?.version ? [true, `v${parsed.version} at ${join(codex, "plugins", "tedy")}`] : [false, `${manifest}: missing version`];
+  } catch (error) {
+    return [false, `${manifest}: invalid JSON (${error.message})`];
+  }
+}
+
+function codexHooksCheck(codex) {
+  const hooksFile = join(codex, "hooks.json");
+  if (!existsSync(hooksFile)) return [true, "no ~/.codex/hooks.json (run `tedy sync` to install Codex hooks)"];
+  try {
+    const parsed = JSON.parse(readFileSync(hooksFile, "utf8"));
+    const pre = Array.isArray(parsed?.hooks?.PreToolUse) ? parsed.hooks.PreToolUse : [];
+    const wired = pre.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => String(h?.command ?? "").includes("codex-hook")));
+    return wired ? [true, `wired at ${hooksFile}`] : [true, `${hooksFile} present (no tedy-kit hook entry)`];
+  } catch (error) {
+    return [false, `${hooksFile}: invalid JSON (${error.message})`];
+  }
+}
+
 function agySettingsGuardCheck(gemini, t3Providers) {
   const hook = fileURLToPath(new URL("../lib/antigravity-hook.mjs", import.meta.url));
   const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-agy-guard-"));
@@ -618,6 +673,12 @@ function doctor(dir, env = process.env) {
     check("agy-t3-links", agyT3LinksCheck(gemini, t3Providers));
     check("agy-settings-guard", agySettingsGuardCheck(gemini, t3Providers));
   }
+  const codex = resolve(expandHome(env.TEDY_CODEX_DIR || env.CODEX_HOME || join(env.HOME || homedir(), ".codex")));
+  if (existsSync(codex) || Boolean(env.TEDY_CODEX_VERSION)) {
+    check("codex-version", codexVersion(env));
+    check("codex-plugin", codexPluginCheck(codex));
+    check("codex-hooks", codexHooksCheck(codex));
+  }
   const driftWarn = sharedCoreDriftWarning({ claudeSrc, env });
   if (driftWarn) lines.push(`warn ${driftWarn}`);
   for (const w of memoryHygieneWarnings(env)) lines.push(w);
@@ -628,10 +689,28 @@ function doctor(dir, env = process.env) {
   lines.push(existsSync(join(dir, "rules.md")) ? "rules: present" : "rules: missing; run profile.mjs init");
   const shadowed = overrides(dir);
   lines.push(`overrides: ${shadowed.length ? shadowed.join(", ") : "none"}`);
+  for (const rel of shadowed) {
+    if (!WIRED_OVERRIDE_PREFIXES.some((prefix) => rel.startsWith(prefix))) {
+      lines.push(`warn override ${rel}: unwired — skills load bundled plugin/shared/${rel} directly instead of profile.mjs path`);
+    }
+  }
   try {
     for (const item of overrideStatus(shadowed, { dir, shared: SHARED })) lines.push(`${item.status === "ok" ? "ok" : "warn"} override ${item.path}: ${item.detail}`);
   } catch (error) {
     lines.push(`warn overrides.json: ${error.message}`);
+  }
+  const poolsFile = env.TEDY_RUNTIME_POOLS || join(dir, "runtime-pools.json");
+  if (existsSync(poolsFile)) {
+    try {
+      const poolFindings = validatePoolsConfig(JSON.parse(readFileSync(poolsFile, "utf8")));
+      for (const f of poolFindings) {
+        if (f.status === "fail") check(`runtime-pools ${f.path}`, [false, f.detail]);
+        else lines.push(`warn runtime-pools ${f.path}: ${f.detail}`);
+      }
+      if (!poolFindings.some((f) => f.status === "fail")) check("runtime-pools", [true, `${poolsFile}: ok`]);
+    } catch (error) {
+      check("runtime-pools", [false, `${poolsFile}: invalid JSON (${error.message})`]);
+    }
   }
   const names = files(join(dir, "projects")).filter((rel) => !rel.includes("/") && !rel.startsWith("_") && rel !== "project-map.schema.json");
   const json = names.filter((rel) => rel.endsWith(".json")).length;
