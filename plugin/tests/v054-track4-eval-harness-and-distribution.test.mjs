@@ -100,7 +100,7 @@ test("anthropic-model-fixture streams 2-chunk split tool_use JSON, strips auth h
 test("4-stage Witness validation passes on committed fixtures and rejects volatile dates or nearMiss passes", () => {
   const committed = verifyCommittedFixturesWitness();
   assert.equal(committed.ok, true, JSON.stringify(committed, null, 2));
-  assert.equal(committed.checked, 8);
+  assert.equal(committed.checked, 9);
   assert.deepEqual(committed.results.map(({ id }) => id).sort(), [
     "cex-feed-gap",
     "dex-net-received",
@@ -108,6 +108,7 @@ test("4-stage Witness validation passes on committed fixtures and rejects volati
     "payment-payout-timeout",
     "readonly-quote-timeout",
     "refund-window-spec-conflict",
+    "undocumented-payment-timeout",
     "wallet-decimal-input",
     "webhook-replay-idempotency",
   ]);

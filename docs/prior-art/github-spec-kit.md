@@ -1,19 +1,25 @@
 ---
 name: github/spec-kit
-pinned: https://github.com/github/spec-kit/tree/2ee2b1e8005905db05f5717300a469b3068b908f
+pinned: https://github.com/github/spec-kit/tree/ef49c03881f773da55019f50bc41156a6334ec43
 license: MIT
-studied: 2026-11-16
+studied: 2026-12-18
 channel: github
-domains: agent-skills, product-pm
-use-when: an agent kit must stay tracker-neutral while some projects add a tracker
+domains: agent-skills, product-pm, governance
+use-when: an agent kit must stay tracker-neutral while separating capability extensions from process presets and guarding against unvetted community presets
 ---
 
 # github/spec-kit
 
-GitHub's spec-driven development kit for coding agents. The core names no tracker; the GitHub issues integration is an optional extension, and presets change how existing commands behave.
+Re-verified on 2026-12-18 at `ef49c038` (`v1.5.1`). GitHub's spec-driven development kit for coding agents. Its core stays tracker-neutral, separating capability extensions from stackable process presets (`docs/presets/overview.md`), while warning that community catalogs are discovery channels rather than security endorsements.
 
 ## Evidence
-- https://github.com/github/spec-kit/blob/2ee2b1e8005905db05f5717300a469b3068b908f/docs/presets/overview.md#L6 "Extensions add capabilities; presets change how existing"
+- https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/docs/presets/overview.md#L6-L7 "Extensions add capabilities; presets change how existing"
+- https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/docs/presets/overview.md#L11 "are discovery channels, not security endorsements."
+
+## Issues and changelog
+- Upstream `v1.5.1` tightened community extension/preset validation workflows (`.github/scripts/validate_community_preset.py`, `.github/scripts/check_extension_version_bump.py`) and dropped `context: fork` frontmatter from skills where subagent isolation broke session continuity (`#3185`).
 
 ## Lessons
-- Capability (a tracker pack) and process (how a project uses it) are separate layers. Touches plugin/trackers/ and the map's `tracker.flow`; taken: the pack holds tracker facts, the map holds the project's process, the profile rules hold the user's policy.
+- Separate capability packs (`plugin/trackers/`, `plugin/deployers/`), per-project process (`tracker.flow` in project maps), and personal policy (`rules.md` / `config.json` in user profile): taken across `plugin/trackers/` and `plugin/lib/project-map.mjs`.
+- Treat external skill/preset catalogs strictly as untrusted data requiring primary-source code verification before adoption: aligns with `tedy-advisor` iron law 1 and `prior-art-verify.mjs`.
+- Not taken: `.specify/` repository scaffolding sprawl and `context: fork` on interactive role skills (`tedy-kit` runs roles inline per ADR 0023).

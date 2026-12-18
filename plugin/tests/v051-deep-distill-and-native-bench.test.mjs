@@ -437,7 +437,7 @@ test("Wave 4: studio canvas --prev 2-phase plan diff with line anchors & secret 
   const routing = evaluateSkillRoutingLexical(REPO);
   assert.equal(routing.ok, true, JSON.stringify(routing.failures));
   assert.equal(routing.skillsChecked, 9);
-  assert.equal(routing.casesChecked, 31);
+  assert.equal(routing.casesChecked, 34);
 });
 
 test("Review round hardening: locks redirect/mv, benign bracket vs wait -p/mapfile -C, stringified tool_call + create_threads, lexical suppression counts, deleted plan blocks, and UTF-8 kb get bounds", () => {

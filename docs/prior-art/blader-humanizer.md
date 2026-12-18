@@ -2,7 +2,7 @@
 name: blader/humanizer
 pinned: https://github.com/blader/humanizer/tree/a32f24407364c74c812b43c15926d638bee1e072
 license: MIT
-studied: 2026-12-06
+studied: 2026-12-18
 channel: github
 domains: product-pm, agent-skills
 use-when: you strip AI drafting leftovers and chatbot wrappers from PR comments, Doc/Figma notes, or human-facing drafts
@@ -28,3 +28,8 @@ Studied on 2026-12-06 at `a32f2440` (`v4.0.0`). Prose-editing skill cataloging s
 - https://github.com/blader/humanizer/blob/a7d8ee075f06e624024beac0d4485b179a5e16ab/SKILL.md#L33 "Use writing samples for style only."
 
 Protect conditions, quantities and attribution when shortening text. Retain identifiers a reader needs to find the actual control.
+
+## Follow-up on 2026-12-18 (`v5.0.0`, `a7d8ee07`)
+
+- https://github.com/blader/humanizer/issues/324 "When the reader already knows the term and the acronym is not used later, the parenthetical adds nothing."
+  - Flagged redundant parenthetical English glosses in multilingual technical prose; aligns with `tedy-kit`'s Vietnamese writing-craft discipline (`plugin/shared/writing-craft.md`).

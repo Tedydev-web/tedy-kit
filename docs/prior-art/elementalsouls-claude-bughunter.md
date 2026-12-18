@@ -2,7 +2,7 @@
 name: elementalsouls/Claude-BugHunter
 pinned: https://github.com/elementalsouls/Claude-BugHunter/tree/08e7a233aef636d778555076f339270dd8f86928
 license: MIT
-studied: 2026-12-01
+studied: 2026-12-18
 channel: github
 domains: qa, security
 use-when: you design how a reviewer or tester proves a finding before reporting it, what is written down when a finding is withdrawn, or how a run shows which areas got no verdict
@@ -41,3 +41,8 @@ A security-testing skill bundle for Claude Code (85 skills, 16 commands and a Py
 - The owner measured that the skills add about nothing where a benchmark exists, at 12 to 15 thousand tokens per agent: overlap with `plugin/tests/skill-size.test.mjs:12` (a size cap per skill); a reason to replay a rule before it ships; no change.
 - Not taken: lowering a finding's grade when its proof is weak. The kit's reviewer carries no severity scores and no confidence percentages (`plugin/agents/reviewer.md:51`).
 - Not taken: anything about technique, targets or tooling; outside the kit's scope.
+
+## Follow-up on 2026-12-18 (`v2.1.1`)
+
+- https://github.com/elementalsouls/Claude-BugHunter/blob/224ed6eeb34408612d5e83971088cb7fc0d136a0/skills/hunt-auth-bypass/SKILL.md#L443 "## Trusted-Header Auth Bypass (header-spray class)"
+- Commit `7d0d371` cataloged spoofable internal trust headers (`X-Forwarded-User`, `X-Remote-User`, `X-Authenticated-User`, `X-Auth-Request-User`, `X-Consumer-Username`, `X-WEBAUTH-USER`, etc.) treated as pre-authenticated when an edge proxy fails to strip them; clean-room static rule `trusted-header-auth` (with defensive-strip allowlist and paired `tp`/`fp` precision cases) added to `plugin/lib/domain-check-rules.mjs` in ADR 0106. Commit `81e6bc5` added precondition gating on CVE triage (already matched by `Precondition:` in `plugin/agents/reviewer.md`).

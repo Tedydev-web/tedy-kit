@@ -1,6 +1,6 @@
 # 0104: Global 6-state anti-laundering trust machine, honest studio compaction, on-demand verification overlays, and exact source-bound exemption ratchets
 
-Status: accepted 2026-12-18 (user-approved Wave 2 clean-room distillation from `facebookresearch/code-proof` on `v0.78.1`; global strict enforcement selected in D2 for all projects including `web2`). Extends [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), and [ADR 0042](0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md).
+Status: accepted 2026-12-18 (user-approved Wave 2 clean-room distillation from `facebookresearch/code-proof` on `v0.78.1`; global strict enforcement selected in D2 for all projects including `web2`). Extends [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), and [ADR 0042](0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md). Extended by [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md) (`domain-overlays.md` undocumented-provider `Idempotency-Key` guard and Section 5 item 6 verified-working `no-op` completeness).
 
 ## Context
 

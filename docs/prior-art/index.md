@@ -11,7 +11,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - cost: 45 entries
 - evals: 41 entries
 - frontend: 5 entries
-- governance: 37 entries
+- governance: 38 entries
 - guardrails: 64 entries
 - infra: 11 entries
 - platform: 43 entries
@@ -119,8 +119,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted
 - [getzep/graphiti](getzep-graphiti.md): you evaluate temporal knowledge-graph background workers or async ingestion queues for agent memory
   - Not taken
-- [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while some projects add a tracker
-  - Capability (a tracker pack) and process (how a project uses it) are separate layers
+- [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while separating capability extensions from process presets and guarding against unvetted community presets
+  - Separate capability packs (`plugin/trackers/`, `plugin/deployers/`), per-project process (`tracker.flow` in project maps), and personal policy (`rules.md` / `config.json` in user profile)
+  - Treat external skill/preset catalogs strictly as untrusted data requiring primary-source code verification before adoption
+  - Not taken
 - [google-gemini/gemini-skills](google-gemini-gemini-skills.md): you check Google/Gemini API key redaction shapes, live-docs-first skill patterns, CLI-for-agent ergonomics, or Gemini 4 model/API migration constraints
   - Redact Google's newer `AQ.` API key format (`AQ\.[0-9A-Za-z_-]{30,}`, raised from upstream's `{20,}` floor to avoid 20–29 char uppercase namespace/SQL identifier false positives while matching `AIza`'s `{30,}` floor) alongside `AIza` and `ya29.` in `SECRET_SHAPE` so redaction, pushed-secret checks, evidence checks, and `public-scan` all catch it
   - Measure migration scope by directory with `rg -l ... | cut -d/ -f1 | sort | uniq -c` before asking the user where to edit, and tag checklist items `[BLOCKS]` vs `[TUNE]`
@@ -334,7 +336,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
 - [titanwings/distilly](titanwings-distilly.md): you screen primary sources mechanically and reject generic hub URLs, challenge pages, or ungrounded synthesis
-  - Reject non-Atom HTML-200 arXiv responses (`<!DOCTYPE html>` challenge pages) and `is_retracted
+  - Reject generic non-specific landing/search URLs mechanically via `isGenericNonSpecificUrl` (`plugin/lib/prior-art-sweep.mjs`) before accepting a web or social hit as a primary source
+  - Not taken
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 - [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5
@@ -524,6 +527,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A negative-fixture test that nothing runs proves nothing (S8)
   - A cap on fix attempts and a class sweep after a fix are skill prose here (S29, S17)
 - [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
+  - Immutable snapshot replacement (`GraphIndex`) is the clean pattern when regenerating architecture graphs (`kit-ctl.mjs graph-write` rebuilds `docs/kit-graph.json` deterministically from AST/manifest state)
   - Not taken
 - [EmadMokhtar/skill-evaluator](skill-evaluator.md): you score SKILL.md cases on assertions, trajectory and a token or cost budget
   - A limit whose figure is unknown fails as not evaluated, never passes on a 0 (S32, S8)
@@ -561,8 +565,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Each surface choice is stored with the version it was verified on and a `verified_by` naming what was observed, and a re-check re-runs that observation instead of moving the version (S27)
   - A verification claim older than a fixed budget fails closed, so a choice cannot stay valid by silence (S27)
   - A harness that models the client hides the breakage it exists to catch (S27)
-  - CI installs exactly the pinned version and fails when the CI pin and the profile pin differ (S27)
-  - The drift lane against the latest release is report-only
+  - Validate CLI verb references mechanically across skills and docs so deleted or renamed flags fail CI (`cliVerbReferenceErrors` in `plugin/lib/kit-governance-checks.mjs`)
+  - Not taken
 - [langchain-ai/open_deep_research](open-deep-research.md): you orchestrate parallel read-only research subagents with isolated context briefs and bounded iteration budgets
   - Isolate parallel read-only scouts on disjoint primary briefs with `[S1..Sn]` integer citation IDs, and reject standalone `think_tool` round-trips
 - [localixai/tokendoctor](localixai-tokendoctor.md): you want to price a Claude Code setting (compaction window, subagent model) from the user's own transcripts before changing it, or write settings changes that can be undone
@@ -881,6 +885,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Generate self-contained `(markdown) -> HTML` decision canvases (`file://` compatible, zero CDN, zero background server) with block-level Click-to-Annotate and 1-click structured Markdown clipboard export
   - Support `--prev <old.md>` sentinel-protected plan diffing, frontmatter-adjusted 1-based `L<start>-L<end>` block line citations, and dynamic backtick fences in `studio.mjs canvas`
 - [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
+  - Immutable snapshot replacement (`GraphIndex`) is the clean pattern when regenerating architecture graphs (`kit-ctl.mjs graph-write` rebuilds `docs/kit-graph.json` deterministically from AST/manifest state)
   - Not taken
 - [netil/oh-my-hi](netil-oh-my-hi.md): you design read-only multi-host configuration inspection, startup context budgeting, or harness analytics across Claude Code and Codex
   - Discover installed hosts cleanly from their canonical config directories (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `~/.gemini`) and skip absent hosts without noisy errors
@@ -944,6 +949,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A negative-fixture test that nothing runs proves nothing (S8)
   - A cap on fix attempts and a class sweep after a fix are skill prose here (S29, S17)
 - [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
+  - Immutable snapshot replacement (`GraphIndex`) is the clean pattern when regenerating architecture graphs (`kit-ctl.mjs graph-write` rebuilds `docs/kit-graph.json` deterministically from AST/manifest state)
   - Not taken
 - [erensrtky/cogit](erensrtky-cogit.md): linking code commits back to the user request and agent reasoning that produced them, so a line can be traced to its "why" without trusting the agent to remember a rule
   - Link a commit to its request with a git-hook-written trailer, not an agent-remembered rule, so it survives rebase and clone
@@ -969,6 +975,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [Fission-AI/OpenSpec](openspec.md): you separate living capability specifications from historical decision records so coding agents read current system contracts without scanning dozens of chronological ADRs
   - Pair concise living domain specs (`docs/specs/*.md`, stating how the kit works right now) with historical ADRs (`docs/adr/`, stating why decisions were made), updating the living spec on every `ADDED`, `MODIFIED`, or `REMOVED` capability change
   - Never initialize specification or governance scaffolding in client repositories as an unasked side effect; keep `tedy-kit` maintainer specs and skills scoped to the kit repository itself
+- [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while separating capability extensions from process presets and guarding against unvetted community presets
+  - Separate capability packs (`plugin/trackers/`, `plugin/deployers/`), per-project process (`tracker.flow` in project maps), and personal policy (`rules.md` / `config.json` in user profile)
+  - Treat external skill/preset catalogs strictly as untrusted data requiring primary-source code verification before adoption
+  - Not taken
 - [gotalab/skillport](skillport.md): you install, index and validate skills against a written front-matter standard
   - Every rule of the written frontmatter standard is a checker branch with a field, a message and a severity (S12, S23)
   - One budget, two checkers, two severities (S22, S4)
@@ -1554,8 +1564,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Each surface choice is stored with the version it was verified on and a `verified_by` naming what was observed, and a re-check re-runs that observation instead of moving the version (S27)
   - A verification claim older than a fixed budget fails closed, so a choice cannot stay valid by silence (S27)
   - A harness that models the client hides the breakage it exists to catch (S27)
-  - CI installs exactly the pinned version and fails when the CI pin and the profile pin differ (S27)
-  - The drift lane against the latest release is report-only
+  - Validate CLI verb references mechanically across skills and docs so deleted or renamed flags fail CI (`cliVerbReferenceErrors` in `plugin/lib/kit-governance-checks.mjs`)
+  - Not taken
 - [kenn-io/roborev](kenn-io-roborev.md): you normalize multi-agent hook payloads fail-closed on malformed tool input JSON
   - Fail closed whenever normalized MCP or host hook tool arguments cannot be decoded as JSON, and bound background-task tools (`manage_task`) on read-only reviewer subagents
 - [kenryu42/cc-safety-net](kenryu42-cc-safety-net.md): you normalize multi-host PreToolUse payloads across Claude Code and Google Antigravity background tasks
@@ -1669,8 +1679,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Remove the `remove ${path}` self-delete hint from `record-lock.mjs` and hard-deny agent Bash/Write/Edit access to `<state>/locks` in `profile-guard-gate.mjs`
 - [git-bug/git-bug](git-bug.md): you bridge one local model of work items to several external trackers
   - A missing capability is the absence of a member plus one named refusal at the call site, not a separate manifest
-- [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while some projects add a tracker
-  - Capability (a tracker pack) and process (how a project uses it) are separate layers
+- [github/spec-kit](github-spec-kit.md): an agent kit must stay tracker-neutral while separating capability extensions from process presets and guarding against unvetted community presets
+  - Separate capability packs (`plugin/trackers/`, `plugin/deployers/`), per-project process (`tracker.flow` in project maps), and personal policy (`rules.md` / `config.json` in user profile)
+  - Treat external skill/preset catalogs strictly as untrusted data requiring primary-source code verification before adoption
+  - Not taken
 - [openai/symphony](openai-symphony.md): an agent workflow reads and moves work items in a tracker the project chooses
   - Keep the port to what the core calls, and let each adapter own its writes; do not force every tracker into one CRUD surface
   - A fake adapter in tests is the proof that a new tracker fits
@@ -1930,7 +1942,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Append deduplicated camelCase/PascalCase subwords into FTS5 index columns so `unicode61` matches `context` or `pack` inside `buildDiffContextPack`
   - Not taken
 - [titanwings/distilly](titanwings-distilly.md): you screen primary sources mechanically and reject generic hub URLs, challenge pages, or ungrounded synthesis
-  - Reject non-Atom HTML-200 arXiv responses (`<!DOCTYPE html>` challenge pages) and `is_retracted
+  - Reject generic non-specific landing/search URLs mechanically via `isGenericNonSpecificUrl` (`plugin/lib/prior-art-sweep.mjs`) before accepting a web or social hit as a primary source
+  - Not taken
 - [tobi/qmd](tobi-qmd.md): you index Markdown knowledge bases or decision records locally with SQLite FTS5 and BM25 instead of a background vector daemon, or support unaccented Vietnamese full-text queries
   - Keep Markdown files in Git as the authority and derive a local SQLite FTS5 `bm25()` index (`remove_diacritics 2` + `đ -> d` folding, `:memory:` fallback on read-only state)
 - [topoteretes/cognee](topoteretes-cognee.md): you evaluate whether to adopt an embedded graph+vector memory daemon for coding agents instead of Git-tracked Markdown and SQLite FTS5

@@ -2,7 +2,7 @@
 name: cursor/plugins pstack
 pinned: https://github.com/cursor/plugins/tree/398a4386fc824cb5e5aa538b156fccc93c73857a/pstack
 license: MIT
-studied: 2026-12-02
+studied: 2026-12-18
 channel: github
 domains: agent-skills, governance, guardrails
 use-when: you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
@@ -44,3 +44,8 @@ Lauren Tan's plugin in Cursor's plugin repository: 67 skills (24 of them one-pri
 - Take design rationale from commits and PR discussions (why line 9): overlap with the kit's Red/Change/Checked commit bodies (`CLAUDE.md`); no change.
 - Not taken: keeping docs and decision records out of the repo; neither pstack nor mattpocock/skills says it, and the kit's pages cite ADR numbers.
 - Not taken: the worker's no-question default and ready-for-review PRs (worker.md line 7); they contradict the kit's draft-and-approve rules.
+
+## Follow-up on 2026-12-18 (`aa9d1dfec8a1`)
+
+- https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/harness/pstack/claude-code/skills/poteto-mode/playbooks/eval.md#L7-L8 "The candidate prompt looks like an organic user request. State the goal, not the meta."
+- Commit `aa9d1dfec8a1` (`#1422`) added `/no-prose` auditing and strict eval blinding controls (no `eval`/`judge`/`benchmark` names in candidate dirs/prompts, organic user phrasing, negative controls, pairwise A/B order swap, intention-to-treat totals before per-protocol slices). Aligns with `verified-eval.mjs` routing & negative-control hardening (ADR 0106).

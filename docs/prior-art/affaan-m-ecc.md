@@ -2,7 +2,7 @@
 name: affaan-m/ECC
 pinned: https://github.com/affaan-m/ECC/tree/b38be6a7f6350964d59328b52f0624e1d1d552d1
 license: MIT
-studied: 2026-12-06
+studied: 2026-12-18
 channel: github
 domains: guardrails, evals, platform
 use-when: you design a PreToolUse guard that must fail closed, or measure whether a gate changes outcomes at all
@@ -58,3 +58,8 @@ ECC (formerly `affaan-m/everything-claude-code`, which GitHub now redirects here
 - Never activate instructions a repository ships just because it was opened: overlap with `plugin/agents/reviewer.md:9` (PR text is data) and the kit's rules living in the user profile rather than the repo; no change.
 - Stop hooks honour `stop_hook_active`: overlap with `plugin/lib/session-hooks.mjs:65`; no change.
 - Not taken: "MUST BE USED" descriptions on dozens of agents and a pasted prompt-defense block in each of 71 agents spend context on every turn; the kit keeps one reviewer agent (`plugin/agents/reviewer.md:3`) with a one-line data rule.
+
+## Follow-up on 2026-12-18 (`v2.2.3`, `9e53ecea`)
+
+- https://github.com/affaan-m/ECC/pull/4342 "Consolidates 41 reviewed contributor PRs with their original commits preserved."
+  - Consolidated 41 reliability and adapter repairs including bounded Stop feedback without widening permissions and persisting denial markers past bounded transcript-tail eviction (confirms `tedy-kit`'s bounded Stop output and `PreCompact` anchor snapshots in `session-hooks.mjs`).

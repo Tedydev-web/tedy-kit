@@ -2,7 +2,7 @@
 name: JuliusBrussee/caveman
 pinned: https://github.com/JuliusBrussee/caveman/tree/9b68f7ed12b05e7efaff18e65c5a3fc2849fd0a4
 license: Apache-2.0
-studied: 2026-12-16
+studied: 2026-12-18
 channel: github
 domains: platform, cost
 use-when: one tool supports many coding agents and must record which host surfaces it uses on each
@@ -44,8 +44,8 @@ The original citations verified at the pin. At [the sampled revision](https://gi
   - Broke: the end-to-end conformance harness stayed green while every api-key Codex session failed, because its Codex stub added the path segment the real client does not. Fixed: the stub now matches the real client, checked by mutation (the old route turns it red).
 
 ## Lessons
-- Each surface choice is stored with the version it was verified on and a `verified_by` naming what was observed, and a re-check re-runs that observation instead of moving the version (S27): `claude.json`, issue 1327, PR 1315. Touches plugin/lib/canon-checks.mjs:163 (the stale-digest error is cleared by setting `inventory` in docs/canon/surface-fit.json:2, with nothing showing the needs were re-judged) and docs/canon/surface-fit.json (reasons, but no date or record of what was checked); gap; low cost, a per-need date and a one-line note of what was re-read, checked against the snapshot date.
-- A verification claim older than a fixed budget fails closed, so a choice cannot stay valid by silence (S27): `compile.mjs` lines 283-284 and 424. Touches docs/canon/claude-code-inventory.json:3 (the snapshot date is never checked for age) and docs/canon/surface-fit.json (no date); gap; low cost, one comparison in `surfaceFitErrors`.
-- A harness that models the client hides the breakage it exists to catch (S27): PR 1015. Touches docs/canon/surface-fit.json:7 ("a plugin can ship only subagentStatusLine") and :29 ("a subagent cannot call AskUserQuestion"), load-bearing claims about Claude Code that no probe checks, so a release that changes either flips a choice with every check green; gap; medium cost, one `claude -p` probe per load-bearing reason, rerun when the inventory digest moves.
-- CI installs exactly the pinned version and fails when the CI pin and the profile pin differ (S27): `agent-conformance.yml` lines 67-68 and 97-98, `compile.mjs` line 523. Touches plugin/lib/canon-checks.mjs:177-186 (`inventoryVersionErrors` returns no error when `claude` is not installed, so a CI runner without it never checks the snapshot); partial; medium cost, install the snapshot's Claude Code version in CI before the test.
-- The drift lane against the latest release is report-only: `--allow-newer` turns a newer binary into `drift` with exit 0, the job is continue-on-error, and the report files one idempotent issue per agent (S27): `probe-installed.mjs` lines 122-123, `agent-conformance.yml` lines 100-103, `drift-report.mjs` lines 6-7. Touches plugin/tests/canon-checks.test.mjs:170-175 (the kit's check is a hard failure, but only when the test runs on a machine with Claude Code); partial, the kit has no scheduled lane; low cost, a scheduled job that runs plugin/evals/probes/claude-code-inventory.py and reports a moved digest.
+- Each surface choice is stored with the version it was verified on and a `verified_by` naming what was observed, and a re-check re-runs that observation instead of moving the version (S27): `claude.json`, issue 1327, PR 1315. Touches `plugin/lib/compat-check.mjs` and `docs/prior-art/private/compat.md`; taken in part (ADR 0032, ADR 0076): `compat-check.mjs --wire-probe` probes real local CLI wire schemas before bumping the version stamp.
+- A verification claim older than a fixed budget fails closed, so a choice cannot stay valid by silence (S27): `compile.mjs` lines 283-284 and 424. Touches `plugin/lib/prior-art-index.mjs` (`DOMAIN_TTL_DAYS` 45d volatility TTL on `platform`, `ai-models`, `cost`); closed in ADR 0069.
+- A harness that models the client hides the breakage it exists to catch (S27): PR 1015. Touches `plugin/lib/dual-host-smoke.mjs` and `plugin/lib/anthropic-model-fixture.mjs`; closed in part via `--wire-probe` and loopback `claude -p` smoke checks.
+- Validate CLI verb references mechanically across skills and docs so deleted or renamed flags fail CI (`cliVerbReferenceErrors` in `plugin/lib/kit-governance-checks.mjs`): closed in ADR 0076.
+- Not taken: terse "caveman" output compression rules (`HONEST-NUMBERS.md`); degrades Vietnamese clarity and increases reasoning tokens on newer models (`DietrichGebert/ponytail` benchmark).

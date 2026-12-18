@@ -2,7 +2,7 @@
 name: DietrichGebert/ponytail
 pinned: https://github.com/DietrichGebert/ponytail/tree/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10
 license: MIT
-studied: 2026-12-06
+studied: 2026-12-18
 channel: github
 domains: cost, evals, ai-models
 use-when: you measure whether an always-on ruleset or skill saves or increases spend across reasoning and non-reasoning models
@@ -26,3 +26,10 @@ Studied on 2026-12-06 at `ebd8654c`. Minimalist coding ruleset whose cross-provi
 - https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-review/SKILL.md#L35 "values just below and just above it"
 
 Check equality separately and derive the nearest amount from the declared scale. A floating point epsilon can test the wrong boundary.
+
+## Follow-up on 2026-12-18 (`v5.4.0`, `c0184881`)
+
+- https://github.com/DietrichGebert/ponytail/issues/1416 "have no `-I`. In a repo with many tracked or untracked binary files"
+  - Showed `git grep` without `-I` spiked past 40 GB RAM on binary-heavy repos (adopted `-I` in `plugin/shared/source-access.md` and `plugin/shared/root-cause-debug.md`, ADR 0106).
+- https://github.com/DietrichGebert/ponytail/issues/1602 "without any lock, so a concurrent writer to the same file can lose rows:"
+  - Showed unlocked per-project CSV ledger writes dropped concurrent rows (already guarded in `tedy-kit` via `record-lock.mjs`).
