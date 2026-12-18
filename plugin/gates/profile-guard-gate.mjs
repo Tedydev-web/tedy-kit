@@ -31,7 +31,7 @@ const FIND_WRITES = /^-(?:delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/;
 const RG_PREPROCESSOR = /^--(?:pre|hostname-bin)(?:=|$)/;
 const GIT_WRITES_OR_RUNS = /^(?:--output(?:=|$)|--ext-diff$|-O|--open-files-in-pager(?:=|$))/;
 const CTX_CODE_TOOL = /^mcp__.*__ctx_(execute|execute_file)$/;
-const NAMES_SETTINGS = /\.claude\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|plugins[\\/]cache[\\/]tedy-kit|installed_plugins\.json)/;
+const NAMES_SETTINGS = /\.claude\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|plugins[\\/]cache[\\/]tedy-kit|installed_plugins\.json)|\.claude[\\/]CLAUDE\.md\b/;
 const NAMES_AGY_SETTINGS = /\.gemini\b[\s\S]{0,60}?(?:settings(?:\.local)?\.json|keybindings\.json|GEMINI\.md|tedy-rules\.agy\.md|shared-core\.agy\.md|AGENTS\.md|(?:config|hooks|mcp_config|plugins|skills)\.json|\b(?:antigravity-cli|hooks|plugins|rules|skills|agents)\b)|\.codex\b[\s\S]{0,60}?(?:hooks\.json|config\.toml|AGENTS\.md|tedy-rules\.codex\.md|shared-core\.codex\.md|\b(?:plugins|skills)\b)|providers\b[\s\S]{0,40}?antigravity\b[\s\S]{0,80}?(?:\bconfig\b|GEMINI\.md|AGENTS\.md|settings\.json)|(?:\.agents?|_agents?|\.codex)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|config\.toml|(?:hooks|plugins)\b)|\.(?:antigravity|codex)-plugin\b/;
 const WORKSPACE_AGY_EXEC = /(?:^|[\\/])(?:\.agents?|_agents?|\.codex)[\\/](?:(?:hooks|mcp_config|plugins|skills|rules)\.json|config\.toml|(?:hooks|plugins)(?:[\\/]|$))|(?:^|[\\/])\.(?:antigravity|codex)-plugin(?:[\\/]|$)/i;
 const NAMES_TIER_FILES = /\binfra\.json\b|deploy-tiers/;
@@ -188,7 +188,7 @@ function classifyTrustedTedyOrCtl(dir, command, tokens, prefixCount, ctx) {
 }
 
 export const SETTINGS_REASON =
-  "tedy gate: this changes Claude Code's user settings (settings.json or settings.local.json), which hold the permission mode and the deny rules protecting kit grants and hooks. Allow it only if the user asked for this exact change in this turn.";
+  "tedy gate: this changes Claude Code's user settings (settings.json, settings.local.json, or global ~/.claude/CLAUDE.md), which hold the permission mode, global instructions, and the deny rules protecting kit grants and hooks. Allow it only if the user asked for this exact change in this turn.";
 
 export const AGY_SETTINGS_REASON =
   "tedy gate: this changes Antigravity's user settings, rules or installed plugin config (~/.gemini or ~/.t3/userdata/providers/antigravity), which control the permission mode, hooks and rules the kit enforces. Allow it only if the user asked for this exact change in this turn.";
@@ -401,14 +401,20 @@ function readsOnly(dir, command, gitReads = GIT_KEEPS_TREE) {
   return READERS.has(name);
 }
 
-function changesSettings(dir, tokens, command, prefixCount, files, claudeCacheRoots, trusted = (path) => inside(KIT_ROOT, path)) {
+function changesSettings(dir, tokens, command, prefixCount, files, claudeCacheRoots, settingsInodes = null, trusted = (path) => inside(KIT_ROOT, path)) {
   const reads = readsOnly(dir, command, GIT_READS) || interpreterInspectable(dir, tokens, command);
   const changed = (at) => !reads || writtenAt(tokens, at, prefixCount);
-  const paths = tokens.map((token) => spellings(token).map((form) => real(resolve(dir, expandHome(form)))));
-  if (paths.some((forms, at) => changed(at) && forms.some((path) => files.has(path) || claudeCacheRoots.some((r) => inside(r, path))))) return true;
+  const prog0 = basename(command[0] ?? "");
+  const lastPosIdx = prog0 === "mv" ? tokens.findLastIndex((t) => !t.startsWith("-") && !OUTPUT_REDIRECT.test(t)) : -1;
+  const delParent = (at) => (prog0 === "rm" && command.some((c) => /^-[a-zA-Z]*[rR]|^--recursive$/.test(c))) || (prog0 === "find" && command.some((c) => FIND_WRITES.test(c))) || (prog0 === "mv" && at !== lastPosIdx);
+  const formsOf = (raw) => spellings(raw).flatMap((f) => { const r = resolve(dir, expandHome(f)); return [r, real(r), realFile(r)]; });
+  const lists = tokens.map(formsOf);
+  const hitsFile = (p) => files.has(p) || sharesInode(p, settingsInodes);
+  if (lists.some((fs, at) => changed(at) && fs.some((p) => hitsFile(p) || claudeCacheRoots.some((r) => inside(r, p) || (delParent(at) && inside(p, r))) || (delParent(at) && [...files].some((f) => inside(p, f)))))) return true;
+  if (sedWriteTargets(command).some((raw) => formsOf(raw).some(hitsFile))) return true;
   const folders = new Set([...files].map(dirname));
   const names = new Set([...files].map((file) => basename(file)));
-  if (paths.some((forms, at) => changed(at) && forms.some((path) => folders.has(path))) && tokens.some((token) => names.has(basename(token)))) return true;
+  if (lists.some((fs, at) => changed(at) && fs.some((p) => folders.has(p))) && tokens.some((token) => names.has(basename(token)))) return true;
   return namesInCode(dir, command, (text) => NAMES_SETTINGS.test(text) || [...files, ...claudeCacheRoots].some((file) => text.includes(file)), trusted);
 }
 
@@ -558,8 +564,9 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
   const lockInodes = collectInodes(locksRaw);
   const guarded = new Set(GUARDED_FILES.flatMap((name) => [real(join(profile, name)), realFile(join(profile, name))]));
   const claudeDir = dirname(settings);
-  const settingsFiles = [settings, join(claudeDir, "settings.local.json"), join(claudeDir, "plugins", "installed_plugins.json")];
+  const settingsFiles = [settings, join(claudeDir, "settings.local.json"), join(claudeDir, "CLAUDE.md"), join(claudeDir, "plugins", "installed_plugins.json")];
   const files = new Set([...settingsFiles, ...settingsFiles.map(real), ...settingsFiles.map(realFile)]);
+  const settingsInodes = new Set(settingsFiles.flatMap((file) => [...collectInodes(file, 0)]));
   const claudeCacheRaw = join(claudeDir, "plugins", "cache", "tedy-kit");
   const claudeCacheRoots = [...new Set([claudeCacheRaw, real(claudeCacheRaw), realFile(claudeCacheRaw)])];
   const agy = agySettingsPlaces(gemini, t3Providers, codex);
@@ -595,7 +602,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
     if (targets.some((target) => touchesGrants(target, grantsRoots, false, grantInodes))) return GRANTS_REASON;
     if (targets.some((target) => touchesGrants(target, locksRoots, false, lockInodes))) return LOCKS_REASON;
     if (targets.some((target) => guarded.has(target))) return REASON;
-    if (targets.some((target) => files.has(target) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;
+    if (targets.some((target) => files.has(target) || sharesInode(target, settingsInodes) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;
     if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
     if (targets.some((target) => shellRcFiles.has(target))) return SHELL_RC_REASON;
     return tierEdit(input, realFile(resolved), places);
@@ -610,7 +617,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (targets.some((target) => touchesGrants(target, grantsRoots, true, grantInodes))) return GRANTS_REASON;
       if (targets.some((target) => touchesGrants(target, locksRoots, true, lockInodes))) return LOCKS_REASON;
       if (targets.some((target) => guarded.has(target))) return REASON;
-      if (targets.some((target) => files.has(target) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;
+      if (targets.some((target) => files.has(target) || sharesInode(target, settingsInodes) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;
       if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;
       if (targets.some((target) => shellRcFiles.has(target))) return SHELL_RC_REASON;
     }
@@ -662,7 +669,7 @@ export function evaluate(input, { profile = profileDir(), release = releaseDir()
       if (!reads && (landsGuardedName(dir, tokens, places.profile) || writesInline(tokens, patterns))) return REASON;
       if (inspectable && namesInCode(dir, command, (body) => patterns.some((pattern) => pattern.test(body)), trustedKit)) return REASON;
       shellRcChange ||= changesShellRc(dir, tokens, command, prefixCount, shellRcFiles, shellRcPats, trustedKit);
-      settingsChange ||= changesSettings(dir, tokens, command, prefixCount, files, claudeCacheRoots, trustedKit);
+      settingsChange ||= changesSettings(dir, tokens, command, prefixCount, files, claudeCacheRoots, settingsInodes, trustedKit);
       agySettingsChange ||= changesAgySettings(dir, tokens, command, prefixCount, agy, trustedKit);
       tierChange = stronger(tierChange, changesTiers(dir, tokens, command, prefixCount, places, trustedKit));
     }

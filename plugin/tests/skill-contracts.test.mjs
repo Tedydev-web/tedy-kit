@@ -363,7 +363,7 @@ test("a re-review runs its lenses blind to the posted threads and the last repor
 
 test("the plugin manifest names the oldest Claude Code that reads its engines range", () => {
   const manifest = JSON.parse(read(".claude-plugin/plugin.json"));
-  assert.deepEqual(manifest.engines, { "claude-code": ">=2.1.323" });
+  assert.deepEqual(manifest.engines, { "claude-code": ">=2.1.332" });
 });
 
 test("the Docker host reference checks a copy-everything Dockerfile for its ignore file and json-file logs for a size limit", () => {

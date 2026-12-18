@@ -54,7 +54,7 @@ export function scriptOperand(program, args) {
     }
     if (REDIRECT.test(arg)) continue;
     if (arg === "-") return { script: arg, index };
-    if (rules.inline(arg)) return { inline: true };
+    if (rules.inline(arg)) return { inline: true, inlineFlag: arg };
     if (arg.startsWith("-") || (name === "shell" && arg.startsWith("+"))) {
       if (rules.value(arg)) index += 1;
       continue;

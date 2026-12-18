@@ -21,4 +21,7 @@ jobs:
         with:
           node-version: 24
       - run: git config --global user.email ci && git config --global user.name ci
+      - run: node scripts/kit-ctl.mjs check --repo .
+      - run: node plugin/scripts/dual-host-smoke.mjs check --no-bins
+      - run: node scripts/kit-ctl.mjs audit --repo .
       - run: npm test

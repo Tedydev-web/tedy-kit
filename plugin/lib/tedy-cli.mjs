@@ -498,6 +498,7 @@ function runDoctor(args, env = process.env) {
         gemini: geminiDir(env),
         t3Providers: t3ProvidersDir(env),
         claudeSettings: env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS,
+        env,
       })
     : [];
   const ok = profRun.status === 0;
@@ -512,7 +513,8 @@ function runDoctor(args, env = process.env) {
     if (!securityFindings.length) process.stdout.write("ok host-security: 0 duplicate symlinks, retired MCPs, or rogue hooks\n");
     else {
       for (const f of securityFindings) {
-        process.stdout.write(`warn host-security [${f.kind}]: ${f.path}${f.server ? ` (${f.server})` : f.count ? ` (${f.count} items)` : ""}\n`);
+        const extraVal = f.detail ?? f.rule ?? f.mode ?? f.server ?? f.event ?? (f.count ? `${f.count} items` : "");
+        process.stdout.write(`warn host-security [${f.kind}]: ${f.path}${extraVal ? ` (${extraVal})` : ""}\n`);
       }
     }
   }

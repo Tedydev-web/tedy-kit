@@ -36,8 +36,10 @@ import {
   commandWords,
   dataOnlyCommand,
   dataOnlySegment as dataOnly,
+  decodedFileExecCause,
   gitOptions,
   kitScriptCall,
+  processKillBroadcastCause,
   strippedWords,
   unreadable,
   unreadableCause,
@@ -831,12 +833,16 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     }
     return null;
   };
+  const decodedExecWhy = decodedFileExecCause(parts);
+  if (decodedExecWhy) rewriteFor(`tedy gate: this command runs code the gate cannot read (${decodedExecWhy}). ${REWRITE}`);
   for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
     const { text: segment, piped, dir, comment } = parts[partIndex];
     const action = classify(segment, dir);
     if (action.kind === "cd") continue;
     const unreadableWhy = comment ? null : unreadableCause(segment, piped);
     if (unreadableWhy) rewriteFor(`tedy gate: this command runs code the gate cannot read (${unreadableWhy}). ${REWRITE}`);
+    const killWhy = comment ? null : processKillBroadcastCause(segment);
+    if (killWhy) askFor(`tedy gate: \`${segment.slice(0, 120)}\` (${killWhy}). Use \`kill <pid>\` on a single PID or \`tedy runtime stop\`, or allow this only if the user explicitly asked for a broadcast kill.`);
     const scriptCall = kitScriptCall(segment);
     if (scriptCall?.words[0] === "publish-batch.mjs") {
       if (!scriptCall.viaXargs && (scriptCall.words.length === 1 || (scriptCall.words.length === 2 && ["-h", "--help"].includes(scriptCall.words[1])))) continue;

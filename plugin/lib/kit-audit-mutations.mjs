@@ -76,8 +76,8 @@ export const SOURCE_MUTANTS = [
     id: "profile-guard-agy-edit",
     group: "profile-guard",
     file: "plugin/gates/profile-guard-gate.mjs",
-    find: "    if (targets.some((target) => files.has(target) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;\n    if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;",
-    replace: "    if (targets.some((target) => files.has(target) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;\n    if (false && targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;",
+    find: "    if (targets.some((target) => files.has(target) || sharesInode(target, settingsInodes) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;\n    if (targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;",
+    replace: "    if (targets.some((target) => files.has(target) || sharesInode(target, settingsInodes) || claudeCacheRoots.some((r) => inside(r, target)))) return SETTINGS_REASON;\n    if (false && targets.some((target) => isAgyTarget(target, agy))) return AGY_SETTINGS_REASON;",
   },
   {
     id: "profile-guard-topology-weaken",

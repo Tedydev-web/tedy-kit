@@ -5,7 +5,7 @@
     "claude": {
       "manifest": "plugin/.claude-plugin/plugin.json",
       "hooks": "plugin/hooks/hooks.json",
-      "minVersion": "2.1.323",
+      "minVersion": "2.1.332",
       "skillPrefix": "/tedy:",
       "questionTool": "AskUserQuestion"
     },
