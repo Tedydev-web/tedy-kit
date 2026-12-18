@@ -10,6 +10,7 @@ export { redact, STATE_DIR };
 export const MAX_GATE_LOG_BYTES = 5_000_000;
 export const MAX_HOOK_STDIN_BYTES = 1_048_576;
 export const MAX_HOOK_OUTPUT_CHARS = 10_000;
+export const MAX_SPILLS_PER_PREFIX = 40;
 const HOOK_SPILL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_GUARD_MS = 60_000;
 const SECRET_FIELD_KEY = /^(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret|auth[_-]?token|bearer[_-]?token|token|secret(?:[_-]?key)?|password|passwd|authorization|(?:set-)?cookie|private[_-]?key|x-figma-token|x-api-key|credential)$/i;
@@ -184,9 +185,42 @@ export function detectRuntimeHost(env = process.env, { defaultSurface = "claude-
   return { surface: defaultSurface, nestedChild };
 }
 
-export function pruneStaleHookSpills(spillDir, { now = Date.now(), ttlMs = HOOK_SPILL_TTL_MS } = {}) {
+export function renderWithinBudget(rawText, { maxChars = MAX_HOOK_OUTPUT_CHARS, levels = [] } = {}) {
+  const raw = String(rawText ?? "");
+  const limit = Math.max(1, Math.floor(Number(maxChars) || MAX_HOOK_OUTPUT_CHARS));
+  if (raw.length <= limit) return { text: raw, level: "full", trimmed: false };
+  for (const entry of Array.isArray(levels) ? levels : []) {
+    if (!entry || typeof entry.render !== "function") continue;
+    const candidate = String(entry.render(raw, limit) ?? "");
+    if (!candidate || candidate.length > raw.length) continue;
+    if (candidate.length <= limit) {
+      return { text: candidate, level: String(entry.name ?? "fallback"), trimmed: candidate !== raw };
+    }
+  }
+  const effectiveCap = Math.min(limit, raw.length);
+  if (effectiveCap <= 32) {
+    return { text: safeSliceUtf16(raw, effectiveCap), level: "slice", trimmed: true };
+  }
+  const marker = "\n... [trimmed] ...\n";
+  const room = Math.max(8, effectiveCap - marker.length);
+  const headLen = Math.floor(room * 0.7);
+  const tailLen = room - headLen;
+  const sliced = `${safeSliceUtf16(raw, headLen)}${marker}${safeTailUtf16(raw, tailLen)}`;
+  if (sliced.length >= raw.length) {
+    return { text: safeSliceUtf16(raw, effectiveCap), level: "slice", trimmed: true };
+  }
+  return { text: sliced, level: "slice", trimmed: true };
+}
+
+function spillPrefixOf(fileName) {
+  const m = /^(.*)-\d{10,}-[0-9a-f]{8}\.txt$/i.exec(fileName);
+  return m ? m[1] : "_default";
+}
+
+export function pruneStaleHookSpills(spillDir, { now = Date.now(), ttlMs = HOOK_SPILL_TTL_MS, maxPerPrefix = MAX_SPILLS_PER_PREFIX } = {}) {
   if (!existsSync(spillDir)) return 0;
   let removed = 0;
+  const byPrefix = new Map();
   try {
     for (const name of readdirSync(spillDir)) {
       if (!name.endsWith(".txt")) continue;
@@ -196,9 +230,28 @@ export function pruneStaleHookSpills(spillDir, { now = Date.now(), ttlMs = HOOK_
         if (now - st.mtimeMs > ttlMs) {
           rmSync(full, { force: true });
           removed += 1;
+        } else {
+          const prefix = spillPrefixOf(name);
+          if (!byPrefix.has(prefix)) byPrefix.set(prefix, []);
+          byPrefix.get(prefix).push({ full, mtimeMs: st.mtimeMs, name });
         }
       } catch (error) {
         if (error?.code !== "ENOENT") process.stderr.write(`tedy hook spill prune failed: ${error.message}\n`);
+      }
+    }
+    const cap = Number.isInteger(maxPerPrefix) && maxPerPrefix > 0 ? maxPerPrefix : 0;
+    if (cap > 0) {
+      for (const items of byPrefix.values()) {
+        if (items.length <= cap) continue;
+        items.sort((a, b) => a.mtimeMs - b.mtimeMs || a.name.localeCompare(b.name));
+        for (const extra of items.slice(0, items.length - cap)) {
+          try {
+            rmSync(extra.full, { force: true });
+            removed += 1;
+          } catch (error) {
+            if (error?.code !== "ENOENT") process.stderr.write(`tedy hook spill prune failed: ${error.message}\n`);
+          }
+        }
       }
     }
   } catch (error) {
@@ -245,10 +298,16 @@ export function spillHookOutput(text, { stateDir = STATE_DIR, maxChars = MAX_HOO
   }
   if (!filePath) throw new Error("could not allocate exclusive hook spill file");
   const note = `\n... [truncated ${safe.length} chars; full output saved to ${filePath}] ...\n`;
-  const room = Math.max(200, maxChars - note.length);
+  if (maxChars <= note.length + 16 || note.length >= safe.length) {
+    const fitted = renderWithinBudget(safe, { maxChars });
+    return { text: fitted.text, spilled: true, path: filePath };
+  }
+  const room = maxChars - note.length;
   const headLen = Math.floor(room * 0.7);
   const tailLen = room - headLen;
-  return { text: `${safeSliceUtf16(safe, headLen)}${note}${safeTailUtf16(safe, tailLen)}`, spilled: true, path: filePath };
+  const combined = `${safeSliceUtf16(safe, headLen)}${note}${safeTailUtf16(safe, tailLen)}`;
+  const finalText = combined.length >= safe.length ? renderWithinBudget(safe, { maxChars }).text : combined;
+  return { text: finalText, spilled: true, path: filePath };
 }
 
 export function redactValue(value, keyHint = "", depth = 0, seen = new WeakSet()) {

@@ -12,13 +12,149 @@ import { buildFtsQuery, estimateTokensMultilingual, foldVietnameseD } from "./kb
 import { shortenHomePath } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-const SCHEMA_VERSION = "2";
+const SCHEMA_VERSION = "3";
 const STREAM_CHUNK_BYTES = 65_536;
 const MAX_LINE_CHARS = 524_288;
 const MAX_TURN_CHARS = 3200;
 const USER_REQ_RE = /<(?:USER_REQUEST|user_request)>([\s\S]*?)<\/(?:USER_REQUEST|user_request)>/i;
 const WORKSPACE_LINE_RE = /Active Workspaces:\s*\n-\s*(\S+)/;
 const SEARCH_ECHO_RE = /\b(?:session-search\.mjs|tedy(?:\.mjs|-cli\.mjs)?\s+session\s+search)\b/i;
+const HOST_WRAPPER_TAGS = [
+  "t3_code_instructions",
+  "runtime_info",
+  "assistant_citations",
+  "context_summary",
+  "system_message",
+  "system-reminder",
+  "task-notification",
+  "hook_prompt",
+  "local-command-caveat",
+  "local-command-stdout",
+];
+
+function nfc(text) {
+  return String(text ?? "").normalize("NFC");
+}
+
+function asciiLower(text) {
+  return text.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+}
+
+function isSkippedTranscriptRow(row) {
+  if (!row || typeof row !== "object") return true;
+  if (row.isMeta === true || row.isCompactSummary === true) return true;
+  return (
+    typeof row.requestSessionId === "string" &&
+    Boolean(row.requestSessionId) &&
+    typeof row.sessionId === "string" &&
+    Boolean(row.sessionId) &&
+    row.requestSessionId !== row.sessionId
+  );
+}
+
+function stripXmlTagBlocks(text, tags) {
+  if (!text.includes("<")) return text;
+  const lower = asciiLower(text);
+  const len = text.length;
+  const stacks = new Map();
+  const intervals = [];
+  let pos = 0;
+
+  while (pos < len) {
+    const lt = text.indexOf("<", pos);
+    if (lt === -1) break;
+    const isClose = text[lt + 1] === "/";
+    const nameStart = isClose ? lt + 2 : lt + 1;
+    let matchedTag = "";
+    for (const tag of tags) {
+      if (lower.startsWith(tag, nameStart)) {
+        const after = text[nameStart + tag.length];
+        if (isClose) {
+          if (after === ">" || after === " " || after === "\t" || after === "\n" || after === "\r") {
+            matchedTag = tag;
+            break;
+          }
+        } else if (after === ">" || after === " " || after === "\t" || after === "\n" || after === "\r" || after === "/") {
+          matchedTag = tag;
+          break;
+        }
+      }
+    }
+    if (!matchedTag) {
+      pos = lt + 1;
+      continue;
+    }
+    const tagEnd = text.indexOf(">", nameStart + matchedTag.length);
+    if (tagEnd === -1) break;
+    if (isClose) {
+      const stack = stacks.get(matchedTag);
+      if (stack && stack.length > 0) {
+        const openStart = stack.pop();
+        intervals.push([openStart, tagEnd + 1]);
+      }
+      pos = tagEnd + 1;
+      continue;
+    }
+    let trimIdx = tagEnd - 1;
+    while (trimIdx > lt && (text[trimIdx] === " " || text[trimIdx] === "\t" || text[trimIdx] === "\n" || text[trimIdx] === "\r")) {
+      trimIdx -= 1;
+    }
+    if (text[trimIdx] === "/") {
+      intervals.push([lt, tagEnd + 1]);
+      pos = tagEnd + 1;
+      continue;
+    }
+    let stack = stacks.get(matchedTag);
+    if (!stack) {
+      stack = [];
+      stacks.set(matchedTag, stack);
+    }
+    stack.push(lt);
+    pos = tagEnd + 1;
+  }
+
+  if (intervals.length === 0) return text;
+  intervals.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  let out = "";
+  let cursor = 0;
+  for (const [start, end] of intervals) {
+    if (end <= cursor) continue;
+    if (start > cursor) out += text.slice(cursor, start);
+    cursor = end;
+  }
+  if (cursor < len) out += text.slice(cursor);
+  return out;
+}
+
+function stripHostPrefixLines(text) {
+  const lines = text.split("\n");
+  const kept = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.startsWith("[T3 Code:") || line.startsWith("[Orca:")) {
+      if (i + 1 < lines.length && lines[i + 1].trim() === "<<<") {
+        let j = i + 2;
+        while (j < lines.length && !lines[j].trimStart().startsWith(">>>")) j += 1;
+        if (j < lines.length) {
+          i = j;
+          continue;
+        }
+      }
+      continue;
+    }
+    kept.push(line);
+  }
+  return kept.join("\n");
+}
+
+export function stripHostWrappers(raw, { fallbackToRaw = false } = {}) {
+  const input = String(raw ?? "");
+  if (!input) return "";
+  const withoutTags = stripXmlTagBlocks(input, HOST_WRAPPER_TAGS);
+  const cleaned = stripHostPrefixLines(withoutTags).trim();
+  if (cleaned) return cleaned;
+  return fallbackToRaw ? input.trim() : "";
+}
 
 export { estimateTokensMultilingual, shortenHomePath };
 export const expandSearchTokens = foldVietnameseD;
@@ -98,8 +234,9 @@ function discoverTranscriptFiles(home, env = process.env, readErrors = []) {
 function extractAgyUserText(raw) {
   const reqMatch = USER_REQ_RE.exec(raw);
   const wsMatch = WORKSPACE_LINE_RE.exec(raw);
-  const text = (reqMatch ? reqMatch[1] : raw).trim();
-  return { text, workspace: wsMatch ? wsMatch[1].trim() : "" };
+  const candidate = reqMatch ? reqMatch[1] : raw;
+  const text = stripHostWrappers(candidate);
+  return { text, workspace: wsMatch ? nfc(wsMatch[1].trim()) : "" };
 }
 
 function summarizeToolArgs(name, args) {
@@ -116,22 +253,25 @@ function summarizeToolArgs(name, args) {
 function parseSessionTurns(fileInfo) {
   const turns = [];
   let currentParts = [];
+  let currentProseParts = [];
   let currentTs = "";
   let isSub = Boolean(fileInfo.knownSubagent);
   let isCron = false;
   let lastTs = "";
   let firstUserLine = "";
   let lineageId = "";
-  let detectedProject = fileInfo.project;
+  let detectedProject = nfc(fileInfo.project);
 
   const flushTurn = () => {
     if (!currentParts.length) return;
     const rawJoined = currentParts.join("\n").slice(0, MAX_TURN_CHARS);
     const safeBody = redact(rawJoined).trim();
+    const safeProse = redact(currentProseParts.join("\n").slice(0, MAX_TURN_CHARS)).trim();
     if (safeBody) {
-      turns.push({ turnIndex: turns.length + 1, ts: currentTs || lastTs, body: safeBody });
+      turns.push({ turnIndex: turns.length + 1, ts: currentTs || lastTs, body: safeBody, prose: safeProse });
     }
     currentParts = [];
+    currentProseParts = [];
   };
 
   const scanRes = forEachJsonlLine(fileInfo.path, (line) => {
@@ -141,7 +281,7 @@ function parseSessionTurns(fileInfo) {
     } catch {
       return;
     }
-    if (!row || typeof row !== "object") return;
+    if (isSkippedTranscriptRow(row)) return;
     if (
       (row.parentConversationId && row.conversationId && row.parentConversationId !== row.conversationId) ||
       (row.rootConversationId && row.conversationId && row.rootConversationId !== row.conversationId) ||
@@ -159,14 +299,23 @@ function parseSessionTurns(fileInfo) {
     if (row.type === "USER_INPUT" && typeof row.content === "string") {
       const { text, workspace } = extractAgyUserText(row.content);
       if (workspace && detectedProject === "antigravity") detectedProject = workspace;
-      if (!firstUserLine && text && !text.startsWith("<SYSTEM_MESSAGE>")) firstUserLine = text;
-      if (text && !text.startsWith("<SYSTEM_MESSAGE>")) {
+      if (!firstUserLine && text) firstUserLine = text;
+      if (text) {
         if (currentParts.length) flushTurn();
         currentTs = typeof ts === "string" ? ts : lastTs;
-        currentParts.push(text.slice(0, 1600));
+        const slice = text.slice(0, 1600);
+        currentParts.push(slice);
+        currentProseParts.push(slice);
       }
     } else if (row.source === "MODEL" && row.type === "PLANNER_RESPONSE") {
-      if (typeof row.content === "string" && row.content.trim()) currentParts.push(row.content.trim().slice(0, 1600));
+      if (typeof row.content === "string") {
+        const cleanReply = stripHostWrappers(row.content);
+        if (cleanReply) {
+          const slice = cleanReply.slice(0, 1600);
+          currentParts.push(slice);
+          currentProseParts.push(slice);
+        }
+      }
       for (const tc of Array.isArray(row.tool_calls) ? row.tool_calls : []) {
         const toolLine = summarizeToolArgs(String(tc?.name ?? ""), tc?.args);
         if (toolLine) currentParts.push(toolLine);
@@ -181,13 +330,26 @@ function parseSessionTurns(fileInfo) {
       if (isUserText && typeof ts === "string") currentTs = ts;
 
       if (typeof msgContent === "string") {
-        if (row.type === "user" && !firstUserLine && msgContent.trim()) firstUserLine = msgContent.trim();
-        if (!SEARCH_ECHO_RE.test(msgContent)) currentParts.push(msgContent.slice(0, 1600));
+        const cleanText = stripHostWrappers(msgContent);
+        if (cleanText) {
+          if (row.type === "user" && !firstUserLine) firstUserLine = cleanText;
+          if (!SEARCH_ECHO_RE.test(cleanText)) {
+            const slice = cleanText.slice(0, 1600);
+            currentParts.push(slice);
+            currentProseParts.push(slice);
+          }
+        }
       } else if (Array.isArray(msgContent)) {
         for (const part of msgContent) {
           if (part?.type === "text" && typeof part.text === "string") {
-            if (row.type === "user" && !firstUserLine && part.text.trim()) firstUserLine = part.text.trim();
-            if (!SEARCH_ECHO_RE.test(part.text)) currentParts.push(part.text.slice(0, 1600));
+            const cleanText = stripHostWrappers(part.text);
+            if (!cleanText) continue;
+            if (row.type === "user" && !firstUserLine) firstUserLine = cleanText;
+            if (!SEARCH_ECHO_RE.test(cleanText)) {
+              const slice = cleanText.slice(0, 1600);
+              currentParts.push(slice);
+              currentProseParts.push(slice);
+            }
           } else if (part?.type === "tool_use") {
             const toolLine = summarizeToolArgs(String(part.name ?? ""), part.input);
             if (toolLine) currentParts.push(toolLine);
@@ -201,46 +363,59 @@ function parseSessionTurns(fileInfo) {
 
   if (/^(?:\[cron|<scheduled_task|\/schedule\b)/i.test(firstUserLine)) isCron = true;
   const fallbackSnippet = redact((firstUserLine || turns[0]?.body || "").replace(/\s+/g, " ").trim()).slice(0, 220);
-  return { isSub, isCron, lastTs, lineageId, snippet: fallbackSnippet, turns, project: detectedProject, readError: scanRes.ok ? null : scanRes.error };
+  return { isSub, isCron, lastTs, lineageId, snippet: fallbackSnippet, turns, project: nfc(detectedProject), readError: scanRes.ok ? null : scanRes.error };
 }
 
 function ensureSessionSchema(db) {
   const hasInfo = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_schema_info'").get();
   const curVer = hasInfo ? db.prepare("SELECT v FROM session_schema_info WHERE k='version'").get()?.v : "";
-  if (curVer !== SCHEMA_VERSION) {
-    db.exec(`
-      DROP TABLE IF EXISTS session_schema_info;
-      DROP TABLE IF EXISTS session_meta;
-      DROP TABLE IF EXISTS session_fts;
-      DROP TABLE IF EXISTS session_turns_fts;
-      CREATE TABLE session_schema_info (k TEXT PRIMARY KEY, v TEXT);
-    `);
-    db.prepare("INSERT INTO session_schema_info VALUES ('version', ?)").run(SCHEMA_VERSION);
+  const cols = curVer === SCHEMA_VERSION ? db.prepare("PRAGMA table_info(session_meta)").all().map((c) => c.name) : [];
+  const hasFoldCols = cols.includes("project_fold") && cols.includes("path_fold");
+  const hasFts = Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_turns_fts'").get());
+  if (curVer !== SCHEMA_VERSION || !hasFoldCols || !hasFts) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(`
+        DROP TABLE IF EXISTS session_schema_info;
+        DROP TABLE IF EXISTS session_meta;
+        DROP TABLE IF EXISTS session_fts;
+        DROP TABLE IF EXISTS session_turns_fts;
+        CREATE TABLE session_schema_info (k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE session_meta (
+          path TEXT PRIMARY KEY,
+          path_fold TEXT,
+          mtime_ms REAL,
+          size INTEGER,
+          host TEXT,
+          session_id TEXT,
+          lineage_id TEXT,
+          project TEXT,
+          project_fold TEXT,
+          is_subagent INTEGER,
+          is_cron INTEGER,
+          turn_count INTEGER,
+          last_ts TEXT,
+          snippet TEXT
+        );
+        CREATE VIRTUAL TABLE session_turns_fts USING fts5(
+          path UNINDEXED,
+          turn_idx UNINDEXED,
+          turn_ts UNINDEXED,
+          body_raw UNINDEXED,
+          body_idx,
+          prose_idx,
+          tokenize="porter unicode61 remove_diacritics 2"
+        );
+      `);
+      db.prepare("INSERT INTO session_schema_info VALUES ('version', ?)").run(SCHEMA_VERSION);
+      db.exec("COMMIT");
+    } catch (err) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {}
+      throw err;
+    }
   }
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS session_meta (
-      path TEXT PRIMARY KEY,
-      mtime_ms REAL,
-      size INTEGER,
-      host TEXT,
-      session_id TEXT,
-      lineage_id TEXT,
-      project TEXT,
-      is_subagent INTEGER,
-      is_cron INTEGER,
-      turn_count INTEGER,
-      last_ts TEXT,
-      snippet TEXT
-    );
-    CREATE VIRTUAL TABLE IF NOT EXISTS session_turns_fts USING fts5(
-      path UNINDEXED,
-      turn_idx UNINDEXED,
-      turn_ts UNINDEXED,
-      body_raw UNINDEXED,
-      body_idx,
-      tokenize="porter unicode61 remove_diacritics 2"
-    );
-  `);
 }
 
 export function syncSessionIndex({ home = homedir(), state = stateDir(), env = process.env } = {}) {
@@ -273,8 +448,8 @@ export function syncSessionIndex({ home = homedir(), state = stateDir(), env = p
 
     const delMeta = db.prepare("DELETE FROM session_meta WHERE path = ?");
     const delFts = db.prepare("DELETE FROM session_turns_fts WHERE path = ?");
-    const insMeta = db.prepare("INSERT OR REPLACE INTO session_meta VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    const insTurn = db.prepare("INSERT INTO session_turns_fts VALUES (?, ?, ?, ?, ?)");
+    const insMeta = db.prepare("INSERT OR REPLACE INTO session_meta VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    const insTurn = db.prepare("INSERT INTO session_turns_fts VALUES (?, ?, ?, ?, ?, ?)");
 
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -305,12 +480,14 @@ export function syncSessionIndex({ home = homedir(), state = stateDir(), env = p
         delFts.run(f.path);
         insMeta.run(
           f.path,
+          nfc(f.path).toLowerCase(),
           st.mtimeMs,
           st.size,
           f.host,
           f.sessionId,
           parsed.lineageId,
           parsed.project,
+          nfc(parsed.project).toLowerCase(),
           parsed.isSub ? 1 : 0,
           parsed.isCron ? 1 : 0,
           parsed.turns.length,
@@ -318,7 +495,7 @@ export function syncSessionIndex({ home = homedir(), state = stateDir(), env = p
           parsed.snippet,
         );
         for (const t of parsed.turns) {
-          insTurn.run(f.path, String(t.turnIndex), t.ts || effectiveTs, t.body, foldVietnameseD(t.body));
+          insTurn.run(f.path, String(t.turnIndex), t.ts || effectiveTs, t.body, foldVietnameseD(t.body), foldVietnameseD(t.prose ?? t.body));
         }
       }
       db.exec("COMMIT");
@@ -381,18 +558,43 @@ function expandExcludedSessionIds(db, exclude) {
   return [...visited];
 }
 
+function listAvailableProjects(db, includeSubagents, limit = 8) {
+  return db
+    .prepare(
+      `SELECT project FROM session_meta
+       WHERE (? = 1 OR is_subagent = 0) AND project != ''
+       GROUP BY project
+       ORDER BY MAX(last_ts) DESC
+       LIMIT ?`,
+    )
+    .all(includeSubagents ? 1 : 0, limit)
+    .map((r) => String(r.project));
+}
+
+function projectHasAnySession(db, projLower, includeSubagents) {
+  if (!projLower) return true;
+  const hit = db
+    .prepare(
+      `SELECT 1 FROM session_meta
+       WHERE (? = 1 OR is_subagent = 0)
+         AND (instr(project_fold, ?) > 0 OR instr(path_fold, ?) > 0)
+       LIMIT 1`,
+    )
+    .get(includeSubagents ? 1 : 0, projLower, projLower);
+  return Boolean(hit);
+}
+
 export function searchPastSessions(
   rawQuery,
-  { home = homedir(), state = stateDir(), days = 0, project = "", includeSubagents = false, limit = 8, sort = "relevance", exclude = [], env = process.env } = {},
+  { home = homedir(), state = stateDir(), days = 0, project = "", includeSubagents = false, noTools = false, limit = 8, sort = "relevance", exclude = [], env = process.env } = {},
 ) {
-  const q = buildFtsQuery(rawQuery);
+  const q = buildFtsQuery(stripHostWrappers(rawQuery, { fallbackToRaw: true }));
   const { db, dbPath, status, readErrors, skippedFiles } = syncSessionIndex({ home, state, env });
   try {
     const total = Number(db.prepare("SELECT COUNT(*) AS cnt FROM session_meta").get()?.cnt ?? 0);
     if (!q) return { query: rawQuery, status, readErrors, skippedFiles, indexedSessions: total, dbPath, results: [] };
     const cutoffIso = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : "";
-    const projLower = String(project ?? "").trim().toLowerCase();
-    const projLike = `%${projLower}%`;
+    const projLower = nfc(project).trim().toLowerCase();
     const excludedIds = expandExcludedSessionIds(db, exclude);
     const excludeClause = excludedIds.length ? `AND m.session_id NOT IN (${excludedIds.map(() => "?").join(", ")})` : "";
     const sortMode = ["relevance", "newest", "oldest"].includes(sort) ? sort : "relevance";
@@ -405,11 +607,13 @@ export function searchPastSessions(
     const nonce = randomBytes(6).toString("hex");
     const openMark = `\u0001${nonce}<`;
     const closeMark = `>${nonce}\u0002`;
+    const snippetCol = noTools ? 5 : 4;
+    const matchTarget = (expr) => (noTools ? `{prose_idx} : (${expr})` : `{body_idx} : (${expr})`);
     const sql = `
       SELECT m.path, m.host, m.session_id AS sessionId, m.lineage_id AS lineageId, m.project,
              m.is_subagent AS isSubagent, m.is_cron AS isCron, m.last_ts AS timestamp,
              m.snippet AS fallbackSnippet, session_turns_fts.turn_idx AS turnIndex,
-             snippet(session_turns_fts, 4, ?, ?, ' … ', 22) AS rawMatch,
+             snippet(session_turns_fts, ${snippetCol}, ?, ?, ' … ', 22) AS rawMatch,
              body_raw AS turnBody,
              (bm25(session_turns_fts) + CASE WHEN m.is_cron = 1 THEN 6.0 ELSE 0.0 END) AS adj_rank
       FROM session_turns_fts
@@ -417,7 +621,7 @@ export function searchPastSessions(
       WHERE session_turns_fts MATCH ?
         AND (? = 1 OR m.is_subagent = 0)
         AND (? = '' OR m.last_ts >= ?)
-        AND (? = '' OR LOWER(m.project) LIKE ? OR LOWER(m.path) LIKE ?)
+        AND (? = '' OR instr(m.project_fold, ?) > 0 OR instr(m.path_fold, ?) > 0)
         ${excludeClause}
       ${orderClause}
       LIMIT ?
@@ -428,15 +632,15 @@ export function searchPastSessions(
         .all(
           openMark,
           closeMark,
-          expr,
+          matchTarget(expr),
           includeSubagents ? 1 : 0,
           cutoffIso,
           cutoffIso,
           projLower,
-          projLike,
-          projLike,
+          projLower,
+          projLower,
           ...excludedIds,
-          Math.max(limit * 20, 200),
+          Math.max(limit * 40, 400),
         );
 
     const parentBySession = new Map(
@@ -499,7 +703,19 @@ export function searchPastSessions(
         score: Number((-adj_rank).toFixed(4)),
       };
     });
-    return { query: rawQuery, sort: sortMode, status, readErrors, skippedFiles, indexedSessions: total, dbPath, results };
+    const unknownProject = Boolean(projLower && results.length === 0 && !projectHasAnySession(db, projLower, includeSubagents));
+    const availableProjects = unknownProject ? listAvailableProjects(db, includeSubagents) : undefined;
+    return {
+      query: rawQuery,
+      sort: sortMode,
+      status,
+      readErrors,
+      skippedFiles,
+      indexedSessions: total,
+      dbPath,
+      results,
+      ...(unknownProject ? { unknownProject: true, unknownSelector: { field: "project", value: project, available: availableProjects } } : {}),
+    };
   } finally {
     try {
       db.close();
@@ -510,8 +726,7 @@ export function searchPastSessions(
 export function listRecentSessions({ limit = 10, project = "", includeSubagents = false, exclude = [], home = homedir(), state = stateDir(), env = process.env } = {}) {
   const { db, dbPath, status, readErrors, skippedFiles } = syncSessionIndex({ home, state, env });
   try {
-    const projLower = String(project ?? "").trim().toLowerCase();
-    const projLike = `%${projLower}%`;
+    const projLower = nfc(project).trim().toLowerCase();
     const excludedIds = expandExcludedSessionIds(db, exclude);
     const excludeClause = excludedIds.length ? `AND session_id NOT IN (${excludedIds.map(() => "?").join(", ")})` : "";
     const filtered = db
@@ -521,12 +736,12 @@ export function listRecentSessions({ limit = 10, project = "", includeSubagents 
                 last_ts AS timestamp, snippet
          FROM session_meta
          WHERE (? = 1 OR is_subagent = 0)
-           AND (? = '' OR LOWER(project) LIKE ? OR LOWER(path) LIKE ?)
+           AND (? = '' OR instr(project_fold, ?) > 0 OR instr(path_fold, ?) > 0)
            ${excludeClause}
          ORDER BY last_ts DESC
          LIMIT ?`,
       )
-      .all(includeSubagents ? 1 : 0, projLower, projLike, projLike, ...excludedIds, limit);
+      .all(includeSubagents ? 1 : 0, projLower, projLower, projLower, ...excludedIds, limit);
     const bodyStmt = db.prepare("SELECT body_raw FROM session_turns_fts WHERE path = ?");
     const sessions = filtered.map((r) => {
       const turnBodies = bodyStmt.all(r.path);
@@ -546,7 +761,16 @@ export function listRecentSessions({ limit = 10, project = "", includeSubagents 
         snippet: r.snippet,
       };
     });
-    return { status, readErrors, skippedFiles, dbPath, sessions };
+    const unknownProject = Boolean(projLower && sessions.length === 0 && !projectHasAnySession(db, projLower, includeSubagents));
+    const availableProjects = unknownProject ? listAvailableProjects(db, includeSubagents) : undefined;
+    return {
+      status,
+      readErrors,
+      skippedFiles,
+      dbPath,
+      sessions,
+      ...(unknownProject ? { unknownProject: true, unknownSelector: { field: "project", value: project, available: availableProjects } } : {}),
+    };
   } finally {
     try {
       db.close();
@@ -586,28 +810,40 @@ function scanTranscriptRecap(filePath, home) {
     } catch {
       return;
     }
-    if (!row || typeof row !== "object") return;
+    if (isSkippedTranscriptRow(row)) return;
     if (row.type === "USER_INPUT" && typeof row.content === "string") {
       const { text } = extractAgyUserText(row.content);
-      if (text && !text.startsWith("<SYSTEM_MESSAGE>")) lastAsk = text;
+      if (text) lastAsk = text;
     } else if (row.source === "MODEL" && row.type === "PLANNER_RESPONSE") {
-      if (typeof row.content === "string" && row.content.trim()) lastReply = row.content.trim();
+      if (typeof row.content === "string") {
+        const cleanReply = stripHostWrappers(row.content);
+        if (cleanReply) lastReply = cleanReply;
+      }
       for (const tc of Array.isArray(row.tool_calls) ? row.tool_calls : []) recordTool(tc?.name, tc?.args);
     } else if (row.type === "user") {
       const mc = row.message?.content;
-      if (typeof mc === "string" && mc.trim() && !SEARCH_ECHO_RE.test(mc)) lastAsk = mc.trim();
-      else if (Array.isArray(mc)) {
+      if (typeof mc === "string") {
+        const cleanAsk = stripHostWrappers(mc);
+        if (cleanAsk && !SEARCH_ECHO_RE.test(cleanAsk)) lastAsk = cleanAsk;
+      } else if (Array.isArray(mc)) {
         for (const p of mc) {
-          if (p?.type === "text" && typeof p.text === "string" && p.text.trim() && !SEARCH_ECHO_RE.test(p.text)) lastAsk = p.text.trim();
+          if (p?.type === "text" && typeof p.text === "string") {
+            const cleanAsk = stripHostWrappers(p.text);
+            if (cleanAsk && !SEARCH_ECHO_RE.test(cleanAsk)) lastAsk = cleanAsk;
+          }
         }
       }
     } else if (row.type === "assistant") {
       const mc = row.message?.content;
-      if (typeof mc === "string" && mc.trim()) lastReply = mc.trim();
-      else if (Array.isArray(mc)) {
+      if (typeof mc === "string") {
+        const cleanReply = stripHostWrappers(mc);
+        if (cleanReply) lastReply = cleanReply;
+      } else if (Array.isArray(mc)) {
         for (const p of mc) {
-          if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) lastReply = p.text.trim();
-          else if (p?.type === "tool_use") recordTool(p.name, p.input);
+          if (p?.type === "text" && typeof p.text === "string") {
+            const cleanReply = stripHostWrappers(p.text);
+            if (cleanReply) lastReply = cleanReply;
+          } else if (p?.type === "tool_use") recordTool(p.name, p.input);
         }
       }
     }
@@ -716,13 +952,13 @@ export function getSessionTurnWindow(sessionId, turnIndex = 1, { radius = 1, hom
 
 function readNextFlagValue(arr, idx) {
   const next = arr[idx + 1];
-  if (next === undefined || next.startsWith("-")) return null;
+  if (next === undefined || !next.trim() || next.startsWith("-")) return null;
   return next;
 }
 
 export function runSessionCli(argv = process.argv.slice(2), { env = process.env } = {}) {
   const USAGE =
-    'usage: tedy session <search "<query>" [--days <n>] [--project <name>] [--sort <relevance|newest|oldest>] [--exclude <id>] [--include-subagents] [--limit <n>] [--json] | recap [session-id] [--json] | recent [--limit <n>] [--project <name>] [--exclude <id>] [--include-subagents] [--json] | around <session-id> [--turn <n>] [--json] | stats [--json]>';
+    'usage: tedy session <search "<query>" [--days <n>] [--project <name>] [--sort <relevance|newest|oldest>] [--exclude <id>] [--include-subagents] [--no-tools] [--limit <n>] [--json] | recap [session-id] [--json] | recent [--limit <n>] [--project <name>] [--exclude <id>] [--include-subagents] [--json] | around <session-id> [--turn <n>] [--json] | stats [--json]>';
   if (!argv.length || argv.includes("--help") || argv.includes("-h")) {
     process.stdout.write(`${USAGE}\n`);
     return 0;
@@ -793,12 +1029,13 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
       const arg = rest[i];
       if (arg === "--limit") {
         const val = readNextFlagValue(rest, i);
-        if (val === null || !Number.isFinite(Number(val))) {
+        const parsedLimit = val === null ? NaN : Number(val);
+        if (!Number.isFinite(parsedLimit) || parsedLimit < 1) {
           process.stderr.write(`${USAGE}\n`);
           return 2;
         }
         i += 1;
-        limit = Math.max(1, Math.min(50, Number(val) || 10));
+        limit = Math.max(1, Math.min(50, Math.floor(parsedLimit)));
       } else if (arg === "--project") {
         const val = readNextFlagValue(rest, i);
         if (val === null) {
@@ -825,9 +1062,14 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
     const res = listRecentSessions({ limit, project, includeSubagents, exclude, home, state, env });
     if (json) {
       process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
-      return 0;
+      return res.unknownSelector ? 1 : 0;
     }
     if (!res.sessions.length) {
+      if (res.unknownSelector) {
+        const avail = res.unknownSelector.available?.length ? ` (available: ${res.unknownSelector.available.join(", ")})` : "";
+        process.stdout.write(`unknown project selector "${res.unknownSelector.value}": 0 indexed sessions match${avail}\n`);
+        return 1;
+      }
       process.stdout.write("no recent sessions indexed\n");
       return 0;
     }
@@ -867,6 +1109,7 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
   let project = "";
   let sort = "relevance";
   let includeSubagents = false;
+  let noTools = false;
   let limit = 8;
   let json = false;
   const exclude = [];
@@ -906,14 +1149,16 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
       i += 1;
       exclude.push(val);
     } else if (arg === "--include-subagents") includeSubagents = true;
+    else if (arg === "--no-tools") noTools = true;
     else if (arg === "--limit") {
       const val = readNextFlagValue(rest, i);
-      if (val === null || !Number.isFinite(Number(val))) {
+      const parsedLimit = val === null ? NaN : Number(val);
+      if (!Number.isFinite(parsedLimit) || parsedLimit < 1) {
         process.stderr.write(`${USAGE}\n`);
         return 2;
       }
       i += 1;
-      limit = Math.max(1, Math.min(50, Number(val) || 8));
+      limit = Math.max(1, Math.min(50, Math.floor(parsedLimit)));
     } else if (arg === "--json") json = true;
     else words.push(arg);
   }
@@ -922,13 +1167,18 @@ export function runSessionCli(argv = process.argv.slice(2), { env = process.env 
     process.stderr.write(`${USAGE}\n`);
     return 2;
   }
-  const res = searchPastSessions(query, { home, state, days, project, sort, exclude, includeSubagents, limit, env });
+  const res = searchPastSessions(query, { home, state, days, project, sort, exclude, includeSubagents, noTools, limit, env });
   if (json) {
     process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
-    return 0;
+    return res.unknownSelector ? 1 : 0;
   }
   if (!res.results.length) {
     const warn = res.status === "INCOMPLETE" ? ` [INCOMPLETE: ${res.skippedFiles} skipped, ${res.readErrors.length} read error(s)]` : "";
+    if (res.unknownSelector) {
+      const avail = res.unknownSelector.available?.length ? `; available: ${res.unknownSelector.available.join(", ")}` : "";
+      process.stdout.write(`unknown project selector "${res.unknownSelector.value}" (${res.indexedSessions} indexed${avail})${warn}\n`);
+      return 1;
+    }
     process.stdout.write(`no matching sessions (${res.indexedSessions} indexed)${warn}\n`);
     return 0;
   }

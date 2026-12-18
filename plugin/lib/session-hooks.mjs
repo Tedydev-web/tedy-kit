@@ -537,7 +537,9 @@ export function readCompactAnchor(sessionId) {
     const dirtyCount = Number.isInteger(parsed.dirtyCount) && parsed.dirtyCount >= 0 ? parsed.dirtyCount : null;
     const rawCarry = typeof parsed.carryover === "string" ? safeSliceUtf16(redact(parsed.carryover), 1500) : "";
     const carryover = rawCarry && !secretShaped(rawCarry) ? rawCarry : "";
-    return { role, branch, head, dirtyCount, carryover };
+    const parsedSavedAt = typeof parsed.savedAt === "string" ? Date.parse(parsed.savedAt) : NaN;
+    const savedAtMs = Number.isFinite(parsedSavedAt) ? parsedSavedAt : null;
+    return { role, branch, head, dirtyCount, carryover, savedAtMs };
   } catch {
     return null;
   } finally {
@@ -551,16 +553,40 @@ export function readCompactAnchor(sessionId) {
   }
 }
 
+export const FRESH_COMPACT_ANCHOR_MS = 60_000;
+
+export function resolveCompactRecovery(input, { now = Date.now(), freshMs = FRESH_COMPACT_ANCHOR_MS, readTail = readTranscriptTail } = {}) {
+  const saved = readCompactAnchor(input?.session_id);
+  const ageMs = saved?.savedAtMs != null ? now - saved.savedAtMs : null;
+  const isFresh = Boolean(saved && ageMs !== null && ageMs >= 0 && ageMs <= freshMs && (saved.role || saved.carryover));
+  if (isFresh) {
+    return {
+      saved,
+      role: saved.role ?? null,
+      carry: saved.carryover || "",
+      reusedFreshAnchor: true,
+    };
+  }
+  const tail = readTail(input?.transcript_path, 4_000_000);
+  return {
+    saved,
+    role: activeRole(tail) ?? saved?.role ?? null,
+    carry: buildCompactionCarryover(tail) || saved?.carryover || "",
+    reusedFreshAnchor: false,
+  };
+}
+
 function runRoleReminder() {
   const input = readHookInput();
   const cwd = input?.cwd ?? process.cwd();
   const lines = [];
   let role = null;
+  let reusedFreshAnchor = false;
   try {
-    const tail = readTranscriptTail(input.transcript_path, 4_000_000);
-    const saved = readCompactAnchor(input?.session_id);
-    role = activeRole(tail) ?? saved?.role ?? null;
-    const carry = buildCompactionCarryover(tail) || saved?.carryover || "";
+    const recovered = resolveCompactRecovery(input);
+    const { saved, carry } = recovered;
+    role = recovered.role;
+    reusedFreshAnchor = recovered.reusedFreshAnchor;
     const gitLine = saved?.branch ? `Active git state before compaction: branch=${saved.branch}${saved.head ? ` head=${saved.head}` : ""}${typeof saved.dirtyCount === "number" ? ` dirty=${saved.dirtyCount}` : ""}` : "";
     const resolved = resolveMap(cwd);
     const appNote = approvalNotice();
@@ -584,7 +610,7 @@ function runRoleReminder() {
     logGate({ hook: "role-reminder", decision: "skip-on-error", error: error.message });
   }
   const text = lines.filter(Boolean).join("\n");
-  logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, session: input?.session_id });
+  logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, fastPath: reusedFreshAnchor, session: input?.session_id });
   if (text) {
     const bounded = spillHookOutput(text, { prefix: "role-reminder" }).text;
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));
@@ -717,6 +743,16 @@ export function buildSessionStartContext(cwd = process.cwd(), { host = "claude",
   const staleWarn = staleCheckoutNotice(cwd);
   const waitingCap = sessionStartBodyRoom([cfgWarn, appNotice, langNote, agenda, rtNotice, staleWarn], BLOCK_CAP);
   return [cfgWarn, appNotice, langNote, agenda, rtNotice, staleWarn, resolved && waitingNotice(resolved.map, waitingCap)].filter(Boolean).join("\n\n");
+}
+
+export function buildCodexPreCompactContext(cwd = process.cwd(), { env = process.env } = {}) {
+  const cfgWarn = configWarning();
+  const staleWarn = staleCheckoutNotice(cwd);
+  const quiet = String(env?.TEDY_CODEX_QUIET_NOTICES ?? "").trim() === "1";
+  if (quiet) return [cfgWarn, staleWarn].filter(Boolean).join("\n\n");
+  const appNotice = approvalNotice();
+  const langNote = languageReminder(undefined, "codex");
+  return [cfgWarn, appNotice, langNote, staleWarn].filter(Boolean).join("\n\n");
 }
 
 function runPendingHandoffs() {

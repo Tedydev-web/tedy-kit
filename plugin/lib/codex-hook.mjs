@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { recordActionGrants } from "./action-grant.mjs";
 import { MAX_HOOK_STDIN_BYTES, logGate, readStdinBounded, spillHookOutput } from "./hook-io.mjs";
-import { buildSessionStartContext } from "./session-hooks.mjs";
+import { buildCodexPreCompactContext, buildSessionStartContext } from "./session-hooks.mjs";
 
 const SHELL_SAFE = /^[A-Za-z0-9_./:@%+=,-]+$/;
 
@@ -175,7 +175,7 @@ export async function dispatchCodexHook(eventName, payload = {}, options = {}) {
     return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } };
   }
   if (event === "PreCompact") {
-    const notice = buildSessionStartContext(cwd, { host: "codex", env });
+    const notice = buildCodexPreCompactContext(cwd, { env });
     if (!notice) return null;
     const bounded = spillHookOutput(notice, { prefix: "codex-pre-compact" }).text;
     return { systemMessage: bounded };
