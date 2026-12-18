@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { compileRulesForCodex, isManagedCodexHookCommand, stripManagedAgentsBlock, stripManagedCodexHooks } from "./codex-build.mjs";
-export { codexDir, compileRulesForCodex, isManagedCodexHookCommand, syncCodex } from "./codex-build.mjs";
+import { activeCodexDirs, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, stripManagedAgentsBlock, stripManagedCodexHooks } from "./codex-build.mjs";
+export { activeCodexDirs, codexDir, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, syncCodex } from "./codex-build.mjs";
 export { runCodexHookCli } from "./codex-hook.mjs";
 export { collectEffectiveConfig, formatEffectiveConfigText } from "./config-explain.mjs";
 
@@ -28,6 +28,37 @@ function walkFilesSorted(rootDir, curDir = rootDir, out = []) {
   return out;
 }
 
+function normalizeCodexList(codex) {
+  if (!codex) return [];
+  const raw = Array.isArray(codex) ? codex : [codex];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    if (!item) continue;
+    const abs = resolve(item);
+    let key = abs;
+    try {
+      key = realpathSync(abs);
+    } catch {}
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(abs);
+  }
+  return out;
+}
+
+function codexHashPrefix(cDir, index, usedPrefixes) {
+  const base = index === 0 ? "codex" : `codex:${basename(cDir)}`;
+  if (!usedPrefixes.has(base)) {
+    usedPrefixes.add(base);
+    return base;
+  }
+  const suffix = createHash("sha256").update(cDir).digest("hex").slice(0, 6);
+  const disambiguated = `${base}-${suffix}`;
+  usedPrefixes.add(disambiguated);
+  return disambiguated;
+}
+
 export function computeTargetHashes({ gemini, t3Providers, codex }) {
   const gDir = resolve(gemini);
   const hashes = {};
@@ -43,21 +74,23 @@ export function computeTargetHashes({ gemini, t3Providers, codex }) {
       hashes[topFile] = sha256File(abs);
     }
   }
-  if (codex) {
-    const cDir = resolve(codex);
+  const codexList = normalizeCodexList(codex);
+  const usedPrefixes = new Set();
+  codexList.forEach((cDir, idx) => {
+    const prefix = codexHashPrefix(cDir, idx, usedPrefixes);
     const codexPlugin = join(cDir, "plugins", "tedy");
     if (existsSync(codexPlugin)) {
       for (const rel of walkFilesSorted(codexPlugin)) {
-        hashes[`codex/plugins/tedy/${rel}`] = sha256File(join(codexPlugin, rel));
+        hashes[`${prefix}/plugins/tedy/${rel}`] = sha256File(join(codexPlugin, rel));
       }
     }
     for (const topFile of ["tedy-rules.codex.md", "shared-core.codex.md"]) {
       const abs = join(cDir, topFile);
       if (existsSync(abs) && lstatSync(abs).isFile()) {
-        hashes[`codex/${topFile}`] = sha256File(abs);
+        hashes[`${prefix}/${topFile}`] = sha256File(abs);
       }
     }
-  }
+  });
   const unlinkedProviders = [];
   if (t3Providers && existsSync(t3Providers)) {
     for (const entry of readdirSync(t3Providers, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -73,11 +106,13 @@ export function computeTargetHashes({ gemini, t3Providers, codex }) {
 
 export function saveTargetHashes(state, { gemini, t3Providers, codex }) {
   mkdirSync(state, { recursive: true });
-  const snap = computeTargetHashes({ gemini, t3Providers, codex });
+  const codexList = normalizeCodexList(codex);
+  const snap = computeTargetHashes({ gemini, t3Providers, codex: codexList });
   const targetFile = join(state, "target-hashes.json");
+  const codexMeta = codexList.length === 1 ? { codex: codexList[0] } : codexList.length > 1 ? { codex: codexList[0], codexDirs: codexList } : {};
   writeFileSync(
     targetFile,
-    `${JSON.stringify({ updatedAt: new Date().toISOString(), gemini: resolve(gemini), ...(codex ? { codex: resolve(codex) } : {}), hashes: snap.hashes }, null, 2)}\n`,
+    `${JSON.stringify({ updatedAt: new Date().toISOString(), gemini: resolve(gemini), ...codexMeta, hashes: snap.hashes }, null, 2)}\n`,
     "utf8",
   );
   return { targetFile, fileCount: Object.keys(snap.hashes).length };
@@ -476,8 +511,8 @@ export function uninstallHostTargets({ gemini, t3Providers, codex, state, dryRun
       }
     }
   }
-  if (codex && existsSync(codex)) {
-    const cDir = resolve(codex);
+  for (const cDir of normalizeCodexList(codex)) {
+    if (!existsSync(cDir)) continue;
     const codexPlugin = join(cDir, "plugins", "tedy");
     const codexRules = join(cDir, "tedy-rules.codex.md");
     const codexCore = join(cDir, "shared-core.codex.md");

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stateDir } from "./state-dir.mjs";
 import { buildAntigravityPlugin, syncAntigravity } from "./antigravity-build.mjs";
-import { codexDir, syncCodex } from "./codex-build.mjs";
+import { activeCodexDirs, syncCodex } from "./codex-build.mjs";
 import { checkClaudePluginCache, saveTargetHashes, syncClaudePluginCache } from "./host-sync.mjs";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -90,14 +90,16 @@ export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateD
   if (existsSync(gemini) && existsSync(join(src, "skills"))) {
     syncAntigravity({ sourceDir: src, gemini, t3Providers, profile });
   }
-  const codexRoot = codexDir(env);
-  let syncedCodex = false;
-  if (existsSync(codexRoot) && existsSync(join(src, "skills"))) {
-    syncCodex({ sourceDir: src, codex: codexRoot, profile, env });
-    syncedCodex = true;
+  const codexRoots = activeCodexDirs(env);
+  const syncedCodex = [];
+  if (existsSync(join(src, "skills"))) {
+    for (const codexRoot of codexRoots) {
+      syncCodex({ sourceDir: src, codex: codexRoot, profile, env });
+      syncedCodex.push(codexRoot);
+    }
   }
-  if (existsSync(gemini) || syncedCodex) {
-    saveTargetHashes(state, { gemini, t3Providers, ...(syncedCodex ? { codex: codexRoot } : {}) });
+  if (existsSync(gemini) || syncedCodex.length) {
+    saveTargetHashes(state, { gemini, t3Providers, ...(syncedCodex.length ? { codex: syncedCodex } : {}) });
   }
   const claudeCheck = checkClaudePluginCache({ env, installedPluginsFile, expectedVersion: tag.slice(1), expectedPluginDir: src });
   if (claudeCheck.status !== "absent" && claudeCheck.status !== "not-installed") {
@@ -252,17 +254,19 @@ export function release(tag, { repo = REPO, live = releaseDir(), state = stateDi
       });
       done.push("synced Antigravity");
     }
-    const codexRoot = codexDir(env);
-    let syncedCodex = false;
-    if (existsSync(codexRoot) && existsSync(join(src, "skills"))) {
-      step("sync Codex", () => {
-        syncCodex({ sourceDir: src, codex: codexRoot, profile, env });
+    const codexRoots = activeCodexDirs(env);
+    const syncedCodex = [];
+    if (codexRoots.length && existsSync(join(src, "skills"))) {
+      step(`sync Codex (${codexRoots.length} home${codexRoots.length > 1 ? "s" : ""})`, () => {
+        for (const codexRoot of codexRoots) {
+          syncCodex({ sourceDir: src, codex: codexRoot, profile, env });
+          syncedCodex.push(codexRoot);
+        }
       });
-      syncedCodex = true;
       done.push("synced Codex");
     }
-    if (existsSync(gemini) || syncedCodex) {
-      saveTargetHashes(state, { gemini, t3Providers, ...(syncedCodex ? { codex: codexRoot } : {}) });
+    if (existsSync(gemini) || syncedCodex.length) {
+      saveTargetHashes(state, { gemini, t3Providers, ...(syncedCodex.length ? { codex: syncedCodex } : {}) });
     }
     const claudeCheck = checkClaudePluginCache({ env, installedPluginsFile, expectedVersion: tag.slice(1), expectedPluginDir: src });
     if (claudeCheck.status !== "absent" && claudeCheck.status !== "not-installed") {

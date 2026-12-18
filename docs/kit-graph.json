@@ -5327,7 +5327,7 @@
         "**First-class OpenAI Codex `0.178+` host adapter (`plugin/lib/codex-build.mjs`, `plugin/lib/codex-hook.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/prof",
         "Add `buildCodexPlugin` and `syncCodex` in `plugin/lib/codex-build.mjs` compiling `.codex-plugin/plugin.json`, `skills/tedy-<role>/` (rewriting `AskUserQuestion` -> `request_user_in",
         "Add `plugin/lib/codex-hook.mjs` invoked via `tedy codex-hook <Event>` (preserving `47` top-level CLIs): uses bounded stdin reading (`MAX_HOOK_STDIN_BYTES`) and fail-closed `PreTool",
-        "Extend `host-sync.mjs`, `tedy init`/`sync`/`uninstall`, `profile.mjs doctor`, `release.mjs`, `dual-host-smoke.mjs check`, and `kit.manifest.json` (`hosts.codex`, `hooks.codex-hook`",
+        "Extend `host-sync.mjs`, `tedy init`/`sync`/`uninstall`, `profile.mjs doctor`, `release.mjs`, `dual-host-smoke.mjs check`, `profile-guard-gate.mjs`, and `kit.manifest.json` (`hosts.",
         "**Effective-config visibility and personalization fixes (`plugin/lib/config-explain.mjs`, `plugin/lib/profile-config.mjs`, `plugin/lib/profile-settings.mjs`, `plugin/lib/labels.mjs",
         "Add `tedy config explain [cwd] [--json]` showing merged global settings, active project map + resolved channel language precedence, wired vs unwired (ghost) overrides, `runtime-poo"
       ],
@@ -22442,6 +22442,11 @@
     {
       "from": "plugin/lib/compat-check.mjs",
       "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/config-explain.mjs",
+      "to": "plugin/lib/codex-build.mjs",
       "kind": "imports"
     },
     {
