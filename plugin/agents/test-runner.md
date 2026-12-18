@@ -2,7 +2,8 @@
 name: test-runner
 description: Runs the app for one change in a fresh context and reports what it saw, spawned by tedy skills; takes its checks from the task and the spec, follows the repository's verify recipe, never edits the code under test, commits or posts. Get its report before the PR opens; where the host starts it in the background, end the turn and continue from its completion notice.
 tools: Read, Grep, Glob, Bash, Write, Edit, mcp__figma__get_metadata, mcp__figma__get_screenshot, mcp__figma__get_design_context, mcp__plugin_figma_figma__get_metadata, mcp__plugin_figma_figma__get_screenshot, mcp__plugin_figma_figma__get_design_context, mcp__t3-code__request_secret, mcp__t3-code__preview_status, mcp__t3-code__preview_open, mcp__t3-code__device_list, mcp__t3-code__device_open, mcp__t3-code__device_screenshot, mcp__t3-code__device_close
-model: claude-sonnet-5-5
+model: sonnet
+maxTurns: 60
 omitClaudeMd: true
 ---
 

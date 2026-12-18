@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, closeSync, existsSync, readdirSync, readSync, statSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MORE, waitingText } from "./pending.mjs";
-import { currentTurn, logGate, openRegularFileReadOnly, readHookInput, readTranscriptTail, redact, safeSliceUtf16, spillHookOutput, toolUses } from "./hook-io.mjs";
+import { atomicWriteSync, currentTurn, logGate, openRegularFileReadOnly, readHookInput, readTranscriptTail, redact, safeSliceUtf16, spillHookOutput, toolUses } from "./hook-io.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
@@ -11,9 +11,10 @@ import { secretShaped } from "./public-scan.mjs";
 import { formatActiveRuntimesLine } from "./runtime-broker.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 import { splitSegments, tokenize } from "./shell-segments.mjs";
+import { stateDir } from "./state-dir.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
-export const PROSE_QUESTION = /(\?\s*$)|(anh (muốn|chọn|có muốn|thấy sao|quyết)|em (làm|tiếp tục|tiến hành)[^.]{0,40}(không|ko)\b|được không|nhé\?)/i;
+export const PROSE_QUESTION = /(\?\s*$)|((?:^|[.!?\n]\s*)(?:anh\s+(?:có muốn|thấy sao)(?:\s+[^.!?\n]{1,80})?(?:\s*(?:không|ko|chưa|ạ|nha|nhé))?|em\s+(?:làm|tiếp tục|tiến hành)[^.!?\n]{0,40}(?<![\p{L}\p{N}_])(?:không|ko)(?![\p{L}\p{N}_])|(?:có\s+)?được không)\s*(?:ạ|nha|nhé)?\s*$)/iu;
 
 const CLAUDE_HOOKS_FILE = fileURLToPath(new URL("../hooks/hooks.json", import.meta.url));
 const HOOKS_FILE = existsSync(CLAUDE_HOOKS_FILE) ? CLAUDE_HOOKS_FILE : fileURLToPath(new URL("../hooks.json", import.meta.url));
@@ -42,8 +43,13 @@ function lastAssistantText(turn) {
   return "";
 }
 
-export function decideNudge(entries, stopHookActive, lastMessage) {
+const TERMINAL_BG_STATUS = /^(?:completed|done|failed|error|cancelled|canceled|stopped|exited)$/i;
+
+export function decideNudge(entries, stopHookActive, lastMessage, { backgroundTasks = [] } = {}) {
   if (stopHookActive) return { nudge: false, why: "stop-hook-active" };
+  if (Array.isArray(backgroundTasks) && backgroundTasks.some((t) => !t || typeof t !== "object" || !TERMINAL_BG_STATUS.test(String(t.status ?? "")))) {
+    return { nudge: false, why: "background-tasks" };
+  }
   const turn = currentTurn(entries);
   const entrypoint = [...turn].reverse().find((entry) => entry.entrypoint)?.entrypoint;
   if (entrypoint && !NUDGE_HOSTS.has(entrypoint)) return { nudge: false, why: `entrypoint-${entrypoint}` };
@@ -72,23 +78,77 @@ function discoverKnownRoles() {
 
 const KNOWN_ROLES = discoverKnownRoles();
 const AGY_SKILL_PATH = /[\\/]skills[\\/](?:tedy-)?([a-z][a-z0-9-]*)[\\/]SKILL\.md$/;
+const SLASH_ROLE_RE = /<command-name>\s*\/tedy[:\-]([a-z][a-z0-9-]*)\s*<\/command-name>/g;
+const COMPACT_ROLE_RE = /Active role(?: before compaction)?:\s*\/tedy[:\-]([a-z][a-z0-9-]*)\b/g;
+const READ_CALL_NAME = /^(?:Read|read_file|view_file)$/;
+
+function isValidRoleName(role) {
+  if (typeof role !== "string") return false;
+  const m = /^tedy:([a-z][a-z0-9-]*)$/.exec(role);
+  return Boolean(m && (!KNOWN_ROLES || KNOWN_ROLES.has(m[1])));
+}
+
+function extractRoleMatches(text, regex, out) {
+  if (typeof text !== "string" || !text) return;
+  regex.lastIndex = 0;
+  for (const m of text.matchAll(regex)) {
+    const role = m[1];
+    if (role && (!KNOWN_ROLES || KNOWN_ROLES.has(role))) out.push(`tedy:${role}`);
+  }
+}
 
 export function activeRole(entries) {
-  const roles = toolUses(entries).flatMap((use) => {
-    if (use.name === "Skill" && typeof use.input?.skill === "string" && use.input.skill.startsWith("tedy:")) return [use.input.skill];
-    if (use.name === "Read" && typeof use.input?.file_path === "string") {
-      const match = AGY_SKILL_PATH.exec(use.input.file_path);
-      if (match && (!KNOWN_ROLES || KNOWN_ROLES.has(match[1]))) return [`tedy:${match[1]}`];
+  if (!Array.isArray(entries) || !entries.length) return null;
+  const roles = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const isUser = entry.type === "user" || entry.message?.role === "user";
+    const isSystemLike = entry.type === "attachment" || entry.type === "system" || entry.role === "system" || Boolean(entry.attachment);
+    if (entry.type === "attachment") {
+      extractRoleMatches(entry.attachment?.additionalContext, COMPACT_ROLE_RE, roles);
+      extractRoleMatches(entry.attachment?.content, COMPACT_ROLE_RE, roles);
+      extractRoleMatches(entry.attachment?.text, COMPACT_ROLE_RE, roles);
     }
-    return [];
-  });
+    const content = entry.message?.content;
+    if (isUser && typeof content === "string") extractRoleMatches(content, SLASH_ROLE_RE, roles);
+    if (isSystemLike && typeof content === "string") extractRoleMatches(content, COMPACT_ROLE_RE, roles);
+    if (typeof entry.content === "string") {
+      if (isUser) extractRoleMatches(entry.content, SLASH_ROLE_RE, roles);
+      if (isSystemLike) extractRoleMatches(entry.content, COMPACT_ROLE_RE, roles);
+    }
+    if (Array.isArray(content)) {
+      for (const part of content) {
+        if (part?.type === "text" && typeof part.text === "string") {
+          if (isUser) extractRoleMatches(part.text, SLASH_ROLE_RE, roles);
+          if (isSystemLike) extractRoleMatches(part.text, COMPACT_ROLE_RE, roles);
+        } else if (part?.type === "tool_use") {
+          if (part.name === "Skill" && typeof part.input?.skill === "string" && isValidRoleName(part.input.skill)) {
+            roles.push(part.input.skill);
+          } else if (READ_CALL_NAME.test(String(part.name ?? "")) && typeof part.input?.file_path === "string") {
+            const match = AGY_SKILL_PATH.exec(part.input.file_path);
+            if (match && (!KNOWN_ROLES || KNOWN_ROLES.has(match[1]))) roles.push(`tedy:${match[1]}`);
+          }
+        }
+      }
+    }
+    if (Array.isArray(entry.tool_calls)) {
+      for (const tc of entry.tool_calls) {
+        if (tc?.name && !READ_CALL_NAME.test(String(tc.name))) continue;
+        const rawPath = tc?.args?.Path ?? tc?.args?.file_path;
+        if (typeof rawPath === "string") {
+          const match = AGY_SKILL_PATH.exec(rawPath);
+          if (match && (!KNOWN_ROLES || KNOWN_ROLES.has(match[1]))) roles.push(`tedy:${match[1]}`);
+        }
+      }
+    }
+  }
   return roles.length ? roles[roles.length - 1] : null;
 }
 
 function runDecisionNudge() {
   const input = readHookInput();
   try {
-    const decision = decideNudge(readTranscriptTail(input.transcript_path), input.stop_hook_active === true, input.last_assistant_message);
+    const decision = decideNudge(readTranscriptTail(input.transcript_path), input.stop_hook_active === true, input.last_assistant_message, { backgroundTasks: input.background_tasks });
     logGate({ hook: "decision-nudge", decision: decision.nudge ? "nudge" : "pass", why: decision.why, tail: decision.tail, session: input.session_id });
     if (decision.nudge) {
       const bounded = spillHookOutput(decision.text, { prefix: "stop-nudge" }).text;
@@ -243,7 +303,9 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   const drafts = new Set();
   const prs = new Set();
   const commits = new Set();
-  const touchedFiles = new Set();
+  const branches = new Set();
+  const workItems = new Set();
+  const touchedFiles = new Map();
   const errorCodes = new Set();
 
   const recordCompletedWrite = (summary) => {
@@ -271,18 +333,25 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     for (const dm of str.matchAll(/\b(plans\/drafts\/[\w./-]+\.md)\b/g)) drafts.add(dm[1]);
     for (const pm of str.matchAll(/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g)) prs.add(`#${pm[1]}`);
     for (const gm of str.matchAll(/\bgithub-write\.mjs\s+(?:pr-body|reply)\s+(\d+)\b/g)) prs.add(`#${gm[1]}`);
-    for (const cm of str.matchAll(/\b(?:\[[\w./-]+\s+([0-9a-f]{7,12})\]|HEAD is now at ([0-9a-f]{7,12}))/g)) commits.add(cm[1] || cm[2]);
+    for (const bm of str.matchAll(/\bgit\s+(?:checkout\s+-b|switch\s+-c)\s+([A-Za-z0-9._/-]+)/g)) branches.add(bm[1]);
+    for (const cm of str.matchAll(/(?:^|[\s(])\[([\w./-]+)\s+([0-9a-f]{7,12})\]|\bHEAD is now at ([0-9a-f]{7,12})\b/g)) {
+      if (cm[1]) branches.add(cm[1]);
+      commits.add(cm[2] || cm[3]);
+    }
+    for (const wm of str.matchAll(/\b(?!github-write\.mjs\b)[a-z0-9-]+\.mjs\s+(?:get|view|update|comment|set)\s+(\d+)\b/g)) workItems.add(`#${wm[1]}`);
     for (const em of str.matchAll(/\b(ERR_[A-Z0-9_]+|E(?:NOENT|ACCES|PERM|EXIST|PIPE|TIMEDOUT)|(?:Type|Syntax|Reference|Assertion)Error)\b/g)) errorCodes.add(em[1]);
   };
 
-  const recordPath = (rawPath) => {
+  const recordPath = (rawPath, hint = "") => {
     if (typeof rawPath !== "string" || !rawPath) return;
     if (rawPath.includes("plans/drafts/")) {
       drafts.add(rawPath.slice(rawPath.indexOf("plans/drafts/")));
       return;
     }
     const clean = rawPath.split("/").slice(-3).join("/");
-    if (clean && !clean.startsWith(".")) touchedFiles.add(clean);
+    if (!clean || clean.startsWith(".")) return;
+    const prev = touchedFiles.get(clean) ?? "";
+    if (!prev || hint === "edited" || (hint && prev !== "edited")) touchedFiles.set(clean, hint || prev);
   };
 
   const cleanAskAnswer = (raw) =>
@@ -360,7 +429,14 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
           const sum = summarizeExternalWrite(cmdText);
           if (sum) pendingWrites.set(part.id, sum);
         }
-        for (const rawPath of [inp.file_path, inp.path, inp.Path, inp.TargetFile, inp.AbsolutePath]) recordPath(rawPath);
+        const rangeHint = Number.isInteger(inp.offset) && Number.isInteger(inp.limit) && inp.limit > 0
+          ? `L${inp.offset}-${inp.offset + inp.limit - 1}`
+          : Number.isInteger(inp.StartLine) && Number.isInteger(inp.EndLine)
+            ? `L${inp.StartLine}-${inp.EndLine}`
+            : /^(?:Edit|Write|MultiEdit|edit_file|write_file)$/.test(name)
+              ? "edited"
+              : "";
+        for (const rawPath of [inp.file_path, inp.path, inp.Path, inp.TargetFile, inp.AbsolutePath]) recordPath(rawPath, rangeHint);
         scanTextAnchors(cmdText);
       } else if (part?.type === "tool_result") {
         const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
@@ -387,12 +463,15 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (unverified.size) lines.push(`Unverified working hypotheses (do not treat as settled): ${[...unverified].slice(-4).join(" | ")}`);
   if (prs.size) lines.push(`Touched PR(s): ${[...prs].slice(-4).join(", ")}`);
   if (drafts.size) lines.push(`Active draft path(s): ${[...drafts].slice(-5).join(", ")}`);
+  const fileList = [...touchedFiles.entries()].slice(-5).map(([f, h]) => (h ? `${f}(${h})` : f));
   const anchorParts = [
+    branches.size ? `branch=${[...branches].at(-1)}` : "",
     commits.size ? `commits=[${[...commits].slice(-4).join(",")}]` : "",
-    touchedFiles.size ? `files=[${[...touchedFiles].slice(-5).join(",")}]` : "",
+    workItems.size ? `items=[${[...workItems].slice(-4).join(",")}]` : "",
+    fileList.length ? `files=[${fileList.join(",")}]` : "",
     errorCodes.size ? `errors=[${[...errorCodes].slice(-4).join(",")}]` : "",
   ].filter(Boolean);
-  if (anchorParts.length && (settled.length || completedWrites.length || prs.size || drafts.size || commits.size || errorCodes.size)) {
+  if (anchorParts.length && (settled.length || completedWrites.length || prs.size || drafts.size || commits.size || branches.size || workItems.size || errorCodes.size)) {
     lines.push(`Mechanical session anchors: ${anchorParts.join(" · ")}`);
   }
   const safeLines = lines.map((l) => redact(l)).filter((l) => !secretShaped(l));
@@ -402,17 +481,98 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   return joined.length <= maxChars ? joined : `${safeSliceUtf16(joined, maxChars - 3)}...`;
 }
 
+function safeAnchorFile(sessionId) {
+  if (typeof sessionId !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(sessionId)) return "";
+  return join(stateDir(), "compact-anchors", `${sessionId}.json`);
+}
+
+function captureGitAnchors(cwd) {
+  if (!cwd || !existsSync(cwd)) return null;
+  const runGit = (args) => {
+    try {
+      return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 400, env: scrubGitEnv(process.env) }).trim();
+    } catch {
+      return "";
+    }
+  };
+  const top = runGit(["rev-parse", "--show-toplevel"]);
+  if (!top) return null;
+  const branch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
+  const head = runGit(["rev-parse", "--short", "HEAD"]);
+  const status = runGit(["status", "--porcelain", "--untracked-files=no"]);
+  const dirtyCount = status ? status.split("\n").filter(Boolean).length : 0;
+  return { worktree: top, branch, head, dirtyCount };
+}
+
+export function writeCompactAnchor(sessionId, anchor) {
+  const file = safeAnchorFile(sessionId);
+  if (!file) return;
+  const dir = join(stateDir(), "compact-anchors");
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (!lstatSync(dir).isDirectory()) return;
+    atomicWriteSync(file, `${JSON.stringify({ ...anchor, savedAt: new Date().toISOString() })}\n`, { mode: 0o600 });
+  } catch {
+    logGate({ hook: "pre-compact", decision: "anchor-write-failed", code: "anchor-io" });
+  }
+}
+
+export function readCompactAnchor(sessionId) {
+  const file = safeAnchorFile(sessionId);
+  if (!file || !existsSync(file)) return null;
+  let fd;
+  try {
+    const dir = join(stateDir(), "compact-anchors");
+    if (!lstatSync(dir).isDirectory()) return null;
+    const opened = openRegularFileReadOnly(file);
+    fd = opened.fd;
+    if (opened.stat.size <= 0 || opened.stat.size > 16_384) return null;
+    const buf = Buffer.allocUnsafe(opened.stat.size);
+    const bytesRead = readSync(fd, buf, 0, opened.stat.size, 0);
+    const parsed = JSON.parse(buf.subarray(0, bytesRead).toString("utf8"));
+    if (!parsed || typeof parsed !== "object") return null;
+    const role = isValidRoleName(parsed.role) ? parsed.role : null;
+    const branch = typeof parsed.branch === "string" && /^[\w./-]{1,120}$/.test(parsed.branch) ? parsed.branch : "";
+    const head = typeof parsed.head === "string" && /^[0-9a-f]{7,40}$/i.test(parsed.head) ? parsed.head : "";
+    const dirtyCount = Number.isInteger(parsed.dirtyCount) && parsed.dirtyCount >= 0 ? parsed.dirtyCount : null;
+    const rawCarry = typeof parsed.carryover === "string" ? safeSliceUtf16(redact(parsed.carryover), 1500) : "";
+    const carryover = rawCarry && !secretShaped(rawCarry) ? rawCarry : "";
+    return { role, branch, head, dirtyCount, carryover };
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        closeSync(fd);
+      } catch {
+        logGate({ hook: "role-reminder", decision: "anchor-close-failed", code: "anchor-close" });
+      }
+    }
+  }
+}
+
 function runRoleReminder() {
   const input = readHookInput();
+  const cwd = input?.cwd ?? process.cwd();
   const lines = [];
   let role = null;
   try {
     const tail = readTranscriptTail(input.transcript_path, 4_000_000);
-    role = activeRole(tail);
-    const carry = buildCompactionCarryover(tail);
+    const saved = readCompactAnchor(input?.session_id);
+    role = activeRole(tail) ?? saved?.role ?? null;
+    const carry = buildCompactionCarryover(tail) || saved?.carryover || "";
+    const gitLine = saved?.branch ? `Active git state before compaction: branch=${saved.branch}${saved.head ? ` head=${saved.head}` : ""}${typeof saved.dirtyCount === "number" ? ` dirty=${saved.dirtyCount}` : ""}` : "";
+    const resolved = resolveMap(cwd);
+    const appNote = approvalNotice();
+    const rtNote = runtimeNotice(process.env);
+    const waitNote = resolved ? waitingNotice(resolved.map, 400) : "";
     lines.push(
       role ? `Active role before compaction: /${role}. Its iron laws sit at the top of that skill; invoke /${role} again before the next request of the same kind.` : "",
+      gitLine,
       carry,
+      appNote,
+      rtNote,
+      waitNote,
       reloadHint(input.transcript_path, statSync(HOOKS_FILE).mtimeMs),
     );
   } catch (error) {
@@ -675,8 +835,15 @@ function runPreCompact() {
     logGate({ hook: "pre-compact", decision: "config-read-error", error: error.message });
   }
   try {
+    const prevSaved = readCompactAnchor(input?.session_id);
+    const effectiveRole = role ?? prevSaved?.role ?? null;
+    const gitState = captureGitAnchors(input?.cwd ?? process.cwd());
+    const carryover = buildCompactionCarryover(tail) || prevSaved?.carryover || "";
+    if (input?.session_id && (effectiveRole || gitState || carryover)) {
+      writeCompactAnchor(input.session_id, { role: effectiveRole, ...(gitState ?? {}), carryover });
+    }
     const text = buildPreCompactInstructions(tail, { chatLang, maxChars: MAX_PRE_COMPACT_STDOUT_CHARS });
-    logGate({ hook: "pre-compact", decision: text ? "injected-claude" : "empty", trigger: input?.trigger, role: role ?? null, session: input?.session_id });
+    logGate({ hook: "pre-compact", decision: text ? "injected-claude" : "empty", trigger: input?.trigger, role: effectiveRole, session: input?.session_id });
     if (text) process.stdout.write(`${text}\n`);
   } catch (error) {
     logGate({ hook: "pre-compact", decision: "skip-on-error", error: error.message });

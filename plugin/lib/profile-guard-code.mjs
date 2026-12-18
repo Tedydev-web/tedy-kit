@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
-import { inside, real } from "./cli-registry.mjs";
+import { boundedGlobMatch } from "./bounded-glob.mjs";
+import { inside, real, realDeep, worktreeMainRepo } from "./cli-registry.mjs";
 import { INTERPRETER, SHELLS, scriptOperand } from "./shell-program-arguments.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
@@ -329,4 +330,69 @@ export const locksCodeMention = (text, locksRoots) => LOCKS_MENTION.test(text) |
 export function protectedExample(command) {
   const folded = foldLiteralConcat(command);
   return grantsCodeMention(folded, []) || (locksCodeMention(folded, []) && /(?:^|\s)(?:rm|mv|cp|tee|unlink)\s|>/.test(command));
+}
+
+const REDIRECT_PREFIX = /^\d*(?:&>>?|>>?\|?|<>|<)/;
+const HOME_VARIABLE = /^\$(?:\{HOME\}|HOME(?![A-Za-z0-9_]))/;
+export const OUTPUT_REDIRECT = /^\d*(?:&>>?|>>?\|?|<>)/;
+const OUTPUT_REDIRECT_BARE = /^\d*(?:&>>?|>>?\|?|<>)$/;
+const SAFE_REDIRECT_TARGET = /^(?:&[12]|\/dev\/null)$/;
+const SAFE_TIME_FLAGS = new Set(["-p", "--portability", "-v", "--verbose", "-q", "--quiet", "--"]);
+const WRAPPER_OUTPUT_FLAG = /^(?:-[A-Za-z]*o|--ou[a-z]*|--results|--joblog|--log-file)$/;
+const WRAPPER_OUTPUT_ATTACHED = /^(?:-[A-Za-z]*o.+|--ou[a-z]*=|--results=|--joblog=|--log-file=)/;
+
+export function hasFileOutputRedirect(tokens) {
+  for (let i = 0; i < tokens.length; i += 1) {
+    const m = /^(\d*)(&>>?|>>?\|?|<>)(.*)$/.exec(tokens[i]);
+    if (!m) continue;
+    if (m[2] === "<>") return true;
+    const target = m[3] || tokens[i + 1] || "";
+    if (!SAFE_REDIRECT_TARGET.test(target)) return true;
+  }
+  return false;
+}
+
+export function isSafeLeadingWrapper(tokens, prefixCount = 0) {
+  if (prefixCount <= 0) return true;
+  if (basename(tokens[0] ?? "") !== "time") return false;
+  return tokens.slice(1, prefixCount).every((a) => SAFE_TIME_FLAGS.has(a));
+}
+
+export function spellings(token) {
+  const path = token.replace(REDIRECT_PREFIX, "");
+  const value = path.indexOf("=");
+  const out = value > 0 ? [path, path.slice(value + 1)] : [path];
+  const shortOut = /^-[A-Za-z]*o(.+)$/.exec(path);
+  if (shortOut) out.push(shortOut[1]);
+  return out.map((form) => form.replace(HOME_VARIABLE, "~"));
+}
+
+export function writtenAt(tokens, at, prefixCount = 0) {
+  if (OUTPUT_REDIRECT.test(tokens[at]) || OUTPUT_REDIRECT_BARE.test(tokens[at - 1] ?? "")) return true;
+  return at < prefixCount && (WRAPPER_OUTPUT_FLAG.test(tokens[at - 1] ?? "") || WRAPPER_OUTPUT_ATTACHED.test(tokens[at]));
+}
+
+export function globReachesRoot(baseDir, pattern, roots) {
+  if (typeof pattern !== "string" || !pattern) return false;
+  const resolvedPat = resolve(baseDir, expandHome(pattern));
+  const candidates = roots.flatMap((root) => [root, `${root}/probe`]);
+  if (candidates.some((cand) => { try { return boundedGlobMatch(cand, resolvedPat); } catch { return true; } })) return true;
+  const staticPrefix = resolvedPat.split(/[*?[{]/)[0].replace(/\/+$/, "");
+  if (staticPrefix) {
+    const resolvedPrefix = resolve(staticPrefix);
+    const checks = [resolvedPrefix, real(resolvedPrefix), realDeep(resolvedPrefix)];
+    if (checks.some((t) => roots.some((root) => inside(root, t) || inside(t, root)))) return true;
+  }
+  return false;
+}
+
+export function commonGitDir(repoRoot) {
+  try {
+    const dotGit = resolve(repoRoot, ".git");
+    if (statSync(dotGit).isDirectory()) return real(dotGit);
+    const mainRepo = worktreeMainRepo(repoRoot);
+    return mainRepo ? real(resolve(mainRepo, ".git")) : null;
+  } catch {
+    return null;
+  }
 }

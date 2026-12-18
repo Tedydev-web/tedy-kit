@@ -21,11 +21,15 @@ export function realDeep(path) {
   const full = resolve(String(path ?? ""));
   const tail = [];
   let cur = full;
-  for (let depth = 0; depth < 48; depth += 1) {
+  let linkHops = 0;
+  for (;;) {
     if (existsSync(cur)) return tail.length ? join(real(cur), ...tail.reverse()) : real(cur);
     try {
       if (lstatSync(cur).isSymbolicLink()) {
-        const linkTarget = resolve(dirname(cur), readlinkSync(cur));
+        linkHops += 1;
+        if (linkHops > 40) return full;
+        const parentReal = real(dirname(cur));
+        const linkTarget = resolve(parentReal, readlinkSync(cur));
         cur = tail.length ? join(linkTarget, ...tail.reverse()) : linkTarget;
         tail.length = 0;
         continue;
@@ -171,17 +175,30 @@ export function isReadOnlyTedyArgs(args) {
   return false;
 }
 
+function stripRepoFlagArgs(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === "--repo") {
+      i += 1;
+      continue;
+    }
+    if (args[i].startsWith("--repo=")) continue;
+    out.push(args[i]);
+  }
+  return out;
+}
+
 export function isProfileGuardReadTedyArgs(args) {
-  if (isReadOnlyTedyArgs(args)) return true;
-  if (args.some((arg) => arg === "--repo" || arg.startsWith("--repo="))) return false;
-  const sub = args[0] ?? "--help";
-  const onlyHelp = args.length === 2 && (args[1] === "--help" || args[1] === "-h");
-  if (sub === "ui-check") return !args.some((a) => a === "--chrome" || a.startsWith("--chrome="));
-  if (sub === "env" && ["inspect", "clip", "--help", "-h"].includes(args[1] ?? "--help")) return true;
-  if (sub === "runtime" && ["ps", "pools", "device", "claim", "heartbeat", "release", "stop", "reap", "--help", "-h"].includes(args[1] ?? "--help")) return true;
-  if (sub === "map" && ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", "set", "--help", "-h"].includes(args[1] ?? "--help")) return true;
-  if ((sub === "init" || sub === "uninstall") && (args.includes("--dry-run") || onlyHelp)) return true;
-  if (sub === "release" && (args.includes("--check") || onlyHelp)) return true;
+  const cleaned = stripRepoFlagArgs(args);
+  if (isReadOnlyTedyArgs(cleaned)) return true;
+  const sub = cleaned[0] ?? "--help";
+  const onlyHelp = cleaned.length === 2 && (cleaned[1] === "--help" || cleaned[1] === "-h");
+  if (sub === "ui-check") return !cleaned.some((a) => a === "--chrome" || a.startsWith("--chrome="));
+  if (sub === "env" && ["inspect", "clip", "--help", "-h"].includes(cleaned[1] ?? "--help")) return true;
+  if (sub === "runtime" && ["ps", "pools", "device", "claim", "heartbeat", "release", "stop", "reap", "--help", "-h"].includes(cleaned[1] ?? "--help")) return true;
+  if (sub === "map" && ["get", "resolve", "missing", "doctor", "explain", "schema", "discover", "set", "--help", "-h"].includes(cleaned[1] ?? "--help")) return true;
+  if ((sub === "init" || sub === "uninstall") && (cleaned.includes("--dry-run") || onlyHelp)) return true;
+  if (sub === "release" && (cleaned.includes("--check") || onlyHelp)) return true;
   return false;
 }
 
@@ -206,6 +223,7 @@ export const CLI_CAPABILITIES = {
   "domain-check.mjs": {
     id: "domain-check",
     readPredicate: (args) => !args.some((a) => a === "--repo" || a.startsWith("--repo=")),
+    profileGuardReadPredicate: () => true,
     reviewerVerbs: ["scan", "verify-findings"],
     reviewerPredicate: (args) => !args.some((a) => a === "--repo" || a.startsWith("--repo=")),
     trustedFastPath: true,
@@ -263,7 +281,7 @@ export const CLI_CAPABILITIES = {
     effects: { writesState: false, networkWrite: false, mutatesHost: false },
   },
   "undo.mjs": { id: "undo", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: true, mutatesHost: false } },
-  "verify-secret.mjs": { id: "verify-secret", readVerbs: [...HELP_ONLY, "list", "has", "probe"], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
+  "verify-secret.mjs": { id: "verify-secret", readVerbs: [...HELP_ONLY, "list", "has", "probe"], trustedFastPath: true, effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "weakened-tests.mjs": { id: "weakened-tests", readPredicate: (args) => !args.some((a) => a === "--freeze" || a.startsWith("--freeze=") || a === "--clear-freeze" || a.startsWith("--clear-freeze=")), effects: { writesState: true, networkWrite: false, mutatesHost: false } },
 };
 
@@ -288,8 +306,13 @@ export function worktreeMainRepo(dir) {
     if (!m) return null;
     const gitDir = resolve(dir, m[1].trim());
     const worktreesIdx = gitDir.lastIndexOf(`${sep}.git${sep}worktrees${sep}`);
-    if (worktreesIdx !== -1) return gitDir.slice(0, worktreesIdx);
-    return null;
+    if (worktreesIdx === -1) return null;
+    const realGitDir = real(gitDir);
+    const backPointerFile = join(realGitDir, "gitdir");
+    if (!existsSync(backPointerFile) || !statSync(backPointerFile).isFile()) return null;
+    const backTarget = resolve(realGitDir, readFileSync(backPointerFile, "utf8").trim());
+    if (real(backTarget) !== real(dotGit)) return null;
+    return real(gitDir.slice(0, worktreesIdx));
   } catch {
     return null;
   }
@@ -337,6 +360,29 @@ export function isTrustedKitCwd(dir, env = process.env) {
   return repos.has(dirReal) || Boolean(wt && repos.has(real(wt)));
 }
 
+const SEMVER_DIR_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+export function isClaudePluginCachePath(resolved, env = process.env, allowedSubdirs = ["scripts"]) {
+  if (!resolved || REVIEW_WORKTREE_RE.test(resolved)) return false;
+  const home = env.HOME || homedir();
+  const configRoot = env.CLAUDE_CONFIG_DIR ? resolve(env.CLAUDE_CONFIG_DIR) : join(home, ".claude");
+  const cacheRoot = real(join(configRoot, "plugins", "cache", "tedy-kit", "tedy"));
+  if (!inside(cacheRoot, resolved)) return false;
+  const rel = resolved.slice(cacheRoot.length + 1);
+  const parts = rel.split(sep);
+  if (parts.length !== 3 || !SEMVER_DIR_RE.test(parts[0])) return false;
+  if (!allowedSubdirs.includes(parts[1])) return false;
+  const verDir = join(cacheRoot, parts[0]);
+  const manifestPath = join(verDir, ".claude-plugin", "plugin.json");
+  if (!existsSync(manifestPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
+    return parsed?.name === "tedy";
+  } catch {
+    return false;
+  }
+}
+
 export function isTrustedScriptPath(scriptPath, { env = process.env, cwd = "", releaseOverride = "", allowWorktreeCandidates = true } = {}) {
   if (!scriptPath) return false;
   const resolved = real(scriptPath);
@@ -347,16 +393,28 @@ export function isTrustedScriptPath(scriptPath, { env = process.env, cwd = "", r
     const { repos, releaseBase } = trustedRepoSet(effectiveEnv);
     const cliPaths = new Set([real(join(KIT_ROOT, "lib/tedy-cli.mjs")), real(join(releaseBase, "plugin/lib/tedy-cli.mjs"))]);
     for (const r of repos) cliPaths.add(real(join(r, "plugin/lib/tedy-cli.mjs")));
-    return cliPaths.has(resolved);
+    return cliPaths.has(resolved) || isClaudePluginCachePath(resolved, effectiveEnv, ["lib"]);
   }
+  if (isClaudePluginCachePath(resolved, effectiveEnv, ["scripts"])) return true;
   const roots = trustedScriptRoots(effectiveEnv, cwd, { allowWorktreeCandidates });
-  return roots.some((root) => dirname(resolved) === root);
+  if (roots.some((root) => dirname(resolved) === root)) return true;
+  if (allowWorktreeCandidates) {
+    const { repos } = trustedRepoSet(effectiveEnv);
+    const parent = dirname(resolved);
+    const parentName = basename(parent);
+    const repoCandidate = parentName === "bin" ? dirname(parent) : parentName === "scripts" ? (basename(dirname(parent)) === "plugin" ? dirname(dirname(parent)) : dirname(parent)) : "";
+    if (repoCandidate && !REVIEW_WORKTREE_RE.test(repoCandidate) && existsSync(join(repoCandidate, "kit.manifest.json"))) {
+      const wt = worktreeMainRepo(repoCandidate);
+      if (repos.has(real(repoCandidate)) || (wt && repos.has(real(wt)))) return true;
+    }
+  }
+  return false;
 }
 
 export function evaluateCliReadCapability(scriptBase, args, { mode = "contract" } = {}) {
   const cap = CLI_CAPABILITIES[scriptBase];
   if (!cap) return false;
-  if (cap.forbidReadFlags?.some((flag) => args.some((a) => a === flag || a.startsWith(`${flag}=`)))) return false;
+  if (mode === "contract" && cap.forbidReadFlags?.some((flag) => args.some((a) => a === flag || a.startsWith(`${flag}=`)))) return false;
   if (mode === "profile-guard" && typeof cap.profileGuardReadPredicate === "function") {
     return cap.profileGuardReadPredicate(args);
   }

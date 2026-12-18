@@ -10,7 +10,7 @@ const tools = (/^tools: (.+)$/m.exec(front)?.[1] ?? "").split(", ");
 
 test("the tester agent runs on the reviewer's model without the user's CLAUDE.md, and cannot spawn agents, ask the user or reach a context-mode shell", () => {
   assert.match(front, /^name: test-runner$/m);
-  assert.match(front, /^model: claude-sonnet-5-5$/m);
+  assert.match(front, /^model: sonnet$/m);
   assert.match(front, /^omitClaudeMd: true$/m);
   for (const tool of ["Read", "Bash", "Write", "Edit"]) assert.ok(tools.includes(tool), tool);
   for (const tool of tools) assert.doesNotMatch(tool, /^(Agent|Task|AskUserQuestion|NotebookEdit|MultiEdit)$|ctx_/, tool);

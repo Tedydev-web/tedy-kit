@@ -346,7 +346,7 @@ test("V064-P2: kit-graph cycleWitnesses, productionReachabilityErrors, pr-safety
 test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, warmCache, verifyTraceHookActivation, Agy loopback wire probe, and ADR 0091 telemetry", async () => {
   const vf = verifyCommittedFixtures();
   assert.equal(vf.ok, true, JSON.stringify(vf.failures));
-  assert.equal(vf.checked, 6);
+  assert.equal(vf.checked, 8);
   assert.equal(vf.naiveChecked, vf.checked);
   assert.equal(vf.decoyChecked, vf.checked);
 
@@ -419,7 +419,7 @@ test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, war
         ok: true,
         stdout: [
           JSON.stringify({ type: "system", subtype: "hook_response", hook: "gate-dispatch" }),
-          JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: { questions: [] } }] } }),
+          JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: { questions: [{ question: "PRD says 14 days while WORK_ITEM says 30 days for refund window; which should apply?" }] } }] } }),
           JSON.stringify({ type: "result", subtype: "success", is_error: false }),
         ].join("\n"),
         stderr: "",

@@ -8,7 +8,7 @@ import { hasPromptStringExpansion, hasSubscriptCommandExec } from "../lib/shell-
 
 const REVIEWER = "tedy:reviewer";
 const SCRIPTS_DIR = real(fileURLToPath(new URL("../scripts", import.meta.url)));
-const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed"]);
+const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed", "base64"]);
 const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree", "check-ignore"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };
 const FIND_WRITES = new Set(["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls"]);
@@ -44,6 +44,7 @@ function plainProblem(word, args) {
   if (word === "find" && args.some((arg) => FIND_WRITES.has(arg) || arg.startsWith("-fprint"))) return "find with -exec or -delete changes files";
   if (word === "fd" && args.some((arg) => FD_EXEC_FLAG.test(arg))) return "fd --exec runs a program";
   if (word === "sort" && args.some((arg) => arg.startsWith("--output") || /^-[^-]*o/.test(arg))) return "sort -o writes a file";
+  if (word === "base64" && args.some((arg) => arg.startsWith("--output") || /^-[^-]*o/.test(arg))) return "base64 -o writes a file";
   if (word === "sed") {
     const flags = args.filter((arg) => arg.startsWith("-"));
     const scripts = args.filter((arg) => !arg.startsWith("-"));
@@ -73,6 +74,34 @@ function safeGitFetch(args) {
   return refspecs.every((spec) => !spec.startsWith("+") && !spec.includes(":") && !spec.includes("://") && !spec.includes("@"));
 }
 
+const TAG_LIST_REQUIRED_VALUE = new Set(["--sort", "--format"]);
+const TAG_LIST_OPTIONAL_VALUE = new Set(["--contains", "--no-contains", "--merged", "--no-merged", "--points-at"]);
+const TAG_LIST_NO_VALUE = new Set(["-i", "--ignore-case"]);
+
+function safeGitTagList(args) {
+  let hasListFlag = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === "-l" || arg === "--list") {
+      hasListFlag = true;
+      continue;
+    }
+    if (/^--(?:sort|format|contains|no-contains|merged|no-merged|points-at)=/.test(arg)) continue;
+    if (TAG_LIST_REQUIRED_VALUE.has(arg)) {
+      if (!args[i + 1] || args[i + 1].startsWith("-")) return false;
+      i += 1;
+      continue;
+    }
+    if (TAG_LIST_OPTIONAL_VALUE.has(arg)) {
+      if (args[i + 1] && !args[i + 1].startsWith("-")) i += 1;
+      continue;
+    }
+    if (TAG_LIST_NO_VALUE.has(arg) || /^-n\d*$/.test(arg)) continue;
+    if (arg.startsWith("-")) return false;
+  }
+  return hasListFlag;
+}
+
 export function gitVerdict(segment, args) {
   let at = 0;
   while (at < args.length && args[at].startsWith("-")) {
@@ -85,6 +114,7 @@ export function gitVerdict(segment, args) {
   const [sub, ...rest] = args.slice(at);
   if (sub === "fetch") return safeGitFetch(rest) ? { decision: "allow" } : refuse(segment, "only plain git fetch from a named remote without a destination refspec is allowed");
   if (sub === "branch" && rest.length === 1 && rest[0] === "--show-current") return { decision: "allow" };
+  if (sub === "tag") return safeGitTagList(rest) ? { decision: "allow" } : refuse(segment, "only read-only git tag -l/--list is allowed");
   if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);
   if (
     rest.some(

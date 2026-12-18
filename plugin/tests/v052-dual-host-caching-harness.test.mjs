@@ -272,7 +272,7 @@ test("V052-05: verified-eval parses agy DONE step_update.tool_info, removes 0600
     JSON.stringify({ step_update: { step_index: 1, state: "RUNNING", tool_info: { name: "read_file", parameters: { Path: "src/a.mjs" } } } }),
     JSON.stringify({ step_update: { step_index: 1, state: "DONE", tool_info: { name: "read_file", parameters: { Path: "src/a.mjs" } } } }),
     JSON.stringify({ step_update: { step_index: 1, state: "DONE", tool_info: { name: "read_file", parameters: { Path: "src/a.mjs" } } } }),
-    JSON.stringify({ step_update: { step_index: 2, state: "DONE", tool_info: { name: "ask_question", parameters: { questions: [{ question: "Confirm?" }] } } } }),
+    JSON.stringify({ step_update: { step_index: 2, state: "DONE", tool_info: { name: "ask_question", parameters: { questions: [{ question: "PRD says 14 days while WORK_ITEM says 30 days for refund window; which should apply?" }] } } } }),
   ].join("\n");
   const uses = extractToolUsesFromTrace(trace, "agy");
   assert.equal(uses.length, 2);
@@ -358,7 +358,7 @@ test("V052-05: verified-eval parses agy DONE step_update.tool_info, removes 0600
 test("V052-07 & V052-09: kit-digest filters <synthetic>, computes 1h TTL G/W and drop taxonomy, and hooks.json matches SessionStart startup|resume|clear", async () => {
   const hooks = JSON.parse(readFileSync(join(REPO, "plugin/hooks/hooks.json"), "utf8")).hooks;
   assert.equal(hooks.SessionStart[0].matcher, "startup|resume|clear");
-  assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PreCompact", "PreModelSwitch", "PreToolUse", "SessionStart", "Stop"]);
+  assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PostToolUseFailure", "PreCompact", "PreModelSwitch", "PreToolUse", "SessionStart", "Stop"]);
 
   const dir = tempDir("tedy-v052-digest-");
   const claudeRoot = join(dir, "claude");

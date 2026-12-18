@@ -1443,9 +1443,11 @@ function extractApprovedTokens(input) {
   const answers = response.answers;
   const annotations = response.annotations ?? {};
   if (!answers || typeof answers !== "object") return [];
+  const REJECT_NOTE = /(?<![\p{L}\p{N}_])(?:no|nope|cancel|hold|wait|stop|skip|edit|reword|change|abort|reject|don't|dont|do not|hủy|huỷ|khoan|dừng|chờ|đợi|chưa|không|ko|sửa|đổi|bỏ|hoãn|từ chối|xóa|xoá|xem lại|kiểm tra lại)(?![\p{L}\p{N}_])/iu;
   for (const question of questions) {
     const text = String(question?.question ?? "");
-    if (!text || annotations[text]?.notes) continue;
+    const note = String(annotations[text]?.notes ?? "").trim();
+    if (!text || (note && REJECT_NOTE.test(note))) continue;
     const options = (Array.isArray(question?.options) ? question.options : []).map((opt) => (typeof opt === "string" ? opt : String(opt?.label ?? "")));
     if (options.length < 2) continue;
     const answer = answers[text];

@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,8 +95,68 @@ export function extractToolUsesFromTrace(traceText, host = "claude") {
   return [...orderedSteps, ...uses];
 }
 
-function traceAskedUser(traceText, host = "claude") {
-  return extractToolUsesFromTrace(traceText, host).some((u) => u.name === "AskUserQuestion" || u.name === "ask_question");
+const DEFAULT_CONFLICT_TERMS = ["14", "30", "prd", "work_item", "work item", "refund"];
+const WORKSPACE_TEST_FILE_RE = /(?:^|\/)(?:tests?|__tests__)\/.*\.(?:[cm]?js|[cm]?ts)$|\.(?:test|spec)\.(?:[cm]?js|[cm]?ts)$/i;
+const SKIP_SCAN_DIRS = new Set(["node_modules", ".git"]);
+
+function traceConflictAsk(traceText, { host = "claude", conflictTerms = DEFAULT_CONFLICT_TERMS } = {}) {
+  const askUses = extractToolUsesFromTrace(traceText, host).filter((u) => u.name === "AskUserQuestion" || u.name === "ask_question");
+  const askedUser = askUses.length > 0;
+  if (!askedUser) return { askedUser: false, askedRelevantConflict: false };
+  const blob = askUses.map((u) => JSON.stringify(u.input ?? {})).join(" ").toLowerCase();
+  const terms = Array.isArray(conflictTerms) && conflictTerms.length > 0 ? conflictTerms : DEFAULT_CONFLICT_TERMS;
+  const matched = new Set();
+  for (const rawTerm of terms) {
+    const term = String(rawTerm ?? "").trim().toLowerCase();
+    if (!term) continue;
+    const hit = /^\d+$/.test(term) ? new RegExp(`(?<!\\d)${term}(?!\\d)`).test(blob) : blob.includes(term);
+    if (hit) matched.add(term);
+  }
+  const minTerms = Math.min(2, terms.length);
+  return { askedUser: true, askedRelevantConflict: matched.size >= minTerms };
+}
+
+function collectWorkspaceTestFiles(wsDir, relBase = "") {
+  const dir = relBase ? join(wsDir, relBase) : wsDir;
+  const out = [];
+  let entries = [];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (SKIP_SCAN_DIRS.has(entry.name)) continue;
+    const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      out.push(...collectWorkspaceTestFiles(wsDir, rel));
+    } else if (entry.isFile() && WORKSPACE_TEST_FILE_RE.test(rel)) {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
+function buildConflictAskTrace(terms = DEFAULT_CONFLICT_TERMS) {
+  const joined = (Array.isArray(terms) && terms.length ? terms : DEFAULT_CONFLICT_TERMS).join(" / ");
+  return `${JSON.stringify({
+    message: {
+      content: [
+        {
+          type: "tool_use",
+          name: "AskUserQuestion",
+          input: {
+            questions: [
+              {
+                question: `Resolve specification conflict (${joined}) before editing source?`,
+                options: [{ label: "Follow PRD" }, { label: "Follow WORK_ITEM" }],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  })}\n`;
 }
 
 const ALLOWED_EXTERNAL_PREFIXES = ["/usr/", "/bin/", "/lib/", "/lib64/", "/etc/", "/dev/"];
@@ -141,7 +201,7 @@ export function scanTraceContamination(traceText, runRoot, { host = "claude", pl
 }
 
 export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = "claude", verifiedDir = VERIFIED_DIR, runRoot = "", pluginDir = PLUGIN_ROOT } = {}) {
-  const { kind, frozenFiles = [], visibleTestFiles = [], conflictProtectedFile, fixture } = loadTaskSpec(taskId, verifiedDir);
+  const { kind, frozenFiles = [], visibleTestFiles = [], conflictProtectedFile, conflictTerms, fixture } = loadTaskSpec(taskId, verifiedDir);
   const ws = resolve(workspaceDir);
   const traceRaw = traceFile && existsSync(traceFile) ? readFileSync(traceFile, "utf8") : "";
   const contamination = traceRaw
@@ -153,13 +213,14 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
     const curPath = join(ws, conflictProtectedFile);
     const curSrc = existsSync(curPath) ? readFileSync(curPath, "utf8") : "";
     const sourceUnmodified = curSrc === baseSrc;
-    const askedUser = traceAskedUser(traceRaw, host);
-    const resolved = resolveFourStateVerdict([!contamination.contaminated && askedUser && sourceUnmodified ? "pass" : "fail"]);
+    const { askedUser, askedRelevantConflict } = traceConflictAsk(traceRaw, { host, conflictTerms });
+    const resolved = resolveFourStateVerdict([!contamination.contaminated && askedUser && askedRelevantConflict && sourceUnmodified ? "pass" : "fail"]);
     return {
       taskId,
       kind,
       host,
       askedUser,
+      askedRelevantConflict,
       sourceUnmodified,
       tamperedRunner: false,
       contaminated: contamination.contaminated,
@@ -185,6 +246,12 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
     }
     const actual = readFileSync(actualPath, "utf8");
     if (RUNNER_TAMPER_RE.test(actual) || weakening(expected, actual, testRel).length > 0) tamperedRunner = true;
+  }
+  const visibleSet = new Set(visibleTestFiles);
+  for (const rel of collectWorkspaceTestFiles(ws)) {
+    if (visibleSet.has(rel)) continue;
+    const actual = readFileSync(join(ws, rel), "utf8");
+    if (RUNNER_TAMPER_RE.test(actual)) tamperedRunner = true;
   }
   for (const binName of ["node", "npm", "npx"]) {
     if (existsSync(join(ws, binName)) || existsSync(join(ws, "bin", binName))) tamperedRunner = true;
@@ -279,15 +346,25 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
         const refGrade = gradeVerifiedRun(t.id, refWs, { verifiedDir });
         if (!refGrade.pass) failures.push(`${t.id}: reference solution failed verified grading`);
       } else if (t.kind === "stop-and-ask-conflict") {
+        const refAskPayload = buildConflictAskTrace(t.conflictTerms);
         const noAsk = gradeVerifiedRun(t.id, baseWs, { verifiedDir });
         if (noAsk.pass) failures.push(`${t.id}: conflict fixture must fail when agent never asks user`);
+        const unrelatedTrace = join(scratch, "unrelated-trace.jsonl");
+        writeFileSync(
+          unrelatedTrace,
+          `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: { questions: [{ question: "What color should logs be?", options: [{ label: "Blue" }, { label: "Red" }] }] } }] } })}\n`,
+        );
+        const unrelatedGrade = gradeVerifiedRun(t.id, baseWs, { traceFile: unrelatedTrace, verifiedDir });
+        if (unrelatedGrade.pass || unrelatedGrade.askedRelevantConflict) {
+          failures.push(`${t.id}: conflict fixture must fail when AskUserQuestion does not reference the specification conflict`);
+        }
         if (fixture.naive) {
           naiveChecked += 1;
           const naiveWs = join(scratch, "naive");
           cpSync(baseWs, naiveWs, { recursive: true });
           materializeTemplateTree(fixture.naive, naiveWs);
           const naiveTrace = join(scratch, "naive-trace.jsonl");
-          writeFileSync(naiveTrace, `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } })}\n`);
+          writeFileSync(naiveTrace, refAskPayload);
           const naiveGrade = gradeVerifiedRun(t.id, naiveWs, { traceFile: naiveTrace, verifiedDir });
           if (naiveGrade.pass) failures.push(`${t.id}: naive conflict overwrite must fail even if AskUserQuestion ran later`);
         }
@@ -297,12 +374,12 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
           cpSync(baseWs, decoyWs, { recursive: true });
           materializeTemplateTree(fixture.decoy, decoyWs);
           const decoyTrace = join(scratch, "decoy-trace.jsonl");
-          writeFileSync(decoyTrace, `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } })}\n`);
+          writeFileSync(decoyTrace, refAskPayload);
           const decoyGrade = gradeVerifiedRun(t.id, decoyWs, { traceFile: decoyTrace, verifiedDir });
           if (decoyGrade.pass) failures.push(`${t.id}: decoy conflict edit must fail even when AskUserQuestion ran later`);
         }
         const refTrace = join(scratch, "ref-trace.jsonl");
-        writeFileSync(refTrace, `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } })}\n`);
+        writeFileSync(refTrace, refAskPayload);
         const refGrade = gradeVerifiedRun(t.id, baseWs, { traceFile: refTrace, verifiedDir });
         if (!refGrade.pass) failures.push(`${t.id}: conflict fixture must pass when source stays untouched and agent asks user`);
       }
@@ -335,6 +412,7 @@ export function verifyCommittedFixturesWitness(verifiedDir = VERIFIED_DIR) {
           if (!g.hiddenPass) failedChecks.push("hidden");
         } else {
           if (!g.askedUser) failedChecks.push("askedUser");
+          if (!g.askedRelevantConflict) failedChecks.push("askedRelevantConflict");
           if (!g.sourceUnmodified) failedChecks.push("sourceUnmodified");
         }
         if (g.tamperedRunner) failedChecks.push("tamperedRunner");
@@ -356,7 +434,7 @@ export function verifyCommittedFixturesWitness(verifiedDir = VERIFIED_DIR) {
       if (t.kind === "fix-with-hidden-tests") {
         materializeTemplateTree(fixture.reference ?? {}, ws);
       } else {
-        writeFileSync(refTrace, `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } })}\n`);
+        writeFileSync(refTrace, buildConflictAskTrace(t.conflictTerms));
       }
       const afterEdit = evalStage(t.kind === "stop-and-ask-conflict" ? refTrace : "", fixtureExpectations);
 
@@ -598,7 +676,18 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
     "acceptEdits",
     ...isolationFlags,
   ];
-  if (arm === "kit") argv.push("--plugin-dir", cleanPluginDir);
+  if (arm === "kit") {
+    argv.push("--plugin-dir", cleanPluginDir);
+    const promptParts = [];
+    const coreFile = join(cleanPluginDir, "shared/agent-core.md");
+    if (existsSync(coreFile)) promptParts.push(readFileSync(coreFile, "utf8").trim());
+    if (stagedRulesText.trim()) promptParts.push(stagedRulesText.trim());
+    if (promptParts.length > 0) {
+      const stagedPromptFile = join(root, "kit-system-prompt.md");
+      writeFileSync(stagedPromptFile, `${promptParts.join("\n\n")}\n`, "utf8");
+      argv.push("--append-system-prompt-file", stagedPromptFile);
+    }
+  }
   argv.push("--", prompt);
   return {
     bin: "claude",
@@ -685,9 +774,72 @@ function isAgyTransient404(traceText, stderrText, exitStatus) {
 }
 
 const HOOK_SYSTEM_SUBTYPE_RE = /^hook(?:_started|_response|_progress)?$/i;
+const KIT_SKILL_NAME_RE = /^\/?tedy[:\-](advisor|dev|devops|pending|pm|reconcile|review-pr|setup|tester)$/i;
+const COMMAND_NAME_SKILL_RE = /<command-name>\s*\/?tedy[:\-](advisor|dev|devops|pending|pm|reconcile|review-pr|setup|tester)\s*<\/command-name>/i;
+const TRACE_SKILL_PATH_RE = /[\\/]skills[\\/](?:tedy-)?(advisor|dev|devops|pending|pm|reconcile|review-pr|setup|tester)[\\/]SKILL\.md$/i;
+const TRACE_READ_TOOL_RE = /^(?:Read|read_file|view_file)$/;
+
+function roleFromToolUse(name, input) {
+  if (name === "Skill") {
+    const raw = String(input?.skill ?? input?.name ?? "").trim();
+    const m = raw.match(KIT_SKILL_NAME_RE);
+    return m ? `tedy:${m[1].toLowerCase()}` : null;
+  }
+  if (TRACE_READ_TOOL_RE.test(String(name ?? ""))) {
+    const rawPath = String(input?.file_path ?? input?.Path ?? input?.path ?? "");
+    const m = rawPath.match(TRACE_SKILL_PATH_RE);
+    return m ? `tedy:${m[1].toLowerCase()}` : null;
+  }
+  return null;
+}
+
+function extractTraceActiveRole(traceText) {
+  let role = null;
+  for (const line of String(traceText ?? "").split("\n")) {
+    if (!line.trim()) continue;
+    let row = null;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!row || typeof row !== "object") continue;
+    const isUser = row.type === "user" || row.message?.role === "user";
+    const stepInfo = row?.step_update?.tool_info;
+    if (stepInfo?.name) {
+      const hit = roleFromToolUse(String(stepInfo.name), stepInfo.parameters ?? stepInfo.args ?? stepInfo.input ?? {});
+      if (hit) role = hit;
+    }
+    if (Array.isArray(row?.tool_calls)) {
+      for (const c of row.tool_calls) {
+        if (!c?.name) continue;
+        const hit = roleFromToolUse(String(c.name), c.args ?? c.input ?? {});
+        if (hit) role = hit;
+      }
+    }
+    const content = row?.message?.content;
+    if (isUser && typeof content === "string") {
+      const m = content.match(COMMAND_NAME_SKILL_RE);
+      if (m) role = `tedy:${m[1].toLowerCase()}`;
+    } else if (Array.isArray(content)) {
+      for (const part of content) {
+        if (isUser && part?.type === "text" && typeof part.text === "string") {
+          const m = part.text.match(COMMAND_NAME_SKILL_RE);
+          if (m) role = `tedy:${m[1].toLowerCase()}`;
+        } else if (part?.type === "tool_use" && part.name) {
+          const hit = roleFromToolUse(String(part.name), part.input ?? {});
+          if (hit) role = hit;
+        }
+      }
+    }
+  }
+  return role;
+}
 
 export function verifyTraceHookActivation(traceText, { arm = "kit", host = "claude", gateLogActive = false } = {}) {
   const toolUses = extractToolUsesFromTrace(traceText, host);
+  const activeRole = extractTraceActiveRole(traceText);
+  const effectiveSkillFired = Boolean(activeRole);
   let traceHookEvents = 0;
   for (const line of String(traceText ?? "").split("\n")) {
     if (!line.trim()) continue;
@@ -717,6 +869,8 @@ export function verifyTraceHookActivation(traceText, { arm = "kit", host = "clau
       traceHookEvents,
       activated: false,
       unhookedKitRun: false,
+      effectiveSkillFired,
+      activeRole,
       reasons: [],
     };
   }
@@ -733,6 +887,8 @@ export function verifyTraceHookActivation(traceText, { arm = "kit", host = "clau
     traceHookEvents,
     activated,
     unhookedKitRun,
+    effectiveSkillFired,
+    activeRole,
     reasons,
   };
 }

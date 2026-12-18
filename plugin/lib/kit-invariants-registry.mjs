@@ -64,7 +64,7 @@ export const CONTROL_AVAILABILITY_MATRIX = Object.freeze({
     "antigravity-hook": { claudeCli: "absent", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Native Antigravity lifecycle & tool dispatcher" },
     "codex-hook": { claudeCli: "absent", agyCli: "absent", agyIde: "absent", t3Acp: "absent", note: "Native OpenAI Codex CLI 0.178+ lifecycle & tool dispatcher (SessionStart, PreToolUse, PostToolUse, PreCompact)" },
     "gate-dispatch": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Shared PreToolUse gate orchestrator" },
-    "push-report": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse push audit and grant revocation on batch fail" },
+    "push-report": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse push audit and grant revocation on batch fail (plus PostToolUseFailure on Claude Code)" },
     "review-run-approval": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse question parser minting [AP-<8hex>] grants" },
     "session-hooks": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "SessionStart, compaction recovery, and Stop decision nudge (PreCompact and PreModelSwitch active on Claude Code only)" },
   }),

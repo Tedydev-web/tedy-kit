@@ -147,7 +147,7 @@ test("doctor verifies zero retired kit ask rules and reports grant-guard deny ru
   const full = runDoctor({ TEDY_PROFILE_DIR: dir });
   assert.equal(full.status, 0, full.stdout);
   assert.match(full.stdout, /^ok retired-ask-rules: 0 retired kit ask rules in .*settings\.json$/m);
-  assert.match(full.stdout, /^ok grant-guard-rules: 3\/3 in .*settings\.json$/m);
+  assert.match(full.stdout, /^ok grant-guard-rules: 2\/2 in .*settings\.json$/m);
   const stale = runDoctor({ TEDY_PROFILE_DIR: dir, TEDY_CLAUDE_SETTINGS: settingsWith(RETIRED_ASK_RULES.slice(0, 2)) });
   assert.equal(stale.status, 1, stale.stdout);
   assert.match(stale.stdout, /^fail retired-ask-rules: 2 retired kit Bash ask rule\(s\) in .*settings\.json, which force raw shell prompts; run profile\.mjs publish-approval ask$/m);

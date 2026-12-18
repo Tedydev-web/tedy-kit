@@ -107,7 +107,14 @@ export function evaluate(input, { secretDir = secretDirOf(), trace = {} } = {}) 
     if (commands.some((command) => typeof command === "string" && commandReaches(command, own, dir, secretInodes))) return refuse("a context-mode command reaches the secrets folder");
   }
   if (typeof toolInput.command === "string" && commandReaches(toolInput.command, cwd, dir, secretInodes)) return refuse("the command reaches the secrets folder");
-  if (tool === "Grep" && typeof toolInput.path !== "string" && reaches(resolve(cwd), dir, true, secretInodes)) return refuse("a search from the working directory covers the secrets folder");
+  if ((tool === "Grep" || tool === "Glob") && typeof toolInput.path !== "string" && reaches(resolve(cwd), dir, true, secretInodes)) return refuse("a search from the working directory covers the secrets folder");
+  if (tool === "Glob" && typeof toolInput.pattern === "string") {
+    if (NAMED.test(toolInput.pattern)) return refuse("the glob pattern names the secrets folder");
+    const bases = [toolInput.path, toolInput.file_path].filter((v) => typeof v === "string").map((v) => resolve(cwd, expandHome(v)));
+    for (const base of bases.length ? bases : [resolve(cwd)]) {
+      if (reaches(resolve(base, expandHome(toolInput.pattern)), dir, true, secretInodes)) return refuse("the glob pattern reaches the secrets folder");
+    }
+  }
   for (const field of PATH_FIELDS) {
     const value = toolInput[field];
     if (typeof value !== "string") continue;

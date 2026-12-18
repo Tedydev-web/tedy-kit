@@ -40,7 +40,9 @@ export const WRAPPERS = new Map([
   ["watch", ["-n", "--interval", "-q", "--equexit"]],
   ["chrt", ["-T", "--sched-runtime", "-P", "--sched-period", "-D", "--sched-deadline"]],
   ["parallel", ["-j", "--jobs", "-S", "--sshlogin", "-a", "--arg-file", "-I", "-N", "-n", "--max-args", "--colsep", "-d", "--delimiter", "--joblog", "--results", "--tmpdir", "--env"]],
+  ["rtk", ["--format", "--config"]],
 ]);
+const RTK_PASSTHROUGH_VERBS = new Set(["proxy", "bypass", "run"]);
 const WRAPPER_ARGUMENTS = new Map([["timeout", 1], ["flock", 1], ["taskset", 1], ["chrt", 1]]);
 export const STDIN_WRAPPERS = new Set(["xargs", "parallel"]);
 export const SHELL_STRING_WRAPPERS = new Set(["watch", "parallel"]);
@@ -114,9 +116,10 @@ export function strippedWords(segment, keep = new Set()) {
       at = envChild;
       continue;
     }
-    const flags = keep.has(basename(all[at] ?? "")) ? undefined : WRAPPERS.get(basename(all[at] ?? ""));
+    const wrapperName = basename(all[at] ?? "");
+    const flags = keep.has(wrapperName) ? undefined : WRAPPERS.get(wrapperName);
     if (!flags) break;
-    let positionals = WRAPPER_ARGUMENTS.get(basename(all[at])) ?? 0;
+    let positionals = WRAPPER_ARGUMENTS.get(wrapperName) ?? 0;
     at += 1;
     while (at < all.length) {
       if (ENV_ASSIGNMENT.test(all[at])) at += 1;
@@ -127,15 +130,28 @@ export function strippedWords(segment, keep = new Set()) {
         at += 1;
       } else break;
     }
+    if (wrapperName === "rtk" && at < all.length && RTK_PASSTHROUGH_VERBS.has(all[at])) {
+      at += 1;
+      while (at < all.length) {
+        if (all[at] === "--") {
+          at += 1;
+          break;
+        }
+        if (ENV_ASSIGNMENT.test(all[at])) at += 1;
+        else if (redirectLength(all, at, false, quoted)) at += redirectLength(all, at, false, quoted);
+        else if (all[at].startsWith("-")) at += flags.includes(all[at]) ? 2 : 1;
+        else break;
+      }
+    }
   }
-  return { tokens: all.slice(at), quoted: quoted.slice(at) };
+  return { tokens: all.slice(at), quoted: quoted.slice(at), prefixCount: at };
 }
 
 export const strippedTokens = (segment, keep) => strippedWords(segment, keep).tokens;
 
 export function commandWords(segment, keep) {
-  const { tokens, quoted } = strippedWords(segment, keep);
-  return { tokens: tokens.length && tokens[0].includes("/") ? [basename(tokens[0]), ...tokens.slice(1)] : tokens, quoted };
+  const { tokens, quoted, prefixCount } = strippedWords(segment, keep);
+  return { tokens: tokens.length && tokens[0].includes("/") ? [basename(tokens[0]), ...tokens.slice(1)] : tokens, quoted, prefixCount };
 }
 
 export const commandTokens = (segment, keep) => commandWords(segment, keep).tokens;

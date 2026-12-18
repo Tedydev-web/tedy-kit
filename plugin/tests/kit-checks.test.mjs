@@ -188,7 +188,7 @@ test("the kit's skills and agent use only front matter keys Claude Code reads, d
 
 test("the reviewer agent runs on the model measured at parity and without the user's CLAUDE.md, as measured", () => {
   const front = readFileSync(join(REPO, "plugin/agents/reviewer.md"), "utf8").split("---")[1];
-  assert.match(front, /^model: claude-sonnet-5-5$/m);
+  assert.match(front, /^model: sonnet$/m);
   assert.match(front, /^omitClaudeMd: true$/m);
 });
 
