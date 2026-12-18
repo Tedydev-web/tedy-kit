@@ -31,6 +31,7 @@ test("gate-dispatch runs on every tool that can read, edit or execute shell or c
     "Monitor",
     "Read",
     "Grep",
+    "Glob",
     "mcp__plugin_context-mode_context-mode__ctx_execute",
     "mcp__context-mode__ctx_execute_file",
     "mcp__plugin_context-mode_context-mode__ctx_batch_execute",
@@ -61,10 +62,11 @@ test("gate-dispatch runs on every tool that can read, edit or execute shell or c
   ]) {
     assert.ok(!matcher.test(tool), tool);
   }
-  const pushEntry = PostToolUse.find((item) => item.hooks.some((hook) => hook.command.includes("/push-report.mjs")));
-  const pushMatcher = new RegExp(pushEntry.matcher);
-  for (const tool of ["Bash", "mcp__plugin_context-mode_context-mode__ctx_execute", "mcp__plugin_context-mode_context-mode__ctx_batch"]) assert.ok(pushMatcher.test(tool), tool);
-  for (const tool of ["Read", "Monitor", "mcp__plugin_context-mode_context-mode__ctx_index"]) assert.ok(!pushMatcher.test(tool), tool);
+  const pushEntries = PostToolUse.filter((item) => item.hooks.some((hook) => hook.command.includes("/push-report.mjs")));
+  assert.ok(pushEntries.length >= 1);
+  const pushMatchers = pushEntries.map((item) => new RegExp(item.matcher));
+  for (const tool of ["Bash", "mcp__plugin_context-mode_context-mode__ctx_execute", "mcp__plugin_context-mode_context-mode__ctx_batch"]) assert.ok(pushMatchers.some((m) => m.test(tool)), tool);
+  for (const tool of ["Read", "Monitor", "mcp__plugin_context-mode_context-mode__ctx_index"]) assert.ok(pushMatchers.every((m) => !m.test(tool)), tool);
 });
 
 test("the review run approval hook runs after AskUserQuestion only", () => {
@@ -77,7 +79,7 @@ test("the review run approval hook runs after AskUserQuestion only", () => {
 
 test("hooks run only on tool calls, session start, compaction, model switches and stop, never on a notification, a subagent stop or every prompt", () => {
   const { hooks } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8"));
-  assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PreCompact", "PreModelSwitch", "PreToolUse", "SessionStart", "Stop"]);
+  assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PostToolUseFailure", "PreCompact", "PreModelSwitch", "PreToolUse", "SessionStart", "Stop"]);
 });
 
 test("no hook runs before AskUserQuestion, and no hook names a publish approval ticket", () => {

@@ -149,6 +149,7 @@ export function recoverPersistedToolOutput(toolResponse, env = process.env) {
 }
 
 export function batchFailed(input, output) {
+  if (input?.hook_event_name === "PostToolUseFailure" || input?.is_interrupt === true || Boolean(input?.error)) return true;
   if (input?.tool_response?.interrupted === true) return true;
   const code = input?.tool_response?.exitCode ?? input?.tool_response?.exit_code;
   if (typeof code === "number" && code !== 0) return true;
@@ -182,6 +183,7 @@ export function run() {
     const persistedOutput = recoverPersistedToolOutput(input.tool_response);
     const output = persistedOutput ? `${inlineOutput}\n${persistedOutput}` : inlineOutput;
     revokeOnBatchFailure(input, command, output);
+    if (input?.hook_event_name === "PostToolUseFailure") process.exit(0);
     const targets = [...new Set(inputs.flatMap((item) => pushTargets(item.tool_input?.command ?? "", item.cwd ?? process.cwd())))];
     if (!targets.length) process.exit(0);
     if (pushFailed(output)) {

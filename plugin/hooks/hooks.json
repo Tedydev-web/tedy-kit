@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor|Read|Grep)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)$|^mcp__.+__(tool_call|delegate_task|schedule_task|create_threads|t3_thread_(launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*)$",
+        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Monitor|Read|Grep|Glob)$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch|index|fetch_and_index)$|^mcp__.+__(tool_call|delegate_task|schedule_task|create_threads|t3_thread_(launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|\\w*(pull_?requests?|issues?|reviews?|comments?)\\w*)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/gate-dispatch.mjs\"", "timeout": 60, "onFailure": "block" }
         ]
@@ -10,7 +10,17 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^Bash$|^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
+        "matcher": "^Bash$",
+        "hooks": [
+          { "type": "command", "if": "Bash(*git*push*)", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 60 },
+          { "type": "command", "if": "Bash(*git*send-pack*)", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 60 },
+          { "type": "command", "if": "Bash(*gh*pr*create*)", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 60 },
+          { "type": "command", "if": "Bash(*gh*pr*new*)", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 60 },
+          { "type": "command", "if": "Bash(*publish-batch.mjs*)", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 60 }
+        ]
+      },
+      {
+        "matcher": "^mcp__.*__ctx_(execute|execute_file|batch_execute|batch)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 60 }
         ]
@@ -19,6 +29,14 @@
         "matcher": "^AskUserQuestion$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/review-run-approval.mjs\"", "timeout": 15 }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          { "type": "command", "if": "Bash(*publish-batch.mjs*)", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/push-report.mjs\"", "timeout": 15 }
         ]
       }
     ],

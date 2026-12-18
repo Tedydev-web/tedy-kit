@@ -1,5 +1,6 @@
 import { basename, dirname, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { realDeep } from "../lib/cli-registry.mjs";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
 import { walkCommands } from "../lib/shell-segments.mjs";
@@ -33,8 +34,12 @@ export async function testerShellVerdict(command) {
 
 export function testerWriteVerdict(path, cwd) {
   if (!path) return refuse("a write without a path", "the file cannot be checked");
-  const inside = dirname(resolve(cwd, path)).split(sep).some((part) => part.endsWith("-evidence"));
-  return inside ? { decision: "allow" } : refuse(path, "the tester writes files only inside the evidence folder");
+  const resolved = resolve(cwd, path);
+  const realTarget = realDeep(resolved);
+  const inEvidence = (candidate) => dirname(candidate).split(sep).some((part) => part.endsWith("-evidence"));
+  return inEvidence(resolved) && inEvidence(realTarget)
+    ? { decision: "allow" }
+    : refuse(path, "the tester writes files only inside the evidence folder");
 }
 
 export async function run() {

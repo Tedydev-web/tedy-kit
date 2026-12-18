@@ -39,9 +39,9 @@ function gatesForTool(tool) {
   if (CODE_EDIT_TOOLS.has(tool)) gates.push(runNoComments);
   if (tool === "Read" || SHELL_TOOLS.has(tool) || CTX_TOOL.test(tool)) gates.push(runContextFirewall);
   if (SHELL_TOOLS.has(tool) || CTX_TOOL.test(tool)) gates.push(runGitGate, runInfraGate);
-  if (ALL_EDIT_TOOLS.has(tool) || SHELL_TOOLS.has(tool) || tool === "Read" || tool === "Grep" || CTX_TOOL.test(tool)) gates.push(runProfileGuard);
+  if (ALL_EDIT_TOOLS.has(tool) || SHELL_TOOLS.has(tool) || tool === "Read" || tool === "Grep" || tool === "Glob" || CTX_TOOL.test(tool)) gates.push(runProfileGuard);
   if (SHELL_TOOLS.has(tool) || tool === "Read" || tool === "Grep" || CTX_TOOL.test(tool) || CTX_INDEX_TOOL.test(tool)) gates.push(runTrackerToken);
-  if (SHELL_TOOLS.has(tool) || tool === "Read" || tool === "Grep" || CTX_TOOL.test(tool) || /^mcp__.*__ctx_index$/.test(tool)) gates.push(runInfraSecrets);
+  if (SHELL_TOOLS.has(tool) || tool === "Read" || tool === "Grep" || tool === "Glob" || CTX_TOOL.test(tool) || /^mcp__.*__ctx_index$/.test(tool)) gates.push(runInfraSecrets);
   if (SHELL_TOOLS.has(tool)) gates.push(runReviewer);
   if (SHELL_TOOLS.has(tool) || ALL_EDIT_TOOLS.has(tool)) gates.push(runTester);
   if (SHELL_TOOLS.has(tool) || CTX_TOOL.test(tool)) gates.push(runReviewRun);

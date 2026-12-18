@@ -48,10 +48,13 @@ export const RETIRED_ASK_RULES = Object.freeze([
 
 export const grantDenyRules = (state = STATE_DIR) => {
   const dir = resolve(state, "grants");
-  return [`Read(/${dir}/**)`, `Edit(/${dir}/**)`, `Write(/${dir}/**)`];
+  return [`Read(/${dir}/**)`, `Edit(/${dir}/**)`];
 };
 
-export const retiredDenyRules = (state = STATE_DIR) => [`Edit(/${resolve(state, "approvals")}/**)`];
+export const retiredDenyRules = (state = STATE_DIR) => [
+  `Edit(/${resolve(state, "approvals")}/**)`,
+  `Write(/${resolve(state, "grants")}/**)`,
+];
 
 export function readSettings(file) {
   let data;

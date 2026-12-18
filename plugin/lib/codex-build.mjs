@@ -25,7 +25,7 @@ const COPY_CODE_DIRS = ["gates", "lib", "scripts", "deployers", "trackers"];
 const MANAGED_BEGIN = "<!-- tedy-kit:begin -->";
 const MANAGED_END = "<!-- tedy-kit:end -->";
 const CODEX_HOOK_MARKER = "codex-hook";
-const CODEX_PRETOOL_MATCHER = "Bash|exec_command|shell|shell_command|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|apply_patch|Agent|spawn_agent|mcp__.*";
+const CODEX_PRETOOL_MATCHER = "Bash|exec_command|shell|shell_command|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob|apply_patch|Agent|spawn_agent|mcp__.*";
 
 export function codexDir(env = process.env) {
   const explicit = env.TEDY_CODEX_DIR || env.CODEX_HOME;

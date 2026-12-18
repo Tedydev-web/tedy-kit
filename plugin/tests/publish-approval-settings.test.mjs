@@ -31,11 +31,11 @@ const toggle = ({ profile, settings }, ...args) => spawnSync(process.execPath, [
 const backups = ({ home }) => readdirSync(home).filter((name) => name !== "settings.json");
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-test("ask removes all retired kit Bash ask rules, installs the 3 grant-guard deny rules after a 600 backup, keeps user rules and drops obsolete answer mode", () => {
+test("ask removes all retired kit Bash ask rules, installs the 2 grant-guard deny rules after a 600 backup, keeps user rules and drops obsolete answer mode", () => {
   assert.equal(KIT_PUBLISH_ASK_RULES.length, 0);
   assert.equal(KIT_INFRA_ASK_RULES.length, 0);
   assert.equal(RETIRED_ASK_RULES.length, 31);
-  assert.equal(GRANT_DENY.length, 3);
+  assert.equal(GRANT_DENY.length, 2);
   const place = places({ config: { gates: { noComments: true, publishApproval: "answer" }, language: { chat: "vi" } }, rules: [OTHER[0], ...RETIRED_ASK_RULES, OTHER[1]] });
   const before = readFileSync(place.settings, "utf8");
   const run = toggle(place, "ask");
@@ -50,7 +50,7 @@ test("ask removes all retired kit Bash ask rules, installs the 3 grant-guard den
   assert.deepEqual(read(join(place.profile, "config.json")).gates, { noComments: true });
   assert.equal(read(join(place.profile, "config.json")).language.chat, "vi");
   assert.doesNotMatch(run.stdout + run.stderr, new RegExp(MARKER));
-  assert.match(run.stdout, /installed 3 grant guard deny rules, removed 31 retired rules/);
+  assert.match(run.stdout, /installed 2 grant guard deny rules, removed 31 retired rules/);
   assert.match(run.stdout, /removed the obsolete gates\.publishApproval "answer"/);
 });
 
@@ -59,13 +59,13 @@ test("sync alias works identically to ask and is idempotent once grant-guard den
   const run = toggle(place, "sync");
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(read(place.settings).permissions.ask, OTHER);
-  assert.match(run.stdout, /installed 3 grant guard deny rules, removed 2 retired rules/);
+  assert.match(run.stdout, /installed 2 grant guard deny rules, removed 2 retired rules/);
   assert.match(toggle(place, "sync").stdout, /not written/);
 });
 
-test("ask removes only the retired approvals/ deny rule, keeps other kit record deny rules, adds grants/ deny rules, and writes only on a change", () => {
+test("ask removes retired approvals/ and deprecated Write grants/ deny rules, keeps other kit record deny rules, adds grants/ deny rules, and writes only on a change", () => {
   const state = process.env.TEDY_STATE_DIR;
-  assert.deepEqual(RETIRED_DENY, [`Edit(/${join(state, "approvals")}/**)`]);
+  assert.deepEqual(RETIRED_DENY, [`Edit(/${join(state, "approvals")}/**)`, `Write(/${join(state, "grants")}/**)`]);
   const kept = [`Edit(/${join(state, "pr-bodies")}/**)`, `Edit(/${join(state, "drafts")}/**)`, `Edit(/${join(state, "review-runs")}/**)`, `Edit(/${join(state, "drafts")}/*.sources.json)`];
   const place = places({ rules: OTHER, deny: [SSH_DENY, ...RETIRED_DENY, ...kept] });
   assert.match(toggle(place).stdout, new RegExp(`retired deny rules in .*: ${RETIRED_DENY.length}`));
@@ -75,7 +75,7 @@ test("ask removes only the retired approvals/ deny rule, keeps other kit record 
   const again = toggle(place, "ask");
   assert.match(again.stdout, /grant guard deny rules are present and no retired kit ask or deny rule is left, not written/);
   assert.equal(backups(place).length, 1);
-  assert.match(toggle(place).stdout, /retired kit ask rules in .*: 0\ngrant guard deny rules in .*: 3\/3\nretired deny rules in .*: 0/);
+  assert.match(toggle(place).stdout, /retired kit ask rules in .*: 0\ngrant guard deny rules in .*: 2\/2\nretired deny rules in .*: 0/);
 });
 
 test("publish-approval answer is refused as gone, and the toggle refuses without a config.json, a valid config or a readable settings file, writing nothing", () => {
@@ -113,7 +113,7 @@ test("the profile guard asks before the toggle rewrites the settings", () => {
   assert.equal(check("node /k/plugin/scripts/profile.mjs doctor"), null);
 });
 
-test("the README names all 31 retired kit ask rules and the 3 grant-guard deny rules", () => {
+test("the README names all 31 retired kit ask rules and the 2 grant-guard deny rules", () => {
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
   assert.match(readme, new RegExp(`removes all ${RETIRED_ASK_RULES.length} retired \`Bash\\(\\*\\.\\.\\.mjs\\*\\)\` ask rules`));
   assert.match(readme, new RegExp(`installs the ${GRANT_DENY.length} grant-guard deny rules`));

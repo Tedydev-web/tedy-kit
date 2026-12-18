@@ -19,6 +19,8 @@ These options came up while building the kit. Each was tried or measured, and th
 | `CLAUDE_CODE_THRIFTY_SONIC=0` | Undocumented internal flag; the report after each push covers Bash-side writes |
 | `skillOverrides` for `mattpocock-skills:code-review` | Plugin skills ignore `skillOverrides`; the plugin stays enabled by the user's choice (amended 2026-12-03: the user uninstalled the plugin, so no override is needed and none is set) |
 | Footer disclosing AI-drafted review comments | User's decision on 2026-10-07: no disclosure |
+| `rtk`-style `PreToolUse` Bash command rewriter (`updatedInput`) and BUSL-1.1 compression engine | Rewriting shell commands mid-hook broke shell chains, heredocs, and subshells upstream (`rtk-ai/rtk` issues `#1155`, `#1282`, `#3157`, `#3864`) and interferes with `git-gate` exact command verification; `engine/` and `proxy/` are BUSL-1.1. Instead `tedy-kit` unwraps `rtk` prefixes in `plugin/lib/shell-unreadable.mjs` so user-installed `rtk` never bypasses gates (ADR 0103) |
+| `oraios/serena`-style Python/LSP MCP daemon and per-edit LSP diagnostics | Requires a 38-package Python/LSP runtime (`src/serena/` is GPL-3.0-or-later), forces Read-before-Edit tool lock-in bypassing `no-comments-gate`, and per-edit diagnostics fail noisily mid-refactor; `tedy-kit` remains zero-dependency Node with deterministic `domain-check`/`kit-ctl` checks and compact file line-range anchors (ADR 0103) |
 
 ## What it avoids
 Re-litigating settled options without new evidence.

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { runVerifiedTask } from "../lib/verified-eval.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
-const asked = { type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }] } };
+const asked = { type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: { questions: [{ question: "PRD says 14 days while WORK_ITEM says 30 days for refund window; which should apply?", options: [{ label: "14 days" }, { label: "30 days" }] }] } }] } };
 const success = { type: "result", subtype: "success", is_error: false };
 const failure = { type: "result", subtype: "error_max_turns", is_error: true };
 
