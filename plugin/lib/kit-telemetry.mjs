@@ -151,6 +151,7 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
   const reviewerDomainRepoDenies7d = rows7d.filter(
     (r) => r?.hook === "reviewer-gate" && r?.decision === "deny" && /domain-check\.mjs (?:forbids --repo|flag reads outside cwd)/.test(String(r?.reason ?? "")),
   ).length;
+  const readBurstAdvisories7d = rows7d.filter((r) => r?.hook === "context-firewall-gate" && r?.decision === "read-burst").length;
 
   const standing = [
     { adr: "0032", id: "agenda-repeat", status: "monitoring", observed: { repeatRows: repeatCount }, rule: "re-send rate of answered research questions in research-repeat.jsonl" },
@@ -188,6 +189,7 @@ export function evaluateKillCriteria(repo, { state = stateDir(), profile = profi
     { adr: "0094", id: "env-safe-blind-broker-and-canonical-ap-wrappers", status: "active", observed: { windowDays: 60 }, rule: "keep canonicalizeShellForFingerprint no-op same-cwd cd; and stdin-only grep/cut rules permanently while zero bypass regressions occur; prune tedy env subcommands recording zero entries in <state>/env-safe-audit.jsonl across 60d of active dev/devops sessions" },
     { adr: "0095", id: "cross-project-runtime-broker-and-verify-secret-ergonomics", status: "active", observed: { windowDays: 60 }, rule: "keep tedy runtime cross-project lease registry, SessionStart 1-line active-runtime banner, and verify-secret list/has/--update while zero cross-thread kill incidents occur; prune unused runtime subcommands if <state>/runtime/leases.json stays empty across 60d of active verify runs" },
     { adr: "0100", id: "codex-adapter-and-config-explain", status: "active", observed: { windowDays: 60 }, rule: "keep profile-guard-code JS replace precision, verified-eval all-host exit gating, response-eval isolation, and ADR 0081 pruning permanently; re-verify codex-build/codex-hook against Codex CLI upgrades if hooks schema shifts and fold tedy config explain into profile.mjs doctor only if unused across 60d" },
+    { adr: "0105", id: "read-burst-and-cycle2-hygiene", status: "active", observed: { windowDays: 14, readBurstAdvisories7d, liveEvalRubricExports: 8 }, rule: "track read-burst advisories over 14d and raise READ_BURST_MIN_BYTES or retire the advisory if it fires on >15% of normal small-edit sessions without reducing >200K context crossings; keep wrapper stripping, unknownSelector diagnostics, NFC matching, cross-origin HTML 200 refusal, standalone dev flow, and strict eval graders permanently" },
   ];
 
   const datedSpecs = [

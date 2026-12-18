@@ -14,6 +14,7 @@ Read each reply before you use its findings.
 
 - A lens ran when its reply holds a `Status:` line with `DONE` or `DONE_WITH_CONCERNS`, wherever in the reply it sits.
 - A lens did not run when the status is `BLOCKED`, or the reply has no `Status:` line: an error text, an empty reply, a reply cut short.
+- A lens that could not start because the caller omitted required scope, work-item text, or spec context ends with `Status: NEEDS_CONTEXT` (4-state footer: `DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT`) naming the exact missing input; treat `NEEDS_CONTEXT` as not run until supplied on the single fresh retry below.
 
 Spawn a lens that did not run once more, fresh, with the same prompt plus whatever it named as missing that this session can hand over. If it ends the same way, stop spawning it:
 

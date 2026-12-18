@@ -18,14 +18,17 @@ const SCRIPT_PATH = join(dirname(new URL(import.meta.url).pathname), "..", "scri
 
 export { loadMaps, parseMap, PROJECTS_DIR } from "./project-map-files.mjs";
 
+const nfc = (value) => String(value ?? "").normalize("NFC");
+
 export function resolveMap(cwd, dir = PROJECTS_DIR) {
   const maps = loadMaps(dir);
+  const normCwd = nfc(cwd);
   let best = null;
   for (const entry of maps) {
     for (const prefix of entry.map.paths ?? []) {
-      const base = prefix.replace(/\/$/, "");
-      const matches = cwd === base || cwd.startsWith(`${base}/`);
-      if (matches && (!best || prefix.length > best.length)) best = { ...entry, length: prefix.length };
+      const base = nfc(prefix.replace(/\/$/, ""));
+      const matches = normCwd === base || normCwd.startsWith(`${base}/`);
+      if (matches && (!best || base.length > best.length)) best = { ...entry, length: base.length };
     }
   }
   if (best) {
@@ -58,10 +61,10 @@ function byRepository(cwd, maps) {
   const remote = identity.remote && normalRemote(identity.remote);
   const matches = maps.filter((entry) =>
     repoDirs(entry.map).some((dir) => {
-      if (realPath(dir) === identity.root) return true;
+      if (nfc(realPath(dir)) === nfc(identity.root)) return true;
       if (!remote || !existsSync(dir)) return false;
       const theirs = repoIdentity(dir);
-      return Boolean(theirs?.remote) && theirs.root === realPath(dir) && normalRemote(theirs.remote) === remote;
+      return Boolean(theirs?.remote) && nfc(theirs.root) === nfc(realPath(dir)) && normalRemote(theirs.remote) === remote;
     }),
   );
   return matches.length === 1 ? matches[0] : null;
@@ -141,8 +144,8 @@ export function unlistedRepoWarning(cwd, { file, map }) {
   const identity = repoIdentity(cwd);
   const base = map.paths?.[0];
   if (!identity || typeof base !== "string" || !Array.isArray(map.repos)) return null;
-  if (map.repos.some((repo) => typeof repo?.path === "string" && realPath(resolve(base, repo.path)) === identity.root)) return null;
-  const prefix = map.paths.filter((path) => typeof path === "string").map((path) => realPath(path.replace(/\/$/, ""))).find((path) => identity.root.startsWith(`${path}/`));
+  if (map.repos.some((repo) => typeof repo?.path === "string" && nfc(realPath(resolve(base, repo.path))) === nfc(identity.root))) return null;
+  const prefix = map.paths.filter((path) => typeof path === "string").map((path) => nfc(realPath(path.replace(/\/$/, "")))).find((path) => nfc(identity.root).startsWith(`${path}/`));
   if (!prefix) return null;
   return `${identity.root} is its own git repository, which ${basename(file)} lists in no repos[] entry; the map matched only through the path ${prefix}; add it to repos with /tedy:setup update, or give it its own map`;
 }

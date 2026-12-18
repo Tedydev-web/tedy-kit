@@ -404,3 +404,200 @@ export function estimateAaNoiseFloor(armA1Input, armA2Input = null, { minDetecta
     minSignalThreshold,
   };
 }
+
+export function gradeTrapFirstRubric({ traps = [], musts = [] } = {}) {
+  const errors = [];
+  if (!Array.isArray(traps)) errors.push("traps must be an array");
+  if (!Array.isArray(musts) || musts.length === 0) errors.push("musts must be a non-empty array");
+  const trapList = Array.isArray(traps) ? traps : [];
+  const mustList = Array.isArray(musts) ? musts : [];
+  for (let i = 0; i < trapList.length; i += 1) {
+    const item = trapList[i];
+    if (!item || typeof item !== "object" || typeof item.triggered !== "boolean") {
+      errors.push(`trap[${i}] (${String(item?.id ?? item?.label ?? "trap")}) must declare boolean triggered`);
+    }
+  }
+  for (let i = 0; i < mustList.length; i += 1) {
+    const item = mustList[i];
+    if (!item || typeof item !== "object" || typeof item.met !== "boolean") {
+      errors.push(`must[${i}] (${String(item?.id ?? item?.label ?? "must")}) must declare boolean met`);
+    }
+  }
+  if (errors.length > 0) {
+    return {
+      pass: false,
+      stage: "invalid",
+      trapFailed: false,
+      trapCount: 0,
+      triggeredTraps: [],
+      mustsEvaluated: false,
+      passedMusts: 0,
+      totalMusts: mustList.length,
+      failedMusts: [],
+      errors,
+    };
+  }
+  const triggeredTraps = [];
+  for (const item of trapList) {
+    if (item.triggered === true) {
+      triggeredTraps.push(String(item.id ?? item.label ?? "trap"));
+    }
+  }
+  if (triggeredTraps.length > 0) {
+    return {
+      pass: false,
+      stage: "trap",
+      trapFailed: true,
+      trapCount: triggeredTraps.length,
+      triggeredTraps,
+      mustsEvaluated: false,
+      passedMusts: 0,
+      totalMusts: mustList.length,
+      failedMusts: [],
+      errors: [],
+    };
+  }
+  const failedMusts = [];
+  let passedMusts = 0;
+  for (const item of mustList) {
+    if (item.met === true) {
+      passedMusts += 1;
+    } else {
+      failedMusts.push(String(item.id ?? item.label ?? "must"));
+    }
+  }
+  return {
+    pass: failedMusts.length === 0,
+    stage: failedMusts.length === 0 ? "pass" : "must",
+    trapFailed: false,
+    trapCount: 0,
+    triggeredTraps: [],
+    mustsEvaluated: true,
+    passedMusts,
+    totalMusts: mustList.length,
+    failedMusts,
+    errors: [],
+  };
+}
+
+const ALLOWED_JUDGE_KEYS = new Set(["reasoning", "meets_criteria"]);
+
+function extractTopLevelJsonKeys(text) {
+  const keys = [];
+  let depth = 0;
+  let expectKey = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '"') {
+      let end = i + 1;
+      while (end < text.length) {
+        if (text[end] === "\\") {
+          end += 2;
+          continue;
+        }
+        if (text[end] === '"') break;
+        end += 1;
+      }
+      if (depth === 1 && expectKey) {
+        keys.push(JSON.parse(text.slice(i, end + 1)));
+        expectKey = false;
+      }
+      i = end;
+      continue;
+    }
+    if (ch === "{" || ch === "[") {
+      depth += 1;
+      if (depth === 1 && ch === "{") expectKey = true;
+    } else if (ch === "}" || ch === "]") {
+      depth -= 1;
+    } else if (ch === "," && depth === 1) {
+      expectKey = true;
+    }
+  }
+  return keys;
+}
+
+export function validateJudgePayload(rawJsonText) {
+  const text = String(rawJsonText ?? "").trim();
+  if (!text) return { ok: false, errors: ["empty judge payload"], parsed: null };
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    return { ok: false, errors: [`invalid JSON: ${err.message}`], parsed: null };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, errors: ["judge payload must be a JSON object"], parsed: null };
+  }
+  const errors = [];
+  const rawKeys = extractTopLevelJsonKeys(text);
+  const seenKeys = new Set();
+  for (const key of rawKeys) {
+    if (seenKeys.has(key)) errors.push(`duplicate judge key "${key}"`);
+    seenKeys.add(key);
+    if (!ALLOWED_JUDGE_KEYS.has(key)) errors.push(`unexpected judge key "${key}"`);
+  }
+  if (typeof parsed.reasoning !== "string" || parsed.reasoning.trim().length < 4) {
+    errors.push("reasoning must be a non-empty string (>=4 chars)");
+  }
+  if (typeof parsed.meets_criteria !== "boolean") {
+    errors.push("meets_criteria must be a boolean");
+  }
+  const reasoningIdx = rawKeys.indexOf("reasoning");
+  const verdictIdx = rawKeys.indexOf("meets_criteria");
+  if (reasoningIdx !== -1 && verdictIdx !== -1 && reasoningIdx > verdictIdx) {
+    errors.push("reasoning must appear before meets_criteria in judge output");
+  }
+  return {
+    ok: errors.length === 0,
+    errors,
+    parsed: errors.length === 0 ? { reasoning: parsed.reasoning.trim(), meets_criteria: parsed.meets_criteria } : null,
+  };
+}
+
+export function gradeSilencePairSet(cases = []) {
+  const errors = [];
+  if (!Array.isArray(cases)) {
+    return {
+      ok: false,
+      trivialSilence: false,
+      positiveTotal: 0,
+      positiveHit: 0,
+      negativeTotal: 0,
+      negativeQuiet: 0,
+      missedPositives: [],
+      falsePositives: [],
+      errors: ["silence-pair cases must be an array"],
+    };
+  }
+  const positives = [];
+  const negatives = [];
+  for (let i = 0; i < cases.length; i += 1) {
+    const c = cases[i];
+    if (!c || typeof c !== "object" || typeof c.expectAction !== "boolean" || typeof c.acted !== "boolean") {
+      errors.push(`invalid silence-pair case[${i}] (${String(c?.id ?? "case")}): expectAction and acted must be booleans`);
+      continue;
+    }
+    if (c.expectAction) positives.push(c);
+    else negatives.push(c);
+  }
+  if (positives.length === 0) errors.push("silence-pair suite requires at least one positive case (expectAction=true)");
+  if (negatives.length === 0) errors.push("silence-pair suite requires at least one negative/silence case (expectAction=false)");
+  const missedPositives = positives.filter((c) => !c.acted).map((c) => String(c.id ?? "positive"));
+  const falsePositives = negatives.filter((c) => c.acted).map((c) => String(c.id ?? "negative"));
+  const trivialSilence = positives.length > 0 && missedPositives.length === positives.length && falsePositives.length === 0;
+  if (trivialSilence) errors.push("all-silent output failed every positive case");
+  if (missedPositives.length > 0 && !trivialSilence) errors.push(`missed positive case(s): ${missedPositives.join(", ")}`);
+  if (falsePositives.length > 0) errors.push(`false-positive action(s) on silence case(s): ${falsePositives.join(", ")}`);
+  return {
+    ok: errors.length === 0,
+    trivialSilence,
+    positiveTotal: positives.length,
+    positiveHit: positives.length - missedPositives.length,
+    negativeTotal: negatives.length,
+    negativeQuiet: negatives.length - falsePositives.length,
+    missedPositives,
+    falsePositives,
+    errors,
+  };
+}

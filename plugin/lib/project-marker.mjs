@@ -54,7 +54,8 @@ export function noMapHint(cwd, maps, script) {
     if (!entry) return `${join(found.dir, MARKER)} names project ${found.marker?.project ?? "(unreadable)"}, which has no map; run /tedy:setup`;
     return `${join(found.dir, MARKER)} says this folder is project ${entry.map.name} (map ${entry.file}), whose paths are ${(entry.map.paths ?? []).join(", ")}; if the folder moved, run: node ${script} set ${entry.map.name} paths.0 ${found.dir}`;
   }
-  const below = maps.filter((entry) => (entry.map?.paths ?? []).some((path) => path.startsWith(`${cwd.replace(/\/$/, "")}/`)));
+  const normPrefix = `${String(cwd ?? "").normalize("NFC").replace(/\/$/, "")}/`;
+  const below = maps.filter((entry) => (entry.map?.paths ?? []).some((path) => String(path ?? "").normalize("NFC").startsWith(normPrefix)));
   if (below.length) return `maps below it: ${below.map((entry) => `${entry.map.name} (${entry.map.paths[0]})`).join(", ")}; cd into the folder of the project this task belongs to (ask the user when it is unclear), then run node ${script} resolve again before anything else`;
   return "run /tedy:setup";
 }

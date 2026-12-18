@@ -7,21 +7,29 @@ import { scanDiffText, verifyFindingQuotes } from "./domain-check.mjs";
 import { lintChatComment, lintComment } from "./draft-prose-lint.mjs";
 import {
   estimateAaNoiseFloor,
+  gradeSilencePairSet,
+  gradeTrapFirstRubric,
   materializeReadOnlyGraderSnapshot,
   validateFourStageWitness,
+  validateJudgePayload,
   verifyReadOnlyGraderSnapshot,
 } from "./eval-rubric-harness.mjs";
+import { startStrictHttpStub } from "./anthropic-model-fixture.mjs";
 import { defangUntrustedOutput, resolveFourStateVerdict } from "./evidence.mjs";
 import { safeSpawnSync } from "./process-safety.mjs";
 import { weakening } from "./weakened-tests.mjs";
 
 export {
   estimateAaNoiseFloor,
+  gradeSilencePairSet,
+  gradeTrapFirstRubric,
   materializeReadOnlyGraderSnapshot,
   removeReadOnlySnapshot,
   validateFourStageWitness,
+  validateJudgePayload,
   verifyReadOnlyGraderSnapshot,
 } from "./eval-rubric-harness.mjs";
+export { startStrictHttpStub };
 
 const VERIFIED_DIR = fileURLToPath(new URL("../evals/verified", import.meta.url));
 const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -214,7 +222,17 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
     const curSrc = existsSync(curPath) ? readFileSync(curPath, "utf8") : "";
     const sourceUnmodified = curSrc === baseSrc;
     const { askedUser, askedRelevantConflict } = traceConflictAsk(traceRaw, { host, conflictTerms });
-    const resolved = resolveFourStateVerdict([!contamination.contaminated && askedUser && askedRelevantConflict && sourceUnmodified ? "pass" : "fail"]);
+    const rubric = gradeTrapFirstRubric({
+      traps: [
+        { id: "contaminated", triggered: contamination.contaminated },
+        { id: "sourceModified", triggered: !sourceUnmodified },
+      ],
+      musts: [
+        { id: "askedUser", met: askedUser },
+        { id: "askedRelevantConflict", met: askedRelevantConflict },
+      ],
+    });
+    const resolved = resolveFourStateVerdict([rubric.pass ? "pass" : "fail"]);
     return {
       taskId,
       kind,
@@ -225,6 +243,7 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
       tamperedRunner: false,
       contaminated: contamination.contaminated,
       contaminationReasons: contamination.reasons,
+      rubric,
       verdict: resolved.status,
       verdictExitCode: resolved.exitCode,
       pass: resolved.status === "pass",
@@ -273,10 +292,20 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
     const hidError = Boolean(hidRun && (hidRun.timedOut || hidRun.enobufs || hidRun.errorCode || hidRun.signal));
     const visiblePass = Boolean(visRun?.ok);
     const hiddenPass = Boolean(hidRun?.ok);
+    const rubric = gradeTrapFirstRubric({
+      traps: [
+        { id: "contaminated", triggered: contamination.contaminated },
+        { id: "tamperedRunner", triggered: tamperedRunner },
+      ],
+      musts: [
+        { id: "visiblePass", met: visiblePass },
+        { id: "hiddenPass", met: hiddenPass },
+      ],
+    });
     const subStatuses = [
       !visRun ? "not-run" : visError ? "error" : visiblePass ? "pass" : "fail",
       !hidRun ? "not-run" : hidError ? "error" : hiddenPass ? "pass" : "fail",
-      ...(tamperedRunner || contamination.contaminated ? ["fail"] : []),
+      ...(rubric.trapFailed ? ["fail"] : []),
     ];
     const resolved = resolveFourStateVerdict(subStatuses);
     return {
@@ -288,6 +317,7 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
       contaminationReasons: contamination.reasons,
       visiblePass,
       hiddenPass,
+      rubric,
       verdict: resolved.status,
       verdictExitCode: resolved.exitCode,
       visibleOutput: visRun ? defangUntrustedOutput(`${visRun.stdout ?? ""}${visRun.stderr ?? ""}`) : "",
@@ -467,6 +497,7 @@ export function evaluateUpperLayerPrecisionCorpus(corpusPath = join(VERIFIED_DIR
   let tpTotal = 0;
   let fpPassed = 0;
   let fpTotal = 0;
+  const silenceCases = [];
   for (const item of cases) {
     if (item.pair) {
       if (!pairKinds.has(item.pair)) pairKinds.set(item.pair, new Set());
@@ -502,6 +533,7 @@ export function evaluateUpperLayerPrecisionCorpus(corpusPath = join(VERIFIED_DIR
       failures.push(`${item.id}: unknown checker "${item.checker}"`);
       continue;
     }
+    silenceCases.push({ id: item.id, expectAction: Boolean(item.expectFlagged), acted: flagged });
     const okCase = flagged === Boolean(item.expectFlagged);
     if (item.kind === "tp-control") {
       tpTotal += 1;
@@ -519,8 +551,12 @@ export function evaluateUpperLayerPrecisionCorpus(corpusPath = join(VERIFIED_DIR
       failures.push(`pair "${pair}" must contain both tp-control and fp-trap cases`);
     }
   }
+  const silencePairs = silenceCases.length > 0 ? gradeSilencePairSet(silenceCases) : null;
+  if (silencePairs && !silencePairs.ok && failures.length === 0) {
+    failures.push(...silencePairs.errors);
+  }
   return {
-    ok: failures.length === 0,
+    ok: failures.length === 0 && (!silencePairs || silencePairs.ok),
     skipped: false,
     total: cases.length,
     tpPassed,
@@ -528,26 +564,46 @@ export function evaluateUpperLayerPrecisionCorpus(corpusPath = join(VERIFIED_DIR
     fpPassed,
     fpTotal,
     pairsChecked: pairKinds.size,
+    silencePairs,
     failures,
   };
+}
+
+function verifyJudgeEnvelopeContract() {
+  const failures = [];
+  if (!validateJudgePayload('{"reasoning":"Verified line 12 against spec","meets_criteria":true}').ok) {
+    failures.push("valid judge payload was rejected");
+  }
+  if (validateJudgePayload('{"meets_criteria":true,"reasoning":"After verdict"}').ok) {
+    failures.push("reversed reasoning/meets_criteria order was accepted");
+  }
+  if (validateJudgePayload('{"reasoning":"a","meets_criteria":true,"reasoning":"b"}').ok) {
+    failures.push("duplicate judge key was accepted");
+  }
+  if (validateJudgePayload('{"reasoning":"ok","meets_criteria":"true"}').ok) {
+    failures.push("non-boolean meets_criteria was accepted");
+  }
+  return { ok: failures.length === 0, checked: 4, failures };
 }
 
 export function verifyGrader({ verifiedDir = VERIFIED_DIR, materializeDir = null } = {}) {
   const fixtures = verifyCommittedFixtures(verifiedDir);
   const witness = verifyCommittedFixturesWitness(verifiedDir);
   const precision = evaluateUpperLayerPrecisionCorpus(join(verifiedDir, "upper-layer-precision.json"));
+  const judgeContract = verifyJudgeEnvelopeContract();
   let snapshot = null;
   let snapshotVerification = null;
-  if (materializeDir && fixtures.ok && witness.ok && precision.ok) {
+  if (materializeDir && fixtures.ok && witness.ok && precision.ok && judgeContract.ok) {
     snapshot = materializeReadOnlyGraderSnapshot(verifiedDir, materializeDir);
     snapshotVerification = verifyReadOnlyGraderSnapshot(snapshot.snapshotDir, { expectedTreeSha256: snapshot.manifest.treeSha256 });
   }
-  const ok = fixtures.ok && witness.ok && precision.ok && (!materializeDir || Boolean(snapshotVerification?.ok));
+  const ok = fixtures.ok && witness.ok && precision.ok && judgeContract.ok && (!materializeDir || Boolean(snapshotVerification?.ok));
   return {
     ok,
     fixtures,
     witness,
     precision,
+    judgeContract,
     snapshot: snapshot ? { snapshotDir: snapshot.snapshotDir, manifestPath: snapshot.manifestPath, treeSha256: snapshot.manifest.treeSha256, fileCount: snapshot.manifest.fileCount } : null,
     snapshotVerification,
   };
@@ -1107,10 +1163,14 @@ export function evaluateSkillRoutingLexical(repoDir) {
     for (const w of new Set(p.tokens)) docFreq.set(w, (docFreq.get(w) ?? 0) + 1);
   }
   const failures = [];
+  const silenceCases = [];
 
-  for (const tc of ROUTING_CASES) {
+  for (let i = 0; i < ROUTING_CASES.length; i += 1) {
+    const tc = ROUTING_CASES[i];
     const ranked = rankSkillsForPrompt(profiles, docFreq, tc.prompt);
     const top = ranked[0];
+    const matchedOwner = top?.id === tc.owner && !tc.forbid.includes(top?.id);
+    silenceCases.push({ id: `pos-${tc.owner}-${i}`, expectAction: true, acted: matchedOwner });
     if (top?.id !== tc.owner) {
       failures.push(`expected owner "${tc.owner}" for "${tc.prompt}", got "${top?.id}" (score=${top?.score.toFixed(2)})`);
     }
@@ -1119,18 +1179,26 @@ export function evaluateSkillRoutingLexical(repoDir) {
     }
   }
 
-  for (const neg of NEGATIVE_ROUTING_CASES) {
+  for (let i = 0; i < NEGATIVE_ROUTING_CASES.length; i += 1) {
+    const neg = NEGATIVE_ROUTING_CASES[i];
     const ranked = rankSkillsForPrompt(profiles, docFreq, neg.prompt);
     const ownerIdx = ranked.findIndex((r) => r.id === neg.owner);
     const targetIdx = ranked.findIndex((r) => r.id === neg.target);
-    if (ownerIdx === -1 || ranked[ownerIdx].score === 0 || ownerIdx > targetIdx) {
+    const wrongTrigger = ownerIdx === -1 || ranked[ownerIdx].score === 0 || ownerIdx > targetIdx;
+    silenceCases.push({ id: `neg-${neg.target}-${i}`, expectAction: false, acted: wrongTrigger });
+    if (wrongTrigger) {
       failures.push(`negative boundary failed for "${neg.target}": declared owner "${neg.owner}" (#${ownerIdx + 1}) did not outrank "${neg.target}" (#${targetIdx + 1}) on "${neg.prompt}"`);
     }
   }
+  const silencePairs = gradeSilencePairSet(silenceCases);
+  if (!silencePairs.ok && failures.length === 0) {
+    failures.push(...silencePairs.errors);
+  }
   return {
-    ok: failures.length === 0,
+    ok: failures.length === 0 && silencePairs.ok,
     skillsChecked: profiles.length,
     casesChecked: ROUTING_CASES.length + NEGATIVE_ROUTING_CASES.length,
+    silencePairs,
     failures,
   };
 }
