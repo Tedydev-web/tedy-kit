@@ -32,6 +32,57 @@ export function codexDir(env = process.env) {
   return join(env.HOME || homedir(), ".codex");
 }
 
+function safeReal(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolve(p);
+  }
+}
+
+export function t3CodexHomePaths(env = process.env) {
+  const t3Home = env.T3CODE_HOME ? resolve(expandHome(env.T3CODE_HOME)) : join(env.HOME || homedir(), ".t3");
+  const settingsFile = env.TEDY_T3_SETTINGS || join(t3Home, "userdata", "settings.json");
+  if (!existsSync(settingsFile)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(settingsFile, "utf8"));
+    const containers = [parsed?.providerInstances, parsed?.providers];
+    const out = [];
+    for (const map of containers) {
+      if (!map || typeof map !== "object") continue;
+      for (const provider of Object.values(map)) {
+        if (provider?.driver !== "codex") continue;
+        const homePath = provider?.config?.homePath;
+        if (typeof homePath === "string" && homePath.trim()) {
+          out.push(resolve(expandHome(homePath.trim())));
+        }
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function discoverCodexDirs(env = process.env) {
+  if (env.TEDY_CODEX_DIR) return [resolve(expandHome(env.TEDY_CODEX_DIR))];
+  const candidates = [codexDir(env), ...t3CodexHomePaths(env)];
+  const seen = new Set();
+  const unique = [];
+  for (const dir of candidates) {
+    const key = safeReal(dir);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(dir);
+  }
+  return unique;
+}
+
+export function activeCodexDirs(env = process.env) {
+  if (env.TEDY_CODEX_DIR) return [resolve(expandHome(env.TEDY_CODEX_DIR))];
+  return discoverCodexDirs(env).filter((dir) => existsSync(dir));
+}
+
 function writeAtomicText(filePath, text) {
   mkdirSync(dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;

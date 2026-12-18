@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkAntigravityPlugin, compileRulesForAgy, geminiMdInlinedInfo, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, RETIRED_ASK_RULES, grantDenyRules, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { checkClaudePluginCache, resolveExpectedClaudePluginDir } from "./host-sync.mjs";
+import { activeCodexDirs, checkClaudePluginCache, resolveExpectedClaudePluginDir } from "./host-sync.mjs";
 import { hostTools } from "./host-tools-check.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir } from "./state-dir.mjs";
@@ -542,7 +542,7 @@ function codexPluginCheck(codex) {
 
 function codexHooksCheck(codex) {
   const hooksFile = join(codex, "hooks.json");
-  if (!existsSync(hooksFile)) return [true, "no ~/.codex/hooks.json (run `tedy sync` to install Codex hooks)"];
+  if (!existsSync(hooksFile)) return [true, `no ${hooksFile} (run \`tedy sync\` to install Codex hooks)`];
   try {
     const parsed = JSON.parse(readFileSync(hooksFile, "utf8"));
     const pre = Array.isArray(parsed?.hooks?.PreToolUse) ? parsed.hooks.PreToolUse : [];
@@ -673,11 +673,14 @@ function doctor(dir, env = process.env) {
     check("agy-t3-links", agyT3LinksCheck(gemini, t3Providers));
     check("agy-settings-guard", agySettingsGuardCheck(gemini, t3Providers));
   }
-  const codex = resolve(expandHome(env.TEDY_CODEX_DIR || env.CODEX_HOME || join(env.HOME || homedir(), ".codex")));
-  if (existsSync(codex) || Boolean(env.TEDY_CODEX_VERSION)) {
+  const codexDirs = activeCodexDirs(env);
+  if (codexDirs.length || Boolean(env.TEDY_CODEX_VERSION)) {
     check("codex-version", codexVersion(env));
-    check("codex-plugin", codexPluginCheck(codex));
-    check("codex-hooks", codexHooksCheck(codex));
+    codexDirs.forEach((cDir, idx) => {
+      const suffix = idx === 0 ? "" : `(${basename(cDir)})`;
+      check(`codex-plugin${suffix}`, codexPluginCheck(cDir));
+      check(`codex-hooks${suffix}`, codexHooksCheck(cDir));
+    });
   }
   const driftWarn = sharedCoreDriftWarning({ claudeSrc, env });
   if (driftWarn) lines.push(`warn ${driftWarn}`);

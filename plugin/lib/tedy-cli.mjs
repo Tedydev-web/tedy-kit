@@ -7,7 +7,7 @@ import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-ga
 import { checkAntigravityPlugin, compileRulesForAgy, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { runEnvSafeCli } from "./env-safe.mjs";
-import { auditHostSecurity, checkClaudePluginCache, cleanHostClutter, codexDir, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, isManagedCodexHookCommand, resolveExpectedClaudePluginDir, runCodexHookCli, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
+import { activeCodexDirs, auditHostSecurity, checkClaudePluginCache, cleanHostClutter, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, isManagedCodexHookCommand, resolveExpectedClaudePluginDir, runCodexHookCli, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
 import { initProfile, loadConfig, profileDir, sharedCoreDriftWarning } from "./profile.mjs";
@@ -246,41 +246,43 @@ function computeSourceProblems({ srcDir, gemini, codex, profile, sharedCore, env
       problems.push("source-drift:shared-core.agy.md differs from shared-core.md");
     }
   }
-  if (codex) {
-    const cDir = resolve(codex);
+  const codexList = Array.isArray(codex) ? codex : codex ? [codex] : [];
+  for (const cDirRaw of codexList) {
+    const cDir = resolve(cDirRaw);
+    const label = codexList.length > 1 ? `codex(${basename(cDir)})` : "codex";
     const codexPlugin = join(cDir, "plugins", "tedy");
     const codexManifest = join(codexPlugin, ".codex-plugin", "plugin.json");
     if (!existsSync(codexManifest)) {
-      problems.push("source-drift:codex plugin bundle missing (run tedy sync)");
+      problems.push(`source-drift:${label} plugin bundle missing (run tedy sync)`);
     } else if (srcDir && existsSync(join(srcDir, ".claude-plugin", "plugin.json"))) {
       try {
         const expectedVer = JSON.parse(readFileSync(join(srcDir, ".claude-plugin", "plugin.json"), "utf8")).version;
         const actualVer = JSON.parse(readFileSync(codexManifest, "utf8")).version;
         if (expectedVer && actualVer !== expectedVer) {
-          problems.push(`source-drift:codex plugin version ${actualVer} differs from source ${expectedVer}`);
+          problems.push(`source-drift:${label} plugin version ${actualVer} differs from source ${expectedVer}`);
         }
       } catch {
-        problems.push("source-drift:codex plugin manifest unreadable");
+        problems.push(`source-drift:${label} plugin manifest unreadable`);
       }
     }
     const codexRulesFile = join(cDir, "tedy-rules.codex.md");
     if (existsSync(rulesFile)) {
       const expectedCodexRules = compileRulesForCodex(readFileSync(rulesFile, "utf8"), codexPlugin);
       if (!existsSync(codexRulesFile) || readFileSync(codexRulesFile, "utf8") !== expectedCodexRules) {
-        problems.push("source-drift:tedy-rules.codex.md differs from profile/rules.md");
+        problems.push(`source-drift:${label} tedy-rules.codex.md differs from profile/rules.md`);
       }
     }
     const codexHooksFile = join(cDir, "hooks.json");
     if (!existsSync(codexHooksFile)) {
-      problems.push("source-drift:codex hooks.json missing (run tedy sync)");
+      problems.push(`source-drift:${label} hooks.json missing (run tedy sync)`);
     } else {
       try {
         const parsedHooks = JSON.parse(readFileSync(codexHooksFile, "utf8"));
         const pre = Array.isArray(parsedHooks?.hooks?.PreToolUse) ? parsedHooks.hooks.PreToolUse : [];
         const wired = pre.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => isManagedCodexHookCommand(h?.command)));
-        if (!wired) problems.push("source-drift:codex hooks.json missing tedy PreToolUse hook");
+        if (!wired) problems.push(`source-drift:${label} hooks.json missing tedy PreToolUse hook`);
       } catch {
-        problems.push("source-drift:codex hooks.json is not valid JSON");
+        problems.push(`source-drift:${label} hooks.json is not valid JSON`);
       }
     }
   }
@@ -340,12 +342,11 @@ function runInit(args, env = process.env) {
   updateClaudeMdImports(claudeMd, canonicalCore, join(profile, "rules.md"));
 
   const agy = syncAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
-  const codexRoot = codexDir(env);
-  const codexActive = existsSync(codexRoot) || Boolean(env.TEDY_CODEX_DIR);
-  const codex = codexActive
-    ? syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env })
-    : null;
-  const hashSnap = saveTargetHashes(state, { gemini, t3Providers, codex: codex ? codexRoot : undefined });
+  const codexRoots = activeCodexDirs(env);
+  const codexSynced = codexRoots.map((codexRoot) =>
+    syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env }),
+  );
+  const hashSnap = saveTargetHashes(state, { gemini, t3Providers, codex: codexRoots.length ? codexRoots : undefined });
   const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
   const claudeCache = syncClaudePluginCache({
     env,
@@ -357,7 +358,7 @@ function runInit(args, env = process.env) {
     version: readPluginVersion(),
     profile: profResult,
     antigravity: agy,
-    ...(codex ? { codex } : {}),
+    ...(codexSynced.length === 1 ? { codex: codexSynced[0] } : codexSynced.length > 1 ? { codex: codexSynced[0], codexTargets: codexSynced } : {}),
     targetHashes: hashSnap,
     claudePluginCache: {
       ok: claudeCache.ok,
@@ -386,14 +387,13 @@ function runSync(args, env = process.env) {
   const state = stateDir(env);
   const gemini = geminiDir(env);
   const t3Providers = t3ProvidersDir(env);
-  const codexRoot = codexDir(env);
-  const codexActive = existsSync(codexRoot) || Boolean(env.TEDY_CODEX_DIR);
+  const codexRoots = activeCodexDirs(env);
   const sharedCore = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
   const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
 
   if (checkOnly) {
-    const sourceProblems = computeSourceProblems({ srcDir, gemini, codex: codexActive ? codexRoot : undefined, profile, sharedCore, env });
-    const res = verifyTargetSync({ state, gemini, t3Providers, codex: codexActive ? codexRoot : undefined, sourceProblems });
+    const sourceProblems = computeSourceProblems({ srcDir, gemini, codex: codexRoots.length ? codexRoots : undefined, profile, sharedCore, env });
+    const res = verifyTargetSync({ state, gemini, t3Providers, codex: codexRoots.length ? codexRoots : undefined, sourceProblems });
     const warnings = computeSyncWarnings({ srcDir, sharedCore, env });
     const checkPayload = { ...res, warnings };
     if (json) process.stdout.write(`${JSON.stringify(checkPayload, null, 2)}\n`);
@@ -406,10 +406,10 @@ function runSync(args, env = process.env) {
   }
 
   const agy = syncAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
-  const codex = codexActive
-    ? syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env })
-    : null;
-  const hashSnap = saveTargetHashes(state, { gemini, t3Providers, codex: codex ? codexRoot : undefined });
+  const codexSynced = codexRoots.map((codexRoot) =>
+    syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env }),
+  );
+  const hashSnap = saveTargetHashes(state, { gemini, t3Providers, codex: codexRoots.length ? codexRoots : undefined });
   const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
   const claudeCache = syncClaudePluginCache({
     env,
@@ -421,7 +421,7 @@ function runSync(args, env = process.env) {
     ok: claudeCache.ok,
     pluginDir: agy.pluginDir,
     linkedProviders: agy.linkedProviders,
-    ...(codex ? { codex } : {}),
+    ...(codexSynced.length === 1 ? { codex: codexSynced[0] } : codexSynced.length > 1 ? { codex: codexSynced[0], codexTargets: codexSynced } : {}),
     hashedFiles: hashSnap.fileCount,
     warnings: syncWarnings,
     claudePluginCache: {
@@ -564,7 +564,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     }
     const dryRun = rest.includes("--dry-run");
     const json = rest.includes("--json");
-    const res = uninstallHostTargets({ gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), codex: codexDir(env), state: stateDir(env), dryRun });
+    const res = uninstallHostTargets({ gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), codex: activeCodexDirs(env), state: stateDir(env), dryRun });
     if (json) process.stdout.write(`${JSON.stringify({ ok: true, ...res }, null, 2)}\n`);
     else process.stdout.write(`tedy uninstall${dryRun ? " (dry-run)" : ""}: processed ${res.removed.length} host target(s); profile preserved\n`);
     return 0;

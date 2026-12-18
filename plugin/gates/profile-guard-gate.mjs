@@ -52,6 +52,14 @@ const SHELL_RC_CODE_PAT = new RegExp(`(?<![\\w.-])(?:\\.(?:bashrc|bash_profile|b
 export const releaseDir = (env = process.env) => env.TEDY_RELEASE_DIR || join(homedir(), "Documents", "workspace", "tedy-kit-release");
 export const geminiDir = (env = process.env) => env.TEDY_GEMINI_DIR || join(homedir(), ".gemini");
 export const codexSettingsDir = (env = process.env) => (env.TEDY_CODEX_DIR || env.CODEX_HOME ? resolve(expandHome(env.TEDY_CODEX_DIR || env.CODEX_HOME)) : join(env.HOME || homedir(), ".codex"));
+export function codexSettingsDirs(env = process.env) {
+  if (env.TEDY_CODEX_DIR) return [resolve(expandHome(env.TEDY_CODEX_DIR))];
+  const out = [codexSettingsDir(env)];
+  const sf = env.TEDY_T3_SETTINGS || join(env.T3CODE_HOME ? resolve(expandHome(env.T3CODE_HOME)) : join(env.HOME || homedir(), ".t3"), "userdata", "settings.json");
+  if (!existsSync(sf)) return out;
+  try { const parsed = JSON.parse(readFileSync(sf, "utf8")); for (const m of [parsed?.providerInstances, parsed?.providers]) for (const p of Object.values(m ?? {})) if (p?.driver === "codex" && typeof p?.config?.homePath === "string" && p.config.homePath.trim()) out.push(resolve(expandHome(p.config.homePath.trim()))); } catch { return out; }
+  return [...new Set(out)];
+}
 export const t3ProvidersDir = (env = process.env) =>
   env.TEDY_T3_PROVIDERS_DIR || join(env.T3CODE_HOME ? resolve(expandHome(env.T3CODE_HOME)) : join(homedir(), ".t3"), "userdata", "providers", "antigravity");
 
@@ -426,7 +434,8 @@ const CODEX_SUBTREE_REL = ["plugins", "skills"];
 
 function agySettingsPlaces(gemini, t3Providers, codex) {
   const geminiRoots = [...new Set([gemini, real(gemini), realFile(gemini)])];
-  const codexRoots = codex ? [...new Set([codex, real(codex), realFile(codex)])] : [];
+  const codexInput = Array.isArray(codex) ? codex : codex ? [codex] : [];
+  const codexRoots = [...new Set(codexInput.flatMap((c) => [c, real(c), realFile(c)]))];
   const t3Roots = [...new Set([t3Providers, real(t3Providers), realFile(t3Providers)])];
   const exact = new Set([...geminiRoots.flatMap((g) => AGY_EXACT_REL.map((r) => join(g, ...r.split("/")))), ...codexRoots.flatMap((c) => CODEX_EXACT_REL.map((r) => join(c, ...r.split("/"))))]);
   const subtrees = [...geminiRoots.flatMap((g) => AGY_SUBTREE_REL.map((r) => join(g, ...r.split("/")))), ...codexRoots.flatMap((c) => CODEX_SUBTREE_REL.map((r) => join(c, ...r.split("/"))))];
@@ -554,7 +563,7 @@ function touchesGrants(target, grantsRoots, recursive = false, inodeSet = null) 
   return sharesInode(target, inodeSet) || grantsRoots.some((root) => inside(root, target) || (recursive && inside(target, root)));
 }
 
-export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), codex = codexSettingsDir() } = {}) {
+export function evaluate(input, { profile = profileDir(), release = releaseDir(), settings = CLAUDE_SETTINGS, state = stateDir(), gemini = geminiDir(), t3Providers = t3ProvidersDir(), codex = codexSettingsDirs() } = {}) {
   const cwd = input.cwd ?? process.cwd();
   const grantsRaw = resolve(state, "grants");
   const grantsRoots = [...new Set([grantsRaw, real(grantsRaw), realFile(grantsRaw)])];

@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
-import { saveTargetHashes } from "./host-sync.mjs";
+import { activeCodexDirs, saveTargetHashes } from "./host-sync.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
@@ -478,9 +478,8 @@ export function syncAntigravity({
     }
   }
   try {
-    const codexRoot = env.TEDY_CODEX_DIR || env.CODEX_HOME || join(env.HOME || homedir(), ".codex");
-    const codexSynced = existsSync(join(codexRoot, "plugins", "tedy"));
-    saveTargetHashes(stateDir(env), { gemini: gDir, t3Providers, ...(codexSynced ? { codex: codexRoot } : {}) });
+    const syncedCodexDirs = activeCodexDirs(env).filter((cDir) => existsSync(join(cDir, "plugins", "tedy")));
+    saveTargetHashes(stateDir(env), { gemini: gDir, t3Providers, ...(syncedCodexDirs.length ? { codex: syncedCodexDirs } : {}) });
   } catch {}
   return { pluginDir: pluginTarget, geminiMd, linkedProviders };
 }

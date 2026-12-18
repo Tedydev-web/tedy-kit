@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { AGY_SETTINGS_REASON, evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
-import { buildCodexPlugin, mergeCodexUserHooks, rewriteMarkdownBodyForCodex, syncCodex } from "../lib/codex-build.mjs";
+import { AGY_SETTINGS_REASON, codexSettingsDirs, evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
+import { activeCodexDirs, buildCodexPlugin, discoverCodexDirs, mergeCodexUserHooks, rewriteMarkdownBodyForCodex, syncCodex } from "../lib/codex-build.mjs";
 import { dispatchCodexHook, formatCodexPreToolOutput, normalizeCodexPreToolInputs, normalizeCodexToolName, parseApplyPatchEntries } from "../lib/codex-hook.mjs";
 import { collectEffectiveConfig, effectiveMapLanguage, formatEffectiveConfigText } from "../lib/config-explain.mjs";
 import * as evalRubric from "../lib/eval-rubric-harness.mjs";
@@ -298,4 +298,85 @@ test("Eval pruning enforces ADR 0081/0083 kill criterion, verified-eval fails no
   assert.ok(responseSrc.includes("CLAUDE_CONFIG_DIR"));
   assert.ok(responseSrc.includes(".credentials.json"));
   assert.ok(existsSync(join(PLUGIN_SRC, "lib", "codex-build.mjs")));
+});
+
+test("Codex multi-home discovery picks up T3 Code providers.*.config.homePath across sync, verify, doctor, explain, uninstall, and profile-guard", () => {
+  const root = tempDir("tedy-codex-t3-multi-");
+  const home = join(root, "home");
+  const defaultCodex = join(home, ".codex");
+  const proxyCodex = join(home, ".codex-cliproxy");
+  const geminiHome = join(home, ".gemini");
+  const t3Settings = join(home, ".t3", "userdata", "settings.json");
+  const profile = join(root, "profile");
+  const state = join(root, "state");
+  mkdirSync(defaultCodex, { recursive: true });
+  mkdirSync(proxyCodex, { recursive: true });
+  mkdirSync(geminiHome, { recursive: true });
+  mkdirSync(join(home, ".t3", "userdata"), { recursive: true });
+  mkdirSync(profile, { recursive: true });
+  writeFileSync(join(profile, "rules.md"), "1. Follow /tedy:dev.\n", "utf8");
+  writeFileSync(join(profile, "config.json"), JSON.stringify({ gates: { noComments: true }, language: { chat: "vi" } }), "utf8");
+  writeFileSync(
+    t3Settings,
+    JSON.stringify({
+      providerInstances: {
+        codex: { driver: "codex", enabled: true, config: { homePath: proxyCodex } },
+        antigravity: { driver: "antigravity", enabled: true, config: { homePath: "/ignored" } },
+      },
+    }),
+    "utf8",
+  );
+
+  const env = {
+    ...process.env,
+    HOME: home,
+    TEDY_PROFILE_DIR: profile,
+    TEDY_STATE_DIR: state,
+    TEDY_GEMINI_DIR: geminiHome,
+    TEDY_T3_PROVIDERS_DIR: join(home, ".t3", "userdata", "providers", "antigravity"),
+    TEDY_T3_SETTINGS: t3Settings,
+    TEDY_CODEX_VERSION: "0.179.0",
+    TEDY_CLAUDE_VERSION: "2.1.352",
+  };
+  delete env.TEDY_CODEX_DIR;
+  delete env.CODEX_HOME;
+
+  assert.deepEqual(discoverCodexDirs(env), [defaultCodex, proxyCodex]);
+  assert.deepEqual(activeCodexDirs(env), [defaultCodex, proxyCodex]);
+  assert.deepEqual(codexSettingsDirs(env), [defaultCodex, proxyCodex]);
+
+  const synced = spawnSync(process.execPath, [TEDY_CLI, "sync", "--json"], { encoding: "utf8", env });
+  assert.equal(synced.status, 0, synced.stderr);
+  assert.equal(existsSync(join(defaultCodex, "hooks.json")), true);
+  assert.equal(existsSync(join(proxyCodex, "hooks.json")), true);
+  assert.equal(existsSync(join(proxyCodex, "plugins", "tedy", ".codex-plugin", "plugin.json")), true);
+  assert.equal(lstatSync(join(proxyCodex, "skills", "tedy-dev")).isSymbolicLink(), true);
+
+  const checkOk = spawnSync(process.execPath, [TEDY_CLI, "sync", "--check", "--json"], { encoding: "utf8", env });
+  assert.equal(checkOk.status, 0, checkOk.stdout + checkOk.stderr);
+  assert.equal(JSON.parse(checkOk.stdout).ok, true);
+
+  const report = collectEffectiveConfig({ cwd: root, env });
+  assert.equal(report.hosts.codex.homes.length, 2);
+  assert.equal(report.hosts.codex.homes[1].dir, proxyCodex);
+  assert.equal(report.hosts.codex.homes[1].hooksPresent, true);
+  assert.match(formatEffectiveConfigText(report), /\.codex-cliproxy:/);
+
+  const doc = spawnSync(process.execPath, [PROFILE_CLI, "doctor"], { encoding: "utf8", env });
+  assert.match(doc.stdout, /ok codex-plugin\(\.codex-cliproxy\):/);
+  assert.match(doc.stdout, /ok codex-hooks\(\.codex-cliproxy\):/);
+
+  assert.equal(
+    profileGuardEvaluate(
+      { tool_name: "Write", cwd: root, tool_input: { file_path: join(proxyCodex, "hooks.json"), content: "{}" } },
+      { profile, state, gemini: geminiHome, codex: codexSettingsDirs(env) },
+    ),
+    AGY_SETTINGS_REASON,
+  );
+
+  const uninst = uninstallHostTargets({ gemini: geminiHome, codex: activeCodexDirs(env), state, dryRun: false });
+  assert.equal(existsSync(join(defaultCodex, "plugins", "tedy")), false);
+  assert.equal(existsSync(join(proxyCodex, "plugins", "tedy")), false);
+  assert.equal(existsSync(join(proxyCodex, "skills", "tedy-dev")), false);
+  assert.ok(uninst.removed.includes(join(proxyCodex, "hooks.json")));
 });

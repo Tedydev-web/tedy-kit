@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { discoverCodexDirs } from "./codex-build.mjs";
 import { INFRA_SCHEMA_FILE, readInfra, validateInfra } from "./deploy-inventory.mjs";
 import { ALL_GATES_ON } from "./hook-io.mjs";
 import { DEFAULT_CONFIG, loadConfig, PERSONAL_GATES, profileDir, validatePoolsConfig, WIRED_OVERRIDE_PREFIXES } from "./profile-config.mjs";
@@ -215,7 +216,14 @@ export function collectEffectiveConfig({ cwd = process.cwd(), env = process.env 
     } catch {}
   }
   const gDir = resolve(expandHome(env.TEDY_GEMINI_DIR || join(env.HOME || homedir(), ".gemini")));
-  const cDir = resolve(expandHome(env.TEDY_CODEX_DIR || env.CODEX_HOME || join(env.HOME || homedir(), ".codex")));
+  const codexDirs = discoverCodexDirs(env);
+  const codexHomes = codexDirs.map((dirPath) => ({
+    dir: dirPath,
+    present: existsSync(dirPath),
+    syncedVersion: readHostVersionFile(join(dirPath, "plugins", "tedy", ".codex-plugin", "plugin.json")),
+    hooksPresent: existsSync(join(dirPath, "hooks.json")),
+  }));
+  const primaryCodex = codexHomes[0] ?? { dir: join(env.HOME || homedir(), ".codex"), present: false, syncedVersion: null, hooksPresent: false };
   const hosts = {
     claude: {
       minVersion: manifestHosts.claude?.minVersion ?? DEFAULT_HOST_MIN_VERSIONS.claude,
@@ -228,10 +236,11 @@ export function collectEffectiveConfig({ cwd = process.cwd(), env = process.env 
     },
     codex: {
       minVersion: manifestHosts.codex?.minVersion ?? DEFAULT_HOST_MIN_VERSIONS.codex,
-      installedDir: cDir,
-      present: existsSync(cDir),
-      syncedVersion: readHostVersionFile(join(cDir, "plugins", "tedy", ".codex-plugin", "plugin.json")),
-      hooksPresent: existsSync(join(cDir, "hooks.json")),
+      installedDir: primaryCodex.dir,
+      present: codexHomes.some((h) => h.present),
+      syncedVersion: primaryCodex.syncedVersion,
+      hooksPresent: primaryCodex.hooksPresent,
+      homes: codexHomes,
     },
   };
 
@@ -278,6 +287,13 @@ export function formatEffectiveConfigText(report) {
     lines.push(`Unwired (ghost) overrides: ${report.overrides.unwired.join(", ")}`);
   }
   lines.push(`Runtime pools: ${report.runtimePools.exists ? `${report.runtimePools.poolCount} pool(s), ${report.runtimePools.findings.length} finding(s)` : "none"}`);
-  lines.push(`Hosts: claude(min ${report.hosts.claude.minVersion ?? "?"}) | agy(${report.hosts.antigravity.syncedVersion ?? "unsynced"}) | codex(${report.hosts.codex.syncedVersion ?? "unsynced"}, hooks=${report.hosts.codex.hooksPresent ? "yes" : "no"})`);
+  const codexSummary = (report.hosts.codex.homes ?? [report.hosts.codex])
+    .filter((h, idx, arr) => idx === 0 || h.present || arr.length === 1)
+    .map((h, idx) => {
+      const state = `${h.syncedVersion ?? "unsynced"}, hooks=${h.hooksPresent ? "yes" : "no"}`;
+      return idx === 0 ? state : `${basename(h.dir)}: ${state}`;
+    })
+    .join("; ");
+  lines.push(`Hosts: claude(min ${report.hosts.claude.minVersion ?? "?"}) | agy(${report.hosts.antigravity.syncedVersion ?? "unsynced"}) | codex(${codexSummary})`);
   return `${lines.join("\n")}\n`;
 }
