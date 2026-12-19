@@ -5095,7 +5095,7 @@
       "date": "2026-12-10",
       "authority": "governing",
       "position": "instruction-writing",
-      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`) and [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds 22 real SUT code mutations, metamorphic `equiv`, targeted Layer-2 checks, and 3-set gate coverage radar to `kit-audit.mjs`).",
+      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds 22 real SUT code mutations, metamorphic `equiv`, targeted Layer-2 checks, and 3-set gate coverage radar to `kit-audit.mjs`), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (settles the 2026-12-17 dated kill-criterion review, adds read-only `git remote` inspection to `reviewer-gate.mjs`, and closes the gate mutation radar to `12/12` with `uncovered=0` ratchet).",
       "decisionBullets": [
         "**Synchronize all gate denials and skill/tracker references to ADR 0067 `[AP-<8hex>]` (`H1`).**",
         "Rewrite stale raw-permission-prompt copy in `plugin/gates/git-gate.mjs`, `plugin/gates/infra-gate.mjs`, `plugin/lib/shell-unreadable.mjs`, `plugin/skills/review-pr/references/follo",
@@ -5125,6 +5125,10 @@
         },
         {
           "id": "0102",
+          "kind": "extends"
+        },
+        {
+          "id": "0109",
           "kind": "extends"
         }
       ],
@@ -5593,7 +5597,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "test-proof",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Wave 1 clean-room distillation from full 4-partition audit of `facebookresearch/code-proof` on `v0.77.2`; global strictness selected for helper import freeze and future Wave 2 trust states). Extends [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md), [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md). Extended by [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds Wave 2 global 6-state anti-laundering trust machine, honest studio compaction, on-demand verification overlays, and exact source-bound exemption ratchets).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Wave 1 clean-room distillation from full 4-partition audit of `facebookresearch/code-proof` on `v0.77.2`; global strictness selected for helper import freeze and future Wave 2 trust states). Extends [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md), [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md), [ADR 0063](0063-dev-lists-weakened-tests-on-its-commit.md), and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md). Extended by [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds Wave 2 global 6-state anti-laundering trust machine, honest studio compaction, on-demand verification overlays, and exact source-bound exemption ratchets) and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (expands `SOURCE_MUTANTS` to 43 real mutations across all 12/12 gates and core security boundaries, derives `covered` dynamically, and enforces `uncovered=0` in `runKitAudit`).",
       "decisionBullets": [
         "**Two-phase multi-host sync precheck and `tedy sync` fix (`plugin/lib/tedy-cli.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/codex-build.mjs`, `plugin/lib/antigravity-build.mjs`, `",
         "Fix `plugin/lib/tedy-cli.mjs` non-JSON `tedy sync` summary to read `codexSynced` cleanly across 0, 1, or N Codex homes.",
@@ -5623,6 +5627,10 @@
       "successors": [
         {
           "id": "0104",
+          "kind": "extends"
+        },
+        {
+          "id": "0109",
           "kind": "extends"
         }
       ],
@@ -5991,7 +5999,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Track A mechanical security and governance hardening on `v0.82.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md`, `agent-core.md`, or user `~/.claude/settings.json`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Track A mechanical security and governance hardening on `v0.82.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md`, `agent-core.md`, or user `~/.claude/settings.json`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md). Extended by [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (adds real source mutants for `PreSkillShellCommand`, `decodedFileExecCause`, `processKillBroadcastCause`, and `~/.claude/CLAUDE.md` plus `$0` live `PreSkillShellCommand` loopback verification in `dual-host-smoke.mjs`).",
       "decisionBullets": [
         "**Wire `PreSkillShellCommand` into `gate-dispatch.mjs` and align Claude `minVersion` (`plugin/hooks/hooks.json`, `plugin/lib/gate-dispatch.mjs`, `plugin/lib/shell-unreadable.mjs`, ",
         "Register `PreSkillShellCommand` with matcher `^(Bash|PowerShell)$` (and include `PowerShell` in the `PreToolUse` matcher) targeting `gate-dispatch.mjs` with `onFailure: \"block\"`, a",
@@ -6018,7 +6026,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0109",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0108"
       ],
@@ -6045,6 +6058,50 @@
         "plugin/shared/agent-core.md",
         "plugin/tests/",
         "scripts/"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0109",
+      "file": "docs/adr/0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md",
+      "title": "Full 12/12 real-source gate mutation radar ratchet, read-only `git remote` reviewer/tester parity, ADR 0093 review closure, and `$0` live `PreSkillShellCommand` smoke",
+      "date": "2026-12-18",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 3 mechanical audit, gate, and smoke upgrade on `v0.83.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md` or `agent-core.md`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md).",
+      "decisionBullets": [
+        "**Close gate mutation radar to `12/12` (`uncovered=0`) and enforce it as an audit ratchet (`plugin/lib/kit-audit-mutations.mjs`, `plugin/lib/kit-audit.mjs`):**",
+        "Add 21 real `count === 1` source mutants (`43` total) covering every single gate file in `plugin/gates/*.mjs` (`context-firewall-gate`, `git-gate`, `host-write-gate`, `infra-gate`,",
+        "Replace hardcoded `COVERED_GATES` with exported `deriveCoveredGates(mutants = SOURCE_MUTANTS)` inside `runGateCoverageRadar`, and fail `runKitAudit` whenever `coverageRadar.uncover",
+        "**Allow strictly read-only `git remote` inspection in `plugin/gates/reviewer-gate.mjs` (and inherited `plugin/gates/tester-gate.mjs`):**",
+        "Add `safeGitRemote(args)` allowing only `git remote`, `git remote -v`/`--verbose`, and `git remote get-url [--push] [--all] <name>` (validating remote name `/^[A-Za-z0-9._-]+$/`), ",
+        "**Settle ADR 0093's overdue dated kill criterion (`plugin/lib/kit-telemetry.mjs`):**"
+      ],
+      "predecessors": [
+        {
+          "id": "0093",
+          "kind": "extends"
+        },
+        {
+          "id": "0102",
+          "kind": "extends"
+        },
+        {
+          "id": "0108",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0109"
+      ],
+      "livePaths": [
+        "plugin/gates/reviewer-gate.mjs",
+        "plugin/gates/tester-gate.mjs",
+        "plugin/lib/dual-host-smoke.mjs",
+        "plugin/lib/kit-audit-mutations.mjs",
+        "plugin/lib/kit-audit.mjs",
+        "plugin/lib/kit-telemetry.mjs"
       ],
       "historicalPaths": []
     }
@@ -7495,6 +7552,24 @@
       "target": "0103",
       "kind": "extends",
       "clause": "Extended by [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md) (adds fresh-anchor fast-path on `SessionStart:compact`, read-burst advisory, standalone"
+    },
+    {
+      "source": "0109",
+      "target": "0093",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts"
+    },
+    {
+      "source": "0109",
+      "target": "0102",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (adds Wave 2 global 6-state anti-laundering trust machine, honest"
+    },
+    {
+      "source": "0109",
+      "target": "0108",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (adds real source mutants for `PreSkillShellCommand`, `decodedFileExecCa"
     }
   ],
   "movedPaths": {
@@ -10700,9 +10775,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/reviewer-gate.mjs": {
-      "totalAdrs": 17,
-      "headAdr": "0103",
+      "totalAdrs": 18,
+      "headAdr": "0109",
       "governingAdrs": [
+        "0109",
         "0103",
         "0098",
         "0093",
@@ -10744,9 +10820,10 @@
       ]
     },
     "plugin/gates/tester-gate.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0108",
+      "totalAdrs": 6,
+      "headAdr": "0109",
       "governingAdrs": [
+        "0109",
         "0108",
         "0103",
         "0067",
@@ -11553,9 +11630,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/dual-host-smoke.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0107",
+      "totalAdrs": 9,
+      "headAdr": "0109",
       "governingAdrs": [
+        "0109",
         "0107",
         "0105",
         "0091",
@@ -12246,18 +12324,20 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit-mutations.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0102",
+      "totalAdrs": 2,
+      "headAdr": "0109",
       "governingAdrs": [
+        "0109",
         "0102"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0102",
+      "totalAdrs": 7,
+      "headAdr": "0109",
       "governingAdrs": [
+        "0109",
         "0102",
         "0093",
         "0079",
@@ -12402,9 +12482,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-telemetry.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0105",
+      "totalAdrs": 10,
+      "headAdr": "0109",
       "governingAdrs": [
+        "0109",
         "0105",
         "0100",
         "0091",
@@ -24811,36 +24892,6 @@
       "kind": "imports"
     },
     {
-      "from": "plugin/lib/kit-audit-mutations.mjs",
-      "to": "plugin/scripts/git-gate.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/lib/kit-audit-mutations.mjs",
-      "to": "plugin/scripts/host-write-gate.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/lib/kit-audit-mutations.mjs",
-      "to": "plugin/scripts/infra-secrets-gate.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/lib/kit-audit-mutations.mjs",
-      "to": "plugin/scripts/no-comments-gate.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/lib/kit-audit-mutations.mjs",
-      "to": "plugin/scripts/profile-guard-gate.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/lib/kit-audit-mutations.mjs",
-      "to": "plugin/scripts/reviewer-gate.mjs",
-      "kind": "cli-call"
-    },
-    {
       "from": "plugin/lib/kit-audit.mjs",
       "to": "plugin/gates/git-gate.mjs",
       "kind": "imports"
@@ -34507,6 +34558,51 @@
     },
     {
       "from": "plugin/tests/v083-preskill-evasion-doctor-ci-hardening.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/gates/tester-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/lib/dual-host-smoke.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/lib/kit-audit-mutations.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/lib/kit-audit.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/lib/kit-telemetry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/lib/shell-unreadable.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

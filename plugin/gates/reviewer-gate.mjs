@@ -102,6 +102,24 @@ function safeGitTagList(args) {
   return hasListFlag;
 }
 
+const REMOTE_NAME = /^[A-Za-z0-9._-]+$/;
+
+function safeGitRemote(args) {
+  if (!args.length) return true;
+  if (args.every((arg) => arg === "-v" || arg === "--verbose")) return true;
+  if (args[0] === "get-url") {
+    const positionals = [];
+    for (let i = 1; i < args.length; i += 1) {
+      const arg = args[i];
+      if (arg === "--push" || arg === "--all") continue;
+      if (arg.startsWith("-")) return false;
+      positionals.push(arg);
+    }
+    return positionals.length === 1 && REMOTE_NAME.test(positionals[0]);
+  }
+  return false;
+}
+
 export function gitVerdict(segment, args) {
   let at = 0;
   while (at < args.length && args[at].startsWith("-")) {
@@ -115,6 +133,7 @@ export function gitVerdict(segment, args) {
   if (sub === "fetch") return safeGitFetch(rest) ? { decision: "allow" } : refuse(segment, "only plain git fetch from a named remote without a destination refspec is allowed");
   if (sub === "branch" && rest.length === 1 && rest[0] === "--show-current") return { decision: "allow" };
   if (sub === "tag") return safeGitTagList(rest) ? { decision: "allow" } : refuse(segment, "only read-only git tag -l/--list is allowed");
+  if (sub === "remote") return safeGitRemote(rest) ? { decision: "allow" } : refuse(segment, "only read-only git remote (-v/--verbose or get-url) is allowed");
   if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);
   if (
     rest.some(

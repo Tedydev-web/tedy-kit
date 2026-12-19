@@ -565,6 +565,9 @@ export function runKitAudit(repo, { seed = 20261205, runs = 100, today, state } 
   }
   if (!metamorphic.ok) failures.push(`metamorphic equiv failed: ${metamorphic.failedIds.join(", ")}`);
   if (!targetedLayer2.ok) failures.push(`targeted/layer-2 bypass failed: ${targetedLayer2.failedIds.join(", ")}`);
+  if (coverageRadar.uncovered.length > 0) {
+    failures.push(`coverageRadar uncovered gates (missing real source mutant): ${coverageRadar.uncovered.join(", ")}`);
+  }
   if (promptAndDenialHygiene.missingRequiredFiles.length > 0) {
     failures.push(`promptAndDenialHygiene missing required files: ${promptAndDenialHygiene.missingRequiredFiles.join(", ")}`);
   }
