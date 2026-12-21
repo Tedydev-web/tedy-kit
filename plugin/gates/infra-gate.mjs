@@ -19,7 +19,7 @@ const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const ENV_SAFE_OVERRIDE_VARS = /^(?:TEDY_PROFILE_DIR|TEDY_STATE_DIR|TEDY_INFRA_OFF|XDG_CONFIG_HOME|XDG_STATE_HOME|HOME)=/;
 const ENV_SAFE_REMOTE_PATH_RE = /^\/[A-Za-z0-9._/@:+-]+$/;
 const ENV_SAFE_BASENAME_RE = /^(?:\.env(?:\.[A-Za-z0-9._-]+)?|[A-Za-z0-9._-]+\.env)$/;
-const ENV_SAFE_PROD_SEG_RE = /(?:^|[._-])(?:prod|production)(?:$|[._-])/i;
+const ENV_SAFE_PROD_SEG_RE = /(?:^|[._-])(?:prod|production|mainnet)(?:$|[._-])/i;
 export const CTX_RUNNER_REASON = "tedy infra gate: this calls infra-run.mjs from a context-mode tool, where the one-way [AP-<8hex>] approval gate cannot verify it. Run it as a plain Bash command of its own, `node <plugin>/scripts/infra-run.mjs <verb> <map>/<environment> -- …`, so it passes through the [AP-<8hex>] gate.";
 
 const NO_RUNNER = {
@@ -159,6 +159,15 @@ function envSafeCall(segment) {
 function envSafeVerdict(call, { fromContext, state, inventory }) {
   if (call.envOverrides.length) {
     return { allow: false, reason: `tedy infra gate: cannot override ${call.envOverrides.join(", ")} on \`tedy env\`; run it directly against the user's real profile and state directory.` };
+  }
+  if (call.sub === "set") {
+    if (call.hasRemote || call.host) {
+      return { allow: false, reason: "tedy infra gate: `tedy env set` only allows local non-prod .env files, never remote --env/--remote-file/--host." };
+    }
+    if (fromContext) {
+      return { allow: false, reason: "tedy infra gate: `tedy env set` cannot run inside a context-mode tool; run it as a plain Bash command." };
+    }
+    return null;
   }
   if (!call.hasRemote) return null;
   if (fromContext) {

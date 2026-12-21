@@ -11,6 +11,7 @@ The one list of project scripts that check code, and the rule that says when a r
 2. Its format script in check mode.
 3. The map's `verify_gotchas` for that repository.
 4. In the worktree (or reviewed repo), `node <plugin>/scripts/domain-check.mjs scan --base origin/<integration branch> --head HEAD` alongside `<plugin>/shared/domain-overlays.md` (`## 0` baseline Expand–Contract & Idempotency Key apply to `web2`, along with `## 5` Cross-Domain Verification Discipline, and profile sections layer on when `domain_profile` goes beyond `web2` or `topology: "multi-team"`; default `web2` rules cover Next.js, JWT, TMA, SQL/NoSQL, SSRF, CORS, IDOR, workflows and config weakening). Inspect every hit before marking green; exit 2 means the scan did not run.
+5. In `/tedy:dev`, when the branch adds or changes `process.env` / `import.meta.env` reads or `.env*` template files, run `node <plugin>/scripts/pr-env-names.mjs origin/<integration branch> HEAD` in the worktree and update the nearest committed template (`.env.example`, `.env*.example`, `.sample`, `.template`, `.schema`, `.dist`) directly before opening the PR.
 
 ## Green
 
