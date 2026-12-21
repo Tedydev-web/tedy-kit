@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { stripCommentsKeepStrings } from "./comment-scan.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
-const EXAMPLE_FILE = /(^|\/)\.env(?:\.[\w-]+)*\.(?:example|sample|template|dist)$/;
+const EXAMPLE_FILE = /(^|\/)\.env(?:\.[\w-]+)*\.(?:example|sample|template|schema|dist)$/;
 const CODE_GLOBS = ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"];
 const EXCLUDED_PATHS = [":(exclude)**/node_modules/**", ":(exclude)**/dist/**", ":(exclude)**/build/**", ":(exclude)**/*.test.*", ":(exclude)**/*.spec.*", ":(exclude)**/__tests__/**"];
 const CANDIDATE_PATTERN = String.raw`(process\.env|import\.meta\.env)`;

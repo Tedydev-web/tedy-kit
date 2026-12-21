@@ -166,6 +166,52 @@ function retiredAskCheck(file, explicit = false) {
     : [true, `0 retired kit ask rules in ${file}`];
 }
 
+const ENV_TEMPLATE_EXTS = ["example", "sample", "template", "schema", "dist"];
+const ROOT_ENV_DENY = (verb) => new RegExp(`^${verb}\\(\\s*\\.\\/\\.env(?:\\.\\*|\\*)\\s*\\)$`);
+const RECURSIVE_ENV_DENY = (verb) => new RegExp(`^${verb}\\(\\s*(?:\\*\\*\\/|\\.\\/\\*\\*\\/)?\\.env(?:\\.\\*|\\*)\\s*\\)$`);
+const RECURSIVE_TEMPLATE_CARVE_OUT = (verb, ext) => new RegExp(`^${verb}\\(\\s*!(?:\\*\\*\\/|\\.\\/\\*\\*\\/)?\\.env\\*\\.${ext}\\s*\\)$`);
+const ANY_TEMPLATE_CARVE_OUT = (verb, ext) => new RegExp(`^${verb}\\(\\s*!(?:\\.\\/|\\*\\*\\/|\\.\\/\\*\\*\\/)?\\.env\\*\\.${ext}\\s*\\)$`);
+
+function envTemplateRulesCheck(file, explicit = false) {
+  if (!explicit && !existsSync(file)) return [true, `uninitialized (no ${file} yet)`];
+  let deny;
+  try {
+    ({ deny } = readSettings(file));
+  } catch (error) {
+    return [true, `unreadable (${error.message})`];
+  }
+  const missing = [];
+  let sawBroad = false;
+  for (const verb of ["Read", "Edit"]) {
+    const rootRe = ROOT_ENV_DENY(verb);
+    const recursiveRe = RECURSIVE_ENV_DENY(verb);
+    let lastRootIdx = -1;
+    let lastRecursiveIdx = -1;
+    for (let i = 0; i < deny.length; i += 1) {
+      if (typeof deny[i] !== "string") continue;
+      const rule = deny[i].trim();
+      if (rootRe.test(rule)) lastRootIdx = i;
+      else if (recursiveRe.test(rule)) lastRecursiveIdx = i;
+    }
+    const lastBroadIdx = Math.max(lastRootIdx, lastRecursiveIdx);
+    if (lastBroadIdx === -1) continue;
+    sawBroad = true;
+    const needsRecursive = lastRecursiveIdx !== -1;
+    const after = deny.slice(lastBroadIdx + 1).filter((r) => typeof r === "string");
+    for (const ext of ENV_TEMPLATE_EXTS) {
+      const carveRe = needsRecursive ? RECURSIVE_TEMPLATE_CARVE_OUT(verb, ext) : ANY_TEMPLATE_CARVE_OUT(verb, ext);
+      if (!after.some((r) => carveRe.test(r.trim()))) missing.push(`${verb}(!**/.env*.${ext})`);
+    }
+  }
+  if (!sawBroad) return [true, `no broad .env.* deny blocking templates in ${file}`];
+  if (!missing.length) return [true, `template carve-outs present in ${file}`];
+  return [
+    true,
+    `missing ${missing.length} template carve-out(s) after broad .env.* deny in ${file}`,
+    `warn env-template-rules: ${file} denies .env.* without trailing ! carve-outs, blocking Read/Edit on .env.example templates; add ${missing.join(", ")} right after the broad .env.* deny rule`,
+  ];
+}
+
 function grantGuardRulesCheck(file, env, explicit = false) {
   if (!explicit && !existsSync(file)) return [true, `uninitialized (profile-guard-gate enforces <state>/grants/; run tedy init)`];
   let deny;
@@ -657,6 +703,7 @@ function doctor(dir, env = process.env) {
   const settingsFile = env.TEDY_CLAUDE_SETTINGS || join(homedir(), ".claude", "settings.json");
   check("retired-ask-rules", retiredAskCheck(settingsFile, explicitSettings));
   check("grant-guard-rules", grantGuardRulesCheck(settingsFile, env, explicitSettings));
+  check("env-template-rules", envTemplateRulesCheck(settingsFile, explicitSettings));
   check("settings-guard", settingsGuard(settingsFile, env));
   const ship = shipCommand(version[1], settingsFile, env, explicitSettings);
   if (ship) check("ship-command", ship);
