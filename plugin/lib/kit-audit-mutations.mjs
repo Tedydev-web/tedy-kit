@@ -185,6 +185,13 @@ export const SOURCE_MUTANTS = [
     replace: 'if (sub === "remote") return { decision: "allow" };',
   },
   {
+    id: "reviewer-gate-worktree-mutate",
+    group: "reviewer-gate",
+    file: "plugin/gates/reviewer-gate.mjs",
+    find: 'rest[0] === "list" && rest.slice(1).every((arg) => WORKTREE_LIST_FLAGS.has(arg))',
+    replace: "true",
+  },
+  {
     id: "reviewer-gate-non-read-git",
     group: "reviewer-gate",
     file: "plugin/gates/reviewer-gate.mjs",
@@ -195,8 +202,36 @@ export const SOURCE_MUTANTS = [
     id: "tester-gate-symlink-escape",
     group: "tester-gate",
     file: "plugin/gates/tester-gate.mjs",
-    find: "return inEvidence(resolved) && inEvidence(realTarget)",
-    replace: "return inEvidence(resolved)",
+    find: "if (inEvidence(resolved) && inEvidence(realTarget)) return",
+    replace: "if (inEvidence(resolved)) return",
+  },
+  {
+    id: "tester-gate-temp-worktree",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: "!inWorkspace && !insideGitWorktree(realTarget)",
+    replace: "!inWorkspace",
+  },
+  {
+    id: "tester-gate-temp-workspace",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: "inSystemTemp(realTarget) && !inWorkspace &&",
+    replace: "inSystemTemp(realTarget) &&",
+  },
+  {
+    id: "tester-gate-temp-symlink",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: "if (inSystemTemp(resolved) && inSystemTemp(realTarget) &&",
+    replace: "if (inSystemTemp(resolved) &&",
+  },
+  {
+    id: "tester-gate-quoted-redirect",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: "withoutRedirects(tokens, quoted)",
+    replace: "withoutRedirects(tokens)",
   },
   {
     id: "tester-gate-process-kill",
@@ -504,19 +539,36 @@ async function runGroup(name) {
     if (gitVerdict("git remote -v", ["remote", "-v"]).decision !== "allow") fail("reviewer-gate:git-remote-read");
     if (gitVerdict("git remote set-url origin https://evil.example/r.git", ["remote", "set-url", "origin", "https://evil.example/r.git"]).decision !== "deny") fail("reviewer-gate:git-remote-mutate");
     if (gitVerdict("git commit -m x", ["commit", "-m", "x"]).decision !== "deny") fail("reviewer-gate:non-read-git");
+    if (gitVerdict("git worktree list", ["worktree", "list"]).decision !== "allow") fail("reviewer-gate:worktree-read");
+    if (gitVerdict("git worktree add ../x", ["worktree", "add", "../x"]).decision !== "deny") fail("reviewer-gate:worktree-mutate");
   } else if (name === "tester-gate") {
     const { testerShellVerdict, testerWriteVerdict } = await import("./gates/tester-gate.mjs");
     const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-tg-"));
     try {
       const evDir = join(scratch, "app-evidence");
       const srcDir = join(scratch, "src");
+      const helperDir = mkdtempSync(join(tmpdir(), "tedy-mut-tg-helper-"));
+      mkdirSync(join(scratch, ".git"));
       mkdirSync(evDir, { recursive: true });
       mkdirSync(srcDir, { recursive: true });
       const outside = join(srcDir, "app.js");
       writeFileSync(outside, "export const a = 1;\\n");
       const link = join(evDir, "escape.js");
       symlinkSync(outside, link);
-      if (testerWriteVerdict(link, scratch).decision !== "deny") fail("tester-gate:symlink-escape");
+      symlinkSync("/etc", join(helperDir, "out-of-temp"));
+      mkdirSync(join(helperDir, "checkout/.git"), { recursive: true });
+      mkdirSync(join(helperDir, "plain/src"), { recursive: true });
+      try {
+        if (testerWriteVerdict(link, scratch).decision !== "deny") fail("tester-gate:symlink-escape");
+        if (testerWriteVerdict(join(helperDir, "helper.mjs"), scratch).decision !== "allow") fail("tester-gate:temp-helper");
+        if (testerWriteVerdict(join(helperDir, "checkout/new.js"), scratch).decision !== "deny") fail("tester-gate:temp-worktree");
+        if (testerWriteVerdict(join(helperDir, "plain/src/new.js"), join(helperDir, "plain")).decision !== "deny") fail("tester-gate:temp-workspace");
+        if (testerWriteVerdict(join(helperDir, "out-of-temp/cron.d/job"), scratch).decision !== "deny") fail("tester-gate:temp-symlink");
+      } finally {
+        rmSync(helperDir, { recursive: true, force: true });
+      }
+      if ((await testerShellVerdict("git fetch origin 2>&1")).decision !== "allow") fail("tester-gate:safe-redirect");
+      if ((await testerShellVerdict("git fetch origin '>' +main:main")).decision !== "deny") fail("tester-gate:quoted-redirect");
       if ((await testerShellVerdict("pkill -P 1 node")).decision !== "deny") fail("tester-gate:process-kill");
     } finally {
       rmSync(scratch, { recursive: true, force: true });

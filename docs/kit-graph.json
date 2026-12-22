@@ -2287,7 +2287,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory and any git worktree and dropping unquoted redirects before git and gh verdicts).",
       "decisionBullets": [
         "**A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, h",
         "**A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the c",
@@ -2329,6 +2329,10 @@
         },
         {
           "id": "0108",
+          "kind": "extends"
+        },
+        {
+          "id": "0111",
           "kind": "extends"
         }
       ],
@@ -5810,7 +5814,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Cycle 2 clean-room upgrade on `v0.79.0` distilling primary-source findings from `hindsightai/hindsight` `v1.3.2`, `mksglu/context-mode` `v2.2.21`, `oraios/serena`, `rtk-ai/rtk`, and installed `AgentKit`). Extends [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md). Extended by [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md) (`SessionStart:fork`, `trusted-header-auth`, `undocumented-payment-timeout`, failed-run OAuth `authDiagnostic`, and per-envelope `isAgyTransient404`) and [ADR 0107](0107-codex-lifecycle-hooks-compaction-recovery-and-session-search-parity.md) (extending fresh-anchor `SessionStart:compact` recovery and schema v3 session search to OpenAI Codex `0.179+`).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Cycle 2 clean-room upgrade on `v0.79.0` distilling primary-source findings from `hindsightai/hindsight` `v1.3.2`, `mksglu/context-mode` `v2.2.21`, `oraios/serena`, `rtk-ai/rtk`, and installed `AgentKit`). Extends [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md). Extended by [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md) (`SessionStart:fork`, `trusted-header-auth`, `undocumented-payment-timeout`, failed-run OAuth `authDiagnostic`, and per-envelope `isAgyTransient404`) and [ADR 0107](0107-codex-lifecycle-hooks-compaction-recovery-and-session-search-parity.md) (extending fresh-anchor `SessionStart:compact` recovery and schema v3 session search to OpenAI Codex `0.179+`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (making the no-map hint name the standalone path for `/tedy:dev` and `/tedy:tester`).",
       "decisionBullets": [
         "**Session, KB, API, and NFC path hygiene (`plugin/lib/session-search.mjs`, `plugin/lib/kb-args.mjs`, `plugin/lib/kb-search.mjs`, `plugin/lib/api-request.mjs`, `plugin/lib/project-m",
         "Bump `session-search.mjs` `SCHEMA_VERSION` to `\"3\"` inside an atomic `BEGIN IMMEDIATE` migration, add 1-pass stack-based `O(n)` `stripHostWrappers` (ASCII-only case fold preserving",
@@ -5836,6 +5840,10 @@
         },
         {
           "id": "0107",
+          "kind": "extends"
+        },
+        {
+          "id": "0111",
           "kind": "extends"
         }
       ],
@@ -5873,7 +5881,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved complementary Cycle 2 hardening on `v0.80.0` / Claude Code `2.1.352`, following [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md)). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md), [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md), [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md), and [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved complementary Cycle 2 hardening on `v0.80.0` / Claude Code `2.1.352`, following [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md)). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md), [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md), [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md), and [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (grading `undocumented-payment-timeout` on a final-message question in headless Claude runs).",
       "decisionBullets": [
         "**Claude Code `SessionStart:fork` parity (`plugin/hooks/hooks.json`, `docs/specs/gates.md`, `docs/specs/caching-and-context.md`):** Expand the first `SessionStart` matcher from `st",
         "**Clean-room `trusted-header-auth` static security rule (`plugin/lib/domain-check-rules.mjs`, `plugin/evals/verified/upper-layer-precision.json`, `docs/specs/roles.md`):** Add line",
@@ -5908,7 +5916,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0111",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0106"
       ],
@@ -6068,7 +6081,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 3 mechanical audit, gate, and smoke upgrade on `v0.83.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md` or `agent-core.md`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 3 mechanical audit, gate, and smoke upgrade on `v0.83.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md` or `agent-core.md`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (adding read-only `git worktree list`, `git sparse-checkout list`, `node -v` and five source mutants, `48` in total).",
       "decisionBullets": [
         "**Close gate mutation radar to `12/12` (`uncovered=0`) and enforce it as an audit ratchet (`plugin/lib/kit-audit-mutations.mjs`, `plugin/lib/kit-audit.mjs`):**",
         "Add 21 real `count === 1` source mutants (`43` total) covering every single gate file in `plugin/gates/*.mjs` (`context-firewall-gate`, `git-gate`, `host-write-gate`, `infra-gate`,",
@@ -6091,7 +6104,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0111",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0109"
       ],
@@ -6102,6 +6120,54 @@
         "plugin/lib/kit-audit-mutations.mjs",
         "plugin/lib/kit-audit.mjs",
         "plugin/lib/kit-telemetry.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0111",
+      "file": "docs/adr/0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md",
+      "title": "Gate false denies on valid reads, tester temp helper files, standalone no-map hint, and headless eval grading that can see a question",
+      "date": "2026-12-22",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md).",
+      "decisionBullets": [
+        "**Tester shell reads survive redirects (`plugin/gates/tester-gate.mjs`).** Tokenise each segment with `commandWords` and drop unquoted redirects with `withoutRedirects(tokens, quot",
+        "**Tester may write helper files in the system temp directory, outside the workspace and any git worktree (`plugin/gates/tester-gate.mjs`).** A `Write` or `Edit` is allowed when bot",
+        "**Two more read-only git forms and the Node version (`plugin/gates/reviewer-gate.mjs`).** Allow `git worktree list` with `--porcelain`, `-v`, `--verbose` or `-z`, allow exactly `gi",
+        "**A release-asset URL behind a runner is not GitHub work (`plugin/lib/shell-unreadable.mjs`).** `githubInCode` strips `https://github.com/<owner>/<repo>/releases/download/<tag>/<fi",
+        "**Standalone hint (`plugin/lib/project-marker.mjs`).** Inside a git work tree with no map, `noMapHint` names the standalone path for `/tedy:dev` and `/tedy:tester` and keeps `/tedy",
+        "**Headless eval grading, auth and permissions (`plugin/lib/verified-eval.mjs`).**"
+      ],
+      "predecessors": [
+        {
+          "id": "0054",
+          "kind": "extends"
+        },
+        {
+          "id": "0105",
+          "kind": "extends"
+        },
+        {
+          "id": "0106",
+          "kind": "extends"
+        },
+        {
+          "id": "0109",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0111"
+      ],
+      "livePaths": [
+        "plugin/gates/reviewer-gate.mjs",
+        "plugin/gates/tester-gate.mjs",
+        "plugin/lib/kit-audit-mutations.mjs",
+        "plugin/lib/project-marker.mjs",
+        "plugin/lib/shell-unreadable.mjs",
+        "plugin/lib/verified-eval.mjs"
       ],
       "historicalPaths": []
     }
@@ -7570,6 +7636,30 @@
       "target": "0108",
       "kind": "extends",
       "clause": "Extended by [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (adds real source mutants for `PreSkillShellCommand`, `decodedFileExecCa"
+    },
+    {
+      "source": "0111",
+      "target": "0054",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside th"
+    },
+    {
+      "source": "0111",
+      "target": "0105",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (making the no-map hint name the standalone path for `/tedy:dev` and "
+    },
+    {
+      "source": "0111",
+      "target": "0106",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (grading `undocumented-payment-timeout` on a final-message question i"
+    },
+    {
+      "source": "0111",
+      "target": "0109",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (adding read-only `git worktree list`, `git sparse-checkout list`, `n"
     }
   ],
   "movedPaths": {
@@ -9789,7 +9879,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -10061,7 +10152,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         }
       ],
@@ -10775,9 +10867,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/reviewer-gate.mjs": {
-      "totalAdrs": 18,
-      "headAdr": "0109",
+      "totalAdrs": 19,
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0109",
         "0103",
         "0098",
@@ -10801,7 +10894,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -10820,9 +10914,10 @@
       ]
     },
     "plugin/gates/tester-gate.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0109",
+      "totalAdrs": 7,
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0109",
         "0108",
         "0103",
@@ -10836,7 +10931,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         }
       ],
@@ -10908,7 +11004,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -11142,7 +11239,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -11684,7 +11782,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -12324,9 +12423,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit-mutations.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0109",
+      "totalAdrs": 3,
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0109",
         "0102"
       ],
@@ -12516,7 +12616,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -13185,9 +13286,10 @@
       ]
     },
     "plugin/lib/project-marker.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0105",
+      "totalAdrs": 3,
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0105",
         "0037"
       ],
@@ -13859,9 +13961,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-unreadable.mjs": {
-      "totalAdrs": 11,
-      "headAdr": "0108",
+      "totalAdrs": 12,
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0108",
         "0103",
         "0094",
@@ -14132,9 +14235,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 13,
-      "headAdr": "0106",
+      "totalAdrs": 14,
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0106",
         "0105",
         "0103",
@@ -14672,7 +14776,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         }
       ],
@@ -14782,7 +14887,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         }
       ],
@@ -15058,7 +15164,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -16873,7 +16980,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -17128,7 +17236,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         }
       ],
@@ -17733,7 +17842,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -17798,7 +17908,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -18033,7 +18144,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -18386,7 +18498,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -18669,7 +18782,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -20053,7 +20167,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         },
         {
@@ -20394,7 +20509,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         }
       ],
@@ -20414,7 +20530,8 @@
             "0061 (amends)",
             "0095 (extends)",
             "0103 (extends)",
-            "0108 (extends)"
+            "0108 (extends)",
+            "0111 (extends)"
           ]
         }
       ],
@@ -23204,6 +23321,11 @@
     {
       "from": "plugin/gates/tester-gate.mjs",
       "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/tester-gate.mjs",
+      "to": "plugin/lib/shell-program-arguments.mjs",
       "kind": "imports"
     },
     {
@@ -34663,6 +34785,51 @@
     },
     {
       "from": "plugin/tests/v084-mutation-radar-12of12-reviewer-remote-preskill-smoke.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-gate-false-denies.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-gate-false-denies.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-gate-false-denies.test.mjs",
+      "to": "plugin/gates/tester-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-gate-false-denies.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-standalone-no-map-hint.test.mjs",
+      "to": "plugin/lib/project-map.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-standalone-no-map-hint.test.mjs",
+      "to": "plugin/lib/project-marker.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-standalone-no-map-hint.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-verified-eval-headless.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v085-verified-eval-headless.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

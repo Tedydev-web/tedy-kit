@@ -103,6 +103,7 @@ function safeGitTagList(args) {
 }
 
 const REMOTE_NAME = /^[A-Za-z0-9._-]+$/;
+const WORKTREE_LIST_FLAGS = new Set(["--porcelain", "-v", "--verbose", "-z"]);
 
 function safeGitRemote(args) {
   if (!args.length) return true;
@@ -134,6 +135,8 @@ export function gitVerdict(segment, args) {
   if (sub === "branch" && rest.length === 1 && rest[0] === "--show-current") return { decision: "allow" };
   if (sub === "tag") return safeGitTagList(rest) ? { decision: "allow" } : refuse(segment, "only read-only git tag -l/--list is allowed");
   if (sub === "remote") return safeGitRemote(rest) ? { decision: "allow" } : refuse(segment, "only read-only git remote (-v/--verbose or get-url) is allowed");
+  if (sub === "worktree") return rest[0] === "list" && rest.slice(1).every((arg) => WORKTREE_LIST_FLAGS.has(arg)) ? { decision: "allow" } : refuse(segment, "only read-only git worktree list is allowed");
+  if (sub === "sparse-checkout") return rest.length === 1 && rest[0] === "list" ? { decision: "allow" } : refuse(segment, "only read-only git sparse-checkout list is allowed");
   if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);
   if (
     rest.some(
@@ -183,6 +186,7 @@ export function ghVerdict(segment, args) {
 }
 
 function nodeVerdict(segment, args, cwd, example) {
+  if (args.length === 1 && (args[0] === "-v" || args[0] === "--version")) return { decision: "allow" };
   const [script, sub, ...rest] = args;
   if (!script || script.startsWith("-")) return refuse(segment, "node runs code");
   const path = example ? script : real(resolve(cwd, expandHome(script)));
