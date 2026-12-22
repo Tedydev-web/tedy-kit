@@ -50,6 +50,15 @@ test("operate runs every infra command through infra-run.mjs as a plain Bash com
   const status = text.split("\n").find((line) => line.startsWith("| `status ")) ?? "";
   assert.match(status, /`jenkins-promote`.*jenkins last-build <job>/);
   assert.match(status, /`amplify-pointer`.*aws amplify list-jobs --app-id <app> --branch-name <branch>.*`SUCCEED`.*commitId/);
+  assert.match(status, /`jenkins-multibranch`: `read --sha <sha> -- jenkins last-build <job>\/<branch>`.*`-p <confirm_param>=true` on prod.*`revision matches --sha` or `revision differs from --sha`.*`live:` line of `preview <map>\/<env> --sha <branch head> -- <trigger>`.*git ls-remote origin refs\/heads\/<branch>/);
+  assert.match(section(text, "### Promote"), /A `jenkins-multibranch` run only queues a build, and the build number it prints .* is the confirmation.*until it shows build `#<n>` as `SUCCESS` with `revision matches --sha`\. A run that printed no number .*failed build never shows.* is a failed check to report/);
+  const plan = text.split("\n").find((line) => line.startsWith("| `plan promote ")) ?? "";
+  assert.match(plan, /`jenkins-multibranch` it is `jenkins build <job>\/<branch> -p <select…>`.*branch head.*its rollback is the map's `deploy\.rollback`/);
+  const secret = section(text, "### Secret set");
+  assert.match(secret, /No pair: propose one from the repository's Jenkinsfile and the pass store's entry names/);
+  assert.match(secret, /folder credential store of the target's job, then of each parent folder, then in the system store, and writes only when exactly one store holds it/);
+  assert.match(secret, /`pass:<store file>` with the file's `\.gpg`, whose `<entry>` below is that path without `pass:` and `\.gpg`/);
+  assert.match(secret, /`pass git ls-files <folder>`, dotfile entries such as `\.env\.dev\.pass\.gpg` included.*`pass ls <name>` or `pass show <name>` prints a value/);
   assert.doesNotMatch(text, /--profile /);
 });
 

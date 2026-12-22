@@ -111,7 +111,7 @@
     { "id": "weakened-tests", "module": "plugin/lib/weakened-tests.mjs" }
   ],
   "trackers": ["github", "none", "openproject"],
-  "deployers": ["amplify-pointer", "jenkins-promote"],
+  "deployers": ["amplify-pointer", "jenkins-multibranch", "jenkins-promote"],
   "radar": "plugin/shared/radar-sources.json",
   "graph": "docs/kit-graph.json",
   "specs": [

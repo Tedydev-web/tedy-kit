@@ -29,6 +29,9 @@ This page states how `tedy-kit` separates engine code from personal configuratio
 - **Registered deployer packs (`kit.manifest.json` `deployers`):**
   - `plugin/deployers/amplify-pointer/`
   - `plugin/deployers/jenkins-promote/` (backed by `plugin/deployers/jenkins-job.mjs` and `plugin/deployers/jenkins-rest-client.mjs`)
+  - `plugin/deployers/jenkins-multibranch/` (same backing)
+
+`jenkins-multibranch` and `amplify-pointer` read the branch head with `git ls-remote origin refs/heads/<branch>` in the mapped repository (`plugin/deployers/git-branch-head.mjs`). A `jenkins-multibranch` target maps each `envs` key, a branch of a multibranch job, to an environment. Its trigger is `build <job>/<branch>` with the `select` parameters. The trigger argv carries no SHA; `--sha` must equal the branch head, which preflight pins as the SHA it deploys. The live SHA is the git revision of the newest successful build whose remote URL matches the repository's `origin`. On a prod environment whose target names `confirm_param`, only builds with that parameter `true` count. No matching revision, or more than one, fails loudly. For every Jenkins pack, `last-build` output prints each git revision a build records, with its remotes. For a multibranch branch job read with `--sha`, it adds `revision matches --sha` or `revision differs from --sha`. A `jenkins-credential:<id>` sync looks for `<id>` in the folder credential store of the paired target's job, then of each parent folder, then in the system store. It writes only when exactly one store holds `<id>`, and refuses none or several, naming the stores tried. With no paired job, only the system store is tried.
 
 ## Component lifecycle and 4-layer graph via `kit.manifest.json`, `docs/kit-graph.json`, and `scripts/kit-ctl.mjs`
 

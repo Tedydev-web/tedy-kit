@@ -211,7 +211,7 @@ export async function main(args, { env = process.env, write = (text) => process.
         }
         const [program, ...rest] = execArgv;
         const owner = packOwning(argv);
-        result = owner?.execute ? await owner.execute({ argv, context, input }) : await execute(program, rest, { env: vars, input });
+        result = owner?.execute ? await owner.execute({ argv, context, input, sha }) : await execute(program, rest, { env: vars, input });
       } finally {
         if (secretDir) rmSync(secretDir, { recursive: true, force: true });
       }
