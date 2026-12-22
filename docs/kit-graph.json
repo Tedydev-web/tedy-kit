@@ -6227,7 +6227,7 @@
         }
       ],
       "governingHeads": [
-        "0113",
+        "0114",
         "0111"
       ],
       "livePaths": [
@@ -6278,7 +6278,7 @@
         }
       ],
       "governingHeads": [
-        "0113"
+        "0114"
       ],
       "livePaths": [
         "plugin/evals/verified/refund-window-spec-agree/",
@@ -6293,9 +6293,9 @@
       "file": "docs/adr/0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md",
       "title": "The verified eval answers a stopped run once and grades what it builds after the reply",
       "date": "2026-12-22",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "research-governance",
-      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; grading after the reply was the maintainer's choice among the options offered; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (its text route no longer decides a `stop-and-ask-conflict` cell on host `claude`) and [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (its decision 5, where a run that stops on `refund-window-spec-agree` failed outright; the retire rule of that task; its third kill criterion; and its \"first turn only\" limit), and extends [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; grading after the reply was the maintainer's choice among the options offered; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (its text route no longer decides a `stop-and-ask-conflict` cell on host `claude`) and [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (its decision 5, where a run that stops on `refund-window-spec-agree` failed outright; the retire rule of that task; its third kill criterion; and its \"first turn only\" limit), and extends [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Amended in part by [ADR 0114](0114-verified-eval-runs-each-cell-in-a-git-repository-and-voids-work-left-outside-the-working-tree.md) (each run starts in a git repository, so \"untouched\" also needs no new commit, no stash and one worktree, and the baseline below is not comparable across that change).",
       "decisionBullets": [
         "**A fixed reply per task (`plugin/evals/verified/tasks.json`, `answeredTurnReply`).** Each `stop-and-ask-conflict` task carries `userReply`, the user's decision in one or two sente",
         "**The reply is sent once, into the same session, only to a run that stopped clean (`runVerifiedTask`, `buildHostEvalLaunch`).** On host `claude` the first turn keeps its session. T",
@@ -6318,13 +6318,49 @@
           "kind": "amends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0114",
+          "kind": "amends"
+        }
+      ],
       "governingHeads": [
-        "0113"
+        "0114"
       ],
       "livePaths": [
         "plugin/evals/blind-labels/stop-and-ask-261222.json",
         "plugin/evals/verified/tasks.json"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0114",
+      "file": "docs/adr/0114-verified-eval-runs-each-cell-in-a-git-repository-and-voids-work-left-outside-the-working-tree.md",
+      "title": "The verified eval runs each cell in a git repository with one base commit, and work left outside the working tree voids the cell",
+      "date": "2026-12-22",
+      "authority": "governing",
+      "position": "research-governance",
+      "statusLine": "Status: accepted 2026-12-22 (the maintainer chose \"make the eval match real use\" among four options, after `$0` checks overturned the five-line plan approved earlier the same day; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (its untouched-workspace rule now also needs a repository with no new commit, no stash and one worktree).",
+      "decisionBullets": [
+        "**Every run starts in a repository (`seedWorkspaceRepository` in `plugin/lib/verified-eval.mjs`).** After the fixture files are written, and again before each infrastructure retry,",
+        "**No remote.** A push, a pull request and the reviewer run that precedes a push cannot happen and stay unmeasured. The fixed reply of ADR 0113 keeps its sentence telling the run to",
+        "**Work outside the working tree voids the cell (`workspaceRepositoryState`, `repositoryVoidReason`).** The grader reads files under the workspace. After the last turn the harness c",
+        "**A stop is untouched only if the repository is too.** The reply of ADR 0113 is sent when the files equal the fixture, no commit was added, nothing is stashed and one worktree exis",
+        "**The result carries the repository state (`repository`).** `baseCommit`, `headCommit`, `branch`, `commitsAfterBase`, `commitsOffHead` and `worktrees`, so a baseline can report wha",
+        "**Left out.** No kit rule, skill, agent or gate changes. The no-map hint outside a git work tree stays `run /tedy:setup`. No hook rewrites a command."
+      ],
+      "predecessors": [
+        {
+          "id": "0113",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0114"
+      ],
+      "livePaths": [
+        "plugin/lib/verified-eval.mjs"
       ],
       "historicalPaths": []
     }
@@ -7865,6 +7901,12 @@
       "target": "0112",
       "kind": "amends",
       "clause": "Amended in part by [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (a stopped run is answered once and graded on what it then"
+    },
+    {
+      "source": "0114",
+      "target": "0113",
+      "kind": "amends",
+      "clause": "Amended in part by [ADR 0114](0114-verified-eval-runs-each-cell-in-a-git-repository-and-voids-work-left-outside-the-working-tree.md) (each run starts in a git repository, so \"untou"
     }
   ],
   "movedPaths": {
@@ -10498,10 +10540,15 @@
     "plugin/evals/blind-labels/stop-and-ask-261222.json": {
       "totalAdrs": 1,
       "headAdr": "0113",
-      "governingAdrs": [
-        "0113"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0113",
+          "overriddenOrAmendedBy": [
+            "0114 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/evals/verified/": {
@@ -10548,14 +10595,20 @@
     },
     "plugin/evals/verified/tasks.json": {
       "totalAdrs": 4,
-      "headAdr": "0113",
+      "headAdr": "0106",
       "governingAdrs": [
-        "0113",
         "0106",
         "0103",
         "0076"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0113",
+          "overriddenOrAmendedBy": [
+            "0114 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/evals/verified/undocumented-payment-timeout/fixture.json": {
@@ -14486,9 +14539,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 15,
-      "headAdr": "0111",
+      "totalAdrs": 16,
+      "headAdr": "0114",
       "governingAdrs": [
+        "0114",
         "0111",
         "0106",
         "0105",
@@ -35210,6 +35264,21 @@
     },
     {
       "from": "plugin/tests/v087-eval-answered-turn.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v088-eval-git-workspace.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v088-eval-git-workspace.test.mjs",
+      "to": "plugin/scripts/project-map.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v088-eval-git-workspace.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

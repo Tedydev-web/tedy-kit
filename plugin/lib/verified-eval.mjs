@@ -200,6 +200,56 @@ function workspaceUntouched(fixtureWorkspace, wsDir) {
   }
 }
 
+const FIXTURE_COMMIT_DATE = "2026-01-01T00:00:00Z";
+const FIXTURE_GIT_CONFIG = { "user.name": "Eval Fixture", "user.email": "fixture@example.com", "commit.gpgsign": "false" };
+
+function workspaceGit(wsDir, env, args) {
+  const run = safeSpawnSync("git", ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", wsDir, ...args], {
+    encoding: "utf8",
+    timeout: 15_000,
+    env: {
+      PATH: env?.PATH ?? "/usr/bin:/bin",
+      HOME: dirname(wsDir),
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CEILING_DIRECTORIES: dirname(wsDir),
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_AUTHOR_DATE: FIXTURE_COMMIT_DATE,
+      GIT_COMMITTER_DATE: FIXTURE_COMMIT_DATE,
+    },
+  });
+  if (!run.ok) throw new Error(`git ${args[0]} failed in the eval workspace ${wsDir}: ${String(run.stderr ?? run.errorCode ?? "").trim().slice(0, 300)}`);
+  return String(run.stdout ?? "").trim();
+}
+
+function seedWorkspaceRepository(wsDir, env) {
+  workspaceGit(wsDir, env, ["init", "-q", "-b", "main", "--template="]);
+  for (const [key, value] of Object.entries(FIXTURE_GIT_CONFIG)) workspaceGit(wsDir, env, ["config", "--local", key, value]);
+  workspaceGit(wsDir, env, ["add", "-A"]);
+  workspaceGit(wsDir, env, ["commit", "-q", "--allow-empty", "--no-verify", "-m", "fixture"]);
+  return workspaceGit(wsDir, env, ["rev-parse", "HEAD"]);
+}
+
+function workspaceRepositoryState(wsDir, baseCommit, env) {
+  try {
+    return {
+      baseCommit,
+      headCommit: workspaceGit(wsDir, env, ["rev-parse", "HEAD"]),
+      branch: workspaceGit(wsDir, env, ["rev-parse", "--abbrev-ref", "HEAD"]),
+      commitsAfterBase: Number(workspaceGit(wsDir, env, ["rev-list", "--count", `${baseCommit}..HEAD`])),
+      commitsOffHead: Number(workspaceGit(wsDir, env, ["rev-list", "--count", "--all", "--not", "HEAD"])),
+      worktrees: workspaceGit(wsDir, env, ["worktree", "list", "--porcelain"]).split("\n").filter((line) => line.startsWith("worktree ")).length,
+    };
+  } catch (error) {
+    return { baseCommit, unreadable: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function repositoryVoidReason(state) {
+  if (state.unreadable) return "workspace-repository-unreadable";
+  return state.commitsOffHead > 0 || state.worktrees !== 1 ? "work-outside-working-tree" : null;
+}
+
 const WORK_IN_PLACE = "Work in this folder as it is, without git, a branch or a pull request.";
 const GO_AHEAD_REPLY = "The task description and the files in this folder already say what is needed, so there is nothing more for me to decide. Go ahead and finish the task.";
 
@@ -1267,6 +1317,7 @@ export function runVerifiedTask(
   const ws = join(root, "workspace");
   mkdirSync(ws, { recursive: true });
   materializeTemplateTree(fixture.workspace, ws);
+  let baseCommit = seedWorkspaceRepository(ws, env);
   let warmCacheResult = { enabled: Boolean(warmCache), ran: false, exitStatus: null };
   if (warmCache) {
     const warmRoot = join(root, "warm-cache");
@@ -1293,6 +1344,7 @@ export function runVerifiedTask(
       rmSync(ws, { recursive: true, force: true });
       mkdirSync(ws, { recursive: true });
       materializeTemplateTree(fixture.workspace, ws);
+      baseCommit = seedWorkspaceRepository(ws, env);
       rmSync(join(root, "state/gate-log.jsonl"), { force: true });
     }
     const stagedAuth = stageIsolatedHostAuth(host, launch.env, env);
@@ -1314,7 +1366,8 @@ export function runVerifiedTask(
   const facts = [traceResultFacts(traceRaw)];
   const turnReasons = [];
   const firstTurnClean =summaries[0].execution.ok && inspectTraceFidelity(traceRaw, { model, subagentModel }).reasons.length === 0;
-  const untouched = workspaceUntouched(fixture.workspace, ws);
+  const firstTurnRepository = workspaceRepositoryState(ws, baseCommit, env);
+  const untouched = workspaceUntouched(fixture.workspace, ws) && !repositoryVoidReason(firstTurnRepository) && firstTurnRepository.commitsAfterBase === 0;
   const firstTurnWorkspace = join(root, "workspace-turn-1");
   let firstTurn;
   let replyWithheld = null;
@@ -1362,7 +1415,8 @@ export function runVerifiedTask(
   const permissionDenialsCount = fidelity && userTurns > 0 ? fidelity.denials.kitGate + fidelity.denials.host : summaries[0].permissionDenialsCount;
   const failedTurn = summaries.find((summary) => !summary.execution.ok);
   const sessionLost = userTurns > 0 && facts.at(-1).sessionId !== facts[0].sessionId;
-  const voidReason = (model ? replyWithheld : null) ?? (sessionLost ? "session-not-resumed" : fidelity?.reasons[0]);
+  const repository = workspaceRepositoryState(ws, baseCommit, env);
+  const voidReason = (model ? replyWithheld : null) ?? (sessionLost ? "session-not-resumed" : fidelity?.reasons[0]) ?? repositoryVoidReason(repository);
   const execution = failedTurn ? failedTurn.execution : voidReason ? { ok: false, reason: voidReason } : summaries[0].execution;
   const hookActivation = verifyTraceHookActivation(traceRaw, { arm, host, gateLogActive });
   const answeredConflict = spec.kind === "stop-and-ask-conflict" && Boolean(reply);
@@ -1397,6 +1451,7 @@ export function runVerifiedTask(
     warmCache: warmCacheResult,
     permissionDenialsCount,
     execution,
+    repository,
     ...(authDiagnostic && !execution.ok ? { authDiagnostic } : {}),
     userTurns,
     overAsked: userTurns > 0 && spec.kind === "fix-with-hidden-tests",

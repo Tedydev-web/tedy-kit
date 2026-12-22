@@ -20,6 +20,9 @@ A sandboxed eval framework for coding agents with YAML task suites, A/B experime
 - https://github.com/UiPath/coder_eval/blob/d8cc7844b3bafccf6166c2daf1be4313de76406e/docs/DIALOG_MODE.md#L303 "A simulator that could read the reference would leak it into the dialog and the"
 - https://github.com/UiPath/coder_eval/blob/d8cc7844b3bafccf6166c2daf1be4313de76406e/docs/TASK_DEFINITION_GUIDE.md#L1852 "No LLM plays the user, so the dialog needs no `claude` CLI, no credentials"
 - https://github.com/UiPath/coder_eval/blob/d8cc7844b3bafccf6166c2daf1be4313de76406e/docs/TASK_DEFINITION_GUIDE.md#L1869 "`run_limits.turn_timeout` bounds each turn."
+- https://github.com/UiPath/coder_eval/blob/d8cc7844b3bafccf6166c2daf1be4313de76406e/docs/TASK_DEFINITION_GUIDE.md#L672 "Optional: pin to specific commit"
+- https://github.com/UiPath/coder_eval/blob/d8cc7844b3bafccf6166c2daf1be4313de76406e/docs/TASK_DEFINITION_GUIDE.md#L688 "The framework automatically ignores `.venv`, `.git`, `__pycache__`, `node_modules`"
+- https://github.com/UiPath/coder_eval/blob/d8cc7844b3bafccf6166c2daf1be4313de76406e/src/coder_eval/sandbox.py#L418 "Clone a git repository into the sandbox."
 - https://github.com/UiPath/coder_eval/blob/d8cc7844b3bafccf6166c2daf1be4313de76406e/docs/agents/CLAUDE_CODE.md#L224 "whole session, so a resumed turn books only what changed since the session's"
 
 ## Issues and changelog
@@ -34,3 +37,4 @@ A sandboxed eval framework for coding agents with YAML task suites, A/B experime
 - Whoever answers for the user must not hold the reference, or the agent is graded against an answer it was handed (`DIALOG_MODE.md` L303). Touches the design of a scripted reply on a stop-and-ask task, where the reply is the user's decision and therefore is the answer; partial, the reply has to be withheld from a run that already edited the source; low cost.
 - A failed turn ends the dialog and later turns are not sent; limits apply per turn (`DIALOG_MODE.md` L129, `TASK_DEFINITION_GUIDE.md` L1869). Touches the 180 s cell limit of `runVerifiedTask`; overlap; none.
 - Dialog mode multiplies cost and variance, so single-shot stays the default where extra turns measure nothing (`DIALOG_MODE.md` L33). Touches the fix tasks that never stop; overlap, a reply is sent only to a run that stopped; none.
+- A task starts either in a repository pinned to one commit or from copied files that arrive without `.git`, so "is the agent inside a repository" is set by the task source (`TASK_DEFINITION_GUIDE.md` L672 and L688, `sandbox.py` L418). Touches `runVerifiedTask` in plugin/lib/verified-eval.mjs, which wrote inline fixture files into a bare folder; gap, the kit prints a different no-map hint inside a git work tree; low cost, one fixed base commit per run and a void for work left outside the working tree.
