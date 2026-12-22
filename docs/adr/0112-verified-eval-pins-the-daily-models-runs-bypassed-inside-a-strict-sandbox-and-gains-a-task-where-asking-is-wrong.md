@@ -32,10 +32,11 @@ The verified eval of ADR 0075 compares a kit arm with a no-plugin arm on committ
 - Claude Code Bash sandboxing docs (Anthropic official docs, studied 2026-12-22, via web)
   - card: claude-dev-rethinking-best-practices
   - https://code.claude.com/docs/en/sandboxing "Bash sandboxing isn't a security boundary."
+  - https://code.claude.com/docs/en/sandboxing "Claude Code runs these tools itself, so the sandbox doesn't limit them."
   - https://code.claude.com/docs/en/sandbox-setup "By default, Claude can ask to retry a command outside the sandbox, such as after the command fails."
   - https://code.claude.com/docs/en/sandbox-setup "By default, Claude's commands run outside the sandbox when sandboxing is unavailable, such as when bubblewrap isn't installed."
   - Lesson: With permissions bypassed, the sandbox contains mistakes only if retries outside it are turned off and a missing sandbox stops the run; even then it is a guard against accidents, not against a hostile task.
-  - Taken: `allowUnsandboxedCommands: false`, `failIfUnavailable: true`, a closed network and writes bounded to the run root, plus a cell-level `containment-off` error read from the `init` event.
+  - Taken: `allowUnsandboxedCommands: false`, `failIfUnavailable: true`, a closed network and command writes bounded to the run root, the permission key that keeps the file tools inside the working directories, plus a cell-level `containment-off` error read from the `init` event.
   - Not taken: `acceptEdits` with sandbox auto-allow, because the host still refuses heredoc and variable commands in both arms there (`2` of `3` refusals in the measured kit cell), and bypass without a sandbox, because nothing would bound a wrong command on the maintainer's machine.
 - nano-step/eval-harness (MIT, studied 2026-12-22, via github)
   - card: eval-harness
