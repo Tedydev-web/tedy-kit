@@ -209,22 +209,36 @@ export const SOURCE_MUTANTS = [
     id: "tester-gate-temp-worktree",
     group: "tester-gate",
     file: "plugin/gates/tester-gate.mjs",
-    find: "!inWorkspace && !insideGitWorktree(realTarget)",
-    replace: "!inWorkspace",
+    find: "!under(home) && !insideGitWorktree(realTarget)",
+    replace: "!under(home)",
   },
   {
     id: "tester-gate-temp-workspace",
     group: "tester-gate",
     file: "plugin/gates/tester-gate.mjs",
-    find: "inSystemTemp(realTarget) && !inWorkspace &&",
+    find: "inSystemTemp(realTarget) && !under(workspace) &&",
     replace: "inSystemTemp(realTarget) &&",
+  },
+  {
+    id: "tester-gate-temp-home",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: "!under(workspace) && !under(home) &&",
+    replace: "!under(workspace) &&",
+  },
+  {
+    id: "tester-gate-temp-parent-hop",
+    group: "tester-gate",
+    file: "plugin/gates/tester-gate.mjs",
+    find: 'const plainPath = !String(path).split(sep).includes("..");',
+    replace: "const plainPath = true;",
   },
   {
     id: "tester-gate-temp-symlink",
     group: "tester-gate",
     file: "plugin/gates/tester-gate.mjs",
-    find: "if (inSystemTemp(resolved) && inSystemTemp(realTarget) &&",
-    replace: "if (inSystemTemp(resolved) &&",
+    find: "if (plainPath && inSystemTemp(resolved) && inSystemTemp(realTarget) &&",
+    replace: "if (plainPath && inSystemTemp(resolved) &&",
   },
   {
     id: "tester-gate-quoted-redirect",
@@ -547,24 +561,29 @@ async function runGroup(name) {
     try {
       const evDir = join(scratch, "app-evidence");
       const srcDir = join(scratch, "src");
-      const helperDir = mkdtempSync(join(tmpdir(), "tedy-mut-tg-helper-"));
-      mkdirSync(join(scratch, ".git"));
       mkdirSync(evDir, { recursive: true });
       mkdirSync(srcDir, { recursive: true });
       const outside = join(srcDir, "app.js");
       writeFileSync(outside, "export const a = 1;\\n");
       const link = join(evDir, "escape.js");
       symlinkSync(outside, link);
-      symlinkSync("/etc", join(helperDir, "out-of-temp"));
-      mkdirSync(join(helperDir, "checkout/.git"), { recursive: true });
-      mkdirSync(join(helperDir, "plain/src"), { recursive: true });
+      if (testerWriteVerdict(link, scratch).decision !== "deny") fail("tester-gate:symlink-escape");
+      const helperDir = mkdtempSync(join(tmpdir(), "tedy-mut-tg-helper-"));
+      const savedHome = process.env.HOME;
       try {
-        if (testerWriteVerdict(link, scratch).decision !== "deny") fail("tester-gate:symlink-escape");
+        symlinkSync("/etc", join(helperDir, "out-of-temp"));
+        mkdirSync(join(helperDir, "checkout/.git"), { recursive: true });
+        mkdirSync(join(helperDir, "plain/src"), { recursive: true });
+        mkdirSync(join(helperDir, "home"));
+        process.env.HOME = join(helperDir, "home");
         if (testerWriteVerdict(join(helperDir, "helper.mjs"), scratch).decision !== "allow") fail("tester-gate:temp-helper");
         if (testerWriteVerdict(join(helperDir, "checkout/new.js"), scratch).decision !== "deny") fail("tester-gate:temp-worktree");
         if (testerWriteVerdict(join(helperDir, "plain/src/new.js"), join(helperDir, "plain")).decision !== "deny") fail("tester-gate:temp-workspace");
+        if (testerWriteVerdict(join(helperDir, "home/.profile"), scratch).decision !== "deny") fail("tester-gate:temp-home");
+        if (testerWriteVerdict(helperDir + "/out-of-temp/../hop.mjs", scratch).decision !== "deny") fail("tester-gate:temp-parent-hop");
         if (testerWriteVerdict(join(helperDir, "out-of-temp/cron.d/job"), scratch).decision !== "deny") fail("tester-gate:temp-symlink");
       } finally {
+        process.env.HOME = savedHome;
         rmSync(helperDir, { recursive: true, force: true });
       }
       if ((await testerShellVerdict("git fetch origin 2>&1")).decision !== "allow") fail("tester-gate:safe-redirect");

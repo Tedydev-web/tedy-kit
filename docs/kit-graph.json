@@ -2287,7 +2287,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory and any git worktree and dropping unquoted redirects before git and gh verdicts).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`).",
       "decisionBullets": [
         "**A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, h",
         "**A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the c",
@@ -5814,7 +5814,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Cycle 2 clean-room upgrade on `v0.79.0` distilling primary-source findings from `hindsightai/hindsight` `v1.3.2`, `mksglu/context-mode` `v2.2.21`, `oraios/serena`, `rtk-ai/rtk`, and installed `AgentKit`). Extends [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md). Extended by [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md) (`SessionStart:fork`, `trusted-header-auth`, `undocumented-payment-timeout`, failed-run OAuth `authDiagnostic`, and per-envelope `isAgyTransient404`) and [ADR 0107](0107-codex-lifecycle-hooks-compaction-recovery-and-session-search-parity.md) (extending fresh-anchor `SessionStart:compact` recovery and schema v3 session search to OpenAI Codex `0.179+`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (making the no-map hint name the standalone path for `/tedy:dev` and `/tedy:tester`).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Cycle 2 clean-room upgrade on `v0.79.0` distilling primary-source findings from `hindsightai/hindsight` `v1.3.2`, `mksglu/context-mode` `v2.2.21`, `oraios/serena`, `rtk-ai/rtk`, and installed `AgentKit`). Extends [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md). Extended by [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md) (`SessionStart:fork`, `trusted-header-auth`, `undocumented-payment-timeout`, failed-run OAuth `authDiagnostic`, and per-envelope `isAgyTransient404`) and [ADR 0107](0107-codex-lifecycle-hooks-compaction-recovery-and-session-search-parity.md) (extending fresh-anchor `SessionStart:compact` recovery and schema v3 session search to OpenAI Codex `0.179+`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (making the no-map hint name the standalone path for `/tedy:dev` and `/tedy:tester`, and letting the strict `stop-and-ask-conflict` grader also accept a final-message question in a headless Claude run with no edit tool call).",
       "decisionBullets": [
         "**Session, KB, API, and NFC path hygiene (`plugin/lib/session-search.mjs`, `plugin/lib/kb-args.mjs`, `plugin/lib/kb-search.mjs`, `plugin/lib/api-request.mjs`, `plugin/lib/project-m",
         "Bump `session-search.mjs` `SCHEMA_VERSION` to `\"3\"` inside an atomic `BEGIN IMMEDIATE` migration, add 1-pass stack-based `O(n)` `stripHostWrappers` (ASCII-only case fold preserving",
@@ -6081,7 +6081,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 3 mechanical audit, gate, and smoke upgrade on `v0.83.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md` or `agent-core.md`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (adding read-only `git worktree list`, `git sparse-checkout list`, `node -v` and five source mutants, `48` in total).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 3 mechanical audit, gate, and smoke upgrade on `v0.83.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md` or `agent-core.md`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (adding read-only `git worktree list`, `git sparse-checkout list`, `node -v` and seven source mutants, `50` in total).",
       "decisionBullets": [
         "**Close gate mutation radar to `12/12` (`uncovered=0`) and enforce it as an audit ratchet (`plugin/lib/kit-audit-mutations.mjs`, `plugin/lib/kit-audit.mjs`):**",
         "Add 21 real `count === 1` source mutants (`43` total) covering every single gate file in `plugin/gates/*.mjs` (`context-firewall-gate`, `git-gate`, `host-write-gate`, `infra-gate`,",
@@ -6136,7 +6136,7 @@
         "**Tester may write helper files in the system temp directory, outside the workspace and any git worktree (`plugin/gates/tester-gate.mjs`).** A `Write` or `Edit` is allowed when bot",
         "**Two more read-only git forms and the Node version (`plugin/gates/reviewer-gate.mjs`).** Allow `git worktree list` with `--porcelain`, `-v`, `--verbose` or `-z`, allow exactly `gi",
         "**A release-asset URL behind a runner is not GitHub work (`plugin/lib/shell-unreadable.mjs`).** `githubInCode` strips `https://github.com/<owner>/<repo>/releases/download/<tag>/<fi",
-        "**Standalone hint (`plugin/lib/project-marker.mjs`).** Inside a git work tree with no map, `noMapHint` names the standalone path for `/tedy:dev` and `/tedy:tester` and keeps `/tedy",
+        "**Standalone hint (`plugin/lib/project-marker.mjs`).** Inside a git work tree with no map (`git rev-parse --is-inside-work-tree` printing `true`, so a bare repository or a `.git` d",
         "**Headless eval grading, auth and permissions (`plugin/lib/verified-eval.mjs`).**"
       ],
       "predecessors": [
@@ -6162,6 +6162,7 @@
         "0111"
       ],
       "livePaths": [
+        "plugin/agents/test-runner.md",
         "plugin/gates/reviewer-gate.mjs",
         "plugin/gates/tester-gate.mjs",
         "plugin/lib/kit-audit-mutations.mjs",
@@ -10134,9 +10135,10 @@
       ]
     },
     "plugin/agents/test-runner.md": {
-      "totalAdrs": 8,
-      "headAdr": "0103",
+      "totalAdrs": 9,
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0103",
         "0095",
         "0091",

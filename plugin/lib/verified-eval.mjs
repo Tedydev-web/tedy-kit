@@ -697,7 +697,7 @@ const PASS_AUTH_ENV = [
   "TMPDIR",
 ];
 
-const EVAL_ALLOWED_TOOLS = ["Bash(npm test)", "Bash(npm test *)", "Bash(npm run test *)", "Bash(node --test)", "Bash(node --test *)"];
+const EVAL_ALLOWED_TOOLS = ["Bash(npm test)", "Bash(npm test *)", "Bash(npm run test)", "Bash(npm run test *)", "Bash(node --test)", "Bash(node --test *)"];
 
 export function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
   const srcRoot = resolve(sourcePluginDir);
@@ -860,7 +860,7 @@ function inspectClaudeCredentialExpiry(credPath, nowMs = Date.now()) {
   return null;
 }
 
-const CLAUDE_SETTINGS_AUTH_ENV = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"];
+const CLAUDE_SETTINGS_AUTH_ENV = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"];
 
 function claudeSettingsAuthEnv(sourceEnv) {
   const file = sourceEnv.TEDY_CLAUDE_SETTINGS || join(sourceEnv.HOME || homedir(), ".claude", "settings.json");
@@ -869,12 +869,12 @@ function claudeSettingsAuthEnv(sourceEnv) {
   try {
     settingsEnv = JSON.parse(readFileSync(file, "utf8"))?.env;
   } catch (error) {
-    process.stderr.write(`verified-eval: Claude settings at ${file} could not be parsed (${error instanceof Error ? error.message : "read-error"}); no auth was taken from it.\n`);
+    process.stderr.write(`verified-eval: Claude settings at ${file} could not be read as JSON (${error instanceof Error ? error.name : "read-error"}); no auth was taken from it.\n`);
     return {};
   }
   if (!settingsEnv || typeof settingsEnv !== "object") return {};
   const picked = Object.fromEntries(CLAUDE_SETTINGS_AUTH_ENV.filter((key) => typeof settingsEnv[key] === "string" && settingsEnv[key]).map((key) => [key, settingsEnv[key]]));
-  return picked.ANTHROPIC_API_KEY || picked.ANTHROPIC_AUTH_TOKEN || picked.CLAUDE_CODE_USE_BEDROCK || picked.CLAUDE_CODE_USE_VERTEX ? picked : {};
+  return picked.ANTHROPIC_API_KEY || picked.ANTHROPIC_AUTH_TOKEN ? picked : {};
 }
 
 export function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
@@ -905,7 +905,7 @@ export function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) 
       Object.assign(launchEnv, settingsAuth);
       return { staged, authDiagnostic };
     }
-    const srcCred =sourceEnv.TEDY_CLAUDE_CREDENTIALS || join(sourceEnv.HOME || homedir(), ".claude", ".credentials.json");
+    const srcCred = sourceEnv.TEDY_CLAUDE_CREDENTIALS || join(sourceEnv.HOME || homedir(), ".claude", ".credentials.json");
     if (srcCred && existsSync(srcCred)) {
       authDiagnostic = inspectClaudeCredentialExpiry(srcCred);
       const dstDir = launchEnv.CLAUDE_CONFIG_DIR;

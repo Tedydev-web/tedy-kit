@@ -2,6 +2,7 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 import { evaluate as gitEvaluate } from "../gates/git-gate.mjs";
@@ -45,6 +46,11 @@ test("a temp path stays refused inside a git worktree, through a symlink that le
   assert.equal(testerWriteVerdict("src/app.mjs", plain).decision, "deny");
   assert.equal(testerWriteVerdict("helper.mjs", plain).decision, "deny");
   assert.equal(testerWriteVerdict(join(scratch, "helper.mjs"), plain).decision, "allow");
+
+  assert.equal(testerWriteVerdict(`${scratch}/out-of-temp/../hop.mjs`, "/repo/wt").decision, "deny");
+  assert.equal(testerWriteVerdict(`${scratch}/nested/../hop.mjs`, "/repo/wt").decision, "deny");
+  assert.equal(testerWriteVerdict(join(homedir(), ".profile"), "/repo/wt").decision, "deny");
+  assert.equal(testerWriteVerdict(join(homedir(), "notes/helper.mjs"), "/repo/wt").decision, "deny");
   assert.equal(testerWriteVerdict("/etc/hosts", "/repo/wt").decision, "deny");
 });
 

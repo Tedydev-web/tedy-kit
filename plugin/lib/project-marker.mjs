@@ -58,5 +58,5 @@ export function noMapHint(cwd, maps, script) {
   const normPrefix = `${String(cwd ?? "").normalize("NFC").replace(/\/$/, "")}/`;
   const below = maps.filter((entry) => (entry.map?.paths ?? []).some((path) => String(path ?? "").normalize("NFC").startsWith(normPrefix)));
   if (below.length) return `maps below it: ${below.map((entry) => `${entry.map.name} (${entry.map.paths[0]})`).join(", ")}; cd into the folder of the project this task belongs to (ask the user when it is unclear), then run node ${script} resolve again before anything else`;
-  return git(cwd, ["rev-parse", "--is-inside-work-tree"]).ok ? STANDALONE_HINT : "run /tedy:setup";
+  return git(cwd, ["rev-parse", "--is-inside-work-tree"]).out === "true" ? STANDALONE_HINT : "run /tedy:setup";
 }

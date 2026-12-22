@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { real, realDeep } from "../lib/cli-registry.mjs";
@@ -55,9 +55,11 @@ export function testerWriteVerdict(path, cwd) {
   const inEvidence = (candidate) => dirname(candidate).split(sep).some((part) => part.endsWith("-evidence"));
   if (inEvidence(resolved) && inEvidence(realTarget)) return { decision: "allow" };
   const workspace = real(resolve(cwd));
-  const inWorkspace = realTarget === workspace || realTarget.startsWith(`${workspace}${sep}`);
-  if (inSystemTemp(resolved) && inSystemTemp(realTarget) && !inWorkspace && !insideGitWorktree(realTarget)) return { decision: "allow" };
-  return refuse(path, "the tester writes files only inside the evidence folder, or in the system temp directory outside the workspace and any git worktree");
+  const home = real(homedir());
+  const under = (root) => realTarget === root || realTarget.startsWith(`${root}${sep}`);
+  const plainPath = !String(path).split(sep).includes("..");
+  if (plainPath && inSystemTemp(resolved) && inSystemTemp(realTarget) && !under(workspace) && !under(home) && !insideGitWorktree(realTarget)) return { decision: "allow" };
+  return refuse(path, "the tester writes files only inside the evidence folder, or in the system temp directory outside the workspace, the home directory and any git worktree");
 }
 
 export async function run() {

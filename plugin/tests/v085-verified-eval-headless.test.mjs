@@ -94,7 +94,7 @@ test("both Claude arms may run the fixture's tests, and no other Bash command is
     assert.ok(at !== -1, arm);
     const allowed = [];
     for (let index = at + 1; index < launch.argv.length && !launch.argv[index].startsWith("--"); index += 1) allowed.push(launch.argv[index]);
-    assert.deepEqual(allowed, ["Bash(npm test)", "Bash(npm test *)", "Bash(npm run test *)", "Bash(node --test)", "Bash(node --test *)"], arm);
+    assert.deepEqual(allowed, ["Bash(npm test)", "Bash(npm test *)", "Bash(npm run test)", "Bash(npm run test *)", "Bash(node --test)", "Bash(node --test *)"], arm);
     assert.equal(launch.argv.at(-2), "--", arm);
     const readable = launch.argv.filter((_, index) => launch.argv[index - 1] === "--add-dir");
     assert.deepEqual(readable, arm === "kit" ? [join(runRoot, "plugin-bundle")] : [], arm);

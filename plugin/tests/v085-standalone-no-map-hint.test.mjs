@@ -33,6 +33,7 @@ test("outside a git repository, below a marker and above mapped projects the hin
   assert.equal(noMapHint("/elsewhere", [], SCRIPT), "run /tedy:setup");
   assert.equal(noMapHint(plain, [], SCRIPT), "run /tedy:setup");
   const repo = gitRepo();
+  assert.equal(noMapHint(join(repo, ".git"), [], SCRIPT), "run /tedy:setup");
   const child = join(repo, "apps/web");
   mkdirSync(child, { recursive: true });
   const below = noMapHint(repo, [{ file: "web.json", map: { name: "web", paths: [child] } }], SCRIPT);
