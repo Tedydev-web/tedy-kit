@@ -2,6 +2,8 @@ import { infraEntry, isObject, listOr, objectOr, refName, tierOf } from "./deplo
 import { packEnvHooks, packOwning } from "./deployers.mjs";
 import { awsWords } from "./infra-classify-aws.mjs";
 import { dockerTarget } from "./infra-classify-containers.mjs";
+import { classifyPass } from "./infra-classify-tools.mjs";
+import { shownArgv } from "./infra-run-preview.mjs";
 import { sshWords } from "./infra-classify.mjs";
 import { expandHome } from "./shell-segments.mjs";
 
@@ -72,6 +74,7 @@ export function conflict(context, argv) {
   if (program === "kubectl") return "the inventory names no kube context, so the runner cannot pin kubectl to an environment";
   if (program === "pass" && args[0] === "insert") return null;
   if (program === "pass" && args[0] === "git" && args.includes("push")) return `run \`git -C ${context.passRoot ?? "<pass store>"} push\` as a plain command of its own; git-gate holds a pass-store push for one-way [AP-<8hex>] approval`;
+  if (program === "pass" && classifyPass(args).cls === "R0") return `run \`${shownArgv(["pass", ...args])}\` as a plain command of its own; it prints no entry values, so the infra gate lets it run without the runner`;
   if (program === "pass") return "the runner reads pass entries itself and never prints them";
   if (program === "curl" || program === "wget") return `the runner cannot authenticate ${program}; run a CI server's calls through the command its deployer pack names`;
   return null;

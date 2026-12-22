@@ -417,6 +417,10 @@ test("secret set writes pass through the runner: the value comes from an input f
   const seen = [made.stdout, preview.stdout, preview.stderr, ran.stdout, ran.stderr, ws.leftovers().replace(/"stdin":"[^"]*"/g, "")].join("\n");
   for (const form of ["fake-new-pw-111", "fake-new-222", "fake-s3cr3t-value", "fake-token-789", Buffer.from(NEW).toString("base64")]) assert.ok(!seen.includes(form), form);
   assert.match(ws.run(["preview", "shop/prod", "--", "pass", "git", "push"]).stderr, /refused: run `git -C .* push` as a plain command of its own/);
+  assert.match(ws.run(["read", "shop/prod", "--", "pass", "git", "ls-files", "projects/amplify-app"]).stderr, /refused: run `pass git ls-files projects\/amplify-app` as a plain command of its own; it prints no entry values/);
+  assert.match(ws.run(["read", "shop/prod", "--", "pass", "git", "ls-files", "projects/my app"]).stderr, /refused: run `pass git ls-files 'projects\/my app'` as a plain command of its own/);
+  assert.match(ws.run(["read", "shop/prod", "--", "pass", "find", "projects"]).stderr, /refused: run `pass find projects` as a plain command of its own/);
+  assert.match(ws.run(["read", "shop/prod", "--", "pass", "show", entry]).stderr, /refused: the runner reads pass entries itself and never prints them/);
 });
 
 test("the drift read-back checks the AWS identity first, and an environment with no AWS profile is not read back", () => {

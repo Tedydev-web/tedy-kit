@@ -24867,7 +24867,17 @@
     },
     {
       "from": "plugin/lib/infra-run-env.mjs",
+      "to": "plugin/lib/infra-classify-tools.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/infra-run-env.mjs",
       "to": "plugin/lib/infra-classify.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/infra-run-env.mjs",
+      "to": "plugin/lib/infra-run-preview.mjs",
       "kind": "imports"
     },
     {
