@@ -5095,7 +5095,7 @@
       "date": "2026-12-10",
       "authority": "governing",
       "position": "instruction-writing",
-      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds 22 real SUT code mutations, metamorphic `equiv`, targeted Layer-2 checks, and 3-set gate coverage radar to `kit-audit.mjs`), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (settles the 2026-12-17 dated kill-criterion review, adds read-only `git remote` inspection to `reviewer-gate.mjs`, and closes the gate mutation radar to `12/12` with `uncovered=0` ratchet).",
+      "statusLine": "Status: accepted 2026-12-10 (user decision: approved Batch A mechanical fixes from the combined `prompt-audit` + `harness-audit` of `tedy-kit v0.64.1`, deferring behavioral prompt/workflow changes for one-at-a-time Step 7 measurement). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts in `reviewer-gate.mjs` and concrete loop/path examples in `reviewer.md`), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (adds 22 real SUT code mutations, metamorphic `equiv`, targeted Layer-2 checks, and 3-set gate coverage radar to `kit-audit.mjs`), [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (settles the 2026-12-17 dated kill-criterion review, adds read-only `git remote` inspection to `reviewer-gate.mjs`, and closes the gate mutation radar to `12/12` with `uncovered=0` ratchet), and [ADR 0110](0110-agent-core-diet-review-convergence-cap-reviewer-live-paths-and-three-host-advisor.md) (Batch B prose diet cutting `agent-core.md` below 190 lines, 3-round review convergence cap, `>300`-line reading reconciliation, live `<plugin>` script-path guidance in `reviewer.md`, and 3-host `advisor` alignment).",
       "decisionBullets": [
         "**Synchronize all gate denials and skill/tracker references to ADR 0067 `[AP-<8hex>]` (`H1`).**",
         "Rewrite stale raw-permission-prompt copy in `plugin/gates/git-gate.mjs`, `plugin/gates/infra-gate.mjs`, `plugin/lib/shell-unreadable.mjs`, `plugin/skills/review-pr/references/follo",
@@ -5129,6 +5129,10 @@
         },
         {
           "id": "0109",
+          "kind": "extends"
+        },
+        {
+          "id": "0110",
           "kind": "extends"
         }
       ],
@@ -5450,7 +5454,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (fixes non-JSON `tedy sync` Codex summary and adds two-phase multi-host sync precheck + exact `n === 1` `AGENTS.md` marker validation), and [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md) (trims routine Codex `PreCompact` notices and adds trap-first, judge key-order, and silence-pair eval helpers), and [ADR 0107](0107-codex-lifecycle-hooks-compaction-recovery-and-session-search-parity.md) (adds Codex `PostToolUse` push-report/grant-revocation, `PreCompact` -> `SessionStart:compact` recovery, `Stop` decision nudge, and `session-search.mjs` Codex transcript indexing).",
+      "statusLine": "Status: accepted 2026-12-17 (user-approved multi-host, configuration, evaluation, and gate-precision upgrade on `v0.76.5`). Extends [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md), [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room distribution acceptance + `.git`-free archive smoke), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md) (fixes non-JSON `tedy sync` Codex summary and adds two-phase multi-host sync precheck + exact `n === 1` `AGENTS.md` marker validation), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md) (trims routine Codex `PreCompact` notices and adds trap-first, judge key-order, and silence-pair eval helpers), [ADR 0107](0107-codex-lifecycle-hooks-compaction-recovery-and-session-search-parity.md) (adds Codex `PostToolUse` push-report/grant-revocation, `PreCompact` -> `SessionStart:compact` recovery, `Stop` decision nudge, and `session-search.mjs` Codex transcript indexing), and [ADR 0110](0110-agent-core-diet-review-convergence-cap-reviewer-live-paths-and-three-host-advisor.md) (aligns `plugin/skills/advisor/SKILL.md` wording to three-host Claude Code, Antigravity, and Codex parity).",
       "decisionBullets": [
         "**First-class OpenAI Codex `0.178+` host adapter (`plugin/lib/codex-build.mjs`, `plugin/lib/codex-hook.mjs`, `plugin/lib/host-sync.mjs`, `plugin/lib/tedy-cli.mjs`, `plugin/lib/prof",
         "Add `buildCodexPlugin` and `syncCodex` in `plugin/lib/codex-build.mjs` compiling `.codex-plugin/plugin.json`, `skills/tedy-<role>/` (rewriting `AskUserQuestion` -> `request_user_in",
@@ -5488,6 +5492,10 @@
         },
         {
           "id": "0107",
+          "kind": "extends"
+        },
+        {
+          "id": "0110",
           "kind": "extends"
         }
       ],
@@ -6102,6 +6110,45 @@
         "plugin/lib/kit-audit-mutations.mjs",
         "plugin/lib/kit-audit.mjs",
         "plugin/lib/kit-telemetry.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0110",
+      "file": "docs/adr/0110-agent-core-diet-review-convergence-cap-reviewer-live-paths-and-three-host-advisor.md",
+      "title": "Confound-isolated prose diet (`agent-core.md` < 190 lines), 3-round review convergence cap, `reviewer.md` live-path enforcement, and three-host `advisor` alignment",
+      "date": "2026-12-18",
+      "authority": "governing",
+      "position": "instruction-writing",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 4 — ADR 0093 Batch B prose and workflow improvements stacked strictly after the mechanical mutation-radar PR, with `+0` changes to gate or library runtime code). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md).",
+      "decisionBullets": [
+        "**Trim `plugin/shared/agent-core.md` to `< 190` lines (`138` lines) without removing any core law:**",
+        "Unwrap redundant hard-wrapped prose lines, condense the 10-line default `./docs` ASCII tree into a 1-line list, and inline the 4-line step-check template while preserving all 15 se",
+        "**Add 3-round review convergence cap and reconcile `>300`-line reading (`plugin/skills/review-pr/references/follow-up.md`, `plugin/skills/review-pr/SKILL.md`):**",
+        "Add Step 5 (`Convergence cap (3 rounds)`) under `## Re-review` in `plugin/skills/review-pr/references/follow-up.md` stopping incremental comments/replies only on a recurring 3-roun",
+        "Reconcile Step 4 (`4. **Read.**`) in `plugin/skills/review-pr/SKILL.md` (`every file in the diff (files >300 lines: rg -n + needed slice)`) with `plugin/agents/reviewer.md` while k",
+        "**Eliminate worktree script-copy denies and document `git remote` in `plugin/agents/reviewer.md`:**"
+      ],
+      "predecessors": [
+        {
+          "id": "0093",
+          "kind": "extends"
+        },
+        {
+          "id": "0100",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0110"
+      ],
+      "livePaths": [
+        "plugin/agents/reviewer.md",
+        "plugin/shared/agent-core.md",
+        "plugin/skills/advisor/SKILL.md",
+        "plugin/skills/review-pr/SKILL.md",
+        "plugin/skills/review-pr/references/follow-up.md"
       ],
       "historicalPaths": []
     }
@@ -7570,6 +7617,18 @@
       "target": "0108",
       "kind": "extends",
       "clause": "Extended by [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md) (adds real source mutants for `PreSkillShellCommand`, `decodedFileExecCa"
+    },
+    {
+      "source": "0110",
+      "target": "0093",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0098](0098-wave-b-figma-quote-verify-stale-checkout-reviewer-hints-and-style-registry.md) (adds live plugin path recovery hints for untrusted worktree read scripts"
+    },
+    {
+      "source": "0110",
+      "target": "0100",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0101](0101-red-test-freeze-offline-gate-invariants-and-archive-smoke.md) (fixes Codex Markdown rewriting for `deployers/` and `trackers/` and adds Codex clean-room"
     }
   ],
   "movedPaths": {
@@ -9979,9 +10038,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 27,
-      "headAdr": "0105",
+      "totalAdrs": 28,
+      "headAdr": "0110",
       "governingAdrs": [
+        "0110",
         "0105",
         "0104",
         "0103",
@@ -14725,9 +14785,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/agent-core.md": {
-      "totalAdrs": 6,
-      "headAdr": "0108",
+      "totalAdrs": 7,
+      "headAdr": "0110",
       "governingAdrs": [
+        "0110",
         "0108",
         "0100",
         "0093",
@@ -15435,9 +15496,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/advisor/SKILL.md": {
-      "totalAdrs": 5,
-      "headAdr": "0087",
+      "totalAdrs": 6,
+      "headAdr": "0110",
       "governingAdrs": [
+        "0110",
         "0087",
         "0086",
         "0072",
@@ -16747,9 +16809,10 @@
       ]
     },
     "plugin/skills/review-pr/SKILL.md": {
-      "totalAdrs": 20,
-      "headAdr": "0088",
+      "totalAdrs": 21,
+      "headAdr": "0110",
       "governingAdrs": [
+        "0110",
         "0088",
         "0085",
         "0067",
@@ -16962,9 +17025,10 @@
       ]
     },
     "plugin/skills/review-pr/references/follow-up.md": {
-      "totalAdrs": 9,
-      "headAdr": "0093",
+      "totalAdrs": 10,
+      "headAdr": "0110",
       "governingAdrs": [
+        "0110",
         "0093",
         "0078",
         "0025",
@@ -22424,6 +22488,11 @@
     {
       "from": "docs/specs/roles.md",
       "to": "plugin/skills/review-pr/SKILL.md",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
+      "to": "plugin/skills/review-pr/references/follow-up.md",
       "kind": "specifies"
     },
     {
@@ -34569,6 +34638,36 @@
     {
       "from": "plugin/tests/v083-preskill-evasion-doctor-ci-hardening.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-adr0110-prose-diet-and-review-convergence.test.mjs",
+      "to": "plugin/agents/reviewer.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-adr0110-prose-diet-and-review-convergence.test.mjs",
+      "to": "plugin/lib/kit-audit.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-adr0110-prose-diet-and-review-convergence.test.mjs",
+      "to": "plugin/shared/agent-core.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-adr0110-prose-diet-and-review-convergence.test.mjs",
+      "to": "plugin/skills/advisor/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-adr0110-prose-diet-and-review-convergence.test.mjs",
+      "to": "plugin/skills/review-pr/SKILL.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-adr0110-prose-diet-and-review-convergence.test.mjs",
+      "to": "plugin/skills/review-pr/references/follow-up.md",
       "kind": "tests"
     },
     {
