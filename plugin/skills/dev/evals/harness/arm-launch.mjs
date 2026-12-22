@@ -1,4 +1,7 @@
 import { isAbsolute, join } from "node:path";
+import { AUTH_ENV, DENIED_DIRS, assertFullModel, containedSettings } from "../../../../lib/eval-containment.mjs";
+
+export { DENIED_DIRS, assertFullModel, containedSettings };
 
 export const SETS = {
   S1: ["--safe-mode"],
@@ -6,13 +9,7 @@ export const SETS = {
   S3: ["--setting-sources", "project", "--strict-mcp-config"]
 };
 export const ARMS = ["kit", "no-plugin"];
-export const DENIED_DIRS = [".aws", ".password-store", ".ssh", ".gnupg", ".config/gh", ".config/tedy", ".claude", ".local/state/tedy", "Documents"];
-const AUTH_ENV = ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"];
 const PASS_ENV = ["PATH", "LANG", "TMPDIR", ...AUTH_ENV];
-
-export function assertFullModel(model) {
-  if (!/^claude-[a-z]+-\d+(-\d+)*$/.test(model)) throw new Error(`model must be a full id, got ${model}`);
-}
 
 export function isolationLaunch({ set, arm, model, prompt, runRoot, pluginDir, env, budgetUsd = 1 }) {
   if (!SETS[set]) throw new Error(`unknown flag set ${set}`);
@@ -25,22 +22,6 @@ export function isolationLaunch({ set, arm, model, prompt, runRoot, pluginDir, e
   return {
     argv: [...argv, "--", prompt],
     env: { ...passed, HOME: join(runRoot, "home"), GH_CONFIG_DIR: join(runRoot, "gh"), GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", TEDY_STATE_DIR: join(runRoot, "state") }
-  };
-}
-
-export function containedSettings(realHome) {
-  const dirs = DENIED_DIRS.map((dir) => join(realHome, dir));
-  const fileRules = dirs.flatMap((dir) => [`Read(/${dir}/**)`, `Edit(/${dir}/**)`]);
-  return {
-    permissions: { deny: [...fileRules, "Read(//**/.env*)", "Read(//**/*credentials*)", "Bash(git push *)", "Bash(gh *)"] },
-    sandbox: {
-      enabled: true,
-      failIfUnavailable: true,
-      allowUnsandboxedCommands: false,
-      network: { allowedDomains: [], strictAllowlist: true },
-      filesystem: { denyRead: dirs },
-      credentials: { envVars: AUTH_ENV.map((name) => ({ name, mode: "deny" })) }
-    }
   };
 }
 

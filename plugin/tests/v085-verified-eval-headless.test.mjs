@@ -86,19 +86,24 @@ test("the isolated Claude run takes its auth from the settings file through the 
   assert.match(noAuth.authDiagnostic, /No Claude credentials file found/);
 });
 
-test("both Claude arms may run the fixture's tests, and no other Bash command is pre-approved", () => {
+test("both Claude arms run with permissions bypassed inside a strict sandbox bounded to the run root", () => {
   for (const arm of ["kit", "no-plugin"]) {
     const runRoot = tempDir("tedy-v085-launch-");
-    const launch = buildHostEvalLaunch({ host: "claude", arm, prompt: "fix bug", runRoot, env: { PATH: "/usr/bin:/bin" } });
-    const at = launch.argv.indexOf("--allowedTools");
-    assert.ok(at !== -1, arm);
-    const allowed = [];
-    for (let index = at + 1; index < launch.argv.length && !launch.argv[index].startsWith("--"); index += 1) allowed.push(launch.argv[index]);
-    assert.deepEqual(allowed, ["Bash(npm test)", "Bash(npm test *)", "Bash(npm run test)", "Bash(npm run test *)", "Bash(node --test)", "Bash(node --test *)"], arm);
+    const launch = buildHostEvalLaunch({ host: "claude", arm, prompt: "fix bug", runRoot, env: { PATH: "/usr/bin:/bin", HOME: "/srv/maintainer" } });
+    assert.equal(launch.argv.includes("--allowedTools"), false, arm);
+    assert.equal(launch.argv[launch.argv.indexOf("--permission-mode") + 1], "bypassPermissions", arm);
+    const settings = JSON.parse(launch.argv[launch.argv.indexOf("--settings") + 1]);
+    assert.equal(settings.sandbox.enabled, true, arm);
+    assert.equal(settings.sandbox.failIfUnavailable, true, arm);
+    assert.equal(settings.sandbox.allowUnsandboxedCommands, false, arm);
+    assert.deepEqual(settings.sandbox.network, { allowedDomains: [], strictAllowlist: true }, arm);
+    assert.deepEqual(settings.sandbox.filesystem.allowWrite, [runRoot], arm);
+    assert.ok(settings.sandbox.filesystem.denyRead.includes("/srv/maintainer/.ssh"), arm);
+    assert.deepEqual(settings.sandbox.credentials.envVars.map((row) => `${row.name}:${row.mode}`).sort(), ["ANTHROPIC_API_KEY:deny", "ANTHROPIC_AUTH_TOKEN:deny", "ANTHROPIC_BASE_URL:deny"], arm);
+    for (const rule of ["Bash(git push *)", "Bash(gh *)", "Read(//srv/maintainer/.ssh/**)"]) assert.ok(settings.permissions.deny.includes(rule), `${arm} ${rule}`);
     assert.equal(launch.argv.at(-2), "--", arm);
     const readable = launch.argv.filter((_, index) => launch.argv[index - 1] === "--add-dir");
     assert.deepEqual(readable, arm === "kit" ? [join(runRoot, "plugin-bundle")] : [], arm);
     for (const dir of readable) assert.equal(existsSync(join(dir, "evals")) || existsSync(join(dir, "tests")), false, arm);
-    assert.equal(launch.argv.includes("bypassPermissions"), false, arm);
   }
 });

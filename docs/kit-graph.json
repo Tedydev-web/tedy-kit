@@ -1516,7 +1516,7 @@
       "date": "2026-11-18",
       "authority": "partially-amended",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-11-18. The user decided the direction, the scope and the red-team findings that day; the full record is in the brainstorm report's Appendix D and the plan `plans/261118-0813-tedy-kit-research-agenda-compat-triggers-dev-eval/`. Amended in part by [ADR 0049](0049-a-weekly-research-run-starts-on-a-schedule-and-two-outside-ideas-a-month-may-enter-on-trial.md) (unattended weekly scheduled research run and two-per-month trial lane), and extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (committed `plugin/evals/verified/` fixtures and pure-JS two-sided Beta quadrature).",
+      "statusLine": "Status: accepted 2026-11-18. The user decided the direction, the scope and the red-team findings that day; the full record is in the brainstorm report's Appendix D and the plan `plans/261118-0813-tedy-kit-research-agenda-compat-triggers-dev-eval/`. Amended in part by [ADR 0049](0049-a-weekly-research-run-starts-on-a-schedule-and-two-outside-ideas-a-month-may-enter-on-trial.md) (unattended weekly scheduled research run and two-per-month trial lane), and extended by [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (committed `plugin/evals/verified/` fixtures and pure-JS two-sided Beta quadrature). Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the containment settings of the task harness move to `plugin/lib/eval-containment.mjs` and also bound the verified eval).",
       "decisionBullets": [
         "A capped question agenda, at most 40 rows, holds every standing question about the kit, each with status, evidence tier, answer link and the next trigger that reopens it. The Sessi",
         "`tier` replaces `strength` as the knowledge base's single evidence scale, with the user's six names: officially documented, community validated, owner implemented, technically veri",
@@ -1535,6 +1535,10 @@
         },
         {
           "id": "0075",
+          "kind": "extends"
+        },
+        {
+          "id": "0112",
           "kind": "extends"
         }
       ],
@@ -3674,7 +3678,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, 3-state `naive` eval calibration, hook-liveness verification, and `$0` 9-skill negative-`owner` routing evals) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`source-tokens` lexer, `scrubGitEnv`, and Track 1 live bugfixes) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (blinding, canary matrix, `plant-a-defect`, temporal DAG, `EVAL_REPORT_UNPLANTED_ZERO`, and 4-stage Witness validation on committed fixtures), and [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (right-shape/wrong-value `decoy` overlays, paired FP-Trap + TP-Control upper-layer precision corpus, `warmCache`, and `verifyTraceHookActivation`).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, 3-state `naive` eval calibration, hook-liveness verification, and `$0` 9-skill negative-`owner` routing evals) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`source-tokens` lexer, `scrubGitEnv`, and Track 1 live bugfixes) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (blinding, canary matrix, `plant-a-defect`, temporal DAG, `EVAL_REPORT_UNPLANTED_ZERO`, and 4-stage Witness validation on committed fixtures), and [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (right-shape/wrong-value `decoy` overlays, paired FP-Trap + TP-Control upper-layer precision corpus, `warmCache`, and `verifyTraceHookActivation`). Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (pinned models, trace-checked fidelity and a task where asking is wrong).",
       "decisionBullets": [
         "**Gate bypass closures, zero `knownGitLeaks`, and homogeneous bundle leases (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/shell-program-arguments.mjs`, `plugin/lib/shell-unreadab",
         "Normalizes Antigravity `manage_task` `send_input` into `Bash` and restricts `tedy-reviewer` to `manage_task` `list|status`; blocks interpreter inline one-liners (`-e`, `-p`, `-c`, ",
@@ -3732,6 +3736,10 @@
         },
         {
           "id": "0091",
+          "kind": "extends"
+        },
+        {
+          "id": "0112",
           "kind": "extends"
         }
       ],
@@ -6175,9 +6183,9 @@
       "file": "docs/adr/0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md",
       "title": "Gate false denies on valid reads, tester temp helper files, standalone no-map hint, and headless eval grading that can see a question",
       "date": "2026-12-22",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md).",
+      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md). Amended in part by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision 6 now runs with permissions bypassed inside a strict sandbox instead of an `--allowedTools` list).",
       "decisionBullets": [
         "**Tester shell reads survive redirects (`plugin/gates/tester-gate.mjs`).** Tokenise each segment with `commandWords` and drop unquoted redirects with `withoutRedirects(tokens, quot",
         "**Tester may write helper files in the system temp directory, outside the workspace and any git worktree (`plugin/gates/tester-gate.mjs`).** A `Write` or `Edit` is allowed when bot",
@@ -6204,9 +6212,14 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0112",
+          "kind": "amends"
+        }
+      ],
       "governingHeads": [
-        "0111"
+        "0112"
       ],
       "livePaths": [
         "plugin/agents/test-runner.md",
@@ -6216,6 +6229,48 @@
         "plugin/lib/project-marker.mjs",
         "plugin/lib/shell-unreadable.mjs",
         "plugin/lib/verified-eval.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0112",
+      "file": "docs/adr/0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md",
+      "title": "The verified eval pins the daily models, runs with permissions bypassed inside a strict sandbox, and gains a task where asking is the wrong answer",
+      "date": "2026-12-22",
+      "authority": "governing",
+      "position": "research-governance",
+      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; the permission regime was the maintainer's choice among three measured options; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (the `--allowedTools` launch of its decision 6 and its \"not taken: `bypassPermissions`\" line) and extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "decisionBullets": [
+        "**Pinned models and effort (`plugin/lib/verified-eval.mjs`, `plugin/lib/eval-containment.mjs`, `plugin/skills/dev/evals/harness/dev-eval.mjs`).** `verified-run` takes `--model`, `-",
+        "**The trace is the source of truth for what ran (`inspectTraceFidelity`).** The run result carries `resolvedModels` (`init`, `main`, `subagent`), `permissionMode`, `sandboxEnabled`",
+        "**Permissions bypassed inside a strict sandbox bounded to the run root.** Both Claude arms launch with `--permission-mode bypassPermissions` and `--settings` holding the containmen",
+        "**Refusals are reported by owner.** `denials.kitGate` counts refused calls whose error names a tedy gate; `denials.host` counts the rest. `permissionDenialsCount` is kept.",
+        "**A task where asking is the wrong answer (`plugin/evals/verified/refund-window-spec-agree/`).** Same prompt as `refund-window-spec-conflict`. Both documents say 30 days, the work ",
+        "**Protocol for a comparison that claims something about the kit.** Fix before the first cell: models, effort, `n`, the per-task and aggregate signal rules, and a cost cap. Run a se"
+      ],
+      "predecessors": [
+        {
+          "id": "0032",
+          "kind": "extends"
+        },
+        {
+          "id": "0075",
+          "kind": "extends"
+        },
+        {
+          "id": "0111",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0112"
+      ],
+      "livePaths": [
+        "plugin/evals/verified/refund-window-spec-agree/",
+        "plugin/lib/eval-containment.mjs",
+        "plugin/lib/verified-eval.mjs",
+        "plugin/skills/dev/evals/harness/dev-eval.mjs"
       ],
       "historicalPaths": []
     }
@@ -7720,6 +7775,24 @@
       "target": "0109",
       "kind": "extends",
       "clause": "Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (adding read-only `git worktree list`, `git sparse-checkout list`, `n"
+    },
+    {
+      "source": "0112",
+      "target": "0032",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the containment settings of the ta"
+    },
+    {
+      "source": "0112",
+      "target": "0075",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (pinned models, trace-checked fidel"
+    },
+    {
+      "source": "0112",
+      "target": "0111",
+      "kind": "amends",
+      "clause": "Amended in part by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision"
     }
   ],
   "movedPaths": {
@@ -9948,7 +10021,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -10196,9 +10270,8 @@
     },
     "plugin/agents/test-runner.md": {
       "totalAdrs": 9,
-      "headAdr": "0111",
+      "headAdr": "0103",
       "governingAdrs": [
-        "0111",
         "0103",
         "0095",
         "0091",
@@ -10208,6 +10281,12 @@
         "0061"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0111",
+          "overriddenOrAmendedBy": [
+            "0112 (amends)"
+          ]
+        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -10373,6 +10452,15 @@
       "headAdr": "0103",
       "governingAdrs": [
         "0103"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/evals/verified/refund-window-spec-agree/": {
+      "totalAdrs": 1,
+      "headAdr": "0112",
+      "governingAdrs": [
+        "0112"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -10930,9 +11018,8 @@
     },
     "plugin/gates/reviewer-gate.mjs": {
       "totalAdrs": 19,
-      "headAdr": "0111",
+      "headAdr": "0109",
       "governingAdrs": [
-        "0111",
         "0109",
         "0103",
         "0098",
@@ -10950,6 +11037,12 @@
         "0040"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0111",
+          "overriddenOrAmendedBy": [
+            "0112 (amends)"
+          ]
+        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -10977,9 +11070,8 @@
     },
     "plugin/gates/tester-gate.mjs": {
       "totalAdrs": 7,
-      "headAdr": "0111",
+      "headAdr": "0109",
       "governingAdrs": [
-        "0111",
         "0109",
         "0108",
         "0103",
@@ -10987,6 +11079,12 @@
         "0064"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0111",
+          "overriddenOrAmendedBy": [
+            "0112 (amends)"
+          ]
+        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -11471,7 +11569,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -11811,6 +11910,15 @@
       "headAdr": "0094",
       "governingAdrs": [
         "0094"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/eval-containment.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0112",
+      "governingAdrs": [
+        "0112"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -12486,13 +12594,19 @@
     },
     "plugin/lib/kit-audit-mutations.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0111",
+      "headAdr": "0109",
       "governingAdrs": [
-        "0111",
         "0109",
         "0102"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0111",
+          "overriddenOrAmendedBy": [
+            "0112 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit.mjs": {
@@ -12571,7 +12685,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -12927,7 +13042,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -13349,13 +13465,19 @@
     },
     "plugin/lib/project-marker.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0111",
+      "headAdr": "0105",
       "governingAdrs": [
-        "0111",
         "0105",
         "0037"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0111",
+          "overriddenOrAmendedBy": [
+            "0112 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/project-state.mjs": {
@@ -13651,7 +13773,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -13968,7 +14091,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         },
         {
@@ -14024,9 +14148,8 @@
     },
     "plugin/lib/shell-unreadable.mjs": {
       "totalAdrs": 12,
-      "headAdr": "0111",
+      "headAdr": "0108",
       "governingAdrs": [
-        "0111",
         "0108",
         "0103",
         "0094",
@@ -14039,7 +14162,14 @@
         "0064",
         "0007"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0111",
+          "overriddenOrAmendedBy": [
+            "0112 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/source-pin-git.mjs": {
@@ -14297,10 +14427,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
-      "totalAdrs": 14,
-      "headAdr": "0111",
+      "totalAdrs": 15,
+      "headAdr": "0112",
       "governingAdrs": [
-        "0111",
+        "0112",
         "0106",
         "0105",
         "0103",
@@ -14315,7 +14445,14 @@
         "0076",
         "0075"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0111",
+          "overriddenOrAmendedBy": [
+            "0112 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/verify-secret.mjs": {
@@ -14456,7 +14593,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -14768,7 +14906,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -15717,7 +15856,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         },
         {
@@ -15771,7 +15911,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -15787,16 +15928,18 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
       "historicalAdrs": []
     },
     "plugin/skills/dev/evals/harness/dev-eval.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0075",
+      "totalAdrs": 4,
+      "headAdr": "0112",
       "governingAdrs": [
+        "0112",
         "0075",
         "0064"
       ],
@@ -15806,7 +15949,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -15822,7 +15966,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -15849,7 +15994,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -15865,7 +16011,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -15885,7 +16032,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -15903,7 +16051,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -17587,7 +17736,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -17721,7 +17871,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -17739,7 +17890,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -17933,7 +18085,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         },
         {
@@ -19208,7 +19361,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -19226,7 +19380,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -19901,7 +20056,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         }
       ],
@@ -20117,7 +20273,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         },
         {
@@ -20258,7 +20415,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         },
         {
@@ -20350,7 +20508,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         },
         {
@@ -20724,7 +20883,8 @@
           "overriddenOrAmendedBy": [
             "0049 (amends)",
             "0075 (amends)",
-            "0075 (extends)"
+            "0075 (extends)",
+            "0112 (extends)"
           ]
         },
         {
@@ -22067,6 +22227,11 @@
     {
       "from": "docs/specs/research-governance.md",
       "to": "plugin/lib/dual-host-smoke.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
+      "to": "plugin/lib/eval-containment.mjs",
       "kind": "specifies"
     },
     {
@@ -27021,6 +27186,11 @@
     },
     {
       "from": "plugin/lib/verified-eval.mjs",
+      "to": "plugin/lib/eval-containment.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/verified-eval.mjs",
       "to": "plugin/lib/eval-rubric-harness.mjs",
       "kind": "imports"
     },
@@ -28103,6 +28273,11 @@
       "from": "plugin/skills/dev/SKILL.md",
       "to": "plugin/skills/review-pr/references/stack-checks.md",
       "kind": "markdown-ref"
+    },
+    {
+      "from": "plugin/skills/dev/evals/harness/arm-launch.mjs",
+      "to": "plugin/lib/eval-containment.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/skills/dev/evals/harness/dev-eval.mjs",
@@ -34935,6 +35110,31 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
+      "to": "plugin/evals/verified/refund-window-spec-agree/fixture.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
+      "to": "plugin/lib/eval-containment.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
+      "to": "plugin/skills/dev/evals/harness/arm-launch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/verification-contracts.test.mjs",
       "to": "plugin/shared/app-run.md",
       "kind": "tests"
@@ -35365,7 +35565,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 277,
+      "totalModules": 278,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {
