@@ -5,7 +5,7 @@ This page states how `tedy-kit` classifies every action into three tiers so rout
 ## Zero shell `permissions.ask` rules
 
 - `plugin/lib/publish-approval-settings.mjs` retires all legacy `Bash(*...mjs*)` `permissions.ask` entries (`RETIRED_ASK_RULES`) plus deprecated `Write(/<state>/grants/**)` and installs the 2 `permissions.deny` rules (`Read`, `Edit`, where `Edit` covers all file-editing tools on Claude Code) protecting `<state>/grants/**`.
-- `plugin/scripts/profile.mjs` `doctor` fails if any retired `Bash` ask rule remains in `~/.claude/settings.json` and warns when either of the two grant-guard deny rules is missing (`profile-guard-gate.mjs` enforces `<state>/grants/` unconditionally across `Read`/`Grep`/`Glob`/`Edit`/`Write`/`Bash`); `profile.mjs publish-approval ask` repairs both.
+- `plugin/scripts/profile.mjs` `doctor` fails if any retired `Bash` ask rule remains in `~/.claude/settings.json`, warns when either of the two grant-guard deny rules is missing (`profile-guard-gate.mjs` enforces `<state>/grants/` unconditionally across `Read`/`Grep`/`Glob`/`Edit`/`Write`/`Bash`; `profile.mjs publish-approval ask` repairs both), and emits a non-destructive `env-template-rules` warning when broad `.env.*` deny rules lack trailing `!` carve-outs for `.example`/`.sample`/`.template`/`.schema`/`.dist` templates.
 
 ## Three-tier action model
 

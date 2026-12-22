@@ -32,6 +32,17 @@ test("local first-parent signal extraction handles files with spaces, deduplicat
   assert.equal(result.missing, 1);
   assert.equal(result.rows.length, 1);
   assert.equal(result.rows[0].basis, "same-file");
+
+  const prevTz = process.env.TZ;
+  process.env.TZ = "UTC";
+  try {
+    assert.equal(localHistory(dir, 0).length, 2);
+    assert.equal(localHistory(dir, 1000).length, 2);
+    assert.deepEqual(localHistory(dir, Date.now() + 365 * day), []);
+  } finally {
+    if (prevTz === undefined) delete process.env.TZ;
+    else process.env.TZ = prevTz;
+  }
 });
 
 test("72h inclusive, link before window, no unrelated, future or late fix", () => {

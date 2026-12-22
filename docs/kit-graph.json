@@ -22302,6 +22302,11 @@
     },
     {
       "from": "docs/specs/roles.md",
+      "to": "plugin/scripts/pr-env-names.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/roles.md",
       "to": "plugin/scripts/prd-section.mjs",
       "kind": "specifies"
     },
@@ -27588,6 +27593,11 @@
     {
       "from": "plugin/shared/scripted-checks.md",
       "to": "plugin/scripts/domain-check.mjs",
+      "kind": "cli-call"
+    },
+    {
+      "from": "plugin/shared/scripted-checks.md",
+      "to": "plugin/scripts/pr-env-names.mjs",
       "kind": "cli-call"
     },
     {
@@ -34658,6 +34668,56 @@
     {
       "from": "plugin/tests/v084-adr0110-prose-diet-and-review-convergence.test.mjs",
       "to": "plugin/skills/review-pr/references/follow-up.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/gates/infra-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/lib/env-safe.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/lib/infra-classify.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/lib/pr-env-names.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/shared/app-run.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/shared/scripted-checks.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/skills/devops/references/operate.md",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/tests/git-sibling-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v084-env-template-carveout-and-blind-set.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {

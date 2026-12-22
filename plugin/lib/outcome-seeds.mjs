@@ -41,8 +41,9 @@ export function localHistory(dir, since) {
     const branches = git(["for-each-ref", "--format=%(refname)", "refs/heads/main", "refs/heads/master"]).trim().split("\n");
     const ref = branches.find(b => b === "refs/heads/main") ?? branches.find(b => b === "refs/heads/master");
     if (!ref) return null;
+    const sinceArgs = Number.isFinite(since) && since > horizon ? ["--since=" + new Date(since - horizon).toISOString()] : [];
     const raw = git(["log", ref, "--first-parent", "--no-ext-diff", "--no-textconv", "--max-count=1001",
-      "--since=" + new Date(since - horizon).toISOString(), "-z", "--format=%x00%H%x00%ct%x00%B", "--name-only"]);
+      ...sinceArgs, "-z", "--format=%x00%H%x00%ct%x00%B", "--name-only"]);
     const commits = raw.split(/\0(?=[a-f0-9]{40,64}\0\d+\0)/).slice(1).map(record => {
       const [sha, seconds, message, ...names] = record.split("\0");
       return { sha, at: Number(seconds) * 1000, message, files: names.map(f => f.replace(/^\n/, "")).filter(Boolean) };
