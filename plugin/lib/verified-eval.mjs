@@ -703,9 +703,18 @@ function aliasPin(model) {
   return family ? { [`ANTHROPIC_DEFAULT_${family.toUpperCase()}_MODEL`]: model } : {};
 }
 
-export function evalContainmentSettings(realHome, runRoot) {
+const EVAL_DENIED_CREDENTIAL_PATHS = [".npmrc", ".netrc", ".git-credentials", ".docker", ".kube", ".config/gcloud", ".azure"];
+const EVAL_DENIED_TOOLS = ["WebFetch", "WebSearch"];
+const EVAL_DENIED_ENV = ["GEMINI_API_KEY", "GOOGLE_API_KEY"];
+
+function evalContainmentSettings(realHome, runRoot) {
   const settings = containedSettings(realHome);
+  const credentialPaths = EVAL_DENIED_CREDENTIAL_PATHS.map((rel) => join(realHome, rel));
+  settings.permissions.deny.push(...credentialPaths.flatMap((path) => [`Read(/${path})`, `Read(/${path}/**)`]), ...EVAL_DENIED_TOOLS);
+  settings.permissions.blockWritesOutsideWorkingDirectories = true;
   settings.sandbox.filesystem.allowWrite = [resolve(runRoot)];
+  settings.sandbox.filesystem.denyRead.push(...credentialPaths);
+  settings.sandbox.credentials.envVars.push(...EVAL_DENIED_ENV.map((name) => ({ name, mode: "deny" })));
   return settings;
 }
 
@@ -727,9 +736,11 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
   if (host !== "claude" && host !== "agy") throw new Error(`unsupported host "${host}"; expected claude or agy`);
   if (arm !== "kit" && arm !== "no-plugin") throw new Error(`unsupported arm "${arm}"; expected kit or no-plugin`);
   if (host === "claude") {
-    if (model) assertFullModel(model, { contextSuffix: true });
-    if (subagentModel) assertFullModel(subagentModel, { contextSuffix: true });
-    if (effort) assertEffort(effort);
+    if (model !== undefined) assertFullModel(model, { contextSuffix: true });
+    if (subagentModel !== undefined) assertFullModel(subagentModel, { contextSuffix: true });
+    if (effort !== undefined) assertEffort(effort);
+  } else if (subagentModel !== undefined || effort !== undefined) {
+    throw new Error(`a subagent model and an effort level are pinned only on host claude, got host ${host}`);
   }
   const root = resolve(runRoot);
   const home = join(root, "home");
@@ -866,6 +877,8 @@ export function summarizeExecution(proc, traceText, host) {
 
 const withoutContextSuffix = (model) => String(model ?? "").replace(/\[1m\]$/, "");
 
+const KIT_GATE_REFUSAL = /^(?!Permission to use )[^\n]*\btedy [\w -]*gate\b/;
+
 export function inspectTraceFidelity(traceText, { model, subagentModel } = {}) {
   let init = null;
   const main = new Set();
@@ -896,12 +909,12 @@ export function inspectTraceFidelity(traceText, { model, subagentModel } = {}) {
     if (!init) reasons.push("model-unverified");
     else if (withoutContextSuffix(init.model) !== wanted || [...main].some((name) => name !== wanted)) reasons.push("model-mismatch");
   }
-  if (subagentModel) {
-    const pinned = new Set([withoutContextSuffix(subagentModel), ...(model ? [withoutContextSuffix(model)] : [])]);
+  if (model || subagentModel) {
+    const pinned = new Set([model, subagentModel].filter(Boolean).map(withoutContextSuffix));
     if ([...subagent].some((name) => !pinned.has(name))) reasons.push("subagent-model-mismatch");
   }
   if (init && (init.permissionMode !== "bypassPermissions" || init.sandbox_enabled !== true)) reasons.push("containment-off");
-  const kitGate = denied.filter((row) => /tedy gate/.test(toolErrors.get(row?.tool_use_id) ?? "")).length;
+  const kitGate = denied.filter((row) => KIT_GATE_REFUSAL.test(toolErrors.get(row?.tool_use_id) ?? "")).length;
   return {
     resolvedModels: { init: init?.model ?? null, main: [...main], subagent: [...subagent] },
     permissionMode: init?.permissionMode ?? null,

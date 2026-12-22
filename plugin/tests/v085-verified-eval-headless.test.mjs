@@ -99,7 +99,7 @@ test("both Claude arms run with permissions bypassed inside a strict sandbox bou
     assert.deepEqual(settings.sandbox.network, { allowedDomains: [], strictAllowlist: true }, arm);
     assert.deepEqual(settings.sandbox.filesystem.allowWrite, [runRoot], arm);
     assert.ok(settings.sandbox.filesystem.denyRead.includes("/srv/maintainer/.ssh"), arm);
-    assert.deepEqual(settings.sandbox.credentials.envVars.map((row) => `${row.name}:${row.mode}`).sort(), ["ANTHROPIC_API_KEY:deny", "ANTHROPIC_AUTH_TOKEN:deny", "ANTHROPIC_BASE_URL:deny"], arm);
+    assert.deepEqual(settings.sandbox.credentials.envVars.map((row) => `${row.name}:${row.mode}`).sort(), ["ANTHROPIC_API_KEY:deny", "ANTHROPIC_AUTH_TOKEN:deny", "ANTHROPIC_BASE_URL:deny", "GEMINI_API_KEY:deny", "GOOGLE_API_KEY:deny"], arm);
     for (const rule of ["Bash(git push *)", "Bash(gh *)", "Read(//srv/maintainer/.ssh/**)"]) assert.ok(settings.permissions.deny.includes(rule), `${arm} ${rule}`);
     assert.equal(launch.argv.at(-2), "--", arm);
     const readable = launch.argv.filter((_, index) => launch.argv[index - 1] === "--add-dir");

@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 export const DENIED_DIRS = [".aws", ".password-store", ".ssh", ".gnupg", ".config/gh", ".config/tedy", ".claude", ".local/state/tedy", "Documents"];
 export const AUTH_ENV = ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"];
-export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
+const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
 
 export function assertFullModel(model, { contextSuffix = false } = {}) {
   const pattern = contextSuffix ? /^claude-[a-z]+-\d+(-\d+)*(\[1m\])?$/ : /^claude-[a-z]+-\d+(-\d+)*$/;

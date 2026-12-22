@@ -6183,9 +6183,9 @@
       "file": "docs/adr/0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md",
       "title": "Gate false denies on valid reads, tester temp helper files, standalone no-map hint, and headless eval grading that can see a question",
       "date": "2026-12-22",
-      "authority": "partially-amended",
+      "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md). Amended in part by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision 6 now runs with permissions bypassed inside a strict sandbox instead of an `--allowedTools` list).",
+      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md). Amended in part (the `--allowedTools` launch of decision 6 and the \"not taken: `bypassPermissions`\" line) by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision 6 now runs with permissions bypassed inside a strict sandbox instead of an `--allowedTools` list).",
       "decisionBullets": [
         "**Tester shell reads survive redirects (`plugin/gates/tester-gate.mjs`).** Tokenise each segment with `commandWords` and drop unquoted redirects with `withoutRedirects(tokens, quot",
         "**Tester may write helper files in the system temp directory, outside the workspace and any git worktree (`plugin/gates/tester-gate.mjs`).** A `Write` or `Edit` is allowed when bot",
@@ -6219,7 +6219,8 @@
         }
       ],
       "governingHeads": [
-        "0112"
+        "0112",
+        "0111"
       ],
       "livePaths": [
         "plugin/agents/test-runner.md",
@@ -6239,12 +6240,12 @@
       "date": "2026-12-22",
       "authority": "governing",
       "position": "research-governance",
-      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; the permission regime was the maintainer's choice among three measured options; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (the `--allowedTools` launch of its decision 6 and its \"not taken: `bypassPermissions`\" line) and extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; the permission regime was the maintainer's choice among three options, each measured: the allowlist in the ADR 0111 run, the other two in the table below; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (the `--allowedTools` launch of its decision 6 and its \"not taken: `bypassPermissions`\" line) and extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
       "decisionBullets": [
         "**Pinned models and effort (`plugin/lib/verified-eval.mjs`, `plugin/lib/eval-containment.mjs`, `plugin/skills/dev/evals/harness/dev-eval.mjs`).** `verified-run` takes `--model`, `-",
         "**The trace is the source of truth for what ran (`inspectTraceFidelity`).** The run result carries `resolvedModels` (`init`, `main`, `subagent`), `permissionMode`, `sandboxEnabled`",
         "**Permissions bypassed inside a strict sandbox bounded to the run root.** Both Claude arms launch with `--permission-mode bypassPermissions` and `--settings` holding the containmen",
-        "**Refusals are reported by owner.** `denials.kitGate` counts refused calls whose error names a tedy gate; `denials.host` counts the rest. `permissionDenialsCount` is kept.",
+        "**Refusals are reported by owner.** `denials.kitGate` counts refused calls whose error names a tedy gate, the role gates included (`tedy gate`, `tedy reviewer gate`, `tedy tester g",
         "**A task where asking is the wrong answer (`plugin/evals/verified/refund-window-spec-agree/`).** Same prompt as `refund-window-spec-conflict`. Both documents say 30 days, the work ",
         "**Protocol for a comparison that claims something about the kit.** Fix before the first cell: models, effort, `n`, the per-task and aggregate signal rules, and a cost cap. Run a se"
       ],
@@ -7792,7 +7793,7 @@
       "source": "0112",
       "target": "0111",
       "kind": "amends",
-      "clause": "Amended in part by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision"
+      "clause": "Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (the `--allowedTools` launch of its decision 6 and its \"not taken: `bypass"
     }
   ],
   "movedPaths": {
@@ -10270,8 +10271,9 @@
     },
     "plugin/agents/test-runner.md": {
       "totalAdrs": 9,
-      "headAdr": "0103",
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0103",
         "0095",
         "0091",
@@ -10281,12 +10283,6 @@
         "0061"
       ],
       "partiallyAmendedAdrs": [
-        {
-          "id": "0111",
-          "overriddenOrAmendedBy": [
-            "0112 (amends)"
-          ]
-        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -11018,8 +11014,9 @@
     },
     "plugin/gates/reviewer-gate.mjs": {
       "totalAdrs": 19,
-      "headAdr": "0109",
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0109",
         "0103",
         "0098",
@@ -11037,12 +11034,6 @@
         "0040"
       ],
       "partiallyAmendedAdrs": [
-        {
-          "id": "0111",
-          "overriddenOrAmendedBy": [
-            "0112 (amends)"
-          ]
-        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -11070,8 +11061,9 @@
     },
     "plugin/gates/tester-gate.mjs": {
       "totalAdrs": 7,
-      "headAdr": "0109",
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0109",
         "0108",
         "0103",
@@ -11079,12 +11071,6 @@
         "0064"
       ],
       "partiallyAmendedAdrs": [
-        {
-          "id": "0111",
-          "overriddenOrAmendedBy": [
-            "0112 (amends)"
-          ]
-        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -12594,19 +12580,13 @@
     },
     "plugin/lib/kit-audit-mutations.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0109",
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0109",
         "0102"
       ],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0111",
-          "overriddenOrAmendedBy": [
-            "0112 (amends)"
-          ]
-        }
-      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit.mjs": {
@@ -13465,19 +13445,13 @@
     },
     "plugin/lib/project-marker.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0105",
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0105",
         "0037"
       ],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0111",
-          "overriddenOrAmendedBy": [
-            "0112 (amends)"
-          ]
-        }
-      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/project-state.mjs": {
@@ -14148,8 +14122,9 @@
     },
     "plugin/lib/shell-unreadable.mjs": {
       "totalAdrs": 12,
-      "headAdr": "0108",
+      "headAdr": "0111",
       "governingAdrs": [
+        "0111",
         "0108",
         "0103",
         "0094",
@@ -14162,14 +14137,7 @@
         "0064",
         "0007"
       ],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0111",
-          "overriddenOrAmendedBy": [
-            "0112 (amends)"
-          ]
-        }
-      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/source-pin-git.mjs": {
@@ -14431,6 +14399,7 @@
       "headAdr": "0112",
       "governingAdrs": [
         "0112",
+        "0111",
         "0106",
         "0105",
         "0103",
@@ -14445,14 +14414,7 @@
         "0076",
         "0075"
       ],
-      "partiallyAmendedAdrs": [
-        {
-          "id": "0111",
-          "overriddenOrAmendedBy": [
-            "0112 (amends)"
-          ]
-        }
-      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/verify-secret.mjs": {
@@ -35122,11 +35084,6 @@
     {
       "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
       "to": "plugin/lib/verified-eval.mjs",
-      "kind": "tests"
-    },
-    {
-      "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
-      "to": "plugin/skills/dev/evals/harness/arm-launch.mjs",
       "kind": "tests"
     },
     {

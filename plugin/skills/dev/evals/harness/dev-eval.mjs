@@ -28,8 +28,8 @@ export function run(argv = process.argv.slice(2)) {
   const [command, id, arm, n] = argv;
   const model = argv.includes("--model") ? argv[argv.indexOf("--model") + 1] : undefined;
   const host = argv.includes("--host") ? argv[argv.indexOf("--host") + 1] : "claude";
-  const subagentModel = argv.includes("--subagent-model") ? argv[argv.indexOf("--subagent-model") + 1] : undefined;
-  const effort = argv.includes("--effort") ? argv[argv.indexOf("--effort") + 1] : undefined;
+  const subagentModel = argv.includes("--subagent-model") ? argv[argv.indexOf("--subagent-model") + 1] ?? "" : undefined;
+  const effort = argv.includes("--effort") ? argv[argv.indexOf("--effort") + 1] ?? "" : undefined;
   const traceFile = argv.includes("--trace") ? argv[argv.indexOf("--trace") + 1] : "";
   const options = { stateDir: STATE_DIR, realHome: homedir(), evalRoot: EVAL_ROOT, model, host, ceiling: 75, pluginSrc: fileURLToPath(new URL("../../../../", import.meta.url)) };
   if (command === "response-views" && argv.length === 1) return console.log(viewReaderHtml());
@@ -55,7 +55,7 @@ export function run(argv = process.argv.slice(2)) {
   }
   if (command === "verified-check") return console.log(JSON.stringify(verifyCommittedFixtures(), null, 2));
   if (command === "verified-run" && id && arm && argv.includes("--model")) {
-    return console.log(JSON.stringify(runVerifiedTask(id, arm, { host, model, subagentModel, effort, pluginDir: options.pluginSrc }), null, 2));
+    return console.log(JSON.stringify(runVerifiedTask(id, arm, { host, model: model ?? "", subagentModel, effort, pluginDir: options.pluginSrc }), null, 2));
   }
   if (command === "verified-grade" && id && arm) return console.log(JSON.stringify(gradeVerifiedRun(id, arm, { traceFile, host }), null, 2));
   if (command === "freeze" && id) return console.log(JSON.stringify(freezeTask(JSON.parse(readFileSync(id, "utf8")), options), null, 2));

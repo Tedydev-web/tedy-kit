@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 import { assertEffort, assertFullModel, containedSettings } from "../lib/eval-containment.mjs";
 import { buildHostEvalLaunch, gradeVerifiedRun, inspectTraceFidelity, loadVerifiedTasks, runVerifiedTask } from "../lib/verified-eval.mjs";
-import { containedSettings as harnessContainedSettings } from "../skills/dev/evals/harness/arm-launch.mjs";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const MAIN = "claude-opus-5-5[1m]";
@@ -38,7 +37,12 @@ test("a Claude eval launch refuses a model alias and an unknown effort level", (
   assert.throws(() => assertFullModel("claude-opus-5-5[1m]"), /full id/);
   assert.doesNotThrow(() => assertFullModel("claude-opus-5-5[1m]", { contextSuffix: true }));
   assert.doesNotThrow(() => assertEffort("medium"));
+  assert.throws(() => buildHostEvalLaunch({ ...base, model: "", runRoot: tempDir("tedy-v086-empty-") }), /full id/);
+  assert.throws(() => buildHostEvalLaunch({ ...base, model: MAIN, subagentModel: "", runRoot: tempDir("tedy-v086-empty-") }), /full id/);
+  assert.throws(() => buildHostEvalLaunch({ ...base, model: MAIN, effort: "", runRoot: tempDir("tedy-v086-empty-") }), /effort must be one of/);
   assert.doesNotThrow(() => buildHostEvalLaunch({ ...base, host: "agy", model: "gemini-pro", runRoot: tempDir("tedy-v086-agy-") }));
+  assert.throws(() => buildHostEvalLaunch({ ...base, host: "agy", model: "gemini-pro", subagentModel: SUB, runRoot: tempDir("tedy-v086-agy-") }), /only on host claude/);
+  assert.throws(() => buildHostEvalLaunch({ ...base, host: "agy", model: "gemini-pro", effort: "high", runRoot: tempDir("tedy-v086-agy-") }), /only on host claude/);
 });
 
 test("a Claude eval launch pins the main model, the subagent model and the effort level", () => {
@@ -56,9 +60,25 @@ test("a Claude eval launch pins the main model, the subagent model and the effor
   assert.deepEqual(Object.keys(bare.env).filter((name) => name.startsWith("ANTHROPIC_DEFAULT_")), []);
 });
 
-test("the shared containment settings are the ones the task harness already used", () => {
-  assert.deepEqual(harnessContainedSettings("/srv/maintainer"), containedSettings("/srv/maintainer"));
-  assert.equal(containedSettings("/srv/maintainer").sandbox.filesystem.allowWrite, undefined);
+test("the verified eval keeps the task harness containment and bounds file tools, network tools and other credentials", () => {
+  const runRoot = tempDir("tedy-v086-contain-");
+  const launch = buildHostEvalLaunch({ host: "claude", arm: "no-plugin", model: MAIN, prompt: "fix bug", runRoot, env: { PATH: "/usr/bin:/bin", HOME: "/srv/maintainer" } });
+  const settings = JSON.parse(launch.argv[launch.argv.indexOf("--settings") + 1]);
+  const shared = containedSettings("/srv/maintainer");
+  for (const rule of shared.permissions.deny) assert.ok(settings.permissions.deny.includes(rule), rule);
+  for (const dir of shared.sandbox.filesystem.denyRead) assert.ok(settings.sandbox.filesystem.denyRead.includes(dir), dir);
+  assert.equal(settings.permissions.blockWritesOutsideWorkingDirectories, true);
+  for (const tool of ["WebFetch", "WebSearch"]) assert.ok(settings.permissions.deny.includes(tool), tool);
+  for (const rel of [".npmrc", ".netrc", ".git-credentials", ".docker", ".kube", ".config/gcloud", ".azure"]) {
+    assert.ok(settings.sandbox.filesystem.denyRead.includes(`/srv/maintainer/${rel}`), rel);
+    assert.ok(settings.permissions.deny.includes(`Read(//srv/maintainer/${rel})`), rel);
+    assert.ok(settings.permissions.deny.includes(`Read(//srv/maintainer/${rel}/**)`), rel);
+  }
+  const strippedEnv = settings.sandbox.credentials.envVars.filter((row) => row.mode === "deny").map((row) => row.name);
+  for (const name of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "GEMINI_API_KEY", "GOOGLE_API_KEY"]) assert.ok(strippedEnv.includes(name), name);
+  assert.equal(shared.sandbox.filesystem.allowWrite, undefined);
+  assert.equal(shared.permissions.blockWritesOutsideWorkingDirectories, undefined);
+  assert.equal(shared.permissions.deny.includes("WebFetch"), false);
 });
 
 test("trace fidelity reads the resolved models and reports a mismatch with the requested ones", () => {
@@ -73,6 +93,8 @@ test("trace fidelity reads the resolved models and reports a mismatch with the r
   assert.deepEqual(inspectTraceFidelity(lines([init(), said("claude-opus-5-5"), said("claude-sonnet-5-6", { parent_tool_use_id: "toolu_1" }), done()]), { model: MAIN, subagentModel: SUB }).reasons, ["subagent-model-mismatch"]);
   assert.deepEqual(inspectTraceFidelity(lines([init(), said("claude-opus-5-5"), said("claude-opus-5-5", { parent_tool_use_id: "toolu_1" }), done()]), { model: MAIN, subagentModel: SUB }).reasons, []);
   assert.deepEqual(inspectTraceFidelity(lines([init(), said("claude-opus-5-5"), said("claude-haiku-5-5", { parent_tool_use_id: "toolu_1" }), done()]), { model: MAIN, subagentModel: SUB }).reasons, ["subagent-model-mismatch"]);
+  assert.deepEqual(inspectTraceFidelity(lines([init(), said("claude-opus-5-5"), said("claude-sonnet-5-6", { parent_tool_use_id: "toolu_1" }), done()]), { model: MAIN }).reasons, ["subagent-model-mismatch"]);
+  assert.deepEqual(inspectTraceFidelity(lines([init(), said("claude-opus-5-5"), said("claude-opus-5-5", { parent_tool_use_id: "toolu_1" }), done()]), { model: MAIN }).reasons, []);
   assert.deepEqual(inspectTraceFidelity(lines([said("claude-opus-5-5"), done()]), { model: MAIN }).reasons, ["model-unverified"]);
   assert.deepEqual(inspectTraceFidelity(lines([said("claude-opus-5-5"), done()]), {}).reasons, []);
   assert.deepEqual(inspectTraceFidelity(lines([init({ permissionMode: "acceptEdits" }), done()]), {}).reasons, ["containment-off"]);
@@ -86,10 +108,13 @@ test("trace fidelity separates a kit gate refusal from a host permission refusal
     init(),
     refused("toolu_gate", "PreToolUse:Bash hook error: tedy gate (test-exit-status): the command ends in tail"),
     refused("toolu_host", "Permission to use Bash with command ls /srv/maintainer/.ssh has been denied."),
+    refused("toolu_role", "PreToolUse:Bash hook error: tedy reviewer gate: the reviewer is read-only"),
+    refused("toolu_secrets", "tedy infra secrets gate: the value would be printed"),
+    refused("toolu_named", "Permission to use Bash with command echo tedy gate has been denied."),
     refused("toolu_plain", "exit code 1"),
-    done({ permission_denials: [{ tool_name: "Bash", tool_use_id: "toolu_gate" }, { tool_name: "Bash", tool_use_id: "toolu_host" }] }),
+    done({ permission_denials: ["toolu_gate", "toolu_host", "toolu_role", "toolu_secrets", "toolu_named"].map((id) => ({ tool_name: "Bash", tool_use_id: id })) }),
   ]);
-  assert.deepEqual(inspectTraceFidelity(trace, {}).denials, { kitGate: 1, host: 1 });
+  assert.deepEqual(inspectTraceFidelity(trace, {}).denials, { kitGate: 3, host: 2 });
   assert.deepEqual(inspectTraceFidelity(lines([init(), done()]), {}).denials, { kitGate: 0, host: 0 });
 });
 
