@@ -118,14 +118,14 @@ test("the base commit ignores the launching user's git configuration", () => {
       rows: finished,
       act: (cwd) => ({
         branch: git(cwd, "rev-parse", "--abbrev-ref", "HEAD"),
-        author: git(cwd, "log", "-1", "--format=%an|%ad|%G?", "--date=iso-strict"),
+        author: git(cwd, "log", "-1", "--format=%an|%at|%G?"),
         tracked: git(cwd, "ls-files").split("\n").sort(),
       }),
     },
     { rows: finished },
   ], { root });
   assert.equal(calls[0].seen.branch, "main");
-  assert.match(calls[0].seen.author, /^Eval Fixture\|2026-01-01T00:00:00Z\|N$/);
+  assert.equal(calls[0].seen.author, `Eval Fixture|${Date.parse("2026-01-01T00:00:00Z") / 1000}|N`);
   assert.deepEqual(calls[0].seen.tracked, Object.keys(fixtureOf(FIX_TASK).workspace).sort());
 });
 

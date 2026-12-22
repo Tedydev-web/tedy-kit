@@ -6343,7 +6343,7 @@
       "statusLine": "Status: accepted 2026-12-22 (the maintainer chose \"make the eval match real use\" among four options, after `$0` checks overturned the five-line plan approved earlier the same day; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (its untouched-workspace rule now also needs a repository with no new commit, no stash and one worktree).",
       "decisionBullets": [
         "**Every run starts in a repository (`seedWorkspaceRepository` in `plugin/lib/verified-eval.mjs`).** After the fixture files are written, and again before each infrastructure retry,",
-        "**No remote.** A push, a pull request and the reviewer run that precedes a push cannot happen and stay unmeasured. The fixed reply of ADR 0113 keeps its sentence telling the run to",
+        "**No remote.** A push and a pull request cannot happen and stay unmeasured. The fixed reply of ADR 0113 keeps its sentence telling the run to work in the folder as it is, without g",
         "**Work outside the working tree voids the cell (`workspaceRepositoryState`, `repositoryVoidReason`).** The grader reads files under the workspace. After the last turn the harness c",
         "**A stop is untouched only if the repository is too.** The reply of ADR 0113 is sent when the files equal the fixture, no commit was added, nothing is stashed and one worktree exis",
         "**The result carries the repository state (`repository`).** `baseCommit`, `headCommit`, `branch`, `commitsAfterBase`, `commitsOffHead` and `worktrees`, so a baseline can report wha",
