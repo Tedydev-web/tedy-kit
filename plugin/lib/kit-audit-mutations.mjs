@@ -583,7 +583,8 @@ async function runGroup(name) {
         if (testerWriteVerdict(helperDir + "/out-of-temp/../hop.mjs", scratch).decision !== "deny") fail("tester-gate:temp-parent-hop");
         if (testerWriteVerdict(join(helperDir, "out-of-temp/cron.d/job"), scratch).decision !== "deny") fail("tester-gate:temp-symlink");
       } finally {
-        process.env.HOME = savedHome;
+        if (savedHome === undefined) delete process.env.HOME;
+        else process.env.HOME = savedHome;
         rmSync(helperDir, { recursive: true, force: true });
       }
       if ((await testerShellVerdict("git fetch origin 2>&1")).decision !== "allow") fail("tester-gate:safe-redirect");
