@@ -8,8 +8,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - ai-models: 8 entries
 - backend: 8 entries
 - blockchain: 2 entries
-- cost: 45 entries
-- evals: 42 entries
+- cost: 46 entries
+- evals: 43 entries
 - frontend: 5 entries
 - governance: 39 entries
 - guardrails: 65 entries
@@ -663,6 +663,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Both fail open on a first run
   - A missing or unreadable baseline file is an error, not a pass (Q25)
   - Gate tokens as well as cost, and say which tokens (Q24, Q25)
+- [UiPath/coder_eval](coder-eval.md): you build an eval where the agent may stop and ask, with scripted or simulated user turns in one resumed session
+  - A fixed authored reply inside one resumed session measures "does the agent ask" by the end state, with no model playing the user and no added variance from a paraphrasing simulator (`DIALOG_MODE.md` L90, `TASK_DEFINITION_GUIDE.md` L1852)
+  - On a resumed Claude Code session `total_cost_usd` and `modelUsage` are session totals, while the top-level `usage` is the turn's own (PR 221, reproduced on Claude Code 2.1.355 on 2026-12-22
+  - Whoever answers for the user must not hold the reference, or the agent is graded against an answer it was handed (`DIALOG_MODE.md` L303)
+  - A failed turn ends the dialog and later turns are not sent; limits apply per turn (`DIALOG_MODE.md` L129, `TASK_DEFINITION_GUIDE.md` L1869)
+  - Dialog mode multiplies cost and variance, so single-shot stays the default where extra turns measure nothing (`DIALOG_MODE.md` L33)
 - [Vals AI measures cost per test with the model held fixed](notes/harness-cost.md) (note, owner-implemented, report, verified 2026-12-16): comparing host costs across model families
 - [yonatangross/orchestkit](orchestkit.md): a model switch in the middle of a session would re-cache a large context
   - A mid-session switch on a warm large context is a counted cost, 113 switches in one month on one machine, 102 of them above 100k tokens, about 592 USD of estimated cache writes (Q4, S32)
@@ -859,6 +865,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Both fail open on a first run
   - A missing or unreadable baseline file is an error, not a pass (Q25)
   - Gate tokens as well as cost, and say which tokens (Q24, Q25)
+- [UiPath/coder_eval](coder-eval.md): you build an eval where the agent may stop and ask, with scripted or simulated user turns in one resumed session
+  - A fixed authored reply inside one resumed session measures "does the agent ask" by the end state, with no model playing the user and no added variance from a paraphrasing simulator (`DIALOG_MODE.md` L90, `TASK_DEFINITION_GUIDE.md` L1852)
+  - On a resumed Claude Code session `total_cost_usd` and `modelUsage` are session totals, while the top-level `usage` is the turn's own (PR 221, reproduced on Claude Code 2.1.355 on 2026-12-22
+  - Whoever answers for the user must not hold the reference, or the agent is graded against an answer it was handed (`DIALOG_MODE.md` L303)
+  - A failed turn ends the dialog and later turns are not sent; limits apply per turn (`DIALOG_MODE.md` L129, `TASK_DEFINITION_GUIDE.md` L1869)
+  - Dialog mode multiplies cost and variance, so single-shot stays the default where extra turns measure nothing (`DIALOG_MODE.md` L33)
 - [Vals AI measures cost per test with the model held fixed](notes/harness-cost.md) (note, owner-implemented, report, verified 2026-12-16): comparing host costs across model families
 - [wshobson/agents](wshobson-agents.md): you keep a large or multi-harness agent kit consistent with mechanical drift checks, or label which of your eval layers are validated
   - Check every number a doc quotes against the thing it counts, because quoted counts go stale on every change (#676)

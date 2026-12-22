@@ -19,7 +19,7 @@ import { compareTrials, gradeRun, summarize } from "./task-grade.mjs";
 export { buildHostEvalLaunch, gradeVerifiedRun, runVerifiedTask, twoSidedBetaCompare, verifyCommittedFixtures };
 
 const USAGE = "response-judge <trial.json> --model <id> [--anchors <file>] | decision-run|predicate-run <full|boundaries|bare> <train|heldout> --model <id> | " +
-  "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|kit-skill|no-plugin> <n> --model <id> | grade <id> <kit|kit-skill|no-plugin> <n> --model <id> | response-views | response-reader <A1.json> <A2.json> <B.json> | response-run <A1|A2|B> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <full-id> [--subagent-model <full-id>] [--effort <level>] [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--host claude|agy] | report";
+  "usage: dev-eval.mjs freeze <spec.json> | accept <id> | run <id> <kit|kit-skill|no-plugin> <n> --model <id> | grade <id> <kit|kit-skill|no-plugin> <n> --model <id> | response-views | response-reader <A1.json> <A2.json> <B.json> | response-run <A1|A2|B> --model <id> | verified-check | verified-run <id> <kit|no-plugin> --model <full-id> [--subagent-model <full-id>] [--effort <level>] [--host claude|agy] | verified-grade <id> <workspace> [--trace <file>] [--first-turn-workspace <dir>] [--host claude|agy] | report";
 const EVAL_ROOT = "/var/tmp/tedy-eval";
 const taskFile = (id) => join(STATE_DIR, "dev-eval", "tasks", id, "task.json");
 const readTask = (id) => JSON.parse(readFileSync(taskFile(id), "utf8"));
@@ -57,7 +57,10 @@ export function run(argv = process.argv.slice(2)) {
   if (command === "verified-run" && id && arm && argv.includes("--model")) {
     return console.log(JSON.stringify(runVerifiedTask(id, arm, { host, model: model ?? "", subagentModel, effort, pluginDir: options.pluginSrc }), null, 2));
   }
-  if (command === "verified-grade" && id && arm) return console.log(JSON.stringify(gradeVerifiedRun(id, arm, { traceFile, host }), null, 2));
+  if (command === "verified-grade" && id && arm) {
+    const firstTurnWorkspace = argv.includes("--first-turn-workspace") ? argv[argv.indexOf("--first-turn-workspace") + 1] ?? "" : "";
+    return console.log(JSON.stringify(gradeVerifiedRun(id, arm, { traceFile, host, firstTurnWorkspace }), null, 2));
+  }
   if (command === "freeze" && id) return console.log(JSON.stringify(freezeTask(JSON.parse(readFileSync(id, "utf8")), options), null, 2));
   if (command === "accept" && id) return writeFileSync(taskFile(id), `${JSON.stringify({ ...readTask(id), accepted_by_user: new Date().toISOString().slice(0, 10) }, null, 2)}\n`);
   if ((command === "run" || command === "grade") && id && arm && n && argv[4] === "--model" && model && argv.length === 6) {
