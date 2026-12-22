@@ -50,10 +50,10 @@ test("lastBuild reads the job's builds with the user and token, and picks the ne
   });
   try {
     const client = jenkinsClient({ url: `${jenkins.url}/`, credentialsFile: goodFile() });
-    assert.deepEqual(await client.lastBuild("shop/promote", { ENV: "dev", APP: "api" }), { number: 10, result: "SUCCESS", building: false, parameters: { ENV: "dev", SHA: LIVE, APP: "api" } });
+    assert.deepEqual(await client.lastBuild("shop/promote", { ENV: "dev", APP: "api" }), { number: 10, result: "SUCCESS", building: false, parameters: { ENV: "dev", SHA: LIVE, APP: "api" }, revisions: [] });
     assert.equal(await client.lastBuild("shop/promote", { ENV: "staging" }), null);
     const read = jenkins.requests.find((request) => request.path === "/job/shop/job/promote/api/json");
-    assert.match(read.query.tree, /^builds\[number,result,building,actions\[parameters\[name,value\]\]\]\{0,50\}$/);
+    assert.match(read.query.tree, /^builds\[number,result,building,actions\[parameters\[name,value\],lastBuiltRevision\[SHA1\],remoteUrls\]\]\{0,50\}$/);
     await assert.rejects(client.lastBuild("shop/missing", {}), /GET \/job\/shop\/job\/missing\/api\/json on .* answered 404/);
     await assert.rejects(jenkinsClient({ url: jenkins.url, credentialsFile: credentialsFile(`user,token\n${FAKE_USER},wrong-token\n`) }).lastBuild("shop/promote", {}), (error) => /answered 401/.test(error.message) && !error.message.includes("wrong-token"));
   } finally {
@@ -121,6 +121,35 @@ test("updateSecretFile posts config.xml to the credential endpoint, keeping its 
     assert.ok(!jenkins.requests.some((request) => /script/i.test(request.path) || /updateSubmit/.test(request.path)));
   } finally {
     await jenkins.close();
+  }
+});
+
+test("updateSecretFile with the deploy job writes to the one store holding the credential, nearest folder first, and refuses none or several", async () => {
+  const content = "DB_PASSWORD=fake-s3cr3t-value";
+  const id = "acme-api-env-dev";
+  const stores = (folders) => folders.map((folder) => fakeCredentials({ id, folder }));
+  const tried = ["/job/Acme/job/api/credentials/store/folder", "/job/Acme/credentials/store/folder", "/credentials/store/system"].map((store) => `${store}/domain/_/credential/${id}/config.xml`);
+  for (const [name, held, written] of [["item folder", stores(["Acme/api"]), tried[0]], ["parent folder", stores(["Acme"]), tried[1]], ["system", stores([null]), tried[2]]]) {
+    const jenkins = await startFakeJenkins({ credentials: held });
+    try {
+      const client = jenkinsClient({ url: jenkins.url, credentialsFile: goodFile() });
+      assert.deepEqual(await client.updateSecretFile(id, content, { jobs: ["/Acme/api/"] }), { id, fileName: ".env" }, name);
+      assert.deepEqual(jenkins.requests.filter((request) => request.method === "POST").map((request) => request.path), [written], name);
+      assert.equal([...jenkins.store.values()][0].bytes, content, name);
+      assert.deepEqual(jenkins.requests.filter((request) => request.method === "GET" && request.path.includes("/credential/")).map((request) => request.path), [...tried, written], name);
+    } finally {
+      await jenkins.close();
+    }
+  }
+  for (const [name, held, message] of [["none", [], new RegExp(`credential ${id} is in none of the stores tried \\(${tried.join(", ")}\\); nothing was written`)], ["two", stores(["Acme/api", null]), new RegExp(`credential ${id} is in 2 stores \\(${tried[0]}, ${tried[2]}\\), so the one Jenkins resolves is unknown; nothing was written`)]]) {
+    const jenkins = await startFakeJenkins({ credentials: held });
+    try {
+      const client = jenkinsClient({ url: jenkins.url, credentialsFile: goodFile() });
+      await assert.rejects(client.updateSecretFile(id, content, { jobs: ["Acme/api"] }), (error) => message.test(error.message) && !error.message.includes("secretBytes") && !error.message.includes("redacted"), name);
+      assert.ok(!jenkins.requests.some((request) => request.method === "POST"), name);
+    } finally {
+      await jenkins.close();
+    }
   }
 });
 

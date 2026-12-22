@@ -277,6 +277,7 @@ test("a Jenkins secret file sync reads the mapped pass entry itself and posts it
     assert.match(ran.stdout, /^updated secret file credential shop-api-env-dev \(\.env\)$/m);
     assert.match(ran.stdout, /^drift jenkins-credential:shop-api-env-dev: the target was not read back \(Jenkins never returns a secret file.s content\), so its names are unchecked$/m);
     assert.equal(jenkins.store.get("shop-api-env-dev").bytes, SECRET);
+    assert.ok(!jenkins.requests.some((request) => request.path.includes("/credentials/store/folder/")), "a jenkins-promote sync reads only the system store");
     assert.deepEqual(ws.calls().map((call) => [call.bin, call.args]), [["pass", ["show", "projects/shop-api/.env.dev.pass"]]]);
     const seen = [preview.stdout, preview.stderr, ran.stdout, ran.stderr, ws.leftovers().replace(/"stdin":"[^"]*"/g, "")].join("\n");
     for (const form of [SECRET, "fake-s3cr3t-value", "fake-token-789", Buffer.from(SECRET).toString("base64"), FAKE_TOKEN]) assert.ok(!seen.includes(form), form);

@@ -62,7 +62,7 @@ test("a target kind no installed deployer pack provides is a devops gap, not a s
   const deploy = clone(DEPLOY);
   deploy.targets[0].kind = "helm";
   assert.deepEqual(validateMap({ ...BASE, deploy }), []);
-  assert.ok(gapsOf(deployGaps({ ...BASE, deploy }, withPass(fullPass()))).includes("devops false: deploy.targets[0].kind helm is not an installed deployer pack (jenkins-promote, amplify-pointer), so promote and status cannot run for shop-api"));
+  assert.ok(gapsOf(deployGaps({ ...BASE, deploy }, withPass(fullPass()))).includes("devops false: deploy.targets[0].kind helm is not an installed deployer pack (jenkins-promote, jenkins-multibranch, amplify-pointer), so promote and status cannot run for shop-api"));
 });
 
 test("a value still to verify passes the schema, so a drafted block with <verify> loads", () => {
