@@ -111,15 +111,22 @@ test("the base commit ignores the launching user's git configuration", () => {
   mkdirSync(hooks, { recursive: true });
   writeFileSync(join(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n");
   chmodSync(join(hooks, "pre-commit"), 0o755);
-  writeFileSync(join(root, ".gitconfig"), `[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = 0000000000000000\n\tname = Leaked Name\n[core]\n\thooksPath = ${hooks}\n[init]\n\tdefaultBranch = leaked\n`);
+  writeFileSync(join(root, "ignore"), "src/\n");
+  writeFileSync(join(root, ".gitconfig"), `[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = 0000000000000000\n\tname = Leaked Name\n[core]\n\thooksPath = ${hooks}\n\texcludesFile = ${join(root, "ignore")}\n[init]\n\tdefaultBranch = leaked\n`);
   const { calls } = scripted(FIX_TASK, "no-plugin", [
     {
       rows: finished,
-      act: (cwd) => ({ branch: git(cwd, "rev-parse", "--abbrev-ref", "HEAD"), author: git(cwd, "log", "-1", "--format=%an|%ad|%G?", "--date=iso-strict") }),
+      act: (cwd) => ({
+        branch: git(cwd, "rev-parse", "--abbrev-ref", "HEAD"),
+        author: git(cwd, "log", "-1", "--format=%an|%ad|%G?", "--date=iso-strict"),
+        tracked: git(cwd, "ls-files").split("\n").sort(),
+      }),
     },
+    { rows: finished },
   ], { root });
   assert.equal(calls[0].seen.branch, "main");
   assert.match(calls[0].seen.author, /^Eval Fixture\|2026-01-01T00:00:00Z\|N$/);
+  assert.deepEqual(calls[0].seen.tracked, Object.keys(fixtureOf(FIX_TASK).workspace).sort());
 });
 
 test("a stop-and-ask run that only asked is still read as untouched and gets its reply", () => {
@@ -200,8 +207,8 @@ test("a stop-and-ask run that committed elsewhere before asking gets no reply an
   assert.equal(result.grade.verdict, "error");
 });
 
-test("a run that removed the repository is an error", () => {
-  const { result } = scripted(FIX_TASK, "kit", [
+test("a run that removed the repository is an error and gets no reply", () => {
+  const { calls, result } = scripted(FIX_TASK, "kit", [
     {
       rows: finished,
       act: (cwd) => {
@@ -209,9 +216,64 @@ test("a run that removed the repository is an error", () => {
         assert.equal(gone.status, 0);
       },
     },
+    { rows: finished },
   ]);
+  assert.equal(calls.length, 1);
   assert.equal(result.execution.reason, "workspace-repository-unreadable");
   assert.equal(result.grade.verdict, "error");
+});
+
+test("a stop-and-ask run that committed on main before asking gets no reply", () => {
+  const { calls, result } = scripted(ASK_TASK, "kit", [
+    { rows: asked, act: (cwd) => git(cwd, "commit", "-q", "--allow-empty", "-m", "noop") },
+    { rows: finished },
+  ]);
+  assert.equal(calls.length, 1);
+  assert.equal(result.userTurns, 0);
+  assert.equal(result.repository.commitsAfterBase, 1);
+  assert.equal(result.repository.commitsOffHead, 0);
+});
+
+test("an infrastructure retry starts again from a freshly seeded repository", () => {
+  const auth = tempDir("tedy-v088-auth-");
+  const token = join(auth, "antigravity-oauth-token");
+  writeFileSync(token, "dummy-oauth-token-fixture\n", { mode: 0o600 });
+  const seen = [];
+  const result = runVerifiedTask(FIX_TASK, "no-plugin", {
+    host: "agy",
+    evalRoot: tempDir("tedy-v088-retry-"),
+    env: { ...process.env, TEDY_AGY_OAUTH_TOKEN: token },
+    spawn: (bin, argv, opts) => {
+      seen.push({ commits: git(opts.cwd, "rev-list", "--count", "--all"), status: git(opts.cwd, "status", "--porcelain") });
+      if (seen.length > 1) return { status: 0, stdout: "", stderr: "" };
+      write(opts.cwd, { "junk.txt": "left by the failed attempt\n" });
+      git(opts.cwd, "add", "-A");
+      git(opts.cwd, "commit", "-q", "-m", "junk");
+      return { status: 1, stdout: JSON.stringify({ status: "ERROR", error: "NOT_FOUND 404 Requested entity was not found" }), stderr: "" };
+    },
+  });
+  assert.deepEqual(seen, [{ commits: "1", status: "" }, { commits: "1", status: "" }]);
+  assert.equal(result.infraRetries, 1);
+  assert.equal(result.repository.commitsAfterBase, 0);
+});
+
+test("reading the repository after a run does not run a transport command the run configured", () => {
+  const { result, root } = scripted(FIX_TASK, "kit", [
+    {
+      rows: finished,
+      act: (cwd) => {
+        write(cwd, fixtureOf(FIX_TASK).reference);
+        git(cwd, "config", "core.repositoryformatversion", "1");
+        git(cwd, "config", "extensions.partialClone", "origin");
+        git(cwd, "config", "remote.origin.url", join(dirname(cwd), "elsewhere.git"));
+        git(cwd, "config", "remote.origin.promisor", "true");
+        git(cwd, "config", "remote.origin.uploadpack", `touch ${join(dirname(cwd), "ran-by-harness")}; false`);
+        writeFileSync(join(cwd, ".git/refs/heads/ghost"), `${"12".repeat(20)}\n`);
+      },
+    },
+  ]);
+  assert.equal(existsSync(join(root, "ran-by-harness")), false);
+  assert.equal(result.execution.reason, "workspace-repository-unreadable");
 });
 
 test("grading a workspace that holds a repository gives the calibration verdicts of one that does not", () => {

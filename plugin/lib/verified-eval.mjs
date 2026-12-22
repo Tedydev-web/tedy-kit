@@ -204,7 +204,7 @@ const FIXTURE_COMMIT_DATE = "2026-01-01T00:00:00Z";
 const FIXTURE_GIT_CONFIG = { "user.name": "Eval Fixture", "user.email": "fixture@example.com", "commit.gpgsign": "false" };
 
 function workspaceGit(wsDir, env, args) {
-  const run = safeSpawnSync("git", ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", wsDir, ...args], {
+  const run = safeSpawnSync("git", ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "protocol.allow=never", "-C", wsDir, ...args], {
     encoding: "utf8",
     timeout: 15_000,
     env: {
@@ -214,6 +214,7 @@ function workspaceGit(wsDir, env, args) {
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_CEILING_DIRECTORIES: dirname(wsDir),
       GIT_TERMINAL_PROMPT: "0",
+      GIT_NO_LAZY_FETCH: "1",
       GIT_AUTHOR_DATE: FIXTURE_COMMIT_DATE,
       GIT_COMMITTER_DATE: FIXTURE_COMMIT_DATE,
     },
