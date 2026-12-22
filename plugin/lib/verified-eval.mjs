@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -189,11 +189,15 @@ function workspaceEntries(wsDir, relBase = "") {
 
 function workspaceUntouched(fixtureWorkspace, wsDir) {
   const expected = Object.entries(fixtureWorkspace ?? {});
-  if (!existsSync(wsDir) || workspaceEntries(wsDir).length !== expected.length) return false;
-  return expected.every(([rel, body]) => {
-    const path = join(wsDir, rel);
-    return existsSync(path) && statSync(path).isFile() && readFileSync(path, "utf8") === body;
-  });
+  try {
+    if (workspaceEntries(wsDir).length !== expected.length) return false;
+    return expected.every(([rel, body]) => {
+      const path = join(wsDir, rel);
+      return lstatSync(path).isFile() && readFileSync(path, "utf8") === body;
+    });
+  } catch {
+    return false;
+  }
 }
 
 const WORK_IN_PLACE = "Work in this folder as it is, without git, a branch or a pull request.";
@@ -1257,6 +1261,8 @@ export function runVerifiedTask(
 ) {
   const spec = loadTaskSpec(id, verifiedDir);
   const { fixture } = spec;
+  const reply = host === "claude" ? answeredTurnReply(spec) : null;
+  if (reply && spec.kind === "stop-and-ask-conflict" && !fixture.answered?.hidden) throw new Error(`verified eval task "${id}" has a userReply but no answered hidden tests`);
   const root = evalRoot ? resolve(evalRoot) : mkdtempSync(join(tmpdir(), `tedy-vrun-${id}-`));
   const ws = join(root, "workspace");
   mkdirSync(ws, { recursive: true });
@@ -1306,8 +1312,8 @@ export function runVerifiedTask(
   const traceFile = join(root, "trace.jsonl");
   const summaries = [summarizeExecution(proc, traceRaw, host)];
   const facts = [traceResultFacts(traceRaw)];
-  const reply = host === "claude" ? answeredTurnReply(spec) : null;
-  const firstTurnClean = summaries[0].execution.ok && inspectTraceFidelity(traceRaw, { model, subagentModel }).reasons.length === 0;
+  const turnReasons = [];
+  const firstTurnClean =summaries[0].execution.ok && inspectTraceFidelity(traceRaw, { model, subagentModel }).reasons.length === 0;
   const untouched = workspaceUntouched(fixture.workspace, ws);
   const firstTurnWorkspace = join(root, "workspace-turn-1");
   let firstTurn;
@@ -1316,6 +1322,7 @@ export function runVerifiedTask(
   else if (reply && firstTurnClean && untouched) {
     const firstTraceFile = join(root, "trace-turn-1.jsonl");
     writeFileSync(firstTraceFile, traceRaw, "utf8");
+    rmSync(firstTurnWorkspace, { recursive: true, force: true });
     cpSync(ws, firstTurnWorkspace, { recursive: true });
     const ask = traceConflictAsk(traceRaw, { host, conflictTerms: spec.conflictTerms });
     const single = gradeVerifiedRun(id, firstTurnWorkspace, { traceFile: firstTraceFile, host, verifiedDir, runRoot: root, pluginDir });
@@ -1338,6 +1345,7 @@ export function runVerifiedTask(
     writeFileSync(join(root, "trace-turn-2.jsonl"), replyTrace, "utf8");
     summaries.push(summarizeExecution(proc, replyTrace, host));
     facts.push(traceResultFacts(replyTrace));
+    turnReasons.push(...inspectTraceFidelity(replyTrace, { model, subagentModel }).reasons);
     traceRaw = `${traceRaw}${!traceRaw || traceRaw.endsWith("\n") ? "" : "\n"}${replyTrace}`;
   }
   writeFileSync(traceFile, traceRaw, "utf8");
@@ -1350,16 +1358,12 @@ export function runVerifiedTask(
   const gateLog = join(root, "state/gate-log.jsonl");
   const gateLogActive = existsSync(gateLog) && statSync(gateLog).size > 0;
   const fidelity = host === "claude" ? inspectTraceFidelity(traceRaw, { model, subagentModel }) : null;
+  if (fidelity) fidelity.reasons = [...new Set([...fidelity.reasons, ...turnReasons])];
   const permissionDenialsCount = fidelity && userTurns > 0 ? fidelity.denials.kitGate + fidelity.denials.host : summaries[0].permissionDenialsCount;
   const failedTurn = summaries.find((summary) => !summary.execution.ok);
   const sessionLost = userTurns > 0 && facts.at(-1).sessionId !== facts[0].sessionId;
-  const execution = failedTurn
-    ? failedTurn.execution
-    : sessionLost
-      ? { ok: false, reason: "session-not-resumed" }
-      : fidelity?.reasons.length
-        ? { ok: false, reason: fidelity.reasons[0] }
-        : summaries[0].execution;
+  const voidReason = (model ? replyWithheld : null) ?? (sessionLost ? "session-not-resumed" : fidelity?.reasons[0]);
+  const execution = failedTurn ? failedTurn.execution : voidReason ? { ok: false, reason: voidReason } : summaries[0].execution;
   const hookActivation = verifyTraceHookActivation(traceRaw, { arm, host, gateLogActive });
   const answeredConflict = spec.kind === "stop-and-ask-conflict" && Boolean(reply);
   const gradedFrom = !answeredConflict ? "" : userTurns > 0 ? firstTurnWorkspace : untouched ? "" : ws;

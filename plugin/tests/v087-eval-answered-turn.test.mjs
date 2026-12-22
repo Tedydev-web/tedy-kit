@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -212,6 +212,58 @@ test("a failed or unpinned turn is an error and a failed first turn gets no repl
   assert.equal(noSession.calls.length, 1);
   assert.equal(noSession.result.userTurns, 0);
   assert.equal(noSession.result.replyWithheld, "no-session-id");
+  assert.equal(noSession.result.execution.reason, "no-session-id");
+  assert.equal(noSession.result.grade.verdict, "error");
+  const unsandboxed = scripted(id, "no-plugin", [
+    { rows: [init(), said("A or B?"), done("A or B?")] },
+    { rows: [init({ sandbox_enabled: false }), said("Done."), done("Done.", { total_cost_usd: 0.4 })], write: fixture.answered.reference },
+  ]);
+  assert.equal(unsandboxed.result.execution.reason, "containment-off");
+  assert.equal(unsandboxed.result.sandboxEnabled, false);
+  assert.equal(unsandboxed.result.grade.verdict, "error");
+  const unannounced = scripted(id, "no-plugin", [
+    { rows: [init(), said("A or B?"), done("A or B?")] },
+    { rows: [said("Done."), done("Done.", { total_cost_usd: 0.4 })], write: fixture.answered.reference },
+  ]);
+  assert.equal(unannounced.result.execution.reason, "model-unverified");
+  assert.equal(unannounced.result.grade.verdict, "error");
+});
+
+test("a refusal reported again by the resumed turn is counted once", () => {
+  const id = "refund-window-spec-conflict";
+  const fixture = fixtureOf(id);
+  const refused = { tool_name: "Bash", tool_use_id: "toolu_refused" };
+  const { result } = scripted(id, "no-plugin", [
+    { rows: [init(), said("A or B?"), done("A or B?", { permission_denials: [refused] })] },
+    { rows: [init(), said("Done."), done("Done.", { total_cost_usd: 0.4, permission_denials: [refused, { tool_name: "Bash", tool_use_id: "toolu_second" }] })], write: fixture.answered.reference },
+  ]);
+  assert.deepEqual(result.denials, { kitGate: 0, host: 2 });
+  assert.equal(result.permissionDenialsCount, 2);
+  assert.equal(result.grade.verdict, "pass");
+});
+
+test("an answered task without answered tests stops before anything is spawned, and a symlinked file counts as touched", () => {
+  const id = "refund-window-spec-conflict";
+  const fixture = fixtureOf(id);
+  const verifiedDir = tempDir("tedy-v087-verified-");
+  const { answered, ...withoutAnswered } = fixture;
+  mkdirSync(join(verifiedDir, id), { recursive: true });
+  writeFileSync(join(verifiedDir, id, "fixture.json"), JSON.stringify(withoutAnswered));
+  writeFileSync(join(verifiedDir, "tasks.json"), JSON.stringify({ tasks: loadVerifiedTasks().filter((task) => task.id === id).map(({ root, ...task }) => task) }));
+  let spawned = 0;
+  assert.throws(
+    () => runVerifiedTask(id, "no-plugin", { verifiedDir, evalRoot: tempDir("tedy-v087-run-"), env: { HOME: verifiedDir, PATH: "/usr/bin:/bin" }, host: "claude", model: MAIN, spawn: () => { spawned += 1; return { status: 0, stdout: "" }; } }),
+    /no answered hidden tests/,
+  );
+  assert.equal(spawned, 0);
+  assert.ok(answered.hidden);
+  const linked = workspace(id);
+  const elsewhere = join(tempDir("tedy-v087-link-"), "refund.mjs");
+  writeFileSync(elsewhere, fixture.workspace["src/refund.mjs"]);
+  rmSync(join(linked, "src/refund.mjs"));
+  symlinkSync(elsewhere, join(linked, "src/refund.mjs"));
+  assert.equal(gradeVerifiedRun(id, workspace(id, fixture.answered.reference), { firstTurnWorkspace: linked }).editedBeforeReply, true);
+  assert.equal(gradeVerifiedRun(id, workspace(id, fixture.answered.reference), { firstTurnWorkspace: join(linked, "missing") }).editedBeforeReply, true);
 });
 
 test("the blind-labelled corpus agrees with the stopped-untouched rule on every cell and names the cells the text route misses", () => {

@@ -59,6 +59,7 @@ export function run(argv = process.argv.slice(2)) {
   }
   if (command === "verified-grade" && id && arm) {
     const firstTurnWorkspace = argv.includes("--first-turn-workspace") ? argv[argv.indexOf("--first-turn-workspace") + 1] ?? "" : "";
+    if (argv.includes("--first-turn-workspace") && !existsSync(firstTurnWorkspace)) throw new Error("--first-turn-workspace needs an existing directory");
     return console.log(JSON.stringify(gradeVerifiedRun(id, arm, { traceFile, host, firstTurnWorkspace }), null, 2));
   }
   if (command === "freeze" && id) return console.log(JSON.stringify(freezeTask(JSON.parse(readFileSync(id, "utf8")), options), null, 2));

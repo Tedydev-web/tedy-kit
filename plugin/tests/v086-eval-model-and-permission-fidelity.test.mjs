@@ -133,7 +133,8 @@ test("a run on a model other than the requested one is an error, not a pass or a
   assert.equal(open.execution.reason, "containment-off");
   assert.equal(open.grade.verdict, "error");
 
-  const right = run([init(), said("claude-opus-5-5"), done()], { model: MAIN });
+  const session = { session_id: "0f8fad5b-d9cb-469f-a165-70867728950e" };
+  const right = run([init(session), said("claude-opus-5-5"), done(session)], { model: MAIN });
   assert.equal(right.execution.ok, true);
   assert.notEqual(right.grade.verdict, "error");
   assert.equal(right.permissionMode, "bypassPermissions");
