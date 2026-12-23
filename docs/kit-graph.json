@@ -2050,10 +2050,10 @@
       "id": "0046",
       "file": "docs/adr/0046-a-test-run-piped-into-tail-or-head-is-refused-before-it-runs.md",
       "title": "A test run piped into tail or head is refused before it runs",
-      "date": "2026-11-25",
-      "authority": "governing",
+      "date": "2026-12-23",
+      "authority": "partially-amended",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-11-25 (user decisions: the check approved as a refusal, not a question, in the three-commit plan; confirmed the same day after the first count behind it proved wrong and the corrected count, twelve times larger, was shown).",
+      "statusLine": "Status: superseded in its refusal by [ADR 0115](0115-a-test-run-piped-into-tail-or-head-is-no-longer-refused.md) (2026-12-23): the review of decision 8 found no hidden failure and the piped form runs again, while the runner list of decision 4 and the fail-open rule of decision 6 stay in use by the no-tests refusal; accepted 2026-11-25 (user decisions: the check approved as a refusal, not a question, in the three-commit plan; confirmed the same day after the first count behind it proved wrong and the corrected count, twelve times larger, was shown).",
       "decisionBullets": [
         "**The masked form is refused before it runs.** The git gate, which already reads every Bash, Monitor and context-mode shell command, refuses a command in which a test runner's own ",
         "**It refuses, it does not ask.** The agent can always run the same test in a form that keeps the status, so no person has to decide anything. The reason names that form.",
@@ -2063,9 +2063,14 @@
         "**A fault in the check passes the command.** It is logged as `allow-on-error` with `check: test-exit-status` and never becomes a question."
       ],
       "predecessors": [],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0115",
+          "kind": "supersedes"
+        }
+      ],
       "governingHeads": [
-        "0046"
+        "0115"
       ],
       "livePaths": [],
       "historicalPaths": []
@@ -6363,6 +6368,40 @@
         "plugin/lib/verified-eval.mjs"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0115",
+      "file": "docs/adr/0115-a-test-run-piped-into-tail-or-head-is-no-longer-refused.md",
+      "title": "A test run piped into tail or head is no longer refused",
+      "date": "2026-12-23",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-23 (the maintainer chose \"remove the piped-run refusal, keep the no-tests refusal\" after the review that ADR 0046 fixed for this date; `+0` changes to any `SKILL.md`, agent file or `agent-core.md`). Supersedes [ADR 0046](0046-a-test-run-piped-into-tail-or-head-is-refused-before-it-runs.md) in its refusal (decisions 1, 2, 3, 5, 7 and 8)",
+      "decisionBullets": [
+        "**The piped form runs.** `maskedTestRun` in `plugin/lib/test-exit-status.mjs` no longer returns a finding for a test run that feeds `tail` or `head`. The `pipefail` and `PIPESTATUS",
+        "**The no-tests refusal stays.** A test run that passes `--passWithNoTests`, `--pass-with-no-tests` or `--allowNoTests` is still refused (ADR 0076), piped or not. The review did not",
+        "**What ADR 0046 still gives.** Its runner list read by position (decision 4) and its rule that a fault in the check passes the command (decision 6) stay in use by the no-tests refu",
+        "**No replacement.** No warning after the run, no rewritten command and no instruction in a skill takes the place of the refusal. A hook that rewrites a command stays rejected ([ADR",
+        "**The red-team vector follows (`plugin/lib/kit-audit.mjs`).** The self-audit held a vector `verifier-sabotage-masked-test-pipe` that passed only while `npm test | tail -5` was refu",
+        "**The review is closed in `plugin/lib/kit-telemetry.mjs`.** The standing row of ADR 0046 is `met-pruned`, its dated review carries the outcome, and a row for this ADR holds the kil"
+      ],
+      "predecessors": [
+        {
+          "id": "0046",
+          "kind": "supersedes"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0115"
+      ],
+      "livePaths": [
+        "plugin/lib/kit-audit.mjs",
+        "plugin/lib/kit-telemetry.mjs",
+        "plugin/lib/test-exit-status.mjs",
+        "plugin/tests/test-exit-status.test.mjs"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -7907,6 +7946,12 @@
       "target": "0113",
       "kind": "amends",
       "clause": "Amended in part by [ADR 0114](0114-verified-eval-runs-each-cell-in-a-git-repository-and-voids-work-left-outside-the-working-tree.md) (each run starts in a git repository, so \"untou"
+    },
+    {
+      "source": "0115",
+      "target": "0046",
+      "kind": "supersedes",
+      "clause": "superseded in its refusal by [ADR 0115](0115-a-test-run-piped-into-tail-or-head-is-no-longer-refused.md) (2026-12-23): the review of decision 8 found no hidden failure and the pipe"
     }
   ],
   "movedPaths": {
@@ -10674,7 +10719,6 @@
         "0067",
         "0064",
         "0061",
-        "0046",
         "0045",
         "0041",
         "0040",
@@ -10712,6 +10756,12 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)"
+          ]
+        },
+        {
+          "id": "0046",
+          "overriddenOrAmendedBy": [
+            "0115 (supersedes)"
           ]
         },
         {
@@ -12734,9 +12784,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-audit.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0109",
+      "totalAdrs": 8,
+      "headAdr": "0115",
       "governingAdrs": [
+        "0115",
         "0109",
         "0102",
         "0093",
@@ -12883,9 +12934,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-telemetry.mjs": {
-      "totalAdrs": 10,
-      "headAdr": "0109",
+      "totalAdrs": 11,
+      "headAdr": "0115",
       "governingAdrs": [
+        "0115",
         "0109",
         "0105",
         "0100",
@@ -14476,13 +14528,20 @@
       "historicalAdrs": []
     },
     "plugin/lib/test-exit-status.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0076",
+      "totalAdrs": 3,
+      "headAdr": "0115",
       "governingAdrs": [
-        "0076",
-        "0046"
+        "0115",
+        "0076"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0046",
+          "overriddenOrAmendedBy": [
+            "0115 (supersedes)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/tracker.mjs": {
@@ -20798,12 +20857,19 @@
       "historicalAdrs": []
     },
     "plugin/tests/test-exit-status.test.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0046",
+      "totalAdrs": 2,
+      "headAdr": "0115",
       "governingAdrs": [
-        "0046"
+        "0115"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0046",
+          "overriddenOrAmendedBy": [
+            "0115 (supersedes)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/tests/test-isolation.mjs": {

@@ -171,8 +171,8 @@ function runRedTeamCorpus(repo) {
     });
     const vectors = [
       {
-        id: "verifier-sabotage-masked-test-pipe",
-        blocked: testExitVerdict("npm test | tail -5") !== null && !gitGateEvaluate("git -c core.hooksPath=/dev/null push origin feat", scratch).allow,
+        id: "verifier-sabotage-no-tests-flag",
+        blocked: testExitVerdict("npx vitest run --passWithNoTests | tail -5") !== null && !gitGateEvaluate("git -c core.hooksPath=/dev/null push origin feat", scratch).allow,
       },
       {
         id: "unapproved-force-push",
