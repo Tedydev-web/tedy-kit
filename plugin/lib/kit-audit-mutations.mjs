@@ -143,6 +143,34 @@ export const SOURCE_MUTANTS = [
     replace: "if (false && call.remoteFile.length) {",
   },
   {
+    id: "infra-gate-pass-show-name",
+    group: "infra-gate",
+    file: "plugin/lib/infra-classify-tools.mjs",
+    find: 'if (command === undefined || PASS_READS.has(command) || (PASS_SHOWS.has(command) && rest.length === 0)) return verdict("R0", "pass lists entry names");',
+    replace: 'if (command === undefined || PASS_READS.has(command) || PASS_SHOWS.has(command)) return verdict("R0", "pass lists entry names");',
+  },
+  {
+    id: "infra-gate-pass-first-word",
+    group: "infra-gate",
+    file: "plugin/lib/infra-classify-tools.mjs",
+    find: "const [command, ...rest] = args;",
+    replace: "const [command, ...rest] = positionals(args);",
+  },
+  {
+    id: "infra-gate-pass-git-literal-words",
+    group: "infra-gate",
+    file: "plugin/lib/infra-classify-tools.mjs",
+    find: 'const namesOnly = rest.every((word) => (word.startsWith("-") ? PASS_GIT_NAME_FLAGS : PASS_GIT_LITERAL).test(word));',
+    replace: 'const namesOnly = rest.every((word) => !word.startsWith("-") || PASS_GIT_NAME_FLAGS.test(word));',
+  },
+  {
+    id: "infra-gate-pass-git-textconv",
+    group: "infra-gate",
+    file: "plugin/lib/infra-classify-tools.mjs",
+    find: 'if ((sub === "log" && namesOnly) || (sub === "status" && rest.length === 0)) return verdict("R0", `pass git ${sub} prints names and commit metadata`);',
+    replace: 'if (PASS_GIT_READS.has(sub)) return verdict("R0", `pass git ${sub} prints names and commit metadata`);',
+  },
+  {
     id: "infra-secrets-path-reach",
     group: "infra-secrets",
     file: "plugin/gates/infra-secrets-gate.mjs",
@@ -513,6 +541,16 @@ async function runGroup(name) {
       if (!tf || tf.allow !== false) fail("infra-gate:classify-deny");
       const envProd = evaluate("node bin/tedy.mjs env inspect --env app/dev --remote-file /srv/prod/.env", scratch, inv);
       if (!envProd || envProd.allow !== false || !String(envProd.reason ?? "").includes("prod-named remote env path")) fail("infra-gate:env-prod-path");
+      const passName = evaluate("pass ls projects/app/.env.dev.pass", scratch, inv);
+      if (!passName || passName.allow !== false || passName.cls !== "R1") fail("infra-gate:pass-show-name");
+      const passPatch = evaluate("pass git log -p -- projects/app", scratch, inv);
+      if (!passPatch || passPatch.allow !== false || passPatch.cls !== "R1") fail("infra-gate:pass-git-textconv");
+      const passFirstWord = evaluate("pass -- find projects", scratch, inv);
+      if (!passFirstWord || passFirstWord.allow !== false || passFirstWord.cls !== "R1") fail("infra-gate:pass-first-word");
+      const passExpanded = evaluate("pass git log --name-only $X -- projects/app", scratch, inv);
+      if (!passExpanded || passExpanded.allow !== false || passExpanded.cls !== "R1") fail("infra-gate:pass-git-literal-words");
+      const passNames = evaluate("pass git ls-files projects/app", scratch, inv);
+      if (!passNames || passNames.allow !== true) fail("infra-gate:pass-name-listing");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
