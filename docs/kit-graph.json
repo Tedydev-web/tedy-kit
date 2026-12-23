@@ -21810,6 +21810,11 @@
     },
     {
       "from": "docs/specs/extensibility.md",
+      "to": "plugin/deployers/git-branch-head.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/extensibility.md",
       "to": "plugin/deployers/jenkins-job.mjs",
       "kind": "specifies"
     },
@@ -23305,6 +23310,11 @@
     },
     {
       "from": "plugin/deployers/amplify-pointer/pack.mjs",
+      "to": "plugin/deployers/git-branch-head.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/amplify-pointer/pack.mjs",
       "to": "plugin/deployers/jenkins-job.mjs",
       "kind": "imports"
     },
@@ -23314,7 +23324,12 @@
       "kind": "imports"
     },
     {
-      "from": "plugin/deployers/amplify-pointer/pack.mjs",
+      "from": "plugin/deployers/git-branch-head.mjs",
+      "to": "plugin/lib/deploy-tiers.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/git-branch-head.mjs",
       "to": "plugin/lib/shell-segments.mjs",
       "kind": "imports"
     },
@@ -23351,6 +23366,36 @@
     {
       "from": "plugin/deployers/jenkins-job.mjs",
       "to": "plugin/lib/shell-segments.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/jenkins-multibranch/meta.mjs",
+      "to": "plugin/deployers/jenkins-job-meta.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/jenkins-multibranch/pack.mjs",
+      "to": "plugin/deployers/git-branch-head.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/jenkins-multibranch/pack.mjs",
+      "to": "plugin/deployers/jenkins-job.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/jenkins-multibranch/pack.mjs",
+      "to": "plugin/deployers/jenkins-multibranch/meta.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/jenkins-multibranch/pack.mjs",
+      "to": "plugin/deployers/jenkins-rest-client.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/deployers/jenkins-multibranch/pack.mjs",
+      "to": "plugin/lib/deploy-tiers.mjs",
       "kind": "imports"
     },
     {
@@ -24455,12 +24500,22 @@
     },
     {
       "from": "plugin/lib/deployer-meta.mjs",
+      "to": "plugin/deployers/jenkins-multibranch/meta.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/deployer-meta.mjs",
       "to": "plugin/deployers/jenkins-promote/meta.mjs",
       "kind": "imports"
     },
     {
       "from": "plugin/lib/deployers.mjs",
       "to": "plugin/deployers/amplify-pointer/pack.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/deployers.mjs",
+      "to": "plugin/deployers/jenkins-multibranch/pack.mjs",
       "kind": "imports"
     },
     {
@@ -25290,7 +25345,17 @@
     },
     {
       "from": "plugin/lib/infra-run-env.mjs",
+      "to": "plugin/lib/infra-classify-tools.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/infra-run-env.mjs",
       "to": "plugin/lib/infra-classify.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/infra-run-env.mjs",
+      "to": "plugin/lib/infra-run-preview.mjs",
       "kind": "imports"
     },
     {
@@ -28854,6 +28919,11 @@
       "kind": "markdown-ref"
     },
     {
+      "from": "plugin/skills/devops/references/operate.md",
+      "to": "plugin/shared/setup-flow.md",
+      "kind": "markdown-ref"
+    },
+    {
       "from": "plugin/skills/pending/SKILL.md",
       "to": "plugin/scripts/handoff.mjs",
       "kind": "cli-call"
@@ -30521,6 +30591,51 @@
     {
       "from": "plugin/tests/infra-secrets-gate.test.mjs",
       "to": "plugin/gates/infra-secrets-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/deployers/jenkins-rest-client.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/lib/deploy-inventory.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/lib/deployers.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/lib/infra-classify.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/lib/project-map-schema.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/tests/deploy-inventory-fixtures-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/tests/fake-jenkins-server-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/tests/infra-fixtures-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {
@@ -35779,7 +35894,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 278,
+      "totalModules": 281,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

@@ -1,7 +1,7 @@
 import { infraEntry, isObject, listOr, objectOr, refName } from "../lib/deploy-tiers.mjs";
 import { httpRequest, positionals } from "../lib/infra-classify-tools.mjs";
 import { expandHome } from "../lib/shell-segments.mjs";
-import { SECTION } from "./jenkins-job-meta.mjs";
+import { MULTIBRANCH, SECTION } from "./jenkins-job-meta.mjs";
 import { jenkinsClient, jobName } from "./jenkins-rest-client.mjs";
 
 const CLI_VALUE_FLAGS = new Set(["-s", "-auth", "-i", "-user", "-logger", "-bearer"]);
@@ -37,19 +37,25 @@ export function cliWords(args) {
   return { flags, verb, job: positionals(rest, new Set(["-p", "-c", "-f", "-v", "-w", "-s"]))[0], params };
 }
 
+
 function targetForJob(inventory, job) {
-  for (const map of listOr(inventory?.maps).filter(isObject)) {
-    const target = listOr(map.deploy?.targets).find((candidate) => isObject(candidate) && candidate.job !== undefined && job !== undefined && jobName(candidate.job) === jobName(job));
-    if (target) return { map, target };
-  }
-  return null;
+  if (job === undefined) return null;
+  const wanted = jobName(job);
+  const pairs = listOr(inventory?.maps)
+    .filter(isObject)
+    .flatMap((map) => listOr(map.deploy?.targets).filter((target) => isObject(target) && target.job !== undefined).map((target) => ({ map, target, root: jobName(target.job) })));
+  const exact = pairs.find(({ root }) => root === wanted);
+  if (exact) return { map: exact.map, target: exact.target };
+  const branch = pairs.find(({ target, root }) => target.kind === MULTIBRANCH && wanted.startsWith(`${root}/`));
+  return branch ? { map: branch.map, target: branch.target, branch: wanted.slice(branch.root.length + 1) } : null;
 }
 
 function buildVerdict(job, params, inventory, verdict) {
   const found = targetForJob(inventory, job);
   if (!found) return verdict("P", `jenkins build of ${job ?? "a job"} no map lists, so it counts as prod`);
-  const { map, target } = found;
-  return verdict("P", `jenkins build of ${job} deploys ${target.name}`, { deploy: true, deployTarget: { kind: target.kind, map: map.name, target: target.name, env: params[target.env_param], sha: params[target.sha_param] } });
+  const { map, target, branch } = found;
+  const deployTarget = branch === undefined ? { kind: target.kind, map: map.name, target: target.name, env: params[target.env_param], sha: params[target.sha_param] } : { kind: target.kind, map: map.name, target: target.name, env: branch };
+  return verdict("P", `jenkins build of ${job} deploys ${target.name}`, { deploy: true, deployTarget });
 }
 
 function classifyCli(args, inventory) {
@@ -158,7 +164,7 @@ export function trigger({ target, value, sha }) {
 
 const failed = (what, result) => ({ failure: `${what} failed (exit ${result.status}): ${result.stderr.trim().split("\n").at(-1) ?? ""}`.trim() });
 
-const clientFor = (context) => {
+export const clientFor = (context) => {
   const server = serverOf(context);
   return jenkinsClient({ url: server.url, credentialsFile: server.credentials_file });
 };
@@ -173,9 +179,11 @@ export async function lastBuild({ context, target, value }) {
   }
 }
 
-const shownBuild = (build) => `#${build.number} ${build.result}\n${Object.entries(build.parameters).map(([name, item]) => `${name}=${typeof item === "string" || typeof item === "number" || typeof item === "boolean" ? item : "(not shown)"}`).join("\n")}\n`;
+const shownBuild = (build) => `#${build.number} ${build.result}\n${[...Object.entries(build.parameters).map(([name, item]) => `${name}=${typeof item === "string" || typeof item === "number" || typeof item === "boolean" ? item : "(not shown)"}`), ...listOr(build.revisions).map((revision) => `revision ${revision.sha} ${revision.remotes.join(" ")}`.trim())].join("\n")}\n`;
 
-export async function execute({ argv, context, input }) {
+const branchJobOf = (context, job) => context.targets.some(({ target }) => target.kind === MULTIBRANCH && jobName(job).startsWith(`${jobName(target.job)}/`));
+
+export async function execute({ argv, context, input, sha }) {
   const { verb, job, params } = cliWords(argv.slice(1));
   try {
     const client = clientFor(context);
@@ -186,10 +194,13 @@ export async function execute({ argv, context, input }) {
     }
     if (verb === "last-build") {
       const build = await client.lastBuild(job, params);
-      return { status: build ? 0 : 1, stdout: build ? shownBuild(build) : "", stderr: build ? "" : `no successful build of ${job} matches ${Object.keys(params).join(", ") || "any parameters"} in its last builds\n` };
+      const verdict = build && sha && branchJobOf(context, job) ? `revision ${build.revisions.some((revision) => revision.sha === sha) ? "matches" : "differs from"} --sha\n` : "";
+      return { status: build ? 0 : 1, stdout: build ? `${shownBuild(build)}${verdict}` : "", stderr: build ? "" : `no successful build of ${job} matches ${Object.keys(params).join(", ") || "any parameters"} in its last builds\n` };
     }
     if (!input) return { status: 2, stdout: "", stderr: `no pass value reached the sync of ${job}\n` };
-    const updated = await client.updateSecretFile(job, input);
+    const owners = new Set(context.secrets.filter((secret) => secret.sync === `${SYNC}:${job}`).map((secret) => secret.target));
+    const jobs = context.targets.filter(({ target }) => owners.has(target.name) && target.kind === MULTIBRANCH && target.job !== undefined).map(({ target }) => target.job);
+    const updated = await client.updateSecretFile(job, input, { jobs });
     return { status: 0, stdout: `updated secret file credential ${updated.id} (${updated.fileName})\n`, stderr: "" };
   } catch (error) {
     return { status: 1, stdout: "", stderr: `${error.message}\n` };

@@ -226,8 +226,42 @@ const ROWS = {
   pass: [
     ["pass", "R0"],
     ["pass ls", "R0"],
+    ["pass list", "R0"],
+    ["pass --version", "R0"],
     ["pass find shop", "R0"],
+    ["pass search .env", "R0"],
     ["pass git log", "R0"],
+    ["pass git log --name-only -- projects/shop-api", "R0"],
+    ["pass git log --oneline --stat -n 5", "R0"],
+    ["pass git ls-files projects/shop-api", "R0"],
+    ["pass git ls-files -- projects/shop-api", "R0"],
+    ["pass git ls-files -z --full-name projects/shop-api", "R0"],
+    ["pass git log --name-only HEAD~3..HEAD -- projects/shop-api 2>&1", "R0"],
+    ["pass git status", "R0"],
+    ["pass git log --name-only $X -- projects/shop-api", "R1"],
+    ["pass git log --name-only {-p,x}", "R1"],
+    ["pass git log --name-only [-]p", "R1"],
+    ["pass ls projects/shop-api/.env.dev.pass", "R1"],
+    ["pass list projects/shop-api", "R1"],
+    ["pass show", "R0"],
+    ["pass -- -dev.pass", "R1"],
+    ["pass -- find projects", "R1"],
+    ["pass git show", "R1"],
+    ["pass git show HEAD --stat", "R1"],
+    ["pass git diff", "R1"],
+    ["pass git diff --name-only", "R1"],
+    ["pass git log -p", "R1"],
+    ["pass git log --patch -- projects/shop-api", "R1"],
+    ["pass git log -U1", "R1"],
+    ["pass git log --cc", "R1"],
+    ["pass git log -Svalue --oneline", "R1"],
+    ["pass git log --textconv --name-only", "R1"],
+    ["pass git log --output=/tmp/log --name-only", "R1"],
+    ["pass git status -v", "R1"],
+    ["pass git --no-pager show", "P"],
+    ["pass git -c diff.gpg.textconv=cat log", REFUSED],
+    ["pass git --git-dir=/tmp/x log -p", "P"],
+    ["pass git blame projects/shop-api/.env.dev.pass.gpg", "P"],
     ["pass show projects/shop-api/.env.dev.pass", "R1"],
     ["pass projects/shop-api/.env.dev.pass", "R1"],
     ["pass grep DB_URL", "R1"],
@@ -371,6 +405,16 @@ test("a raw pass insert names the runner input form, and a raw pass git push nam
   assert.match(insert.reason, /fills? (?:it|the file) in (?:their|your) own editor/);
   const push = evaluate("pass git push", "/", inventory);
   assert.match(push.reason, /run `git -C <pass store> push` as a plain command of its own; git-gate holds it for one-way \[AP-<8hex>\] approval/);
+});
+
+test("a pass read that can decrypt an entry names the name-only listing that is left, dotfile entries included", () => {
+  for (const command of ["pass ls projects/shop-api", "pass show projects/shop-api/.env.dev.pass", "pass git show HEAD", "pass git log -p"]) {
+    const verdict = evaluate(command, "/", inventory);
+    assert.equal(verdict.cls, "R1", command);
+    assert.match(verdict.reason, /prints? (?:a secret value|decrypted entries)/, command);
+    assert.match(verdict.reason, /list entry names, dotfile entries included, with `pass git ls-files <folder>`/, command);
+  }
+  assert.match(evaluate("pass git diff", "/", inventory).reason, /`pass git log --name-only -- <folder>`/);
 });
 
 test("a gpg refusal names the route that is left: verify-secret.mjs run for a value, the user's own terminal for key work, a named command for the bare form", () => {
