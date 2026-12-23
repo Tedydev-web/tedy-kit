@@ -52,6 +52,9 @@ test("a test run that passes with no tests is found, piped or not", () => {
     ["npx jest --pass-with-no-tests=true", "--pass-with-no-tests=true"],
     ["set -o pipefail; npx vitest run --passWithNoTests | tail -5", "--passWithNoTests"],
     ["cd app && timeout 580 npx jest --passWithNoTests 2>&1 | tail -20", "--passWithNoTests"],
+    ["npm test && npx jest --passWithNoTests", "--passWithNoTests"],
+    ["CI=1 npx jest --passWithNoTests", "--passWithNoTests"],
+    ["jest --PASSWITHNOTESTS", "--PASSWITHNOTESTS"],
   ]) {
     const item = found(command);
     assert.equal(item?.kind, "pass-with-no-tests", command);
@@ -68,6 +71,7 @@ test("the no-tests flag set to false, or on a command that is not a test run, pa
     "npm run build -- --passWithNoTests",
     "rg -n -- '--passWithNoTests' package.json | head",
     "echo 'jest --passWithNoTests'",
+    "npm test # --passWithNoTests",
   ]) assert.equal(found(command), null, command);
 });
 
