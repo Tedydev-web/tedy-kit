@@ -1,6 +1,5 @@
-import { join } from "node:path";
 import { listOr } from "../../lib/deploy-tiers.mjs";
-import { expandHome } from "../../lib/shell-segments.mjs";
+import { branchHead, repoPath } from "../git-branch-head.mjs";
 import { buildMatch, failed } from "../jenkins-job.mjs";
 import { kind } from "./meta.mjs";
 
@@ -37,11 +36,8 @@ export async function status({ execute, envFor, context, target, value }) {
   } catch (error) {
     return { failure: `aws amplify list-jobs printed no JSON (${error.message})` };
   }
-  const repo = join(expandHome(String(listOr(context.map.paths)[0] ?? "")), target.repo);
-  const remote = await execute("git", ["-C", repo, "ls-remote", "origin", `refs/heads/${branch}`], { env: envFor("git") });
-  const head = remote.stdout.trim().split(/\s+/)[0];
-  if (remote.status !== 0) return failed("git ls-remote", remote);
-  return head ? { live, head } : { failure: `origin of ${repo} has no branch ${branch}` };
+  const read = await branchHead({ execute, envFor, repo: repoPath(context, target), branch, failure: (result) => failed("git ls-remote", result) });
+  return read.failure ? read : { live, head: read.head };
 }
 
 export async function preflight({ execute, envFor, context, finding }) {
