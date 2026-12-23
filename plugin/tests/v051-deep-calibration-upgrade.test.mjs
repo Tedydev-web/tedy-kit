@@ -476,9 +476,10 @@ test("M08, M09, M12, M16, M17, M18, M19, M20, M21, M22, M23, M24, M26, M28: revi
 
   const evalRoot = tempDir("tedy-m08-eval-");
   const kitLaunch = buildHostEvalLaunch({ host: "claude", arm: "kit", prompt: "fix bug", runRoot: evalRoot });
-  assert.equal(kitLaunch.argv.includes("--add-dir"), false);
   const bundledIdx = kitLaunch.argv.indexOf("--plugin-dir");
   assert.ok(bundledIdx !== -1);
+  assert.deepEqual(kitLaunch.argv.filter((_, at) => kitLaunch.argv[at - 1] === "--add-dir"), [kitLaunch.argv[bundledIdx + 1]]);
+  assert.ok(kitLaunch.argv[bundledIdx + 1].startsWith(`${evalRoot}/`));
   assert.equal(existsSync(join(kitLaunch.argv[bundledIdx + 1], "evals")), false);
 
   const contam = scanTraceContamination(

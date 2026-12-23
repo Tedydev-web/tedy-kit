@@ -77,7 +77,8 @@ const hasObfuscatedDecode = (text) => OBFUSCATED_DECODE_CALL.test(text) || (/\bB
 const DYNAMIC_CODE_EXEC = /(?:^|[^\w$.])(?:(?:globalThis|window|self|builtins|__builtins__)\.)?(?:eval|exec|Function)\s*\(|\(\s*0\s*,\s*eval\s*\)|\bnew\s+Function\s*\(|\bvm\.runIn(?:New|This)?Context\s*\(|(?<!\.)\bcompile\s*\(|\bimportlib\b|\bInvoke-Expression\b|\biex\b/;
 const POWERSHELL_BIN = /^(?:powershell|pwsh)(?:\.exe)?$/i;
 const POWERSHELL_ENCODED_FLAG = /^-(?:e|ec|enc|encodedcommand)$/i;
-const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(RAW_GITHUB_URL, "").replace(GITHUB_PATH, "$1"));
+const RELEASE_ASSET_GITHUB_URL = /https:\/\/github\.com\/[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*\/releases\/download\/[A-Za-z0-9][\w.+%-]*\/[A-Za-z0-9][\w.+%-]*(?=$|[\s'"`;|&)])/g;
+const githubInCode = (text) => /\bgh\b|github/i.test(text.replace(RAW_GITHUB_URL, "").replace(RELEASE_ASSET_GITHUB_URL, "").replace(GITHUB_PATH, "$1"));
 const PRINT_REPO_URL = /^\s*(?:node -e 'console\.log|python3? -c 'print)\("https:\/\/github\.com\/[\w.-]+\/[\w./-]+"\)'\s*$/;
 const inlineCodeCause = (program, text) => {
   if (PRINT_REPO_URL.test(text)) return null;

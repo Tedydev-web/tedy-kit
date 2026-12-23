@@ -1,15 +1,19 @@
-import { basename, dirname, resolve, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { realDeep } from "../lib/cli-registry.mjs";
+import { real, realDeep } from "../lib/cli-registry.mjs";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { withoutRedirects } from "../lib/shell-program-arguments.mjs";
 import { walkCommands } from "../lib/shell-segments.mjs";
-import { commandTokens, processKillBroadcastCause } from "../lib/shell-unreadable.mjs";
+import { commandWords, processKillBroadcastCause } from "../lib/shell-unreadable.mjs";
 import { ghVerdict, gitVerdict } from "./reviewer-gate.mjs";
 
 const TESTER = "tedy:test-runner";
 const SHELL_TOOLS = new Set(["Bash", "Monitor"]);
 const WRITE_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+const TEMP_ROOTS = [...new Set([tmpdir(), "/tmp", "/var/tmp"].flatMap((root) => [root, real(root)]))];
 const INSTEAD = "The tester never changes the code under test, its history or the remote: report what you saw, and the caller compares the worktree before and after your run.";
 
 export const isTester = (input) => input.agent_type === TESTER && (SHELL_TOOLS.has(input.tool_name) || WRITE_TOOLS.has(input.tool_name));
@@ -25,7 +29,8 @@ export async function testerShellVerdict(command) {
     if (comment) continue;
     const killWhy = processKillBroadcastCause(segment);
     if (killWhy) return refuse(segment, `${killWhy}; use tedy runtime stop instead`);
-    const [program, ...args] = commandTokens(segment);
+    const { tokens, quoted } = commandWords(segment);
+    const [program, ...args] = withoutRedirects(tokens, quoted);
     const word = basename(program ?? "");
     const verdict = word === "git" ? gitVerdict(segment, args) : word === "gh" ? ghVerdict(segment, args) : null;
     if (verdict?.decision === "deny") return refuse(segment, verdict.why);
@@ -34,14 +39,27 @@ export async function testerShellVerdict(command) {
   return asked ?? { decision: "allow" };
 }
 
+const inSystemTemp = (candidate) => TEMP_ROOTS.some((root) => candidate.startsWith(`${root}${sep}`));
+
+function insideGitWorktree(candidate) {
+  for (let dir = dirname(candidate); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".git"))) return true;
+    if (dirname(dir) === dir) return false;
+  }
+}
+
 export function testerWriteVerdict(path, cwd) {
   if (!path) return refuse("a write without a path", "the file cannot be checked");
   const resolved = resolve(cwd, path);
   const realTarget = realDeep(resolved);
   const inEvidence = (candidate) => dirname(candidate).split(sep).some((part) => part.endsWith("-evidence"));
-  return inEvidence(resolved) && inEvidence(realTarget)
-    ? { decision: "allow" }
-    : refuse(path, "the tester writes files only inside the evidence folder");
+  if (inEvidence(resolved) && inEvidence(realTarget)) return { decision: "allow" };
+  const workspace = real(resolve(cwd));
+  const home = real(homedir());
+  const under = (root) => realTarget === root || realTarget.startsWith(`${root}${sep}`);
+  const plainPath = !String(path).split(sep).includes("..");
+  if (plainPath && inSystemTemp(resolved) && inSystemTemp(realTarget) && !under(workspace) && !under(home) && !insideGitWorktree(realTarget)) return { decision: "allow" };
+  return refuse(path, "the tester writes files only inside the evidence folder, or in the system temp directory outside the workspace, the home directory and any git worktree");
 }
 
 export async function run() {

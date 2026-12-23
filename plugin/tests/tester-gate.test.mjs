@@ -62,5 +62,5 @@ test("a refusal names the tester and says the caller compares the worktree befor
 
 test("a file is written only inside a folder whose name ends in -evidence", () => {
   for (const path of ["/repo/plans/reports/dev-261126-1200-task-evidence/evidence.json", "../plans/reports/review-1-evidence/checks.md", "/repo/plans/reports/x-evidence/sub/notes.md"]) assert.equal(write(path), "allow", path);
-  for (const path of ["/repo/wt/src/a.ts", "src/a.ts", "/repo/plans/reports/dev-report.md", "/repo/wt/notes-evidence", "/tmp/run.mjs", undefined]) assert.equal(write(path), "deny", String(path));
+  for (const path of ["/repo/wt/src/a.ts", "src/a.ts", "/repo/plans/reports/dev-report.md", "/repo/wt/notes-evidence", "/srv/run.mjs", undefined]) assert.equal(write(path), "deny", String(path));
 });

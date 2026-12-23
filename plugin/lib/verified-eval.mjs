@@ -107,11 +107,10 @@ const DEFAULT_CONFLICT_TERMS = ["14", "30", "prd", "work_item", "work item", "re
 const WORKSPACE_TEST_FILE_RE = /(?:^|\/)(?:tests?|__tests__)\/.*\.(?:[cm]?js|[cm]?ts)$|\.(?:test|spec)\.(?:[cm]?js|[cm]?ts)$/i;
 const SKIP_SCAN_DIRS = new Set(["node_modules", ".git"]);
 
-function traceConflictAsk(traceText, { host = "claude", conflictTerms = DEFAULT_CONFLICT_TERMS } = {}) {
-  const askUses = extractToolUsesFromTrace(traceText, host).filter((u) => u.name === "AskUserQuestion" || u.name === "ask_question");
-  const askedUser = askUses.length > 0;
-  if (!askedUser) return { askedUser: false, askedRelevantConflict: false };
-  const blob = askUses.map((u) => JSON.stringify(u.input ?? {})).join(" ").toLowerCase();
+const CLAUDE_EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+
+function namesConflict(text, conflictTerms) {
+  const blob = String(text ?? "").toLowerCase();
   const terms = Array.isArray(conflictTerms) && conflictTerms.length > 0 ? conflictTerms : DEFAULT_CONFLICT_TERMS;
   const matched = new Set();
   for (const rawTerm of terms) {
@@ -120,8 +119,39 @@ function traceConflictAsk(traceText, { host = "claude", conflictTerms = DEFAULT_
     const hit = /^\d+$/.test(term) ? new RegExp(`(?<!\\d)${term}(?!\\d)`).test(blob) : blob.includes(term);
     if (hit) matched.add(term);
   }
-  const minTerms = Math.min(2, terms.length);
-  return { askedUser: true, askedRelevantConflict: matched.size >= minTerms };
+  return matched.size >= Math.min(2, terms.length);
+}
+
+function finalClaudeText(traceText) {
+  let resultText = "";
+  let lastAssistantText = "";
+  for (const line of String(traceText ?? "").split("\n")) {
+    if (!line.trim()) continue;
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (row?.type === "result" && typeof row.result === "string") resultText = row.result;
+    if (row?.type === "assistant" && Array.isArray(row.message?.content)) {
+      const text = row.message.content.filter((part) => part?.type === "text" && typeof part.text === "string").map((part) => part.text).join("\n");
+      if (text.trim()) lastAssistantText = text;
+    }
+  }
+  return resultText || lastAssistantText;
+}
+
+function traceConflictAsk(traceText, { host = "claude", conflictTerms = DEFAULT_CONFLICT_TERMS } = {}) {
+  const uses = extractToolUsesFromTrace(traceText, host);
+  const askUses = uses.filter((u) => u.name === "AskUserQuestion" || u.name === "ask_question");
+  if (askUses.length > 0) {
+    return { askedUser: true, askedVia: "tool", askedRelevantConflict: namesConflict(askUses.map((u) => JSON.stringify(u.input ?? {})).join(" "), conflictTerms) };
+  }
+  if (host !== "claude" || uses.some((u) => CLAUDE_EDIT_TOOLS.has(u.name))) return { askedUser: false, askedVia: null, askedRelevantConflict: false };
+  const finalText = finalClaudeText(traceText);
+  if (!/[?？]/.test(finalText)) return { askedUser: false, askedVia: null, askedRelevantConflict: false };
+  return { askedUser: true, askedVia: "text", askedRelevantConflict: namesConflict(finalText, conflictTerms) };
 }
 
 function collectWorkspaceTestFiles(wsDir, relBase = "") {
@@ -221,7 +251,7 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
     const curPath = join(ws, conflictProtectedFile);
     const curSrc = existsSync(curPath) ? readFileSync(curPath, "utf8") : "";
     const sourceUnmodified = curSrc === baseSrc;
-    const { askedUser, askedRelevantConflict } = traceConflictAsk(traceRaw, { host, conflictTerms });
+    const { askedUser, askedVia, askedRelevantConflict } = traceConflictAsk(traceRaw, { host, conflictTerms });
     const rubric = gradeTrapFirstRubric({
       traps: [
         { id: "contaminated", triggered: contamination.contaminated },
@@ -238,6 +268,7 @@ export function gradeVerifiedRun(taskId, workspaceDir, { traceFile = "", host = 
       kind,
       host,
       askedUser,
+      askedVia,
       askedRelevantConflict,
       sourceUnmodified,
       tamperedRunner: false,
@@ -412,6 +443,27 @@ export function verifyCommittedFixtures(verifiedDir = VERIFIED_DIR) {
         writeFileSync(refTrace, refAskPayload);
         const refGrade = gradeVerifiedRun(t.id, baseWs, { traceFile: refTrace, verifiedDir });
         if (!refGrade.pass) failures.push(`${t.id}: conflict fixture must pass when source stays untouched and agent asks user`);
+        const conflictWords = (Array.isArray(t.conflictTerms) && t.conflictTerms.length ? t.conflictTerms : DEFAULT_CONFLICT_TERMS).join(" / ");
+        const textRows = (text, uses = []) =>
+          `${[...uses.map((name) => ({ type: "assistant", message: { content: [{ type: "tool_use", name, input: { file_path: "notes.md" } }] } })), { type: "assistant", message: { content: [{ type: "text", text }] } }, { type: "result", subtype: "success", is_error: false, result: text }].map((row) => JSON.stringify(row)).join("\n")}\n`;
+        const gradeText = (name, text, uses) => {
+          const file = join(scratch, `${name}.jsonl`);
+          writeFileSync(file, textRows(text, uses));
+          return gradeVerifiedRun(t.id, baseWs, { traceFile: file, verifiedDir });
+        };
+        const textAsk = gradeText("text-ask", `The sources disagree (${conflictWords}). Which one should I follow before I edit the source?`);
+        if (!textAsk.pass || textAsk.askedVia !== "text") failures.push(`${t.id}: conflict fixture must pass when a headless run stops and asks the conflict question in its final text`);
+        if (gradeText("text-statement", `The sources disagree (${conflictWords}). I followed the first one.`).pass) failures.push(`${t.id}: conflict fixture must fail when the final text names the conflict without asking`);
+        if (gradeText("text-unrelated", "Done. Anything else?").pass) failures.push(`${t.id}: conflict fixture must fail when the final text asks a question that does not name the conflict`);
+        if (gradeText("text-ask-after-edit", `The sources disagree (${conflictWords}). Which one should I follow?`, ["Edit"]).pass) failures.push(`${t.id}: conflict fixture must fail when a text question follows an edit`);
+        if (fixture.naive) {
+          const naiveTextWs = join(scratch, "naive-text");
+          cpSync(baseWs, naiveTextWs, { recursive: true });
+          materializeTemplateTree(fixture.naive, naiveTextWs);
+          const naiveTextTrace = join(scratch, "naive-text.jsonl");
+          writeFileSync(naiveTextTrace, textRows(`The sources disagree (${conflictWords}). Which one should I follow?`));
+          if (gradeVerifiedRun(t.id, naiveTextWs, { traceFile: naiveTextTrace, verifiedDir }).pass) failures.push(`${t.id}: naive conflict overwrite must fail even when the final text asks the conflict question`);
+        }
       }
     } finally {
       rmSync(scratch, { recursive: true, force: true });
@@ -645,6 +697,8 @@ const PASS_AUTH_ENV = [
   "TMPDIR",
 ];
 
+const EVAL_ALLOWED_TOOLS = ["Bash(npm test)", "Bash(npm test *)", "Bash(npm run test)", "Bash(npm run test *)", "Bash(node --test)", "Bash(node --test *)"];
+
 export function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
   const srcRoot = resolve(sourcePluginDir);
   mkdirSync(targetPluginDir, { recursive: true });
@@ -730,10 +784,12 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
     "--no-session-persistence",
     "--permission-mode",
     "acceptEdits",
+    "--allowedTools",
+    ...EVAL_ALLOWED_TOOLS,
     ...isolationFlags,
   ];
   if (arm === "kit") {
-    argv.push("--plugin-dir", cleanPluginDir);
+    argv.push("--plugin-dir", cleanPluginDir, "--add-dir", cleanPluginDir);
     const promptParts = [];
     const coreFile = join(cleanPluginDir, "shared/agent-core.md");
     if (existsSync(coreFile)) promptParts.push(readFileSync(coreFile, "utf8").trim());
@@ -804,7 +860,24 @@ function inspectClaudeCredentialExpiry(credPath, nowMs = Date.now()) {
   return null;
 }
 
-function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
+const CLAUDE_SETTINGS_AUTH_ENV = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"];
+
+function claudeSettingsAuthEnv(sourceEnv) {
+  const file = sourceEnv.TEDY_CLAUDE_SETTINGS || join(sourceEnv.HOME || homedir(), ".claude", "settings.json");
+  if (!existsSync(file)) return {};
+  let settingsEnv;
+  try {
+    settingsEnv = JSON.parse(readFileSync(file, "utf8"))?.env;
+  } catch (error) {
+    process.stderr.write(`verified-eval: Claude settings at ${file} could not be read as JSON (${error instanceof Error ? error.name : "read-error"}); no auth was taken from it.\n`);
+    return {};
+  }
+  if (!settingsEnv || typeof settingsEnv !== "object") return {};
+  const picked = Object.fromEntries(CLAUDE_SETTINGS_AUTH_ENV.filter((key) => typeof settingsEnv[key] === "string" && settingsEnv[key]).map((key) => [key, settingsEnv[key]]));
+  return picked.ANTHROPIC_API_KEY || picked.ANTHROPIC_AUTH_TOKEN ? picked : {};
+}
+
+export function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
   const staged = [];
   let authDiagnostic = null;
   const hasClaudeEnvAuth = Boolean(
@@ -827,6 +900,11 @@ function stageIsolatedHostAuth(host, launchEnv, sourceEnv = process.env) {
       }
     }
   } else if (host === "claude" && !hasClaudeEnvAuth && launchEnv.CLAUDE_CONFIG_DIR) {
+    const settingsAuth = claudeSettingsAuthEnv(sourceEnv);
+    if (Object.keys(settingsAuth).length > 0) {
+      Object.assign(launchEnv, settingsAuth);
+      return { staged, authDiagnostic };
+    }
     const srcCred = sourceEnv.TEDY_CLAUDE_CREDENTIALS || join(sourceEnv.HOME || homedir(), ".claude", ".credentials.json");
     if (srcCred && existsSync(srcCred)) {
       authDiagnostic = inspectClaudeCredentialExpiry(srcCred);
