@@ -1,7 +1,8 @@
 import * as amplifyPointer from "../deployers/amplify-pointer/meta.mjs";
+import * as jenkinsMultibranch from "../deployers/jenkins-multibranch/meta.mjs";
 import * as jenkinsPromote from "../deployers/jenkins-promote/meta.mjs";
 
-export const DEPLOYER_META = Object.freeze({ [jenkinsPromote.kind]: jenkinsPromote, [amplifyPointer.kind]: amplifyPointer });
+export const DEPLOYER_META = Object.freeze({ [jenkinsPromote.kind]: jenkinsPromote, [jenkinsMultibranch.kind]: jenkinsMultibranch, [amplifyPointer.kind]: amplifyPointer });
 
 const metas = (registry) => Object.values(registry);
 const unique = (items) => [...new Set(items.filter(Boolean))];

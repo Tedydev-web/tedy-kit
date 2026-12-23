@@ -3,15 +3,17 @@ import { createServer } from "node:http";
 export const FAKE_USER = "fake-ci-user";
 export const FAKE_TOKEN = "fake-api-token-0f9e8d7c6b5a";
 const FILE_CLASS = "org.jenkinsci.plugins.plaincredentials.impl.FileCredentialsImpl";
-const CREDENTIAL = /^\/credentials\/store\/system\/domain\/_\/credential\/([^/]+)\/config\.xml$/;
+const CREDENTIAL = /^((?:\/job\/[^/]+)*)\/credentials\/store\/(system|folder)\/domain\/_\/credential\/([^/]+)\/config\.xml$/;
 
-export function fakeCredentials({ id = "shop-api-env-dev", fileName = ".env", description = "API env & keys <dev>", kind = FILE_CLASS } = {}) {
-  return { id, kind, fileName, description, scope: "GLOBAL", bytes: "OLD" };
+export function fakeCredentials({ id = "shop-api-env-dev", fileName = ".env", description = "API env & keys <dev>", kind = FILE_CLASS, folder = null } = {}) {
+  return { id, kind, fileName, description, scope: "GLOBAL", bytes: "OLD", folder };
 }
+
+const storeKey = (folder, id) => `${folder ?? ""}\n${id}`;
 
 export function startFakeJenkins({ builds = {}, credentials = [], crumb = true, queueLocation = null, queueWaits = 1 } = {}) {
   const requests = [];
-  const store = new Map(credentials.map((credential) => [credential.id, { ...credential }]));
+  const store = new Map(credentials.map((credential) => [credential.folder ? storeKey(credential.folder, credential.id) : credential.id, { ...credential }]));
   const queue = new Map();
   let next = 7;
   const server = createServer((request, response) => {
@@ -31,7 +33,7 @@ export function startFakeJenkins({ builds = {}, credentials = [], crumb = true, 
       if (job) {
         const name = [...job[1].matchAll(/\/job\/([^/]+)/g)].map((match) => decodeURIComponent(match[1])).join("/");
         if (!(name in builds)) return send(404, {});
-        if (job[2] === "api/json" && request.method === "GET") return send(200, { builds: builds[name].map((build) => ({ _class: "hudson.model.FreeStyleBuild", number: build.number, result: build.result, building: false, actions: [{ _class: "hudson.model.ParametersAction", parameters: Object.entries(build.parameters).map(([key, value]) => ({ name: key, value })) }, {}] })) });
+        if (job[2] === "api/json" && request.method === "GET") return send(200, { builds: builds[name].map((build) => ({ _class: "hudson.model.FreeStyleBuild", number: build.number, result: build.result, building: false, actions: [{ _class: "hudson.model.ParametersAction", parameters: Object.entries(build.parameters ?? {}).map(([key, value]) => ({ name: key, value })) }, {}, ...(build.revisions ?? []).map((revision) => ({ _class: "hudson.plugins.git.util.BuildData", lastBuiltRevision: { SHA1: revision.sha }, remoteUrls: revision.remotes }))] })) });
         if (job[2] === "buildWithParameters" && request.method === "POST") {
           const item = next++;
           queue.set(item, { polls: 0, parameters: Object.fromEntries(new URLSearchParams(body)) });
@@ -45,8 +47,10 @@ export function startFakeJenkins({ builds = {}, credentials = [], crumb = true, 
         return send(200, item.polls > queueWaits ? { executable: { number: 42, url: `http://${request.headers.host}/job/x/42/` } } : { executable: null, why: "Waiting for next available executor" });
       }
       const credential = pathname.match(CREDENTIAL);
-      if (credential) {
-        const stored = store.get(decodeURIComponent(credential[1]));
+      if (credential && (credential[2] === "folder") === Boolean(credential[1])) {
+        const folder = credential[1] ? [...credential[1].matchAll(/\/job\/([^/]+)/g)].map((match) => decodeURIComponent(match[1])).join("/") : null;
+        const id = decodeURIComponent(credential[3]);
+        const stored = store.get(folder ? storeKey(folder, id) : id);
         if (!stored) return send(404, "");
         if (request.method === "GET") return send(200, `<${stored.kind} plugin="plain-credentials@1.8">\n  <scope>${stored.scope}</scope>\n  <id>${stored.id}</id>\n  <description>${stored.description.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</description>\n  <fileName>${stored.fileName}</fileName>\n  <secretBytes>\n    <secret-redacted/>\n  </secretBytes>\n</${stored.kind}>`);
         if (request.method === "POST") {

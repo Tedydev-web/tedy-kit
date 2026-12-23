@@ -56,7 +56,38 @@ export function readCredentials(file) {
 
 export const jobName = (job) => String(job).split("/").filter(Boolean).join("/");
 
+const SCHEME = /^[a-z][\w+.-]*:\/\//i;
+
+function hostAndPath(text) {
+  if (SCHEME.test(text)) {
+    try {
+      const url = new URL(text);
+      return `${url.hostname}/${url.pathname.replace(/^\/+/, "")}`;
+    } catch {
+      return null;
+    }
+  }
+  const colon = text.indexOf(":");
+  if (colon === -1 || text.slice(0, colon).includes("/")) return text;
+  return `${text.slice(text.lastIndexOf("@", colon) + 1, colon)}/${text.slice(colon + 1).replace(/^\/+/, "")}`;
+}
+
+export function repoKey(url) {
+  const key = hostAndPath(String(url).trim());
+  return key ? key.replace(/\/+$/, "").replace(/\.git$/, "").toLowerCase() : null;
+}
+
 export const jobPath = (job) => jobName(job).split("/").filter(Boolean).map((part) => `/job/${encodeURIComponent(part)}`).join("");
+
+export const credentialStores = (jobs = []) => [
+  ...new Set(
+    jobs.flatMap((job) => {
+      const parts = jobName(job).split("/").filter(Boolean);
+      return parts.map((_, index) => `${jobPath(parts.slice(0, parts.length - index).join("/"))}/credentials/store/folder`);
+    }),
+  ),
+  "/credentials/store/system",
+];
 
 const escapeXml = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const unescapeXml = (text) => String(text).replace(/&(lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));|&amp;/gi, (entity, name, decimal, hex) => (entity === "&amp;" ? "&" : decimal ? String.fromCodePoint(Number(decimal)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : { lt: "<", gt: ">", quot: '"', apos: "'" }[name.toLowerCase()]));
@@ -73,6 +104,11 @@ const parametersOf = (build) =>
       .filter((parameter) => typeof parameter?.name === "string")
       .map((parameter) => [parameter.name, parameter.value]),
   );
+
+const revisionsOf = (build) =>
+  (Array.isArray(build?.actions) ? build.actions : [])
+    .filter((action) => typeof action?.lastBuiltRevision?.SHA1 === "string")
+    .map((action) => ({ sha: action.lastBuiltRevision.SHA1, remotes: (Array.isArray(action.remoteUrls) ? action.remoteUrls : []).map(repoKey).filter(Boolean) }));
 
 export function jenkinsClient({ url, credentialsFile, fetch = globalThis.fetch, pollMs = 1000, waitMs = 120_000 }) {
   const base = new URL(String(url).replace(/\/+$/, ""));
@@ -123,9 +159,9 @@ export function jenkinsClient({ url, credentialsFile, fetch = globalThis.fetch, 
   const post = async (path, body, type) => ok(path, { method: "POST", body, type, extra: await crumbHeaders() });
 
   async function builds(job) {
-    const response = await ok(`${jobPath(job)}/api/json?tree=${encodeURIComponent(`builds[number,result,building,actions[parameters[name,value]]]{0,${BUILDS_SEEN}}`)}`);
+    const response = await ok(`${jobPath(job)}/api/json?tree=${encodeURIComponent(`builds[number,result,building,actions[parameters[name,value],lastBuiltRevision[SHA1],remoteUrls]]{0,${BUILDS_SEEN}}`)}`);
     const data = await response.json();
-    return (Array.isArray(data?.builds) ? data.builds : []).map((build) => ({ number: build.number, result: build.result ?? null, building: Boolean(build.building), parameters: parametersOf(build) }));
+    return (Array.isArray(data?.builds) ? data.builds : []).map((build) => ({ number: build.number, result: build.result ?? null, building: Boolean(build.building), parameters: parametersOf(build), revisions: revisionsOf(build) }));
   }
 
   async function lastBuild(job, filters) {
@@ -150,9 +186,22 @@ export function jenkinsClient({ url, credentialsFile, fetch = globalThis.fetch, 
     }
   }
 
-  async function updateSecretFile(id, content) {
-    const path = `/credentials/store/system/domain/_/credential/${encodeURIComponent(id)}/config.xml`;
-    const current = await (await ok(path)).text();
+  async function credentialIn(id, jobs) {
+    const paths = credentialStores(jobs).map((store) => `${store}/domain/_/credential/${encodeURIComponent(id)}/config.xml`);
+    if (paths.length === 1) return { path: paths[0], current: await (await ok(paths[0])).text() };
+    const found = [];
+    for (const path of paths) {
+      const response = await call(path);
+      if (response.status === 404) continue;
+      if (!response.ok) throw new Error(`GET ${path} on ${root} answered ${response.status}`);
+      found.push({ path, current: await response.text() });
+    }
+    if (found.length === 1) return found[0];
+    throw new Error(found.length ? `credential ${id} is in ${found.length} stores (${found.map((store) => store.path).join(", ")}), so the one Jenkins resolves is unknown; nothing was written` : `credential ${id} is in none of the stores tried (${paths.join(", ")}); nothing was written`);
+  }
+
+  async function updateSecretFile(id, content, { jobs = [] } = {}) {
+    const { path, current } = await credentialIn(id, jobs);
     const kind = rootOf(current);
     if (kind !== FILE_CREDENTIAL) throw new Error(`credential ${id} is ${kind ?? "not XML"}, not a secret file credential`);
     const fileName = childText(current, "fileName");

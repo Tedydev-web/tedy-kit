@@ -628,7 +628,7 @@
                 "type": "string"
               },
               "kind": {
-                "description": "deployer pack installed in the kit: jenkins-promote: a Jenkins job deploys an image by SHA; amplify-pointer: a Jenkins job moves a branch an Amplify app builds; doctor reports any other kind as a devops gap",
+                "description": "deployer pack installed in the kit: jenkins-promote: a Jenkins job deploys an image by SHA; jenkins-multibranch: a Jenkins multibranch job builds and deploys the head of the branch each envs key names; amplify-pointer: a Jenkins job moves a branch an Amplify app builds; doctor reports any other kind as a devops gap",
                 "type": "string"
               },
               "jenkins": {

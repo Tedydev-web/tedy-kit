@@ -6,10 +6,14 @@ const TERRAFORM = new Map([
   ...[..."import refresh taint untaint test".split(" ")].map((verb) => [verb, "M"]),
   ...[..."destroy force-unlock".split(" ")].map((verb) => [verb, "D"]),
 ]);
-const PASS_READS = verbs("ls list find search version help");
+const PASS_READS = verbs("find search version --version help --help");
+const PASS_SHOWS = verbs("show ls list");
 const PASS_WRITES = verbs("insert add edit generate mv rename cp copy init");
 const PASS_DELETES = verbs("rm remove delete");
 const PASS_GIT_READS = verbs("log status diff show");
+const PASS_GIT_NAME_FLAGS = /^(?:--name-only|--name-status|--stat|--oneline|-n|-\d+|--max-count=\d+|--)$/;
+const PASS_GIT_LITERAL = /^(?:[\w./@^~:+-]+|\d*>&\d|\d*>>?\/dev\/null)$/;
+const PASS_NAMES_HINT = "list entry names, dotfile entries included, with `pass git ls-files <folder>`";
 const GPG_SECRET = verbs("--decrypt --decrypt-files --export-secret-keys --export-secret-subkeys --export-secret-ssh-key --show-session-key");
 const GPG_KEY_WORK = verbs("--generate-key --gen-key --full-generate-key --full-gen-key --quick-generate-key --quick-gen-key --quick-add-key --quick-addkey --quick-add-uid --quick-adduid --quick-add-adsk --quick-revoke-uid --quick-revuid --quick-revoke-sig --quick-set-expire --quick-set-primary-uid --quick-set-ownertrust --quick-update-pref --quick-sign-key --quick-lsign-key --sign-key --lsign-key --edit-key --delete-keys --delete-secret-keys --delete-secret-and-public-keys --change-passphrase --passwd --generate-revocation --gen-revoke --generate-designated-revocation --desig-revoke --import-ownertrust --tofu-policy --send-keys --edit-card --card-edit --change-pin");
 const GPG_PLAIN = verbs("--version --help --warranty --dump-options --dump-option-table --list-keys --list-key --list-public-keys --list-secret-keys --list-signatures --list-sigs --list-sig --check-signatures --check-sigs --check-sig --fingerprint --list-packets --list-trustdb --show-keys --show-key --locate-keys --locate-external-keys --verify --verify-files --dearmor --enarmor --import --fast-import --export --export-ssh-key --export-ownertrust --receive-keys --recv-keys --refresh-keys --search-keys --fetch-keys --encrypt --encrypt-files --symmetric --sign --clear-sign --clearsign --detach-sign --store --print-md --print-mds --print-dane-records --gen-random --gen-prime --card-status --list-config --list-gcrypt-config --gpgconf-list --gpgconf-test --update-trustdb --check-trustdb --rebuild-keydb-caches");
@@ -85,13 +89,23 @@ export function classifyAnsible(program, args) {
 export function classifyPass(args) {
   const verdict = (cls, why, extra = {}) => ({ tool: "pass", target: { kind: "local" }, cls, why, ...extra });
   if (args.some((word) => /^(?:-c\d*|--clip(?:=.*)?|-q\d*|--qrcode(?:=.*)?)$/.test(word))) return verdict("P", "pass to the clipboard or a QR code", { refused: true });
-  const [verb, second] = positionals(args);
-  if (verb === undefined || PASS_READS.has(verb)) return verdict("R0", "pass lists entry names");
-  if (verb === "otp") return verdict("P", "pass otp yields an MFA code, which must stay off this machine's agent", { refused: true });
-  if (verb === "git") return PASS_GIT_READS.has(second) ? verdict("R0", `pass git ${second}`) : verdict("P", `pass git ${second ?? ""} changes or publishes the store`.trim());
-  if (PASS_DELETES.has(verb)) return verdict("D", `pass ${verb} deletes entries`);
-  if (PASS_WRITES.has(verb)) return verdict("P", `pass ${verb} changes the store`);
-  return verdict("R1", verb === "grep" ? "pass grep searches decrypted values" : "pass show prints a secret value");
+  const [command, ...rest] = args;
+  if (command === undefined || PASS_READS.has(command) || (PASS_SHOWS.has(command) && rest.length === 0)) return verdict("R0", "pass lists entry names");
+  if (command === "otp") return verdict("P", "pass otp yields an MFA code, which must stay off this machine's agent", { refused: true });
+  if (command === "git") return classifyPassGit(rest, verdict);
+  if (PASS_DELETES.has(command)) return verdict("D", `pass ${command} deletes entries`);
+  if (PASS_WRITES.has(command)) return verdict("P", `pass ${command} changes the store`);
+  if (command === "grep") return verdict("R1", "pass grep searches decrypted values");
+  const shown = PASS_SHOWS.has(command) ? `pass ${command} <name>` : "pass <name>";
+  return verdict("R1", `${shown} runs pass show, which prints a secret value whenever the name is an entry and not a folder; ${PASS_NAMES_HINT}`);
+}
+
+function classifyPassGit([sub, ...rest], verdict) {
+  if (sub === "ls-files") return verdict("R0", "pass git ls-files lists entry names, dotfile entries included");
+  const namesOnly = rest.every((word) => (word.startsWith("-") ? PASS_GIT_NAME_FLAGS : PASS_GIT_LITERAL).test(word));
+  if ((sub === "log" && namesOnly) || (sub === "status" && rest.length === 0)) return verdict("R0", `pass git ${sub} prints names and commit metadata`);
+  if (PASS_GIT_READS.has(sub)) return verdict("R1", `pass git ${sub} can print decrypted entries through the gpg textconv that pass git init sets for diffs; ${PASS_NAMES_HINT}, and the history of those names with \`pass git log --name-only -- <folder>\``);
+  return verdict("P", `pass git ${sub ?? ""} changes or publishes the store`.trim());
 }
 
 const abbreviates = (word, names) => [...names].some((name) => name.startsWith(word));
