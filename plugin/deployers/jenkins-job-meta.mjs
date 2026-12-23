@@ -3,6 +3,8 @@ import { infraRef, mapOf, object, string } from "../lib/schema-builders.mjs";
 
 export const SECTION = "jenkins";
 
+export const MULTIBRANCH = "jenkins-multibranch";
+
 export const infraSections = {
   [SECTION]: mapOf(
     object(
