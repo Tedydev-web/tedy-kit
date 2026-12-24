@@ -320,3 +320,18 @@ test("the compaction carryover never carries a token-shaped answer, structured o
     assert.ok(!carry.includes(tokenShaped));
   }
 });
+
+test("the compaction carryover keeps an answer that holds double quotes whole when the row has structured answers", () => {
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION]), askResult("ask-1", [[LONG_QUESTION, 'Giữ chữ "Top up now" như Figma']])]);
+  assert.match(line, /-> Giữ chữ "Top up now" như Figma/);
+});
+
+test("the compaction carryover records a timed-out ask as the timeout note, never as a chosen option", () => {
+  const timedOut = {
+    type: "user",
+    message: { role: "user", content: [{ type: "tool_result", tool_use_id: "ask-1", content: "No response after 600s — the user may be away from keyboard. Proceed using your best judgment based on the context so far." }] },
+    toolUseResult: { questions: [{ question: LONG_QUESTION }], answers: {}, afkTimeoutMs: 600000 },
+  };
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION]), timedOut]);
+  assert.match(line, /-> No response after 600s/);
+});
