@@ -4,16 +4,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GATES_IN_DISPATCH } from "../lib/gate-dispatch.mjs";
 
-const GATES = ["no-comments-gate", "context-firewall-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate", "host-write-gate"];
+const GATES = ["no-comments-gate", "context-firewall-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate", "host-write-gate", "tester-spawn-gate"];
 
-test("all eleven PreToolUse gates run inside gate-dispatch with onFailure block, and README names all eleven", () => {
+test("all twelve PreToolUse gates run inside gate-dispatch with onFailure block, and README names all twelve", () => {
   const pre = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks.PreToolUse;
   assert.equal(pre.length, 1);
   assert.equal(pre[0].hooks[0].command.includes("/gate-dispatch.mjs"), true);
   assert.equal(pre[0].hooks[0].onFailure, "block");
   assert.deepEqual([...GATES_IN_DISPATCH].sort(), [...GATES].sort());
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  assert.match(readme, /The eleven PreToolUse gates run inside one `gate-dispatch\.mjs` process with `onFailure: "block"`/);
+  assert.match(readme, /The twelve PreToolUse gates run inside one `gate-dispatch\.mjs` process with `onFailure: "block"`/);
   const matcher = new RegExp(pre[0].matcher);
   for (const tool of ["mcp__t3-code__pull_request_create", "mcp__t3-code__tool_call", "mcp__github__create_issue"]) assert.ok(matcher.test(tool), tool);
   for (const tool of ["mcp__t3-code__send_to_user", "tool_call"]) assert.ok(!matcher.test(tool), tool);

@@ -20,6 +20,7 @@ export const GATES_IN_DISPATCH = Object.freeze([
   "tester-gate",
   "review-run-gate",
   "host-write-gate",
+  "tester-spawn-gate",
 ]);
 
 const runNoComments = async () => (await import("../gates/no-comments-gate.mjs")).run();
@@ -33,6 +34,7 @@ const runReviewer = async () => (await import("../gates/reviewer-gate.mjs")).run
 const runTester = async () => (await import("../gates/tester-gate.mjs")).run();
 const runReviewRun = async () => (await import("../gates/review-run-gate.mjs")).run();
 const runHostWrite = async () => (await import("../gates/host-write-gate.mjs")).run();
+const runTesterSpawn = async () => (await import("../gates/tester-spawn-gate.mjs")).run();
 
 function gatesForTool(tool) {
   const gates = [];
@@ -46,6 +48,7 @@ function gatesForTool(tool) {
   if (SHELL_TOOLS.has(tool) || ALL_EDIT_TOOLS.has(tool)) gates.push(runTester);
   if (SHELL_TOOLS.has(tool) || CTX_TOOL.test(tool)) gates.push(runReviewRun);
   if (HOST_WRITE_TOOL.test(tool)) gates.push(runHostWrite);
+  if (tool === "Agent") gates.push(runTesterSpawn);
   return gates;
 }
 

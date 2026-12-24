@@ -283,6 +283,27 @@ export const SOURCE_MUTANTS = [
     replace: "if (false && killWhy) return refuse(segment, `${killWhy}; use tedy runtime stop instead`);",
   },
   {
+    id: "tester-spawn-locked-deny",
+    group: "tester-spawn",
+    file: "plugin/gates/tester-spawn-gate.mjs",
+    find: 'if (state.status !== "locked") return { decision: "allow", why: state.status };',
+    replace: 'if (true) return { decision: "allow", why: state.status };',
+  },
+  {
+    id: "tester-spawn-skip-line",
+    group: "tester-spawn",
+    file: "plugin/gates/tester-spawn-gate.mjs",
+    find: 'if (NO_STORED_VALUES.test(prompt)) return { decision: "allow", why: "no-stored-values" };',
+    replace: 'if (prompt.toLowerCase().includes("stored values: none")) return { decision: "allow", why: "no-stored-values" };',
+  },
+  {
+    id: "tester-spawn-agent-type",
+    group: "tester-spawn",
+    file: "plugin/gates/tester-spawn-gate.mjs",
+    find: 'input?.tool_name === "Agent" && input?.tool_input?.subagent_type === TESTER;',
+    replace: 'input?.tool_name === "Agent";',
+  },
+  {
     id: "tracker-token-pattern-match",
     group: "tracker-token",
     file: "plugin/gates/tracker-token-gate.mjs",
@@ -432,6 +453,7 @@ const ALL_GROUPS = [
   "review-run",
   "reviewer-gate",
   "tester-gate",
+  "tester-spawn",
   "tracker-token",
   "gate-dispatch",
   "shell-unreadable",
@@ -640,6 +662,17 @@ async function runGroup(name) {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  } else if (name === "tester-spawn") {
+    const { isTesterSpawn, testerSpawnVerdict } = await import("./gates/tester-spawn-gate.mjs");
+    const locked = async () => ({ status: "locked", entry: "verify/app/pin" });
+    const signed = await testerSpawnVerdict("Sign in with verify/app/pin.", locked);
+    if (signed.decision !== "deny" || !String(signed.reason ?? "").includes("unlock verify/app/pin --json")) fail("tester-spawn:locked-deny");
+    const sentence = await testerSpawnVerdict("The stored values: none of them changed since the last run.", locked);
+    if (sentence.decision !== "deny") fail("tester-spawn:skip-line");
+    const marked = await testerSpawnVerdict("Checks follow.\\nStored values: none\\n", locked);
+    if (marked.decision !== "allow") fail("tester-spawn:skip-line");
+    if (isTesterSpawn({ tool_name: "Agent", tool_input: { subagent_type: "tedy:reviewer" } })) fail("tester-spawn:agent-type");
+    if (!isTesterSpawn({ tool_name: "Agent", tool_input: { subagent_type: "tedy:test-runner" } })) fail("tester-spawn:agent-type");
   } else if (name === "gate-dispatch") {
     const { dispatchPreToolUse } = await import("./lib/gate-dispatch.mjs");
     const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-gd-"));

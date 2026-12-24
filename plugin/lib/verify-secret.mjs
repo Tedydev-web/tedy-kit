@@ -26,6 +26,7 @@ const WOULD = ["would be, hold or sit", "would be"];
 const READ_TIMEOUT_MS = 60_000;
 const RUN_TIMEOUT_MS = 10 * 60 * 1000;
 const STALE_MS = 15 * 60 * 1000;
+const LOCK_STATE_TIMEOUT_MS = 5_000;
 
 const real = (path) => {
   try {
@@ -56,18 +57,18 @@ export function parseArgs(args) {
   return { files, argv: args.slice(split + 1) };
 }
 
-function sharedOrPublished(root, store, repository, env, [shares, sits]) {
+function sharedOrPublished(root, store, repository, env, [shares, sits], timeoutMs) {
   const { infra, error } = readInfra(profileDir(env));
   if (error) return `infra.json could not be read, so the shared pass store is unknown (${error})`;
   const shared = [join(homedir(), ".password-store"), ...(typeof infra?.pass?.root === "string" ? [expandHome(infra.pass.root)] : [])].map(real);
   if (shared.some((dir) => within(dir, store) || within(store, dir))) return `${root} ${shares} inside the shared pass store`;
-  const remotes = safeSpawnSync("git", ["-C", repository, "remote"], { encoding: "utf8" });
+  const remotes = safeSpawnSync("git", ["-C", repository, "remote"], { encoding: "utf8", timeout: timeoutMs });
   if (remotes.status === 0 && remotes.stdout.trim()) return `${root} ${sits} in a git repository with a remote, so its entries can be published`;
   return null;
 }
 
-function gpgKeys(kind, ids, env) {
-  const listed = safeSpawnSync("gpg", ["--batch", "--with-colons", kind === "sec" ? "--list-secret-keys" : "--list-keys", ...(ids ? ["--", ...ids] : [])], { encoding: "utf8", env: withoutStoreVariables(env), timeout: READ_TIMEOUT_MS });
+function gpgKeys(kind, ids, env, timeoutMs = READ_TIMEOUT_MS) {
+  const listed = safeSpawnSync("gpg", ["--batch", "--with-colons", kind === "sec" ? "--list-secret-keys" : "--list-keys", ...(ids ? ["--", ...ids] : [])], { encoding: "utf8", env: withoutStoreVariables(env), timeout: timeoutMs });
   if (listed.error || listed.status === null) return { status: 127, keys: [] };
   const keys = [];
   for (const record of listed.stdout.split("\n").map((line) => line.split(":"))) {
@@ -84,13 +85,13 @@ function keyIds(store) {
   return [...new Set(files.flatMap((file) => readFileSync(join(store, file), "utf8").split(/\r?\n/).map((id) => id.trim()).filter(Boolean)))];
 }
 
-export function personalStore(env) {
+export function personalStore(env, timeoutMs) {
   const root = join(homedir(), PERSONAL_STORE);
   if (!existsSync(join(root, ".gpg-id"))) return { code: UNREADABLE, problem: `${root} is not a pass store. Create it with \`node <plugin>/scripts/verify-secret.mjs init\`` };
   const store = real(root);
-  const problem = sharedOrPublished(root, store, store, env, IS);
+  const problem = sharedOrPublished(root, store, store, env, IS, timeoutMs);
   if (problem) return { code: REFUSED, problem };
-  const own = gpgKeys("pub", keyIds(store), env);
+  const own = gpgKeys("pub", keyIds(store), env, timeoutMs);
   if (own.status !== 0 || !own.keys.length) return { code: REFUSED, problem: `${root} names a key gpg does not know` };
   if (!own.keys.every((key) => key.named)) return { code: REFUSED, problem: `${root} is encrypted to a key that is not named ${KEY_NAME}, so it may be a key other people hold. Remove that folder, then run init` };
   return { store };
@@ -154,10 +155,10 @@ function listCmd(args, env, write, stop) {
   return 0;
 }
 
-async function readEntry(store, entry, env, mode = "error", input) {
+async function readEntry(store, entry, env, mode = "error", input, timeoutMs = READ_TIMEOUT_MS) {
   const flags = "--batch --status-fd=2 --pinentry-mode " + mode + (mode === "loopback" ? " --passphrase-fd 0" : "");
   const passEnv = { ...withoutStoreVariables(env), PASSWORD_STORE_DIR: store, PASSWORD_STORE_GPG_OPTS: flags };
-  const read = await execute("pass", ["show", entry], { env: passEnv, input, timeoutMs: READ_TIMEOUT_MS });
+  const read = await execute("pass", ["show", entry], { env: passEnv, input, timeoutMs });
   if (read.status === 0) {
     const value = read.stdout.replace(/\r?\n$/, "");
     return value ? { value } : { problem: "empty", code: 0 };
@@ -186,6 +187,16 @@ function privateInput(path) {
   } finally {
     closeSync(fd);
   }
+}
+
+export async function storeLockState(pick = () => undefined, env = process.env, timeoutMs = LOCK_STATE_TIMEOUT_MS) {
+  const found = personalStore(env, timeoutMs);
+  if (!found.store) return { status: "no-store" };
+  const entries = listEntriesInStore(found.store);
+  const entry = pick(entries) ?? entries[0];
+  if (!entry) return { status: "empty" };
+  const read = await readEntry(found.store, entry, env, "error", undefined, timeoutMs);
+  return { status: read.problem === "locked" ? "locked" : read.problem && read.problem !== "empty" ? read.problem : "readable", entry };
 }
 
 async function unlockEntry(store, entry, env, from) {

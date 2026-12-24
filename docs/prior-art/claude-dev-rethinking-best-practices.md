@@ -33,6 +33,10 @@ The article shifts best practices from prompt wording to deterministic environme
   - Broke: Legacy scoped `Bash(...)` allow rules bypass classifiers and also approve unsandboxed retries. Fixed: still open as of 2026-12-18; motivates auditing dangerous scoped `Bash(...)` allow rules in `auditHostSecurity` and `profile.mjs doctor`.
 - https://github.com/anthropics/claude-code/issues/117576 "A background subagent wanted to stop its own test run. In auto mode, with no prompt, it ran"
   - Broke: `pkill -P` targeting a reparented parent (`systemd --user`), `killall`, or broadcast `kill` (`0`/`-1`/negative PGID) can kill the entire user desktop session. Fixed: still open as of 2026-12-18; motivates denying broadcast/parent-tree kills in `tester-gate.mjs` and holding them behind `[AP-<8hex>]` in `git-gate.mjs`.
+- https://github.com/anthropics/claude-code/issues/36042 "The user never sees the permission prompt or has no way to approve it"
+  - Broke: a background subagent that needed an approval logged that it was still blocked and went on in a read-only loop; nothing reached the user. Fixed: not fixed; closed as not planned on 2026-03-19 (read 2026-12-24). Motivates checking what only the main session can settle before the spawn (`plugin/gates/tester-spawn-gate.mjs`, ADR 0116).
+- https://github.com/anthropics/claude-code/issues/18885 "Tool is auto-denied, agent works around it or fails partially"
+  - Broke: a subagent cannot prompt, so a tool outside the allow list is denied silently and the agent works around it. Fixed: not fixed; closed as a duplicate on 2026-01-21 (read 2026-12-24). The request was to forward the question to the foreground conversation, which no hook can build.
 
 ## Lessons
 - Register `PreSkillShellCommand` (`^(Bash|PowerShell)$`, `onFailure` set to `block`) alongside `PreToolUse` in `gate-dispatch.mjs` and deny one-way skill-injected shell commands unconditionally without consuming human `[AP-<8hex>]` grants: touches `plugin/hooks/hooks.json`, `plugin/lib/gate-dispatch.mjs`, `plugin/lib/shell-unreadable.mjs`, and `kit.manifest.json` (`minVersion` `2.1.332`); shipped in ADR 0108.

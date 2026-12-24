@@ -58,6 +58,7 @@ export const CONTROL_AVAILABILITY_MATRIX = Object.freeze({
     "tester-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "App-run isolation on tedy-test-runner subagents" },
     "review-run-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Holds app execution during PR review until approved" },
     "host-write-gate": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Blocks host MCP PR/issue/review/comment writes" },
+    "tester-spawn-gate": { claudeCli: "active", agyCli: "absent", agyIde: "absent", t3Acp: "absent", note: "Refuses a tedy:test-runner spawn while the personal verify store is locked" },
     "publish-quote-gate": { claudeCli: "conditional", agyCli: "conditional", agyIde: "conditional", t3Acp: "conditional", note: "Enforced by publish-batch and git-gate when publishQuote enabled" },
   }),
   hooks: Object.freeze({

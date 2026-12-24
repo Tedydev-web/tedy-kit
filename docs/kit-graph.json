@@ -2263,7 +2263,7 @@
       "date": "2026-11-26",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync; amended 2026-11-30 (user decision: the kit's command creates the store and writes an entry, so the user runs no `pass` command), which reverses the first form of decision 1, the last sentence of decision 2 and \"No write path\" in decision 6; amended again 2026-11-30 for v0.35.1 (user decision: the personal store uses only a gpg key the user named `personal-verify`); amended 2026-12-01 (user decision, the tester batch of the whole-kit audit: a helper that fails exits 1, decision 8); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env` blind `.env` inspection, clipboard handoff, and execution alongside personal pass verification); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`list`/`has` zero-decryption inspection and `set --update` rotation)",
+      "statusLine": "Status: accepted 2026-11-26 (user decisions: keep the sign-in value and the PIN of the user's own development account in a personal store between sessions; the store a team shares stays out of reach); adds one path beside the infra gate's rule that a session reads a pass entry only through `infra-run.mjs` for a mapped secret sync; amended 2026-11-30 (user decision: the kit's command creates the store and writes an entry, so the user runs no `pass` command), which reverses the first form of decision 1, the last sentence of decision 2 and \"No write path\" in decision 6; amended again 2026-11-30 for v0.35.1 (user decision: the personal store uses only a gpg key the user named `personal-verify`); amended 2026-12-01 (user decision, the tester batch of the whole-kit audit: a helper that fails exits 1, decision 8); extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env` blind `.env` inspection, clipboard handoff, and execution alongside personal pass verification); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`list`/`has` zero-decryption inspection and `set --update` rotation); extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (`storeLockState` reads one entry with `--pinentry-mode error` before a tester spawn)",
       "decisionBullets": [
         "**One personal store at a fixed path.** `~/.password-store-personal`. The path is a constant, because a setting could be pointed elsewhere from a session. First form, 2026-11-26: c",
         "**One command reads it.** `verify-secret.mjs run --file <NAME_FILE>=verify/<entry> [--file …] -- <program> <args…>` reads each entry with `pass show` under that store, writes each ",
@@ -2281,6 +2281,10 @@
         {
           "id": "0095",
           "kind": "extends"
+        },
+        {
+          "id": "0116",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -2296,7 +2300,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below). Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked).",
       "decisionBullets": [
         "**A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, h",
         "**A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the c",
@@ -2342,6 +2346,10 @@
         },
         {
           "id": "0111",
+          "kind": "extends"
+        },
+        {
+          "id": "0116",
           "kind": "extends"
         }
       ],
@@ -6402,6 +6410,42 @@
         "plugin/tests/test-exit-status.test.mjs"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0116",
+      "file": "docs/adr/0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md",
+      "title": "A tester spawn is refused while the personal verify store is locked",
+      "date": "2026-12-24",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-24 (the maintainer approved a five-line plan after the count below; `+0` changes to any `SKILL.md` or agent file). Extends [ADR 0053](0053-a-verify-recipe-reads-its-secrets-from-a-personal-pass-store-through-one-command.md) and [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md) with a twelfth dispatched gate.",
+      "decisionBullets": [
+        "**A gate on the spawn.** `plugin/gates/tester-spawn-gate.mjs` runs in `gate-dispatch` for the `Agent` tool. When `subagent_type` is `tedy:test-runner` and the personal verify store",
+        "**One read, no value kept.** `storeLockState` in `plugin/lib/verify-secret.mjs` reads one entry with `--pinentry-mode error`: the longest entry name of the store that appears in th",
+        "**Its own deadline, shorter than the hook's.** Each of the three external calls behind that read (`git remote`, `gpg --list-keys`, `pass show`) has a five-second limit, so the gate",
+        "**Everything else passes.** No store, an empty store, a readable entry, a missing `pass` or `gpg`, a timeout, and any error inside the gate let the spawn through. The gate catches ",
+        "**A run that reads no stored value says so.** A prompt line `Stored values: none` skips the read, in any letter case, with a list marker, emphasis or code marks and a final period;",
+        "**Claude Code only.** The gate acts on the `Agent` tool with `subagent_type` `tedy:test-runner`, the shape Claude Code sends. Antigravity sends no `Agent` tool. Codex's `spawn_agen"
+      ],
+      "predecessors": [
+        {
+          "id": "0053",
+          "kind": "extends"
+        },
+        {
+          "id": "0054",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0116"
+      ],
+      "livePaths": [
+        "plugin/gates/tester-spawn-gate.mjs",
+        "plugin/lib/verify-secret.mjs"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -7952,6 +7996,18 @@
       "target": "0046",
       "kind": "supersedes",
       "clause": "superseded in its refusal by [ADR 0115](0115-a-test-run-piped-into-tail-or-head-is-no-longer-refused.md) (2026-12-23): the review of decision 8 found no hidden failure and the pipe"
+    },
+    {
+      "source": "0116",
+      "target": "0053",
+      "kind": "extends",
+      "clause": "extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (`storeLockState` reads one entry with `--pinentry-mode error` before a tester s"
+    },
+    {
+      "source": "0116",
+      "target": "0054",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked)"
     }
   ],
   "movedPaths": {
@@ -10172,7 +10228,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -10448,7 +10505,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         }
       ],
@@ -11230,7 +11288,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -11267,10 +11326,20 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         }
       ],
+      "historicalAdrs": []
+    },
+    "plugin/gates/tester-spawn-gate.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0116",
+      "governingAdrs": [
+        "0116"
+      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/gates/tracker-token-gate.mjs": {
@@ -11340,7 +11409,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -11575,7 +11645,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -12133,7 +12204,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -12970,7 +13042,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -14628,9 +14701,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/verify-secret.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0095",
+      "totalAdrs": 6,
+      "headAdr": "0116",
       "governingAdrs": [
+        "0116",
         "0095",
         "0091",
         "0064",
@@ -15150,7 +15224,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         }
       ],
@@ -15262,7 +15337,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         }
       ],
@@ -15539,7 +15615,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -17372,7 +17449,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -17629,7 +17707,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         }
       ],
@@ -18238,7 +18317,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -18305,7 +18385,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -18541,7 +18622,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -18895,7 +18977,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -19179,7 +19262,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -20568,7 +20652,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         },
         {
@@ -20919,7 +21004,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         }
       ],
@@ -20940,7 +21026,8 @@
             "0095 (extends)",
             "0103 (extends)",
             "0108 (extends)",
-            "0111 (extends)"
+            "0111 (extends)",
+            "0116 (extends)"
           ]
         }
       ],
@@ -22195,6 +22282,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/gates/tester-spawn-gate.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/gates/tracker-token-gate.mjs",
       "kind": "specifies"
     },
@@ -22351,6 +22443,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/test-exit-status.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/verify-secret.mjs",
       "kind": "specifies"
     },
     {
@@ -23809,6 +23906,16 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/gates/tester-spawn-gate.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/tester-spawn-gate.mjs",
+      "to": "plugin/lib/verify-secret.mjs",
+      "kind": "dynamic-imports"
+    },
+    {
       "from": "plugin/gates/tracker-token-gate.mjs",
       "to": "plugin/lib/bounded-glob.mjs",
       "kind": "imports"
@@ -25051,6 +25158,11 @@
     {
       "from": "plugin/lib/gate-dispatch.mjs",
       "to": "plugin/gates/tester-gate.mjs",
+      "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/lib/gate-dispatch.mjs",
+      "to": "plugin/gates/tester-spawn-gate.mjs",
       "kind": "dynamic-imports"
     },
     {
@@ -27821,6 +27933,11 @@
     {
       "from": "plugin/scripts/tester-gate.mjs",
       "to": "plugin/gates/tester-gate.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/scripts/tester-spawn-gate.mjs",
+      "to": "plugin/gates/tester-spawn-gate.mjs",
       "kind": "imports"
     },
     {
@@ -32409,6 +32526,21 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/tester-spawn-gate.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/tester-spawn-gate.test.mjs",
+      "to": "plugin/tests/infra-fixtures-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/tester-spawn-gate.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/tracker-contract.test.mjs",
       "to": "plugin/lib/project-map.mjs",
       "kind": "tests"
@@ -35894,7 +36026,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 281,
+      "totalModules": 283,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {
@@ -35912,7 +36044,7 @@
         {
           "file": "plugin/lib/gate-dispatch.mjs",
           "fanIn": 4,
-          "fanOut": 16,
+          "fanOut": 17,
           "sharedKernelExempt": false
         },
         {
