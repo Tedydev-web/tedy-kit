@@ -307,6 +307,8 @@ function summarizeExternalWrite(cmd) {
   return "";
 }
 
+const ANSWER_CUT = 140;
+
 export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (!Array.isArray(entries) || !entries.length) return "";
   const askMap = new Map();
@@ -376,6 +378,17 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     for (const pm of str.matchAll(/\bPR\s+#(\d+)\b/gi)) prs.add(`#${pm[1]}`);
   };
 
+  const shareAnswerCut = (answers) => {
+    const kept = answers.map((answer) => answer.replace(/\s+/g, " "));
+    let room = ANSWER_CUT - 2 * (kept.length - 1);
+    const shortestFirst = [...kept.keys()].sort((a, b) => kept[a].length - kept[b].length);
+    shortestFirst.forEach((index, done) => {
+      kept[index] = safeSliceUtf16(kept[index], Math.floor(room / (kept.length - done))).trim();
+      room -= kept[index].length;
+    });
+    return kept.filter(Boolean).join("; ");
+  };
+
   const cleanAskAnswer = (raw) => {
     let text = String(raw ?? "");
     const trimmed = text.trim();
@@ -392,8 +405,8 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
                 vals.push(...v.answers.map((x) => String(x ?? "").trim()).filter(Boolean));
               }
             }
-            if (!vals.length) return "";
-            text = vals.join("; ");
+            if (!vals.length || vals.some((value) => secretShaped(value))) return "";
+            return shareAnswerCut(vals.map((value) => redact(value)));
           } else if ("accepted" in parsed) {
             return "";
           }
@@ -407,7 +420,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         .replace(/^(?:(?:Created|Completed)\s+At|Duration):[^\n]*\n?/gim, "")
         .replace(/\s+/g, " ")
         .trim(),
-      140,
+      ANSWER_CUT,
     );
   };
 

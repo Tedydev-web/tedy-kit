@@ -335,3 +335,26 @@ test("the compaction carryover records a timed-out ask as the timeout note, neve
   const line = settledLine([askUse("ask-1", [LONG_QUESTION]), timedOut]);
   assert.match(line, /-> No response after 600s/);
 });
+
+test("the compaction carryover keeps a later chosen option when an earlier answer alone fills the answer cut", () => {
+  const second = `${LONG_QUESTION} Câu thứ hai.`;
+  const typed = `Anh gõ tay: ${"làm phần này trước rồi báo lại số liệu cho anh xem. ".repeat(6)}`.trim();
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION, second]), askResult("ask-1", [[LONG_QUESTION, typed], [second, "Subagent chỉ-đọc, 4 nguồn mỗi đợt"]])]);
+  assert.match(line, /-> Anh gõ tay: làm phần này trước/);
+  assert.match(line, /; Subagent chỉ-đọc, 4 nguồn mỗi đợt$/);
+  assert.ok(line.split(" -> ")[1].length <= 140);
+});
+
+test("the compaction carryover drops an ask when a multi-question answer holds a token shape, also where the shorter share would cut the token below its shape", () => {
+  const tokenShaped = ["gh", "p_", "x".repeat(30)].join("");
+  const questions = ["Câu một?", "Câu hai?", "Câu ba?", "Câu bốn?"];
+  const filler = "nội dung gõ tay dài hơn phần được chia ".repeat(5).trim();
+  const pairs = questions.map((question, index) => [question, index === 1 ? `giá trị là đây nha ${tokenShaped} ${filler}` : filler]);
+  const carry = buildCompactionCarryover([askUse("ask-1", questions), askResult("ask-1", pairs)]);
+  assert.ok(!carry.includes(tokenShaped.slice(0, 8)));
+});
+
+test("the compaction carryover keeps a typed answer of several lines whose first line looks like a host header", () => {
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION]), askResult("ask-1", [[LONG_QUESTION, "Duration: 30 ngày\nrồi đếm lại"]])]);
+  assert.match(line, /-> Duration: 30 ngày rồi đếm lại$/);
+});
