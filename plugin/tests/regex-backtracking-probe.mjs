@@ -75,6 +75,18 @@ const SHAPES = {
   "repo paths without a hash": (n) => "a/b ".repeat(Math.floor(n / 4)),
 };
 
+const SHELL_READER_SHAPES = {
+  "function definitions": (n) => "f() { echo x; }\n".repeat(Math.floor(n / 16)),
+  "function calls": (n) => `f() { echo "$1"; }; ${"f a; ".repeat(Math.floor(n / 5))}`,
+  "functions with arguments": (n) => 'f() { ls "$1"; }; f abc; git status --short; npm test; '.repeat(Math.floor(n / 55)),
+  "unfinished function heads": (n) => "f ".repeat(Math.floor(n / 2)) + "()",
+  "case branches": (n) => "case a in b) x;; esac\n".repeat(Math.floor(n / 22)),
+  "case patterns": (n) => `case a in ${"b.c|".repeat(Math.floor(n / 4))}`,
+  "interpreter heredocs": (n) => "node <<'E'\nx\nE\n".repeat(Math.floor(n / 15)),
+  "interpreter words before a heredoc": (n) => `${"a ".repeat(Math.floor(n / 2))}<<'E'\nx\nE`,
+};
+const SHELL_READER = /^(?:git-gate|shell-segments|infra-classify)/;
+
 const TARGETS = {
   "git-gate evaluate (SHELL_WRAPPER, ENV_ASSIGNMENT, HEREDOC, PUBLISH, REWRITING_PUSH, prBody)": (text) => gitGate(text, "/w"),
   "git-gate hiddenPublish (PUBLISH)": (text) => hiddenPublish(text),
@@ -111,9 +123,9 @@ function measureOps(run, text) {
 
 const fixture = process.env.GROWTH_PROBE_TARGETS;
 const targets = fixture ? (await import(pathToFileURL(fixture).href)).default : TARGETS;
-const shapes = Object.entries(SHAPES).slice(0, fixture ? 1 : undefined);
 const slow = [];
 for (const [target, run] of Object.entries(targets)) {
+  const shapes = fixture ? Object.entries(SHAPES).slice(0, 1) : Object.entries({ ...SHAPES, ...(SHELL_READER.test(target) ? SHELL_READER_SHAPES : {}) });
   for (const [shape, make] of shapes) {
     const label = `${target} / ${shape}`;
     const small = measureOps(run, make(SMALL));

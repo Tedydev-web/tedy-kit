@@ -49,6 +49,10 @@ test("a package-manager command in a review worktree without an approval for its
     [`pnpm --dir ${setup.worktree} typecheck`, setup.repo],
     [`yarn --cwd ${setup.worktree} test`, setup.repo],
     [`git status && /usr/bin/npm test`, setup.worktree],
+    ["f() { npm test; }; f", setup.worktree],
+    ['f() { "$@"; }; f npm test', setup.worktree],
+    ['f() { node "$1"; }; f ./src/a.mjs', setup.worktree],
+    ["node - <<'EOF'\nimport('./src/a.mjs');\nEOF", setup.worktree],
   ]) {
     const result = verdict(setup, bash(command, cwd));
     assert.ok(result, command);

@@ -37,7 +37,9 @@ import {
   dataOnlyCommand,
   dataOnlySegment as dataOnly,
   decodedFileExecCause,
+  definesFunction,
   gitOptions,
+  hiddenVerbCause,
   kitScriptCall,
   processKillBroadcastCause,
   strippedWords,
@@ -63,7 +65,7 @@ const RUNS_COMMAND = { submodule: (words) => words.includes("foreach"), rebase: 
 const SEARCH_TOOLS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "fdfind", "ag", "ack"]);
 const SEARCH_EXEC = /^(?:-x|-X|--exec|--exec-batch|--pre|--pre-glob)(?:=|$)/;
 const API_MERGE = /pulls\/\d+\/merge\b|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge/;
-export const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no heredoc code and no command word in a variable. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
+export const REWRITE = "Rewrite it so every command word is literal: split it into plain commands, or put the code in a script file in the system temp directory (never inside the repository) with the Write tool and run it as `python3 <file>` or `node <file>`, with no eval, no `bash -c`, no code piped into a shell or an interpreter and no command word in a variable. One quoted heredoc (`python3 - <<'EOF'`, `node - <<'EOF'`) is read like the same code after `-c` or `-e`. Never put a git push, a merge or a GitHub write inside a script: run it as a plain command of its own so the gate can check it. The user is not asked, because they cannot check this form either.";
 export const UNREADABLE_REASON = `tedy gate: this command runs code the gate cannot read (a command word built at run time, eval, a shell or interpreter reading code from stdin, a heredoc, a pipe or a process substitution, a shell given -c, an interpreter one-liner that mentions gh or spawns a guarded CLI, or git -c alias/core). ${REWRITE}`;
 const MERGE_REASON = "tedy gate: merging or marking a PR ready belongs to the user and requires explicit one-way [AP-<8hex>] confirmation for this exact PR.";
 export { CLAUDE_SETTINGS };
@@ -805,7 +807,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     askFor(`tedy gate: approve to publish (\`${segment.slice(0, 120)}\`).`);
   }
   const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
-  if (tooDeep) rewriteFor(`tedy gate: this command nests command substitutions too deeply to check. ${REWRITE}`);
+  if (tooDeep) rewriteFor(`tedy gate: this command nests command substitutions or function calls too deeply to check, or cuts, slices or replaces part of a function argument such as $1. ${REWRITE}`);
   if (unclosed) rewriteFor(`tedy gate: a quote, a substitution or an expansion in this command never closes, or the gate cannot tell how the shell reads part of it (a \`#\` or a \`<<\` inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair), so the gate cannot tell where the commands after it start. ${REWRITE}`);
   const workPackageCheck = (args, dir, verb) => {
     let found;
@@ -834,12 +836,17 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     return null;
   };
   const decodedExecWhy = decodedFileExecCause(parts);
+  const assigned = parts.filter((part, index) => !part.comment && (/(?:^|\s)[A-Za-z_]\w*\+?=|^(?:for|set|read|select)\s/.test(part.text) || parts[index - 1]?.text.endsWith("="))).map((part) => part.text).join("\n");
+  const firstDefinition = parts.findIndex((part) => !part.comment && definesFunction(part.text));
+  if (firstDefinition !== -1 && parts.slice(firstDefinition).some((part) => !part.comment && (part.changesDir || /^(?:cd|pushd|popd)$/.test(strippedWords(part.text).tokens[0] ?? "")))) {
+    rewriteFor(`tedy gate: this command runs code the gate cannot read (a directory change after a function definition, so the gate cannot tell where later commands run). ${REWRITE}`);
+  }
   if (decodedExecWhy) rewriteFor(`tedy gate: this command runs code the gate cannot read (${decodedExecWhy}). ${REWRITE}`);
   for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
     const { text: segment, piped, dir, comment } = parts[partIndex];
     const action = classify(segment, dir);
     if (action.kind === "cd") continue;
-    const unreadableWhy = comment ? null : unreadableCause(segment, piped);
+    const unreadableWhy = comment ? null : (unreadableCause(segment, piped || firstDefinition !== -1) ?? hiddenVerbCause(segment, assigned));
     if (unreadableWhy) rewriteFor(`tedy gate: this command runs code the gate cannot read (${unreadableWhy}). ${REWRITE}`);
     const killWhy = comment ? null : processKillBroadcastCause(segment);
     if (killWhy) askFor(`tedy gate: \`${segment.slice(0, 120)}\` (${killWhy}). Use \`kill <pid>\` on a single PID or \`tedy runtime stop\`, or allow this only if the user explicitly asked for a broadcast kill.`);

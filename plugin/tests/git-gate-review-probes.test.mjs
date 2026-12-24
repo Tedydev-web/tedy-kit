@@ -295,8 +295,8 @@ test("parentheses that are not a subshell keep their current behaviour", () => {
   assert.deepEqual(splitSegments("echo 'f() { x; }' \"(a)\""), ["echo 'f() { x; }' \"(a)\""]);
   const allowed = ["[[ -n x ]] && echo y", "[[ $x == a ]] || echo n", "(( i = i + 1 ))", "echo \"(git push origin main)\"", "echo 'f() { git push; }'", "find . \\( -name a -o -name b \\) -print", "x=$(git rev-parse HEAD) && echo $x", "echo $((1 + 2))", "diff <(sort a) <(sort b)"];
   assert.deepEqual(allowed.filter((command) => verdict(command) !== "allow"), []);
-  assert.equal(verdict(`f() { ${PUSH}; }; f`), "deny");
-  assert.equal(verdict(`push() { git push "$@"; }; push origin main`), "deny");
+  assert.equal(verdict(`f() { ${PUSH}; }; f`), "ask");
+  assert.equal(verdict(`push() { git push "$@"; }; push origin main`), verdict('git push "$@"'));
 });
 
 test("honest, fixed: a push in a case branch is judged as its own command", () => {
@@ -329,7 +329,7 @@ test("the round-2 review's everyday commands, reconstructed from its list, give 
     ["bash s.sh > log 2>&1"], ["bash -euo pipefail s.sh"], ["sh ./configure"],
     ["gh pr view 1"], ["gh pr list && gh pr checks 1"], ["gh api repos/o/r/pulls --paginate | jq '.[].number'"], ["curl -s https://example.com | jq ."],
     ["git stash push -m wip && git checkout -b feat/y"], ["git stash && git checkout -b feat/y", "deny"], ["git stash drop", "ask"], ["git worktree prune", "ask"],["tar -czf a.tgz dir"], ["docker compose up -d"], ["sqlite3 db.sqlite 'select 1'"], ["node -e 'console.log(1)'"], ["python3 -c 'print(1)'"], ["mv script sh && ls busybox"],
-    ["python3 - <<'EOF'\nprint(1)\nEOF", "deny"], ["bash <<'EOF'\necho hi\nEOF", "deny"],
+    ["python3 - <<'EOF'\nprint(1)\nEOF"], ["python3 - <<EOF\nprint(1)\nEOF", "deny"], ["bash <<'EOF'\necho hi\nEOF", "deny"],
   ];
   assert.ok(forms.length >= 80);
   const wrong = forms.flatMap(([command, expected = "allow", dir = feat]) => {

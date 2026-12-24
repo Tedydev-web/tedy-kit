@@ -52,7 +52,7 @@ test("the gates under test hold a bare push and a bare write and allow a plain r
 });
 
 test("no command form runs in a real shell while a gate allows it", () => {
-  assert.equal(FORMS.length, 213);
+  assert.equal(FORMS.length, 320);
   const gitLeaks = [];
   const reviewerLeaks = [];
   for (const form of FORMS) {

@@ -24,7 +24,7 @@ For any research, architecture, kit-component change (`triage`, `new`, `update`,
 - Each `plugin/scripts/<name>.mjs` is a two-line shim; logic lives in `plugin/lib/`, gates in `plugin/gates/`. Use `node scripts/kit-ctl.mjs scaffold <cli|skill> <id>` and `delete <cli|skill> <id>` so `kit.manifest.json`, shims, and tests stay synchronized.
 - Every `plugin/skills/*/SKILL.md` stays at 9,000 characters or fewer (`plugin/tests/skill-size.test.mjs`); move overflow detail into `references/`.
 - Tests start with `import "./test-isolation.mjs"`, allocate scratch directories with `tempDir`, and spawn Node via `process.execPath`.
-- Write multi-line scripts to files (`plans/reports/<task>/probes/` for one-off probes; promote to `plugin/` on second real use) because kit gates reject unreadable heredocs and `$(...)` command words.
+- Write multi-line scripts to files (`plans/reports/<task>/probes/` for one-off probes; promote to `plugin/` on second real use) because kit gates reject code they cannot read (a heredoc fed to a shell or with an unquoted tag, a command word built at run time).
 
 ## Checks
 
