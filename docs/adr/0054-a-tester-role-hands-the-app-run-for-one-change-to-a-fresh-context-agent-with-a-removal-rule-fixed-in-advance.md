@@ -89,7 +89,7 @@ Not covered: a record written by hand, which [ADR 0056](0056-the-gates-close-fou
 Counted on the maintainer's machine from the tester agent's transcripts, each run once, and read by hand against the dev, review and test reports, the commit times and the opening times of the pull requests. Runs of the kit's own trials are left out. The mark of 20 runs passed in the first week of December; this count follows the date.
 
 - 179 runs from 2026-12-01 to 2026-12-22, all on one client project: 75 with every check passing, 56 `blocked`, 25 with a `fail`, 13 in which no check ran, 10 without a last line. Checks: 547 pass, 55 fail, 299 not-run.
-- Of the 25 runs with a `fail`, 6 were spawned by dev on its own change and 19 ran on a teammate's pull request or on the main branch, where "before the PR" cannot hold.
+- Of the 25 runs with a `fail`, 6 were spawned by dev on its own change and 19 ran on a teammate's pull request or on the main branch. A teammate's pull request is already open when the run starts; for the runs on the main branch no fix before a pull request was traced.
 - Of the 6 dev runs, 5 reported a defect that was fixed in a new commit: 2 before the pull request was opened, 3 after the draft was opened and before it merged. Half of one of those fixes was reverted the same day on a user decision. The sixth run failed three checks against a design the user had already set aside, and nothing changed.
 - 5 of the 25 runs had a `fail` the role wrote as `disputed`, 9 of 55 failed checks. With the two runs whose `fail` was overruled without that word, 7 of 25 runs and 13 of 55 checks.
 
