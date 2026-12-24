@@ -411,6 +411,16 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     );
   };
 
+  const askAnswerSource = (entry, rawAns) => {
+    if (rawAns.trimStart().startsWith("{") || !rawAns.includes('"="')) return rawAns;
+    const structured = entry?.toolUseResult?.answers;
+    const answers =
+      structured && typeof structured === "object" && !Array.isArray(structured) && Object.keys(structured).length
+        ? structured
+        : [...rawAns.matchAll(/"="([^"]+)"/g)].map((match) => match[1]);
+    return JSON.stringify({ answers });
+  };
+
   for (const entry of entries) {
     if (Array.isArray(entry?.tool_calls)) {
       pendingAgyTools.length = 0;
@@ -498,7 +508,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
         if (part.tool_use_id && askMap.has(part.tool_use_id)) {
           const qText = redact(askMap.get(part.tool_use_id));
-          const cleanAns = redact(cleanAskAnswer(rawAns));
+          const cleanAns = redact(cleanAskAnswer(askAnswerSource(entry, rawAns)));
           if (cleanAns && !secretShaped(qText) && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
         }
         if (part.tool_use_id && pendingWrites.has(part.tool_use_id)) {
@@ -514,7 +524,8 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   }
 
   const lines = [];
-  if (settled.length) lines.push(`Settled user decisions this session: ${settled.slice(-4).join(" | ")}`);
+  const settledOnce = settled.filter((pair, index) => settled.lastIndexOf(pair) === index);
+  if (settledOnce.length) lines.push(`Settled user decisions this session: ${settledOnce.slice(-4).join(" | ")}`);
   if (completedWrites.length) lines.push(`Completed external writes this session (do not repeat): ${completedWrites.slice(-4).join(" | ")}`);
   if (unverified.size) lines.push(`Unverified working hypotheses (do not treat as settled): ${[...unverified].slice(-4).join(" | ")}`);
   if (prs.size) lines.push(`Touched PR(s): ${[...prs].slice(-4).join(", ")}`);

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { activeRole, decideNudge, hooksLoadedSince, languageReminder, reloadHint } from "../lib/session-hooks.mjs";
+import { activeRole, buildCompactionCarryover, decideNudge, hooksLoadedSince, languageReminder, reloadHint } from "../lib/session-hooks.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
 const prompt = (text) => ({ type: "user", entrypoint: "cli", message: { content: text } });
@@ -277,4 +277,46 @@ test("the compact hook restates the chat language with or without an active role
   const brokenCtx = ctxOf(broken);
   assert.match(brokenCtx, /^Active role before compaction: \/tedy:dev\./m);
   assert.doesNotMatch(brokenCtx, /Chat language/);
+});
+
+const LONG_QUESTION = `P2 của đợt 3: em làm hướng nào tiếp? ${"Kế hoạch 5 dòng của phương án đề xuất và số liệu đọc tay nằm ở tin ngay phía trên. ".repeat(2)}Anh chọn một hướng.`;
+const askUse = (id, questions) => ({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id, name: "AskUserQuestion", input: { questions: questions.map((question) => ({ question })) } }] } });
+const answeredProse = (pairs) => `Your questions have been answered: ${pairs.map(([question, answer]) => `"${question}"="${answer}"`).join(", ")}. You can now continue with these answers in mind.`;
+const askResult = (id, pairs, { structured = true } = {}) => ({
+  type: "user",
+  message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: answeredProse(pairs) }] },
+  ...(structured ? { toolUseResult: { questions: pairs.map(([question]) => ({ question })), answers: Object.fromEntries(pairs) } } : {}),
+});
+const settledLine = (entries) => buildCompactionCarryover(entries).split("\n").find((line) => line.startsWith("Settled user decisions")) ?? "";
+
+test("the compaction carryover keeps the option the user chose when the question is longer than the answer cut", () => {
+  assert.ok(LONG_QUESTION.length > 200);
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION]), askResult("ask-1", [[LONG_QUESTION, "Reviewer và Figma (Recommended)"]])]);
+  assert.match(line, /-> Reviewer và Figma \(Recommended\)/);
+});
+
+test("the compaction carryover keeps the chosen option from the prose result when the row has no structured answers", () => {
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION]), askResult("ask-1", [[LONG_QUESTION, "Duyệt, làm luôn"]], { structured: false })]);
+  assert.match(line, /-> Duyệt, làm luôn/);
+});
+
+test("the compaction carryover keeps every chosen option of a multi-question ask", () => {
+  const second = `${LONG_QUESTION} Câu thứ hai.`;
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION, second]), askResult("ask-1", [[LONG_QUESTION, "Nâng lên 8 giờ"], [second, "Subagent chỉ-đọc"]])]);
+  assert.match(line, /Nâng lên 8 giờ/);
+  assert.match(line, /Subagent chỉ-đọc/);
+});
+
+test("the compaction carryover lists a repeated identical decision once", () => {
+  const pair = [[LONG_QUESTION, "Sửa carryover (Recommended)"]];
+  const line = settledLine([askUse("ask-1", [LONG_QUESTION]), askResult("ask-1", pair), askUse("ask-2", [LONG_QUESTION]), askResult("ask-2", pair)]);
+  assert.equal(line.split("Sửa carryover (Recommended)").length - 1, 1);
+});
+
+test("the compaction carryover never carries a token-shaped answer, structured or prose", () => {
+  const tokenShaped = ["gh", "p_", "x".repeat(30)].join("");
+  for (const structured of [true, false]) {
+    const carry = buildCompactionCarryover([askUse("ask-1", ["Dán giá trị?"]), askResult("ask-1", [["Dán giá trị?", tokenShaped]], { structured })]);
+    assert.ok(!carry.includes(tokenShaped));
+  }
 });
