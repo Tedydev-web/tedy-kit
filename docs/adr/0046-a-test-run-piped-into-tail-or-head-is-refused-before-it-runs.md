@@ -1,6 +1,6 @@
 # 0046: A test run piped into tail or head is refused before it runs
 
-Status: accepted 2026-11-25 (user decisions: the check approved as a refusal, not a question, in the three-commit plan; confirmed the same day after the first count behind it proved wrong and the corrected count, twelve times larger, was shown).
+Status: superseded in its refusal by [ADR 0115](0115-a-test-run-piped-into-tail-or-head-is-no-longer-refused.md) (2026-12-23): the review of decision 8 found no hidden failure and the piped form runs again, while the runner list of decision 4 and the fail-open rule of decision 6 stay in use by the no-tests refusal; accepted 2026-11-25 (user decisions: the check approved as a refusal, not a question, in the three-commit plan; confirmed the same day after the first count behind it proved wrong and the corrected count, twelve times larger, was shown).
 
 ## Context
 
