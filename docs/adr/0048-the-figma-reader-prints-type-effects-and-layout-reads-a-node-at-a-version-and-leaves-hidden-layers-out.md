@@ -24,7 +24,7 @@ Status: accepted 2026-11-26 (user decision: asked for the command and the versio
 - A state that the designer keeps hidden, such as an error message, no longer shows its colour through `style` or `props`; `text` still prints its copy. Nothing marks that a hidden layer was skipped.
 - History is only as fine as the saved versions: an edit between two versions is not visible, and the listing names the person who saved the version, not who changed a layer. A version at which the API returns no node under the id fails with a message that names the version.
 - Each pinned read is one more request against the same rate limit as ADR 0047 names.
-- No eval measures whether reviewers use either addition. Reviewed with ADR 0047 on 2026-12-23: count the reviewer runs that used `props` or `--version`; no use at all reopens this decision.
+- No eval measures whether reviewers use either addition. Reviewed with ADR 0047 on 2026-12-23: count the reviewer runs that used `props` or `--version`; no use at all reopens this decision. Counted on 2026-12-24 over 298 reviewer runs since 2026-11-26: `props` in 3 runs, two of which printed the node and one of which failed without a project map; `--version` in none. The decision is not reopened.
 
 ## Prior art
 
