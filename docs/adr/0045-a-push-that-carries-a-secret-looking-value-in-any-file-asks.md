@@ -1,6 +1,6 @@
 # 0045: A push that carries a secret-looking value in any file asks
 
-Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date).
+Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date). Reviewed 2026-12-24: the question stays as it is, with no exemption for test folders (see Review below).
 
 ## Context
 
@@ -28,6 +28,21 @@ Hosting-side protection is not known to cover this. GitHub documents push protec
 - Cost per push: one more `git log -p` over the outgoing commits. A whole history of 26 MB took under one second here; a history over the limit was stopped in under five seconds, inside the hook's 60 seconds.
 - The oracle test replays its 213 command forms with a feature-branch push whose commits carry a matching value. Wherever bash or zsh runs the push, the gate holds it, except the three heredoc forms already known.
 - No eval measures whether the question changes what gets pushed. The replay counts questions, not leaks prevented; no leak through a push is recorded on this machine.
+
+## Review, 2026-12-24
+
+Counted in the gate log on the maintainer's machine. The log rotates at 5 MB and held 2026-12-16 to 2026-12-24, 8 days of the 31 since the decision.
+
+- 6 rows asked this question, for 2 pushes. The user allowed both.
+- One push carried its matches in one test file. Leaving test folders out would have removed that question.
+- The other push synced a fork with its upstream. The question counted 40 places and showed 5, all in test files. The same scan run again on that branch against the fork's main branch finds 87 places in 42 files, 68 under a test path and 19 outside (translation files, stylesheets, workflow files, docs, an example env file, source). That range is wider than the pushed one, so 19 is an upper bound and the 35 places not shown at the time are not known.
+- Each push was asked 3 times: the approval is bound to the exact command text, and the retried command differed from the approved one.
+
+"Nearly every one is a fixture under a test folder" is not shown by 2 pushes, and one of them has matches outside test paths in the rescan. The maintainer kept the question unchanged on 2026-12-24. No behaviour changes with this review.
+
+Limits. Questions asked between 2026-11-23 and 2026-12-15 are not counted: the log had rotated, and a search of the session transcripts on this machine found only the two questions of the second push. Whether the 19 places are fixtures or public values was not read.
+
+Open, with no plan: a push asked three times because the approved command and the retried one differ in text.
 
 ## Prior art
 
