@@ -669,6 +669,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Whoever answers for the user must not hold the reference, or the agent is graded against an answer it was handed (`DIALOG_MODE.md` L303)
   - A failed turn ends the dialog and later turns are not sent; limits apply per turn (`DIALOG_MODE.md` L129, `TASK_DEFINITION_GUIDE.md` L1869)
   - Dialog mode multiplies cost and variance, so single-shot stays the default where extra turns measure nothing (`DIALOG_MODE.md` L33)
+  - A task starts either in a repository pinned to one commit or from copied files that arrive without `.git`, so "is the agent inside a repository" is set by the task source (`TASK_DEFINITION_GUIDE.md` L672 and L688, `sandbox.py` L418)
 - [Vals AI measures cost per test with the model held fixed](notes/harness-cost.md) (note, owner-implemented, report, verified 2026-12-16): comparing host costs across model families
 - [yonatangross/orchestkit](orchestkit.md): a model switch in the middle of a session would re-cache a large context
   - A mid-session switch on a warm large context is a counted cost, 113 switches in one month on one machine, 102 of them above 100k tokens, about 592 USD of estimated cache writes (Q4, S32)
@@ -871,6 +872,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Whoever answers for the user must not hold the reference, or the agent is graded against an answer it was handed (`DIALOG_MODE.md` L303)
   - A failed turn ends the dialog and later turns are not sent; limits apply per turn (`DIALOG_MODE.md` L129, `TASK_DEFINITION_GUIDE.md` L1869)
   - Dialog mode multiplies cost and variance, so single-shot stays the default where extra turns measure nothing (`DIALOG_MODE.md` L33)
+  - A task starts either in a repository pinned to one commit or from copied files that arrive without `.git`, so "is the agent inside a repository" is set by the task source (`TASK_DEFINITION_GUIDE.md` L672 and L688, `sandbox.py` L418)
 - [Vals AI measures cost per test with the model held fixed](notes/harness-cost.md) (note, owner-implemented, report, verified 2026-12-16): comparing host costs across model families
 - [wshobson/agents](wshobson-agents.md): you keep a large or multi-harness agent kit consistent with mechanical drift checks, or label which of your eval layers are validated
   - Check every number a doc quotes against the thing it counts, because quoted counts go stale on every change (#676)
