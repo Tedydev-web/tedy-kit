@@ -258,3 +258,12 @@ test("kit-audit runs deterministic shell/comment/diff fuzzing, coding-agent red-
   const futureKills = evaluateKillCriteria(REPO, { today: "2026-12-25" });
   assert.ok(futureKills.datedReviews.some((r) => r.adr === "0045" && r.due === true));
 });
+
+test("the dated review of ADR 0047 is settled with its measured outcome", () => {
+  const kills = evaluateKillCriteria(REPO, { today: "2026-12-25" });
+  const adr47 = kills.datedReviews.find((r) => r.adr === "0047");
+  assert.equal(adr47?.reviewedOn, "2026-12-24");
+  assert.equal(adr47?.due, false);
+  assert.match(adr47?.outcome ?? "", /^kept /);
+  assert.deepEqual(adr47?.observed, { reviewerRuns: 298, figmaInPrompt: 77, styleRuns: 0, propsRuns: 3, versionFlagRuns: 0, colourUnverifiedReports: 7, noFigmaToolRuns: 56 });
+});

@@ -2082,7 +2082,7 @@
       "date": "2026-11-26",
       "authority": "governing",
       "position": "review-independence",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: approved at the prompt as a five-line plan, after the count below)",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: approved at the prompt as a five-line plan, after the count below). Reviewed 2026-12-24: the reopen rule of the last consequence was met and the maintainer kept the decision (see Review below)",
       "decisionBullets": [
         "**`figma-read.mjs style <node>`.** It prints one line for each layer with a visible fill or stroke, indented by depth: a text layer by its copy, any other layer by type, name and i",
         "**The reviewer may run it.** The reviewer gate's list of read scripts gains `style` beside `text`, `diff` and `versions`, and the reviewer's own instructions and `source-access.md`",

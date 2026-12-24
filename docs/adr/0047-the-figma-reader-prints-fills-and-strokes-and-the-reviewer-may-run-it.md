@@ -1,6 +1,6 @@
 # 0047: The Figma reader prints fills and strokes, and the reviewer may run it
 
-Status: accepted 2026-11-26 (user decision: approved at the prompt as a five-line plan, after the count below)
+Status: accepted 2026-11-26 (user decision: approved at the prompt as a five-line plan, after the count below). Reviewed 2026-12-24: the reopen rule of the last consequence was met and the maintainer kept the decision (see Review below)
 
 ## Context
 
@@ -21,6 +21,20 @@ Status: accepted 2026-11-26 (user decision: approved at the prompt as a five-lin
 - A gradient prints its stops without their positions, and a paint's blend mode is not shown.
 - Each run is one more nodes request, separate from the one `text` makes, against the same REST rate limit. The vendor's table gives viewer seats 20 such reads a month and editor seats 10 to 20 a minute.
 - No eval measures whether reviewers use the command. Review on 2026-12-23: count the reviewer runs that used `style` and the reports that still call a colour unverified although the reader was available; no use at all, or reports unchanged, reopens this decision.
+
+## Review, 2026-12-24
+
+Counted in the reviewer transcripts on the maintainer's machine, each run once, from 2026-11-26 to 2026-12-23: 298 reviewer runs, 77 of them with Figma in the prompt.
+
+- `style` was run by 0 reviewer runs. `text` was run by 14, `props` by 3, and 14 called a Figma MCP tool.
+- 7 final reports of those 77 runs still said a colour, a fill or a stroke was not checked, against 1 of 56 in the transcripts kept from before 2026-11-26. Four of the 7 called no Figma tool at all, two used the MCP tools only, and one ran `props` from the plugin folder, where the reader finds no project map and fails.
+- 56 of the 77 runs called no Figma tool, and 40 of 56 before. The reviewer mostly does not read Figma, with or without the command.
+
+Both conditions that reopen the decision hold. The maintainer kept it on 2026-12-24: the command refuses nothing and costs nothing when it is not run, and the main session runs it. No behaviour changes with this review.
+
+Limits. The reports were found by a word pattern and each match was read by hand, so missed reports are not counted. "Figma in the prompt" is an upper bound of the runs that had to read Figma, since a caller can paste the values. The count of 7 in 161 in the Context was made another way and is not comparable with these numbers. Runs on other machines and hosts are not counted.
+
+Open, with no plan: why a reviewer told that Figma is never skipped still skips it.
 
 ## Prior art
 
