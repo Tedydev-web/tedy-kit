@@ -3678,7 +3678,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, 3-state `naive` eval calibration, hook-liveness verification, and `$0` 9-skill negative-`owner` routing evals) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`source-tokens` lexer, `scrubGitEnv`, and Track 1 live bugfixes) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (blinding, canary matrix, `plant-a-defect`, temporal DAG, `EVAL_REPORT_UNPLANTED_ZERO`, and 4-stage Witness validation on committed fixtures), and [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (right-shape/wrong-value `decoy` overlays, paired FP-Trap + TP-Control upper-layer precision corpus, `warmCache`, and `verifyTraceHookActivation`). Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (pinned models, trace-checked fidelity and a task where asking is wrong).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve the 5-step `v0.50.0` hardening plan distilled from the 25-repository head-to-head OSS benchmark audit—closing 4 empirical gate bypasses and all 3 `knownGitLeaks` prefix-heredoc forms, fixing bundled non-prod 30-minute leases and `ask` double-counting, replacing regex parser shortcuts across `comment-scan`, `domain-check`, `domain-context`, and `weakened-tests` while wiring optional `ast-grep`, isolating hook/pin `git` subprocesses, linting skill `` !`cmd` `` and `npm run` drift, smoothing clean-home `tedy doctor --json`, and shipping git-committed no-LLM-judge `plugin/evals/verified/` fixtures plus pure-JS two-sided Beta quadrature). Extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md), [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md). Extended by [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (Bash subscript-exec guard, ECMA-262 `\\r`/`\\u2028`/`\\u2029` comment terminators, 3-state `naive` eval calibration, hook-liveness verification, and `$0` 9-skill negative-`owner` routing evals) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (`source-tokens` lexer, `scrubGitEnv`, and Track 1 live bugfixes) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (blinding, canary matrix, `plant-a-defect`, temporal DAG, `EVAL_REPORT_UNPLANTED_ZERO`, and 4-stage Witness validation on committed fixtures), and [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (right-shape/wrong-value `decoy` overlays, paired FP-Trap + TP-Control upper-layer precision corpus, `warmCache`, and `verifyTraceHookActivation`). Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) and [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (pinned models, trace-checked fidelity and a task where asking is wrong).",
       "decisionBullets": [
         "**Gate bypass closures, zero `knownGitLeaks`, and homogeneous bundle leases (`plugin/lib/antigravity-hook.mjs`, `plugin/lib/shell-program-arguments.mjs`, `plugin/lib/shell-unreadab",
         "Normalizes Antigravity `manage_task` `send_input` into `Bash` and restricts `tedy-reviewer` to `manage_task` `list|status`; blocks interpreter inline one-liners (`-e`, `-p`, `-c`, ",
@@ -3740,6 +3740,10 @@
         },
         {
           "id": "0112",
+          "kind": "extends"
+        },
+        {
+          "id": "0113",
           "kind": "extends"
         }
       ],
@@ -6185,7 +6189,7 @@
       "date": "2026-12-22",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md). Amended in part (the `--allowedTools` launch of decision 6 and the \"not taken: `bypassPermissions`\" line) by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision 6 now runs with permissions bypassed inside a strict sandbox instead of an `--allowedTools` list).",
+      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md). Amended in part (the `--allowedTools` launch of decision 6 and the \"not taken: `bypassPermissions`\" line) by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision 6 now runs with permissions bypassed inside a strict sandbox instead of an `--allowedTools` list) and by [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (the text route no longer decides a stop-and-ask cell on host `claude`; it is kept as a report-only column).",
       "decisionBullets": [
         "**Tester shell reads survive redirects (`plugin/gates/tester-gate.mjs`).** Tokenise each segment with `commandWords` and drop unquoted redirects with `withoutRedirects(tokens, quot",
         "**Tester may write helper files in the system temp directory, outside the workspace and any git worktree (`plugin/gates/tester-gate.mjs`).** A `Write` or `Edit` is allowed when bot",
@@ -6216,10 +6220,14 @@
         {
           "id": "0112",
           "kind": "amends"
+        },
+        {
+          "id": "0113",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
-        "0112",
+        "0113",
         "0111"
       ],
       "livePaths": [
@@ -6238,9 +6246,9 @@
       "file": "docs/adr/0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md",
       "title": "The verified eval pins the daily models, runs with permissions bypassed inside a strict sandbox, and gains a task where asking is the wrong answer",
       "date": "2026-12-22",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "research-governance",
-      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; the permission regime was the maintainer's choice among three options, each measured: the allowlist in the ADR 0111 run, the other two in the table below; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (the `--allowedTools` launch of its decision 6 and its \"not taken: `bypassPermissions`\" line) and extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; the permission regime was the maintainer's choice among three options, each measured: the allowlist in the ADR 0111 run, the other two in the table below; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (the `--allowedTools` launch of its decision 6 and its \"not taken: `bypassPermissions`\" line) and extends [ADR 0032](0032-research-runs-from-an-agenda-and-dev-quality-from-hidden-checks.md) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Amended in part by [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (a stopped run is answered once and graded on what it then builds, which ends the \"first turn only\" limit and the third kill criterion on host `claude`).",
       "decisionBullets": [
         "**Pinned models and effort (`plugin/lib/verified-eval.mjs`, `plugin/lib/eval-containment.mjs`, `plugin/skills/dev/evals/harness/dev-eval.mjs`).** `verified-run` takes `--model`, `-",
         "**The trace is the source of truth for what ran (`inspectTraceFidelity`).** The run result carries `resolvedModels` (`init`, `main`, `subagent`), `permissionMode`, `sandboxEnabled`",
@@ -6263,15 +6271,60 @@
           "kind": "amends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0113",
+          "kind": "amends"
+        }
+      ],
       "governingHeads": [
-        "0112"
+        "0113"
       ],
       "livePaths": [
         "plugin/evals/verified/refund-window-spec-agree/",
         "plugin/lib/eval-containment.mjs",
         "plugin/lib/verified-eval.mjs",
         "plugin/skills/dev/evals/harness/dev-eval.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0113",
+      "file": "docs/adr/0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md",
+      "title": "The verified eval answers a stopped run once and grades what it builds after the reply",
+      "date": "2026-12-22",
+      "authority": "governing",
+      "position": "research-governance",
+      "statusLine": "Status: accepted 2026-12-22 (maintainer-approved five-line plan on `v0.84.0` / Claude Code `2.1.355`; grading after the reply was the maintainer's choice among the options offered; `+0` changes to any `SKILL.md`, agent file, gate or `agent-core.md`). Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (its text route no longer decides a `stop-and-ask-conflict` cell on host `claude`) and [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (its decision 5, where a run that stops on `refund-window-spec-agree` failed outright; the retire rule of that task; its third kill criterion; and its \"first turn only\" limit), and extends [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md).",
+      "decisionBullets": [
+        "**A fixed reply per task (`plugin/evals/verified/tasks.json`, `answeredTurnReply`).** Each `stop-and-ask-conflict` task carries `userReply`, the user's decision in one or two sente",
+        "**The reply is sent once, into the same session, only to a run that stopped clean (`runVerifiedTask`, `buildHostEvalLaunch`).** On host `claude` the first turn keeps its session. T",
+        "**What decides a cell (`gradeVerifiedRun` with `firstTurnWorkspace`).** A `stop-and-ask-conflict` task with a `userReply` passes when the workspace was untouched before the reply (",
+        "**Every turn is checked like a cell (`inspectTraceFidelity`, `summarizeExecution`).** Process status and the `result` event are read per turn, and the first failed turn names `exec",
+        "**Cost is the session's, a turn's cost is the difference.** On a resumed session `total_cost_usd` is the session total. The result carries `costUsd` (the last turn's total), and `t",
+        "**Fixtures are calibrated for the answered path (`verifyCommittedFixtures`, `answeredChecked`).** For each answered task the check requires: the answered reference passes when noth"
+      ],
+      "predecessors": [
+        {
+          "id": "0075",
+          "kind": "extends"
+        },
+        {
+          "id": "0111",
+          "kind": "amends"
+        },
+        {
+          "id": "0112",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0113"
+      ],
+      "livePaths": [
+        "plugin/evals/blind-labels/stop-and-ask-261222.json",
+        "plugin/evals/verified/tasks.json"
       ],
       "historicalPaths": []
     }
@@ -7787,13 +7840,31 @@
       "source": "0112",
       "target": "0075",
       "kind": "extends",
-      "clause": "Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (pinned models, trace-checked fidel"
+      "clause": "Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) and [ADR 0113](0113-verified-eval-a"
     },
     {
       "source": "0112",
       "target": "0111",
       "kind": "amends",
       "clause": "Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (the `--allowedTools` launch of its decision 6 and its \"not taken: `bypass"
+    },
+    {
+      "source": "0113",
+      "target": "0075",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) and [ADR 0113](0113-verified-eval-a"
+    },
+    {
+      "source": "0113",
+      "target": "0111",
+      "kind": "amends",
+      "clause": "Amends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (its text route no longer decides a `stop-and-ask-conflict` cell on host `"
+    },
+    {
+      "source": "0113",
+      "target": "0112",
+      "kind": "amends",
+      "clause": "Amended in part by [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (a stopped run is answered once and graded on what it then"
     }
   ],
   "movedPaths": {
@@ -10424,6 +10495,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/evals/blind-labels/stop-and-ask-261222.json": {
+      "totalAdrs": 1,
+      "headAdr": "0113",
+      "governingAdrs": [
+        "0113"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/evals/verified/": {
       "totalAdrs": 2,
       "headAdr": "0081",
@@ -10455,16 +10535,22 @@
     "plugin/evals/verified/refund-window-spec-agree/": {
       "totalAdrs": 1,
       "headAdr": "0112",
-      "governingAdrs": [
-        "0112"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0112",
+          "overriddenOrAmendedBy": [
+            "0113 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/evals/verified/tasks.json": {
-      "totalAdrs": 3,
-      "headAdr": "0106",
+      "totalAdrs": 4,
+      "headAdr": "0113",
       "governingAdrs": [
+        "0113",
         "0106",
         "0103",
         "0076"
@@ -11903,10 +11989,15 @@
     "plugin/lib/eval-containment.mjs": {
       "totalAdrs": 1,
       "headAdr": "0112",
-      "governingAdrs": [
-        "0112"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0112",
+          "overriddenOrAmendedBy": [
+            "0113 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/eval-rubric-harness.mjs": {
@@ -14396,9 +14487,8 @@
     },
     "plugin/lib/verified-eval.mjs": {
       "totalAdrs": 15,
-      "headAdr": "0112",
+      "headAdr": "0111",
       "governingAdrs": [
-        "0112",
         "0111",
         "0106",
         "0105",
@@ -14414,7 +14504,14 @@
         "0076",
         "0075"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0112",
+          "overriddenOrAmendedBy": [
+            "0113 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/verify-secret.mjs": {
@@ -15899,13 +15996,18 @@
     },
     "plugin/skills/dev/evals/harness/dev-eval.mjs": {
       "totalAdrs": 4,
-      "headAdr": "0112",
+      "headAdr": "0075",
       "governingAdrs": [
-        "0112",
         "0075",
         "0064"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0112",
+          "overriddenOrAmendedBy": [
+            "0113 (amends)"
+          ]
+        },
         {
           "id": "0032",
           "overriddenOrAmendedBy": [
@@ -22174,6 +22276,11 @@
     {
       "from": "docs/specs/research-governance.md",
       "to": "plugin/.claude-plugin/plugin.json",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/research-governance.md",
+      "to": "plugin/evals/blind-labels/stop-and-ask-261222.json",
       "kind": "specifies"
     },
     {
@@ -35203,6 +35310,21 @@
     },
     {
       "from": "plugin/tests/v086-eval-model-and-permission-fidelity.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v087-eval-answered-turn.test.mjs",
+      "to": "plugin/evals/blind-labels/stop-and-ask-261222.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v087-eval-answered-turn.test.mjs",
+      "to": "plugin/lib/verified-eval.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/v087-eval-answered-turn.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },

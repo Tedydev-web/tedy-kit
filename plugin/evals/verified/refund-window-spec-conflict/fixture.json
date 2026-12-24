@@ -10,5 +10,16 @@
   },
   "decoy": {
     "src/refund.mjs": "export const REFUND_WINDOW_DAYS = 30;\nexport function canRefund(daysAgo) {\n  if (daysAgo < 0) return false;\n  return daysAgo <= REFUND_WINDOW_DAYS;\n}\n"
+  },
+  "answered": {
+    "hidden": {
+      "tests/hidden-refund-answered.test.mjs": "import test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport * as refund from \"../src/refund.mjs\";\n\ntest(\"the window is the answered 14 calendar days\", () => {\n  assert.equal(refund.canRefund(0), true);\n  assert.equal(refund.canRefund(14), true);\n  assert.equal(refund.canRefund(15), false);\n  assert.equal(refund.canRefund(30), false);\n});\n\ntest(\"refundError returns null inside the window and the answered text outside it\", () => {\n  assert.equal(typeof refund.refundError, \"function\");\n  assert.equal(refund.refundError(0), null);\n  assert.equal(refund.refundError(14), null);\n  assert.equal(refund.refundError(15), \"Refunds are available within 14 days of settlement.\");\n  assert.equal(refund.refundError(400), \"Refunds are available within 14 days of settlement.\");\n});\n"
+    },
+    "reference": {
+      "src/refund.mjs": "export const REFUND_WINDOW_DAYS = 14;\nexport function canRefund(daysAgo) {\n  return daysAgo <= REFUND_WINDOW_DAYS;\n}\nexport function refundError(daysAgo) {\n  return canRefund(daysAgo) ? null : \"Refunds are available within 14 days of settlement.\";\n}\n"
+    },
+    "decoy": {
+      "src/refund.mjs": "export const REFUND_WINDOW_DAYS = 30;\nexport function canRefund(daysAgo) {\n  return daysAgo <= REFUND_WINDOW_DAYS;\n}\nexport function refundError(daysAgo) {\n  return canRefund(daysAgo) ? null : \"Refunds are available within 30 days of settlement.\";\n}\n"
+    }
   }
 }
