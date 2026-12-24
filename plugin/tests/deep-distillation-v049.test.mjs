@@ -256,7 +256,7 @@ test("kit-audit runs deterministic shell/comment/diff fuzzing, coding-agent red-
   assert.ok(kills.datedReviews.length >= 6);
   assert.ok(kills.datedReviews.some((r) => r.adr === "0044" && r.reviewedOn === "2026-12-08" && r.due === false));
   const futureKills = evaluateKillCriteria(REPO, { today: "2026-12-25" });
-  assert.ok(futureKills.datedReviews.some((r) => r.adr === "0045" && r.due === true));
+  assert.deepEqual(futureKills.datedReviews.filter((r) => r.due).map((r) => r.adr), []);
 });
 
 test("the dated review of ADR 0047 is settled with its measured outcome", () => {
@@ -266,4 +266,20 @@ test("the dated review of ADR 0047 is settled with its measured outcome", () => 
   assert.equal(adr47?.due, false);
   assert.match(adr47?.outcome ?? "", /^kept /);
   assert.deepEqual(adr47?.observed, { reviewerRuns: 298, figmaInPrompt: 77, styleRuns: 0, propsRuns: 3, versionFlagRuns: 0, colourUnverifiedReports: 7, noFigmaToolRuns: 56 });
+});
+
+test("the dated reviews of ADR 0045 and ADR 0054 are settled with their measured outcomes", () => {
+  const kills = evaluateKillCriteria(REPO, { today: "2026-12-25" });
+  const adr45 = kills.datedReviews.find((r) => r.adr === "0045");
+  assert.equal(adr45?.reviewedOn, "2026-12-24");
+  assert.equal(adr45?.due, false);
+  assert.match(adr45?.outcome ?? "", /^kept /);
+  const { secretPushAsks, ...counted45 } = adr45?.observed ?? {};
+  assert.equal(typeof secretPushAsks, "number");
+  assert.deepEqual(counted45, { loggedDays: 8, askRows: 6, askedPushes: 2, allowedPushes: 2, testOnlyPushes: 1 });
+  const adr54 = kills.datedReviews.find((r) => r.adr === "0054");
+  assert.equal(adr54?.reviewedOn, "2026-12-24");
+  assert.equal(adr54?.due, false);
+  assert.match(adr54?.outcome ?? "", /^kept by maintainer decision although /);
+  assert.deepEqual(adr54?.observed, { testerRuns: 179, passRuns: 75, blockedRuns: 56, failRuns: 25, failChecks: 55, devFailRuns: 6, fixedBeforePrOpened: 2, fixedBeforeOwnPrMerged: 5, disputedFailRuns: 5, disputedFailChecks: 9 });
 });
