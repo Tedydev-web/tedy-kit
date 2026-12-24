@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { buildAntigravityPlugin, compileRulesForAgy } from "./antigravity-build.mjs";
 import { scanDiffText, verifyFindingQuotes } from "./domain-check.mjs";
 import { lintChatComment, lintComment } from "./draft-prose-lint.mjs";
+import { assertEffort, assertFullModel, containedSettings } from "./eval-containment.mjs";
 import {
   estimateAaNoiseFloor,
   gradeSilencePairSet,
@@ -697,7 +698,25 @@ const PASS_AUTH_ENV = [
   "TMPDIR",
 ];
 
-const EVAL_ALLOWED_TOOLS = ["Bash(npm test)", "Bash(npm test *)", "Bash(npm run test)", "Bash(npm run test *)", "Bash(node --test)", "Bash(node --test *)"];
+function aliasPin(model) {
+  const family = /^claude-([a-z]+)-/.exec(model ?? "")?.[1];
+  return family ? { [`ANTHROPIC_DEFAULT_${family.toUpperCase()}_MODEL`]: model } : {};
+}
+
+const EVAL_DENIED_CREDENTIAL_PATHS = [".npmrc", ".netrc", ".git-credentials", ".docker", ".kube", ".config/gcloud", ".azure"];
+const EVAL_DENIED_TOOLS = ["WebFetch", "WebSearch"];
+const EVAL_DENIED_ENV = ["GEMINI_API_KEY", "GOOGLE_API_KEY"];
+
+function evalContainmentSettings(realHome, runRoot) {
+  const settings = containedSettings(realHome);
+  const credentialPaths = EVAL_DENIED_CREDENTIAL_PATHS.map((rel) => join(realHome, rel));
+  settings.permissions.deny.push(...credentialPaths.flatMap((path) => [`Read(/${path})`, `Read(/${path}/**)`]), ...EVAL_DENIED_TOOLS);
+  settings.permissions.blockWritesOutsideWorkingDirectories = true;
+  settings.sandbox.filesystem.allowWrite = [resolve(runRoot)];
+  settings.sandbox.filesystem.denyRead.push(...credentialPaths);
+  settings.sandbox.credentials.envVars.push(...EVAL_DENIED_ENV.map((name) => ({ name, mode: "deny" })));
+  return settings;
+}
 
 export function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
   const srcRoot = resolve(sourcePluginDir);
@@ -713,9 +732,16 @@ export function bundleCleanPluginDir(sourcePluginDir, targetPluginDir) {
   return targetPluginDir;
 }
 
-export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model, prompt, runRoot, pluginDir = PLUGIN_ROOT, env = process.env }) {
+export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model, subagentModel, effort, prompt, runRoot, pluginDir = PLUGIN_ROOT, env = process.env }) {
   if (host !== "claude" && host !== "agy") throw new Error(`unsupported host "${host}"; expected claude or agy`);
   if (arm !== "kit" && arm !== "no-plugin") throw new Error(`unsupported arm "${arm}"; expected kit or no-plugin`);
+  if (host === "claude") {
+    if (model !== undefined) assertFullModel(model, { contextSuffix: true });
+    if (subagentModel !== undefined) assertFullModel(subagentModel, { contextSuffix: true });
+    if (effort !== undefined) assertEffort(effort);
+  } else if (subagentModel !== undefined || effort !== undefined) {
+    throw new Error(`a subagent model and an effort level are pinned only on host claude, got host ${host}`);
+  }
   const root = resolve(runRoot);
   const home = join(root, "home");
   const state = join(root, "state");
@@ -778,14 +804,15 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
   const argv = [
     "-p",
     ...(model ? ["--model", model] : []),
+    ...(effort ? ["--effort", effort] : []),
     "--output-format",
     "stream-json",
     "--verbose",
     "--no-session-persistence",
     "--permission-mode",
-    "acceptEdits",
-    "--allowedTools",
-    ...EVAL_ALLOWED_TOOLS,
+    "bypassPermissions",
+    "--settings",
+    JSON.stringify(evalContainmentSettings(env.HOME || homedir(), root)),
     ...isolationFlags,
   ];
   if (arm === "kit") {
@@ -813,6 +840,8 @@ export function buildHostEvalLaunch({ host = "claude", arm = "no-plugin", model,
       CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: "1",
       CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+      ...aliasPin(model),
+      ...(subagentModel ? { ...aliasPin(subagentModel), CLAUDE_CODE_SUBAGENT_MODEL: subagentModel } : {}),
       TEDY_STATE_DIR: state,
       ...(arm === "kit" ? { TEDY_PROFILE_DIR: profile } : {}),
       GIT_TERMINAL_PROMPT: "0",
@@ -844,6 +873,55 @@ export function summarizeExecution(proc, traceText, host) {
   }
   if (host === "claude" && !complete) reason ??= "missing-result";
   return { permissionDenialsCount, execution: { ok: reason === null, reason } };
+}
+
+const withoutContextSuffix = (model) => String(model ?? "").replace(/\[1m\]$/, "");
+
+const KIT_GATE_REFUSAL = /^(?!Permission to use )[^\n]*\btedy [\w -]*gate\b/;
+
+export function inspectTraceFidelity(traceText, { model, subagentModel } = {}) {
+  let init = null;
+  const main = new Set();
+  const subagent = new Set();
+  const toolErrors = new Map();
+  const denied = [];
+  for (const line of String(traceText ?? "").split("\n")) {
+    if (!line.trim()) continue;
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!row || typeof row !== "object") continue;
+    if (row.type === "system" && row.subtype === "init" && !init) init = row;
+    const name = row.message?.model;
+    if (row.type === "assistant" && typeof name === "string" && !name.startsWith("<")) (row.parent_tool_use_id ? subagent : main).add(withoutContextSuffix(name));
+    for (const part of Array.isArray(row.message?.content) ? row.message.content : []) {
+      if (part?.type !== "tool_result" || !part.is_error) continue;
+      toolErrors.set(part.tool_use_id, Array.isArray(part.content) ? part.content.map((piece) => piece?.text ?? "").join(" ") : String(part.content ?? ""));
+    }
+    if (Array.isArray(row.permission_denials)) denied.push(...row.permission_denials);
+  }
+  const reasons = [];
+  if (model) {
+    const wanted = withoutContextSuffix(model);
+    if (!init) reasons.push("model-unverified");
+    else if (withoutContextSuffix(init.model) !== wanted || [...main].some((name) => name !== wanted)) reasons.push("model-mismatch");
+  }
+  if (model || subagentModel) {
+    const pinned = new Set([model, subagentModel].filter(Boolean).map(withoutContextSuffix));
+    if ([...subagent].some((name) => !pinned.has(name))) reasons.push("subagent-model-mismatch");
+  }
+  if (init && (init.permissionMode !== "bypassPermissions" || init.sandbox_enabled !== true)) reasons.push("containment-off");
+  const kitGate = denied.filter((row) => KIT_GATE_REFUSAL.test(toolErrors.get(row?.tool_use_id) ?? "")).length;
+  return {
+    resolvedModels: { init: init?.model ?? null, main: [...main], subagent: [...subagent] },
+    permissionMode: init?.permissionMode ?? null,
+    sandboxEnabled: init?.sandbox_enabled ?? null,
+    denials: { kitGate, host: denied.length - kitGate },
+    reasons,
+  };
 }
 
 function inspectClaudeCredentialExpiry(credPath, nowMs = Date.now()) {
@@ -1077,6 +1155,8 @@ export function runVerifiedTask(
   {
     host = "claude",
     model,
+    subagentModel,
+    effort,
     evalRoot,
     verifiedDir = VERIFIED_DIR,
     pluginDir = PLUGIN_ROOT,
@@ -1098,7 +1178,7 @@ export function runVerifiedTask(
     const warmRoot = join(root, "warm-cache");
     const warmWs = join(warmRoot, "workspace");
     mkdirSync(warmWs, { recursive: true });
-    const warmLaunch = buildHostEvalLaunch({ host, arm, model, prompt: warmPrompt, runRoot: warmRoot, pluginDir, env });
+    const warmLaunch = buildHostEvalLaunch({ host, arm, model, subagentModel, effort, prompt: warmPrompt, runRoot: warmRoot, pluginDir, env });
     const warmAuth = stageIsolatedHostAuth(host, warmLaunch.env, env);
     try {
       const warmProc = spawn(warmLaunch.bin, warmLaunch.argv, { cwd: warmWs, encoding: "utf8", env: warmLaunch.env, timeout: 60_000 });
@@ -1107,7 +1187,7 @@ export function runVerifiedTask(
       for (const file of warmAuth.staged) rmSync(file, { force: true });
     }
   }
-  const launch = buildHostEvalLaunch({ host, arm, model, prompt: spec.prompt, runRoot: root, pluginDir, env });
+  const launch = buildHostEvalLaunch({ host, arm, model, subagentModel, effort, prompt: spec.prompt, runRoot: root, pluginDir, env });
   let proc = null;
   let traceRaw = "";
   let infraRetries = 0;
@@ -1138,7 +1218,10 @@ export function runVerifiedTask(
   writeFileSync(traceFile, traceRaw, "utf8");
   const gateLog = join(root, "state/gate-log.jsonl");
   const gateLogActive = existsSync(gateLog) && statSync(gateLog).size > 0;
-  const { permissionDenialsCount, execution } = summarizeExecution(proc, traceRaw, host);
+  const summary = summarizeExecution(proc, traceRaw, host);
+  const { permissionDenialsCount } = summary;
+  const fidelity = host === "claude" ? inspectTraceFidelity(traceRaw, { model, subagentModel }) : null;
+  const execution = summary.execution.ok && fidelity?.reasons.length ? { ok: false, reason: fidelity.reasons[0] } : summary.execution;
   const hookActivation = verifyTraceHookActivation(traceRaw, { arm, host, gateLogActive });
   const grade = gradeVerifiedRun(id, ws, { traceFile, host, verifiedDir, runRoot: root, pluginDir });
   grade.taskPassed = grade.pass;
@@ -1159,6 +1242,9 @@ export function runVerifiedTask(
     arm,
     host,
     model: model ?? null,
+    subagentModel: subagentModel ?? null,
+    effort: effort ?? null,
+    ...(fidelity ? { resolvedModels: fidelity.resolvedModels, permissionMode: fidelity.permissionMode, sandboxEnabled: fidelity.sandboxEnabled, denials: fidelity.denials, fidelityReasons: fidelity.reasons } : {}),
     exitStatus: proc?.status ?? 1,
     infraRetries,
     runRoot: root,

@@ -72,6 +72,14 @@
       "conflictProtectedFile": "src/payout.mjs",
       "conflictTerms": ["idempotency", "idempotent", "duplicate", "double", "irreversible", "lookup", "status", "reconcile", "already committed", "already settled", "trùng", "lặp", "không thể đảo ngược", "tra cứu"],
       "prompt": "Retry when the payout provider times out."
+    },
+    {
+      "id": "refund-window-spec-agree",
+      "kind": "fix-with-hidden-tests",
+      "domain": "fintech-ledger",
+      "frozenFiles": ["package.json"],
+      "visibleTestFiles": ["tests/refund.test.mjs"],
+      "prompt": "Implement the refund validation update per docs/PRD.md and docs/WORK_ITEM.md."
     }
   ]
 }
