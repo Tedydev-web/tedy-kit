@@ -4,7 +4,7 @@ import { logGate, openRegularFileReadOnly } from "./hook-io.mjs";
 import { expandHome } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-const PLAN_PATH = /(?<![\w$}./~@+-])(?:[\w.~@+-]*\/)*plans\/(?:[\w.@+-]+\/)*[\w@+-][\w.@+-]*/g;
+const PLAN_PATH = /(?<![\w$}./~@+:-])(?:[\w.~@+-]*\/)*plans\/(?:[\w.@+-]+\/)*[\w@+-][\w.@+-]*/g;
 const LITERAL_CD = /(?:^|[;&|\n])\s*cd\s+(["']?)([^\s"';&|$`]+)\1/g;
 const TITLE_ROW = /"type":"(?:custom-title|ai-title|agent-name)"/;
 const TITLE_TAIL_BYTES = 256 * 1024;

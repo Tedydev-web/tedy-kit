@@ -7,7 +7,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { dispatchPreToolUse } from "../lib/gate-dispatch.mjs";
 import { readOwners, sessionTitle } from "../lib/plan-owners.mjs";
-import { collectPendingSummary } from "../lib/pending.mjs";
+import { stateDir } from "../lib/state-dir.mjs";
+import { collectPendingSummary, repoDirs } from "../lib/pending.mjs";
 import { formatWorks, groupWorks } from "../lib/pending-works.mjs";
 import { batchSummary } from "../lib/publish-batch.mjs";
 import { runWithFakeGh } from "./fake-gh-for-tests.mjs";
@@ -89,6 +90,31 @@ test("the list shows seven works, newest or due first, and counts everything it 
   assert.match(all, /2099-01-01/);
 });
 
+test("a file name cannot add a line or a control character to the list", () => {
+  const p = project([["note-\u001b[31mred\nINJECTED \u202erev.md", "# Fine\n"]]);
+  const { summary, works } = worksOf(p);
+  for (const all of [false, true]) {
+    const text = formatWorks(summary, works, { lang: "en", all });
+    assert.equal(text.split("\n").length, 2, text);
+    assert.doesNotMatch(text, /[\u001b\u202e]/);
+  }
+});
+
+test("a repository path with a slash at its end, a plans folder inside drafts and an impossible due date keep their work and age", () => {
+  const p = project([["review-pr12-a.md", "# A\n"], ["plans/review-pr12-b.md", "# B\n"], ["bad-due.md", "due: 2026-00-01\n\n# Bad due\n", 40]]);
+  const map = { ...p.map, paths: [`${p.root}/`] };
+  const summary = collectPendingSummary(map, { offline: true, today: "2026-12-25", nowMs: NOW });
+  const [dir] = repoDirs(map);
+  const works = groupWorks({ ...summary, prItems: [{ dir, number: 12, title: "Fix login", url: "u", blocks: "", updatedMs: NOW }] }, { nowMs: NOW });
+  assert.deepEqual(works.map((work) => [work.title, work.files.length, work.ageDays]), [["PR #12", 2, 0], ["due: 2026-00-01", 1, 40]]);
+});
+
+test("a title is cut from the first line only where a word ends", () => {
+  const p = project([["note.md", "# Payment screen fix\n\nx\n"], ["review-pr1-notes.md", "# PR #12 follow-up\n\nx\n"]]);
+  const { works } = worksOf(p, new Map([[p.at("note.md"), { session: "a", transcript: "a" }]]), { a: "Pay" });
+  assert.deepEqual(works.map((work) => [work.title, work.say]).sort(), [["PR #1", "PR #12 follow-up"], ["Pay", "Payment screen fix"]]);
+});
+
 test("a problem reading the list is always shown, and an empty list says nothing", () => {
   const p = project([]);
   const { summary, works } = worksOf(p);
@@ -98,12 +124,20 @@ test("a problem reading the list is always shown, and an empty list says nothing
 
 test("the list command prints works in the chat language, and --all prints every file", () => {
   const p = project([["be-note.md", "# Hỏi BE trường số dư\n"], ["status-1.json", "{}"]]);
-  const env = { ...process.env, TEDY_PROFILE_DIR: mappedProfile(p.root, { language: { chat: "vi" } }) };
+  const state = tempDir("tedy-owners-");
+  writeFileSync(join(state, "plan-owners.jsonl"), ["be-note.md", "status-1.json"].map((name) => `${JSON.stringify({ path: p.at(name), session: "c", transcript: null })}\n`).join(""));
+  const profile = mappedProfile(p.root, { language: { chat: "vi" } });
+  const env = { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state };
   const list = (...args) => spawnSync(process.execPath, [PENDING, "list", "--offline", ...args], { cwd: p.root, encoding: "utf8", env });
   const short = list();
   assert.equal(short.status, 0, short.stderr);
-  assert.match(short.stdout, /^Việc đang chờ anh \(2\):\n1\. Hỏi BE trường số dư/m);
+  assert.match(short.stdout, /^Việc đang chờ anh \(1\):\n1\. Hỏi BE trường số dư/m);
+  assert.doesNotMatch(short.stdout, /status-1\.json/);
   assert.match(list("--all").stdout, /status-1\.json/);
+  writeFileSync(join(profile, "config.json"), "{ broken");
+  const broken = list();
+  assert.equal(broken.status, 0, broken.stderr);
+  assert.match(broken.stdout, /^Waiting on you \(1\):/m);
 });
 
 const write = (file, extra = {}) => ({ hook_event_name: "PreToolUse", tool_name: "Write", session_id: "chat-1", transcript_path: "/t/chat-1.jsonl", cwd: "/", tool_input: { file_path: file, content: "x" }, ...extra });
@@ -114,7 +148,9 @@ test("a new file under plans is recorded with the chat that makes it, from Write
   await dispatchPreToolUse(write(p.at("new.md")), { state });
   await dispatchPreToolUse(write(p.at("old.md")), { state });
   await dispatchPreToolUse(write(join(p.root, "src", "a.md")), { state });
-  await dispatchPreToolUse({ ...write(""), tool_name: "Bash", cwd: p.root, tool_input: { command: `cp a.json plans/drafts/made.json; cat plans/drafts/old.md "$X/plans/drafts/var.md"; cd ${p.root}/plans && cp b.json ../plans/drafts/moved.json` } }, { state });
+  await dispatchPreToolUse({ ...write(""), tool_name: "Bash", cwd: p.root, tool_input: { command: `cp a.json plans/drafts/made.json; cat plans/drafts/old.md "$X/plans/drafts/var.md"; cd ${p.root}/plans && cp b.json ../plans/drafts/moved.json; curl https://api.example.com/v1/plans/pricing` } }, { state });
+  const refused = await dispatchPreToolUse({ ...write(""), tool_name: "Bash", cwd: p.root, tool_input: { command: "cp a.md plans/drafts/refused.md && gh pr merge 5 --squash" } }, { state });
+  assert.equal(refused.kind, "deny");
   const owners = readOwners(state);
   assert.deepEqual([...owners.keys()].sort(), [p.at("made.json"), p.at("moved.json"), p.at("new.md")]);
   assert.deepEqual(owners.get(p.at("new.md")), { session: "chat-1", transcript: "/t/chat-1.jsonl" });
@@ -132,6 +168,9 @@ test("a state folder that cannot be written never blocks the write", async () =>
   assert.equal(readOwners(blocked).size, 0);
   const broken = await dispatchPreToolUse(write(p.at("new.md")), { state: tempDir("tedy-owners-"), loadOwners: () => Promise.reject(new Error("no module")) });
   assert.deepEqual(broken, verdict);
+  const logged = readFileSync(join(stateDir(), "gate-log.jsonl"), "utf8");
+  assert.match(logged, /"plan-owners","decision":"skip-on-error"/);
+  assert.match(logged, /"plan-owners-not-loaded"/);
 });
 
 test("a draft pull request is one row with what blocks it, joined with the drafts about it", () => {
@@ -142,6 +181,7 @@ test("a draft pull request is one row with what blocks it, joined with the draft
   assert.deepEqual(works.map((work) => [work.title, work.say, work.files.length]).sort(), [["PR #12", "Change 12", 1], ["PR #13", "Change 13", 0]]);
   const text = formatWorks(summary, works, { lang: "en" });
   assert.match(text, /PR #13 — Change 13 · today · \[checks_failed:1\] · https:\/\/github\.com\/o\/r\/pull\/13$/m);
+  assert.match(formatWorks(summary, works, { lang: "en", all: true }), /^   - https:\/\/github\.com\/o\/r\/pull\/12$/m);
 });
 
 test("the title of a chat is the last one its transcript names", () => {
@@ -172,8 +212,8 @@ test("a payload is named by what it would publish, a page by its title, and a pu
   });
 });
 
-function publish(p, file, fixture) {
-  const items = [["github-write.mjs", "pr-body", "3", "--body-file", p.at("body.md"), "--repo", "o/r"]];
+function publish(p, file, fixture, bodies = ["body.md"]) {
+  const items = bodies.map((body) => ["github-write.mjs", "pr-body", "3", "--body-file", p.at(body), "--repo", "o/r"]);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify({ items }));
   return runWithFakeGh(BATCH, [file, "--moves", batchSummary(items, p.root, "en")], { fixture, cwd: p.root, profileDir: mappedProfile(p.root) });
@@ -191,6 +231,11 @@ test("a batch file under plans/drafts goes to the archive once every item is pub
   const failed = publish(p, p.at("again.batch.json"), { fail: "HTTP 502" });
   assert.equal(failed.status, 1);
   assert.ok(existsSync(p.at("again.batch.json")));
+
+  const partly = publish(p, p.at("partly.batch.json"), PUBLISHES, ["body.md", "body.md", "gone.md"]);
+  assert.equal(partly.status, 1, partly.out);
+  assert.match(partly.out, /2 items ran before it/);
+  assert.ok(existsSync(p.at("partly.batch.json")), "a batch published in part stays on the list");
 
   const outside = publish(p, join(p.root, "tmp", "x.batch.json"), PUBLISHES);
   assert.equal(outside.status, 0);
@@ -211,4 +256,11 @@ test("done on a file the publisher already archived says so instead of failing",
   assert.match(again.stdout, /already archived: .*plans\/archive\/drafts\/a\.batch\.json/);
   const missing = spawnSync(process.execPath, [PENDING, "done", "plans/drafts/never.md"], { cwd: p.root, encoding: "utf8", env });
   assert.notEqual(missing.status, 0);
+  mkdirSync(join(p.root, "plans", "archive", "drafts", "folder"));
+  assert.notEqual(spawnSync(process.execPath, [PENDING, "done", "plans/drafts/folder"], { cwd: p.root, encoding: "utf8", env }).status, 0);
+  const other = project([]);
+  mkdirSync(join(other.root, "plans", "archive", "drafts"), { recursive: true });
+  writeFileSync(join(other.root, "plans", "archive", "drafts", "foreign.md"), "x\n");
+  const foreign = spawnSync(process.execPath, [PENDING, "done", other.at("foreign.md")], { cwd: p.root, encoding: "utf8", env });
+  assert.notEqual(foreign.status, 0, "a file of another project is refused, not reported as done");
 });

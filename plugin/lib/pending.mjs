@@ -29,7 +29,7 @@ const capture = (command, args, cwd) => {
 };
 
 export function repoDirs(map) {
-  const root = map.paths[0];
+  const root = resolve(map.paths[0]);
   const repos = (map.repos ?? []).filter((repo) => !repo.readonly).map((repo) => (isAbsolute(repo.path) ? repo.path : resolve(root, repo.path)));
   const seen = new Set();
   return [root, ...repos].filter((dir) => existsSync(dir)).filter((dir) => {
@@ -154,6 +154,11 @@ export const MORE = "/tedy:pending lists them all";
 const render = (groups, limit) => groups.filter(([, items]) => items.length).map(([title, items]) => `${title}:\n${items.slice(0, limit).map((item) => `- ${clean(item)}`).join("\n")}${items.length > limit ? `\n- … ${items.length - limit} more; ${MORE}` : ""}`).join("\n\n");
 
 export function parseDraftDueDate(filePath, text = "") {
+  const due = writtenDueDate(filePath, text);
+  return due && !Number.isNaN(Date.parse(`${due}T00:00:00Z`)) ? due : null;
+}
+
+function writtenDueDate(filePath, text) {
   const body = stripHtmlComments(text);
   const dueLine = /^due:\s*(20\d{2}-\d{2}-\d{2})\b/im.exec(body);
   if (dueLine) return dueLine[1];
@@ -603,13 +608,12 @@ export function waitingText(
   return formatPendingSummary(summary, { limit, includeScheduled });
 }
 
-function archivedBefore(file) {
+function archivedBefore(file, map) {
   const path = resolve(file);
-  const at = path.lastIndexOf(`${sep}plans${sep}`);
-  if (at < 0 || existsSync(path)) return null;
-  const plans = path.slice(0, at + 7);
-  const to = join(plans, "archive", relative(plans, path));
-  return existsSync(to) ? to : null;
+  if (existsSync(path)) return null;
+  const plans = repoDirs(map).map((dir) => join(dir, "plans")).filter((dir) => existsSync(dir)).flatMap((dir) => [dir, realpathSync(dir)]).find((dir) => path.startsWith(dir + sep));
+  const to = plans && join(plans, "archive", relative(plans, path));
+  return to && existsSync(to) && statSync(to).isFile() ? to : null;
 }
 
 async function main([command, ...args]) {
@@ -625,7 +629,7 @@ async function main([command, ...args]) {
     return 0;
   }
   if (command === "done" && args[0]) {
-    const before = archivedBefore(args[0]);
+    const before = archivedBefore(args[0], resolved.map);
     console.log(before ? `already archived: ${before}` : `archived: ${archive(args[0], resolved.map)}`);
     return 0;
   }
@@ -633,7 +637,7 @@ async function main([command, ...args]) {
     console.log(stub(resolved.map, args.join(" ")));
     return 0;
   }
-  console.error('usage: pending.mjs list [--offline] | done <file under plans/> | stub "<action>"');
+  console.error('usage: pending.mjs list [--offline] [--all] | done <file under plans/> | stub "<action>"');
   return 2;
 }
 

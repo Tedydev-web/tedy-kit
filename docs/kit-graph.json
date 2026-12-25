@@ -31538,6 +31538,11 @@
     },
     {
       "from": "plugin/tests/pending-works.test.mjs",
+      "to": "plugin/lib/state-dir.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/pending-works.test.mjs",
       "to": "plugin/scripts/pending.mjs",
       "kind": "tests"
     },

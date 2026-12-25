@@ -14,7 +14,20 @@ const DOCUMENTS = new Set([".md", ".html"]);
 const PR_IN_NAME = /(?:^|[-_])pr-?(\d+)(?=[-_.]|$)/i;
 const PR_IN_HEADLINE = /\bPR #(\d+)\b/;
 
-const repoOf = (path) => path.slice(0, path.lastIndexOf("/plans/"));
+const repoOf = (path) => path.slice(0, path.lastIndexOf("/plans/drafts/"));
+
+function listLanguage() {
+  try {
+    return chatLanguage();
+  } catch {
+    return "en";
+  }
+}
+
+function restOf(headline, title) {
+  const rest = headline.slice(title.length);
+  return headline.startsWith(title) && !/^[^\s:—-]/.test(rest) ? rest.replace(/^[\s:—-]+/, "") : headline;
+}
 
 function workKey(draft, owners) {
   const named = basename(draft.path).match(PR_IN_NAME)?.[1];
@@ -53,9 +66,10 @@ export function groupWorks(summary, { owners = new Map(), titleOf = () => "", no
     const seenMs = Math.max(...drafts.map(attention), pr?.updatedMs ?? 0);
     return {
       title,
-      say: headline.startsWith(title) ? headline.slice(title.length).replace(/^[\s:—-]+/, "") : headline,
+      say: restOf(headline, title),
       main: main?.path ?? pr.url,
       files: drafts.map((draft) => draft.path),
+      prUrl: pr?.url ?? "",
       seenMs,
       ageDays: Math.max(0, Math.floor((nowMs - seenMs) / DAY_MS)),
       prBlocks: pr?.blocks ?? "",
@@ -71,19 +85,19 @@ function row(work, index, words) {
     work.files.length > 1 && fill(words["works.files"], { count: work.files.length }),
     work.blockedBy && fill(words["works.blocked"], { what: clip(work.blockedBy, 60) }),
     work.prBlocks && `[${work.prBlocks}]`,
-    work.main,
+    clean(work.main),
   ];
   return `${index + 1}. ${what} · ${facts.filter(Boolean).join(" · ")}`;
 }
 
 export function formatWorks(summary, works, { lang, all = false, limit = SHOWN, clipReasons = false } = {}) {
-  const words = labels(lang ?? chatLanguage());
+  const words = labels(lang ?? listLanguage());
   const shown = all ? works : works.slice(0, limit);
   const rest = works.slice(shown.length);
   const lines = works.length ? [`${fill(words["works.header"], { count: works.length })}:`] : [];
   for (const [index, work] of shown.entries()) {
     lines.push(row(work, index, words));
-    if (all) lines.push(...work.files.filter((file) => file !== work.main).map((file) => `   - ${clean(file)}`));
+    if (all) lines.push(...[work.prUrl, ...work.files].filter((item) => item && item !== work.main).map((item) => `   - ${clean(item)}`));
   }
   if (all) return [lines.join("\n"), formatPendingSummary({ ...summary, drafts: [], draftPrs: [] }, { includeScheduled: true })].filter(Boolean).join("\n\n");
   if (rest.length) lines.push(fill(words["works.more"], { count: rest.length, old: rest.filter((work) => work.ageDays > OLD_DAYS).length }));
