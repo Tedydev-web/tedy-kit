@@ -4,16 +4,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GATES_IN_DISPATCH } from "../lib/gate-dispatch.mjs";
 
-const GATES = ["no-comments-gate", "context-firewall-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate", "host-write-gate", "tester-spawn-gate"];
+const GATES = ["no-comments-gate", "context-firewall-gate", "git-gate", "tracker-token-gate", "profile-guard-gate", "reviewer-gate", "tester-gate", "review-run-gate", "infra-gate", "infra-secrets-gate", "host-write-gate", "tester-spawn-gate", "approval-question-gate"];
 
-test("all twelve PreToolUse gates run inside gate-dispatch with onFailure block, and README names all twelve", () => {
+test("all thirteen PreToolUse gates run inside gate-dispatch with onFailure block, and README names all thirteen", () => {
   const pre = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8")).hooks.PreToolUse;
   assert.equal(pre.length, 1);
   assert.equal(pre[0].hooks[0].command.includes("/gate-dispatch.mjs"), true);
   assert.equal(pre[0].hooks[0].onFailure, "block");
   assert.deepEqual([...GATES_IN_DISPATCH].sort(), [...GATES].sort());
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  assert.match(readme, /The twelve PreToolUse gates run inside one `gate-dispatch\.mjs` process with `onFailure: "block"`/);
+  assert.match(readme, /The thirteen PreToolUse gates run inside one `gate-dispatch\.mjs` process with `onFailure: "block"`/);
   const matcher = new RegExp(pre[0].matcher);
   for (const tool of ["mcp__t3-code__pull_request_create", "mcp__t3-code__tool_call", "mcp__github__create_issue"]) assert.ok(matcher.test(tool), tool);
   for (const tool of ["mcp__t3-code__send_to_user", "tool_call"]) assert.ok(!matcher.test(tool), tool);
@@ -82,8 +82,9 @@ test("hooks run only on tool calls, skill shell commands, session start, compact
   assert.deepEqual(Object.keys(hooks).sort(), ["PostToolUse", "PostToolUseFailure", "PreCompact", "PreModelSwitch", "PreSkillShellCommand", "PreToolUse", "SessionStart", "Stop"]);
 });
 
-test("no hook runs before AskUserQuestion, and no hook names a publish approval ticket", () => {
+test("only the dispatcher runs before AskUserQuestion, and no hook names a publish approval ticket", () => {
   const { hooks } = JSON.parse(readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8"));
-  assert.equal(hooks.PreToolUse.some((item) => item.matcher && new RegExp(item.matcher).test("AskUserQuestion")), false);
+  const before = hooks.PreToolUse.filter((item) => new RegExp(item.matcher).test("AskUserQuestion")).flatMap((item) => item.hooks);
+  assert.deepEqual(before.map((hook) => hook.command.includes("/gate-dispatch.mjs")), [true]);
   assert.doesNotMatch(JSON.stringify(hooks), /publish-approval-(ticket|ask-gate)/);
 });

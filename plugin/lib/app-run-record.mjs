@@ -20,7 +20,8 @@ function git(dir, args) {
   }
 }
 
-const commonDir = (dir) => git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+export const commonDir = (dir) => git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+export const originSlug = (dir) => /([^/:]+\/[^/:]+?)(?:\.git)?\/*$/.exec(git(dir, ["remote", "get-url", "origin"]) ?? "")?.[1] ?? null;
 
 export function verifyRecipe(dir) {
   const common = commonDir(dir);
@@ -38,10 +39,12 @@ export function verifyRecipe(dir) {
   return null;
 }
 
-function branchKey(dir) {
+const branchTip = (dir, branch) => git(dir, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`]) ?? git(dir, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]);
+
+function branchKey(dir, head = null) {
   const common = commonDir(dir);
-  const branch = git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
-  const sha = git(dir, ["rev-parse", "HEAD"]);
+  const branch = head ?? git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+  const sha = head === null ? git(dir, ["rev-parse", "HEAD"]) : branchTip(dir, head);
   if (!common || !branch || !sha) return null;
   return { branch, sha, file: `${createHash("sha256").update(`${common}\n${branch}`).digest("hex").slice(0, 32)}.json` };
 }
@@ -66,8 +69,8 @@ export function commitWithoutBranch(dir) {
   return git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"]) ? null : git(dir, ["rev-parse", "HEAD"]);
 }
 
-export function appRunFor(dir, runs = appRunsDir()) {
-  return readRecord(dir, runs, branchKey(dir));
+export function appRunFor(dir, runs = appRunsDir(), head = null) {
+  return readRecord(dir, runs, branchKey(dir, head));
 }
 
 function readRecord(dir, runs, key) {

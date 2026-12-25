@@ -3,8 +3,9 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { splitAgyModelThinking } from "./hook-io.mjs";
+import { extractAgyUserPrompt } from "./user-words.mjs";
 
-export { splitAgyModelThinking };
+export { extractAgyUserPrompt, splitAgyModelThinking };
 
 export function defaultAgyBrainDirs({ gemini = geminiDir(), t3Providers = t3ProvidersDir() } = {}) {
   const dirs = [
@@ -92,29 +93,6 @@ function cleanAgyPath(raw) {
   return raw.startsWith("/") ? raw : "";
 }
 
-const AUTOMATED_PROBE = /^(?:# Reference anchors: topic\b|You check one label of a repository\b|Act as the |Context handoff|You are the new |Weekly agenda run|DUAL_HOST_SMOKE_)/;
-
-export function extractAgyUserPrompt(rawContent) {
-  const text = String(rawContent ?? "");
-  if (!text || text.includes("<CONTEXT_SUMMARY>")) return null;
-  const innerUserReq = /<user_request>\s*([\s\S]*?)\s*<\/user_request>/.exec(text);
-  let body = innerUserReq ? innerUserReq[1] : text;
-  if (!innerUserReq) {
-    const outerReq = /<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/.exec(body);
-    if (outerReq) body = outerReq[1];
-  }
-  body = body
-    .replace(/<t3_code_instructions>[\s\S]*?<\/t3_code_instructions>/g, "")
-    .replace(/<t3_context[\s\S]*?<\/t3_context>/g, "")
-    .replace(/<runtime_info>[\s\S]*?<\/runtime_info>/g, "")
-    .replace(/<workspace_folders>[\s\S]*?<\/workspace_folders>/g, "")
-    .replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/g, "")
-    .replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/g, "")
-    .replace(/<SYSTEM_MESSAGE>[\s\S]*?<\/SYSTEM_MESSAGE>/g, "")
-    .trim();
-  if (!body || body === "Continue where you left off." || body.startsWith("<") || AUTOMATED_PROBE.test(body)) return null;
-  return body;
-}
 
 const EPHEMERAL_AGY_CWD_RE = /(?:^\/(?:private\/)?(?:tmp|var\/tmp|var\/folders)(?:\/|$)|\/(?:antigravity(?:-acp|-cli|-ide)?)\/brain(?:\/|$)|\/\.t3\/userdata(?:\/|$))/;
 

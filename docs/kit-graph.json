@@ -67,6 +67,7 @@
         }
       ],
       "governingHeads": [
+        "0120",
         "0108",
         "0103",
         "0099",
@@ -178,6 +179,7 @@
         }
       ],
       "governingHeads": [
+        "0120",
         "0108",
         "0103",
         "0099",
@@ -352,6 +354,7 @@
         }
       ],
       "governingHeads": [
+        "0120",
         "0108",
         "0103",
         "0099",
@@ -1348,6 +1351,7 @@
         }
       ],
       "governingHeads": [
+        "0120",
         "0108",
         "0103",
         "0099",
@@ -1602,6 +1606,7 @@
         }
       ],
       "governingHeads": [
+        "0120",
         "0108",
         "0103",
         "0099",
@@ -1658,6 +1663,7 @@
         }
       ],
       "governingHeads": [
+        "0120",
         "0108",
         "0103",
         "0099",
@@ -2224,7 +2230,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) (\"nothing refuses a PR without it\"). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (holds via `[AP-<8hex>]` question grant rather than a shell `ask` prompt).",
+      "statusLine": "Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) (\"nothing refuses a PR without it\"). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (holds via `[AP-<8hex>]` question grant rather than a shell `ask` prompt). Amended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).",
       "decisionBullets": [
         "**One record per branch, written by the tool.** `evidence.mjs build --repo <worktree>` records the branch, its commit, how many items were seen and the report's path under `<state>",
         "**Opening the PR asks.** git-gate asks the user before `gh pr create` in a repository whose main checkout holds a verify recipe, when the branch has no record whose commit is an an",
@@ -2242,9 +2248,14 @@
         {
           "id": "0067",
           "kind": "amends"
+        },
+        {
+          "id": "0120",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
+        "0120",
         "0108",
         "0103",
         "0099",
@@ -2934,7 +2945,7 @@
       "date": "2026-12-04",
       "authority": "governing",
       "position": "approval-to-absent-user",
-      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md) (strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quote preservation, and default `ipv4first` DNS across REST and batch clients) and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) (aligning remaining gate, skill, and tracker approval copy with `[AP-<8hex>]` one-way doors) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md) (natural-phrasing multi-PR user intent, implied draft `ready` for explicit `merge`, same-PR `ready && merge` pairing, `outbox.mjs stage --` multi-command guard, and mixed `--moves` batch split hints) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (retiring deprecated `Write(//...grants/**)` deny rule, guarding `Glob`, unwrapping `rtk` prefixes, preserving grants on benign annotation notes, `PostToolUseFailure` batch revocation, and fixing `profile-guard-gate` read-only CLI fast paths) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (`PreSkillShellCommand` dispatch denying one-way skill shell injections without consuming `[AP-<8hex>]` grants, base64/hex evasion closures, `~/.claude/CLAUDE.md` guard parity, and process-group kill holds).",
+      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md) (strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quote preservation, and default `ipv4first` DNS across REST and batch clients) and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) (aligning remaining gate, skill, and tracker approval copy with `[AP-<8hex>]` one-way doors) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md) (natural-phrasing multi-PR user intent, implied draft `ready` for explicit `merge`, same-PR `ready && merge` pairing, `outbox.mjs stage --` multi-command guard, and mixed `--moves` batch split hints) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (retiring deprecated `Write(//...grants/**)` deny rule, guarding `Glob`, unwrapping `rtk` prefixes, preserving grants on benign annotation notes, `PostToolUseFailure` batch revocation, and fixing `profile-guard-gate` read-only CLI fast paths) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (`PreSkillShellCommand` dispatch denying one-way skill shell injections without consuming `[AP-<8hex>]` grants, base64/hex evasion closures, `~/.claude/CLAUDE.md` guard parity, and process-group kill holds). Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).",
       "decisionBullets": [
         "**Binary `PreToolUse` dispatcher (`allow` / `deny` only) and zero `Bash` `permissions.ask` rules.**",
         "`plugin/hooks/hooks.json` routes `PreToolUse` through a single fail-closed `plugin/lib/gate-dispatch.mjs` (`plugin/scripts/gate-dispatch.mjs`) process (`onFailure: \"block\"`) shared",
@@ -3065,6 +3076,10 @@
         {
           "id": "0108",
           "kind": "refines"
+        },
+        {
+          "id": "0120",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -5448,7 +5463,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-17 (user request following live session friction on `#1146`–`#1151` and `#66` where draft PR merges triggered 2–4 confirmation cards per turn despite explicit user prompts). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md).",
+      "statusLine": "Status: accepted 2026-12-17 (user request following live session friction on `#1146`–`#1151` and `#66` where draft PR merges triggered 2–4 confirmation cards per turn despite explicit user prompts). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md). Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).",
       "decisionBullets": [
         "**Harden and expand user-provenance PR intent (`extractGhPrIntent`, `userTurnAuthorized`, `plainPromptText` in `plugin/lib/action-grant.mjs`).**",
         "Strip `<t3_code_instructions>...</t3_code_instructions>` and `<t3_context...>...</t3_context>` wrappers in `plainPromptText` before intent matching.",
@@ -5471,7 +5486,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0120",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0099"
       ],
@@ -6559,6 +6579,47 @@
       "livePaths": [
         "plugin/lib/pending-works.mjs",
         "plugin/lib/plan-owners.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0120",
+      "file": "docs/adr/0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md",
+      "title": "A one-way door opens for words the user wrote, and an answer that cannot count is sent back before it is asked",
+      "date": "2026-12-25",
+      "authority": "governing",
+      "position": "approval-to-absent-user",
+      "statusLine": "Status: accepted 2026-12-25 (the maintainer approved a five-part plan after the counts below). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md); corrects the branch lookup of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md).",
+      "decisionBullets": [
+        "**Only the user's own words count (`plugin/lib/user-words.mjs`).** `lastUserWords` walks back over rows that the host or another agent wrote and stops at the last message the user ",
+        "**The words around the number must be nothing but the request (`plugin/lib/typed-request.mjs`).** `asksNow` has a list for each place, and words that are on none of them cost one q",
+        "**A requested merge mixed with other commands goes back to the agent, not to the user.** The refusal names the one command to run alone, and says to run first what came before it. ",
+        "**A question that cannot count is sent back before the user sees it (`plugin/gates/approval-question-gate.mjs`).** That is a question with a code the kit does not wait on in this s",
+        "**An option releases the codes in its own label (`optionReleases`).** When no label carries a code, option 1 releases the codes of the question, as before, with two exceptions: it ",
+        "**The app-run lookup follows `--head`** to the tip of that branch on `origin`, or the local one when it was never pushed, from any checkout."
+      ],
+      "predecessors": [
+        {
+          "id": "0052",
+          "kind": "amends"
+        },
+        {
+          "id": "0067",
+          "kind": "extends"
+        },
+        {
+          "id": "0099",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0120"
+      ],
+      "livePaths": [
+        "plugin/gates/approval-question-gate.mjs",
+        "plugin/lib/typed-request.mjs",
+        "plugin/lib/user-words.mjs"
       ],
       "historicalPaths": []
     }
@@ -8147,6 +8208,24 @@
       "target": "0089",
       "kind": "extends",
       "clause": "Extended by [ADR 0119](0119-the-waiting-list-shows-one-row-per-work-and-a-published-batch-leaves-it-by-itself.md)"
+    },
+    {
+      "source": "0120",
+      "target": "0052",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md)"
+    },
+    {
+      "source": "0120",
+      "target": "0067",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md)"
+    },
+    {
+      "source": "0120",
+      "target": "0099",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md)"
     }
   ],
   "movedPaths": {
@@ -10891,6 +10970,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/gates/approval-question-gate.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0120",
+      "governingAdrs": [
+        "0120"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/gates/context-firewall-gate.mjs": {
       "totalAdrs": 5,
       "headAdr": "0105",
@@ -10952,7 +11040,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         },
         {
@@ -11791,7 +11880,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         }
       ],
@@ -12350,7 +12440,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         },
         {
@@ -14811,6 +14902,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/lib/typed-request.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0120",
+      "governingAdrs": [
+        "0120"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/ui-layout-check.mjs": {
       "totalAdrs": 5,
       "headAdr": "0104",
@@ -14842,6 +14942,15 @@
         "0083",
         "0078",
         "0076"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/user-words.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0120",
+      "governingAdrs": [
+        "0120"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -15798,7 +15907,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         },
         {
@@ -17233,7 +17343,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         },
         {
@@ -17632,7 +17743,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         },
         {
@@ -18805,7 +18917,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         }
       ],
@@ -21316,7 +21429,8 @@
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0120 (amends)"
           ]
         },
         {
@@ -21823,12 +21937,22 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/typed-request.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/lib/undo.mjs",
       "kind": "specifies"
     },
     {
       "from": "docs/specs/approvals.md",
       "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
+      "to": "plugin/lib/user-words.mjs",
       "kind": "specifies"
     },
     {
@@ -22403,6 +22527,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/gates/approval-question-gate.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/gates/context-firewall-gate.mjs",
       "kind": "specifies"
     },
@@ -22489,6 +22618,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/app-run-record.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/approval-question.mjs",
       "kind": "specifies"
     },
     {
@@ -23712,6 +23846,16 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/gates/approval-question-gate.mjs",
+      "to": "plugin/lib/approval-question.mjs",
+      "kind": "dynamic-imports"
+    },
+    {
+      "from": "plugin/gates/approval-question-gate.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/gates/context-firewall-gate.mjs",
       "to": "plugin/lib/context-pressure.mjs",
       "kind": "imports"
@@ -24168,6 +24312,11 @@
     },
     {
       "from": "plugin/lib/action-grant.mjs",
+      "to": "plugin/lib/app-run-record.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/action-grant.mjs",
       "to": "plugin/lib/hook-io.mjs",
       "kind": "imports"
     },
@@ -24198,7 +24347,17 @@
     },
     {
       "from": "plugin/lib/action-grant.mjs",
+      "to": "plugin/lib/typed-request.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/action-grant.mjs",
       "to": "plugin/lib/unicode-safety.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/action-grant.mjs",
+      "to": "plugin/lib/user-words.mjs",
       "kind": "imports"
     },
     {
@@ -24209,6 +24368,11 @@
     {
       "from": "plugin/lib/agy-transcripts.mjs",
       "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/agy-transcripts.mjs",
+      "to": "plugin/lib/user-words.mjs",
       "kind": "imports"
     },
     {
@@ -24323,6 +24487,11 @@
     },
     {
       "from": "plugin/lib/approval-load.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/approval-load.mjs",
       "to": "plugin/lib/agy-transcripts.mjs",
       "kind": "imports"
     },
@@ -24339,6 +24508,21 @@
     {
       "from": "plugin/lib/approval-load.mjs",
       "to": "plugin/lib/state-dir.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/approval-load.mjs",
+      "to": "plugin/lib/user-words.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/approval-question.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/approval-question.mjs",
+      "to": "plugin/lib/user-words.mjs",
       "kind": "imports"
     },
     {
@@ -25315,6 +25499,11 @@
       "from": "plugin/lib/figma-read.mjs",
       "to": "plugin/lib/source-pin-links.mjs",
       "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/gate-dispatch.mjs",
+      "to": "plugin/gates/approval-question-gate.mjs",
+      "kind": "dynamic-imports"
     },
     {
       "from": "plugin/lib/gate-dispatch.mjs",
@@ -27797,6 +27986,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/user-words.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/verified-eval.mjs",
       "to": "plugin/lib/anthropic-model-fixture.mjs",
       "kind": "imports"
@@ -27919,6 +28113,11 @@
     {
       "from": "plugin/scripts/approval-load.mjs",
       "to": "plugin/lib/approval-load.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/scripts/approval-question-gate.mjs",
+      "to": "plugin/gates/approval-question-gate.mjs",
       "kind": "imports"
     },
     {
@@ -29718,6 +29917,11 @@
     },
     {
       "from": "plugin/tests/action-grant-and-outbox.test.mjs",
+      "to": "plugin/lib/approval-question.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/action-grant-and-outbox.test.mjs",
       "to": "plugin/lib/undo.mjs",
       "kind": "tests"
     },
@@ -29793,6 +29997,11 @@
     },
     {
       "from": "plugin/tests/approval-load.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/approval-load.test.mjs",
       "to": "plugin/lib/approval-load.mjs",
       "kind": "tests"
     },
@@ -29838,6 +30047,26 @@
     },
     {
       "from": "plugin/tests/approval-modes.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/approval-question-gate.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/approval-question-gate.test.mjs",
+      "to": "plugin/lib/approval-question.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/approval-question-gate.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/approval-question-gate.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
@@ -32198,6 +32427,11 @@
     },
     {
       "from": "plugin/tests/regex-backtracking-probe.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/regex-backtracking-probe.mjs",
       "to": "plugin/lib/draft-lint.mjs",
       "kind": "tests"
     },
@@ -32949,6 +33183,31 @@
     {
       "from": "plugin/tests/tracker.test.mjs",
       "to": "plugin/tests/fake-tracker-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/user-words-and-one-way-doors.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/user-words-and-one-way-doors.test.mjs",
+      "to": "plugin/lib/approval-question.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/user-words-and-one-way-doors.test.mjs",
+      "to": "plugin/lib/user-words.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/user-words-and-one-way-doors.test.mjs",
+      "to": "plugin/tests/git-sibling-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/user-words-and-one-way-doors.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {
@@ -36372,7 +36631,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 287,
+      "totalModules": 292,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {
@@ -36390,7 +36649,7 @@
         {
           "file": "plugin/lib/gate-dispatch.mjs",
           "fanIn": 4,
-          "fanOut": 18,
+          "fanOut": 19,
           "sharedKernelExempt": false
         },
         {

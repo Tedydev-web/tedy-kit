@@ -7,6 +7,7 @@ import { evaluate as profileGuard } from "../gates/profile-guard-gate.mjs";
 import { publishes } from "../gates/publish-quote-gate.mjs";
 import { reviewerVerdict } from "../gates/reviewer-gate.mjs";
 import { reviewRunVerdict } from "../gates/review-run-gate.mjs";
+import { extractGhPrIntent } from "../lib/action-grant.mjs";
 import { lintChatComment, lintComment, parseDraft } from "../lib/draft-lint.mjs";
 import { classifyCommand } from "../lib/infra-classify.mjs";
 import { substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
@@ -87,6 +88,14 @@ const SHELL_READER_SHAPES = {
 };
 const SHELL_READER = /^(?:git-gate|shell-segments|infra-classify)/;
 
+const SENTENCE_SHAPES = Object.fromEntries(
+  ["vào lúc ", "tối mai ", "nhé đi ", "bằng squash ", "theo kiểu ", "vào the ", "rồi xong ", "và nhớ ", "em nhớ giúp anh ", "có bị gặp ", "nếu có lỗi ", "sau khi merge xong ", "đã duyệt ", "duyệt a b ", "để a b ", "let a know ", "không cần ", "đừng merge "].flatMap((words) =>
+    ["merge #97 *", "merge #97 đi, *", "merge #97. *", "*merge #97"].map((frame) => [`${frame.replace("*", `${words.trim()} … `)}`, (n) => frame.replace("*", words.repeat(Math.floor(Math.min(n, 380) / words.length)))]),
+  ),
+);
+SENTENCE_SHAPES["many requests"] = (n) => "merge #97 nhé bằng squash, ".repeat(Math.floor(n / 27));
+const SENTENCE_READER = /^typed-request/;
+
 const TARGETS = {
   "git-gate evaluate (SHELL_WRAPPER, ENV_ASSIGNMENT, HEREDOC, PUBLISH, REWRITING_PUSH, prBody)": (text) => gitGate(text, "/w"),
   "git-gate hiddenPublish (PUBLISH)": (text) => hiddenPublish(text),
@@ -103,6 +112,7 @@ const TARGETS = {
   "draft-lint lintComment (COMMENT_RULES, DEV_WORDS, LOCATOR, PRD_HEADER, FOREIGN_SCRIPT)": (text) => lintComment(text, "en"),
   "draft-lint lintChatComment (DEV_WORDS, LOCATOR)": (text) => lintChatComment(text, "doc", "vi"),
   "draft-lint parseDraft (HEADER, SECTION)": (text) => parseDraft(text),
+  "typed-request asksNow (OPENER, TAIL, OUTCOME, REASON, STEP, FACT, HOLDS)": (text) => extractGhPrIntent(text),
   "github pack refs (REF, URL_REF, KIT_BODY_HEADER, ISSUE_ENDPOINT)": (text) => [github.ref.hasRef(text), github.linkedIds(`https://github.com/${text}`), github.ownsGhWrite(["api", text])],
 };
 
@@ -125,7 +135,7 @@ const fixture = process.env.GROWTH_PROBE_TARGETS;
 const targets = fixture ? (await import(pathToFileURL(fixture).href)).default : TARGETS;
 const slow = [];
 for (const [target, run] of Object.entries(targets)) {
-  const shapes = fixture ? Object.entries(SHAPES).slice(0, 1) : Object.entries({ ...SHAPES, ...(SHELL_READER.test(target) ? SHELL_READER_SHAPES : {}) });
+  const shapes = fixture ? Object.entries(SHAPES).slice(0, 1) : Object.entries({ ...SHAPES, ...(SHELL_READER.test(target) ? SHELL_READER_SHAPES : {}), ...(SENTENCE_READER.test(target) ? SENTENCE_SHAPES : {}) });
   for (const [shape, make] of shapes) {
     const label = `${target} / ${shape}`;
     const small = measureOps(run, make(SMALL));

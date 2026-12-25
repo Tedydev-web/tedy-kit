@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
-import { githubWriteDryRun, isDraft, parseFlags, stashVerdict, withoutRepoFlags } from "../lib/cli-flags.mjs";
+import { githubWriteDryRun, isDraft, parseFlags, prHead, stashVerdict, withoutRepoFlags } from "../lib/cli-flags.mjs";
 import { commandHead } from "../lib/gate-log-call.mjs";
 import { addContext, ALL_GATES_ON, ask, deny, gateSwitches, logGate, openRegularFileReadOnly, readHookInput } from "../lib/hook-io.mjs";
 import { CLAUDE_SETTINGS, KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "../lib/publish-approval-settings.mjs";
@@ -895,7 +895,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       const refusal = workPackageCheck(action.args, action.dir, "create");
       if (refusal) return refusal;
       const recipe = verifyRecipe(action.dir);
-      if (recipe && !appRunFor(action.dir, appRuns)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and this branch has no app-run record on a commit under HEAD. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
+      const head = prHead(action.args);
+      if (recipe && !appRunFor(action.dir, appRuns, head)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and ${head === null ? "this branch has no app-run record on a commit under HEAD" : `branch \`${head}\` has no app-run record on a commit under its tip`}. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
       continue;
     }
     if (action.kind === "github-write" && action.pr && action.verbs.includes("edit")) {

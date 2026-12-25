@@ -52,6 +52,7 @@
     { "id": "review-run-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/review-run-gate.mjs" },
     { "id": "host-write-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/host-write-gate.mjs" },
     { "id": "tester-spawn-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/tester-spawn-gate.mjs" },
+    { "id": "approval-question-gate", "dispatched": true, "shimmed": true, "module": "plugin/gates/approval-question-gate.mjs" },
     { "id": "publish-quote-gate", "dispatched": false, "shimmed": false, "module": "plugin/gates/publish-quote-gate.mjs" }
   ],
   "hooks": [
