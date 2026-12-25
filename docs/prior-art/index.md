@@ -9,17 +9,17 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - backend: 8 entries
 - blockchain: 2 entries
 - cost: 46 entries
-- evals: 43 entries
+- evals: 44 entries
 - frontend: 5 entries
 - governance: 39 entries
-- guardrails: 67 entries
+- guardrails: 69 entries
 - infra: 11 entries
 - platform: 44 entries
 - product-pm: 9 entries
 - qa: 21 entries
 - release: 13 entries
 - research: 9 entries
-- security: 41 entries
+- security: 43 entries
 - testing: 35 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -772,6 +772,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Avoid routine `systemMessage` hook output on Codex Desktop (`PreCompact`)
   - Adopt anti-false-green eval discipline (trap-first grading, `reasoning` before `meets_criteria`, near-miss distractors, positive+negative silence pairs, fail-on-unmatched HTTP stubs)
   - Keep opaque block-ID Markdown delta-ops (`structured_doc.py`) and end-of-loop abstention (`answer_found=false`) documented as prior art only (YAGNI until `tedy-kit` owns an LLM-rewritten document workflow), and keep Postgres/vector/LLM-extractor daemons rejected
+- [Imbad0202/academic-research-skills](imbad0202-academic-research-skills.md): you decide which shell commands a read-only subagent may run, or whether a check of a command string can prove that it only reads
+  - A command string cannot prove that a command only reads
 - [jwuthri-cloud/Tracely-ai](jwuthri-cloud-tracely-ai.md): you turn a real agent failure into a regression case that replays offline in CI and blocks the change that would bring it back
   - A regression case built from a failure must be shown to fail on its own source run, or it stays a draft, and it asserts tool names rather than the recorded (buggy) arguments
   - Give a gate four outcomes
@@ -1315,6 +1317,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [gitleaks/gitleaks](gitleaks-gitleaks.md): you weigh scanning outgoing commits for secrets, or how to live with a pattern scanner's false positives
   - A history scan is `git log -p` over a commit range with a pattern list on the added lines
   - A pattern scanner that refuses needs a way to pass a known test value
+- [GMO Flatt Security / Pwning Claude Code in 8 Different Ways](flatt-pwning-claude-code.md): you check shell commands by their text in a gate, or weigh a list of refused options against a list of allowed ones
+  - List the options that may pass, not the ones that may not
 - [gwatts/claude-compound-bash](gwatts-claude-compound-bash.md): you parse compound shell commands, prefix redirects or heredocs in a PreToolUse Bash gate
   - Strip statement-leading redirects (including `<<TAG`, `<<-TAG`, and spaced `<< TAG` heredocs) before resolving the command word while remembering leading stdin feeds for bare interpreters
 - [hindsightai/hindsight](hindsightai-hindsight.md): designing cross-host transcript cleaners, path normalization, auth-redirect guards, memory abstention, or anti-false-green evaluation harnesses
@@ -1336,6 +1340,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A host the model itself wrote earlier is not sourced; only user and tool turns count
   - Start a new guard in log-only and flip it to block once quiet
   - Fail loudly on input shapes the guard cannot parse instead of passing them (open #28)
+- [Imbad0202/academic-research-skills](imbad0202-academic-research-skills.md): you decide which shell commands a read-only subagent may run, or whether a check of a command string can prove that it only reads
+  - A command string cannot prove that a command only reads
 - [itsthecsguy/ratchet](itsthecsguy-ratchet.md): checking instructions against rules or recovering incomplete Antigravity step outputs
   - Bind a warning to a rule and its first concrete example. plugin/lib/skill-gate-lint.mjs checks a bounded subset of commands. Keep explicit refusals as negative controls.
   - Track permission declarations separately. W112 coverage requires parsing allowed-tools and evaluating its patterns. The current example scan cannot certify those permissions.
@@ -2071,6 +2077,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - When a level must be shown to a non-technical reader, derive it from a fixed adjustment table, apply at most one adjustment per finding, and never lower takeover or data-access findings
   - Check every new dependency name against its registry before trusting it, since agents invent names that attackers then register
   - Repo-local agent permission files are an audit target, not only a push target
+- [GMO Flatt Security / Pwning Claude Code in 8 Different Ways](flatt-pwning-claude-code.md): you check shell commands by their text in a gate, or weigh a list of refused options against a list of allowed ones
+  - List the options that may pass, not the ones that may not
 - [google-gemini/gemini-skills](google-gemini-gemini-skills.md): you check Google/Gemini API key redaction shapes, live-docs-first skill patterns, CLI-for-agent ergonomics, or Gemini 4 model/API migration constraints
   - Redact Google's newer `AQ.` API key format (`AQ\.[0-9A-Za-z_-]{30,}`, raised from upstream's `{20,}` floor to avoid 20–29 char uppercase namespace/SQL identifier false positives while matching `AIza`'s `{30,}` floor) alongside `AIza` and `ya29.` in `SECRET_SHAPE` so redaction, pushed-secret checks, evidence checks, and `public-scan` all catch it
   - Measure migration scope by directory with `rg -l ... | cut -d/ -f1 | sort | uniq -c` before asking the user where to edit, and tag checklist items `[BLOCKS]` vs `[TUNE]`
@@ -2084,6 +2092,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A host the model itself wrote earlier is not sourced; only user and tool turns count
   - Start a new guard in log-only and flip it to block once quiet
   - Fail loudly on input shapes the guard cannot parse instead of passing them (open #28)
+- [Imbad0202/academic-research-skills](imbad0202-academic-research-skills.md): you decide which shell commands a read-only subagent may run, or whether a check of a command string can prove that it only reads
+  - A command string cannot prove that a command only reads
 - [jmanico/grim-prompter](jmanico-grim-prompter.md): writing a threat-model or security-review role, or typing evidence so a claim, an observation and a proposal cannot be confused
   - Mark every piece of evidence as observation, claim or proposal. A control counts as implemented only on observation evidence, and as tested only on a passed verification
   - No rating without a supplied rubric, and confidence kept apart from severity

@@ -202,7 +202,7 @@ async function record(flags) {
 
 function changesFrom(flags) {
   if (typeof flags.diff === "string") return diffChanges(readFileSync(flags.diff, "utf8"));
-  if (typeof flags.base === "string" && typeof flags.head === "string") return diffChanges(execFileSync("git", ["diff", "--no-color", "--no-ext-diff", `${flags.base}...${flags.head}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }));
+  if (typeof flags.base === "string" && typeof flags.head === "string") return diffChanges(execFileSync("git", ["diff", "--no-color", "--no-ext-diff", "--end-of-options", `${flags.base}...${flags.head}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }));
   throw new Error("name the change with --diff <file> or --base <ref> --head <ref>");
 }
 

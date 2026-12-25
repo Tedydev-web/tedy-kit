@@ -474,7 +474,7 @@ export function splitSegments(command, unwrap = true) {
 
 const OPERATOR = /^\d*(?:[<>][<>&|-]*|&>>?)/;
 
-export function tokenize(segment, quoted = []) {
+export function tokenize(segment, quoted = [], literalFrom = []) {
   const tokens = [];
   let current = "";
   let quote = null;
@@ -483,6 +483,7 @@ export function tokenize(segment, quoted = []) {
   const push = () => {
     tokens.push(current);
     quoted.push(literal !== Infinity && OPERATOR.test(current) && !OPERATOR.test(current.slice(0, literal)));
+    literalFrom.push(literal);
     current = "";
     literal = Infinity;
   };

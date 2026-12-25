@@ -1,8 +1,8 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { diffChanges, matchCalibration, parseCalibration, stampCalibration, staleItems } from "../lib/review-calibration.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -195,6 +195,14 @@ test("the command finds the calibration next to the map of the current repositor
   assert.equal(stamp.status, 0, stamp.stderr);
   assert.match(stamp.stdout, /^stamped 2 items with 2026-11-17$/m);
   assert.match(readFileSync(world.file, "utf8"), /- Source: incident 2026-06-01\n- Last matched: 2026-11-17\n/);
+});
+
+test("a base that looks like an option reaches git as a revision, so it writes no file", () => {
+  const world = profileWithCalibration();
+  execFileSync("git", ["init", "-q"], { cwd: world.repo });
+  const result = cli(["match", "--base", "--output=OUT", "--head", "HEAD"], world);
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(readdirSync(world.repo).filter((name) => name.startsWith("OUT")), []);
 });
 
 test("without a calibration file or a map, match says so and succeeds, so a lens never stops on it", () => {
