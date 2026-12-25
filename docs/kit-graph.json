@@ -4445,9 +4445,9 @@
       "file": "docs/adr/0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md",
       "title": "Track 6 — Untrusted PR sanitization, `BLOCKED`/fork merge-readiness guards, read-only worktree audit, lossless PRD sharding, WCAG 2.2 AA CDP auditing, `0600` resumable HITL wizard, and eval snapshot/A/A noise hardening",
       "date": "2026-12-07",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 6 covering the final three high-leverage `L2–L4` distillation clusters across PR/worktree/PRD sharding, WCAG 2.2 AA accessibility and frozen `0600` HITL devops runbooks, and tamper-evident eval grader snapshots, A/A noise-floor gating, and pre-edit auto-rollback while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md). Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `plugin/lib/kit-telemetry.mjs`) and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (surfacing `ui-layout-check.mjs --tma --json`, `prd-section.mjs shard`, and PR `mergeStateStatus`/`isCrossRepository` checks directly inside daily skills and subagents), and [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (wiring `assessPrMergeReadiness` into `merged-sweep.mjs` and `pending.mjs`), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) (pruning zero-caller Track-6 eval helpers `clearsNoiseFloor`, `createPreEditSnapshot`, `rollbackToSnapshot`, and `withAutoRollback` from `plugin/lib/eval-rubric-harness.mjs`).",
+      "statusLine": "Status: accepted 2026-12-07 (user decision: ship Track 6 covering the final three high-leverage `L2–L4` distillation clusters across PR/worktree/PRD sharding, WCAG 2.2 AA accessibility and frozen `0600` HITL devops runbooks, and tamper-evident eval grader snapshots, A/A noise-floor gating, and pre-edit auto-rollback while preserving `47` top-level CLIs, `0` npm runtime dependencies, and `0` SCC cycles). Extends [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) and [ADR 0082](0082-track5-dual-host-spill-shell-rc-egress-ratchet-control-matrix-and-cycle-witness.md). Extended by [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md) (registering standing kill criteria for ADRs 0077–0084 in `plugin/lib/kit-telemetry.mjs`) and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (surfacing `ui-layout-check.mjs --tma --json`, `prd-section.mjs shard`, and PR `mergeStateStatus`/`isCrossRepository` checks directly inside daily skills and subagents), and [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md) (wiring `assessPrMergeReadiness` into `merged-sweep.mjs` and `pending.mjs`), and [ADR 0100](0100-codex-adapter-effective-config-eval-pruning-and-gate-precision.md) (pruning zero-caller Track-6 eval helpers `clearsNoiseFloor`, `createPreEditSnapshot`, `rollbackToSnapshot`, and `withAutoRollback` from `plugin/lib/eval-rubric-harness.mjs`). Amended by [ADR 0121](0121-the-waiting-list-asks-git-once-for-many-commits-and-stops-inside-a-slow-repository.md) (the squash check compares two `git diff-tree` outputs with `git patch-id --verbatim`, and the time limit holds inside a repository).",
       "decisionBullets": [
         "**PR sanitization, merge-readiness/fork guards, read-only worktree audit, and lossless PRD sharding:**",
         "Extend `plugin/lib/unicode-safety.mjs` (`stripTerminalControls`) to strip OSC sequences and 2-byte ESC introducer/ST markers (keeping inner DCS payload text visible to injection sc",
@@ -4482,10 +4482,14 @@
         {
           "id": "0100",
           "kind": "extends"
+        },
+        {
+          "id": "0121",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
-        "0083"
+        "0121"
       ],
       "livePaths": [
         "plugin/gates/profile-guard-gate.mjs",
@@ -6622,6 +6626,36 @@
         "plugin/lib/user-words.mjs"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0121",
+      "file": "docs/adr/0121-the-waiting-list-asks-git-once-for-many-commits-and-stops-inside-a-slow-repository.md",
+      "title": "The waiting list asks git once for many commits, and stops inside a slow repository",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Corrects the squash check and the time limit of [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). The text of the list stays as [ADR 0119](0119-the-waiting-list-shows-one-row-per-work-and-a-published-batch-leaves-it-by-itself.md) decided it.",
+      "decisionBullets": [
+        "**One call for many commits (`plugin/lib/pending.mjs`).** The commits that are on no remote are read once per repository and counted for each branch from that one answer. For the s",
+        "**Both sides of the comparison come from `git diff-tree`, and the patch id is `--verbatim`.** The user's settings no longer reach it, whitespace counts, and the patch is passed on ",
+        "**The limit is read before each worktree, not only before each repository.** A check that has started is finished. A list that ran out of time says how many worktrees it left out. ",
+        "**The list says the same as before**, at a start, a reopening and after a compaction."
+      ],
+      "predecessors": [
+        {
+          "id": "0083",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0121"
+      ],
+      "livePaths": [
+        "plugin/lib/pending.mjs",
+        "plugin/lib/session-hooks.mjs"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -8226,6 +8260,12 @@
       "target": "0099",
       "kind": "extends",
       "clause": "Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md)"
+    },
+    {
+      "source": "0121",
+      "target": "0083",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0121](0121-the-waiting-list-asks-git-once-for-many-commits-and-stops-inside-a-slow-repository.md) (the squash check compares two `git diff-tree` outputs with `git p"
     }
   ],
   "movedPaths": {
@@ -11286,7 +11326,6 @@
       "governingAdrs": [
         "0108",
         "0103",
-        "0083",
         "0082",
         "0079",
         "0078",
@@ -11307,6 +11346,16 @@
         "0025"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        },
         {
           "id": "0066",
           "overriddenOrAmendedBy": [
@@ -12409,10 +12458,20 @@
       "governingAdrs": [
         "0105",
         "0100",
-        "0083",
         "0081"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/evidence.mjs": {
@@ -13129,7 +13188,6 @@
       "governingAdrs": [
         "0091",
         "0088",
-        "0083",
         "0079",
         "0078",
         "0076",
@@ -13139,7 +13197,18 @@
         "0070",
         "0069"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/kit-digest.mjs": {
@@ -13312,12 +13381,21 @@
     },
     "plugin/lib/lens-yield.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0083",
+      "headAdr": "0029",
       "governingAdrs": [
-        "0083",
         "0029"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        },
         {
           "id": "0027",
           "overriddenOrAmendedBy": [
@@ -13333,12 +13411,22 @@
     },
     "plugin/lib/line-ranges.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0083",
+      "headAdr": "0082",
       "governingAdrs": [
-        "0083",
         "0082"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/merged-sweep.mjs": {
@@ -13420,19 +13508,29 @@
       "historicalAdrs": []
     },
     "plugin/lib/pending.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0102",
+      "totalAdrs": 13,
+      "headAdr": "0121",
       "governingAdrs": [
+        "0121",
         "0102",
         "0091",
         "0090",
         "0089",
-        "0083",
         "0078",
         "0071",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        },
         {
           "id": "0022",
           "overriddenOrAmendedBy": [
@@ -13492,21 +13590,40 @@
       "totalAdrs": 2,
       "headAdr": "0091",
       "governingAdrs": [
-        "0091",
-        "0083"
+        "0091"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/prd-section.mjs": {
       "totalAdrs": 5,
-      "headAdr": "0083",
+      "headAdr": "0076",
       "governingAdrs": [
-        "0083",
         "0076",
         "0030"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        },
         {
           "id": "0028",
           "overriddenOrAmendedBy": [
@@ -13653,10 +13770,20 @@
       "governingAdrs": [
         "0095",
         "0091",
-        "0083",
         "0082"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/profile-config.mjs": {
@@ -14520,9 +14647,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 27,
-      "headAdr": "0107",
+      "totalAdrs": 28,
+      "headAdr": "0121",
       "governingAdrs": [
+        "0121",
         "0107",
         "0105",
         "0103",
@@ -14916,12 +15044,22 @@
       "headAdr": "0104",
       "governingAdrs": [
         "0104",
-        "0083",
         "0078",
         "0076",
         "0073"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/undo.mjs": {
@@ -14939,11 +15077,21 @@
       "headAdr": "0104",
       "governingAdrs": [
         "0104",
-        "0083",
         "0078",
         "0076"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/user-words.mjs": {
@@ -14969,7 +15117,6 @@
         "0091",
         "0090",
         "0087",
-        "0083",
         "0081",
         "0077",
         "0076",
@@ -14980,6 +15127,16 @@
           "id": "0112",
           "overriddenOrAmendedBy": [
             "0113 (amends)"
+          ]
+        },
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
           ]
         }
       ],
@@ -15697,10 +15854,19 @@
     "plugin/shared/hitl-wizard.sh": {
       "totalAdrs": 1,
       "headAdr": "0083",
-      "governingAdrs": [
-        "0083"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/shared/infra.schema.json": {
@@ -17327,12 +17493,21 @@
         "0094",
         "0093",
         "0091",
-        "0083",
         "0061",
         "0059",
         "0029"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0083",
+          "overriddenOrAmendedBy": [
+            "0084 (extends)",
+            "0085 (extends)",
+            "0091 (extends)",
+            "0100 (extends)",
+            "0121 (amends)"
+          ]
+        },
         {
           "id": "0062",
           "overriddenOrAmendedBy": [
@@ -31737,6 +31912,21 @@
     },
     {
       "from": "plugin/tests/override-base-pins.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/pending-git-calls.test.mjs",
+      "to": "plugin/lib/pending.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/pending-git-calls.test.mjs",
+      "to": "plugin/scripts/session-hooks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/pending-git-calls.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
