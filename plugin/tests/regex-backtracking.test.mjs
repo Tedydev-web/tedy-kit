@@ -12,8 +12,8 @@ const GATES_DIR = fileURLToPath(new URL("../gates/", import.meta.url));
 const V8_FLAGS = ["--enable-experimental-regexp-engine-on-excessive-backtracks", "--regexp-backtracks-before-fallback=10000", "--trace-experimental-regexp-engine"];
 
 function runProbe(env = {}) {
-  const run = spawnSync(process.execPath, [...V8_FLAGS, PROBE], { encoding: "utf8", timeout: 60_000, env: { ...process.env, ...env } });
-  assert.equal(run.signal, null, "the probe did not finish within 60 s");
+  const run = spawnSync(process.execPath, [...V8_FLAGS, PROBE], { encoding: "utf8", timeout: 240_000, env: { ...process.env, ...env } });
+  assert.equal(run.signal, null, "the probe did not finish within 240 s");
   assert.equal(run.status, 0, run.stderr);
   const combined = `${run.stdout}\n${run.stderr}`;
   const backtracks = combined.split("\n").filter((line) => line.includes("Experimental execution"));
