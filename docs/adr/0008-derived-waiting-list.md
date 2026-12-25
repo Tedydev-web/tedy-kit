@@ -1,6 +1,6 @@
 # 0008: The waiting list is derived from the work, not kept by hand
 
-Status: accepted (2026-10-17). Supersedes in part [ADR 0003](0003-session-roles-and-pending-list.md).
+Status: accepted (2026-10-17). Supersedes in part [ADR 0003](0003-session-roles-and-pending-list.md). Extended by [ADR 0119](0119-the-waiting-list-shows-one-row-per-work-and-a-published-batch-leaves-it-by-itself.md).
 
 Supersedes: the `plans/VIEC-CHO-ANH.md` ledger in 0003.
 

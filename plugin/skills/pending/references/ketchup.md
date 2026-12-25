@@ -6,7 +6,7 @@ Load this reference when the user asks for a fast catch-up after a break, compac
 
 Run these three read-only commands before summarizing anything (never reconstruct status from memory):
 
-1. `node <plugin>/scripts/pending.mjs list` — surfaces actionable drafts (`blocked by:` vs `gated by:`), unpushed commits, dirty/detached worktrees, safe-to-prune worktrees, draft PRs, and the hidden-count footer (`Hidden: N scheduled (--all)`).
+1. `node <plugin>/scripts/pending.mjs list --all` — names every work with its files (`blocked by:` on a blocked one), unpushed commits, dirty/detached worktrees, safe-to-prune worktrees, draft PRs and scheduled items; read it, never paste it. Plain `list` is the seven-row version for the reply.
 2. `node <plugin>/scripts/handoff.mjs list` (and `node <plugin>/scripts/handoff.mjs check <latest-handoff>` when one exists) — surfaces `HEAD` drift, `Reversals and Do-Not-Repeat`, `UNVERIFIED:` working hypotheses, and the `First Safe Step`.
 3. `node <plugin>/scripts/tedy.mjs session recap [session-id]` (or `node <plugin>/scripts/tedy.mjs session recent --limit 5` to pick a session) — zero-LLM deterministic recap of turn count, token footprint `(~Nt)`, top-5 tools, newest-first touched files, and redacted last ask/reply without spending model tokens reading raw transcripts.
 
@@ -15,9 +15,9 @@ Run these three read-only commands before summarizing anything (never reconstruc
 Write the prose catch-up in **at most 100 words**, strictly ordered by risk so urgent hazards are never buried behind routine housekeeping:
 
 1. **Broken or drifted state first:** `HEAD` drift, dirty/detached/reflog-only worktrees, failing checks, or `UNVERIFIED:` hypotheses that must not be treated as settled facts.
-2. **Human-gated items next:** drafts marked `gated by: human approval`, unpushed commits, and draft PRs awaiting one user decision.
+2. **Human-gated items next:** drafts ready to publish, unpushed commits, and draft PRs awaiting one user decision.
 3. **External blockers third:** items marked `blocked by: <dependency>` that cannot move until the dependency clears.
-4. **Quiet housekeeping last (1 line max):** `Hidden: N scheduled (--all)` and clean `safe-to-prune` worktrees.
+4. **Quiet housekeeping last (1 line max):** scheduled items (count only) and clean `safe-to-prune` worktrees.
 
 ## 3. Tagged Recall Capsule (Closed Status Vocabulary)
 

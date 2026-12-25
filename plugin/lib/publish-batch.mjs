@@ -1,7 +1,7 @@
 import { trackerWriters } from "./tracker.mjs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "./publish-args.mjs";
 import { parseDraft } from "./draft-lint.mjs";
@@ -199,6 +199,12 @@ export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = pr
   return 0;
 }
 
+function archiveBatch(file) {
+  if (!file.split(sep).join("/").includes("/plans/drafts/")) return;
+  const done = spawnSync(process.execPath, [join(SCRIPTS, "pending.mjs"), "done", file], { cwd: dirname(file), encoding: "utf8" });
+  process.stdout.write(done.status === 0 ? done.stdout : `all items published, but the batch file is not archived: ${clean(done.stderr || done.error?.message)}\n`);
+}
+
 export function run() {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -258,7 +264,9 @@ export function run() {
     console.error(`publish-batch: ${MOVES_REFUSAL}\nrefused by publish-batch: nothing was written`);
     process.exit(2);
   }
-  exitAfterOutput(runBatch(items, { shows: moves ?? shownSummary(argv), summary }));
+  const code = runBatch(items, { shows: moves ?? shownSummary(argv), summary });
+  if (code === 0) archiveBatch(file);
+  exitAfterOutput(code);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

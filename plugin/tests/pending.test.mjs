@@ -68,16 +68,21 @@ test("stub writes a one-line draft for an action with no file of its own", () =>
   assert.equal(readFileSync(file, "utf8"), "Nhắn PM chốt màn Đổi tên\n");
 });
 
-test("list prints every group from the project directory, offline skipping GitHub", () => {
+test("list prints one row per work and counts the other groups, and --all prints every group, offline skipping GitHub", () => {
   const { root, map } = project();
   const profile = profileWith({});
   mkdirSync(join(profile, "projects"));
   writeFileSync(join(profile, "projects", "shop.md"), `# Shop\n\n\`\`\`json\n${JSON.stringify(map)}\n\`\`\`\n`);
-  const out = spawnSync(process.execPath, [new URL("../lib/pending.mjs", import.meta.url).pathname, "list", "--offline"], { cwd: root, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  const list = (...args) => spawnSync(process.execPath, [new URL("../lib/pending.mjs", import.meta.url).pathname, "list", "--offline", ...args], { cwd: root, encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } });
+  const out = list();
   assert.equal(out.status, 0, out.stderr);
-  assert.match(out.stdout, /^Drafts waiting on the user:\n- .*doc-comments\.md\n- .*review-pr12\.md$/m);
-  assert.match(out.stdout, /^Unpushed work:\n- fe feat: 2 commits on no remote\n- fe main: 1 commit on no remote$/m);
-  assert.doesNotMatch(out.stdout, /Draft PRs/);
+  assert.match(out.stdout, /^Waiting on you \(2\):$/m);
+  assert.match(out.stdout, /^\d\. PR #12 .*review-pr12\.md$/m);
+  assert.match(out.stdout, /^\d\. .*doc-comments\.md$/m);
+  assert.match(out.stdout, /^Also: 2 unpushed branches /m);
+  const all = list("--all");
+  assert.match(all.stdout, /^Unpushed work:\n- fe feat: 2 commits on no remote\n- fe main: 1 commit on no remote$/m);
+  assert.doesNotMatch(out.stdout + all.stdout, /Draft PRs/);
 });
 
 test("the session-start notice lists local drafts and unpushed work, leaving hand-offs to their own notice", async () => {
@@ -86,7 +91,7 @@ test("the session-start notice lists local drafts and unpushed work, leaving han
   const notice = waitingNotice(map);
   assert.match(notice, /^Waiting on the user in this project/);
   assert.match(notice, /review-pr12\.md/);
-  assert.match(notice, /fe main: 1 commit on no remote/);
+  assert.match(notice, /Also: 2 unpushed branches/);
   assert.doesNotMatch(notice, /Hand-offs not taken yet|Draft PRs/);
 });
 
@@ -119,12 +124,13 @@ test("a plans/drafts that is a file is skipped and the rest of the waiting list 
   assert.doesNotMatch(notice, /doc-comments\.md/);
 });
 
-test("the session-start notice shows at most ten drafts and counts the rest", async () => {
+test("the session-start notice shows at most seven works and counts the rest", async () => {
   const { waitingNotice } = await import("../lib/session-hooks.mjs");
   const { root, map } = project();
   for (let n = 0; n < 12; n += 1) writeFileSync(join(root, "plans", "drafts", `extra-${String(n).padStart(2, "0")}.md`), "x\n");
   const notice = waitingNotice(map);
-  assert.match(notice, /^- … 4 more; \/tedy:pending lists them all$/m);
+  assert.equal(notice.split("\n").filter((line) => /^\d+\. /.test(line)).length, 7);
+  assert.match(notice, /^… 7 more, 0 of them untouched for over 14 days/m);
   assert.equal(waitingText(map, { offline: true }).split("\n").filter((line) => line.includes("extra-")).length, 12);
 });
 

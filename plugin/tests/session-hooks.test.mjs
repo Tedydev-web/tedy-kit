@@ -191,7 +191,8 @@ test("the session start lists the drafts waiting on the user and prints no role 
     assert.equal(out.status, 0, out.stderr);
     const notice = JSON.parse(out.stdout).hookSpecificOutput.additionalContext;
     assert.match(notice, /^Waiting on the user in this project/m);
-    assert.ok(notice.includes(`Drafts waiting on the user:\n- ${draft}`), notice);
+    assert.match(notice, /^Waiting on you \(1\):\n1\. draft · today · /m);
+    assert.ok(notice.includes(draft), notice);
     assert.doesNotMatch(notice, /cockpit|Role:|Jobs:|card|learn/i);
   }
 });

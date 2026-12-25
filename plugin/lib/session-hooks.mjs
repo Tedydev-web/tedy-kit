@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { MORE, waitingText } from "./pending.mjs";
+import { MORE, worksText } from "./pending-works.mjs";
 import { atomicWriteSync, currentTurn, logGate, openRegularFileReadOnly, readHookInput, readTranscriptTail, redact, safeSliceUtf16, spillHookOutput, toolUses } from "./hook-io.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
@@ -724,7 +724,7 @@ export function approvalNotice(dir = profileDir()) {
 export function waitingNotice(map, cap = BLOCK_CAP) {
   let text;
   try {
-    text = waitingText(map, { offline: true, limit: 10, budgetMs: 8000, clipReasons: true });
+    text = worksText(map, { offline: true, budgetMs: 8000, clipReasons: true });
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "waiting-list-skipped", error: error.message });
     return "";
