@@ -82,7 +82,7 @@ const within = (dir, target) => target === dir || target.startsWith(dir.endsWith
 const capped = (text) => (text.length > OUTPUT_CAP ? `${text.slice(0, OUTPUT_CAP)}\n… cut at ${OUTPUT_CAP} characters\n` : text);
 const hasProdPathSegment = (targetPath) => String(targetPath ?? "").split(/[\\/]/).some((seg) => seg && PROD_BASENAME_RE.test(seg));
 
-function realOsHome() {
+export function realOsHome() {
   try {
     return userInfo().homedir || homedir();
   } catch (err) {

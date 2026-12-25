@@ -191,7 +191,7 @@ export const SETTINGS_REASON =
   "tedy gate: this changes Claude Code's user settings (settings.json, settings.local.json, or global ~/.claude/CLAUDE.md), which hold the permission mode, global instructions, and the deny rules protecting kit grants and hooks. Allow it only if the user asked for this exact change in this turn.";
 
 export const AGY_SETTINGS_REASON =
-  "tedy gate: this changes Antigravity's user settings, rules or installed plugin config (~/.gemini or ~/.t3/userdata/providers/antigravity), which control the permission mode, hooks and rules the kit enforces. Allow it only if the user asked for this exact change in this turn.";
+  "tedy gate: this changes Antigravity's user settings, rules or installed plugin config (~/.gemini or ~/.t3/userdata/providers/antigravity), or a Codex folder (~/.codex or one that T3 Code uses), which control the permission mode, hooks and rules the kit enforces. Allow it only if the user asked for this exact change in this turn.";
 
 export const UNDIFFABLE_TIER_REASON =
   "tedy gate: this changes infra.json or a project map in a form the gate cannot diff for a lowered deploy tier. Allow it only if the user asked for this exact change in this turn; an Edit, MultiEdit or Write is diffed instead of asked.";

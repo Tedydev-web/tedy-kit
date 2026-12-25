@@ -646,7 +646,7 @@ function isExistingDir(dir) {
   }
 }
 
-function claudeConfigDir(env = process.env) {
+export function claudeConfigDir(env = process.env) {
   if (env?.CLAUDE_CONFIG_DIR) return resolve(env.CLAUDE_CONFIG_DIR);
   return join(env?.HOME || env?.USERPROFILE || homedir(), ".claude");
 }

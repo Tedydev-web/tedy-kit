@@ -31391,6 +31391,21 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/install-and-removal.test.mjs",
+      "to": "plugin/gates/profile-guard-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/install-and-removal.test.mjs",
+      "to": "plugin/lib/tedy-cli.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/install-and-removal.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/jenkins-multibranch-deployer.test.mjs",
       "to": "plugin/deployers/jenkins-rest-client.mjs",
       "kind": "tests"

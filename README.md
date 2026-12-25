@@ -18,7 +18,7 @@ The plugin holds no personal or project data. Everything that belongs to one use
 /plugin install tedy@tedy-kit
 ```
 
-The `#v0.89.0` pins a release: the plugin changes only when you move the pin and run `claude plugin marketplace update tedy-kit`.
+The `#v0.89.0` pins a release. To move to another one, run `/plugin marketplace remove tedy-kit`, then the two lines above with the new tag; `marketplace update` does not move a pin. Your profile and approvals stay.
 
 ### Local release worktree
 
