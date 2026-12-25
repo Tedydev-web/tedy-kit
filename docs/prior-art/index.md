@@ -4,18 +4,18 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## Contents
 
-- agent-skills: 68 entries
+- agent-skills: 69 entries
 - ai-models: 8 entries
 - backend: 8 entries
 - blockchain: 2 entries
 - cost: 46 entries
 - evals: 44 entries
 - frontend: 5 entries
-- governance: 39 entries
+- governance: 41 entries
 - guardrails: 69 entries
 - infra: 11 entries
 - platform: 44 entries
-- product-pm: 9 entries
+- product-pm: 10 entries
 - qa: 21 entries
 - release: 13 entries
 - research: 9 entries
@@ -146,6 +146,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Cheat catalog for red-to-green diffs (copied oracle, special-cased input, always-equal object, early exit, runner patching, swallowed exception, widened tolerance)
   - Red-flag flags in a test command (`--passWithNoTests`, `-u`/`--updateSnapshot`, `--allowOnly`, `--test-skip-pattern`, `--test-name-pattern`)
   - Static check of a red-to-green change (given test files hashed against the original, runner config files, skip-marker regex, zero tests counted as error, held-out suite)
+- [ishizakahiroshi/docsweep](ishizakahiroshi-docsweep.md): you decide how files that coding agents leave behind are sorted, archived or listed over several projects
+  - It reads a status label that the agent writes into the title of each file. That label is the step an agent forgets, so the kit moves a file when the publisher confirms it instead
 - [itsthecsguy/ratchet](itsthecsguy-ratchet.md): checking instructions against rules or recovering incomplete Antigravity step outputs
   - Bind a warning to a rule and its first concrete example. plugin/lib/skill-gate-lint.mjs checks a bounded subset of commands. Keep explicit refusals as negative controls.
   - Track permission declarations separately. W112 coverage requires parsing allowed-tools and evaluating its patterns. The current example scan cannot certify those permissions.
@@ -1013,6 +1015,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A run that finds nothing to check fails (S8, S13)
   - A strict allow-list over a platform-owned format breaks when the platform grows (S16)
   - The release tag and manifest version move together through release-please, yet a manual `force_publish` input publishes any named tag and skips that check (S15)
+- [ishizakahiroshi/docsweep](ishizakahiroshi-docsweep.md): you decide how files that coding agents leave behind are sorted, archived or listed over several projects
+  - It reads a status label that the agent writes into the title of each file. That label is the step an agent forgets, so the kit moves a file when the publisher confirms it instead
 - [JoelA510/agent-ready-template](agent-ready-template.md): you ship an agent process (skills, prompts, standards, evals) inside a project template
   - A generated copy is regenerated in CI and the job fails on any modified, deleted or new file under the generated paths, which also catches an orphan whose source was retired (S5, S18)
   - The last release is upgraded to this commit in CI before a release ships, and "nothing to upgrade from" exits 2 except for a full clone that has never released (S19, S2)
@@ -1053,6 +1057,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
 - [morluto/rea](morluto-rea.md): you design one-way shrink-only quality ratchets or automated architecture checks that catch undocumented modules and duplicate headings
   - Enforce full living-spec coverage across `agents`, `hooks`, `trackers`, `deployers`, and duplicate Markdown headings in `kit-ctl.mjs check`
+- [MrLesk/Backlog.md](mrlesk-backlog-md.md): you show a person what waits on them across repositories, or decide where finished work files go
+  - Show what waits on the person apart from the full list, and move a finished file out of the working folder without deleting it
+  - Its tasks carry an id in the file, so grouping is given. Drafts here carry none, so the chat that makes a file is recorded instead.
 - [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
   - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
   - A dev reply that says only "no" is not a dismissal. Require a reason, and default to still open when unsure
@@ -1730,6 +1737,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Separate capability packs (`plugin/trackers/`, `plugin/deployers/`), per-project process (`tracker.flow` in project maps), and personal policy (`rules.md` / `config.json` in user profile)
   - Treat external skill/preset catalogs strictly as untrusted data requiring primary-source code verification before adoption
   - Not taken
+- [MrLesk/Backlog.md](mrlesk-backlog-md.md): you show a person what waits on them across repositories, or decide where finished work files go
+  - Show what waits on the person apart from the full list, and move a finished file out of the working folder without deleting it
+  - Its tasks carry an id in the file, so grouping is given. Drafts here carry none, so the chat that makes a file is recorded instead.
 - [openai/symphony](openai-symphony.md): an agent workflow reads and moves work items in a tracker the project chooses
   - Keep the port to what the core calls, and let each adapter own its writes; do not force every tracker into one CRUD surface
   - A fake adapter in tests is the proof that a new tracker fits

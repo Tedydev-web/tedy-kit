@@ -62,6 +62,17 @@ export const LABELS = {
     "doc.copied": "Copied",
     "doc.locale": "en-GB",
     "batch.summary": "Publish {count} items under your name: {items}",
+    "works.header": "Waiting on you ({count})",
+    "works.today": "today",
+    "works.days": "{count} days",
+    "works.files": "{count} files",
+    "works.blocked": "blocked by: {what}",
+    "works.more": "… {count} more, {old} of them untouched for over 14 days (pending.mjs list --all)",
+    "works.other": "Also: {items} (pending.mjs list --all)",
+    "works.unpushed": "{count} unpushed branches",
+    "works.dirty": "{count} dirty or detached worktrees",
+    "works.prune": "{count} worktrees safe to prune",
+    "works.scheduled": "{count} scheduled for later",
     "report.ran": "Run in the app",
     "report.failed": "Failed in the app",
     "report.errored": "Harness or setup error",
@@ -151,6 +162,17 @@ export const LABELS = {
     "doc.copied": "Đã copy",
     "doc.locale": "vi-VN",
     "batch.summary": "Đăng {count} mục dưới tên anh: {items}",
+    "works.header": "Việc đang chờ anh ({count})",
+    "works.today": "hôm nay",
+    "works.days": "{count} ngày",
+    "works.files": "{count} file",
+    "works.blocked": "đang chờ: {what}",
+    "works.more": "… còn {count} việc nữa, {old} việc hơn 14 ngày chưa đụng tới (pending.mjs list --all)",
+    "works.other": "Ngoài ra: {items} (pending.mjs list --all)",
+    "works.unpushed": "{count} nhánh chưa push",
+    "works.dirty": "{count} worktree còn thay đổi hoặc rời nhánh",
+    "works.prune": "{count} worktree dọn được",
+    "works.scheduled": "{count} việc hẹn ngày khác",
     "report.ran": "Đã chạy trên app",
     "report.failed": "Rớt trên app",
     "report.errored": "Lỗi harness / thiết lập",
@@ -191,6 +213,7 @@ export const labels = (lang) => {
       address = loadConfig().voice?.userAddress ?? "";
     } catch {}
     if (address) merged["batch.summary"] = `Đăng {count} mục dưới tên ${address}: {items}`;
+    if (address) merged["works.header"] = `Việc đang chờ ${address} ({count})`;
   }
   return merged;
 };

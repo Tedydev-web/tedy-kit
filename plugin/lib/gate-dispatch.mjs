@@ -4,6 +4,7 @@ import { addContext, allow, deny, logGate, readHookInput, withHookCapture } from
 
 const CODE_EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit"]);
 const ALL_EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+const MAKES_FILES = new Set(["Write", "Bash"]);
 const SHELL_TOOLS = new Set(["Bash", "Monitor", "PowerShell"]);
 const CTX_INDEX_TOOL = /^mcp__.*__ctx_(?:index|fetch_and_index)$/;
 const HOST_WRITE_TOOL = /^mcp__.+__(?:tool_call|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|\w*(?:pull_?requests?|issues?|reviews?|comments?)\w*)$/;
@@ -75,6 +76,19 @@ async function agentShapeRefusal(input, askedReason) {
 }
 
 export async function dispatchPreToolUse(input, options = {}) {
+  const verdict = await judgePreToolUse(input, options);
+  if (verdict.kind !== "deny" && MAKES_FILES.has(input?.tool_name) && String(input.tool_input?.file_path ?? input.tool_input?.command ?? "").includes("plans/")) {
+    try {
+      const { recordOwners } = await (options.loadOwners ?? (() => import("./plan-owners.mjs")))();
+      recordOwners(input, options);
+    } catch (error) {
+      logGate({ hook: "gate-dispatch", decision: "plan-owners-not-loaded", error: error.message });
+    }
+  }
+  return verdict;
+}
+
+async function judgePreToolUse(input, options) {
   const tool = String(input?.tool_name ?? "");
   const gates = gatesForTool(tool);
   if (!gates.length) return { kind: "pass" };

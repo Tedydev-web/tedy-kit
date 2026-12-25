@@ -29,7 +29,7 @@ const capture = (command, args, cwd) => {
 };
 
 export function repoDirs(map) {
-  const root = map.paths[0];
+  const root = resolve(map.paths[0]);
   const repos = (map.repos ?? []).filter((repo) => !repo.readonly).map((repo) => (isAbsolute(repo.path) ? repo.path : resolve(root, repo.path)));
   const seen = new Set();
   return [root, ...repos].filter((dir) => existsSync(dir)).filter((dir) => {
@@ -76,21 +76,23 @@ export function gitWaiting(dir) {
   });
 }
 
+const prBlocks = (pr) => assessPrMergeReadiness(pr).blockedReasons.filter((reason) => reason !== "draft" && reason !== "merge_state:DRAFT").join(", ");
+
 export function formatDraftPrLine(pr) {
   const base = `#${pr.number} ${sanitizePrCommentBody(pr.title ?? "", { maxChars: 240 })} ${pr.url}`;
-  const readiness = assessPrMergeReadiness(pr);
-  const nonDraftBlocks = readiness.blockedReasons.filter((r) => r !== "draft" && r !== "merge_state:DRAFT");
-  return nonDraftBlocks.length ? `${base} [${nonDraftBlocks.join(", ")}]` : base;
+  const blocks = prBlocks(pr);
+  return blocks ? `${base} [${blocks}]` : base;
 }
 
 export function draftPrs(dir) {
   try {
     const out = execFileSync(
       "gh",
-      ["pr", "list", "--draft", "--author", "@me", "--limit", "100", "--json", "number,title,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,isCrossRepository,statusCheckRollup"],
+      ["pr", "list", "--draft", "--author", "@me", "--limit", "100", "--json", "number,title,url,updatedAt,state,isDraft,mergeable,mergeStateStatus,reviewDecision,isCrossRepository,statusCheckRollup"],
       { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15000, env: scrubGitEnv(process.env) },
     );
-    return { items: JSON.parse(out).map(formatDraftPrLine) };
+    const prs = JSON.parse(out);
+    return { items: prs.map(formatDraftPrLine), raw: prs };
   } catch (error) {
     const reason = String(error.stderr ?? "").split("\n").find((line) => line.trim()) ?? error.message;
     return /not a git repository|no git remotes|none of the git remotes/i.test(reason) ? { items: [] } : { items: [], error: reason.trim() };
@@ -152,6 +154,11 @@ export const MORE = "/tedy:pending lists them all";
 const render = (groups, limit) => groups.filter(([, items]) => items.length).map(([title, items]) => `${title}:\n${items.slice(0, limit).map((item) => `- ${clean(item)}`).join("\n")}${items.length > limit ? `\n- … ${items.length - limit} more; ${MORE}` : ""}`).join("\n\n");
 
 export function parseDraftDueDate(filePath, text = "") {
+  const due = writtenDueDate(filePath, text);
+  return due && !Number.isNaN(Date.parse(`${due}T00:00:00Z`)) ? due : null;
+}
+
+function writtenDueDate(filePath, text) {
   const body = stripHtmlComments(text);
   const dueLine = /^due:\s*(20\d{2}-\d{2}-\d{2})\b/im.exec(body);
   if (dueLine) return dueLine[1];
@@ -468,6 +475,14 @@ export function worktreeIssues(dir, opts = {}) {
   return issues;
 }
 
+export function headlineOf(text, file) {
+  if (file.endsWith(".html")) return { headline: clean(text.match(/<title>([^<]*)/i)?.[1] ?? ""), oneLine: false };
+  if (!/\.(?:md|txt)$/.test(file)) return { headline: "", oneLine: false };
+  const body = text.replace(/^---\n[\s\S]*?\n---\n/, "");
+  const lines = body.split("\n").map((line) => line.trim()).filter(Boolean);
+  return { headline: clean((lines[0] ?? "").replace(/^(?:#{1,6}|>|[-*])\s+/, "")), oneLine: lines.length === 1 && !lines[0].startsWith("#") };
+}
+
 export function collectPendingSummary(
   map,
   { offline = false, budgetMs = Infinity, clipReasons = false, today = new Date().toISOString().slice(0, 10), includeScheduled = false, nowMs = Date.now(), home = homedir() } = {},
@@ -483,10 +498,11 @@ export function collectPendingSummary(
   for (const file of allDrafts) {
     let sample = "";
     let ageDays = 0;
+    let mtimeMs = 0;
     try {
       sample = stripHtmlComments(readFileSync(file, "utf8")).slice(0, 600);
-      const st = statSync(file);
-      ageDays = Math.max(0, Math.floor((nowMs - st.mtimeMs) / 86_400_000));
+      mtimeMs = statSync(file).mtimeMs;
+      ageDays = Math.max(0, Math.floor((nowMs - mtimeMs) / 86_400_000));
     } catch {}
     const due = parseDraftDueDate(file, sample);
     if (due && due > today) {
@@ -496,6 +512,9 @@ export function collectPendingSummary(
     const actionability = classifyPendingActionability(sample, file);
     const entry = {
       path: file,
+      mtimeMs,
+      due,
+      ...headlineOf(sample, file),
       displayPath: shortenHomePath(file, home),
       ageDays,
       aging: ageDays >= 3,
@@ -540,6 +559,7 @@ export function collectPendingSummary(
   const label = (dir) => relative(root, dir) || ".";
   const prs = offline ? [] : dirs.filter(isRepoRoot).map((dir) => ({ dir, ...draftPrs(dir) }));
   const draftPrLines = prs.flatMap(({ dir, items }) => items.map((line) => `${label(dir)} ${line}`));
+  const prItems = prs.flatMap(({ dir, raw }) => (raw ?? []).map((pr) => ({ dir, number: pr.number, title: sanitizePrCommentBody(pr.title ?? "", { maxChars: 240 }), url: pr.url, blocks: prBlocks(pr), updatedMs: Date.parse(pr.updatedAt) || 0 })));
   const rawUnchecked = [...problems, ...prs.filter(({ error }) => error).map(({ dir, error }) => `${label(dir)} draft PRs: ${error}`)];
   const unchecked = clipReasons ? rawUnchecked.map((problem) => clip(problem)) : rawUnchecked;
   const hiddenScheduledCount = includeScheduled ? 0 : scheduled.length;
@@ -553,6 +573,7 @@ export function collectPendingSummary(
     hazardousWorktrees,
     safeToPruneWorktrees,
     draftPrs: draftPrLines,
+    prItems,
     unchecked,
     footer,
   };
@@ -587,7 +608,15 @@ export function waitingText(
   return formatPendingSummary(summary, { limit, includeScheduled });
 }
 
-function main([command, ...args]) {
+function archivedBefore(file, map) {
+  const path = resolve(file);
+  if (existsSync(path)) return null;
+  const plans = repoDirs(map).map((dir) => join(dir, "plans")).filter((dir) => existsSync(dir)).flatMap((dir) => [dir, realpathSync(dir)]).find((dir) => path.startsWith(dir + sep));
+  const to = plans && join(plans, "archive", relative(plans, path));
+  return to && existsSync(to) && statSync(to).isFile() ? to : null;
+}
+
+async function main([command, ...args]) {
   if (command === "--help" || command === "-h") {
     console.log('usage: pending.mjs list [--offline] [--all] | done <file under plans/> | stub "<action>"');
     return 0;
@@ -595,24 +624,26 @@ function main([command, ...args]) {
   const resolved = resolveMap(process.cwd());
   if (!resolved) throw new Error(`no project map covers ${process.cwd()}; run /tedy:setup`);
   if (command === "list") {
-    console.log(waitingText(resolved.map, { offline: args.includes("--offline"), includeScheduled: args.includes("--all") }) || "Nothing waits on the user.");
+    const { worksText } = await import("./pending-works.mjs");
+    console.log(worksText(resolved.map, { offline: args.includes("--offline"), all: args.includes("--all") }) || "Nothing waits on the user.");
     return 0;
   }
   if (command === "done" && args[0]) {
-    console.log(`archived: ${archive(args[0], resolved.map)}`);
+    const before = archivedBefore(args[0], resolved.map);
+    console.log(before ? `already archived: ${before}` : `archived: ${archive(args[0], resolved.map)}`);
     return 0;
   }
   if (command === "stub" && args.join(" ").trim()) {
     console.log(stub(resolved.map, args.join(" ")));
     return 0;
   }
-  console.error('usage: pending.mjs list [--offline] | done <file under plans/> | stub "<action>"');
+  console.error('usage: pending.mjs list [--offline] [--all] | done <file under plans/> | stub "<action>"');
   return 2;
 }
 
-export function run() {
+export async function run() {
   try {
-    exitAfterOutput(main(process.argv.slice(2)));
+    exitAfterOutput(await main(process.argv.slice(2)));
   } catch (error) {
     console.error(`pending: ${error.message}`);
     process.exit(1);
