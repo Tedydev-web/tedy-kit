@@ -157,8 +157,8 @@ test("the same request typed again opens the door again, and only for the main s
 
 test("a question of the agent and its options are not the user's words when the host delivers the answer as a message", () => {
   const asked = (minute, questions) => ({ type: "assistant", timestamp: clock(minute), ...HOST, message: { role: "assistant", content: [{ type: "tool_use", id: `q${minute}`, name: "AskUserQuestion", input: { questions: questions.map(([question, ...labels]) => ({ question, options: labels.map((label) => ({ label })) })) } }] } });
-  const merge = ["[AP-0badc0de] CI xanh. Squash merge PR #97 vào main\n> thread phí vẫn mở", "Merge #97 luôn, xoá nhánh (Recommended)", "Giữ lại, xem diff"];
-  const notes = ["Đã đủ review.  \nMerge #97 vào main.", "Merge #97 luôn", "Đọc lại release notes"];
+  const merge = ["CI xanh. Squash merge PR #97 vào main\n> thread phí vẫn mở", "Merge #97 luôn, xoá nhánh (Recommended)", "Giữ lại, xem diff"];
+  const notes = ["Đã review đủ.  \nMerge #97 vào main.", "Merge #97 luôn", "Đọc lại release notes"];
   const short = ["vào main.", "Đúng", "Sai"];
   const sent = (question) => question.replaceAll("  \n", "\n");
   const answered = (questions, answers) => session([typed(0, "xem PR này"), asked(1, questions), typed(2, questions.map(([question], index) => `${sent(question)}\n${answers[index]}`).join("\n\n"))]);
@@ -169,7 +169,7 @@ test("a question of the agent and its options are not the user's words when the 
   };
   const fenced = ["Merge #97 vào main.\n```diff\n+ a", "Merge #97", "Để sau"];
   const pasted = ['Merge #97 vào main.\n<pasted_content id="7f">x', "Merge #97", "Để sau"];
-  const inline = ["Đã đủ review. Merge #97 vào main. ```diff\n+ a", "Merge #97", "Để sau"];
+  const inline = ["Đã review đủ. Merge #97 vào main. ```diff\n+ a", "Merge #97", "Để sau"];
   for (const [question] of [merge, notes, fenced, pasted, inline]) assert.equal(session([typed(0, question)]).hold("gh pr merge 97 --squash").allow, true, question);
   for (const [questions, answers] of [
     [[merge], [merge[2]]],
@@ -319,7 +319,7 @@ test("a request holds in every checkout of the same repository, and in no other 
 
 test("a list of pull requests needs the number sign only once", () => {
   const passes = (text, pr) => session([typed(0, text)]).hold(`gh pr merge ${pr} --squash`).allow;
-  for (const text of ["merge PR 118 và 119 đi", "merge #118 và 119", "merge #118 và 119.", "merge PR 118, 119 rồi release", "merge #118 và 119 giúp tôi", "merge #118, 119 và update status"]) {
+  for (const text of ["merge PR 118 và 119 đi", "merge #118 và 119", "merge #118 và 119.", "merge PR 118, 119 rồi release", "merge #118 và 119 giúp tôi", "merge #118, 119 và update status", "merge #118 và 119. Xong báo anh", "merge PR 118, 119, xoá nhánh"]) {
     assert.equal(passes(text, 118), true, text);
     assert.equal(passes(text, 119), true, text);
   }
@@ -342,6 +342,9 @@ test("a list of pull requests needs the number sign only once", () => {
     ["merge #118 và 2.5 giờ nữa báo tôi", 2],
     ["merge #118, 2 và 3 commit nữa", 2],
     ["merge #118, 3, 4 giờ nữa", 3],
+    ["merge #118 và 5 cái nữa", 5],
+    ["merge #118, 5 nữa", 5],
+    ["merge #118, 5.5", 5],
   ]) assert.equal(passes(text, pr), false, text);
 });
 
@@ -398,15 +401,12 @@ test("words that put the action off, tie it to a condition or keep it for the us
       `${action} (squash)`,
       `${action}, xong báo tôi`,
       `${action} + update status nếu có`,
-      `${action} nhưng đừng xoá nhánh`,
-      `${action} but keep the branch`,
       `${action} now`,
       `${action} please`,
       `${action} and close the task`,
       `${action} then tell me`,
       `CI xanh rồi, em ${action} đi`,
       `tôi review xong rồi, ${action} nhé`,
-      `mình ${action} luôn nhé`,
     ]) assert.equal(passes(text, command), true, text);
   }
 });
@@ -429,18 +429,18 @@ test("the words before and after the number must be nothing but the request", ()
       `đừng ${action}`.normalize("NFD"),
     ]) assert.equal(passes(text, command), false, text);
     for (const text of [
-      `Em ${action} giúp anh nhé`, `ok em ${action} đi`, `giúp anh ${action}`, `duyệt ${action}`, `đã duyệt, ${action} nhé`, `CI is green, ${action}`, `không vấn đề gì, ${action} đi`, `cho ${action} luôn`, `please go ahead and ${action}`,
-      `resolve từng thread rồi ${action}`, `fix lỗi crash khi rỗng rồi ${action}`, `chờ CI xanh rồi ${action}`, `update title và ${action}`, `- ${action}`, `1) ${action}`, `xem lại title.\n${action}`, `xem lại title. ${action}`, `hôm qua ${action} bị lỗi, giờ ${action} lại đi`,
+      `Em ${action} giúp anh nhé`, `ok em ${action} đi`, `giúp anh ${action}`, `duyệt ${action}`, `đã duyệt, ${action} nhé`, `CI is green, ${action}`, `cho ${action} luôn`, `please go ahead and ${action}`, `so ${action}`, `rồi ${action} đi`, `chốt: ${action}`,
+      `ok, ${action} đi`, `approved — ${action}`, `xem lại diff rồi ${action}`, `chạy test rồi ${action}`,
+      `resolve từng thread rồi ${action}`, `fix lỗi rồi, ${action} luôn`, `chờ CI xanh rồi ${action}`, `CI xanh rồi ${action}`, `chờ main xanh rồi ${action}`, `update title và ${action}`, `fix lint, update docs rồi ${action}`, `rebase on main, wait for the checks, then ${action}`, `ready rồi ${action}`, `ready và ${action}`,
       `${action} nhá`, `${action} liền`, `${action} lẹ đi em`, `${action} nốt đi`, `${action} asap`, `${action} right away`, `${action} thanks`, `${action} cảm ơn em`, `${action} đi, không cần hỏi lại`,
-      `${action} vì CI xanh rồi`, `${action} because CI passed`, `${action} như đã bàn`, `${action} theo plan`, `${action} để anh test`, `${action} lên dev nhé`, `${action} --squash`,
-      `${action} mà không xoá nhánh`, `${action} nhưng giữ nhánh`, `${action} but don't delete the branch`, `${action}, chưa deploy nhé`, `${action}, don't touch #98`, `${action} đi, không cần chờ #98`, `${action} now, no need to wait for the docs`, `${action} luôn, không cần viết thêm notes`, `${action}. Để tôi test dev sau`,
-      `${action} xong thì báo anh`, `${action} xong rồi báo anh`, `${action} đi. Xong báo anh`,
+      `${action} vì CI xanh rồi`, `${action} because CI passed`, `${action} đi - CI xanh rồi`, `${action} như đã bàn`, `${action} theo plan`, `${action} --squash`, `${action}, don't touch #98`, `${action} nhưng đừng merge #98`,
+      `${action} xong thì báo anh`, `${action} xong rồi báo anh`, `${action} đi. Xong báo anh`, `${action} rồi chạy lại test trên main`, `${action} rồi sau đó xét tiếp ADR 0045 và 0054`,
       `${action} nhé`.normalize("NFD"),
     ]) assert.equal(passes(text, command), true, text);
   }
   const merge = "gh pr merge 97 --squash";
-  for (const text of ["#97 merge lẹ em ơi", "PR 97 merge đi", "merge nốt #97", "merge tiếp #97 đi", "merge PR số 97", "merge #97 squash giúp anh nhé", "merge #97 bằng rebase, không squash", "merge #97 with a merge commit", "merge #97 với #98 luôn", "gh pr merge 97 --squash", "/tedy:review-pr 97 --merge"]) assert.equal(passes(text, merge), true, text);
-  for (const text of ["#97 merge bị lỗi", "97 merge đi", "merge #97 squash bị lỗi", "merge #97 squash hay rebase", "merge #97 đi. Mà merge #97 chưa được đâu", "merge #97 đi. Merge #97 ngay không ổn"]) assert.equal(passes(text, merge), false, text);
+  for (const text of ["#97 merge lẹ em ơi", "PR 97 merge đi", "merge nốt #97", "merge tiếp #97 đi", "merge PR số 97", "merge #97 squash giúp anh nhé", "merge #97 with a merge commit", "squash merge #97", "merge #97\nmerge #98", "gh pr merge 97 --squash", "/tedy:review-pr 97 --merge"]) assert.equal(passes(text, merge), true, text);
+  for (const text of ["create a merge PR 97", "#97 merge bị lỗi", "97 merge đi", "merge #97 squash bị lỗi", "merge #97 squash hay rebase", "merge #97 đi. Mà merge #97 chưa được đâu", "merge #97 đi. Merge #97 ngay không ổn", "merge #97 đi, đừng merge #97", "merge #97 → đừng merge #097", "đừng merge #097\nmerge #97", "approve #97 merge", "İ merge #97", "đừng merge #97. merge #97", "merge #97 đi, #97 để sau"]) assert.equal(passes(text, merge), false, text);
   assert.equal(passes("release v0.89.0-rc1", "node plugin/scripts/release.mjs v0.89.0"), false);
 });
 
@@ -471,28 +471,34 @@ test("words after a pause or in the next sentence can hold the request back, and
   ];
   assert.deepEqual(opened(strange, "merge #97 đi, *", "merge #97 (*)", "merge #97 đi. *"), []);
   const carriedOn = [
-    "CI xanh rồi", "anh duyệt rồi", "tôi xem ổn rồi", "Nam approve rồi", "đã review", "I approved it", "CI is green and Priya approved", "looks good", "đang gấp", "fix send max",
-    "release v1.2.3", "rồi release", "rồi xét tiếp ADR 45", "sau đó update status", "xem tiếp #98", "look at PR 98 and tell me the state", "update status nếu có", "xong báo anh", "nhớ squash", "squash nhé", "để anh test trên dev",
-    "nhưng đừng xoá nhánh", "nhưng giữ nhánh", "nhưng nhớ update status", "but use rebase", "chưa release", "không cần báo lại", "khỏi hỏi lại", "đừng hỏi lại nữa", "đừng quên xoá nhánh", "đừng đụng #98",
-    "có lỗi thì báo anh", "nếu lỗi thì báo anh", "if it fails, tell me", "khi merge xong thì báo anh", "when it's done tell me", "let me know when it's done", "after that, release", "cập nhật changelog sau khi gộp",
-    "còn #98 thì khoan", "còn #98 chờ Nam", "còn 98 thì đợi anh duyệt", "còn PR 98 chưa duyệt", "còn #98 anh tự làm",
-    "update docs 1.2 giúp anh", "khỏi xoá nhánh", "có gì báo anh", "afterwards look into the flaky job", "also look into the flaky job", "cho Nam test", "and announce it after",
+    "CI xanh rồi", "CI main xanh rồi", "anh duyệt rồi", "đã review", "I approved it", "looks good", "đang gấp", "squash nhé", "nhớ squash", "khỏi hỏi lại", "đừng hỏi lại nữa",
+    "release v1.2.3", "rồi release", "rồi xét tiếp ADR 45", "sau đó update status", "after that, release", "update status nếu có", "update docs 1.2 giúp anh", "đừng quên xoá nhánh", "rồi xem tiếp #98",
+    "xong báo anh", "let me know when it's done", "post the notes in the channel", "còn #98 thì khoan", "đừng đụng #98", "but don't touch #98",
   ];
-  const shapes = ["merge #97 đi, *", "merge #97 (*)", "merge #97 — *", "merge #97 đi. *", "merge #97\n*"];
-  assert.deepEqual(shapes.flatMap((shape) => carriedOn.map((text) => shape.replace("*", text))).filter((text) => !passes(text)), []);
-  for (const text of ["merge #97 đi. PR #98 chưa xong", "merge #97 rồi update status nhé", "merge #97 vì CI xanh rồi", "merge #97 để Nam test", "ready #97 so Nam can review"]) assert.equal(text.startsWith("ready") ? session([typed(0, text)]).hold("gh pr ready 97").allow : passes(text), true, text);
+  assert.deepEqual(["merge #97 đi, *", "merge #97 đi. *"].flatMap((shape) => carriedOn.map((text) => shape.replace("*", text))).filter((text) => !passes(text)), []);
   for (const text of ["release v0.89.0, chưa phát hành", "release v0.89.0 nhưng đừng publish", "release v0.89.0 — em soạn notes thôi"]) assert.equal(session([typed(0, text)]).hold("node plugin/scripts/release.mjs v0.89.0").allow, false, text);
-  assert.equal(session([typed(0, "release v0.89.0, đừng xoá nhánh")]).hold("node plugin/scripts/release.mjs v0.89.0").allow, true);
-  for (const text of ["1. merge #97\n2. xoá nhánh", "- merge #97\n- xoá nhánh\n- báo lại"]) assert.equal(passes(text), true, text);
   assert.equal(passes("merge #97 đi, CI xanh rồi?"), false);
-  assert.equal(passes(`merge #97${", ping Nam".repeat(39)}`), true);
-  assert.equal(passes(`merge #97${", ping Nam".repeat(41)}`), false);
+  assert.equal(passes(`merge #97${", ping team".repeat(36)}`), true);
+  assert.equal(passes(`merge #97${", ping team".repeat(37)}`), false);
   assert.equal(session([typed(0, "mark ready #97")]).hold("gh pr ready 97").allow, true);
-  for (const text of ["không cần ready #97, merge #97 đi", "ready #97 không cần, merge #97 đi"]) {
-    const { hold } = session([typed(0, text)]);
-    assert.equal(hold("gh pr ready 97 && gh pr merge 97 --squash").allow, false, text);
-    assert.equal(hold("gh pr merge 97 --squash").allow, true, text);
-  }
+  for (const text of ["không cần ready #97, merge #97 đi", "ready #97 không cần, merge #97 đi", "đừng ready #97. merge #97", "ready #97 rồi merge #97"]) for (const command of ["gh pr ready 97 && gh pr merge 97 --squash", "gh pr merge 97 --squash"]) assert.equal(session([typed(0, text)]).hold(command).allow, false, text);
+});
+
+test("a report, a plan, a reminder or a date made of familiar words does not open the door", () => {
+  const opened = [["merge #97", "gh pr merge 97 --squash"], ["release v0.89.0", "node plugin/scripts/release.mjs v0.89.0"]].flatMap(([action, command]) => [
+    `${action} xong rồi test thấy prod cháy`, `${action} xong rồi check lại thấy thiếu file`, `${action} sau đó test thấy lỗi`, `${action} rồi chạy test hôm qua`, `${action} rồi test thấy ngon lành`, `${action} rồi check khong thay gi`,
+    `${action} xong lỗi tùm lum`, `${action} then everything broke`, `${action} and the build broke`, `${action} and prod goes down again`, `${action} and check main looks slow`, `${action} rồi còn gì`, `${action} rồi kìa`, `${action} rồi release rồi`, `${action} rồi deploy lỗi`, `${action} rồi build lỗi`, `${action} rồi, update docs`, `${action} xong rồi, báo anh`, `${action} rồi\npull main`, `${action} rồi và update docs`, `${action}: update docs`,
+    `Cuối cùng cũng ${action}`, `Rồi cũng ${action}`, `đã duyệt và ${action}`, `done ${action}`, `Done\n- ${action}`, `do: ${action}`, `chờ main ${action}`, `wait for tests ${action}`, `chờ main rồi ${action}`, `ready in staging then ${action}`, `approve ${action}`, `wait for main, then ${action}`,
+    `báo anh rồi ${action}`, `gửi anh link rồi ${action}`, `tell me and ${action}`, `let me know when it's merged, then ${action}`,
+    `Thêm vào todo\n${action}`, `Tạo task\n${action}`, `Add to the todo list\n${action}`, `Set reminder → ${action}`, `Gán cho Nam → ${action}`, `Move to backlog\n${action}`,
+    `Test plan\n- ${action}`, `Test plan → ${action}`, `Notes\n- ${action}`, `Update\n- fix lint\n- ${action}`, `fix lint\nupdate docs\n${action}`, `Fix lint (#95)\nUpdate docs (#96)\n${action}`, `fix lint, update docs, ${action}`,
+    `- ${action}`, `1) ${action}`, `1. ${action}\n2. xoá nhánh`, `${action}\n- fix lint\n- update docs`, `${action}\n+ fix lint\n+ update docs`, `${action}\nfix lint\nupdate docs`, `${action} - fix lint - update docs`,
+    `xem lại tuần sau rồi ${action}`, `review next week then ${action}`, `review after lunch then ${action}`, `xem Nam review xong thì ${action}`, `đọc reply của Nam rồi ${action}`, `CI xanh thì ${action}`, `update docs after ${action}`, `check ${action}`, `remember to ${action}`,
+    `${action} vào staging`, `${action} lên dev nhé`, `${action} to prod`, `${action} vào 5/1`, `${action} on 30/12`, `${action} vào 9h/10h`, `${action} on sat/sun`, `${action} vào nhánh sau`, `${action} to main/tomorrow`, `${action} rồi release sau`, `${action} and deploy next week`,
+    `${action}. Not approved`, `Not approved. ${action}`, `${action}. Nobody reviewed it`, `${action}. Chưa duyệt rồi`, `${action} - Wrongly approved`,
+    `${action} nhưng đừng xoá nhánh và chờ anh duyệt đã`, `${action}, đừng đẩy tag`, `${action} and check CI first`, `${action} rồi check CI trước`, `${action}, check CI`, `${action}, đọc ADR 45`, `${action}, read the diff`, `${action} và xem lại diff`, `${action} và gửi anh duyệt`, `${action} - thôi`,
+  ].filter((text) => session([typed(0, text)]).hold(command).allow));
+  assert.deepEqual(opened, []);
 });
 
 test("a typed merge does not cover one that passes over the checks of the repository", () => {

@@ -6592,7 +6592,7 @@
       "statusLine": "Status: accepted 2026-12-25 (the maintainer approved a five-part plan after the counts below). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md); corrects the branch lookup of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md).",
       "decisionBullets": [
         "**Only the user's own words count (`plugin/lib/user-words.mjs`).** `lastUserWords` walks back over rows that the host or another agent wrote and stops at the last message the user ",
-        "**The words around the number must be nothing but the request (`plugin/lib/typed-request.mjs`).** `asksNow` has a list for each place, and words that are on none of them cost one q",
+        "**The whole message must be the request and words from closed lists (`plugin/lib/typed-request.mjs`).** `asksNow` starts at the request and takes the message apart to both sides. N",
         "**A requested merge mixed with other commands goes back to the agent, not to the user.** The refusal names the one command to run alone, and says to run first what came before it. ",
         "**A question that cannot count is sent back before the user sees it (`plugin/gates/approval-question-gate.mjs`).** That is a question with a code the kit does not wait on in this s",
         "**An option releases the codes in its own label (`optionReleases`).** When no label carries a code, option 1 releases the codes of the question, as before, with two exceptions: it ",

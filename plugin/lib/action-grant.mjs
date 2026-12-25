@@ -9,7 +9,7 @@ import { parseArgs } from "./publish-args.mjs";
 import { withoutRedirects } from "./shell-program-arguments.mjs";
 import { expandHome, substitutions, tokenize, walkCommands } from "./shell-segments.mjs";
 import { stateDir } from "./state-dir.mjs";
-import { asksNow, refusesHere } from "./typed-request.mjs";
+import { asksNow } from "./typed-request.mjs";
 import { collapseDisplayPadding } from "./unicode-safety.mjs";
 import { lastUserWords, optionLabels, questionsOf, withoutOtherVoices } from "./user-words.mjs";
 
@@ -35,7 +35,7 @@ const PR_INTENT_FILLER_WORD = "(?:luôn|ngay|liền|lẹ|gấp|nốt|tiếp|lạ
 const PR_INTENT_FILLERS = `(?:\\s+${PR_INTENT_FILLER_WORD}){0,5}`;
 const PR_INTENT_FIRST_TARGET = "(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)#(\\d+)|(?:(?:pull\\s+requests?|prs?)\\s+#?|#)(\\d+)|\\d+(?!\\d|\\s*(?:prs?|pull|cái|commits?|files?|branch(?:es)?|nhánh|tasks?)(?=$|[^\\p{L}\\p{N}_])))";
 const PR_INTENT_NEXT_TARGET = "(?:(?:\\s*(?:,|/|&|\\+|(?<=^|[^\\p{L}\\p{N}_])và(?=$|[^\\p{L}\\p{N}_])|\\band\\b)\\s*|\\s+)(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)#(\\d+)|(?:(?:pull\\s+requests?|prs?)\\s+#?|#)(\\d+)))";
-const PR_INTENT_BARE_RUN = "(?:\\s*(?:,|(?<=[^\\p{L}\\p{N}_])và(?=\\s)|\\band\\b)\\s*\\d{1,4})+(?=\\s*(?:$|[;!\\n]|\\.[ \\t]*(?:$|\\n)|(?:và|and)\\s+[^\\d#\\s]|(?:then|please|pls|đi|luôn|ngay|nhé|nha|giúp|giùm|hộ|cho|rồi|vào|into)(?=$|[^\\p{L}\\p{N}_])))";
+const PR_INTENT_BARE_RUN = "(?:\\s*(?:,|(?<=[^\\p{L}\\p{N}_])và(?=\\s)|\\band\\b)\\s*\\d{1,4})+(?=\\s*(?:$|[;!,.\\n]|(?:và|and|then|please|pls|đi|luôn|ngay|nhé|nha|giúp|giùm|hộ|cho|rồi|vào|into)(?=$|[^\\p{L}\\p{N}_])))";
 const PR_INTENT_LIST = `${PR_INTENT_FIRST_TARGET}(?:${PR_INTENT_NEXT_TARGET}|${PR_INTENT_BARE_RUN})*`;
 const PR_MERGE_LEADING_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}_/-])(?:(?:merge|gộp)${PR_INTENT_FILLERS}|merged\\s+${VI_IMPERATIVE_PARTICLE}(?:\\s+${PR_INTENT_FILLER_WORD}){0,4})\\s+(${PR_INTENT_LIST})(?=$|[^\\p{L}\\p{N}_])`, "giu");
 const PR_READY_LEADING_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}_/-])ready${PR_INTENT_FILLERS}\\s+(${PR_INTENT_LIST})(?=$|[^\\p{L}\\p{N}_])`, "giu");
@@ -881,25 +881,18 @@ function matchesPrIntent(map, pr, repo) {
 export function extractGhPrIntent(promptText) {
   const merge = new Map();
   const ready = new Map();
-  const negatedMerge = new Set();
-  const negatedReady = new Set();
-  const collect = (pattern, targets, refused, itemsOf) => {
+  const collect = (pattern, targets, itemsOf) => {
     for (const match of promptText.matchAll(pattern)) {
-      const span = spanOf(match);
-      const asks = asksNow(promptText, ...span);
-      if (!asks && !refusesHere(promptText, ...span)) continue;
-      for (const [repo, pr] of itemsOf(match)) {
-        if (asks) addPrIntentEntry(targets, pr, repo);
-        else refused.add(pr);
-      }
+      if (!asksNow(promptText, ...spanOf(match))) continue;
+      for (const [repo, pr] of itemsOf(match)) addPrIntentEntry(targets, pr, repo);
     }
   };
   const listed = (match) => [...match[1].matchAll(PR_TARGET_ITEM_RE)].map((item) => [item[1] ?? "", item[2] ?? item[3]]);
-  collect(PR_MERGE_LEADING_RE, merge, negatedMerge, listed);
-  collect(PR_READY_LEADING_RE, ready, negatedReady, listed);
-  collect(PR_MERGE_SUFFIX_RE, merge, negatedMerge, (match) => [[match[1] ?? "", match[2] ?? match[3]]]);
-  collect(PR_REVIEW_MERGE_RE, merge, negatedMerge, (match) => [["", match[1]]]);
-  return { merge, ready, negatedMerge, negatedReady };
+  collect(PR_MERGE_LEADING_RE, merge, listed);
+  collect(PR_READY_LEADING_RE, ready, listed);
+  collect(PR_MERGE_SUFFIX_RE, merge, (match) => [[match[1] ?? "", match[2] ?? match[3]]]);
+  collect(PR_REVIEW_MERGE_RE, merge, (match) => [["", match[1]]]);
+  return { merge, ready };
 }
 
 export function describeOneWayDoor(input, reason, { state = stateDir(), profile = profileDir() } = {}) {
@@ -1085,7 +1078,7 @@ function requestedDoor(command, callerCwd, words) {
   if (pair) {
     if (beyondTheRequest(pair.merge) || beyondTheRequest(pair.ready) || !isWithinAuthorizedPrCwd(callerCwd, canonCwd, pair.repo)) return null;
     const intent = extractGhPrIntent(words);
-    if (!matchesPrIntent(intent.merge, pair.pr, pair.repo) || intent.negatedMerge.has(pair.pr) || intent.negatedReady.has(pair.pr)) return null;
+    if (!matchesPrIntent(intent.merge, pair.pr, pair.repo)) return null;
     return { target: `pr-ready-merge:${pair.pr}`, claims: [`pr-merge:${pair.pr}`, `pr-ready:${pair.pr}`] };
   }
   const { parts } = walkCommands(canonCommand, canonCwd);
@@ -1097,9 +1090,7 @@ function requestedDoor(command, callerCwd, words) {
     const { verb, pr, repo } = ghAction;
     if (!/^\d+$/.test(pr)) return null;
     const intent = extractGhPrIntent(words);
-    const mergeAllowed = matchesPrIntent(intent.merge, pr, repo) && !intent.negatedMerge.has(pr);
-    const readyAllowed = matchesPrIntent(intent.ready, pr, repo) && !intent.negatedReady.has(pr);
-    const authorized = verb === "merge" ? mergeAllowed : readyAllowed || (mergeAllowed && !intent.negatedReady.has(pr));
+    const authorized = matchesPrIntent(intent.merge, pr, repo) || (verb === "ready" && matchesPrIntent(intent.ready, pr, repo));
     return authorized ? { target: `pr-${verb}:${pr}`, claims: [`pr-${verb}:${pr}`] } : null;
   }
   const releaseAt = tokens.findIndex((token) => /(?:^|\/)release\.mjs$/.test(token));

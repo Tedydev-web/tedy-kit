@@ -89,8 +89,8 @@ const SHELL_READER_SHAPES = {
 const SHELL_READER = /^(?:git-gate|shell-segments|infra-classify)/;
 
 const SENTENCE_SHAPES = Object.fromEntries(
-  ["vào lúc ", "tối mai ", "nhé đi ", "bằng squash ", "theo kiểu ", "vào the ", "rồi xong ", "và nhớ ", "em nhớ giúp anh ", "có bị gặp ", "nếu có lỗi ", "sau khi merge xong ", "đã duyệt ", "duyệt a b ", "để a b ", "let a know ", "không cần ", "đừng merge "].flatMap((words) =>
-    ["merge #97 *", "merge #97 đi, *", "merge #97. *", "*merge #97"].map((frame) => [`${frame.replace("*", `${words.trim()} … `)}`, (n) => frame.replace("*", words.repeat(Math.floor(Math.min(n, 380) / words.length)))]),
+  ["giúp anh ", "update docs ", "update và docs ", "fix lỗi ", "rồi release ", "sau đó và ", "xem lại diff và ", "báo anh trong kênh ", "đã duyệt hết ", "duyệt lại xong ", "CI đã đều xanh hết ", "chờ CI xanh rồi ", "đừng merge #98 nhé ", "còn #98 thì khoan đã ", "ok rồi cho phép ", "bằng squash and merge ", "luôn nhé đi ", "như đã nói ", ", ", "fix docs, "].flatMap((words) =>
+    ["merge #97 *", "merge #97 đi, *", "merge #97 rồi update *", "*merge #97", "update *rồi merge #97"].map((frame) => [`${frame.replace("*", `${words.trim()} … `)}`, (n) => frame.replace("*", words.repeat(Math.floor(Math.min(n, 380) / words.length)))]),
   ),
 );
 SENTENCE_SHAPES["many requests"] = (n) => "merge #97 nhé bằng squash, ".repeat(Math.floor(n / 27));
@@ -112,7 +112,7 @@ const TARGETS = {
   "draft-lint lintComment (COMMENT_RULES, DEV_WORDS, LOCATOR, PRD_HEADER, FOREIGN_SCRIPT)": (text) => lintComment(text, "en"),
   "draft-lint lintChatComment (DEV_WORDS, LOCATOR)": (text) => lintChatComment(text, "doc", "vi"),
   "draft-lint parseDraft (HEADER, SECTION)": (text) => parseDraft(text),
-  "typed-request asksNow (OPENER, TAIL, OUTCOME, REASON, STEP, FACT, HOLDS)": (text) => extractGhPrIntent(text),
+  "typed-request asksNow (DO, LOOK, LINKED, LISTED, WAITED, GREETING, OPENER, IN_ORDER, ALONGSIDE, NEWS, ASIDE)": (text) => extractGhPrIntent(text),
   "github pack refs (REF, URL_REF, KIT_BODY_HEADER, ISSUE_ENDPOINT)": (text) => [github.ref.hasRef(text), github.linkedIds(`https://github.com/${text}`), github.ownsGhWrite(["api", text])],
 };
 
