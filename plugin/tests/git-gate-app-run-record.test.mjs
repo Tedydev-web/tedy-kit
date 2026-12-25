@@ -154,6 +154,28 @@ test("a record does not carry to another branch or to a rewritten commit, and an
   assert.equal(create(worktree).ask, true);
 });
 
+test("a pull request opened with --head is judged on that branch, from whichever checkout the command runs", () => {
+  const { main, root, worktree, runs } = repo();
+  const open = (dir, flags) => evaluate(`gh pr create --draft ${flags} --body-file ${join(root, "body.md")}`, dir, { gates, projectsDir: join(root, "projects"), appRuns: runs });
+  assert.equal(open(main, "--head fix/a").ask, true);
+  assert.match(open(main, "--head fix/a").reason, /branch `fix\/a` has no app-run record/);
+  recordAppRun(worktree, { outcome: "seen", seen: 1, notRun: 0 }, { runs });
+  for (const flags of ["--head fix/a", "--head=fix/a", "-H fix/a", "-Hfix/a", "-dH fix/a", "--head owner:fix/a", "--head main --head fix/a"]) assert.equal(open(main, flags).allow, true, flags);
+  assert.equal(open(main, "--head fix/a --head main").ask, true);
+  assert.equal(open(main, "").ask, true);
+  git(main, "branch", "fix/b", "main");
+  assert.equal(open(worktree, "--head fix/b").ask, true);
+  assert.equal(open(worktree, "--head missing").ask, true);
+  assert.equal(open(worktree, '--title "-Hello"').allow, true);
+  assert.equal(open(worktree, '--head "$BRANCH"').ask, true);
+  git(worktree, "commit", "-q", "--amend", "--allow-empty", "-m", "rewritten");
+  assert.equal(open(main, "--head fix/a").ask, true);
+  recordAppRun(worktree, { outcome: "seen", seen: 1, notRun: 0 }, { runs });
+  assert.equal(open(main, "--head fix/a").allow, true);
+  git(main, "update-ref", "refs/remotes/origin/fix/a", "main");
+  assert.equal(open(main, "--head fix/a").ask, true);
+});
+
 test("a repository without a recipe is not asked", () => {
   const { worktree, create } = repo({ recipe: false });
   assert.equal(create(worktree).allow, true);

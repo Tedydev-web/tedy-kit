@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { actionFingerprint, holdOrAllow, recordActionGrants } from "../lib/action-grant.mjs";
+import { unusableApproval } from "../lib/approval-question.mjs";
 import { listUndo, popUndo, recordUndo } from "../lib/undo.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -264,6 +265,22 @@ test("non-prod infra-run supports a 30-minute scoped lease while prod never leas
   assert.match(heldDev.reason, /Allow on demo\/dev for 30 min/);
 
   const q = `Chạy trên demo/dev? [AP-${heldDev.token}]`;
+  for (const later of ["Kiểm tra lại sau 30 phút", "Để sau, trong phiên này", "Mở lease không cần thiết", "Allowlist mất 30 phút để cập nhật", "Duyệt lệnh khác", "Mở lại PR sau 30 phút", "Cho phép xem diff trong 30 phút", "Duyệt 1 lần, đừng cho phép demo/dev 30 phút", "Yes, 30 min lease"]) {
+    assert.deepEqual(recordActionGrants({ session_id: "s-lease", tool_input: { questions: [{ question: q, options: [{ label: "Chạy 1 lần (Recommended)" }, { label: later }] }] }, tool_response: { answers: { [q]: later } } }, { state, now: 1_500 }), [], later);
+  }
+  const offered = (label) => unusableApproval({ session_id: "s-lease", tool_input: { questions: [{ question: q, options: [{ label: "Chạy 1 lần (Recommended)" }, { label }, { label: "Để sau" }] }] } }, { state, now: 1_500 });
+  for (const label of ["Yes, 30 min lease", "Chạy và cho phép 30 phút tiếp theo", "Mở lại PR sau 30 phút"]) assert.match(offered(label), /"Allow on demo\/dev for 30 min"/, label);
+  for (const label of ["Allow on demo/dev for 30 min", "Chạy và mở demo/dev thêm 30 phút", "Không mở lease", "Chạy và xem log"]) assert.equal(offered(label), null, label);
+  const longer = "Cho phép 30 phút trên app/dev";
+  assert.deepEqual(recordActionGrants({ session_id: "s-lease", tool_input: { questions: [{ question: q, multiSelect: true, options: [{ label: "Chạy 1 lần" }, { label: longer }] }] }, tool_response: { answers: { [q]: longer } } }, { state, now: 1_500 }), []);
+  const once = tempDir("tedy-lease-once-");
+  const heldOnce = holdOrAllow(devCmd1, "infra", { state: once, profile, now: 1_000 });
+  const onceText = `Chạy trên demo/dev? [AP-${heldOnce.token}]`;
+  const onceLabel = "Chạy release script này (Recommended)";
+  assert.deepEqual(recordActionGrants({ session_id: "s-lease", tool_input: { questions: [{ question: onceText, options: [{ label: onceLabel }, { label: "Hủy" }] }] }, tool_response: { answers: { [onceText]: onceLabel } } }, { state: once, now: 2_000 }), [heldOnce.token]);
+  assert.equal(holdOrAllow(devCmd1, "infra", { state: once, profile, now: 2_500 }).via, "grant");
+  assert.equal(holdOrAllow(devCmd1, "infra", { state: once, profile, now: 2_600 }).allow, false);
+
   recordActionGrants(
     {
       session_id: "s-lease",

@@ -55,8 +55,8 @@ function approveToken(token, { session = "s1", state, optionLabel = `(Recommende
   assert.equal(res.status, 0, res.stderr);
 }
 
-test("gate-dispatch lists all twelve PreToolUse gates and fails closed with deny on unreadable stdin", () => {
-  assert.equal(GATES_IN_DISPATCH.length, 12);
+test("gate-dispatch lists all thirteen PreToolUse gates and fails closed with deny on unreadable stdin", () => {
+  assert.equal(GATES_IN_DISPATCH.length, 13);
   assert.ok(GATES_IN_DISPATCH.includes("context-firewall-gate"));
   const bad = runDispatch("not-json");
   assert.equal(bad.permissionDecision, "deny");

@@ -7,6 +7,7 @@ import { evaluate as profileGuard } from "../gates/profile-guard-gate.mjs";
 import { publishes } from "../gates/publish-quote-gate.mjs";
 import { reviewerVerdict } from "../gates/reviewer-gate.mjs";
 import { reviewRunVerdict } from "../gates/review-run-gate.mjs";
+import { extractGhPrIntent } from "../lib/action-grant.mjs";
 import { lintChatComment, lintComment, parseDraft } from "../lib/draft-lint.mjs";
 import { classifyCommand } from "../lib/infra-classify.mjs";
 import { substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
@@ -87,6 +88,14 @@ const SHELL_READER_SHAPES = {
 };
 const SHELL_READER = /^(?:git-gate|shell-segments|infra-classify)/;
 
+const SENTENCE_SHAPES = Object.fromEntries(
+  ["giúp anh ", "update docs ", "update và docs ", "fix lỗi ", "rồi release ", "sau đó và ", "xem lại diff và ", "báo anh trong kênh ", "đã duyệt hết ", "duyệt lại xong ", "CI đã đều xanh hết ", "chờ CI xanh rồi ", "đừng merge #98 nhé ", "còn #98 thì khoan đã ", "ok rồi cho phép ", "bằng squash and merge ", "luôn nhé đi ", "như đã nói ", ", ", "fix docs, "].flatMap((words) =>
+    ["merge #97 *", "merge #97 đi, *", "merge #97 rồi update *", "*merge #97", "update *rồi merge #97"].map((frame) => [`${frame.replace("*", `${words.trim()} … `)}`, (n) => frame.replace("*", words.repeat(Math.floor(Math.min(n, 380) / words.length)))]),
+  ),
+);
+SENTENCE_SHAPES["many requests"] = (n) => "merge #97 nhé bằng squash, ".repeat(Math.floor(n / 27));
+const SENTENCE_READER = /^typed-request/;
+
 const TARGETS = {
   "git-gate evaluate (SHELL_WRAPPER, ENV_ASSIGNMENT, HEREDOC, PUBLISH, REWRITING_PUSH, prBody)": (text) => gitGate(text, "/w"),
   "git-gate hiddenPublish (PUBLISH)": (text) => hiddenPublish(text),
@@ -103,6 +112,7 @@ const TARGETS = {
   "draft-lint lintComment (COMMENT_RULES, DEV_WORDS, LOCATOR, PRD_HEADER, FOREIGN_SCRIPT)": (text) => lintComment(text, "en"),
   "draft-lint lintChatComment (DEV_WORDS, LOCATOR)": (text) => lintChatComment(text, "doc", "vi"),
   "draft-lint parseDraft (HEADER, SECTION)": (text) => parseDraft(text),
+  "typed-request asksNow (DO, LOOK, LINKED, LISTED, WAITED, GREETING, OPENER, IN_ORDER, ALONGSIDE, NEWS, ASIDE)": (text) => extractGhPrIntent(text),
   "github pack refs (REF, URL_REF, KIT_BODY_HEADER, ISSUE_ENDPOINT)": (text) => [github.ref.hasRef(text), github.linkedIds(`https://github.com/${text}`), github.ownsGhWrite(["api", text])],
 };
 
@@ -125,7 +135,7 @@ const fixture = process.env.GROWTH_PROBE_TARGETS;
 const targets = fixture ? (await import(pathToFileURL(fixture).href)).default : TARGETS;
 const slow = [];
 for (const [target, run] of Object.entries(targets)) {
-  const shapes = fixture ? Object.entries(SHAPES).slice(0, 1) : Object.entries({ ...SHAPES, ...(SHELL_READER.test(target) ? SHELL_READER_SHAPES : {}) });
+  const shapes = fixture ? Object.entries(SHAPES).slice(0, 1) : Object.entries({ ...SHAPES, ...(SHELL_READER.test(target) ? SHELL_READER_SHAPES : {}), ...(SENTENCE_READER.test(target) ? SENTENCE_SHAPES : {}) });
   for (const [shape, make] of shapes) {
     const label = `${target} / ${shape}`;
     const small = measureOps(run, make(SMALL));

@@ -1,6 +1,6 @@
 # 0099: Merge approval ergonomics — multi-PR user-turn intent, implied draft ready, `ready && merge` pairing, and `--moves` split guidance
 
-Status: accepted 2026-12-17 (user request following live session friction on `#1146`–`#1151` and `#66` where draft PR merges triggered 2–4 confirmation cards per turn despite explicit user prompts). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md).
+Status: accepted 2026-12-17 (user request following live session friction on `#1146`–`#1151` and `#66` where draft PR merges triggered 2–4 confirmation cards per turn despite explicit user prompts). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md). Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).
 
 ## Context
 

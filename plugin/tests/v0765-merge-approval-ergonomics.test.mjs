@@ -82,7 +82,6 @@ test("userTurnAuthorized handles Vietnamese/English merge fillers, Unicode multi
 
   const sepSemi = extractGhPrIntent("Don't merge #1148;merge #1149");
   assert.equal(sepSemi.merge.has("1148"), false);
-  assert.equal(sepSemi.negatedMerge.has("1148"), true);
   assert.equal(sepSemi.merge.has("1149"), true);
 
   writeUserPrompt(
@@ -226,7 +225,6 @@ test("userTurnAuthorized fails closed on implicit prompts, questions, noun/past/
   assert.equal(intentParsed.merge.has("1148"), true);
   assert.equal(intentParsed.merge.has("1149"), true);
   assert.equal(intentParsed.merge.has("1150"), false);
-  assert.equal(intentParsed.negatedMerge.has("1150"), true);
 });
 
 test("same-PR ready && merge pairs stage one clear AP card and standalone ready hold hints bundling", () => {

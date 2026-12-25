@@ -60,6 +60,18 @@ export function isDraft(args) {
   return false;
 }
 
+export function prHead(args) {
+  let head = null;
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index];
+    const inline = word.match(/^(?:--head=|-[dfwe]*H=?)(.*)$/)?.[1];
+    if (word === "--head" || inline === "" || PR_CREATE_VALUE_FLAGS.has(word)) index += 1;
+    const value = word === "--head" || inline === "" ? args[index] : inline;
+    if (value !== undefined) head = value.slice(value.indexOf(":") + 1);
+  }
+  return head;
+}
+
 export function stashVerdict(after) {
   const end = after.indexOf("--");
   const preSep = end < 0 ? after : after.slice(0, end);

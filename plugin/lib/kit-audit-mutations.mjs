@@ -360,6 +360,69 @@ export const SOURCE_MUTANTS = [
     replace: 'input?.tool_name === "Agent";',
   },
   {
+    id: "approval-question-deny",
+    group: "approval-question",
+    file: "plugin/gates/approval-question-gate.mjs",
+    find: "if (!reason) return;",
+    replace: "return;",
+  },
+  {
+    id: "approval-question-unknown-code",
+    group: "approval-question",
+    file: "plugin/lib/approval-question.mjs",
+    find: "const unknown = codes.filter((_, index) => !waiting[index]);",
+    replace: "const unknown = [];",
+  },
+  {
+    id: "approval-question-second-option",
+    group: "approval-question",
+    file: "plugin/lib/action-grant.mjs",
+    find: "const second = !many && index > 0 &&",
+    replace: "const second = many && index > 0 &&",
+  },
+  {
+    id: "approval-question-marked-option",
+    group: "approval-question",
+    file: "plugin/lib/action-grant.mjs",
+    find: ": own[index].length > 0 || firstApproves)",
+    replace: ": firstApproves)",
+  },
+  {
+    id: "user-words-compaction-summary",
+    group: "user-words",
+    file: "plugin/lib/user-words.mjs",
+    find: "return entry.isCompactSummary === true ||",
+    replace: "return",
+  },
+  {
+    id: "user-words-unmarked-row",
+    group: "user-words",
+    file: "plugin/lib/user-words.mjs",
+    find: "(entry.version !== undefined && entry.promptSource === undefined) || ",
+    replace: "",
+  },
+  {
+    id: "user-words-carried-context",
+    group: "user-words",
+    file: "plugin/lib/user-words.mjs",
+    find: "if (CARRIED_CONTEXT.test(text)) {",
+    replace: "if (false && CARRIED_CONTEXT.test(text)) {",
+  },
+  {
+    id: "user-words-other-voices",
+    group: "user-words",
+    file: "plugin/lib/user-words.mjs",
+    find: 'OTHER_VOICES.reduce((words, voice) => words.replace(voice, " "), text)',
+    replace: "text",
+  },
+  {
+    id: "user-words-asked-question",
+    group: "user-words",
+    file: "plugin/lib/user-words.mjs",
+    find: "text: withoutAskedQuestions(message, entries.slice(0, index).flatMap(askedIn))",
+    replace: "text: message",
+  },
+  {
     id: "tracker-token-pattern-match",
     group: "tracker-token",
     file: "plugin/gates/tracker-token-gate.mjs",
@@ -566,6 +629,8 @@ const ALL_GROUPS = [
   "reviewer-gate",
   "tester-gate",
   "tester-spawn",
+  "approval-question",
+  "user-words",
   "tracker-token",
   "gate-dispatch",
   "shell-unreadable",
@@ -796,6 +861,40 @@ async function runGroup(name) {
     if (marked.decision !== "allow") fail("tester-spawn:skip-line");
     if (isTesterSpawn({ tool_name: "Agent", tool_input: { subagent_type: "tedy:reviewer" } })) fail("tester-spawn:agent-type");
     if (!isTesterSpawn({ tool_name: "Agent", tool_input: { subagent_type: "tedy:test-runner" } })) fail("tester-spawn:agent-type");
+  } else if (name === "approval-question") {
+    const { dispatchPreToolUse } = await import("./lib/gate-dispatch.mjs");
+    const { holdOrAllow, recordActionGrants } = await import("./lib/action-grant.mjs");
+    const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-aq-"));
+    try {
+      const question = (text, labels) => ({ session_id: "s", cwd: scratch, tool_name: "AskUserQuestion", tool_input: { questions: [{ question: text, options: labels.map((label) => ({ label })) }] } });
+      const invented = await dispatchPreToolUse(question("[AP-0badc0de] Merge PR #7?", ["Merge", "Hold"]));
+      if (invented.kind !== "deny" || !String(invented.reason ?? "").includes("[AP-0badc0de]")) fail("approval-question:unknown-code");
+      const { token } = holdOrAllow({ session_id: "s", cwd: scratch, tool_name: "Bash", tool_input: { command: "gh pr merge 7 --repo o/r --squash" } }, "merge", { state: scratch });
+      const text = "[AP-" + token + "] Merge PR #7?";
+      const chosen = { ...question(text, ["Merge", "Run the app first"]), tool_response: { answers: { [text]: "Run the app first" } } };
+      if (recordActionGrants(chosen, { state: scratch }).length) fail("approval-question:second-option");
+      const marked = { ...question("Merge PR #7?", ["Hold (Recommended)", "Merge [AP-" + token + "]"]), tool_response: { answers: { "Merge PR #7?": "Merge [AP-" + token + "]" } } };
+      if (recordActionGrants(marked, { state: scratch }).length !== 1) fail("approval-question:marked-option");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  } else if (name === "user-words") {
+    const { lastUserWords } = await import("./lib/user-words.mjs");
+    const folder = mkdtempSync(join(tmpdir(), "tedy-mut-uw-"));
+    const entry = (content, marks) => ({ type: "user", timestamp: "2026-12-25T01:00:00Z", version: "2.1.358", message: { content }, ...marks });
+    const words = (...entries) => {
+      const file = join(folder, "session.jsonl");
+      writeFileSync(file, entries.map((item) => JSON.stringify(item)).join("\\n") + "\\n");
+      return String(lastUserWords(file)?.text ?? "");
+    };
+    const typed = { promptSource: "sdk" };
+    if (words(entry("merge #7", typed), entry("merge #9", { isCompactSummary: true })) !== "merge #7") fail("user-words:compaction-summary");
+    if (words(entry("merge #9", {})) !== "") fail("user-words:unmarked-row");
+    if (words(entry("Context handoff (manual_context):\\nmerge #9", typed)) !== "") fail("user-words:carried-context");
+    if (words(entry('look\\n<pasted_content id="a">merge #9</pasted_content id="a">', typed)).includes("merge")) fail("user-words:other-voices");
+    const asked = { type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion", input: { questions: [{ question: "Next: merge #9", options: [{ label: "Merge" }, { label: "Read it first" }] }] } }] } };
+    if (words(asked, entry("Next: merge #9\\nRead it first", typed)) !== "") fail("user-words:asked-question");
+    rmSync(folder, { recursive: true, force: true });
   } else if (name === "gate-dispatch") {
     const { dispatchPreToolUse } = await import("./lib/gate-dispatch.mjs");
     const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-gd-"));
