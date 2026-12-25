@@ -6202,7 +6202,7 @@
       "date": "2026-12-22",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md). Amended in part (the `--allowedTools` launch of decision 6 and the \"not taken: `bypassPermissions`\" line) by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision 6 now runs with permissions bypassed inside a strict sandbox instead of an `--allowedTools` list) and by [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (the text route no longer decides a stop-and-ask cell on host `claude`; it is kept as a report-only column).",
+      "statusLine": "Status: accepted 2026-12-22 (user-approved mechanical half of the two-PR wave-2 route on `v0.84.0` / Claude Code `2.1.355`, confound-isolated with `+0` changes to any `SKILL.md`, agent file, or `agent-core.md`). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md), [ADR 0105](0105-cycle2-context-session-hygiene-ergonomics-and-eval-hardening.md), [ADR 0106](0106-claude-code-fork-hook-trusted-header-rule-undocumented-payout-eval-and-prior-art-sync.md), and [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md). Amended in part (the `--allowedTools` launch of decision 6 and the \"not taken: `bypassPermissions`\" line) by [ADR 0112](0112-verified-eval-pins-the-daily-models-runs-bypassed-inside-a-strict-sandbox-and-gains-a-task-where-asking-is-wrong.md) (the eval launch of decision 6 now runs with permissions bypassed inside a strict sandbox instead of an `--allowedTools` list) and by [ADR 0113](0113-verified-eval-answers-a-stopped-run-once-and-grades-what-it-builds-after-the-reply.md) (the text route no longer decides a stop-and-ask cell on host `claude`; it is kept as a report-only column). Extended by [ADR 0117](0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md) (the heredoc, function and case half of the unreadable-code refusals this ADR left for a separately approved plan).",
       "decisionBullets": [
         "**Tester shell reads survive redirects (`plugin/gates/tester-gate.mjs`).** Tokenise each segment with `commandWords` and drop unquoted redirects with `withoutRedirects(tokens, quot",
         "**Tester may write helper files in the system temp directory, outside the workspace and any git worktree (`plugin/gates/tester-gate.mjs`).** A `Write` or `Edit` is allowed when bot",
@@ -6237,6 +6237,10 @@
         {
           "id": "0113",
           "kind": "amends"
+        },
+        {
+          "id": "0117",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -6444,6 +6448,38 @@
       "livePaths": [
         "plugin/gates/tester-spawn-gate.mjs",
         "plugin/lib/verify-secret.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0117",
+      "file": "docs/adr/0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md",
+      "title": "The git gate reads literal heredocs, functions and case branches, and refuses a publish verb held in a variable",
+      "date": "2026-12-24",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-24 (the maintainer chose \"loosen and tighten together\" after the counts below; `+0` changes to any `SKILL.md` or agent file). Extends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md), whose first context item left the unreadable-code refusals for a separately approved plan.",
+      "decisionBullets": [
+        "**A quoted heredoc is the code after `-c` or `-e` (`plugin/lib/shell-segments.mjs`).** When a line holds exactly one heredoc operator, its tag is quoted and it feeds the standard i",
+        "**A function body is ordinary commands, and each call is judged with its own arguments (`plugin/lib/shell-function-calls.mjs`).** The head `name() {` is set aside and the body is j",
+        "**Two things stay closed after a definition.** An interpreter or a shell that reads its standard input is refused, because a call may feed it. A `cd`, `pushd` or `popd` is refused,",
+        "**A `case` pattern is not a command.** Patterns made of plain or quoted words are dropped; a pattern that holds a substitution is kept and judged, and so are the branches.",
+        "**`command -v` and `command -V` are lookups.**",
+        "**A publish verb must be literal.** A kit publish script is refused when its write verb is held in a variable, when `--apply` reaches it through one, or when both the script name a"
+      ],
+      "predecessors": [
+        {
+          "id": "0111",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0117"
+      ],
+      "livePaths": [
+        "plugin/lib/shell-function-calls.mjs",
+        "plugin/lib/shell-segments.mjs"
       ],
       "historicalPaths": []
     }
@@ -8008,6 +8044,12 @@
       "target": "0054",
       "kind": "extends",
       "clause": "Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked)"
+    },
+    {
+      "source": "0117",
+      "target": "0111",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0117](0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md) (the heredoc, function and case half o"
     }
   ],
   "movedPaths": {
@@ -14367,6 +14409,15 @@
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
+    "plugin/lib/shell-function-calls.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0117",
+      "governingAdrs": [
+        "0117"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/lib/shell-program-arguments.mjs": {
       "totalAdrs": 2,
       "headAdr": "0108",
@@ -14378,9 +14429,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-segments.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0092",
+      "totalAdrs": 5,
+      "headAdr": "0117",
       "governingAdrs": [
+        "0117",
         "0092",
         "0089",
         "0082",
@@ -22422,6 +22474,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/shell-function-calls.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/shell-segments.mjs",
       "kind": "specifies"
     },
@@ -27092,6 +27149,11 @@
     },
     {
       "from": "plugin/lib/shell-segments.mjs",
+      "to": "plugin/lib/shell-function-calls.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/shell-segments.mjs",
       "to": "plugin/lib/shell-program-arguments.mjs",
       "kind": "imports"
     },
@@ -27103,6 +27165,11 @@
     {
       "from": "plugin/lib/shell-unreadable.mjs",
       "to": "plugin/lib/publish-approval-settings.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/shell-unreadable.mjs",
+      "to": "plugin/lib/shell-function-calls.mjs",
       "kind": "imports"
     },
     {
@@ -30322,6 +30389,16 @@
     },
     {
       "from": "plugin/tests/git-gate-context-mode.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-literal-shell-forms.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-literal-shell-forms.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
@@ -36026,7 +36103,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 283,
+      "totalModules": 284,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

@@ -22,7 +22,7 @@ const refuse = (what, why) => ({ decision: "deny", why, reason: `tedy tester gat
 
 export async function testerShellVerdict(command) {
   const { parts, tooDeep, unclosed } = walkCommands(command, "/");
-  if (tooDeep) return refuse(command, "command substitutions nested too deeply");
+  if (tooDeep) return refuse(command, "command substitutions nested too deeply, or function calls the gate cannot follow");
   if (unclosed) return refuse(command, "a quote, a substitution or an expansion never closes");
   let asked = null;
   for (const { text: segment, comment } of parts) {

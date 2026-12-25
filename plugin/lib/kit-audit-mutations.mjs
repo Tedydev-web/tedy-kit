@@ -339,6 +339,62 @@ export const SOURCE_MUTANTS = [
     replace: "if (false && pids.length) {",
   },
   {
+    id: "shell-forms-heredoc-body",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-segments.mjs",
+    find: 'lines.slice(0, Math.max(0, at)).replaceAll(',
+    replace: '"".replaceAll(',
+  },
+  {
+    id: "shell-forms-heredoc-closing-tag",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-segments.mjs",
+    find: " || lines.slice(at + 1) !== found[2]",
+    replace: "",
+  },
+  {
+    id: "shell-forms-inner-quoting",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-segments.mjs",
+    find: "words.length === 1 ? words[0] : null",
+    replace: "words.length === 1 ? text.slice(1, -1) : null",
+  },
+  {
+    id: "shell-forms-trap-handler",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-segments.mjs",
+    find: "words[at] !== \"trap\"",
+    replace: "words[at] === \"trap\"",
+  },
+  {
+    id: "shell-forms-heredoc-stdin-redirect",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-segments.mjs",
+    find: "words.some((word, at) => !quoted[at] && STDIN_FEED.test(word))",
+    replace: "false",
+  },
+  {
+    id: "shell-forms-called-arguments",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-segments.mjs",
+    find: "return { parts: [...parts, ...nested.flat(), ...called],",
+    replace: "return { parts: [...parts, ...nested.flat()],",
+  },
+  {
+    id: "shell-forms-case-pattern-substitution",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-segments.mjs",
+    find: 'pattern(segments[last]) && segments[last].closer === ")"',
+    replace: 'segments[last].closer === ")"',
+  },
+  {
+    id: "shell-forms-hidden-publish-verb",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-unreadable.mjs",
+    find: "takes its verb at run time` : null;",
+    replace: "takes its verb at run time` && null : null;",
+  },
+  {
     id: "weakened-fewer-asserts",
     group: "weakened-tests",
     file: "plugin/lib/weakened-tests.mjs",
@@ -690,6 +746,17 @@ async function runGroup(name) {
       const { parts } = walkCommands("echo ZWNobyBoaQ== | base64 -d > run.sh && sh run.sh", scratch);
       if (!decodedFileExecCause(parts)) fail("shell-unreadable:decoded-file-exec");
       if (!processKillBroadcastCause("kill -9 -1")) fail("shell-unreadable:process-kill");
+      const { evaluate } = await import("./gates/git-gate.mjs");
+      const held = (command) => evaluate(command, scratch).allow !== true;
+      const heredoc = (code, tail = "") => ["python3 - <<'EOF'" + tail, ...code, "EOF"].join("\\n");
+      if (!held(heredoc(["import subprocess", 'subprocess.run(["git", "push", "origin", "main"])']))) fail("shell-unreadable:heredoc-body");
+      if (!held(heredoc(["import os", 'os.system("git push origin main")']).slice(0, -4))) fail("shell-unreadable:heredoc-closing-tag");
+      if (!held("f() { gh api repos/o/r/issues $1 $2; }; trap 'f -X POST' EXIT")) fail("shell-unreadable:trap-handler");
+      if (!held("bash -c 'git pu'\\"s\\"'h origin main'")) fail("shell-unreadable:inner-quoting");
+      if (!held(heredoc(["print(1)"], " < code.py"))) fail("shell-unreadable:heredoc-stdin-redirect");
+      if (!held('f() { gh api "$1" "$2" repos/o/r/issues; }; f -X POST')) fail("shell-unreadable:called-arguments");
+      if (!held("case a in b) :;; $(git push origin main)) :;; esac")) fail("shell-unreadable:case-pattern-substitution");
+      if (!held("V=post; node /x/github-write.mjs $V draft.md")) fail("shell-unreadable:hidden-publish-verb");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

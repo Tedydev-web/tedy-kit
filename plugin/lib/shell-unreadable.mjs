@@ -2,6 +2,7 @@ import { basename, isAbsolute, resolve } from "node:path";
 import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { INTERPRETER, SHELLS, STDIN_FEED, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "./shell-program-arguments.mjs";
+import { functionHead } from "./shell-function-calls.mjs";
 import { expandHome, splitSegments, substitutions, tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
@@ -19,6 +20,9 @@ export const WRAPPERS = new Map([
   ["command", []],
   ["exec", ["-a"]],
   ["builtin", []],
+  ["noglob", []],
+  ["nocorrect", []],
+  ["coproc", []],
   ["nohup", []],
   ["time", ["-f", "-o"]],
   ["timeout", ["-s", "--signal", "-k", "--kill-after"]],
@@ -49,6 +53,7 @@ export const SHELL_STRING_WRAPPERS = new Set(["watch", "parallel"]);
 export const LOCAL_RUNNERS = new Set(["find", "script", "busybox"]);
 const TRACKER_SCRIPTS = trackerWriters().map((adapter) => adapter.cli);
 export const KIT_SCRIPTS = ["github-write.mjs", ...TRACKER_SCRIPTS, "figma-comments.mjs", "gdoc-comments.mjs", "doc-comment-file.mjs", "publish-batch.mjs"];
+const KIT_SCRIPT_NAME = new RegExp(`(?<![\\w-])(?:${Object.keys({ ...KIT_PUBLISH_WRITE_VERBS, ...KIT_PUBLISH_APPLY_VERBS }).map((script) => script.replace(/\.mjs$/, "")).join("|")})(?![\\w-])`);
 const FIND_EXEC = /^-(?:exec|execdir|ok|okdir)$/;
 const SUDO_SHELL = /^(?:-[a-zA-Z]*[si]|--shell|--login)$/;
 const EVAL_WORDS = new Set(["eval", "source", ".", "alias", "function"]);
@@ -112,10 +117,13 @@ export function envRunChildOffset(tokens, start = 0) {
   return split !== -1 && split + 1 < tokens.length ? split + 1 : -1;
 }
 
+export const definesFunction = (segment) => functionHead(segment) !== "";
+
 export function strippedWords(segment, keep = new Set()) {
   const quoted = [];
   const all = tokenize(segment, quoted);
-  let at = 0;
+  const head = functionHead(segment);
+  let at = head ? head.trim().split(/\s+/).length : 0;
   for (;;) {
     for (let skip = 1; skip; at += skip) {
       while (at < all.length && (ENV_ASSIGNMENT.test(all[at]) || /^[({!]+$/.test(all[at]))) at += 1;
@@ -129,6 +137,7 @@ export function strippedWords(segment, keep = new Set()) {
       continue;
     }
     const wrapperName = basename(all[at] ?? "");
+    if (wrapperName === "command" && /^-[vV]$/.test(all[at + 1] ?? "")) break;
     const flags = keep.has(wrapperName) ? undefined : WRAPPERS.get(wrapperName);
     if (!flags) break;
     let positionals = WRAPPER_ARGUMENTS.get(wrapperName) ?? 0;
@@ -181,6 +190,21 @@ export function kitScriptCall(segment) {
   if (!INTERPRETER.test(program)) return null;
   const { script, index } = scriptOperand(program, args);
   return script !== undefined && KIT_SCRIPTS.includes(basename(script)) ? { words: [basename(script), ...args.slice(index + 1)], viaXargs } : null;
+}
+
+export function hiddenVerbCause(segment, assigned = "") {
+  if (!segment.includes("$") && !segment.includes("`")) return null;
+  const [script, verb = "", ...rest] = kitScriptCall(segment)?.words ?? [];
+  if (!script) {
+    const [word = "", ...args] = strippedTokens(segment);
+    const hidden = INTERPRETER.test(basename(word)) ? variableScriptArguments(basename(word), args) : null;
+    return hidden && /[$`]/.test(hidden[0] ?? "") && KIT_SCRIPT_NAME.test(assigned) ? `interpreter "${shortToken(basename(word))}" takes a kit script and its verb at run time` : null;
+  }
+  const writes = KIT_PUBLISH_WRITE_VERBS[script];
+  const applies = KIT_PUBLISH_APPLY_VERBS[script];
+  const applied = rest.includes("--apply") || (/--apply\b/.test(assigned) && rest.some((word) => /^\$(?:\w+|\{[^}]*\}|[@*])$/.test(word)));
+  if (/[$`]/.test(verb)) return writes || (applies && applied) ? `kit script "${script}" takes its verb at run time` : null;
+  return applies?.includes(verb) && applied && !rest.includes("--apply") ? `kit script "${script}" takes --apply at run time` : null;
 }
 
 export function dataOnlySegment(segment) {

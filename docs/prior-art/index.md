@@ -12,14 +12,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 43 entries
 - frontend: 5 entries
 - governance: 39 entries
-- guardrails: 65 entries
+- guardrails: 67 entries
 - infra: 11 entries
 - platform: 44 entries
 - product-pm: 9 entries
 - qa: 21 entries
 - release: 13 entries
 - research: 9 entries
-- security: 40 entries
+- security: 41 entries
 - testing: 35 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -1263,6 +1263,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Take design rationale from commits and PR discussions (why line 9)
   - Not taken
   - Not taken
+- [Dicklesworthstone/destructive_command_guard](dicklesworthstone-destructive-command-guard.md): you change how a PreToolUse gate reads shell text (heredocs, inline code, compound commands), or weigh a parser per language against a narrow accepted shape
+  - Take the receiver of a heredoc from the command line, never from the body, and accept only receivers whose options the gate can already parse
+  - Judging bodies language by language brings a steady flow of false refusals. Reuse the rules the gate has for `-c` and `-e` code, and leave every other receiver refused
 - [dmno-dev/varlock](dmno-dev-varlock.md): letting AI coding agents inspect environment configuration and run commands without exposing secret values in model context or transcripts
   - Default-sensitive classification that separates safe structural config (ports, booleans, credential-stripped URIs) from redacted secrets lets agents reason about `.env` without reading plaintext values
   - Always parse and strip userinfo credentials and sensitive query params from connection URIs even on non-sensitive-looking keys, and scrub error messages as well as stdout
@@ -1418,6 +1421,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Honor Codex `0.179.0` strict hook wire envelopes (`SessionStart(compact)` queued after compaction, `#[serde(deny_unknown_fields)]` on `PostToolUse` and matcher-less `Stop` `{ decision
 - [openqodex/openqodex](openqodex.md): you verify reviewer source quotes deterministically (`±2` line window), compare planted-bug vs real-PR recall, or prevent fail-open `incomplete` review receipts
   - Verify reviewer source quotes mechanically within a `±2` line window (`verifyFindingQuotes`), never treat planted-bug scores as real-PR proof, and keep errored/`BLOCKED` reviewer lenses fail-visible (`ADR 0057`)
+- [oraios/serena](oraios-serena.md): you consider a hook that nudges or refuses a tool call to change which tool the agent picks, or weigh what a refusal costs when the command also did other work
+  - A refusal drops the whole command, so a gate should refuse for what a command does and not for how it is spelled
 - [orwa-mahmoud/nightshift](orwa-mahmoud-nightshift.md): designing an unattended or long agent run that must not stop early, must park owner decisions instead of asking, and must leave a per-item receipt
   - A Stop hook that blocks until a file-backed checklist is empty and its evidence files exist (STOP file and deadline the only other releases; unreadable list counts as open) turns "Done" into a check
   - Stall guard keeps blocking by default; only an owner-edited, hook-guarded rule may auto-release
@@ -2038,6 +2043,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
   - A placeholder secret bound to host, header and HTTPS gives a refusal that says exactly what to change
   - If the decision service cannot record an approval, nothing leaves, and the refusal says so
+- [Dicklesworthstone/destructive_command_guard](dicklesworthstone-destructive-command-guard.md): you change how a PreToolUse gate reads shell text (heredocs, inline code, compound commands), or weigh a parser per language against a narrow accepted shape
+  - Take the receiver of a heredoc from the command line, never from the body, and accept only receivers whose options the gate can already parse
+  - Judging bodies language by language brings a steady flow of false refusals. Reuse the rules the gate has for `-c` and `-e` code, and leave every other receiver refused
 - [dmno-dev/varlock](dmno-dev-varlock.md): letting AI coding agents inspect environment configuration and run commands without exposing secret values in model context or transcripts
   - Default-sensitive classification that separates safe structural config (ports, booleans, credential-stripped URIs) from redacted secrets lets agents reason about `.env` without reading plaintext values
   - Always parse and strip userinfo credentials and sensitive query params from connection URIs even on non-sensitive-looking keys, and scrub error messages as well as stdout

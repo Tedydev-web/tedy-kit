@@ -683,7 +683,7 @@ test("a shell or interpreter reading code from a heredoc or from stdin is sent b
     "bash - <<EOF\ngit push origin main\nEOF",
     "bash 2>/dev/null <<EOF\ngit push origin main\nEOF",
     "python3 - <<EOF\nprint(1)\nEOF",
-    "python3 -I <<'EOF'\nprint(1)\nEOF",
+    "python3 -I <<EOF\nprint(1)\nEOF",
     "node <<EOF\nconsole.log(1)\nEOF",
     "bash <script.sh",
     "bash > out.log",
@@ -731,7 +731,7 @@ test("pushExempt matches symlinked paths and linked worktrees of an exempt repos
 test("git-gate unreadable rejections pinpoint the specific offending construct without weakening refusal", () => {
   const cases = [
     ["eval 'git status'", /builtin "eval"/, /git -c alias\/core/],
-    ["python3 - <<'PY'\nprint(1)\nPY", /interpreter "python3" reads code/, /builtin "eval"/],
+    ["python3 - <<PY\nprint(1)\nPY", /interpreter "python3" reads code/, /builtin "eval"/],
     ["node -e 'console.log(\"gh\")'", /inline "node" code mentions gh\/GitHub or spawns a guarded CLI/, /heredoc or stdin/],
     ["bash <<'EOF'\ngit status\nEOF", /shell "bash" runs code/, /git -c alias\/core/],
     ["git -c core.sshCommand=evil fetch", /git -c alias\/core/, /builtin "eval"/],

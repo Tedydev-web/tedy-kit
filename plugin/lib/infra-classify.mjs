@@ -171,7 +171,7 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
     return { worst: finding, findings: [finding] };
   }
   const { parts, tooDeep, unclosed } = walkCommands(command, cwd);
-  const findings = tooDeep || unclosed ? [{ tool: "shell", cls: "X", why: tooDeep ? "command substitutions nested too deeply" : "a quote, a substitution or an expansion never closes, or the shell's reading is unclear (a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair)", unchecked: true, segment: command.slice(0, 200), tier: "implicit" }] : [];
+  const findings = tooDeep || unclosed ? [{ tool: "shell", cls: "X", why: tooDeep ? "command substitutions nested too deeply, or function calls the gate cannot follow" : "a quote, a substitution or an expansion never closes, or the shell's reading is unclear (a # or a << inside parentheses or square brackets, a heredoc tag that is not one plain or quoted word, a backtick inside a backtick pair)", unchecked: true, segment: command.slice(0, 200), tier: "implicit" }] : [];
   const decodedExecWhy = decodedFileExecCause(parts);
   if (decodedExecWhy) {
     findings.push({ tool: "shell", cls: "X", why: decodedExecWhy, unchecked: true, segment: command.slice(0, 200), tier: "implicit" });
