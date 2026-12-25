@@ -14,11 +14,11 @@ The plugin holds no personal or project data. Everything that belongs to one use
 ## Install
 
 ```text
-/plugin marketplace add Tedydev-web/tedy-kit#v0.87.1
+/plugin marketplace add Tedydev-web/tedy-kit#v0.88.0
 /plugin install tedy@tedy-kit
 ```
 
-The `#v0.87.1` pins a release: the plugin changes only when you move the pin and run `claude plugin marketplace update tedy-kit`.
+The `#v0.88.0` pins a release: the plugin changes only when you move the pin and run `claude plugin marketplace update tedy-kit`.
 
 ### Local release worktree
 
