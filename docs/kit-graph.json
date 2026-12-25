@@ -6123,7 +6123,7 @@
       "date": "2026-12-18",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 3 mechanical audit, gate, and smoke upgrade on `v0.83.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md` or `agent-core.md`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (adding read-only `git worktree list`, `git sparse-checkout list`, `node -v` and seven source mutants, `50` in total).",
+      "statusLine": "Status: accepted 2026-12-18 (user-approved Chặng 3 mechanical audit, gate, and smoke upgrade on `v0.83.0` / Claude Code `2.1.352`, strictly confound-isolated with `+0` changes to `SKILL.md` or `agent-core.md`). Extends [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md), [ADR 0102](0102-code-proof-wave1-sync-precheck-helper-freeze-real-mutation-and-defang.md), and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (adding read-only `git worktree list`, `git sparse-checkout list`, `node -v` and seven source mutants, `50` in total). Extended by [ADR 0118](0118-the-reviewer-gate-lists-the-read-flags-it-allows-and-refuses-words-the-shell-builds.md).",
       "decisionBullets": [
         "**Close gate mutation radar to `12/12` (`uncovered=0`) and enforce it as an audit ratchet (`plugin/lib/kit-audit-mutations.mjs`, `plugin/lib/kit-audit.mjs`):**",
         "Add 21 real `count === 1` source mutants (`43` total) covering every single gate file in `plugin/gates/*.mjs` (`context-firewall-gate`, `git-gate`, `host-write-gate`, `infra-gate`,",
@@ -6149,6 +6149,10 @@
       "successors": [
         {
           "id": "0111",
+          "kind": "extends"
+        },
+        {
+          "id": "0118",
           "kind": "extends"
         }
       ],
@@ -6489,6 +6493,37 @@
       "livePaths": [
         "plugin/lib/shell-function-calls.mjs",
         "plugin/lib/shell-segments.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0118",
+      "file": "docs/adr/0118-the-reviewer-gate-lists-the-read-flags-it-allows-and-refuses-words-the-shell-builds.md",
+      "title": "The reviewer gate lists the read flags it allows, and refuses words the shell builds",
+      "date": "2026-12-25",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-25 (the maintainer approved a five-line plan after the count below; `+0` changes to any `SKILL.md` or agent file). Extends [ADR 0109](0109-full-12of12-gate-mutation-radar-reviewer-git-remote-and-live-preskill-smoke.md).",
+      "decisionBullets": [
+        "**Allowed flags are listed for the programs that can write or run something (`plugin/lib/read-only-flags.mjs`):** `sort`, `uniq`, `tree`, `base64`, `file`, `rg` and `git grep`, and",
+        "**`uniq` reads standard input only**, because its second file name is its output.",
+        "**The other git reads keep a list of refused options.** This departs from the approved plan, which named them too. `3,420` runs of `19` read subcommands with every shortened spelli",
+        "**A word the shell builds is refused when it could become an option.** A variable is refused unless it sits inside double quotes after literal text; `$?` passes. `${(` and `${${` a",
+        "**`<>` is a write**, and `&1` or `&2` is a stream only when it is unquoted and joined to its `>`. An operator inside quotes is text, so `rg '>[A-Z]' src` passes; the old gate refus",
+        "**`gh api` options bundled behind `-i` are read** as the git gate reads them. `printf -v` is refused, and `review-calibration.mjs` passes its two revisions to git after `--end-of-o"
+      ],
+      "predecessors": [
+        {
+          "id": "0109",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0118"
+      ],
+      "livePaths": [
+        "plugin/lib/read-only-flags.mjs"
       ],
       "historicalPaths": []
     },
@@ -8094,6 +8129,12 @@
       "target": "0111",
       "kind": "extends",
       "clause": "Extended by [ADR 0117](0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md) (the heredoc, function and case half o"
+    },
+    {
+      "source": "0118",
+      "target": "0109",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0118](0118-the-reviewer-gate-lists-the-read-flags-it-allows-and-refuses-words-the-shell-builds.md)"
     },
     {
       "source": "0119",
@@ -14014,6 +14055,15 @@
           ]
         }
       ],
+      "historicalAdrs": []
+    },
+    "plugin/lib/read-only-flags.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0118",
+      "governingAdrs": [
+        "0118"
+      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/record-lock.mjs": {
@@ -22533,6 +22583,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/read-only-flags.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/review-run-approval.mjs",
       "kind": "specifies"
     },
@@ -24004,6 +24059,11 @@
     {
       "from": "plugin/gates/reviewer-gate.mjs",
       "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/gates/reviewer-gate.mjs",
+      "to": "plugin/lib/read-only-flags.mjs",
       "kind": "imports"
     },
     {
@@ -32357,6 +32417,26 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/reviewer-gate-flag-lists.test.mjs",
+      "to": "plugin/gates/reviewer-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/reviewer-gate-flag-lists.test.mjs",
+      "to": "plugin/gates/tester-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/reviewer-gate-flag-lists.test.mjs",
+      "to": "plugin/lib/read-only-flags.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/reviewer-gate-flag-lists.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/reviewer-gate.test.mjs",
       "to": "plugin/agents/reviewer.md",
       "kind": "tests"
@@ -36287,7 +36367,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 286,
+      "totalModules": 287,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {
