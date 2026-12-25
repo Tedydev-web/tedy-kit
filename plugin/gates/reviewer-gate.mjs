@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CLI_CAPABILITIES, REVIEWER_READ_SCRIPTS, isTrustedScriptPath, real } from "../lib/cli-registry.mjs";
 import { commandHead, head } from "../lib/gate-log-call.mjs";
 import { ask, deny, logGate, readHookInput } from "../lib/hook-io.mjs";
+import { OPTION_NAME_START, READ_FLAGS, shellBuiltWord, unlistedFindTest, unlistedFlag } from "../lib/read-only-flags.mjs";
 import { expandHome, scanParts, substitutions, tokenize } from "../lib/shell-segments.mjs";
 import { hasPromptStringExpansion, hasSubscriptCommandExec } from "../lib/shell-unreadable.mjs";
 
@@ -11,10 +12,12 @@ const SCRIPTS_DIR = real(fileURLToPath(new URL("../scripts", import.meta.url)));
 const PLAIN_READS = new Set(["rg", "grep", "egrep", "fgrep", "fd", "find", "ls", "cat", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "nl", "file", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "printf", "true", "test", "which", "date", "tree", "sed", "base64"]);
 const GIT_READS = new Set(["blame", "log", "show", "diff", "grep", "ls-files", "ls-tree", "rev-parse", "merge-base", "cat-file", "status", "rev-list", "describe", "shortlog", "show-ref", "name-rev", "for-each-ref", "diff-tree", "check-ignore"]);
 const GH_READS = { pr: ["view", "diff", "list", "checks", "status"], issue: ["view", "list"], repo: ["view"], search: ["code", "prs", "issues", "commits", "repos"], run: ["view", "list"] };
-const FIND_WRITES = new Set(["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls"]);
+const GREP_CONFIG_FLAG = /^--(?:config|filter|pager|save-config|view)(?:=|$)/;
 const FD_EXEC_FLAG = /^(?:-[A-Za-z0-9]*[xX]|--exec(?:-batch)?(?:=|$))/;
 const SED_RANGE = /^(\d+|\$)(,(\d+|\$))?p$/;
 const isSedPrintRanges = (script) => Boolean(script) && script.split(";").every((part) => SED_RANGE.test(part));
+const GLOB_SAFE = new Set(["ls", "cat", "head", "tail", "wc", "cut", "tr", "nl", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "true", "which", "grep", "egrep", "fgrep", "cd", "pushd", "popd"]);
+const EVALUATES_NAMES = new Set(["test", "printf"]);
 const SAFE_SINK = new Set(["/dev/null", "&1", "&2"]);
 const SHELL_LOOPS = new Set(["for", "while", "until", "select"]);
 const NETWORK = new Set(["curl"]);
@@ -24,9 +27,10 @@ export const isReviewer = (input) => (input.tool_name === "Bash" || input.tool_n
 
 const refuse = (segment, why) => ({ decision: "deny", why, reason: `tedy reviewer gate: the reviewer is read-only, so "${segment}" is refused (${why}). ${INSTEAD}` });
 
-function redirectProblem(tokens) {
+function redirectProblem(tokens, quoted) {
   const args = [];
   for (let index = 0; index < tokens.length; index += 1) {
+    if (/^\d*<>/.test(tokens[index]) && !quoted[index]) return { args, problem: "<> opens a file for writing; read it with < or name it as an argument" };
     const match = tokens[index].match(/^(\d*|&)(>>?)(.*)$/);
     if (!match) {
       args.push(tokens[index]);
@@ -38,13 +42,21 @@ function redirectProblem(tokens) {
   return { args, problem: null };
 }
 
+function listProblem(program, args) {
+  const flag = READ_FLAGS[program] ? unlistedFlag(args, READ_FLAGS[program]) : null;
+  if (flag === null) return null;
+  if (!flag.startsWith("-")) return `${program} writes to its second file; pipe into ${program} without a file name`;
+  return `${flag} is not on the reviewer's list of ${program} read flags; some ${program} flags run a program or write a file, so spell a read flag in full or drop it`;
+}
+
 function plainProblem(word, args) {
   if (hasSubscriptCommandExec(word, args)) return "array subscript or arithmetic evaluates a command substitution";
-  if (word === "rg" && args.some((arg) => arg === "--pre" || arg.startsWith("--pre="))) return "rg --pre runs a program";
-  if (word === "find" && args.some((arg) => FIND_WRITES.has(arg) || arg.startsWith("-fprint"))) return "find with -exec or -delete changes files";
+  const unlisted = listProblem(word, args);
+  if (unlisted) return unlisted;
+  const test = word === "find" ? unlistedFindTest(args) : undefined;
+  if (test) return `find ${test} is not on the reviewer's list of find tests; -exec, -delete, -rm and -fprint change files or run a program`;
+  if (/grep$/.test(word) && args.some((arg) => GREP_CONFIG_FLAG.test(arg))) return "that grep option runs a program or writes a file";
   if (word === "fd" && args.some((arg) => FD_EXEC_FLAG.test(arg))) return "fd --exec runs a program";
-  if (word === "sort" && args.some((arg) => arg.startsWith("--output") || /^-[^-]*o/.test(arg))) return "sort -o writes a file";
-  if (word === "base64" && args.some((arg) => arg.startsWith("--output") || /^-[^-]*o/.test(arg))) return "base64 -o writes a file";
   if (word === "sed") {
     const flags = args.filter((arg) => arg.startsWith("-"));
     const scripts = args.filter((arg) => !arg.startsWith("-"));
@@ -138,6 +150,8 @@ export function gitVerdict(segment, args) {
   if (sub === "worktree") return rest[0] === "list" && rest.slice(1).every((arg) => WORKTREE_LIST_FLAGS.has(arg)) ? { decision: "allow" } : refuse(segment, "only read-only git worktree list is allowed");
   if (sub === "sparse-checkout") return rest.length === 1 && rest[0] === "list" ? { decision: "allow" } : refuse(segment, "only read-only git sparse-checkout list is allowed");
   if (!GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);
+  const unlisted = listProblem(`git ${sub}`, rest);
+  if (unlisted) return refuse(segment, unlisted);
   if (
     rest.some(
       (arg) =>
@@ -145,7 +159,6 @@ export function gitVerdict(segment, args) {
         arg === "--ext-diff" ||
         arg === "--textconv" ||
         arg.startsWith("-O") ||
-        arg.startsWith("--open-files-in-pager") ||
         arg.startsWith("--exec") ||
         arg.startsWith("--upload-pack") ||
         arg.startsWith("--config-env"),
@@ -175,7 +188,7 @@ export function ghVerdict(segment, args) {
     const all = [action, ...rest];
     if (all.some((arg) => /^\/?graphql\/?$/i.test(arg ?? ""))) return refuse(segment, "gh api graphql can mutate");
     for (let index = 0; index < all.length; index += 1) {
-      const arg = all[index] ?? "";
+      const arg = (all[index] ?? "").replace(/^-i+(?=[A-Za-z])/, "-");
       const method = arg === "-X" || arg === "--method" ? all[index + 1] : arg.match(/^(?:-X|--method=)(.+)$/)?.[1];
       if (method !== undefined && method.toUpperCase() !== "GET") return refuse(segment, `gh api ${method} writes`);
       if (/^-[fF]/.test(arg) || /^--(field|raw-field|input)\b/.test(arg)) return refuse(segment, "gh api with fields sends a request body");
@@ -209,15 +222,24 @@ function nodeVerdict(segment, args, cwd, example) {
   return { decision: "allow" };
 }
 
+function globCanAct(program, before, glob) {
+  if (EVALUATES_NAMES.has(program)) return !before.startsWith("./");
+  if (GLOB_SAFE.has(program) || !OPTION_NAME_START.test(before)) return false;
+  return !(program === "rg" && /^[^/]*\.\w+$/.test(glob()));
+}
+
 function segmentVerdict(segment, cwd, example) {
-  const tokens = tokenize(segment);
+  const quoted = [];
+  const tokens = tokenize(segment, quoted);
   if (!tokens.length) return { decision: "allow" };
-  const { args: words, problem } = redirectProblem(tokens);
+  const { args: words, problem } = redirectProblem(tokens, quoted);
   if (problem) return refuse(segment, problem);
   const [word, ...args] = words;
   if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) return refuse(segment, "an environment assignment can change what a program runs; inline literal paths, refs, and flags directly without NAME=value");
   if (SHELL_LOOPS.has(word)) return refuse(segment, `${word} loops are not allowed; pass multiple paths directly to rg, git diff, head, or Read instead`);
   if (word === "tee") return refuse(segment, "tee writes to a file; omit tee and pipe directly to head, tail, or rg instead");
+  const built = shellBuiltWord(segment, (before, glob) => globCanAct(word, before, glob));
+  if (built) return refuse(segment, `the shell expands ${built}, and the result could be an option; write the value out, put a pattern in single quotes, or start a glob with ./`);
   if (word === "cd") return { decision: "allow", nextDir: resolve(cwd, expandHome(args.filter((arg) => arg !== "--").find((arg) => !/^-[LPe@]+$/.test(arg)) ?? "~")) };
   if (["pushd", "popd"].includes(word)) return { decision: "allow" };
   if (word === "git") return gitVerdict(segment, args);

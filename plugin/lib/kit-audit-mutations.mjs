@@ -227,6 +227,55 @@ export const SOURCE_MUTANTS = [
     replace: 'if (false && !GIT_READS.has(sub)) return refuse(segment, `git ${sub ?? ""} is not a read`);',
   },
   {
+    id: "reviewer-gate-unlisted-long-flag",
+    group: "reviewer-gate",
+    file: "plugin/lib/read-only-flags.mjs",
+    find: "else if (!long.has(name)) return arg;",
+    replace: "else if (false) return arg;",
+  },
+  {
+    id: "reviewer-gate-unlisted-short-flag",
+    group: "reviewer-gate",
+    file: "plugin/lib/read-only-flags.mjs",
+    find: "if (found < 0) return arg;",
+    replace: "if (found < 0) break;",
+  },
+  {
+    id: "reviewer-gate-find-test",
+    group: "reviewer-gate",
+    file: "plugin/lib/read-only-flags.mjs",
+    find: "!FIND_READS.has(arg)",
+    replace: "false",
+  },
+  {
+    id: "reviewer-gate-second-file",
+    group: "reviewer-gate",
+    file: "plugin/lib/read-only-flags.mjs",
+    find: "return operands > maxOperands ? args.at(-1) : null;",
+    replace: "return null;",
+  },
+  {
+    id: "reviewer-gate-shell-built-word",
+    group: "reviewer-gate",
+    file: "plugin/gates/reviewer-gate.mjs",
+    find: "if (built) return refuse",
+    replace: "if (false) return refuse",
+  },
+  {
+    id: "reviewer-gate-planted-name",
+    group: "reviewer-gate",
+    file: "plugin/gates/reviewer-gate.mjs",
+    find: "/^[^/]*\\.\\w+$/.test(glob())",
+    replace: "/\\.\\w+$/.test(glob())",
+  },
+  {
+    id: "reviewer-gate-read-write-redirect",
+    group: "reviewer-gate",
+    file: "plugin/gates/reviewer-gate.mjs",
+    find: "if (/^\\d*<>/.test(tokens[index]) && !quoted[index])",
+    replace: "if (false)",
+  },
+  {
     id: "tester-gate-symlink-escape",
     group: "tester-gate",
     file: "plugin/gates/tester-gate.mjs",
@@ -671,6 +720,16 @@ async function runGroup(name) {
     if (gitVerdict("git commit -m x", ["commit", "-m", "x"]).decision !== "deny") fail("reviewer-gate:non-read-git");
     if (gitVerdict("git worktree list", ["worktree", "list"]).decision !== "allow") fail("reviewer-gate:worktree-read");
     if (gitVerdict("git worktree add ../x", ["worktree", "add", "../x"]).decision !== "deny") fail("reviewer-gate:worktree-mutate");
+    const { reviewerVerdict } = await import("./gates/reviewer-gate.mjs");
+    const refused = (command) => reviewerVerdict(command, "/repo").decision === "deny";
+    if (refused("sort -rn -k 2 a.txt") || refused("rg -n -e '--x' src") || refused("find src -name x")) fail("reviewer-gate:listed-read");
+    if (!refused("sort --outp=o a.txt") || !refused("git grep --open=./p needle")) fail("reviewer-gate:unlisted-long-flag");
+    if (!refused("tree -Lo 2 o") || !refused("git grep -iO./p needle")) fail("reviewer-gate:unlisted-short-flag");
+    if (!refused("find sub -rm")) fail("reviewer-gate:find-test");
+    if (!refused("uniq a.txt o")) fail("reviewer-gate:second-file");
+    if (!refused("git log \${Y:---output=o}") || !refused("rg needle *")) fail("reviewer-gate:shell-built-word");
+    if (!refused("rg needle */*.ts") || refused("rg needle *.ts")) fail("reviewer-gate:planted-name");
+    if (!refused("cat a.txt 1<>o")) fail("reviewer-gate:read-write-redirect");
   } else if (name === "tester-gate") {
     const { testerShellVerdict, testerWriteVerdict } = await import("./gates/tester-gate.mjs");
     const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-tg-"));
