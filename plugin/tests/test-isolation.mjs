@@ -34,4 +34,20 @@ export const HOST_SESSION_MARKERS = [
   "GEMINI_CLI_HOME",
   "TEDY_SESSION_ID",
 ];
-for (const name of HOST_SESSION_MARKERS) delete process.env[name];
+const PLACES_BESIDE_HOME = [
+  "CODEX_HOME",
+  "OP_SYNC_DIR",
+  "TEDY_CLAUDE_PROJECTS_DIR",
+  "TEDY_CODEX_DIR",
+  "TEDY_DEV_DIR",
+  "TEDY_GEMINI_MD",
+  "TEDY_RUNTIME_POOLS",
+  "TEDY_SHARED_CORE",
+  "TEDY_T3_SETTINGS",
+  "TEDY_TRANSCRIPTS_DIR",
+  "USERPROFILE",
+  "XDG_CONFIG_HOME",
+  "XDG_RUNTIME_DIR",
+  "XDG_STATE_HOME",
+];
+for (const name of [...HOST_SESSION_MARKERS, ...PLACES_BESIDE_HOME]) delete process.env[name];
