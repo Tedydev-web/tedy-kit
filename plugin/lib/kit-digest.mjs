@@ -391,12 +391,19 @@ function messageIdFamily(id) {
   return null;
 }
 
-export function cacheReadMultiplier(model) {
-  const m = String(model ?? "").trim().toLowerCase();
-  if (/^claude-fable-5(?:[.-]|\[|$)/.test(m)) return 0.025;
-  if (/^(?:claude-(?:opus|sonnet)-5-5(?:[.-]|\[|$)|gemini-4-)/.test(m)) return 0.05;
-  return 0.1;
+const HIGHEST_CACHE_READ_PRICE = 0.1;
+const CACHE_READ_PRICES = [
+  [0.025, /^claude-(?:fable|mythos)-5-[12]$/],
+  [0.05, /^(?:claude-(?:opus|sonnet)-5-[56]|gemini-4-.+)$/],
+  [HIGHEST_CACHE_READ_PRICE, /^claude-(?:(?:fable|mythos|opus|sonnet)-5|(?:opus|sonnet)-4(?:-\d)?|haiku-[45]-5)$/],
+];
+
+function knownCacheReadPrice(model) {
+  const name = String(model ?? "").trim().toLowerCase().replace(/\[\w+\]$/, "").replace(/-\d{8}$/, "");
+  return CACHE_READ_PRICES.find(([, models]) => models.test(name))?.[0];
 }
+
+export const cacheReadMultiplier = (model) => knownCacheReadPrice(model) ?? HIGHEST_CACHE_READ_PRICE;
 
 function classifyNativeCacheMissReason(reason, { gapMs = 0, used1h = false } = {}) {
   const r = String(reason ?? "").trim().toLowerCase();
@@ -664,6 +671,7 @@ export function compareCacheCost(entries, since) {
   let cacheWrite1h = 0;
   let cacheRead = 0;
   let weightedCacheReadUnits = 0;
+  const unpricedCacheReads = new Map();
   let output = 0;
   for (const e of deduped) {
     uncachedInput += Number(e.usage?.input_tokens) || 0;
@@ -673,6 +681,7 @@ export function compareCacheCost(entries, since) {
     cacheWrite1h += e1h;
     cacheRead += cr;
     weightedCacheReadUnits += cr * cacheReadMultiplier(e.model);
+    if (cr && knownCacheReadPrice(e.model) === undefined) unpricedCacheReads.set(e.model || "unknown", (unpricedCacheReads.get(e.model || "unknown") ?? 0) + cr);
     output += Number(e.usage?.output_tokens) || 0;
   }
   const cacheWrite5m = Math.max(0, cacheWrite - cacheWrite1h);
@@ -691,6 +700,7 @@ export function compareCacheCost(entries, since) {
     cacheRead,
     output,
     effectiveInputMultiplier,
+    unpricedCacheReads: Object.fromEntries(unpricedCacheReads),
     uncachedToOutputRatio,
     savingsPct,
     coldExtraTokens: forensics.coldExtraTokens,
@@ -1170,6 +1180,7 @@ export async function check(argv = process.argv.slice(2), deps = {}) {
     `TTL 1h G/W (break-even ${forensics.breakEvenGw}): main=${forensics.ttlEconomics.main.gwRatio} (1hW=${forensics.ttlEconomics.main.ephemeral1h}, rescued=${forensics.ttlEconomics.main.rescued1hReads}), subagents=${forensics.ttlEconomics.subagents.gwRatio} (1hW=${forensics.ttlEconomics.subagents.ephemeral1h}, rescued=${forensics.ttlEconomics.subagents.rescued1hReads}).`,
     `Drops: compactions=${forensics.drops.compactions}, warmDrops=${forensics.drops.warmDrops} (claude=${forensics.drops.claudeWarmDrops}, agyCollapse=${forensics.drops.agyWarmCollapse}, retroHits=${forensics.drops.agyRetroHits}), coldDrops=${forensics.drops.coldDrops}, modelSwitches=${forensics.drops.realModelSwitches} (drops=${forensics.drops.modelSwitchDrops}), thinkingSwitches=${forensics.drops.thinkingSwitches} (drops=${forensics.drops.thinkingSwitchDrops}), proxyShifts=${forensics.drops.proxyFamilyShifts}, rereadWaste=${forensics.readWaste.rereadWaste} (postCompact=${forensics.readWaste.postCompactRereads}).`,
     `Counterfactual cache cost: savings=${cacheCost.savingsPct}%, effectiveInputMultiplier=${cacheCost.effectiveInputMultiplier}x, (uncached+cacheWrite)/output=${cacheCost.uncachedToOutputRatio}, coldExtraTokens=${cacheCost.coldExtraTokens}, coldExtraSpendUnits=${cacheCost.coldExtraSpendUnits}.`,
+    ...(Object.keys(cacheCost.unpricedCacheReads).length ? [`No known cache price, counted at ${HIGHEST_CACHE_READ_PRICE}x: ${Object.entries(cacheCost.unpricedCacheReads).map(([name, tokens]) => `${name} (${formatCompactCount(tokens)} tokens read)`).join(", ")}. Add it to CACHE_READ_PRICES in kit-digest.mjs.`] : []),
     ...(Object.keys(forensics.missReasons).length ? [`Native cache_miss_reason: ${Object.entries(forensics.missReasons).map(([k, v]) => `${k}=${v}`).join(", ")} (missedTokens=${forensics.cacheMissedInputTokens}).`] : []),
     `Transcript forensics (7 dimensions): ${txDimSummary}.`,
     `Context ceiling: >200K=${forensics.ceiling.over200k}, >250K=${forensics.ceiling.over250k}, >400K=${forensics.ceiling.over400k}, syntheticSkipped=${forensics.syntheticSkipped}.`,
