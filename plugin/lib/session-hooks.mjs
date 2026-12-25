@@ -307,6 +307,8 @@ function summarizeExternalWrite(cmd) {
   return "";
 }
 
+const ANSWER_CUT = 140;
+
 export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (!Array.isArray(entries) || !entries.length) return "";
   const askMap = new Map();
@@ -376,6 +378,17 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     for (const pm of str.matchAll(/\bPR\s+#(\d+)\b/gi)) prs.add(`#${pm[1]}`);
   };
 
+  const shareAnswerCut = (answers) => {
+    const kept = answers.map((answer) => answer.replace(/\s+/g, " "));
+    let room = ANSWER_CUT - 2 * (kept.length - 1);
+    const shortestFirst = [...kept.keys()].sort((a, b) => kept[a].length - kept[b].length);
+    shortestFirst.forEach((index, done) => {
+      kept[index] = safeSliceUtf16(kept[index], Math.floor(room / (kept.length - done))).trim();
+      room -= kept[index].length;
+    });
+    return kept.filter(Boolean).join("; ");
+  };
+
   const cleanAskAnswer = (raw) => {
     let text = String(raw ?? "");
     const trimmed = text.trim();
@@ -392,8 +405,8 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
                 vals.push(...v.answers.map((x) => String(x ?? "").trim()).filter(Boolean));
               }
             }
-            if (!vals.length) return "";
-            text = vals.join("; ");
+            if (!vals.length || vals.some((value) => secretShaped(value))) return "";
+            return shareAnswerCut(vals.map((value) => redact(value)));
           } else if ("accepted" in parsed) {
             return "";
           }
@@ -407,8 +420,18 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         .replace(/^(?:(?:Created|Completed)\s+At|Duration):[^\n]*\n?/gim, "")
         .replace(/\s+/g, " ")
         .trim(),
-      140,
+      ANSWER_CUT,
     );
+  };
+
+  const askAnswerSource = (entry, rawAns) => {
+    if (rawAns.trimStart().startsWith("{") || !rawAns.includes('"="')) return rawAns;
+    const structured = entry?.toolUseResult?.answers;
+    const answers =
+      structured && typeof structured === "object" && !Array.isArray(structured) && Object.keys(structured).length
+        ? structured
+        : [...rawAns.matchAll(/"="([^"]+)"/g)].map((match) => match[1]);
+    return JSON.stringify({ answers });
   };
 
   for (const entry of entries) {
@@ -498,7 +521,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         const rawAns = typeof part.content === "string" ? part.content : JSON.stringify(part.content ?? "");
         if (part.tool_use_id && askMap.has(part.tool_use_id)) {
           const qText = redact(askMap.get(part.tool_use_id));
-          const cleanAns = redact(cleanAskAnswer(rawAns));
+          const cleanAns = redact(cleanAskAnswer(askAnswerSource(entry, rawAns)));
           if (cleanAns && !secretShaped(qText) && !secretShaped(cleanAns)) settled.push(`${qText} -> ${cleanAns}`);
         }
         if (part.tool_use_id && pendingWrites.has(part.tool_use_id)) {
@@ -514,7 +537,8 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   }
 
   const lines = [];
-  if (settled.length) lines.push(`Settled user decisions this session: ${settled.slice(-4).join(" | ")}`);
+  const settledOnce = settled.filter((pair, index) => settled.lastIndexOf(pair) === index);
+  if (settledOnce.length) lines.push(`Settled user decisions this session: ${settledOnce.slice(-4).join(" | ")}`);
   if (completedWrites.length) lines.push(`Completed external writes this session (do not repeat): ${completedWrites.slice(-4).join(" | ")}`);
   if (unverified.size) lines.push(`Unverified working hypotheses (do not treat as settled): ${[...unverified].slice(-4).join(" | ")}`);
   if (prs.size) lines.push(`Touched PR(s): ${[...prs].slice(-4).join(", ")}`);
