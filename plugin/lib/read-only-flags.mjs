@@ -78,11 +78,12 @@ export function shellBuiltWord(segment, riskyGlob) {
       at += 1;
       word += segment[at] ?? "";
     } else if (char === "$" && !quote && /^'[^']*\\/.test(segment.slice(at + 1))) return rest(at);
+    else if (char === "$" && !quote && /['"]/.test(segment[at + 1] ?? "")) continue;
     else if (char === "$" && EXPANDS.test(segment[at + 1] ?? "") && !(quote && /^[^-]/.test(word) && PLAIN_EXPANSION.test(segment.slice(at, at + 3)))) return rest(at);
     else if (char === '"' || (char === "'" && !quote)) quote = quote === char ? "" : char;
     else if (quote) word += char;
     else if (/\s/.test(char)) word = "";
-    else if (char === "{" && OPTION_NAME_START.test(word) && /^[^\s}]*(?:,|\.\.)/.test(segment.slice(at + 1))) return rest(at);
+    else if (char === "{" && OPTION_NAME_START.test(word) && /[^\s}]/.test(segment[at + 1] ?? "")) return rest(at);
     else if (/[*?[]/.test(char) && riskyGlob(word, () => rest(at))) return rest(at);
     else word += char;
   }

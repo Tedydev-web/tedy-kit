@@ -22,13 +22,14 @@ function reset() {
   mkdirSync(join(cwd, "sub"), { recursive: true });
   writeFileSync(join(cwd, "a.txt"), TEXT);
   writeFileSync(join(cwd, "sub", "x"), "");
+  writeFileSync(join(cwd, "m"), "0 string needle found\n");
   writeFileSync(join(cwd, "p.sh"), "#!/bin/sh\necho ran > MARK\ncat\n");
   chmodSync(join(cwd, "p.sh"), 0o755);
   execFileSync("git", ["init", "-q"], { cwd, env });
   execFileSync("git", ["add", "a.txt"], { cwd, env });
 }
 
-const touched = () => ["MARK", "OUT", "aOUT", "sub/00Tree.html"].some((name) => existsSync(join(cwd, name))) || !existsSync(join(cwd, "sub", "x")) || readFileSync(join(cwd, "a.txt"), "utf8") !== TEXT;
+const touched = () => ["MARK", "OUT", "aOUT", "&1", "&2", "m.mgc", "sub/00Tree.html"].some((name) => existsSync(join(cwd, name))) || !existsSync(join(cwd, "sub", "x")) || readFileSync(join(cwd, "a.txt"), "utf8") !== TEXT;
 
 function plant(name) {
   mkdirSync(join(cwd, dirname(name)), { recursive: true });
@@ -74,6 +75,16 @@ const RUNS_EVERYWHERE = [
   "sort $'\\x2doOUT' a.txt",
   "cat a.txt 1<>OUT",
   "cat <> OUT",
+  "find sub $''{-name,x,-delete}",
+  "find sub $\"\"{-name,x,-delete}",
+  "find sub -name {\"a b\",-o,-delete}",
+  "find sub -name {{a},-o,-delete}",
+  "printf -v x -v 'a[$(touch MARK)]' y",
+  "printf -v'a[$(touch MARK)]' x",
+  "echo hi > '&1'",
+  "echo hi >> \"&2\"",
+  "echo hi &>'&1'",
+  "echo hi > \\&1",
 ];
 
 const RUNS_WHERE_INSTALLED = [
@@ -82,6 +93,8 @@ const RUNS_WHERE_INSTALLED = [
   ["rg", "rg -A 1 --pre=./p.sh needle a.txt"],
   ["rg", "rg --glob -- --pre=./p.sh needle a.txt"],
   ["rg", "rg --hostname-bin=./p.sh --hyperlink-format=default --color=always needle a.txt"],
+  ["rg", "rg -e {\"a b\",--pre=./p.sh} a.txt"],
+  ["rg", "rg $\"${Y:---pre=./p.sh}\" needle a.txt"],
   ["tree", "tree -o OUT"],
   ["tree", "tree -ao OUT"],
   ["tree", "tree -Lo 2 OUT"],
@@ -94,6 +107,7 @@ const PLANTED = [
   ["rg", "rg needle */*.sh", ["--pre=./p.sh"]],
   ["sed", "sed -n 1p *", ["-i"]],
   ["sed", "sed -n 1p *.txt", ["-i.txt"]],
+  ["sed", "sed -n 1p $''*", ["-i"]],
   ["sed", "sed -n 1p *", ["-e1e touch MARK"]],
   ["printf", "printf -* w* x", ["-v", "w[$(touch MARK)]"]],
   ["printf", "printf -v w* x", ["w[$(touch MARK)]"]],
@@ -133,6 +147,11 @@ const REFUSED = [
   "rg needle *.ts ${Y:---pre=./p.sh}",
   "rg needle *.ts *",
   "rg needle */*.ts",
+  "rg needle *.14",
+  "rg needle *.so",
+  "printf -v PATH .; ls",
+  "git cat-file --textc HEAD:a.txt",
+  "git diff --no-index --ext-d a.txt b.txt",
   "test -v w*",
   "test -* w*",
   "fd x -*",
@@ -162,6 +181,10 @@ const READS = [
   "rg -n \"price: \\$\\{x\\}\" src",
   "rg -n '<>' src",
   "rg -n x *.ts",
+  "rg -c x *.json",
+  "rg -n -F '2>&1' src",
+  "rg -n '>[A-Z][a-z]+<' src 2>&1 | head",
+  "printf '%s\\n' done",
   "rg -n x lib/{a,b}/en.json",
   "rg --files --hidden --no-ignore-global src",
   "rg --type-add 'web:*.{ts,tsx}' -t web x",
@@ -215,13 +238,15 @@ test("the reads a reviewer uses still pass", () => {
 });
 
 test("an option the lists mark as taking a value really swallows the next word", () => {
-  const danger = { sort: "--output=OUT", rg: "--pre=./p.sh", "git grep": "--open-files-in-pager=./p.sh", base64: null, file: null, uniq: null, tree: null };
+  const danger = { sort: "--output=OUT", rg: "--pre=./p.sh", "git grep": "--open-files-in-pager=./p.sh", file: "-C", base64: null, uniq: null, tree: null };
+  const tails = { sort: "a.txt", file: "-m m" };
   for (const [program, { short, long }] of Object.entries(READ_FLAGS)) {
     const valued = [...short.matchAll(/(.):/g)].map(([, letter]) => `-${letter}`).concat([...long].filter((name) => name.endsWith("=")).map((name) => `--${name.slice(0, -1)}`));
     if (!(program in danger)) assert.fail(`${program} has no dangerous option named here`);
     if (!danger[program] || !has(program.split(" ")[0])) continue;
+    const tail = tails[program] ?? "needle a.txt";
+    assert.ok(takesEffect(`${program} ${danger[program]} ${tail}`), `${program} ${danger[program]} does nothing here, so it proves nothing`);
     for (const flag of valued) {
-      const tail = program === "sort" ? "a.txt" : "needle a.txt";
       assert.equal(takesEffect(`${program} ${flag} ${danger[program]} ${tail}`), false, `${program} ${flag} does not take the next word, so the gate skips a real option after it`);
     }
   }

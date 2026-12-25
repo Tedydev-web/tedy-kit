@@ -265,15 +265,22 @@ export const SOURCE_MUTANTS = [
     id: "reviewer-gate-planted-name",
     group: "reviewer-gate",
     file: "plugin/gates/reviewer-gate.mjs",
-    find: "/^[^/]*\\.\\w+$/.test(glob())",
+    find: "SOURCE_GLOB.test(glob())",
     replace: "/\\.\\w+$/.test(glob())",
   },
   {
     id: "reviewer-gate-read-write-redirect",
     group: "reviewer-gate",
     file: "plugin/gates/reviewer-gate.mjs",
-    find: "if (/^\\d*<>/.test(tokens[index]) && !quoted[index])",
+    find: "if (/^\\d*<>/.test(tokens[index]))",
     replace: "if (false)",
+  },
+  {
+    id: "reviewer-gate-quoted-stream",
+    group: "reviewer-gate",
+    file: "plugin/gates/reviewer-gate.mjs",
+    find: "literalFrom[index] === Infinity && ",
+    replace: "",
   },
   {
     id: "tester-gate-symlink-escape",
@@ -730,6 +737,7 @@ async function runGroup(name) {
     if (!refused("git log \${Y:---output=o}") || !refused("rg needle *")) fail("reviewer-gate:shell-built-word");
     if (!refused("rg needle */*.ts") || refused("rg needle *.ts")) fail("reviewer-gate:planted-name");
     if (!refused("cat a.txt 1<>o")) fail("reviewer-gate:read-write-redirect");
+    if (!refused("echo x >'&1'") || refused("echo x 2>&1")) fail("reviewer-gate:quoted-stream");
   } else if (name === "tester-gate") {
     const { testerShellVerdict, testerWriteVerdict } = await import("./gates/tester-gate.mjs");
     const scratch = mkdtempSync(join(tmpdir(), "tedy-mut-tg-"));

@@ -17,8 +17,9 @@ const FD_EXEC_FLAG = /^(?:-[A-Za-z0-9]*[xX]|--exec(?:-batch)?(?:=|$))/;
 const SED_RANGE = /^(\d+|\$)(,(\d+|\$))?p$/;
 const isSedPrintRanges = (script) => Boolean(script) && script.split(";").every((part) => SED_RANGE.test(part));
 const GLOB_SAFE = new Set(["ls", "cat", "head", "tail", "wc", "cut", "tr", "nl", "stat", "diff", "comm", "jq", "basename", "dirname", "realpath", "pwd", "echo", "true", "which", "grep", "egrep", "fgrep", "cd", "pushd", "popd"]);
+const SOURCE_GLOB = /^\*\.(?:[cm]?[jt]sx?|json|html|css|md|txt|ya?ml)$/;
 const EVALUATES_NAMES = new Set(["test", "printf"]);
-const SAFE_SINK = new Set(["/dev/null", "&1", "&2"]);
+const COPIES_STREAM = /^(?:\d*|&)>>?&[12]$/;
 const SHELL_LOOPS = new Set(["for", "while", "until", "select"]);
 const NETWORK = new Set(["curl"]);
 const INSTEAD = "Use git log/show/diff/blame/grep, rg, grep, cat, head, sed -n 'N,Mp', find without -exec, gh pr view/diff or gh api GET, or the kit's read scripts, and report what you could not check instead.";
@@ -27,17 +28,21 @@ export const isReviewer = (input) => (input.tool_name === "Bash" || input.tool_n
 
 const refuse = (segment, why) => ({ decision: "deny", why, reason: `tedy reviewer gate: the reviewer is read-only, so "${segment}" is refused (${why}). ${INSTEAD}` });
 
-function redirectProblem(tokens, quoted) {
+function redirectProblem(tokens, quoted, literalFrom) {
   const args = [];
   for (let index = 0; index < tokens.length; index += 1) {
-    if (/^\d*<>/.test(tokens[index]) && !quoted[index]) return { args, problem: "<> opens a file for writing; read it with < or name it as an argument" };
+    if (quoted[index]) {
+      args.push(tokens[index]);
+      continue;
+    }
+    if (/^\d*<>/.test(tokens[index])) return { args, problem: "<> opens a file for writing; read it with < or name it as an argument" };
     const match = tokens[index].match(/^(\d*|&)(>>?)(.*)$/);
     if (!match) {
       args.push(tokens[index]);
       continue;
     }
     const target = match[3] || tokens[(index += 1)];
-    if (!SAFE_SINK.has(target)) return { args, problem: "it writes to a file; drop the redirect (or use 2>/dev/null) and pipe to head, tail, or rg instead" };
+    if (target !== "/dev/null" && !(literalFrom[index] === Infinity && COPIES_STREAM.test(tokens[index]))) return { args, problem: "it writes to a file; drop the redirect (or use 2>/dev/null) and pipe to head, tail, or rg instead" };
   }
   return { args, problem: null };
 }
@@ -50,6 +55,7 @@ function listProblem(program, args) {
 }
 
 function plainProblem(word, args) {
+  if (word === "printf" && args[0]?.startsWith("-v")) return "printf -v sets a variable, and PATH or HOME decides what the next command runs";
   if (hasSubscriptCommandExec(word, args)) return "array subscript or arithmetic evaluates a command substitution";
   const unlisted = listProblem(word, args);
   if (unlisted) return unlisted;
@@ -156,8 +162,7 @@ export function gitVerdict(segment, args) {
     rest.some(
       (arg) =>
         arg.startsWith("--output") ||
-        arg === "--ext-diff" ||
-        arg === "--textconv" ||
+        /^--(?:ext|textc)/.test(arg) ||
         arg.startsWith("-O") ||
         arg.startsWith("--exec") ||
         arg.startsWith("--upload-pack") ||
@@ -225,14 +230,15 @@ function nodeVerdict(segment, args, cwd, example) {
 function globCanAct(program, before, glob) {
   if (EVALUATES_NAMES.has(program)) return !before.startsWith("./");
   if (GLOB_SAFE.has(program) || !OPTION_NAME_START.test(before)) return false;
-  return !(program === "rg" && /^[^/]*\.\w+$/.test(glob()));
+  return !(program === "rg" && SOURCE_GLOB.test(glob()));
 }
 
 function segmentVerdict(segment, cwd, example) {
   const quoted = [];
-  const tokens = tokenize(segment, quoted);
+  const literalFrom = [];
+  const tokens = tokenize(segment, quoted, literalFrom);
   if (!tokens.length) return { decision: "allow" };
-  const { args: words, problem } = redirectProblem(tokens, quoted);
+  const { args: words, problem } = redirectProblem(tokens, quoted, literalFrom);
   if (problem) return refuse(segment, problem);
   const [word, ...args] = words;
   if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) return refuse(segment, "an environment assignment can change what a program runs; inline literal paths, refs, and flags directly without NAME=value");

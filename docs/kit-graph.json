@@ -6500,8 +6500,8 @@
         "**`uniq` reads standard input only**, because its second file name is its output.",
         "**The other git reads keep a list of refused options.** This departs from the approved plan, which named them too. `3,420` runs of `19` read subcommands with every shortened spelli",
         "**A word the shell builds is refused when it could become an option.** A variable is refused unless it sits inside double quotes after literal text; `$?` passes. `${(` and `${${` a",
-        "**`<>` is a write.**",
-        "**`gh api` options bundled behind `-i` are read** as the git gate reads them."
+        "**`<>` is a write**, and `&1` or `&2` is a stream only when it is unquoted and joined to its `>`. An operator inside quotes is text, so `rg '>[A-Z]' src` passes; the old gate refus",
+        "**`gh api` options bundled behind `-i` are read** as the git gate reads them. `printf -v` is refused, and `review-calibration.mjs` passes its two revisions to git after `--end-of-o"
       ],
       "predecessors": [
         {
