@@ -2017,7 +2017,7 @@
       "date": "2026-11-23",
       "authority": "partially-amended",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-11-23 (user decisions: the narrow form chosen over a wider list of destructive commands; the five-line plan approved with a refusal for an unnamed stash and a question for the rest). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (shared-state commands are held via `[AP-<8hex>]` question grants rather than shell `ask` prompts).",
+      "statusLine": "Status: accepted 2026-11-23 (user decisions: the narrow form chosen over a wider list of destructive commands; the five-line plan approved with a refusal for an unnamed stash and a question for the rest). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (shared-state commands are held via `[AP-<8hex>]` question grants rather than shell `ask` prompts). Extended by [ADR 0127](0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md) (removing a worktree that holds the only copy of files under `plans/`).",
       "decisionBullets": [
         "**An unnamed stash is refused.** `git stash` with no subcommand, with `push` or with `save`, and without a message (`-m`, `--message`, or the positional message of `save`), is refu",
         "**Three commands ask.** `git worktree prune` (not with `-n` or `--dry-run`), `git stash drop` and `git stash clear` ask the user, because none has a safe form to move to: each dele",
@@ -2030,6 +2030,10 @@
         {
           "id": "0067",
           "kind": "amends"
+        },
+        {
+          "id": "0127",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -2058,7 +2062,7 @@
       "date": "2026-11-23",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date). Reviewed 2026-12-24: the question stays as it is, with no exemption for test folders (see Review below). Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md).",
+      "statusLine": "Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date). Reviewed 2026-12-24: the question stays as it is, with no exemption for test folders (see Review below). Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md) and by [ADR 0127](0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md).",
       "decisionBullets": [
         "**Every file is scanned, and a match asks.** For a push, the gate reads the added lines of the commits the target remote lacks and asks when one matches the pattern list the public",
         "**It asks, it does not refuse.** A pattern list cannot tell a test fixture from a live key, and in about half of the replayed questions every match sits in a test file. The user an",
@@ -2071,6 +2075,10 @@
       "successors": [
         {
           "id": "0124",
+          "kind": "extends"
+        },
+        {
+          "id": "0127",
           "kind": "extends"
         }
       ],
@@ -3855,7 +3863,7 @@
       "date": "2026-12-06",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map) and [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (Track 4 offline `$0` eval fixture, blinding/canary/witness harness, 4-invariant distribution acceptance, and multi-session outbox scoping), [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (upper-layer `writing-craft.md`, low-FP AI-slop/curly-quote/hedge-verb draft lints, and `UNVERIFIED:` compaction/handoff separation), and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Guided PR Review Chapters, `readingOrder`/`removedStillReferenced`/`killList`/`truncation`, `:::question` Decision Canvas, `parseReviewerRetracted`, and zero-drop HTML DTO parity), and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (zero-LLM `tedy session recap|recent`, `--sort`/`--exclude`/`(~Nt)`/`~/...`/BM25 date groups, `pending.mjs` hidden-item footer & `blocked by` vs `gated by`, honest `kit-digest` `Cost Data Quality`/`--compare`, and triage Cockpit). The refusal of virtual files is narrowed by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md).",
+      "statusLine": "Status: accepted 2026-12-06 (user decisions: approve comprehensive `P0 + P1` `L0–L4` calibrated distillation (`M01..M28`) across 30 external repositories / 31 concrete codebases stacked on `ADR 0075`—closing symlink/hard-link/TOCTOU/unknown-flag/T3-send/binary-firewall/no-tests-ran security and gate blind spots; isolating verified-eval `plugin-bundle` without `--add-dir` and scanning `trace.jsonl` for sandbox escapes; upgrading `review-precision.mjs` to parse `reviewer.md` Markdown, verify deleted `base` quotes, preserve external PRD/Figma findings, and deduplicate by mechanism tokens; upgrading `domain-context.mjs` with nearest-`tsconfig` per importer, conditional/blocked `exports`, `uncertainties`, and `GIT_NO_LAZY_FETCH=1`; eliminating all static ESM import cycles (`MAX_KNOWN_SCC_CYCLES = 0`) and locking `47/47` CLI capabilities, Markdown subcommand verbs, CSO skill descriptions, `hooks.json` duplicate-key/schema integrity, `Rules 1..27` enforcement ledger, and 27-case bilingual Vietnamese/English routing in `kit-ctl.mjs check`; upgrading `session-search.mjs` to full-file streaming, per-turn FTS5 chunking, redact-before-index, random-nonce snippets, and `tedy session around`; upgrading `studio-render.mjs` with path-keyed `localStorage`, 3-tier note re-anchoring, LCS + inline `<del>/<ins>` word diff, and `Fold Unchanged`; separating `cacheWrite`/`subagentCalls`/`sawtoothCalls` in `kit-digest.mjs`; adding canonical `ev_<24hex>` evidence IDs (`canonical-json.mjs`) and 3-state `true | false | unresolvable` `prior-art-verify.mjs`; while rejecting 10 high-bloat/daemon patterns `M33..M42` at `L0`). Extends [ADR 0070](0070-four-layer-adr-lineage-surface-overlap-and-string-contract-impact-graph.md), [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0072](0072-six-field-radar-sweep-exa-fallbacks-static-html-studio-dual-host-compat-model-telemetry-and-card-backfill.md), [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md), and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md). Extended by [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (dual-host caching forensics, `CHECKPOINT` recovery, lazy ESM hooks, `MEMORY.md` hygiene, and `agy` eval/compat fixes) and [ADR 0078](0078-track1-twenty-bugfixes-source-tokens-lexer-redaction-and-gate-hardening.md) (20 Track 1 live bugfixes, `source-tokens`, redaction, and gate hardening) and [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md) (Track 2 multi-domain scanning, static architecture governance, forensics, tiered search, and Studio PR Risk Map) and [ADR 0080](0080-track3-on-demand-craft-references-and-role-depth-across-nine-roles.md) (Track 3 on-demand craft references and role depth across all nine skills) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (Track 4 offline `$0` eval fixture, blinding/canary/witness harness, 4-invariant distribution acceptance, and multi-session outbox scoping), [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (upper-layer `writing-craft.md`, low-FP AI-slop/curly-quote/hedge-verb draft lints, and `UNVERIFIED:` compaction/handoff separation), and [ADR 0088](0088-guided-pr-chapters-zero-drop-dto-parity-decision-canvas-and-fe-craft.md) (Guided PR Review Chapters, `readingOrder`/`removedStillReferenced`/`killList`/`truncation`, `:::question` Decision Canvas, `parseReviewerRetracted`, and zero-drop HTML DTO parity), and [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (zero-LLM `tedy session recap|recent`, `--sort`/`--exclude`/`(~Nt)`/`~/...`/BM25 date groups, `pending.mjs` hidden-item footer & `blocked by` vs `gated by`, honest `kit-digest` `Cost Data Quality`/`--compare`, and triage Cockpit). The refusal of virtual files is narrowed by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md). Extended by [ADR 0127](0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md) (answers and queued messages in T3 Code).",
       "decisionBullets": [
         "**Gate, redaction, Unicode, lock, CLI contract, and radar hardening (`plugin/lib/shell-unreadable.mjs`, `plugin/lib/cli-flags.mjs`, `plugin/lib/cli-registry.mjs`, `plugin/gates/rev",
         "Blocks Bash single-quoted array-subscript command execution (`hasSubscriptCommandExec`); enforces schema-validated CLI flags (`unknownFlags` fail-closed exit `2` in `cli-flags.mjs`",
@@ -3917,6 +3925,10 @@
         },
         {
           "id": "0089",
+          "kind": "extends"
+        },
+        {
+          "id": "0127",
           "kind": "extends"
         }
       ],
@@ -6773,7 +6785,7 @@
       "date": "2026-12-26",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Extends [ADR 0117](0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md) and [ADR 0045](0045-a-push-that-carries-a-secret-looking-value-in-any-file-asks.md); narrows the refusal of virtual files from [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md).",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Extends [ADR 0117](0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md) and [ADR 0045](0045-a-push-that-carries-a-secret-looking-value-in-any-file-asks.md); narrows the refusal of virtual files from [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md). Extended by [ADR 0127](0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md) (a commit that the same command makes before it pushes).",
       "decisionBullets": [
         "**Only code counts against the limit of `10,000` characters (`plugin/lib/shell-unreadable.mjs`).** `tooLongToCheck` adds up the parts that the reader treats as code. The text a her",
         "**`$'\\t'`, `$'\\n'` and `$'\\r'` pass where they can only be a separator:** as the value of `IFS=` at the start of a command, and glued to `-d`, `-t` or `-F` (`-t$'\\t'`). Everywhere ",
@@ -6792,7 +6804,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0127",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0124"
       ],
@@ -6882,6 +6899,52 @@
         "plugin/shared/browser-driver.md",
         "plugin/shared/ui-craft.md",
         "plugin/skills/tester/SKILL.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0127",
+      "file": "docs/adr/0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md",
+      "title": "Only the user answers a card, and a push or a removal is judged by what the command will do",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer chose the four doors below on a card and knew that the kit asks more often for them). Extends [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md) and [ADR 0045](0045-a-push-that-carries-a-secret-looking-value-in-any-file-asks.md) (a commit that the same command makes before it pushes), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md) (removing a worktree) and [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md) (the tools of T3 Code).",
+      "decisionBullets": [
+        "**Only the user answers a card (`plugin/gates/host-write-gate.mjs`).** `t3_pending_request` with `respond`, or without an action, is refused for a card of the agent's own thread, f",
+        "**A push is judged by the branch the checkout will be on (`plugin/lib/branch-after-switch.mjs`, `pushRisk` in `plugin/gates/git-gate.mjs`).** Where a push names no branch, or names",
+        "**A commit and its push in one command are read before they run (`commitRefusal` in `plugin/lib/pushed-claude-settings.mjs`).** The gate reads the index, the changed files that the",
+        "**`git worktree remove` is sent back while the worktree holds files under `plans/` that the main checkout does not have with the same content at the same place.** New, ignored, sta",
+        "**`gh event listen`, `gh event subscription list` and `view`, `gh repo read-file` and `gh repo read-dir` are reads.** The gate did not know them and refused them as writes to GitHu",
+        "**A question for a commit with its push, and for a removal.** A question costs the user a card, a second command costs the model one call. The user is asked at the first and the se"
+      ],
+      "predecessors": [
+        {
+          "id": "0044",
+          "kind": "extends"
+        },
+        {
+          "id": "0045",
+          "kind": "extends"
+        },
+        {
+          "id": "0076",
+          "kind": "extends"
+        },
+        {
+          "id": "0124",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0127"
+      ],
+      "livePaths": [
+        "plugin/gates/git-gate.mjs",
+        "plugin/gates/host-write-gate.mjs",
+        "plugin/lib/branch-after-switch.mjs",
+        "plugin/lib/pushed-claude-settings.mjs"
       ],
       "historicalPaths": []
     }
@@ -8517,7 +8580,7 @@
       "source": "0124",
       "target": "0045",
       "kind": "extends",
-      "clause": "Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md)"
+      "clause": "Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md) and by [ADR 0127](0127-only-the-user-answers-a-card"
     },
     {
       "source": "0124",
@@ -8548,6 +8611,30 @@
       "target": "0085",
       "kind": "amends",
       "clause": "Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md)"
+    },
+    {
+      "source": "0127",
+      "target": "0044",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0127](0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md) (removing a worktree that holds the only copy of files un"
+    },
+    {
+      "source": "0127",
+      "target": "0045",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md) and by [ADR 0127](0127-only-the-user-answers-a-card"
+    },
+    {
+      "source": "0127",
+      "target": "0076",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0127](0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md) (answers and queued messages in T3 Code)"
+    },
+    {
+      "source": "0127",
+      "target": "0124",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0127](0127-only-the-user-answers-a-card-and-a-push-or-a-removal-is-judged-by-what-the-command-will-do.md) (a commit that the same command makes before it pushes)"
     }
   ],
   "movedPaths": {
@@ -11407,9 +11494,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/git-gate.mjs": {
-      "totalAdrs": 29,
-      "headAdr": "0108",
+      "totalAdrs": 30,
+      "headAdr": "0127",
       "governingAdrs": [
+        "0127",
         "0108",
         "0097",
         "0093",
@@ -11466,7 +11554,8 @@
         {
           "id": "0044",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0127 (extends)"
           ]
         },
         {
@@ -11550,9 +11639,10 @@
       ]
     },
     "plugin/gates/host-write-gate.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0090",
+      "totalAdrs": 6,
+      "headAdr": "0127",
       "governingAdrs": [
+        "0127",
         "0090",
         "0077",
         "0076",
@@ -12406,6 +12496,15 @@
       "governingAdrs": [
         "0124",
         "0040"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
+    "plugin/lib/branch-after-switch.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0127",
+      "governingAdrs": [
+        "0127"
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
@@ -14829,9 +14928,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pushed-claude-settings.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0124",
+      "totalAdrs": 9,
+      "headAdr": "0127",
       "governingAdrs": [
+        "0127",
         "0124",
         "0078",
         "0075",
@@ -20240,7 +20340,8 @@
         {
           "id": "0044",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0127 (extends)"
           ]
         }
       ],
@@ -20273,7 +20374,8 @@
         {
           "id": "0044",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0127 (extends)"
           ]
         }
       ],
@@ -22174,7 +22276,8 @@
         {
           "id": "0044",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0127 (extends)"
           ]
         }
       ],
@@ -23321,6 +23424,11 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/gates/host-write-gate.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/gates/publish-quote-gate.mjs",
       "kind": "specifies"
     },
@@ -24077,6 +24185,11 @@
     {
       "from": "docs/specs/gates.md",
       "to": "plugin/lib/approval-question.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
+      "to": "plugin/lib/branch-after-switch.mjs",
       "kind": "specifies"
     },
     {
@@ -28616,6 +28729,11 @@
     },
     {
       "from": "plugin/lib/pushed-claude-settings.mjs",
+      "to": "plugin/lib/branch-after-switch.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pushed-claude-settings.mjs",
       "to": "plugin/lib/public-scan.mjs",
       "kind": "imports"
     },
@@ -32295,6 +32413,26 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/git-gate-one-command-ways-around.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-one-command-ways-around.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-one-command-ways-around.test.mjs",
+      "to": "plugin/lib/pushed-claude-settings.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-one-command-ways-around.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/git-gate-pass-store-push.test.mjs",
       "to": "plugin/gates/git-gate.mjs",
       "kind": "tests"
@@ -33076,6 +33214,41 @@
     },
     {
       "from": "plugin/tests/no-comments-gate.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/only-the-user-answers-a-card.test.mjs",
+      "to": "plugin/gates/git-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/only-the-user-answers-a-card.test.mjs",
+      "to": "plugin/gates/host-write-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/only-the-user-answers-a-card.test.mjs",
+      "to": "plugin/hooks/hooks.json",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/only-the-user-answers-a-card.test.mjs",
+      "to": "plugin/lib/antigravity-hook.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/only-the-user-answers-a-card.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/only-the-user-answers-a-card.test.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/only-the-user-answers-a-card.test.mjs",
       "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
@@ -38150,7 +38323,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 292,
+      "totalModules": 293,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {

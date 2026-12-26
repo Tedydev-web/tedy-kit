@@ -35,12 +35,27 @@ const MCP_UPDATE_REASON =
   "tedy gate: this updates T3 Code's MCP server configuration. Allow it only if the user asked for this exact MCP server change in this turn.";
 const THREAD_SEND_REASON =
   "tedy gate: this sends instructions into another T3 thread whose provider or runtime permissions are not bound to this session. Allow it only if the user asked to message that thread.";
+const CARD_CODE = /\bAP-[0-9a-f]{8}\b/i;
+const CARD_REASON =
+  "tedy gate: only the user answers this card. An answer sent through this tool reaches the waiting agent exactly like the user's own click, so the kit would count it as the user's approval. Leave the card open and tell the user which thread waits; `list` and `read` pass.";
+const ANSWER_REASON =
+  "tedy gate: this answers a question that another T3 thread put to the user, and that thread takes the answer as the user's own. Allow it only if the user gave this answer for that question.";
+const QUEUE_EDIT_REASON =
+  "tedy gate: this rewrites a message that waits in a thread's queue, and the thread takes the new text as the user's own words. Allow it only if the user gave this text.";
 const SCHEDULE_REASON =
   "tedy gate: this schedules a background T3 task or opens a webhook trigger. Allow it only if the user asked to create or update this schedule.";
 const WORKTREE_HANDOFF_REASON =
   "tedy gate: this ends the live session and hands off into a new git worktree or clones a remote project onto disk. Allow it only if the user explicitly asked for this handoff or clone in this turn.";
 const DELEGATE_ASK_REASON =
   "tedy gate: this delegates work to an external provider outside the kit's hooks, with elevated runtime permissions, or with a one-way push/merge/release instruction. Allow it only if the user asked for it.";
+
+function speaksForUser(tool, input, isHelper) {
+  if (tool === "t3_queue") return input?.action === "edit" ? { [isHelper ? "deny" : "ask"]: true, reason: QUEUE_EDIT_REASON } : null;
+  if (tool !== "t3_pending_request" || input?.action === "list" || input?.action === "read") return null;
+  const thread = String(input?.threadId ?? "").trim();
+  const ownThread = !thread || thread === process.env.T3CODE_THREAD_ID;
+  return isHelper || ownThread || CARD_CODE.test(JSON.stringify(input?.answers ?? null)) ? { deny: true, reason: CARD_REASON } : { ask: true, reason: ANSWER_REASON };
+}
 
 export function evaluate(toolName, toolInput, agentType = "") {
   const match = /^(mcp__.+?)__(\w+)$/.exec(String(toolName ?? ""));
@@ -62,8 +77,11 @@ export function evaluate(toolName, toolInput, agentType = "") {
     }
   }
   const targetName = `${match[1]}__${inner}`;
+  const isHelper = agentType === "tedy:reviewer" || agentType === "tedy:test-runner";
+  const spoken = speaksForUser(inner, innerInput, isHelper);
+  if (spoken) return { target: targetName, ...spoken };
   if (DELEGATE_TOOLS.has(inner)) {
-    if (agentType === "tedy:reviewer" || agentType === "tedy:test-runner") {
+    if (isHelper) {
       return { deny: true, target: targetName, reason: SUBAGENT_DELEGATE_REASON };
     }
     if (inner === "t3_mcp_server_update") return { ask: true, target: targetName, reason: MCP_UPDATE_REASON };

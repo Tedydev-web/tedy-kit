@@ -12,14 +12,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 44 entries
 - frontend: 5 entries
 - governance: 42 entries
-- guardrails: 70 entries
+- guardrails: 73 entries
 - infra: 11 entries
-- platform: 45 entries
+- platform: 46 entries
 - product-pm: 10 entries
 - qa: 21 entries
 - release: 13 entries
 - research: 9 entries
-- security: 43 entries
+- security: 44 entries
 - testing: 35 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -1156,6 +1156,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## guardrails: gates and hooks that stop unsafe agent actions
 
+- [94soon/agent-guard](94soon-agent-guard.md): you scan what a commit will take before the commands that stage it have run
+  - A hook runs before the first word of a command, so what `git add` stages in the same command is not in the index yet; the gate has to read the working tree
+  - Theirs scans every changed file once anything was staged in the command. The kit asks git which new files the named paths take, so a stray file elsewhere stays out when the path is written out.
 - [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
   - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
 - [affaan-m/ECC](affaan-m-ecc.md): you design a PreToolUse guard that must fail closed, or measure whether a gate changes outcomes at all
@@ -1365,6 +1368,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Escalate a loop guard in steps (warn with a corrective, then clamp, then halt) over a sliding window, rather than a single deny
   - Count text-only turns and identical outputs (by hash) as loop signals, not just repeated tool calls
   - Admit a parallel fan-out against the remaining budget before spawning
+- [kaminski-dev/dk-agent-kit](kaminski-dev-dk-agent-kit.md): you judge a push that stands behind a branch switch in the same command, clean up worktrees that hold ignored files, or weigh what one more guard rule costs
+  - A push is judged by the branch the checkout will be on when it runs, and a switch that may not have run leaves two branches possible
+  - A clean-up of worktrees keeps one that holds ignored files, because git deletes them without a word
+  - A shape that no past command hit is written down and left out
 - [karanb192/claude-code-hooks](claude-code-hooks.md): you add, merge or test a PreToolUse gate, or weigh one dispatcher process against one Node process per gate
   - One dispatcher process for the PreToolUse gates
   - Vendored copies pinned byte-identical by a test
@@ -1463,6 +1470,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Tell the agent in the hook's own output not to retry a held operation
   - After a rebase, diff from the fork point, not the replaced remote tip
   - Quizzing the human on behavior before push is a different goal from the kit's review (findings for the user); not a kit fit without the user asking for it
+- [pingdotgg/t3code](pingdotgg-t3code.md): you rely on a click in T3 Code as the user's own decision, or let one thread message, steer or answer another
+  - An answer in a card proves that somebody answered, not that the user did
+  - A command line of the host reaches the same doors as its tools
 - [promptfoo/promptfoo](promptfoo.md): you build deterministic coding-agent red-team corpora (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`), trajectory assertions, or DAG architecture ratchets
   - Reject installing Promptfoo's monorepo runner; replay deterministic coding-agent red-team vectors (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`) and architecture ratchets directly inside `tedy audit`
 - [rainyZhou2/SreAgentHarness](rainyzhou2-sreagentharness.md): designing how an agent's production action is authorized, bound to what was approved, locked per target, and handled when its effect is unknown after dispatch
@@ -1679,6 +1689,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Reject adopting `pandra.toml` wrapper runtime as a dependency; `tedy-kit` compiles directly to native host surfaces (`Claude`, `Antigravity`, `Codex`) without an extra outer runner.
 - [paperclipai/paperclip](paperclipai-paperclip.md): you reconcile interrupted agent executions or guard cross-thread and cross-provider task delegation boundaries
   - Gate cross-thread and cross-provider delegation tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`) in `host-write-gate.mjs` while keeping role skills inline (`ADR 0023`) instead of running a persistent control-plane server
+- [pingdotgg/t3code](pingdotgg-t3code.md): you rely on a click in T3 Code as the user's own decision, or let one thread message, steer or answer another
+  - An answer in a card proves that somebody answered, not that the user did
+  - A command line of the host reaches the same doors as its tools
 - [renovatebot/renovate](renovatebot-renovate.md): you put several hosts or trackers behind one interface and let some of them lack an operation
   - One interface per kind of host, with optional members for what not every host supports, keeps the core free of host names
 - [retif/claudecode-linter](claudecode-linter.md): you lint plugins, skills, agents and hooks against the current Claude Code contract
@@ -2024,6 +2037,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## security: secrets, permissions, supply chain and attack surface
 
+- [94soon/agent-guard](94soon-agent-guard.md): you scan what a commit will take before the commands that stage it have run
+  - A hook runs before the first word of a command, so what `git add` stages in the same command is not in the index yet; the gate has to read the working tree
+  - Theirs scans every changed file once anything was staged in the command. The kit asks git which new files the named paths take, so a stray file elsewhere stays out when the path is written out.
 - [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
   - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
 - [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads

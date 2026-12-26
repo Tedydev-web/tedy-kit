@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { branchAfter, movesHead } from "./branch-after-switch.mjs";
 import { secretShaped } from "./public-scan.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
@@ -19,8 +21,15 @@ const MOVES_BRANCHES = new Set(["branch", "checkout", "cherry-pick", "merge", "r
 const LISTS_OR_DELETES = /^(?:-[dDl]|--(?:contains|delete|list|merged|no-merged|points-at))$/;
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 const MAX_PATCH = 64 * 1024 * 1024;
-const PATCH = ["-c", "core.bigFileThreshold=512m", "log", "-p", "-U0", "--inter-hunk-context=0", "--root", "--no-relative", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
+const LOG = ["log", "--root", "--format=commit %h"];
+const PATCH = ["-p", "-U0", "--inter-hunk-context=0", "--no-relative", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
+const PATCH_OF_LOCAL_SETTINGS = /^\+\+\+ b\/((?:.*\/)?\.(?:claude|gemini)\/settings\.local\.json)\t?$/im;
+const LOCAL_SETTINGS_PATH = /(?:^|\/)\.(?:claude|gemini)\/settings\.local\.json$/i;
 const SHOWN = 5;
+const MAX_NEW_FILES = 20_000;
+const COMMIT_FIRST = "run the commit first, then the push as a command of its own, so that the push is checked against the finished commit. Before that push, changes left over in tracked files go into `git stash push -m <name>`.";
+const COMMIT_VALUE_FLAG = /^(?:-[^-mFCct]*[mFCct]|--(?:author|cleanup|date|file|fixup|message|reedit-message|reuse-message|squash|template|trailer))$/;
+const COMMITS_CHANGES = /^(?:-[a-zA-Z]*[aiop][a-zA-Z]*|--(?:all|include|interactive|only|patch|pathspec-from-file(?:=.*)?))$/;
 const APART = "The same command may move branches before this push, or the branch name is not written out, so the gate cannot tell what the push sends. Run what comes before it first, then the push as a command of its own with the name written out.";
 
 function git(dir, args, maxBuffer = MAX_PATCH, extraEnv = {}, input = "") {
@@ -41,11 +50,12 @@ function tryGit(dir, args, extraEnv, input) {
   }
 }
 
-function patchOf(args, run) {
-  const patch = run([...PATCH, ...args]);
+function patchOf(args, run, verb = LOG) {
+  const command = ["-c", "core.bigFileThreshold=512m", ...verb, ...PATCH, ...args];
+  const patch = run(command);
   if (!patch || !/^Binary files .* differ$/m.test(patch)) return patch;
   const GIT_ATTR_SOURCE = run(["hash-object", "-t", "tree", "/dev/null"])?.trim();
-  return patch + (run(["-c", "core.attributesFile=/dev/null", ...PATCH, ...args], { GIT_ATTR_SOURCE }) ?? "");
+  return patch + (run(["-c", "core.attributesFile=/dev/null", ...command], { GIT_ATTR_SOURCE }) ?? "");
 }
 
 function movesBranches([verb, ...rest]) {
@@ -93,7 +103,7 @@ export function secretLines(patch) {
       commit = line.slice("commit ".length);
       file = null;
       inHunk = false;
-    } else if (line.startsWith("diff --git ")) {
+    } else if (/^diff --(?:git|cc|combined) /.test(line)) {
       file = null;
       inHunk = false;
     } else if (!inHunk && line.startsWith("+++ b/")) file = line.slice("+++ b/".length).replace(/\t$/, "");
@@ -108,6 +118,12 @@ export function secretLines(patch) {
   return found;
 }
 
+function placesText(hits, tooLarge) {
+  const places = [...new Set(hits.map((hit) => `\`${hit.file}:${hit.line}\`${hit.commit ? ` (commit ${hit.commit})` : ""}`))];
+  const more = `${places.length > SHOWN ? ` and ${places.length - SHOWN} more` : ""}${tooLarge ? "; the rest is too large to scan" : ""}`;
+  return places.length ? `${places.slice(0, SHOWN).join(", ")}${more}` : null;
+}
+
 function secretPlaces({ repository, range }, maxBuffer = MAX_PATCH) {
   let tooLarge = false;
   const patch = patchOf([...range, "--"], (command, env) => {
@@ -118,9 +134,79 @@ function secretPlaces({ repository, range }, maxBuffer = MAX_PATCH) {
       return null;
     }
   });
-  const places = [...new Set(secretLines(patch ?? "").map((hit) => `\`${hit.file}:${hit.line}\` (commit ${hit.commit})`))];
-  const more = `${places.length > SHOWN ? ` and ${places.length - SHOWN} more` : ""}${tooLarge ? "; the rest is too large to scan" : ""}`;
-  return { tooLarge, places: places.length ? `${places.slice(0, SHOWN).join(", ")}${more}` : null };
+  return { tooLarge, places: placesText(secretLines(patch ?? ""), tooLarge) };
+}
+
+function taken({ dir, words: [verb, ...args] }) {
+  const adds = verb !== "commit";
+  const cut = args.includes("--") ? args.indexOf("--") : args.length;
+  const options = args.filter((_, at) => at < cut && (adds || !COMMIT_VALUE_FLAG.test(args[at - 1] ?? "")));
+  const has = (pattern) => options.some((word) => pattern.test(word));
+  const named = [...options.filter((word) => !word.startsWith("-")), ...args.slice(cut + 1)];
+  if (adds ? has(/^(?:-[a-zA-Z]*n[a-zA-Z]*|--dry-run)$/) : !named.length && !has(COMMITS_CHANGES)) return { dir, paths: [], created: [] };
+  const paths = named.length && !named.some((path) => /[$`{]|^~/.test(path)) ? named : [":/"];
+  const ignored = has(/^(?:-[a-zA-Z]*f[a-zA-Z]*|--force)$/) ? [] : ["--exclude-standard"];
+  const others = adds && !has(/^(?:-[a-zA-Z]*u[a-zA-Z]*|--update)$/) && tryGit(dir, ["ls-files", "--others", "--full-name", "-z", ...ignored, "--", ...paths]);
+  return { dir, paths, created: (others || "").split("\0").filter(Boolean) };
+}
+
+function newText(path, room) {
+  try {
+    const info = lstatSync(path);
+    if (!info.isFile()) return "";
+    return info.size > room ? null : readFileSync(path, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "EACCES") return "";
+    throw error;
+  }
+}
+
+export function branchAtPush(dir, earlier, isHere) {
+  const switches = earlier.filter((call) => movesHead(call.words) && isHere(call));
+  const nameOf = (ref) => tryGit(dir, ["rev-parse", "--abbrev-ref", ref])?.trim() || undefined;
+  const isPath = (from, name) => existsSync(resolve(from, name)) && !commitsAmong([name, `origin/${name}`], dir)?.length;
+  return switches.length ? branchAfter(switches, nameOf("HEAD"), nameOf("@{-1}"), isPath) : undefined;
+}
+
+function endsMerge(top, calls) {
+  const verbs = calls.map((call) => call.words[0]);
+  return verbs.filter((verb) => verb === "commit").length === 1 && !verbs.some((verb) => verb === "merge" || verb === "reset") && tryGit(top, ["rev-parse", "--quiet", "--verify", "MERGE_HEAD"]) !== null;
+}
+
+export function commitRefusal(dir, earlier, isHere, maxBytes = MAX_PATCH, maxFiles = MAX_NEW_FILES) {
+  const top = tryGit(dir, ["rev-parse", "--show-toplevel"])?.trimEnd();
+  const here = earlier.filter(isHere);
+  if (!top || endsMerge(top, here)) return null;
+  let tooLarge = false;
+  const readIn = (folder) => (command, env) => {
+    try {
+      return git(folder, command, maxBytes, env);
+    } catch (error) {
+      tooLarge ||= error.code === "ENOBUFS";
+      return null;
+    }
+  };
+  const calls = here.filter((call) => /^(?:add|stage|commit)$/.test(call.words[0] ?? "")).map(taken);
+  const changed = calls.filter((call) => call.paths.length).map((call) => patchOf(["--", ...call.paths], readIn(call.dir), ["diff"]));
+  const patch = [patchOf(["--"], readIn(top), ["diff", "--cached"]), ...changed].join("\n");
+  const added = [...new Set(calls.flatMap((call) => call.created))];
+  const local = PATCH_OF_LOCAL_SETTINGS.exec(patch)?.[1] ?? added.find((file) => LOCAL_SETTINGS_PATH.test(file));
+  if (local) return `tedy gate: the commit this command makes before the push may add or change \`${local}\`, which holds one person's permissions and never goes to a remote. Take it out in a command of its own. Only if the commit does not take it, ${COMMIT_FIRST}`;
+  const hits = secretLines(patch);
+  let left = maxBytes;
+  tooLarge ||= added.length > maxFiles;
+  for (const file of added.slice(0, maxFiles)) {
+    const text = newText(join(top, file), left);
+    if (text === null) {
+      tooLarge = true;
+      break;
+    }
+    left -= text.length;
+    text.split("\n").forEach((line, at) => secretShaped(line) && hits.push({ file, line: at + 1 }));
+  }
+  const places = placesText(hits, tooLarge);
+  if (places) return `tedy gate: the commit this command makes before the push may carry secret-looking values, at ${places}. Take them out in a command of its own. Only if the commit does not take them, or they are no secrets, ${COMMIT_FIRST}`;
+  return tooLarge ? `tedy gate: what the commit in this command may take is too large to scan for secret-looking values. So ${COMMIT_FIRST}` : null;
 }
 
 export function pushRefusal(args, dir, earlier = []) {
