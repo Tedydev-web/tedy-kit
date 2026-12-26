@@ -62,7 +62,7 @@ export const RUNNERS = new Set(["env", "script", "ssh", "su", "runuser", "sg", "
 export const MAX_COMMAND = 10_000;
 export const MAX_COMMAND_WITH_DATA = 40_000;
 export const tooLongToCheck = (command) => command.length > MAX_COMMAND_WITH_DATA || (command.length > MAX_COMMAND && scanParts(command).parts.reduce((total, part) => total + part.text.length, 0) > MAX_COMMAND);
-export const TOO_LONG = `longer than ${MAX_COMMAND} characters, or than ${MAX_COMMAND_WITH_DATA} with the text its heredocs write`;
+export const TOO_LONG = `longer than ${MAX_COMMAND} characters without the text its heredocs write (a heredoc inside \`$( )\` does count), or than ${MAX_COMMAND_WITH_DATA} with it`;
 const ANSI_SEPARATOR = /(?<=^\s*(?:(?:while|until|if|elif|then|else|do)\s+)*IFS=|\s-[dtF])\$'(?:\\[tnr])+'(?=$|\s)/g;
 const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `${escapeName(script)}["']?\\s+(?:${verbs.join("|")})`).join("|");

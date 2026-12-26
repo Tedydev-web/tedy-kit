@@ -175,7 +175,7 @@ export function buildCodexHooksConfig(targetDir) {
       PreToolUse: [
         {
           matcher: CODEX_PRETOOL_MATCHER,
-          hooks: [{ type: "command", command: cmd("PreToolUse"), timeout: 15, statusMessage: "Checking tedy-kit gates" }],
+          hooks: [{ type: "command", command: cmd("PreToolUse"), timeout: 15, onFailure: "block", statusMessage: "Checking tedy-kit gates" }],
         },
       ],
       PostToolUse: [
