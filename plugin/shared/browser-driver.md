@@ -26,6 +26,13 @@ For whoever runs the app when the verify recipe drives a browser. The recipe say
 
 Every `screenshot` and `record start` path is absolute and inside the evidence folder, except the temporary `mark-<n>.png` check below. A relative path is written where the session was first started, not where your command runs, and the report then cites a file the folder does not hold.
 
+## Driving the page
+
+- **Act as a user does: `click`, `fill`, `press`.** The tool refuses a control that is covered, hidden or outside the page and says why: look at it, because that may be the defect. `Done` says only that the click was sent, so look at what changed. A click scrolls its target into view first: for a check of what shows without scrolling, take the picture before any click. `eval` with `.click()` also reaches what no user can: use it only to get to a starting state, and name it in the item's steps.
+- **Read back after `fill` and `select`:** Controlled React, mobile WebView, and masked inputs frequently drop or rewrite keystrokes; always read the field's live value or selected label right after `fill`/`select` before clicking submit.
+- **Avoid `.local` mDNS hostnames:** Bind and navigate to `127.0.0.1` or `localhost` during local app runs instead of `.local` mDNS names, which can stall for 5+ seconds per lookup on Linux/macOS resolvers.
+- Wait for what the action brings, not for time: `wait --text "<text>"`, `wait --url "<pattern>"`, `wait <selector>`. Words that stood there before end the wait at once.
+
 ## What proves a check
 
 - Record only what a still cannot show: a check whose result is a change over time (a filter narrowing rows, a drawer opening and closing, a header staying or leaving on scroll, an order of events). A check a screenshot settles gets a screenshot, a `fail` included: a wrong label needs no video.
@@ -36,9 +43,6 @@ Every `screenshot` and `record start` path is absolute and inside the evidence f
 - You cannot play a video. Open the contact sheet with Read, say what its frames show, and list both files in the item's media, the sheet first: the reader of the report plays the video, so a sheet alone is half the evidence. The build adds a video left beside a sheet you cited. When the sheet misses the frame that matters, take a screenshot of that state and list it too.
 - The caption of a video says what to watch for and at which second, read from the sheet's time stamps: "the header row leaves at 0:03". A reader who plays nothing still learns the result from it.
 - A state at rest (a label, a column, a layout) gets one screenshot. Keep screenshot dimensions at `<= 2000px` on the long edge (avoid giant `--full` page captures when a viewport capture suffices) so vision inspection does not downsample small badges or labels into unreadable blur.
-- **Read back after `fill` and `select`:** Controlled React, mobile WebView, and masked inputs frequently drop or rewrite keystrokes; always read the field's live value or selected label right after `fill`/`select` before clicking submit.
-- **Avoid `.local` mDNS hostnames:** Bind and navigate to `127.0.0.1` or `localhost` during local app runs instead of `.local` mDNS names, which can stall for 5+ seconds per lookup on Linux/macOS resolvers.
-- Wait on what the user would see, not on time: `wait --text "<text>"`, `wait --url "<pattern>"`, `wait <selector>`.
 
 ## After each screen
 

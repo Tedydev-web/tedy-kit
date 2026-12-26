@@ -47,12 +47,12 @@ Classify the screen before choosing typography scale, density, chrome, or motion
 
 ## 4. Deterministic DOM & WCAG Verification (`ui-layout-check.mjs`)
 
-After rendering a changed screen or standalone HTML deliverable, verify geometry and color contrast mechanically across desktop (`1280x800`) and mobile (`390x844`) viewports. A screen behind a sign-in is read through the `agent-browser` session that has it open, at that window's size (`set viewport`, then `reload`; no `--tma` at a desktop size). What `notRead` names was not measured: open a frame at its own address, look at a web component yourself. An address or an HTML file opens in a Chrome of its own, which also walks the `Tab` order:
+After rendering a changed screen or standalone HTML deliverable, verify geometry and color contrast mechanically across desktop (`1280x800`) and phone (`390x664`: Safari's bars take the rest of an iPhone's 844 px) viewports. A screen behind a sign-in is read through the `agent-browser` session that has it open, at that window's size (`set viewport`, then `reload`; no `--tma` at a desktop size). What `notRead` names was not measured: open a frame at its own address, look at a web component yourself. An address or an HTML file opens in a Chrome of its own, which also walks the `Tab` order:
 
 ```bash
 node <plugin>/scripts/ui-layout-check.mjs --session <session> --within '<css of the changed part>' --tma --json
 node <plugin>/scripts/ui-layout-check.mjs <http://localhost:PORT/route | file.html> --width 1280 --height 800 --json
-node <plugin>/scripts/ui-layout-check.mjs <http://localhost:PORT/route | file.html> --width 390 --height 844 --tma --json
+node <plugin>/scripts/ui-layout-check.mjs <http://localhost:PORT/route | file.html> --width 390 --height 664 --tma --json
 ```
 
 - **Zero horizontal overflow:** the page is no wider than the window (`horizontal-overflow`).
