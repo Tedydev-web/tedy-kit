@@ -468,7 +468,7 @@ const realDir = (path) => {
 };
 
 const CO_AUTHOR_TRAILER = /^[^\S\r\n\u2028\u2029]*co-authored-by\s*:/im;
-const AI_ATTRIBUTION_LINE = /^[^\S\r\n\u2028\u2029]*(?:🤖\s*)?(?:generated\s+(?:with|by)|authored\s+by|signed-off-by)\s*:?[^\n]*\b(?:claude|anthropic|copilot|cursor|gemini|antigravity|openai|chatgpt|windsurf|aider|codex)\b|🤖\s*generated\s+with\b/im;
+const AI_ATTRIBUTION_LINE = /^[^\S\r\n\u2028\u2029]*(?:🤖\s*)?(?:generated\s+(?:with|by)|authored\s+by|signed-off-by)\s*(?!\s)[^\n]*\b(?:claude|anthropic|copilot|cursor|gemini|antigravity|openai|chatgpt|windsurf|aider|codex)\b|🤖\s*generated\s+with\b/im;
 const MAX_COMMIT_MSG_BYTES = 65536;
 const COMMIT_BOUNDED_CHUNK = 32768;
 const COMMIT_FLAG_BOUNDARY = /^-(?:m|F|-message|-file|-trailer)(?:=|$)/;
@@ -523,7 +523,7 @@ function isCommitNoOp(segment, dir) {
   return isDryRunActive(flags);
 }
 
-export function commitAttributionRefusal(segment, dir, rawCommand = segment, { cwd = dir, pipedFrom = "" } = {}) {
+export function commitAttributionRefusal(segment, dir, rawCommand = segment, { cwd = dir, pipedFrom = "", read = new Set() } = {}) {
   const tokens = commandTokens(segment);
   const [program, ...args] = tokens;
   const dashed = program?.match(DASHED_GIT)?.[1];
@@ -615,6 +615,8 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
     );
   }
   for (const text of texts) {
+    if (read.has(text)) continue;
+    read.add(text);
     const normalized = String(text ?? "").replace(/\\n/g, "\n");
     if (CO_AUTHOR_TRAILER.test(normalized) || AI_ATTRIBUTION_LINE.test(normalized)) {
       return "tedy gate: commit message carries a Co-Authored-By trailer or AI attribution line; drop it and commit with a plain message (personal style: no AI attribution and no co-author trailer).";
@@ -800,6 +802,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   let note = null;
   let gitEnv = null;
   const committedRoots = new Set();
+  const readMessages = new Set();
+  let gitCalls = null;
   const askFor = (reason) => {
     asked ??= { allow: false, ask: true, reason };
   };
@@ -877,13 +881,14 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     if (action.kind === "commit") {
       if (comment) continue;
       const prev = partIndex > 0 && piped ? parts[partIndex - 1].text : "";
-      const attribution = commitAttributionRefusal(segment, action.dir, command, { cwd: dir, pipedFrom: prev });
+      const attribution = commitAttributionRefusal(segment, action.dir, command, { cwd: dir, pipedFrom: prev, read: readMessages });
       if (attribution) return { allow: false, reason: attribution };
       if (!isCommitNoOp(segment, action.dir)) committedRoots.add(repoRootOf(action.dir));
       continue;
     }
     if (action.kind === "push") {
-      const earlier = parts.slice(0, partIndex).filter((part) => !part.comment).map((part) => gitWords(part.text, part.dir));
+      gitCalls ??= parts.map((part) => (part.comment ? [] : gitWords(part.text, part.dir)));
+      const earlier = gitCalls.slice(0, partIndex);
       const leak = pushedSettingsLeak(action.args, action.dir, earlier);
       if (leak) return { allow: false, reason: leak };
       if (!committedRoots.size || !committedRoots.has(repoRootOf(action.dir))) {
