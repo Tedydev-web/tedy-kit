@@ -6,14 +6,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFile
 import { join } from "node:path";
 import test from "node:test";
 import { requestJson } from "../lib/api-request.mjs";
-import { dispatchCodexHook } from "../lib/codex-hook.mjs";
 import { adviseReadBurst, pruneStaleReadBurstFiles, READ_BURST_MIN_BYTES } from "../lib/context-pressure.mjs";
 import { pruneStaleHookSpills, renderWithinBudget, spillHookOutput } from "../lib/hook-io.mjs";
 import { parseKbArgs, VALID_KB_KINDS } from "../lib/kb-args.mjs";
 import { queryKnowledgeBase, runKbCli } from "../lib/kb-search.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
 import { noMapHint } from "../lib/project-marker.mjs";
-import { buildCodexPreCompactContext, resolveCompactRecovery, writeCompactAnchor } from "../lib/session-hooks.mjs";
+import { resolveCompactRecovery, writeCompactAnchor } from "../lib/session-hooks.mjs";
 import { listRecentSessions, recapSession, runSessionCli, searchPastSessions, stripHostWrappers } from "../lib/session-search.mjs";
 import { evaluateSkillRoutingLexical, gradeSilencePairSet, gradeTrapFirstRubric, startStrictHttpStub, validateJudgePayload } from "../lib/verified-eval.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -433,7 +432,7 @@ test("project-map resolveMap matches NFD cwd against NFC map paths on accented f
   assert.match(hint, /maps below it: accented/);
 });
 
-test("session-hooks resolveCompactRecovery fast-paths fresh PreCompact anchors and buildCodexPreCompactContext trims routine noise", async () => {
+test("session-hooks resolveCompactRecovery fast-paths fresh PreCompact anchors", () => {
   const prevState = process.env.TEDY_STATE_DIR;
   const prevProfile = process.env.TEDY_PROFILE_DIR;
   const state = tempDir("tedy-c2-anchor-state-");
@@ -517,18 +516,6 @@ test("session-hooks resolveCompactRecovery fast-paths fresh PreCompact anchors a
     const logLines = readFileSync(join(state, "gate-log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     assert.equal(logLines.at(-1)?.hook, "role-reminder");
     assert.equal(logLines.at(-1)?.fastPath, true);
-
-    const compactText = buildCodexPreCompactContext(projRoot, { env: process.env });
-    assert.match(compactText, /Chat language: vi/);
-    assert.doesNotMatch(compactText, /Waiting on the user in this project/);
-
-    const quietText = buildCodexPreCompactContext(projRoot, { env: { ...process.env, TEDY_CODEX_QUIET_NOTICES: "1" } });
-    assert.equal(quietText, "");
-
-    const hookOut = await dispatchCodexHook("PreCompact", { cwd: projRoot, session_id: "cx-c2" }, { env: process.env });
-    assert.match(hookOut?.systemMessage ?? "", /Chat language: vi/);
-    assert.doesNotMatch(hookOut?.systemMessage ?? "", /Waiting on the user in this project/);
-    assert.equal("hookSpecificOutput" in hookOut, false);
   } finally {
     if (prevState === undefined) delete process.env.TEDY_STATE_DIR;
     else process.env.TEDY_STATE_DIR = prevState;

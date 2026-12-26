@@ -5,8 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import { test } from "node:test";
 import { AGY_SETTINGS_REASON, codexSettingsDirs, evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
-import { activeCodexDirs, buildCodexPlugin, discoverCodexDirs, mergeCodexUserHooks, rewriteMarkdownBodyForCodex, syncCodex } from "../lib/codex-build.mjs";
-import { dispatchCodexHook, formatCodexPreToolOutput, normalizeCodexPreToolInputs, normalizeCodexToolName, parseApplyPatchEntries } from "../lib/codex-hook.mjs";
+import { activeCodexDirs, buildCodexPlugin, discoverCodexDirs, rewriteMarkdownBodyForCodex, syncCodex } from "../lib/codex-build.mjs";
 import { collectEffectiveConfig, effectiveMapLanguage, formatEffectiveConfigText } from "../lib/config-explain.mjs";
 import * as evalRubric from "../lib/eval-rubric-harness.mjs";
 import { uninstallHostTargets } from "../lib/host-sync.mjs";
@@ -69,14 +68,8 @@ test("Codex builder compiles plugin bundle, preserves user hooks, refuses corrup
   assert.ok(agentsText.includes("Keep me intact."));
   assert.equal(agentsText.split("<!-- tedy-kit:begin -->").length, 2);
 
-  const mergedHooks = JSON.parse(readFileSync(synced2.hooksFile, "utf8"));
-  assert.equal(mergedHooks.hooks.PreToolUse.length, 2);
-  assert.ok(mergedHooks.hooks.PreToolUse.some((g) => g.hooks[0].command === "echo user-custom-hook"));
-  assert.ok(mergedHooks.hooks.PreToolUse.some((g) => g.hooks[0].command.includes("codex-hook PreToolUse")));
-  assert.ok(mergedHooks.hooks.PreToolUse.some((g) => String(g.matcher).includes("exec_command") && String(g.matcher).includes("apply_patch")));
-  assert.equal(mergedHooks.hooks.PreToolUse.find((g) => g.hooks[0].command.includes("codex-hook PreToolUse")).hooks[0].onFailure, "block");
-  assert.ok(Array.isArray(mergedHooks.hooks.PostToolUse));
-  assert.equal(mergeCodexUserHooks(mergedHooks, synced2.pluginDir).hooks.PreToolUse.length, 2);
+  const hooksAfterSync = JSON.parse(readFileSync(join(codexHome, "hooks.json"), "utf8"));
+  assert.deepEqual(hooksAfterSync.hooks.PreToolUse.map((group) => group.hooks[0].command), ["echo user-custom-hook"]);
 
   const rewritten = rewriteMarkdownBodyForCodex("Run /tedy:dev with AskUserQuestion and ${CLAUDE_PLUGIN_ROOT}/scripts/tedy.mjs", "/x/tedy");
   assert.equal(rewritten, "Run $tedy-dev with request_user_input and /x/tedy/scripts/tedy.mjs");
@@ -94,109 +87,24 @@ test("Codex builder compiles plugin bundle, preserves user hooks, refuses corrup
   assert.throws(() => syncCodex({ sourceDir: PLUGIN_SRC, codex: codexHome, profile, env: { HOME: root } }), /refusing to overwrite invalid Codex hooks file/);
 });
 
-test("Codex hook dispatcher fails closed on bad inputs, handles argv/workdir/command patches, protects ~/.codex, and never emits forbidden fields", async () => {
-  assert.equal(normalizeCodexToolName("exec_command"), "Bash");
-  assert.equal(normalizeCodexToolName("apply_patch"), "Edit");
-  assert.equal(normalizeCodexToolName("spawn_agent"), "Agent");
-
-  const patch = [
-    "*** Begin Patch",
-    "*** Update File: src/app.ts",
-    "+const x = 1; // forbidden comment",
-    "+++i; // plus-plus comment",
-    "*** End Patch",
-  ].join("\n");
-  const entries = parseApplyPatchEntries(patch, "/tmp/ws");
-  assert.equal(entries.length, 1);
-  assert.equal(entries[0].file_path, "/tmp/ws/src/app.ts");
-  assert.ok(entries[0].added.includes("++i; // plus-plus comment"));
-
-  const argvNorm = normalizeCodexPreToolInputs({
-    tool_name: "shell",
-    tool_input: { command: ["bash", "-lc", "git push --force"], workdir: "sub" },
-    cwd: "/tmp/ws",
-  });
-  assert.equal(argvNorm[0].cwd, "/tmp/ws/sub");
-  assert.equal(argvNorm[0].tool_input.command, "bash -lc 'git push --force'");
-
-  const mcpNorm = normalizeCodexPreToolInputs({
-    tool_name: "mcp__github__create_comment",
-    tool_input: { input: "hello" },
-    cwd: "/tmp/ws",
-  });
-  assert.equal(mcpNorm.length, 1);
-  assert.equal(mcpNorm[0].tool_name, "mcp__github__create_comment");
-
-  const askOut = formatCodexPreToolOutput({ kind: "ask", reason: "Use AskUserQuestion [AP-12345678]" });
-  assert.equal(askOut.hookSpecificOutput.permissionDecision, "deny");
-  assert.match(askOut.hookSpecificOutput.permissionDecisionReason, /request_user_input/);
-  assert.equal("continue" in askOut, false);
-  assert.equal("stopReason" in askOut, false);
-  assert.equal("suppressOutput" in askOut, false);
-
+test("profile-guard protects ~/.codex", () => {
   const profile = tempDir("tedy-codex-hook-prof-");
   const state = tempDir("tedy-codex-hook-state-");
   const codexHome = tempDir("tedy-codex-guard-");
-  writeFileSync(join(profile, "config.json"), JSON.stringify({ gates: { noComments: true }, language: { chat: "vi" }, voice: { userAddress: "anh", agentSelf: "em" } }));
-  const prevProfile = process.env.TEDY_PROFILE_DIR;
-  const prevState = process.env.TEDY_STATE_DIR;
-  process.env.TEDY_PROFILE_DIR = profile;
-  process.env.TEDY_STATE_DIR = state;
-  try {
-    const startOut = await dispatchCodexHook("SessionStart", { cwd: profile, session_id: "cx-1" }, { env: process.env });
-    assert.ok(startOut?.hookSpecificOutput?.hookEventName === "SessionStart");
-    assert.match(startOut.hookSpecificOutput.additionalContext, /Chat language: vi/);
-    assert.match(startOut.hookSpecificOutput.additionalContext, /Address the user as "anh"/);
-
-    const compactOut = await dispatchCodexHook("PreCompact", { cwd: profile, session_id: "cx-1" }, { env: process.env });
-    assert.match(compactOut?.systemMessage ?? "", /Chat language: vi/);
-    assert.equal("hookSpecificOutput" in compactOut, false);
-
-    const blockedPatch = await dispatchCodexHook(
-      "PreToolUse",
-      { tool_name: "apply_patch", tool_input: { command: patch }, cwd: profile, session_id: "cx-1" },
-      { env: process.env },
-    );
-    assert.equal(blockedPatch?.hookSpecificOutput?.permissionDecision, "deny");
-    assert.equal("continue" in blockedPatch, false);
-
-    const unparseablePatch = await dispatchCodexHook(
-      "PreToolUse",
-      { tool_name: "apply_patch", tool_input: { command: "not a valid patch" }, cwd: profile, session_id: "cx-1" },
-      { env: process.env },
-    );
-    assert.equal(unparseablePatch?.hookSpecificOutput?.permissionDecision, "deny");
-
-    const missingTool = await dispatchCodexHook("PreToolUse", { cwd: profile, session_id: "cx-1" }, { env: process.env });
-    assert.equal(missingTool?.hookSpecificOutput?.permissionDecision, "deny");
-
-    const emptyStdin = spawnSync(process.execPath, [TEDY_CLI, "codex-hook", "PreToolUse"], {
-      input: "",
-      encoding: "utf8",
-      env: { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_STATE_DIR: state },
-    });
-    assert.equal(JSON.parse(emptyStdin.stdout).hookSpecificOutput.permissionDecision, "deny");
-
-    assert.equal(
-      profileGuardEvaluate(
-        { tool_name: "Write", cwd: profile, tool_input: { file_path: join(codexHome, "hooks.json"), content: "{}" } },
-        { profile, state, codex: codexHome },
-      ),
-      AGY_SETTINGS_REASON,
-    );
-    assert.equal(
-      profileGuardEvaluate(
-        { tool_name: "Bash", cwd: profile, tool_input: { command: `rm -rf ${join(codexHome, "plugins", "tedy")}` } },
-        { profile, state, codex: codexHome },
-      ),
-      AGY_SETTINGS_REASON,
-    );
-  } finally {
-    if (prevProfile === undefined) delete process.env.TEDY_PROFILE_DIR;
-    else process.env.TEDY_PROFILE_DIR = prevProfile;
-    if (prevState === undefined) delete process.env.TEDY_STATE_DIR;
-    else process.env.TEDY_STATE_DIR = prevState;
-  }
+  assert.equal(
+    profileGuardEvaluate(
+      { tool_name: "Write", cwd: profile, tool_input: { file_path: join(codexHome, "hooks.json"), content: "{}" } },
+      { profile, state, codex: codexHome },
+    ),
+    AGY_SETTINGS_REASON,
+  );
+  assert.equal(
+    profileGuardEvaluate(
+      { tool_name: "Bash", cwd: profile, tool_input: { command: `rm -rf ${join(codexHome, "plugins", "tedy")}` } },
+      { profile, state, codex: codexHome },
+    ),
+    AGY_SETTINGS_REASON,
+  );
 });
 
 test("Voice config validation, fail-safe languageReminder, effective config explain, ghost overrides, pools schema, and manifest minVersion", () => {
@@ -228,7 +136,7 @@ test("Voice config validation, fail-safe languageReminder, effective config expl
     const corruptProfile = tempDir("tedy-corrupt-prof-");
     writeFileSync(join(corruptProfile, "config.json"), "{ broken", "utf8");
     process.env.TEDY_PROFILE_DIR = corruptProfile;
-    assert.equal(languageReminder(undefined, "codex"), "");
+    assert.equal(languageReminder(undefined), "");
   } finally {
     if (prevProf === undefined) delete process.env.TEDY_PROFILE_DIR;
     else process.env.TEDY_PROFILE_DIR = prevProf;
@@ -355,10 +263,13 @@ test("Codex multi-home discovery picks up T3 Code providers.*.config.homePath ac
   assert.deepEqual(activeCodexDirs(env), [defaultCodex, proxyCodex]);
   assert.deepEqual(codexSettingsDirs(env), [defaultCodex, proxyCodex]);
 
+  const leftOver = `node ${JSON.stringify(join(proxyCodex, "plugins", "tedy", "scripts", "tedy.mjs"))} codex-hook Stop`;
+  writeFileSync(join(proxyCodex, "hooks.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: leftOver }] }] } }), "utf8");
+
   const synced = spawnSync(process.execPath, [TEDY_CLI, "sync", "--json"], { encoding: "utf8", env });
   assert.equal(synced.status, 0, synced.stderr);
-  assert.equal(existsSync(join(defaultCodex, "hooks.json")), true);
-  assert.equal(existsSync(join(proxyCodex, "hooks.json")), true);
+  assert.equal(existsSync(join(defaultCodex, "hooks.json")), false);
+  assert.equal(existsSync(join(proxyCodex, "hooks.json")), false);
   assert.equal(existsSync(join(proxyCodex, "plugins", "tedy", ".codex-plugin", "plugin.json")), true);
   assert.equal(lstatSync(join(proxyCodex, "skills", "tedy-dev")).isSymbolicLink(), true);
 
@@ -369,7 +280,6 @@ test("Codex multi-home discovery picks up T3 Code providers.*.config.homePath ac
   const report = collectEffectiveConfig({ cwd: root, env });
   assert.equal(report.hosts.codex.homes.length, 2);
   assert.equal(report.hosts.codex.homes[1].dir, proxyCodex);
-  assert.equal(report.hosts.codex.homes[1].hooksPresent, true);
   assert.match(formatEffectiveConfigText(report), /\.codex-cliproxy:/);
 
   const doc = spawnSync(process.execPath, [PROFILE_CLI, "doctor"], { encoding: "utf8", env });
@@ -388,5 +298,5 @@ test("Codex multi-home discovery picks up T3 Code providers.*.config.homePath ac
   assert.equal(existsSync(join(defaultCodex, "plugins", "tedy")), false);
   assert.equal(existsSync(join(proxyCodex, "plugins", "tedy")), false);
   assert.equal(existsSync(join(proxyCodex, "skills", "tedy-dev")), false);
-  assert.ok(uninst.removed.includes(join(proxyCodex, "hooks.json")));
+  assert.ok(uninst.removed.includes(join(proxyCodex, "plugins", "tedy")));
 });

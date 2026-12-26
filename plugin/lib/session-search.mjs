@@ -275,7 +275,6 @@ function parseSessionTurns(fileInfo) {
   let lineageId = "";
   let detectedProject = nfc(fileInfo.project);
   let detectedSessionId = fileInfo.sessionId;
-  const codexCalls = new Map();
 
   const flushTurn = () => {
     if (!currentParts.length) return;
@@ -312,7 +311,7 @@ function parseSessionTurns(fileInfo) {
     if (typeof ts === "string" && ts > lastTs) lastTs = ts;
 
     if (fileInfo.host === "codex" || row.type === "session_meta" || row.type === "turn_context" || row.type === "response_item") {
-      const norm = normalizeCodexRow(row, codexCalls);
+      const norm = normalizeCodexRow(row);
       if (!norm) return;
       if (norm.kind === "meta") {
         if (norm.sessionId) detectedSessionId = norm.sessionId;
@@ -874,7 +873,6 @@ function scanTranscriptRecap(filePath, home) {
     }
   };
 
-  const codexCalls = new Map();
   const scanRes = forEachJsonlLine(filePath, (line) => {
     let row;
     try {
@@ -884,7 +882,7 @@ function scanTranscriptRecap(filePath, home) {
     }
     if (isSkippedTranscriptRow(row)) return;
     if (row.type === "session_meta" || row.type === "turn_context" || row.type === "response_item") {
-      const norm = normalizeCodexRow(row, codexCalls);
+      const norm = normalizeCodexRow(row);
       if (!norm) return;
       if (norm.kind === "user") {
         const cleanAsk = stripHostWrappers(norm.text);

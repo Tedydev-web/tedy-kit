@@ -8,7 +8,7 @@ import { geminiDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { packInfraSections } from "./deployer-meta.mjs";
 import { CLAUDE_SETTINGS, RETIRED_ASK_RULES, grantDenyRules, plannedPermissions, readSettings, retiredDenyRules, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { activeCodexDirs, auditClaudeSecurity, checkClaudePluginCache, resolveExpectedClaudePluginDir } from "./host-sync.mjs";
+import { activeCodexDirs, auditClaudeSecurity, checkClaudePluginCache, claudePluginHere, codexHooksCheck, lastHookLine, resolveExpectedClaudePluginDir } from "./host-sync.mjs";
 import { hostTools } from "./host-tools-check.mjs";
 import { overrideStatus, pinOverride, rebaseOverride, resolveRebase } from "./override-base-pins.mjs";
 import { STATE_DIR, stateDir } from "./state-dir.mjs";
@@ -586,19 +586,6 @@ function codexPluginCheck(codex) {
   }
 }
 
-function codexHooksCheck(codex) {
-  const hooksFile = join(codex, "hooks.json");
-  if (!existsSync(hooksFile)) return [true, `no ${hooksFile} (run \`tedy sync\` to install Codex hooks)`];
-  try {
-    const parsed = JSON.parse(readFileSync(hooksFile, "utf8"));
-    const pre = Array.isArray(parsed?.hooks?.PreToolUse) ? parsed.hooks.PreToolUse : [];
-    const wired = pre.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => String(h?.command ?? "").includes("codex-hook")));
-    return wired ? [true, `wired at ${hooksFile}`] : [true, `${hooksFile} present (no tedy-kit hook entry)`];
-  } catch (error) {
-    return [false, `${hooksFile}: invalid JSON (${error.message})`];
-  }
-}
-
 function agySettingsGuardCheck(gemini, t3Providers) {
   const hook = fileURLToPath(new URL("../lib/antigravity-hook.mjs", import.meta.url));
   const scratch = mkdtempSync(join(tmpdir(), "tedy-doctor-agy-guard-"));
@@ -711,6 +698,8 @@ function doctor(dir, env = process.env) {
   check("release-worktree", releaseWorktree(resolve(dir), env));
   const claudeSrc = resolveClaudeSource(undefined, env);
   check("claude-plugin-cache", claudePluginCacheCheck(env));
+  check("claude-plugin-here", claudePluginHere(env));
+  lines.push(lastHookLine(env));
   const gemini = geminiDir(env);
   const t3Providers = t3ProvidersDir(env);
   if (existsSync(gemini) || Boolean(env.TEDY_AGY_VERSION)) {
