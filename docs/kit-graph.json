@@ -4532,9 +4532,9 @@
       "file": "docs/adr/0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md",
       "title": "Dual-host lifecycle hooks (`PreModelSwitch`, `PreCompact`, zero-token Antigravity `metadata.user_markdown`), `memory-hygiene` historical filtering, and ADR `0077–0084` telemetry parity",
       "date": "2026-12-08",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-08 (user decision: approve 5-line `v0.57.0` plan after live contract probes against installed `Claude Code 2.1.337` and `Antigravity 1.5.25`, closing deferred `V052-15` lifecycle hooks where proven high-ROI, settling the `ADR 0044` review, registering standing kill criteria for ADRs `0077–0084`, and filtering historical retirement notes from `memory-hygiene`). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (registering standing kill criteria for ADRs `0085–0089` in `plugin/lib/kit-telemetry.mjs` to reach 35 total rules) and [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (zero-token Antigravity warm model/`thinking_level` switch banner, completed external-write non-replay carryover + recency language anchor, expanded `memoryHygieneWarnings`, settled ADRs `0050`/`0051`, and `skillStocktake` subagent gate attribution) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`<command-name>` and persisted `PreCompact` anchor recovery, `PostToolUse` conditional `\"if\"` filters + `PostToolUseFailure`, and tightened `Stop` `PROSE_QUESTION` + `background_tasks` guard).",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: approve 5-line `v0.57.0` plan after live contract probes against installed `Claude Code 2.1.337` and `Antigravity 1.5.25`, closing deferred `V052-15` lifecycle hooks where proven high-ROI, settling the `ADR 0044` review, registering standing kill criteria for ADRs `0077–0084`, and filtering historical retirement notes from `memory-hygiene`). Extends [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0089](0089-ketchup-zero-llm-session-recap-honest-digest-triage-cockpit-and-synthesis.md) (registering standing kill criteria for ADRs `0085–0089` in `plugin/lib/kit-telemetry.mjs` to reach 35 total rules) and [ADR 0090](0090-security-p0-closures-dual-host-caching-compaction-and-compat.md) (zero-token Antigravity warm model/`thinking_level` switch banner, completed external-write non-replay carryover + recency language anchor, expanded `memoryHygieneWarnings`, settled ADRs `0050`/`0051`, and `skillStocktake` subagent gate attribution) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`<command-name>` and persisted `PreCompact` anchor recovery, `PostToolUse` conditional `\"if\"` filters + `PostToolUseFailure`, and tightened `Stop` `PROSE_QUESTION` + `background_tasks` guard). Amended by [ADR 0125](0125-the-question-before-a-switch-of-the-model-goes-because-the-host-asks-it.md).",
       "decisionBullets": [
         "**Claude Code `PreModelSwitch` warm-cache guard and `PreCompact` anchor instructions (`plugin/lib/session-hooks.mjs`, `plugin/hooks/hooks.json`, `plugin/lib/kit-invariants-registry",
         "Export `PRE_MODEL_SWITCH_MIN_TOKENS = 50_000`, `MAX_PRE_COMPACT_STDOUT_CHARS = 9_500`, `evaluatePreModelSwitch`, and `buildPreCompactInstructions` in `plugin/lib/session-hooks.mjs`",
@@ -4565,10 +4565,14 @@
         {
           "id": "0103",
           "kind": "extends"
+        },
+        {
+          "id": "0125",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
-        "0084"
+        "0125"
       ],
       "livePaths": [
         "docs/specs/caching-and-context.md",
@@ -6782,6 +6786,39 @@
         "plugin/lib/shell-unreadable.mjs"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0125",
+      "file": "docs/adr/0125-the-question-before-a-switch-of-the-model-goes-because-the-host-asks-it.md",
+      "title": "The question before a switch of the model goes, because the host asks it",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer decided it, knowing that the removal rule of ADR 0084 had not come true). Amends [ADR 0084](0084-dual-host-lifecycle-hooks-premodelswitch-precompact-user-markdown-and-telemetry-parity.md): its `PreModelSwitch` hook is removed, its `PreCompact` hook stays.",
+      "decisionBullets": [
+        "**The hook goes:** its entry in `plugin/hooks/hooks.json`, its code in `plugin/lib/session-hooks.mjs`, its row in `plugin/lib/kit-invariants-registry.mjs` and its tests; `173` line",
+        "**`PreCompact` stays.**",
+        "**The cost stays visible.** `plugin/lib/kit-digest.mjs` counts the loss of the cache after a switch as before.",
+        "A higher limit. Both switches were far above the old one.",
+        "One line without a question. It arrives when the choice is made and costs the start of a process each time."
+      ],
+      "predecessors": [
+        {
+          "id": "0084",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0125"
+      ],
+      "livePaths": [
+        "plugin/hooks/hooks.json",
+        "plugin/lib/kit-digest.mjs",
+        "plugin/lib/kit-invariants-registry.mjs",
+        "plugin/lib/session-hooks.mjs"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -8422,6 +8459,12 @@
       "target": "0117",
       "kind": "extends",
       "clause": "Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md)"
+    },
+    {
+      "source": "0125",
+      "target": "0084",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0125](0125-the-question-before-a-switch-of-the-model-goes-because-the-host-asks-it.md)"
     }
   ],
   "movedPaths": {
@@ -10675,10 +10718,19 @@
         "0107",
         "0106",
         "0090",
-        "0084",
         "0077"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "docs/specs/cross-host.md": {
@@ -10710,11 +10762,20 @@
         "0107",
         "0106",
         "0090",
-        "0084",
         "0077",
         "0069"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "docs/specs/research-governance.md": {
@@ -11876,14 +11937,14 @@
       "historicalAdrs": []
     },
     "plugin/hooks/hooks.json": {
-      "totalAdrs": 19,
-      "headAdr": "0108",
+      "totalAdrs": 20,
+      "headAdr": "0125",
       "governingAdrs": [
+        "0125",
         "0108",
         "0106",
         "0103",
         "0090",
-        "0084",
         "0077",
         "0076",
         "0067",
@@ -11892,6 +11953,15 @@
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        },
         {
           "id": "0060",
           "overriddenOrAmendedBy": [
@@ -12046,7 +12116,6 @@
         "0095",
         "0091",
         "0090",
-        "0084",
         "0082",
         "0078",
         "0077",
@@ -12057,6 +12126,15 @@
         "0067"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        },
         {
           "id": "0066",
           "overriddenOrAmendedBy": [
@@ -12962,7 +13040,6 @@
         "0105",
         "0101",
         "0090",
-        "0084",
         "0082",
         "0078",
         "0077",
@@ -12974,6 +13051,15 @@
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        },
         {
           "id": "0066",
           "overriddenOrAmendedBy": [
@@ -13484,9 +13570,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-digest.mjs": {
-      "totalAdrs": 10,
-      "headAdr": "0090",
+      "totalAdrs": 11,
+      "headAdr": "0125",
       "governingAdrs": [
+        "0125",
         "0090",
         "0089",
         "0079",
@@ -13560,9 +13647,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-invariants-registry.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0108",
+      "totalAdrs": 10,
+      "headAdr": "0125",
       "governingAdrs": [
+        "0125",
         "0108",
         "0107",
         "0105",
@@ -13570,10 +13658,19 @@
         "0101",
         "0098",
         "0091",
-        "0084",
         "0082"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/kit-telemetry.mjs": {
@@ -13587,12 +13684,21 @@
         "0091",
         "0090",
         "0089",
-        "0084",
         "0079",
         "0075",
         "0074"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/labels.mjs": {
@@ -14134,7 +14240,6 @@
         "0108",
         "0100",
         "0090",
-        "0084",
         "0077",
         "0075",
         "0068",
@@ -14143,6 +14248,15 @@
         "0006"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        },
         {
           "id": "0066",
           "overriddenOrAmendedBy": [
@@ -14976,9 +15090,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/session-hooks.mjs": {
-      "totalAdrs": 28,
-      "headAdr": "0121",
+      "totalAdrs": 29,
+      "headAdr": "0125",
       "governingAdrs": [
+        "0125",
         "0121",
         "0107",
         "0105",
@@ -14988,7 +15103,6 @@
         "0095",
         "0090",
         "0086",
-        "0084",
         "0082",
         "0078",
         "0077",
@@ -14999,6 +15113,15 @@
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0084",
+          "overriddenOrAmendedBy": [
+            "0089 (extends)",
+            "0090 (extends)",
+            "0103 (extends)",
+            "0125 (amends)"
+          ]
+        },
         {
           "id": "0066",
           "overriddenOrAmendedBy": [

@@ -854,34 +854,7 @@ function runPendingHandoffs() {
   }
 }
 
-export const PRE_MODEL_SWITCH_MIN_TOKENS = 50_000;
 export const MAX_PRE_COMPACT_STDOUT_CHARS = 9_500;
-
-export function evaluatePreModelSwitch(input, { minTokens = PRE_MODEL_SWITCH_MIN_TOKENS } = {}) {
-  const fromModel = String(input?.from_model ?? "").trim();
-  const toModel = String(input?.to_model ?? "").trim();
-  const warm = input?.prompt_cache_warm === true;
-  const tokens = Number(input?.context_tokens ?? 0);
-  const ttl = String(input?.cache_ttl ?? "").trim();
-  const estUsd = Number(input?.estimated_cache_write_usd);
-  if (!fromModel || !toModel || fromModel === toModel) {
-    return { decision: "allow", why: "same-model" };
-  }
-  if (!warm) {
-    return { decision: "allow", why: "cold-cache" };
-  }
-  if (!Number.isFinite(tokens) || tokens < minTokens) {
-    return { decision: "allow", why: "below-threshold" };
-  }
-  const roundedTokens = Math.round(tokens);
-  const ttlPart = ttl ? ` (${ttl} TTL)` : "";
-  const costPart = Number.isFinite(estUsd) && estUsd > 0 ? `, estimated re-cache ~$${estUsd.toFixed(2)}` : "";
-  return {
-    decision: "ask",
-    why: "warm-cache-switch",
-    reason: `tedy cache guard: switching from ${fromModel} to ${toModel} forfeits a warm ${roundedTokens}-token prompt cache${ttlPart}${costPart}. Confirm only if you intend to re-prefill the session on ${toModel}.`,
-  };
-}
 
 export function buildPreCompactInstructions(entries, { chatLang = "", maxChars = MAX_PRE_COMPACT_STDOUT_CHARS } = {}) {
   const role = activeRole(entries);
@@ -905,35 +878,6 @@ export function buildPreCompactInstructions(entries, { chatLang = "", maxChars =
   }
   const joined = ["Preserve these active session anchors verbatim in the compaction summary:", ...safeBullets].join("\n");
   return joined.length <= maxChars ? joined : `${safeSliceUtf16(joined, maxChars - 3)}...`;
-}
-
-function runPreModelSwitch() {
-  const input = readHookInput();
-  try {
-    const res = evaluatePreModelSwitch(input);
-    logGate({
-      hook: "pre-model-switch",
-      decision: res.decision,
-      why: res.why,
-      from: input?.from_model,
-      to: input?.to_model,
-      context_tokens: input?.context_tokens,
-      session: input?.session_id,
-    });
-    if (res.decision === "ask") {
-      process.stdout.write(
-        JSON.stringify({
-          hookSpecificOutput: {
-            hookEventName: "PreModelSwitch",
-            permissionDecision: "ask",
-            permissionDecisionReason: res.reason,
-          },
-        }),
-      );
-    }
-  } catch (error) {
-    logGate({ hook: "pre-model-switch", decision: "allow-on-error", error: error.message });
-  }
 }
 
 function runPreCompact() {
@@ -972,7 +916,6 @@ export function run() {
   if (process.argv[2] === "decision-nudge") runDecisionNudge();
   if (process.argv[2] === "role-reminder") runRoleReminder();
   if (process.argv[2] === "pending-handoffs") runPendingHandoffs();
-  if (process.argv[2] === "pre-model-switch") runPreModelSwitch();
   if (process.argv[2] === "pre-compact") runPreCompact();
 }
 
