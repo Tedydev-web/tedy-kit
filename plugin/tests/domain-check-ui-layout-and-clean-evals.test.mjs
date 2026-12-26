@@ -1,6 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -196,6 +197,24 @@ test("the page check gives its Chrome a temporary folder of its own and removes 
   if (findChromeBinary()) assert.deepEqual(await leftIn("real", () => auditHtmlFile(page, { timeoutMs: 45000 })), []);
 });
 
+test("a page check that is stopped halfway takes its Chrome and its temporary folder with it", async () => {
+  const dir = tempDir("tedy-ui-stopped-");
+  const temp = join(dir, "t");
+  const fakeChrome = join(dir, "chrome");
+  mkdirSync(temp);
+  writeFileSync(join(dir, "page.html"), "<!DOCTYPE html>");
+  writeFileSync(fakeChrome, '#!/bin/sh\necho $$ > "$0.pid.part"\nmv "$0.pid.part" "$0.pid"\nexec sleep 60\n', { mode: 0o700 });
+  const check = spawn(process.execPath, [join(REPO, "plugin/scripts/ui-layout-check.mjs"), join(dir, "page.html"), "--chrome", fakeChrome], { stdio: "ignore", env: { ...process.env, TMPDIR: temp } });
+  const closed = once(check, "close");
+  for (let tries = 0; !existsSync(`${fakeChrome}.pid`) && tries < 200; tries += 1) await new Promise((done) => setTimeout(done, 25));
+  const chrome = Number(readFileSync(`${fakeChrome}.pid`, "utf8"));
+  assert.equal(readdirSync(temp).length, 1);
+  check.kill("SIGTERM");
+  assert.deepEqual(await closed, [null, "SIGTERM"]);
+  assert.deepEqual(readdirSync(temp), []);
+  assert.throws(() => process.kill(chrome, 0), /ESRCH/);
+});
+
 const PHONE = '<meta name="viewport" content="width=device-width, initial-scale=1">';
 
 function phoneAudit(chromeBin) {
@@ -218,11 +237,22 @@ test("the page check at phone width sees a page wider than the phone, waits for 
   assert.match(wide.issues[0].detail, /exceeds viewport 390px$/);
   assert.deepEqual(await found('<p>Loading</p><script>setTimeout(() => { document.body.innerHTML = "<div id=late style=width:600px>late</div>"; }, 250)</script>'), ["horizontal-overflow div#late"]);
   assert.deepEqual(await found("<div></div>"), ["nothing-rendered body"]);
+  const inShadow = (name, inside) => `<${name}></${name}><script>document.querySelector("${name}").attachShadow({ mode: "open" }).innerHTML = ${JSON.stringify(inside)};</script>`;
+  const sprite = '<svg width="0" height="0" style="position:absolute"><symbol id="i"><path d="M0 0h9"/></symbol></svg>';
+  const unseen = `${sprite}<img src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=" width="1" height="1" alt=""><iframe style="width:0;height:0;border:0"></iframe><p style="position:absolute;width:1px;height:1px;overflow:hidden">Page loaded</p><p style="position:absolute;left:-9999px">Page loaded</p><p style="position:absolute;clip:rect(0,0,0,0)">Page loaded</p>`;
+  assert.deepEqual(await found(`<div id="root"></div>${unseen}${inShadow("x-announcer", '<div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Home</div>')}`), ["nothing-rendered body"]);
+  assert.deepEqual(await found('<p style="line-height:0">Label</p>'), []);
+  assert.deepEqual(await found(`${sprite}<script>setTimeout(() => { document.body.innerHTML = "<div id=late style=width:600px>late</div>"; }, 800)</script>`), ["horizontal-overflow div#late"]);
+  const card = await audit(`<iframe style="width:200px;height:90px"></iframe>${inShadow("x-card", "<p>Balance 12.50</p>")}`);
+  assert.deepEqual([card.issues, card.notRead], [[], "1 iframe(s), 1 web component(s)"]);
   await assert.rejects(() => audit('<form tabindex="0"><input name="getClientRects" aria-label="x"></form>'), /the page check did not run on .*getClientRects is not a function/);
   const parts = '<nav><a href="#a" style="font-size:9px">x</a></nav><main id="part"><h2>Part</h2><p id="cut" style="width:60px;overflow:hidden;white-space:nowrap">A label that is cut off</p></main><div style="width:900px">wide elsewhere</div>';
   assert.deepEqual(await found(parts, { within: "#part" }), ["clipped-text p#cut"]);
   assert.deepEqual(await found(`<p class="part" hidden>desktop copy</p><p class="part">short</p>${parts.replace("<p ", '<p class="part" ')}`, { within: ".part" }), ["clipped-text p#cut.part"]);
   await assert.rejects(() => audit(parts, { within: "#gone" }), /nothing on this page matches --within #gone/);
+  const bare = join(tempDir("tedy-ui-bare-"), "bare.html");
+  writeFileSync(bare, '<!DOCTYPE html><html lang="en"><body><div style="width:900px">wide</div></body></html>');
+  await assert.rejects(() => auditHtmlFile(bare, { chromeBin, viewportWidth: 390, viewportHeight: 844, timeoutMs: 45000 }), /laid out 980px wide in a window of 390px: its viewport meta tag is missing or asks for that width/);
   assert.deepEqual(await found('<main style="height:100vh;overflow-y:auto"><p>Balance</p><div id="wide" style="width:500px">wider than its own scrolling frame</div></main>'), ["horizontal-overflow div#wide"]);
   assert.deepEqual(await found('<div style="overflow-x:auto;display:flex"><div style="flex:none;width:300px;height:500px">First slide</div><div style="flex:none;width:300px;height:500px">Second slide</div></div>'), []);
   const steps = '<div style="display:flex"><p style="flex:none;width:390px;height:500px">First step</p><p style="flex:none;width:390px;height:500px">Second step</p></div>';
@@ -257,7 +287,7 @@ const LAYOUT_FAULTS = [
   ["outside-box", '<div class="card"><button style="width:100px;height:44px;margin-left:120px;margin-right:-50px">Move it out</button></div>', "margin-left:120px;margin-right:-50px", ""],
   ["outside-box", '<div class="card" style="height:60px"><div style="margin:0 -4px"><p>Fee 0.05</p><button style="height:44px">Confirm the fee</button></div></div>', "height:60px", ""],
 ];
-const LAYOUT_FINE = '<div class="card" style="margin-left:30px"><button style="width:44px;height:44px;margin-left:-32px" aria-label="Go back"></button>Send</div><div style="position:fixed;bottom:0;white-space:nowrap;animation:run 60s linear infinite">Coffee 4.20 up, tea 3.10 down, sugar 1.05 up, milk 0.99 down, bread 2.40 up</div><div class="card" style="position:relative;overflow:hidden">Story<a href="#a" aria-label="Read the story" style="position:absolute;inset:-8px"></a></div><div class="card" style="height:44px;padding:0"><details><summary>More</summary><p>Words that stay folded away until somebody opens them, line after line after line</p></details></div><button class="btn"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">Close this dialog now</span>Close</button><div style="overflow:hidden;width:200px"><div style="display:flex;transform:translateX(-40px)"><p style="flex:none;width:180px">First slide</p><p style="flex:none;width:180px">Second slide</p></div></div><div style="overflow-x:auto;width:200px"><p style="width:600px">A strip that is meant to move sideways when it is dragged with a finger</p></div><div class="card" style="position:relative;margin-top:30px">Photo<button style="position:absolute;top:-8px;right:-8px;width:24px;height:24px" aria-label="Remove photo"></button></div><div style="overflow:hidden;width:300px"><div style="display:flex;width:520px;translate:0 0"><p style="width:260px">Offer number one</p><p style="width:260px;white-space:nowrap">Offer number two: free transfers all week</p></div></div><div class="card"><span style="display:inline-block;margin-top:-24px;background:#111;color:#fff">Most popular</span><p>Pro plan</p></div><div style="display:flex;justify-content:space-between;padding:0 40px"><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Address</div></div><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Shipping</div></div></div><nav style="display:flex;height:56px;margin-top:60px;background:#eee"><button style="width:56px;height:56px;margin-top:-32px">Pay</button></nav><div style="position:relative"><div style="display:flex;justify-content:space-between;padding:0 40px"><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Exchange</div></div></div><a href="#a" aria-label="Open" style="position:absolute;inset:0"></a></div><div class="card" style="margin-top:40px"><p style="position:relative;top:-20px">Best price</p><span style="position:relative;top:-48px">Free gift</span></div><div class="card" style="position:relative;overflow:hidden"><p aria-hidden="true" style="position:absolute;left:8px;white-space:nowrap;font:48px/56px Arial">Winter offer</p>Plan</div>' + `<div style="height:100vh;background:#fff">${"<p>A line of plain text on one flat colour</p>".repeat(60)}</div><div style="overflow-x:auto;width:300px"><div style="display:flex;background:#eee"><span style="flex:none;width:200px">First cell of a wide row</span><span style="flex:none;width:200px">Second cell of a wide row</span></div></div>`;
+const LAYOUT_FINE = '<div class="card" style="margin-left:30px"><button style="width:44px;height:44px;margin-left:-32px" aria-label="Go back"></button>Send</div><div style="position:fixed;bottom:0;white-space:nowrap;animation:run 60s linear infinite">Coffee 4.20 up, tea 3.10 down, sugar 1.05 up, milk 0.99 down, bread 2.40 up</div><div class="card" style="position:relative;overflow:hidden">Story<a href="#a" aria-label="Read the story" style="position:absolute;inset:-8px"></a></div><div class="card" style="height:44px;padding:0"><details><summary>More</summary><p>Words that stay folded away until somebody opens them, line after line after line</p></details></div><button class="btn"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">Close this dialog now</span>Close</button><button class="btn"><span style="position:absolute;width:18px;height:18px;overflow:hidden;clip-path:inset(50%)">Copy the install command</span>Copy</button><div style="overflow:hidden;width:200px"><div style="display:flex;transform:translateX(-40px)"><p style="flex:none;width:180px">First slide</p><p style="flex:none;width:180px">Second slide</p></div></div><div style="overflow-x:auto;width:200px"><p style="width:600px">A strip that is meant to move sideways when it is dragged with a finger</p></div><div class="card" style="position:relative;margin-top:30px">Photo<button style="position:absolute;top:-8px;right:-8px;width:24px;height:24px" aria-label="Remove photo"></button></div><div style="overflow:hidden;width:300px"><div style="display:flex;width:520px;translate:0 0"><p style="width:260px">Offer number one</p><p style="width:260px;white-space:nowrap">Offer number two: free transfers all week</p></div></div><div class="card"><span style="display:inline-block;margin-top:-24px;background:#111;color:#fff">Most popular</span><p>Pro plan</p></div><div style="display:flex;justify-content:space-between;padding:0 40px"><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Address</div></div><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Shipping</div></div></div><aside style="width:64px;overflow:hidden"><a href="#h" style="display:flex;align-items:center;width:240px;height:44px"><svg width="24" height="24" style="flex:none;margin:0 20px"><path d="M4 12h16"/></svg><span>Home page</span></a></aside><nav style="display:flex;height:56px;margin-top:60px;background:#eee"><button style="width:56px;height:56px;margin-top:-32px">Pay</button></nav><div style="position:relative"><div style="display:flex;justify-content:space-between;padding:0 40px"><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Exchange</div></div></div><a href="#a" aria-label="Open" style="position:absolute;inset:0"></a></div><div class="card" style="margin-top:40px"><p style="position:relative;top:-20px">Best price</p><span style="position:relative;top:-48px">Free gift</span></div><div class="card" style="position:relative;overflow:hidden"><p aria-hidden="true" style="position:absolute;left:8px;white-space:nowrap;font:48px/56px Arial">Winter offer</p>Plan</div>' + `<div style="height:100vh;background:#fff">${"<p>A line of plain text on one flat colour</p>".repeat(60)}</div><div style="overflow-x:auto;width:300px"><div style="display:flex;background:#eee"><span style="flex:none;width:200px">First cell of a wide row</span><span style="flex:none;width:200px">Second cell of a wide row</span></div></div>`;
 
 test("the page check names text that is cut, shortened or sticking out of its box, and leaves the repaired page alone", async () => {
   const chromeBin = findChromeBinary();
@@ -296,6 +326,9 @@ cat '${dir}/reply'
   const failed = check(["--session=tester-1"], page([{ kind: "clipped-text", selector: "p", detail: "reaches 40px across, cut off by p", text: "Total" }]));
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /^\[FAIL\] clipped-text \(p\): reaches 40px across, cut off by p · "Total"\n$/);
+  const noticed = check(["--session", "tester-1"], page([{ kind: "shortened-text", selector: "p", detail: "shown cut short with an ellipsis", text: "A long name" }]));
+  assert.equal(noticed.status, 0);
+  assert.match(noticed.stdout, /^\[NOTICED\] shortened-text \(p\): shown cut short with an ellipsis · "A long name"\nui-layout-check \(390x844\): clean on https:\/\/app\.example\.com\/send\n$/);
   assert.match(check(["--session", "tester-1"], { success: false, data: null, error: "Evaluation error: boom\n at x" }).stderr, /the page check did not run in session tester-1: Evaluation error: boom\n$/);
   const refused = (args, change) => check(["--session", "tester-1", ...args], change(page([])));
   const desktop = refused(["--tma"], (reply) => { reply.data.result.viewport.width = 1280; return reply; });

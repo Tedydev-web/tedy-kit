@@ -431,6 +431,8 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
   };
   const hex = "0123456789abcdef";
   const random = "q1W2e3R4t5Y6u7I8o9P0a1S2d3F4g5H6j7";
+  const base64 = "6cvzZ/Rk1JtXo2m+" + "PqL8sYw3dNb7uEa/" + "VfG5hTi9KjA=";
+  const word = "hunter" + "2026";
   for (const [line, left] of [
     [`tx 0x${hex.repeat(4)}`, "tx 0x0123…cdef"],
     [`to EQ${random}Zz9988776655`, "to EQq1…6655"],
@@ -447,7 +449,14 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
     [`Set-Cookie: sid=k9x2m4p7q1w8; lang=vi-VN\nGET /ws?sid=k9x2m4p7q1w8&lang=vi-VN`, "Set-Cookie: ***; lang=***\nGET /ws?sid=***&amp;lang=vi-VN"],
     [`"cookie: a=1234\\r\\nset-cookie: sid=k9x2m4p7q1w8"`, `"cookie: ***\\r\\nset-cookie: ***"`],
     [`x-session-id: ${"18udqro4vksjyrgxql2u0wja9wcqyjwd"}`, "x-session-id: 18ud…yjwd"],
-    [`cookie=absent method=POST path=/orders status=500`, "cookie=*** method=POST path=/orders status=500"],
+    [`{"signature":"${base64}"}`, `{"signature":"6cvz…KjA="}`],
+    [`key = ${base64.slice(0, 40)}`, "key = 6cvz…hTi9"],
+    [`{"privateKey":"${base64}","secret_key":"${word}"}`, `{"privateKey":"***","secret_key":"***"}`],
+    [`POST /login {"user":"an","pass":"${word}"}\npasswd=${word}\npwd: ${word}\nmật khẩu: ${word}`, `POST /login {"user":"an","pass":"***"}\npasswd=***\npwd: ***\nmật khẩu: ***`],
+    [`curl -s -u admin:${word} https://x.example/y`, "curl -s -u admin:*** https://x.example/y"],
+    [`redis://:${word}@cache:6379/0`, "redis://:***@cache:6379/0"],
+    ["token: 12500000 sent\nbalance 12500000", "token: *** sent\nbalance 12500000"],
+    ['{"token":"jetton-usdt"}\nroute /swap/jetton-usdt opened', '{"token":"***"}\nroute /swap/jetton-usdt opened'],
     [`GET https://api.telegram.org/bot${"123456789:AA" + "q1W2e3R4t5Y".repeat(3)}/getMe`, "GET https://api.telegram.org/bot***/getMe"],
     [`x-session-id: ${random}`, "x-session-id: q1W2…H6j7"],
     [`x-session-id: ${"q1W2abcdefgh" + "Z9x8ijklmnop" + "Q7v6R5t4"}`, "x-session-id: q1W2…R5t4"],
@@ -464,6 +473,13 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
     "document.cookie = n; const total=sum(items);\n",
     '[{"name":"token_symbol","value":"TON"},{"name":"Token amount","value":"1,250.50"},{"name":"password","value":""}]\n',
     "\nHTTP 500\n",
+    'POST /swap {"token":"USDT","toToken":"tsTON","amount":"12.5"}\n',
+    "GET /me authorization: missing\ncookie: none\nstatus=401 token=missing path=/orders\n",
+    "cookie=absent method=POST path=/orders status=500\n",
+    "client_secret: (set)\nauthorization: Bearer (none)\n",
+    "Password: must be at least 8 characters\npassword: required\n",
+    "pass: 2553\nPASS: login works\nbypass: step2\n",
+    'next="/wallet/TransferHistory/Step2/details/summary"\n',
   ]) assert.deepEqual(printed(plain), [plain, false]);
 });
 

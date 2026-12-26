@@ -12,6 +12,7 @@ const USAGE =
 const SESSION_NAME = /^[\p{L}\p{N}_-]+$/u;
 const MAX_PER_KIND = 8;
 const WIDEST_PHONE = 600;
+const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 export const WCAG_CRITERIA_MAP = Object.freeze({
   "missing-html-lang": { criterion: "3.1.1", level: "A", title: "Language of Page" },
@@ -94,6 +95,48 @@ export function computeWcagContrast(fgRgba, bgRgba) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+const WHAT_SHOWS = `
+  function isVisible(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.getClientRects().length === 0 || el.checkVisibility?.() === false) return false;
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (cur.hasAttribute("hidden")) return false;
+      const st = getComputedStyle(cur);
+      if (st.display === "none" || st.visibility === "hidden" || st.visibility === "collapse" || Number(st.opacity) <= 0) return false;
+      cur = cur.parentElement;
+    }
+    return true;
+  }
+  function onlyForReaders(el) {
+    for (let cur = el; cur; cur = cur.parentElement) {
+      const st = getComputedStyle(cur);
+      if (st.clip !== "auto" || /^inset\\(([5-9]\\d|100)%/.test(st.clipPath)) return true;
+    }
+    return false;
+  }
+  function speaks(node) {
+    return Array.from(node.childNodes).some((child) => child.nodeType === 3 && child.nodeValue.trim());
+  }
+  function showsInShadow(el) {
+    return Boolean(el.shadowRoot) && (speaks(el.shadowRoot) || Array.from(el.shadowRoot.children).some(shows));
+  }
+  function box(el) {
+    if (!speaks(el) || getComputedStyle(el).overflow !== "visible") return el.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect();
+  }
+  function shows(root) {
+    return [root, ...root.querySelectorAll("*")].some((el) => {
+      if (!isVisible(el)) return false;
+      if (showsInShadow(el)) return true;
+      const r = box(el);
+      if (r.width <= 1 || r.height <= 1 || Math.max(r.right, r.right + window.scrollX) <= 0 || r.bottom + window.scrollY <= 0) return false;
+      return el.matches("img, svg, canvas, video, iframe, object, button, input, select, textarea") || (speaks(el) && !onlyForReaders(el));
+    });
+  }`;
+
 export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false, within = null } = {}) {
   const effectiveMinTap = tma ? Math.max(44, Number(minTapTargetPx) || 44) : Math.max(1, Number(minTapTargetPx) || 24);
   const tapLabel = tma ? `${effectiveMinTap}x${effectiveMinTap}px TMA/mobile minimum` : `${effectiveMinTap}x${effectiveMinTap}px WCAG 2.2 minimum`;
@@ -113,6 +156,7 @@ export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false, with
     canvas.width = 1;
     canvas.height = 1;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
+${WHAT_SHOWS}
     function parseCssColor(css) {
       if (!css || css === "transparent" || css === "rgba(0, 0, 0, 0)") return [0, 0, 0, 0];
       ctx.clearRect(0, 0, 1, 1);
@@ -162,18 +206,6 @@ export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false, with
       const cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\\s+/).slice(0, 2).join(".") : "";
       return (el.tagName.toLowerCase() + id + cls).replace(/\\s+/g, " ").slice(0, 80);
     }
-    function isVisible(el) {
-      if (!el || el.nodeType !== 1) return false;
-      if (el.getClientRects().length === 0 || el.checkVisibility?.() === false) return false;
-      let cur = el;
-      while (cur && cur.nodeType === 1) {
-        if (cur.hasAttribute("hidden")) return false;
-        const st = getComputedStyle(cur);
-        if (st.display === "none" || st.visibility === "hidden" || st.visibility === "collapse" || Number(st.opacity) <= 0) return false;
-        cur = cur.parentElement;
-      }
-      return true;
-    }
     function tooWide(scroller, edge) {
       const found = [];
       const holders = new Set();
@@ -217,10 +249,6 @@ export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false, with
       for (let cur = el; cur && cur !== document.body; cur = cur.parentElement) {
         if (/auto|scroll/.test(getComputedStyle(cur).overflowX)) return cur.scrollWidth > cur.clientWidth + 1 && el.getBoundingClientRect().width > cur.clientWidth * 0.9;
       }
-      return false;
-    }
-    function onlyForReaders(el) {
-      for (let cur = el; cur; cur = cur.parentElement) if (getComputedStyle(cur).clip !== "auto") return true;
       return false;
     }
     function longestWord(el) {
@@ -307,9 +335,22 @@ export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false, with
       const by = Math.max(...rects.filter((r) => r.right > h.left && r.left < h.right && r.bottom > h.top && r.top < h.bottom).map((r) => Math.max(h.left - r.left, r.right - h.right)));
       return by > 2 ? { kind: "clipped-text", box: holder, by: Math.round(by), way: "across" } : null;
     }
+    function labelIsHidden(el, box) {
+      const b = box.getBoundingClientRect();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let words = 0;
+      while (walker.nextNode()) {
+        if (!walker.currentNode.nodeValue.trim()) continue;
+        words += 1;
+        const range = document.createRange();
+        range.selectNodeContents(walker.currentNode);
+        if (Array.from(range.getClientRects()).some((r) => r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom)) return false;
+      }
+      return words > 0;
+    }
     function reportMisfit(el, rects, text) {
       const found = onlyForReaders(el) || rects.every((r) => r.right <= 0 || r.left >= viewport.width) ? null : misfit(el, rects, text !== null);
-      if (!found) return;
+      if (!found || (text === null && found.kind === "clipped-text" && found.box && labelIsHidden(el, found.box))) return;
       const what = text === null ? accessibleName(el) : text;
       const detail = found.kind === "shortened-text" ? "shown cut short with an ellipsis" : "reaches " + found.by + "px " + found.way + (found.kind === "clipped-text" ? ", cut off by " : ", outside ") + (found.box ? selectorOf(found.box) : "the edge of the screen");
       issues.push({ kind: found.kind, selector: selectorOf(el), detail, text: what.replace(/\\s+/g, " ").slice(0, 80) });
@@ -353,8 +394,6 @@ export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false, with
       return (el.getAttribute("title") || "").trim();
     }
     const issues = [];
-    const THINGS = "img, svg, canvas, video, iframe, object, button, input, select, textarea";
-    const shows = (root) => [root, ...root.querySelectorAll("*")].some((el) => isVisible(el) && (el.matches(THINGS) || el.shadowRoot || Array.from(el.childNodes).some((child) => child.nodeType === 3 && child.nodeValue.trim())));
     if (!roots.some(shows)) {
       issues.push({ kind: "nothing-rendered", selector: WITHIN ?? "body", detail: "no visible text, picture or control: empty, or still loading" });
     }
@@ -503,18 +542,20 @@ export function buildDomAuditExpression({ minTapTargetPx = 24, tma = false, with
     const counts = {};
     const kept = issues.filter((issue) => (counts[issue.kind] = (counts[issue.kind] || 0) + 1) <= MAX_PER_KIND);
     const frames = all("iframe").filter((el) => isVisible(el) && el.clientWidth > 40 && el.clientHeight > 40).length;
+    const widgets = all("*").filter((el) => el.shadowRoot && isVisible(el) && showsInShadow(el)).length;
+    const notRead = [frames && frames + " iframe(s)", widgets && widgets + " web component(s)"].filter(Boolean).join(", ");
     const text = withText.filter((node) => isVisible(node.parentElement)).slice(0, 12).map((node) => node.nodeValue.trim()).join(" ").replace(/\\s+/g, " ").slice(0, 80);
-    return { viewport, starts: text, ...(WITHIN === null ? {} : { matched: matches.length }), ...(frames ? { notRead: frames + " iframe(s)" } : {}), issues: kept, counts };
+    return { viewport, starts: text, ...(WITHIN === null ? {} : { matched: matches.length }), ...(notRead ? { notRead } : {}), issues: kept, counts };
   })()`;
 }
 
-const SETTLE_EXPRESSION = `(async () => {
-  const shows = () => Boolean(document.body && (document.body.innerText.trim() || document.body.querySelector("img, svg, canvas, video, iframe, button, input, select, textarea")));
+const SETTLE_EXPRESSION = `(async () => {${WHAT_SHOWS}
+  const showsYet = () => Boolean(document.body && shows(document.body));
   const size = () => [document.getElementsByTagName("*").length, document.documentElement.scrollWidth, document.documentElement.scrollHeight].join(" ");
   const start = performance.now();
   let last = size();
   let since = start;
-  while (performance.now() - start < (shows() ? 2000 : 3000) && (performance.now() - since < 300 || !shows())) {
+  while (performance.now() - start < (showsYet() ? 2000 : 3000) && (performance.now() - since < 300 || !showsYet())) {
     await new Promise((done) => setTimeout(done, 50));
     const now = size();
     if (now !== last) [last, since] = [now, performance.now()];
@@ -522,6 +563,8 @@ const SETTLE_EXPRESSION = `(async () => {
   await Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1000))]);
   return true;
 })()`;
+
+const withoutFault = (issues) => issues.every((issue) => issue.kind === "shortened-text");
 
 function readAudit(found, where, error) {
   if (Array.isArray(found?.issues)) return found;
@@ -546,7 +589,7 @@ export function auditSession(session, { tma = false, minTapTargetPx = 24, within
   if (tma && found.viewport.width > WIDEST_PHONE) throw new Error(`the window of session ${session} is ${found.viewport.width}px wide, and --tma measures a phone screen; run \`agent-browser --session ${session} set viewport 390 844\` first`);
   const at = URL.canParse(reply.data.origin) ? new URL(reply.data.origin) : null;
   const shown = at && /^(?:https?|file):$/.test(at.protocol) ? `${at.protocol}//${at.host}${at.pathname}` : (at?.protocol ?? "");
-  return { ok: found.issues.length === 0, targetUrl: shown, tma, keyboard: "not checked in a session", ...found };
+  return { ok: withoutFault(found.issues), targetUrl: shown, tma, keyboard: "not checked in a session", ...found };
 }
 
 function sendCdp(ws, id, method, params = {}, timeoutMs = 10000) {
@@ -639,6 +682,18 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
   );
   const chromeStartTicks = child.pid ? readProcessStartTicks(child.pid) : null;
   const exited = new Promise((r) => child.once("close", (code, sig) => r({ code, sig })));
+  const killChrome = () => {
+    try {
+      if (child.pid && chromeStartTicks) safeStopPid(child.pid, chromeStartTicks, { signal: "SIGKILL" });
+      else child.kill("SIGKILL");
+    } catch {}
+  };
+  const stopHalfway = (signal) => {
+    killChrome();
+    rmSync(profileScratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    process.kill(process.pid, signal);
+  };
+  for (const signal of STOP_SIGNALS) process.once(signal, stopHalfway);
 
   let ws = null;
   try {
@@ -746,6 +801,7 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       returnByValue: true,
     }, timeoutMs);
     const val = readAudit(evalRes?.result?.value, `on ${targetUrl}`, evalRes?.exceptionDetails?.exception?.description);
+    if (viewportWidth <= 480 && val.viewport.width > WIDEST_PHONE && !navIssues.length) throw new Error(`the page is laid out ${val.viewport.width}px wide in a window of ${viewportWidth}px: its viewport meta tag is missing or asks for that width, so a phone shows it small`);
     const prepFocusRes = await sendCdp(ws, seq++, "Runtime.evaluate", {
       expression: `(() => {
         if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") document.activeElement.blur();
@@ -829,17 +885,15 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
     const allIssues = [...navIssues, ...val.issues, ...keyboardIssues];
     const counts = { ...val.counts };
     for (const { kind } of [...navIssues, ...keyboardIssues]) counts[kind] = (counts[kind] ?? 0) + 1;
-    return { ok: allIssues.length === 0, targetUrl, tma, ...val, counts, issues: allIssues };
+    return { ok: withoutFault(allIssues), targetUrl, tma, ...val, counts, issues: allIssues };
   } finally {
     try {
       if (ws && ws.readyState === WebSocket.OPEN) ws.close();
     } catch {}
-    try {
-      if (child.pid && chromeStartTicks) safeStopPid(child.pid, chromeStartTicks, { signal: "SIGKILL" });
-      else child.kill("SIGKILL");
-    } catch {}
+    killChrome();
     await exited;
     rmSync(profileScratch, { recursive: true, force: true });
+    for (const signal of STOP_SIGNALS) process.off(signal, stopHalfway);
   }
 }
 
@@ -897,12 +951,11 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd() }
     : auditSession(session, { tma, within });
   if (json) {
     process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
-  } else if (res.ok) {
-    process.stdout.write(`ui-layout-check (${res.viewport.width}x${res.viewport.height}): clean on ${res.targetUrl}${res.notRead ? `; not read: ${res.notRead}` : ""}\n`);
   } else {
     for (const iss of res.issues) {
-      process.stdout.write(`[FAIL] ${iss.kind}${iss.selector ? ` (${iss.selector})` : ""}: ${iss.detail ? `${iss.detail}${iss.text ? ` · "${iss.text}"` : ""}` : `contrast ${iss.ratio}:1 < ${iss.required}:1 on "${iss.text}"`}\n`);
+      process.stdout.write(`[${withoutFault([iss]) ? "NOTICED" : "FAIL"}] ${iss.kind}${iss.selector ? ` (${iss.selector})` : ""}: ${iss.detail ? `${iss.detail}${iss.text ? ` · "${iss.text}"` : ""}` : `contrast ${iss.ratio}:1 < ${iss.required}:1 on "${iss.text}"`}\n`);
     }
+    if (res.ok) process.stdout.write(`ui-layout-check (${res.viewport.width}x${res.viewport.height}): clean on ${res.targetUrl}${res.notRead ? `; not read: ${res.notRead}` : ""}\n`);
   }
   return res.ok ? 0 : 1;
 }

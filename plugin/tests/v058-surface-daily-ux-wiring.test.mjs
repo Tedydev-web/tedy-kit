@@ -60,9 +60,7 @@ test("v0.58.0 Capability 2: the layout check is wired to the session the tester 
   const testRunner = read("plugin/agents/test-runner.md");
   const testerSkill = read("plugin/skills/tester/SKILL.md");
 
-  assert.match(appRun, /Measure each changed web or Telegram Mini App screen as `<plugin>\/agents\/test-runner\.md`, step 3, says, signed in or not/);
-  assert.match(appRun, /ui-layout-check\.mjs <url-or-html-file> --width 1280 --height 800 --json/);
-  assert.match(appRun, /--width 390 --height 844 --tma --json/);
+  assert.match(appRun, /Measure each changed web or Telegram Mini App screen as section 4 of `<plugin>\/shared\/ui-craft\.md` says, signed in or not/);
   assert.match(uiCraft, /--width 390 --height 844 --tma --json/);
   assert.match(uiCraft, /44x44/);
   assert.match(uiCraft, /focus-outline-suppressed/);

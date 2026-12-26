@@ -47,7 +47,7 @@ Classify the screen before choosing typography scale, density, chrome, or motion
 
 ## 4. Deterministic DOM & WCAG Verification (`ui-layout-check.mjs`)
 
-After rendering a changed screen or standalone HTML deliverable, verify geometry and color contrast mechanically across desktop (`1280x800`) and mobile (`390x844`) viewports. A screen behind a sign-in is read through the `agent-browser` session that has it open, at that window's size (`set viewport` first):
+After rendering a changed screen or standalone HTML deliverable, verify geometry and color contrast mechanically across desktop (`1280x800`) and mobile (`390x844`) viewports. A screen behind a sign-in is read through the `agent-browser` session that has it open, at that window's size (`set viewport`, then `reload`). An address or an HTML file opens in a Chrome of its own, which also walks the `Tab` order:
 
 ```bash
 node <plugin>/scripts/ui-layout-check.mjs --session <session> --within '<css of the changed part>' --tma --json
