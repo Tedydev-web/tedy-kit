@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -103,8 +103,7 @@ test("a second sync does not change the user's text below the block", () => {
 test("the built bundle holds no hook, and its pages do not send anybody to approve one", () => {
   const home = codexHome();
   const { pluginDir } = home.sync();
-  assert.equal(existsSync(join(pluginDir, "lib", "codex-hook.mjs")), false);
-  assert.equal(existsSync(join(pluginDir, "scripts", "codex-hook.mjs")), false);
+  assert.deepEqual(["lib", "scripts"].flatMap((dir) => readdirSync(join(pluginDir, dir)).filter((name) => name.startsWith("codex-hook"))), []);
   const page = rewriteMarkdownBodyForCodex("Tell the user to run /reload-plugins in this session.", "/x");
   assert.doesNotMatch(page, /\/hooks|trust/);
 });
