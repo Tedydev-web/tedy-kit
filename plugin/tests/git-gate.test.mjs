@@ -591,7 +591,7 @@ test("text a heredoc writes does not count as code, up to 40,000 characters, and
   assert.equal(evaluate(`gh pr merge 12\n${note(39_000)}`, "/w").allow, false);
   assert.match(evaluate(`${note(20_000)}\necho ${"a".repeat(10_001)}`, "/w").reason, /longer than 10000 characters/);
   assert.match(evaluate(`python3 - <<'EOF'\n${"print(1)\n".repeat(1_200)}EOF`, "/w").reason, /longer than 10000 characters/);
-  assert.match(evaluate(note(41_000), "/w").reason, /or than 40000 in all/);
+  assert.match(evaluate(note(41_000), "/w").reason, /or than 40000 in all.*Write a long text to its file with the Write tool/);
   for (const counted of [
     `git commit -m "$(${note(20_000).replace(" > /tmp/notes.md", "")}\n)"`,
     `diff <(${note(20_000).replace(" > /tmp/notes.md", "")}\n) other.md`,
@@ -619,6 +619,7 @@ test("a tab or a newline written as $'...' passes only as the IFS value at the h
   ]) {
     assert.equal(evaluate(command, "/w").allow, true, command);
   }
+  assert.match(evaluate("awk -F $'\\t' '{print $1}' a.tsv", "/w").reason, /glued to its flag, as in -F\$'\\t'/);
   for (const command of [
     "watch $'\\t' git push --force origin main",
     "watch gh$'\\t' pr merge 1",

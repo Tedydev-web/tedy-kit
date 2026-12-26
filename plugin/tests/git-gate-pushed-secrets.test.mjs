@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { evaluate } from "../gates/git-gate.mjs";
+import { describeOneWayDoor } from "../lib/action-grant.mjs";
 import { pushedSecrets } from "../lib/pushed-claude-settings.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -84,33 +85,67 @@ test("a file that is binary by its content is not read as text, and an attribute
   asked(evaluate("git push", work), `\`src/config.js:1\` (commit ${sha})`, "secret-looking");
 });
 
-test("the name in a push is read as a commit: a branch named like a folder, a tag behind the word tag, and a branch that this very command creates", () => {
+const apart = (result, ...parts) => {
+  assert.equal(result.allow, false);
+  assert.notEqual(result.ask, true, result.reason);
+  for (const part of ["as a command of its own", ...parts]) assert.ok(result.reason.includes(part), `${part} missing from: ${result.reason}`);
+};
+
+test("the name in a push is read as a commit: a branch named like a folder, and a tag behind the word tag", () => {
   const { work, git, commit } = workRepo();
   git("checkout", "-q", "-b", "docs");
   const sha = commit("docs/a.js", `const value = ${SECRETS["a GitHub token"]};\n`);
   git("tag", "v1");
-  for (const command of ["git push -u origin docs", "git push origin tag v1", "git checkout -b fix/new && git push -u origin fix/new"]) asked(evaluate(command, work), `\`docs/a.js:1\` (commit ${sha})`);
+  for (const command of ["git push -u origin docs", "git push origin tag v1", "git push origin refs/tags/v1", "git branch --show-current && git push -u origin docs"]) asked(evaluate(command, work), `\`docs/a.js:1\` (commit ${sha})`);
 });
 
-test("a branch that this very command creates is read from where it starts, and a name that git does not know sends nothing", () => {
+test("a push behind a call that moves branches, or with a name that is not written out, runs as a command of its own once something is found", () => {
+  const { work, git, commit } = workRepo();
+  git("branch", "clean");
+  git("checkout", "-q", "-b", "wip");
+  const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  const place = `\`src/config.js:1\` (commit ${sha})`;
+  for (const command of [
+    "git checkout -b fix/new && git push -u origin fix/new",
+    "git checkout -b fix/new && git push -u origin HEAD",
+    "git tag v2 && git push origin refs/tags/v2",
+    "git tag -a v2 -m clean && git push origin v2",
+    "git checkout -b fix/new && git branch -u origin/feat fix/new && git push origin fix/new",
+    "git checkout -b fix/new origin/feat && git merge wip && git push -u origin fix/new",
+    "git worktree add -b fix/new ../new && cd ../new && git push -u origin fix/new",
+    'git push -u origin "$(git branch --show-current)"',
+    'B=$(git branch --show-current); git push origin "$B"',
+    "for b in wip; do git push origin $b; done",
+  ]) apart(evaluate(command, work), place);
+  git("checkout", "-q", "clean");
+  git("worktree", "add", "-q", "../beside", "wip");
+  for (const command of [
+    "git checkout --ignore-other-worktrees wip && git push -u origin HEAD",
+    "git checkout - && git push",
+    "git switch -c fix/new wip && git push",
+    "git checkout -b fix/new && git reset --hard wip && git push -u origin fix/new",
+    "git branch -f clean wip && git push origin clean",
+    "git -C . worktree add -b fix/new ../new wip && git -C ../new push -u origin fix/new",
+    "S=wip; git checkout -b fix/new $S && git push -u origin fix/new",
+    "git -C ../beside checkout -b fix/new && git push -u origin fix/new",
+  ]) apart(evaluate(command, work), place);
+  for (const command of ["git checkout -b fix/new && git push -u origin fix/new", "git checkout -b fix/new origin/feat && git push -u origin HEAD", 'git push -u origin "$(git branch --show-current)" --dry-run', "git worktree add -b fix/new ../new origin/feat && cd ../new && git push -u origin fix/new", "git push origin nosuch"]) {
+    assert.doesNotMatch(evaluate(command, work).reason ?? "", /secret-looking|of its own/, command);
+  }
+});
+
+test("a new branch from a clean start is not refused for a file it does not send, once the push runs by itself", () => {
   const { work, git, commit } = workRepo();
   git("checkout", "-q", "-b", "wip");
-  commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
   commit(".claude/settings.local.json", "{}\n");
-  git("push", "-q", "origin", "origin/feat:refs/heads/release");
-  git("fetch", "-q", "origin");
-  for (const start of ["git checkout -q -b fix/new origin/feat", "git switch -q -c fix/new origin/feat", "git branch fix/new origin/feat", "git worktree add -q -b fix/new ../new origin/feat", "git checkout -q --no-track -b fix/new origin/feat && git cherry-pick wip"]) {
-    assert.equal(evaluate(`${start} && git push -u origin fix/new`, work).allow, true, start);
-  }
-  assert.equal(evaluate("git checkout -q release && git push origin release", work).allow, true);
-  assert.equal(evaluate("git push origin nosuch", work).allow, true);
-  git("checkout", "-q", "release");
-  assert.equal(evaluate("git checkout -b fix/new && git push -u origin fix/new", work).allow, true);
-  for (const start of ["git checkout -b fix/new wip", "git switch -c fix/new wip", "git branch fix/new wip", "git branch -m wip fix/new", "git worktree add -b fix/new ../new wip"]) {
+  for (const start of ["git checkout -q -b fix/new origin/feat", "git switch -q -c fix/new origin/feat", "git checkout -q feat && git checkout -q -b fix/new"]) {
     const result = evaluate(`${start} && git push -u origin fix/new`, work);
-    assert.equal(result.allow, false, start);
-    assert.match(result.reason, /settings\.local\.json/, start);
+    apart(result, "`.claude/settings.local.json`");
+    assert.doesNotMatch(result.reason, /git rm --cached/);
   }
+  git("checkout", "-q", "-b", "fix/new", "origin/feat");
+  for (const push of ["git push -u origin fix/new", "git push -u origin HEAD", "git push"]) assert.equal(evaluate(push, work).allow, true, push);
+  assert.match(evaluate("git push origin wip", work).reason, /is refused because its commits add or change `\.claude\/settings\.local\.json`/);
 });
 
 test("a setting of the user or a folder below the top does not hide a commit from the push scan", () => {
@@ -219,6 +254,15 @@ test("more than five places are counted, not listed, and one place is named once
   const result = evaluate("git push", work);
   asked(result, "`many.txt:5`", "and 2 more");
   assert.ok(!result.reason.includes("`many.txt:6`"), result.reason);
+});
+
+test("the question about a push holds every place it names and the sentence that says what to do", () => {
+  const { work, commit } = workRepo();
+  for (let at = 1; at <= 6; at += 1) commit(`packages/wallet-app/src/features/transfer/api/client-${at}.ts`, `const value = "${SECRETS["a GitHub token"]}";\n`);
+  for (const command of ["git push", "git status --short && git push"]) {
+    const { summary } = describeOneWayDoor({ tool_name: "Bash", cwd: work, tool_input: { command } }, evaluate(command, work).reason);
+    for (const part of ["client-6.ts:1`", "client-2.ts:1`", "and 1 more", "rotate it if it is real."]) assert.ok(summary.includes(part), `${command}: ${part} missing from: ${summary}`);
+  }
 });
 
 test("a push that is risky for another reason keeps that reason beside the secret one", () => {

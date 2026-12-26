@@ -504,7 +504,7 @@ export function unreadableCause(segment, piped = false) {
   if (NOT_LITERAL.test(word)) return `command word${dynamicWord(word)} is built at run time`;
   const program = basename(word);
   if (hasSubscriptCommandExec(program, args) && !(PUBLISH.test(segment) && !/\b(?:git|gh|aws|ssh|scp|rsync|kubectl|terraform|rm)\b/.test(segment))) return "array subscript or arithmetic evaluates a command substitution";
-  if (/\$'[^']*\\/.test(segment.replace(ANSI_SEPARATOR, ""))) return "ANSI-C escape ($'...') can hide command names";
+  if (/\$'[^']*\\/.test(segment.replace(ANSI_SEPARATOR, ""))) return "ANSI-C escape ($'...') can hide command names; a separator passes glued to its flag, as in -F$'\\t'";
   const rawQuoted = [];
   const raw = tokenize(segment, rawQuoted);
   const leadingStdin = raw.slice(0, raw.length - tokens.length).some((tok, idx) => !rawQuoted[idx] && STDIN_FEED.test(tok));

@@ -12,7 +12,7 @@ import { batchSummary, itemCommand, MOVES_REFUSAL, movesAllowed, parseArgs, read
 import { readInfra } from "../lib/deploy-inventory.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
-import { pushedSecrets, pushedSettingsLeak } from "../lib/pushed-claude-settings.mjs";
+import { pushedSecrets, pushRefusal } from "../lib/pushed-claude-settings.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "../lib/safe-git-env.mjs";
 import { expandHome, shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, scriptOperand, withoutRedirects } from "../lib/shell-program-arguments.mjs";
@@ -531,7 +531,7 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
   const { index } = gitOptions(words, dir);
   const after = words.slice(index + 1);
   const texts = [];
-  const missingFiles = [];
+  const textFiles = [];
   let readsStdin = false;
   const readCommitFile = (filePath) => {
     if (!filePath) return;
@@ -539,6 +539,7 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
       readsStdin = true;
       return;
     }
+    textFiles.push(filePath);
     const expanded = expandHome(filePath);
     const candidates = [resolve(cwd, expanded)];
     const alt = resolve(dir, expanded);
@@ -554,7 +555,6 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
         }
       }
     }
-    missingFiles.push(filePath);
     logGate({ hook: "git-gate", decision: "commit-file-skip", file: filePath, error: "ENOENT" });
   };
   for (let i = 0; i < after.length; i += 1) {
@@ -607,10 +607,10 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
   if (readsStdin || segment.includes("<<")) {
     texts.push(...extractHeredocBodies(rawCommand, { matchLine: (line) => /\bcommit\b/.test(line) }));
   }
-  if (missingFiles.length) {
+  if (textFiles.length) {
     texts.push(
       ...extractHeredocBodies(rawCommand, {
-        matchLine: (line) => missingFiles.some((file) => line.includes(file) || line.includes(basename(file))),
+        matchLine: (line) => textFiles.some((file) => line.includes(file) || line.includes(basename(file))),
       }),
     );
   }
@@ -625,9 +625,11 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
   return null;
 }
 
-function gitWords(segment, dir) {
+function gitCall(segment, dir) {
   const [program, ...words] = commandTokens(segment);
-  return program === "git" ? words.slice(gitOptions(words, dir).index) : [];
+  if (program !== "git") return { dir, words: [] };
+  const options = gitOptions(words, dir);
+  return { dir: options.dir, words: words.slice(options.index) };
 }
 
 const repoRootOf = (dir) => realDir(tryGit(dir, ["rev-parse", "--show-toplevel"]) ?? dir);
@@ -796,7 +798,7 @@ function ownedGhWrite(segment, dir, projectsDir, trackers) {
 }
 
 export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, hostAsk = false, trackers, appRuns } = {}) {
-  if (tooLongToCheck(command)) return { allow: false, reason: `tedy gate: this command is ${TOO_LONG}: too long to check. ${REWRITE}` };
+  if (tooLongToCheck(command)) return { allow: false, reason: `tedy gate: this command is ${TOO_LONG}: too long to check. Write a long text to its file with the Write tool. ${REWRITE}` };
   let asked = null;
   let rewrite = null;
   let note = null;
@@ -887,10 +889,10 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       continue;
     }
     if (action.kind === "push") {
-      gitCalls ??= parts.map((part) => (part.comment ? [] : gitWords(part.text, part.dir)));
+      gitCalls ??= parts.map((part) => (part.comment ? { dir: part.dir, words: [] } : gitCall(part.text, part.dir)));
       const earlier = gitCalls.slice(0, partIndex);
-      const leak = pushedSettingsLeak(action.args, action.dir, earlier);
-      if (leak) return { allow: false, reason: leak };
+      const refusal = pushRefusal(action.args, action.dir, earlier);
+      if (refusal) return { allow: false, reason: refusal };
       if (!committedRoots.size || !committedRoots.has(repoRootOf(action.dir))) {
         const dirty = dirtyTreePush(action.args, action.dir);
         if (dirty) return { allow: false, reason: dirty };
