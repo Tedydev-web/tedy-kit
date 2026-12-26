@@ -671,7 +671,7 @@ function runRoleReminder() {
     const resolved = resolveMap(cwd);
     const appNote = approvalNotice();
     const rtNote = runtimeNotice(process.env);
-    const waitNote = resolved ? waitingNotice(resolved.map, 400) : "";
+    const waitNote = resolved ? waitingNotice(resolved.map, 400, 2000) : "";
     lines.push(
       role ? `Active role before compaction: /${role}. Its iron laws sit at the top of that skill; invoke /${role} again before the next request of the same kind.` : "",
       gitLine,
@@ -721,10 +721,10 @@ export function approvalNotice(dir = profileDir()) {
   return mode === "standard" ? "" : `tedy approval mode: ${mode} (gates.approvals); the approval rules in the profile's rules.md and decision-points.md say what it changes.`;
 }
 
-export function waitingNotice(map, cap = BLOCK_CAP) {
+export function waitingNotice(map, cap = BLOCK_CAP, budgetMs = 8000) {
   let text;
   try {
-    text = worksText(map, { offline: true, budgetMs: 8000, clipReasons: true });
+    text = worksText(map, { offline: true, budgetMs, clipReasons: true });
   } catch (error) {
     logGate({ hook: "pending-handoffs", decision: "waiting-list-skipped", error: error.message });
     return "";

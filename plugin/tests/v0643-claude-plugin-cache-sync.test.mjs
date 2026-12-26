@@ -400,7 +400,6 @@ test("tedy sync --check, studio cockpit, and profile.mjs doctor prefer TEDY_RELE
   const oldCache = join(root, "cache", "0.22.2");
   const freshCache = join(root, "cache", "9.9.9");
 
-  mkdirSync(gemini, { recursive: true });
   mkdirSync(t3, { recursive: true });
   mkdirSync(profile, { recursive: true });
   writeFileSync(join(profile, "rules.md"), "# rules\n");

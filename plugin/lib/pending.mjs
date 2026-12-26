@@ -62,16 +62,34 @@ export function draftFiles(dirs, problems = []) {
 
 const isRepoRoot = (dir) => capture("git", ["-C", dir, "rev-parse", "--show-toplevel"], dir)?.trim() === realpathSync(dir);
 
+function unpublishedCounter(dir) {
+  const listed = captureLarge(dir, ["rev-list", "--parents", "--branches", "--not", "--remotes"]);
+  if (listed === null) return (branch) => Number(capture("git", ["-C", dir, "rev-list", "--count", `refs/heads/${branch}`, "--not", "--remotes"], dir) ?? 0);
+  const parentsOf = new Map(listed.split("\n").filter(Boolean).map((line) => line.split(" ")).map(([sha, ...parents]) => [sha, parents]));
+  return (branch, tip) => {
+    const seen = new Set();
+    const queue = [tip];
+    while (queue.length) {
+      const sha = queue.pop();
+      if (seen.has(sha) || !parentsOf.has(sha)) continue;
+      seen.add(sha);
+      queue.push(...parentsOf.get(sha));
+    }
+    return seen.size;
+  };
+}
+
 export function gitWaiting(dir) {
-  const refs = capture("git", ["-C", dir, "for-each-ref", "refs/heads", "--format=%(refname)\t%(upstream:short)\t%(upstream:track)"], dir);
+  const refs = capture("git", ["-C", dir, "for-each-ref", "refs/heads", "--format=%(refname)\t%(upstream:short)\t%(upstream:track)\t%(objectname)"], dir);
   if (refs === null || !isRepoRoot(dir)) return [];
   const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   const checkedOut = new Set((capture("git", ["-C", dir, "worktree", "list", "--porcelain"], dir) ?? "").split("\n").filter((line) => line.startsWith("branch refs/heads/")).map((line) => line.slice("branch refs/heads/".length)));
+  const unpublished = unpublishedCounter(dir);
   return refs.split("\n").filter(Boolean).flatMap((line) => {
-    const [ref, upstream, track] = line.split("\t");
+    const [ref, upstream, track, tip] = line.split("\t");
     const branch = ref.slice("refs/heads/".length);
     if (!(upstream && !track.includes("gone")) && !checkedOut.has(branch)) return [];
-    const local = Number(capture("git", ["-C", dir, "rev-list", "--count", `refs/heads/${branch}`, "--not", "--remotes"], dir) ?? 0);
+    const local = unpublished(branch, tip);
     return local ? [`${branch}: ${plural(local, "commit")} on no remote`] : [];
   });
 }
@@ -217,31 +235,13 @@ function resolveDefaultBaseRef(dir) {
   return null;
 }
 
-function patchIdOfText(patchText, cwd) {
-  if (!patchText || !patchText.trim()) return null;
-  try {
-    const out = execFileSync("git", [...SAFE_GIT_FLAGS, "patch-id", "--stable"], {
-      cwd,
-      input: patchText,
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "ignore"],
-      timeout: 3000,
-      maxBuffer: 16 * 1024 * 1024,
-      env: scrubGitEnv(process.env),
-    }).trim();
-    const id = out.split(/\s+/)[0];
-    return id && /^[0-9a-f]{40}$/.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
-
-const captureDiff = (dir, args) => {
+const captureLarge = (dir, args, input) => {
   try {
     return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
       cwd: dir,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
+      input,
+      encoding: "latin1",
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "ignore"],
       timeout: 5000,
       maxBuffer: 16 * 1024 * 1024,
       env: scrubGitEnv(process.env),
@@ -251,23 +251,38 @@ const captureDiff = (dir, args) => {
   }
 };
 
+function commitsOnTheSameFiles(dir, commits, mergeBase, branchHead) {
+  const pairs = [[branchHead, mergeBase], ...commits].map((pair) => `${pair.join(" ")}\n`).join("");
+  const listed = captureLarge(dir, ["diff-tree", "--stdin", "-r", "--raw", "--no-renames"], pairs);
+  if (listed === null) return commits;
+  const filesOf = new Map();
+  let sha = "";
+  for (const line of listed.split("\n")) {
+    if (line.startsWith(":")) filesOf.set(sha, `${filesOf.get(sha) ?? ""}${line.slice(line.indexOf("\t"))}`);
+    else sha = line;
+  }
+  const wanted = filesOf.get(branchHead);
+  return wanted === undefined ? [] : commits.filter(([commit]) => filesOf.get(commit) === wanted);
+}
+
+function patchIdBetween(dir, from, to) {
+  const patch = captureLarge(dir, ["diff-tree", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", from, to]);
+  return patch && captureLarge(dir, ["patch-id", "--verbatim"], patch)?.split(" ")[0];
+}
+
 function isSquashMergedReadOnly(dir, branchHead, baseRef) {
   if (!branchHead || !baseRef) return false;
   const mergeBase = capture("git", ["-C", dir, "merge-base", baseRef, branchHead], dir)?.trim();
   if (!mergeBase) return false;
   if (mergeBase === branchHead) return false;
-  const branchDiff = captureDiff(dir, ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", mergeBase, branchHead]);
-  const branchPatchId = patchIdOfText(branchDiff, dir);
-  if (!branchPatchId) return false;
-  const baseCommits = (capture("git", ["-C", dir, "rev-list", "--max-count=50", `${mergeBase}..${baseRef}`], dir) ?? "")
+  const baseCommits = (capture("git", ["-C", dir, "rev-list", "--parents", "--max-count=50", `${mergeBase}..${baseRef}`], dir) ?? "")
     .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  for (const commitSha of baseCommits) {
-    const commitDiff = captureDiff(dir, ["diff-tree", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", `${commitSha}^`, commitSha]);
-    if (patchIdOfText(commitDiff, dir) === branchPatchId) return true;
-  }
-  return false;
+    .map((line) => line.trim().split(" ").slice(0, 2))
+    .filter(([, parent]) => parent);
+  const candidates = baseCommits.length ? commitsOnTheSameFiles(dir, baseCommits, mergeBase, branchHead) : [];
+  if (!candidates.length) return false;
+  const branchPatchId = patchIdBetween(dir, mergeBase, branchHead);
+  return Boolean(branchPatchId) && candidates.some(([commit, parent]) => patchIdBetween(dir, parent, commit) === branchPatchId);
 }
 
 function isAncestorReadOnly(dir, headSha, baseRef) {
@@ -378,7 +393,7 @@ function mentionsPathWithBoundary(haystack, targetPath) {
   }
 }
 
-export function auditWorktrees(dir, { baseRef = null, transcriptPaths } = {}) {
+export function auditWorktrees(dir, { baseRef = null, transcriptPaths, deadline = Infinity, leftOut = [] } = {}) {
   const raw = capture("git", ["-C", dir, "worktree", "list", "--porcelain"], dir);
   if (raw === null || !isRepoRoot(dir)) return [];
   const mainReal = realpathSync(dir);
@@ -396,6 +411,10 @@ export function auditWorktrees(dir, { baseRef = null, transcriptPaths } = {}) {
       wtReal = realpathSync(wtPath);
       if (wtReal === mainReal) continue;
     } catch {
+      continue;
+    }
+    if (Date.now() > deadline) {
+      leftOut.push(wtPath);
       continue;
     }
     const branchLine = lines.find((l) => l.startsWith("branch refs/heads/"));
@@ -532,7 +551,8 @@ export function collectPendingSummary(
       continue;
     }
     for (const line of gitWaiting(dir)) unpushed.push(`${relative(root, dir) || "."} ${line}`);
-    for (const wt of auditWorktrees(dir)) {
+    const leftOut = [];
+    for (const wt of auditWorktrees(dir, { deadline, leftOut })) {
       if (isCleanLiveReleaseWorktree(wt)) continue;
       if (wt.safeToPrune) {
         const kind = wt.squashMerged ? "squash-merged" : "merged";
@@ -555,6 +575,7 @@ export function collectPendingSummary(
         });
       }
     }
+    if (leftOut.length) problems.push(`${relative(root, dir) || "."} worktrees: ${leftOut.length} not checked, the session-start time budget ran out`);
   }
   const label = (dir) => relative(root, dir) || ".";
   const prs = offline ? [] : dirs.filter(isRepoRoot).map((dir) => ({ dir, ...draftPrs(dir) }));

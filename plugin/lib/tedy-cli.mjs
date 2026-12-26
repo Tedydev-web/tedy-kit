@@ -1,16 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { checkAntigravityPlugin, compileRulesForAgy, precheckAntigravityTarget, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { runEnvSafeCli } from "./env-safe.mjs";
-import { activeCodexDirs, auditHostSecurity, checkClaudePluginCache, cleanHostClutter, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, isManagedCodexHookCommand, precheckAllHostTargets, resolveExpectedClaudePluginDir, runCodexHookCli, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
+import { realOsHome, runEnvSafeCli } from "./env-safe.mjs";
+import { activeCodexDirs, auditHostSecurity, checkClaudePluginCache, claudeConfigDir, cleanHostClutter, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, isManagedCodexHookCommand, precheckAllHostTargets, resolveExpectedClaudePluginDir, runCodexHookCli, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
-import { initProfile, loadConfig, profileDir, sharedCoreDriftWarning } from "./profile.mjs";
+import { CONVENTION_GATES, initProfile, loadConfig, profileDir, sharedCoreDriftWarning } from "./profile.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { CLAUDE_SETTINGS, plannedPermissions, readSettings, unchanged, writePermissions } from "./publish-approval-settings.mjs";
 import { runSessionCli } from "./session-search.mjs";
@@ -25,7 +25,7 @@ const HELP_TEXT = [
   "usage: tedy <command> [options]",
   "",
   "Lifecycle & Host Control:",
-  "  init [--dry-run] [--json]               Bootstrap profile, rules, grants guard, and Antigravity sync",
+  "  init [noComments] [draftPrOnly] [--dry-run] [--json]  Bootstrap profile, rules, grants guard, and Antigravity when it is installed",
   "  sync [--check] [--json]                 Verify or repair SHA256 target state across Claude, Antigravity, and Codex",
   "  config explain [cwd] [--json]           Show effective merged global, project, override, and host settings",
   "  doctor [--security] [--json]            Run multi-host health & optional host-security/clutter audit",
@@ -187,6 +187,74 @@ function delegateScript(scriptName, args, env = process.env) {
   return res.status ?? 1;
 }
 
+const sharedCoreFile = (env) => env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
+
+function importsInitSet(claudeMd, env) {
+  const own = [sharedCoreFile(env), join(profileDir(env), "rules.md")].map((path) => resolve(path));
+  const setByInit = (line) =>
+    [...line.matchAll(/(?<!\S)@(\S+)/g)].some(([, named]) => {
+      const file = resolve(dirname(claudeMd), expandHome(named));
+      return existsSync(file) && (own.includes(file) || /[\\/]shared[\\/]agent-core\.md$/.test(file));
+    });
+  try {
+    return { stillImported: readFileSync(claudeMd, "utf8").split("\n").map((line) => line.trim()).filter(setByInit) };
+  } catch (error) {
+    return error.code === "ENOENT" ? { stillImported: [] } : { stillImported: [], claudeMdUnread: error.message };
+  }
+}
+
+function antigravityFolders({ gemini, t3Providers }) {
+  const entries = existsSync(t3Providers) ? readdirSync(t3Providers, { withFileTypes: true }) : [];
+  const providers = entries.filter((entry) => entry.isDirectory()).map((entry) => join(t3Providers, entry.name));
+  return existsSync(gemini) || providers.length ? [gemini, ...providers] : [];
+}
+
+const indented = (items) => items.map((item) => `  ${item}\n`).join("");
+
+const setUpIn = (folders) => (folders.length ? `Set up in: ${folders.join(", ")}\n` : "");
+
+const syncInstalledAntigravity = (options) => (antigravityFolders(options).length ? syncAntigravity(options) : { skipped: true, linkedProviders: [] });
+
+const opens = (verb, file, open) => () => {
+  try {
+    open(file);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, errors: [`cannot ${verb} ${file}: ${error.message}`] };
+  }
+};
+
+const checksBeforeWriting = (options, { read, write = [] }) => [
+  ...write.filter((file) => existsSync(file)).map((file) => opens("change", file, () => closeSync(openSync(file, "r+")))),
+  ...(antigravityFolders(options).length ? [() => precheckAntigravityTarget(options)] : read.filter((file) => existsSync(file)).map((file) => opens("read", file, readFileSync))),
+];
+
+const whereIs = (path) => (existsSync(path) ? realpathSync(path) : join(whereIs(dirname(path)), basename(path)));
+
+export function inAnotherHome(paths, env, account = realOsHome(), temporary = tmpdir()) {
+  const [real, home, scratch] = [account, env.HOME || homedir(), temporary].map((path) => whereIs(resolve(path)));
+  const within = (dir, path) => path === dir || path.startsWith(dir + sep);
+  return [...new Set(paths)].filter((path) => {
+    const place = whereIs(resolve(path));
+    return within(real, place) && !within(home, place) && (within(scratch, real) || !within(scratch, place));
+  });
+}
+
+function changesAnotherHome(cmd, paths, { env, json }) {
+  const outside = inAnotherHome(paths, env);
+  if (!outside.length) return false;
+  const named = outside.map((path) => (whereIs(resolve(path)) === resolve(path) ? path : `${path} (${whereIs(resolve(path))})`));
+  const error = `HOME is "${env.HOME}", but this would change ${named.join(", ")} in the home of this account. Set HOME back, or take away what leads there: a variable (T3CODE_HOME, CODEX_HOME, CLAUDE_CONFIG_DIR, XDG_CONFIG_HOME, XDG_STATE_HOME or TEDY_*) or a T3 Code settings.json that names it. Nothing was changed.`;
+  if (json) process.stdout.write(`${JSON.stringify({ ok: false, errors: [error] }, null, 2)}\n`);
+  else process.stderr.write(`tedy ${cmd}: ${error}\n`);
+  return true;
+}
+
+function claudeCacheToUpdate(env, expectedPluginDir) {
+  const cache = checkClaudePluginCache({ env, expectedPluginDir, expectedVersion: expectedPluginDir ? undefined : readPluginVersion() });
+  return cache.status === "stale" ? [join(claudeConfigDir(env), "plugins")] : [];
+}
+
 function updateClaudeMdImports(claudeMd, canonicalCore, rulesPath) {
   mkdirSync(dirname(claudeMd), { recursive: true });
   const raw = existsSync(claudeMd) ? readFileSync(claudeMd, "utf8") : "";
@@ -222,9 +290,11 @@ function updateClaudeMdImports(claudeMd, canonicalCore, rulesPath) {
   writeFileSync(claudeMd, `${updated.join("\n")}\n`, "utf8");
 }
 
-function computeSourceProblems({ srcDir, gemini, codex, profile, sharedCore, env = process.env }) {
+function computeSourceProblems({ srcDir, gemini, t3Providers, codex, profile, sharedCore, env = process.env }) {
   const problems = [];
+  const antigravityHere = antigravityFolders({ gemini, t3Providers }).length > 0;
   const pluginTarget = join(resolve(gemini), "config", "plugins", "tedy");
+  if (antigravityHere && !existsSync(pluginTarget)) problems.push("source-drift:antigravity plugin bundle missing (run tedy sync)");
   if (srcDir && existsSync(join(srcDir, ".claude-plugin", "plugin.json")) && existsSync(pluginTarget)) {
     const bundleProblems = checkAntigravityPlugin(pluginTarget, { sourceDir: srcDir });
     for (const p of bundleProblems) problems.push(`source-drift:${p}`);
@@ -240,7 +310,7 @@ function computeSourceProblems({ srcDir, gemini, codex, profile, sharedCore, env
     }
   }
   const compiledCoreFile = join(resolve(gemini), "shared-core.agy.md");
-  if (sharedCore && existsSync(sharedCore)) {
+  if (sharedCore && existsSync(sharedCore) && antigravityHere) {
     const expectedCore = compileRulesForAgy(readFileSync(sharedCore, "utf8"), portablePlugin);
     if (!existsSync(compiledCoreFile) || readFileSync(compiledCoreFile, "utf8") !== expectedCore) {
       problems.push("source-drift:shared-core.agy.md differs from shared-core.md");
@@ -304,8 +374,14 @@ function computeSyncWarnings({ srcDir, sharedCore, env = process.env }) {
 
 function runInit(args, env = process.env) {
   if (args.includes("--help") || args.includes("-h")) {
-    process.stdout.write("usage: tedy init [--dry-run] [--json]\n");
+    process.stdout.write("usage: tedy init [noComments] [draftPrOnly] [--dry-run] [--json]\n");
     return 0;
+  }
+  const teamRules = [...new Set(args.filter((arg) => !arg.startsWith("-")))];
+  const unknown = teamRules.filter((rule) => !CONVENTION_GATES.includes(rule));
+  if (unknown.length) {
+    process.stderr.write(`tedy init: ${unknown.join(", ")} is not a team rule; it takes ${CONVENTION_GATES.join(" and ")}\n`);
+    return 2;
   }
   const dryRun = args.includes("--dry-run");
   const json = args.includes("--json");
@@ -315,18 +391,12 @@ function runInit(args, env = process.env) {
   const t3Providers = t3ProvidersDir(env);
   const claudeSettings = env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS;
   const claudeMd = env.TEDY_CLAUDE_MD || join(homedir(), ".claude", "CLAUDE.md");
-  const sharedCore = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
-
-  if (dryRun) {
-    const plan = { dryRun: true, profile, state, gemini, claudeSettings, claudeMd };
-    if (json) process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
-    else process.stdout.write(`tedy init (dry-run): profile=${profile}, gemini=${gemini}\n`);
-    return 0;
-  }
-
-  const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
+  const sharedCore = sharedCoreFile(env);
   const codexRoots = activeCodexDirs(env);
+  const folders = [...antigravityFolders({ gemini, t3Providers }), ...codexRoots];
+  const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
   const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  if (changesAnotherHome("init", [...folders, state, profile, claudeSettings, claudeMd, ...claudeCacheToUpdate(env, expectedPluginDir)], { env, json })) return 2;
   const precheck = precheckAllHostTargets({
     sourceDir: srcDir,
     gemini,
@@ -334,7 +404,10 @@ function runInit(args, env = process.env) {
     claudeSettings,
     env,
     expectedPluginDir,
-    extraChecks: [() => precheckAntigravityTarget({ sourceDir: srcDir, gemini, profile, sharedCoreFile: sharedCore, includeDefaultRulesTemplate: true, env })],
+    extraChecks: checksBeforeWriting(
+      { sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, includeDefaultRulesTemplate: true, env },
+      { read: [sharedCore, join(profile, "rules.md")], write: [claudeMd] },
+    ),
   });
   if (!precheck.ok) {
     const failPayload = { ok: false, precheckFailed: true, errors: precheck.errors };
@@ -342,8 +415,14 @@ function runInit(args, env = process.env) {
     else for (const err of precheck.errors) process.stderr.write(`tedy init precheck failed: ${err}\n`);
     return 1;
   }
+  if (dryRun) {
+    const plan = { dryRun: true, profile, state, folders, claudeSettings, claudeMd };
+    if (json) process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    else process.stdout.write(`tedy init (dry-run): profile=${profile}\n${folders.length ? `Would set up: ${folders.join(", ")}` : "No other host found here"}\n`);
+    return 0;
+  }
 
-  const profResult = initProfile(profile, ["noComments", "draftPrOnly"]);
+  const profResult = initProfile(profile, teamRules);
   const denylist = join(profile, "public-denylist.txt");
   if (!existsSync(denylist)) {
     writeFileSync(denylist, "", "utf8");
@@ -359,7 +438,7 @@ function runInit(args, env = process.env) {
   const canonicalCore = existsSync(sharedCore) ? sharedCore : join(srcDir ?? PLUGIN_DIR, "shared", "agent-core.md");
   updateClaudeMdImports(claudeMd, canonicalCore, join(profile, "rules.md"));
 
-  const agy = syncAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
+  const agy = syncInstalledAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
   const codexSynced = codexRoots.map((codexRoot) =>
     syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env }),
   );
@@ -386,7 +465,13 @@ function runInit(args, env = process.env) {
   };
   if (json) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   else {
-    process.stdout.write(`tedy init: bootstrapped profile (${profile}), synced Antigravity (${agy.linkedProviders.length} T3 providers), hashed ${hashSnap.fileCount} files\n`);
+    process.stdout.write(`tedy init: bootstrapped profile (${profile}), ${agy.skipped ? "" : `synced Antigravity (${agy.linkedProviders.length} T3 providers), `}hashed ${hashSnap.fileCount} files\n${setUpIn(folders)}`);
+    if (agy.skipped) process.stdout.write("Antigravity: not found here, left alone (run tedy init again once it is installed)\n");
+    const madeConfig = profResult.created.includes("config.json");
+    const off = madeConfig ? CONVENTION_GATES.filter((rule) => !teamRules.includes(rule)) : [];
+    const howTo = `gates.<name> in ${join(profile, "config.json")} turns one on`;
+    if (off.length) process.stdout.write(`Team rules off: ${off.join(", ")} (${howTo})\n`);
+    if (!madeConfig && teamRules.length) process.stdout.write(`The config.json that was there is kept, so ${teamRules.join(" and ")} did not change (${howTo})\n`);
     for (const warning of claudeCache.warnings) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
   }
   return claudeCache.ok ? 0 : 1;
@@ -404,18 +489,19 @@ function runSync(args, env = process.env) {
   const gemini = geminiDir(env);
   const t3Providers = t3ProvidersDir(env);
   const codexRoots = activeCodexDirs(env);
-  const sharedCore = env.TEDY_SHARED_CORE || join(env.HOME || homedir(), ".agents", "shared-core.md");
+  const sharedCore = sharedCoreFile(env);
   const srcDir = canonicalSourceOrUndefined() ?? resolveClaudeSource(undefined, env);
 
   if (checkOnly) {
-    const sourceProblems = computeSourceProblems({ srcDir, gemini, codex: codexRoots.length ? codexRoots : undefined, profile, sharedCore, env });
+    const sourceProblems = computeSourceProblems({ srcDir, gemini, t3Providers, codex: codexRoots.length ? codexRoots : undefined, profile, sharedCore, env });
     const res = verifyTargetSync({ state, gemini, t3Providers, codex: codexRoots.length ? codexRoots : undefined, sourceProblems });
     const warnings = computeSyncWarnings({ srcDir, sharedCore, env });
     const checkPayload = { ...res, warnings };
+    const issues = [...res.drifted, ...res.unlinkedProviders.map((name) => `unlinked T3 provider: ${name}`)];
     if (json) process.stdout.write(`${JSON.stringify(checkPayload, null, 2)}\n`);
     else {
       if (res.ok) process.stdout.write("tedy sync --check: ok (0 drifted files, 0 unlinked T3 providers)\n");
-      else process.stdout.write(`tedy sync --check: drift detected (${res.drifted.length} issue(s), ${res.unlinkedProviders.length} unlinked provider(s))\n`);
+      else process.stdout.write(`tedy sync --check: drift detected (${res.drifted.length} issue(s), ${res.unlinkedProviders.length} unlinked provider(s))\n${indented(issues.slice(0, 5))}${issues.length > 5 ? `  and ${issues.length - 5} more, see --json\n` : ""}`);
       for (const warning of warnings) process.stdout.write(`warn ${warning}\n`);
     }
     return res.ok ? 0 : 1;
@@ -423,6 +509,8 @@ function runSync(args, env = process.env) {
 
   const claudeSettings = env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS;
   const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
+  const folders = [...antigravityFolders({ gemini, t3Providers }), ...codexRoots];
+  if (changesAnotherHome("sync", [...folders, state, ...claudeCacheToUpdate(env, expectedPluginDir)], { env, json })) return 2;
   const precheck = precheckAllHostTargets({
     sourceDir: srcDir,
     gemini,
@@ -430,7 +518,7 @@ function runSync(args, env = process.env) {
     claudeSettings,
     env,
     expectedPluginDir,
-    extraChecks: [() => precheckAntigravityTarget({ sourceDir: srcDir, gemini, profile, sharedCoreFile: sharedCore, env })],
+    extraChecks: checksBeforeWriting({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env }, { read: [sharedCore, join(profile, "rules.md")] }),
   });
   if (!precheck.ok) {
     const failPayload = { ok: false, precheckFailed: true, errors: precheck.errors };
@@ -439,7 +527,7 @@ function runSync(args, env = process.env) {
     return 1;
   }
 
-  const agy = syncAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
+  const agy = syncInstalledAntigravity({ sourceDir: srcDir, gemini, t3Providers, profile, sharedCoreFile: sharedCore, env });
   const codexSynced = codexRoots.map((codexRoot) =>
     syncCodex({ sourceDir: srcDir, codex: codexRoot, profile, sharedCoreFile: sharedCore, env }),
   );
@@ -474,7 +562,7 @@ function runSync(args, env = process.env) {
         : codexSynced.length > 1
           ? `, synced Codex (${codexSynced.length} homes, ${codexSynced[0].skillsLinked.length} skills)`
           : "";
-    process.stdout.write(`tedy sync: repaired & hashed ${hashSnap.fileCount} files (${agy.linkedProviders.length} T3 providers${codexNote}${cacheNote})\n`);
+    process.stdout.write(`tedy sync: repaired & hashed ${hashSnap.fileCount} files (${agy.linkedProviders.length} T3 providers${codexNote}${cacheNote})\n${setUpIn(folders)}`);
     for (const warning of claudeCache.warnings) process.stdout.write(`warn claude-plugin-cache: ${warning}\n`);
     for (const warning of syncWarnings) process.stdout.write(`warn ${warning}\n`);
   }
@@ -584,14 +672,9 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     const apply = rest.includes("--apply");
     const includeAk = rest.includes("--include-ak");
     const json = rest.includes("--json");
-    const res = cleanHostClutter({
-      gemini: geminiDir(env),
-      t3Providers: t3ProvidersDir(env),
-      claudeSettings: env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS,
-      state: stateDir(env),
-      apply,
-      includeAk,
-    });
+    const targets = { gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), claudeSettings: env.TEDY_CLAUDE_SETTINGS || CLAUDE_SETTINGS, state: stateDir(env) };
+    if (changesAnotherHome("clean-host", [...antigravityFolders(targets), targets.state], { env, json })) return 2;
+    const res = cleanHostClutter({ ...targets, apply, includeAk });
     if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     else if (res.dryRun) process.stdout.write(`tedy clean-host (dry-run): ${res.candidates.length} candidate(s) found; pass --apply to quarantine\n`);
     else process.stdout.write(`tedy clean-host: quarantined ${res.movedCount} item(s) into ${res.quarantineDir}\n`);
@@ -604,9 +687,17 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     }
     const dryRun = rest.includes("--dry-run");
     const json = rest.includes("--json");
-    const res = uninstallHostTargets({ gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), codex: activeCodexDirs(env), state: stateDir(env), dryRun });
-    if (json) process.stdout.write(`${JSON.stringify({ ok: true, ...res }, null, 2)}\n`);
-    else process.stdout.write(`tedy uninstall${dryRun ? " (dry-run)" : ""}: processed ${res.removed.length} host target(s); profile preserved\n`);
+    const targets = { gemini: geminiDir(env), t3Providers: t3ProvidersDir(env), codex: activeCodexDirs(env), state: stateDir(env) };
+    if (changesAnotherHome("uninstall", [...antigravityFolders(targets), ...targets.codex, targets.state], { env, json })) return 2;
+    const res = uninstallHostTargets({ ...targets, dryRun });
+    const claudeMd = env.TEDY_CLAUDE_MD || join(homedir(), ".claude", "CLAUDE.md");
+    const { stillImported, claudeMdUnread } = importsInitSet(claudeMd, env);
+    if (json) process.stdout.write(`${JSON.stringify({ ok: true, ...res, stillImported, claudeMdUnread }, null, 2)}\n`);
+    else {
+      process.stdout.write(`tedy uninstall${dryRun ? " (dry-run)" : ""}: processed ${res.removed.length} host target(s); profile preserved, and so is your own text in GEMINI.md, AGENTS.md and hooks.json\n${indented(res.removed)}`);
+      if (stillImported.length) process.stdout.write(`Still loaded in every session through ${claudeMd}; delete the lines you no longer want:\n${indented(stillImported)}`);
+      if (claudeMdUnread) process.stdout.write(`Could not read ${claudeMd} (${claudeMdUnread}); any line there that imports the kit's rules still loads\n`);
+    }
     return 0;
   }
   if (cmd === "kb") return runKbCli(rest, { state: stateDir(env), cwd: process.cwd(), env });
