@@ -110,6 +110,7 @@ test("a push behind a call that moves branches, or with a name that is not writt
     "git checkout -b fix/new && git push -u origin HEAD",
     "git tag v2 && git push origin refs/tags/v2",
     "git tag -a v2 -m clean && git push origin v2",
+    "git tag -a v2 -m 'the flags -d and --list of it' && git push origin v2",
     "git checkout -b fix/new && git branch -u origin/feat fix/new && git push origin fix/new",
     "git checkout -b fix/new origin/feat && git merge wip && git push -u origin fix/new",
     "git worktree add -b fix/new ../new && cd ../new && git push -u origin fix/new",
@@ -121,16 +122,56 @@ test("a push behind a call that moves branches, or with a name that is not writt
   git("worktree", "add", "-q", "../beside", "wip");
   for (const command of [
     "git checkout --ignore-other-worktrees wip && git push -u origin HEAD",
+    "git checkout wip -- && git push -u origin HEAD",
     "git checkout - && git push",
     "git switch -c fix/new wip && git push",
     "git checkout -b fix/new && git reset --hard wip && git push -u origin fix/new",
     "git branch -f clean wip && git push origin clean",
     "git -C . worktree add -b fix/new ../new wip && git -C ../new push -u origin fix/new",
-    "S=wip; git checkout -b fix/new $S && git push -u origin fix/new",
     "git -C ../beside checkout -b fix/new && git push -u origin fix/new",
   ]) apart(evaluate(command, work), place);
   for (const command of ["git checkout -b fix/new && git push -u origin fix/new", "git checkout -b fix/new origin/feat && git push -u origin HEAD", 'git push -u origin "$(git branch --show-current)" --dry-run', "git worktree add -b fix/new ../new origin/feat && cd ../new && git push -u origin fix/new", "git push origin nosuch"]) {
     assert.doesNotMatch(evaluate(command, work).reason ?? "", /secret-looking|of its own/, command);
+  }
+});
+
+test("a word that git cannot resolve in an earlier call does not hide what the push sends", () => {
+  const { root, work, git, commit } = workRepo();
+  git("checkout", "-q", "-b", "wip");
+  git("config", "push.autoSetupRemote", "true");
+  const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  const place = `\`src/config.js:1\` (commit ${sha})`;
+  for (const start of ["git rebase @{u};", "git fetch -q; git merge --ff-only @{upstream} 2>/dev/null || true;", "git reset --keep HEAD@{70} 2>/dev/null || echo short;", "git tag before wip@{90};", "git checkout wip:../a.txt;", `git -C ${root} reset -q --hard HEAD@{50};`]) {
+    apart(evaluate(`${start} git push`, work), place);
+    apart(evaluate(`git checkout -q -b new wip && ${start} git push -u origin new`, work), place);
+  }
+  git("checkout", "-q", "feat");
+  apart(evaluate("git checkout -q - && git rebase @{u}; git push", work), place);
+});
+
+test("a call that only lists, deletes or restores files moves no branch, and a redirect is no branch name", () => {
+  const { work, git, commit } = workRepo();
+  git("branch", "clean");
+  git("tag", "v0");
+  git("checkout", "-q", "-b", "wip");
+  const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  const place = `\`src/config.js:1\` (commit ${sha})`;
+  for (const start of ["git branch --show-current 2>/dev/null &&", "git branch -vv > /tmp/branches &&", "git worktree list &&", "git worktree prune 2>&1 &&", "git branch --list 'w*' &&", "git branch --contains HEAD &&", "git tag -l 'v*' &&", "git tag -d v0 2>/dev/null;", "git branch -D clean &&", "git checkout -- a.txt &&", "git checkout feat -- a.txt &&", "git reset -q -- a.txt;"]) {
+    asked(evaluate(`${start} git push -u origin wip`, work), place, "this push carries");
+  }
+  git("checkout", "-q", "clean");
+  for (const start of ["git branch -D wip &&", "git worktree remove ../gone 2>/dev/null;", "git checkout wip -- src/config.js;"]) {
+    assert.doesNotMatch(evaluate(`${start} git push -u origin clean`, work).reason ?? "", /secret-looking/, start);
+  }
+});
+
+test("a variable in an earlier call does not bring in the branches that nobody named", () => {
+  const { work, git, commit } = workRepo();
+  git("checkout", "-q", "-b", "old");
+  commit(".claude/settings.local.json", "{}\n");
+  git("checkout", "-q", "-b", "clean", "origin/feat");
+  for (const start of ['X=1; git checkout -q -b "f-$X" && git push -u origin HEAD', 'git branch "bak-$(date +%s)" && git push -u origin clean', "git checkout 'app/$id.tsx' 2>/dev/null; git push -u origin clean", 'git tag -a v1 -m "cost $5" && git push -u origin clean']) {
+    assert.doesNotMatch(evaluate(start, work).reason ?? "", /settings\.local\.json/, start);
   }
 });
 

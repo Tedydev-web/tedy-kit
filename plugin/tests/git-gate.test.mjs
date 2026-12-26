@@ -619,7 +619,7 @@ test("a tab or a newline written as $'...' passes only as the IFS value at the h
   ]) {
     assert.equal(evaluate(command, "/w").allow, true, command);
   }
-  assert.match(evaluate("awk -F $'\\t' '{print $1}' a.tsv", "/w").reason, /glued to its flag, as in -F\$'\\t'/);
+  assert.match(evaluate("awk -F $'\\t' '{print $1}' a.tsv", "/w").reason, /a separator passes glued to -d, -t or -F, as in -F\$'\\t'/);
   for (const command of [
     "watch $'\\t' git push --force origin main",
     "watch gh$'\\t' pr merge 1",

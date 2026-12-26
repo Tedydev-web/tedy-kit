@@ -531,7 +531,7 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
   const { index } = gitOptions(words, dir);
   const after = words.slice(index + 1);
   const texts = [];
-  const textFiles = [];
+  const writes = [];
   let readsStdin = false;
   const readCommitFile = (filePath) => {
     if (!filePath) return;
@@ -539,7 +539,6 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
       readsStdin = true;
       return;
     }
-    textFiles.push(filePath);
     const expanded = expandHome(filePath);
     const candidates = [resolve(cwd, expanded)];
     const alt = resolve(dir, expanded);
@@ -547,6 +546,8 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
     for (const full of candidates) {
       try {
         texts.push(readBoundedRegularFile(full));
+        const written = new RegExp(`(?:>\\|?|\\btee(?:\\s+-a)?)\\s*["']?${RegExp.escape(filePath)}["']?(?=[\\s;|&<)]|$)`);
+        writes.push((line) => written.test(line));
         return;
       } catch (error) {
         if (error?.code !== "ENOENT") {
@@ -555,6 +556,7 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
         }
       }
     }
+    writes.push((line) => line.includes(filePath) || line.includes(basename(filePath)));
     logGate({ hook: "git-gate", decision: "commit-file-skip", file: filePath, error: "ENOENT" });
   };
   for (let i = 0; i < after.length; i += 1) {
@@ -607,13 +609,7 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
   if (readsStdin || segment.includes("<<")) {
     texts.push(...extractHeredocBodies(rawCommand, { matchLine: (line) => /\bcommit\b/.test(line) }));
   }
-  if (textFiles.length) {
-    texts.push(
-      ...extractHeredocBodies(rawCommand, {
-        matchLine: (line) => textFiles.some((file) => line.includes(file) || line.includes(basename(file))),
-      }),
-    );
-  }
+  if (writes.length) texts.push(...extractHeredocBodies(rawCommand, { matchLine: (line) => writes.some((matches) => matches(line)) }));
   for (const text of texts) {
     if (read.has(text)) continue;
     read.add(text);
@@ -626,7 +622,8 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
 }
 
 function gitCall(segment, dir) {
-  const [program, ...words] = commandTokens(segment);
+  const { tokens, quoted } = commandWords(segment);
+  const [program, ...words] = withoutRedirects(tokens, quoted);
   if (program !== "git") return { dir, words: [] };
   const options = gitOptions(words, dir);
   return { dir: options.dir, words: words.slice(options.index) };
