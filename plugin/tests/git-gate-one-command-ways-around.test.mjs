@@ -54,9 +54,11 @@ test("a push after a switch to a protected branch in the same command is asked a
     "git symbolic-ref HEAD refs/heads/main && git push origin HEAD",
     "git rebase feat/x main && git push",
     "git rebase --onto feat/x feat/y main && git push",
+    "git rebase --whitespace fix feat/x main && git push",
     "git checkout main && git checkout . && git push",
     "git checkout main && git checkout --theirs a.txt && git push",
     "cd docs && git checkout main && git checkout a.md && git push",
+    "git checkout main && cd docs && git checkout a.md && cd .. && git push",
     "git checkout feat/y && git checkout main && git push",
     "git checkout main && git checkout feat/y && git checkout - && git push",
     `cd ${root} && git -C work checkout main && git -C work push`,
@@ -73,6 +75,8 @@ test("a push after a switch to a protected branch in the same command is asked a
   assert.equal(kind(evaluate("git switch @{-1} && git push origin HEAD", work)), "ask");
   mkdirSync(join(work, "main"));
   assert.equal(kind(evaluate("git checkout main && git push", work)), "ask", "a branch wins over a folder of its name");
+  git("branch", "-q", "-D", "main");
+  for (const command of ["git checkout main -- && git push", "git branch main origin/main && git checkout main && git push"]) assert.equal(kind(evaluate(command, work)), "ask", command);
   git("branch", "-q", "--set-upstream-to=origin/main", "feat/y");
   assert.equal(kind(evaluate("git checkout feat/y && git push", work)), "ask", "the new branch lands on main");
 });
@@ -148,7 +152,7 @@ test("a changed file that the commit does not take is left alone", () => {
   write("a.txt", `one\nconst value = "${TOKEN}";\n`);
   write("docs/a.md", "doc\nmore\n");
   for (const command of ["git add docs/a.md && git commit -m x && git push", "git add docs && git commit -q -m 'a b' && git push", "git commit -m x docs/a.md && git push", "git commit -F msg --author a.txt -- docs/a.md && git push", "cd docs && git add a.md && git commit -m x && git push", "git commit --allow-empty -m a.txt && git push"]) assert.equal(kind(evaluate(command, work)), "allow", command);
-  for (const command of ["git add docs/a.md a.txt && git commit -m x && git push", "git add . && git commit -m x && git push", "git add -u && git commit -m x && git push", 'git add "$FILE" && git commit -m x && git push', "git add docs && git commit -qam x && git push", "git commit --all -m x && git push", "git commit -m x a.txt && git push", "git commit -m x -- a.txt && git push", "git commit -qm x -o a.txt && git push", "cd docs && git add ../a.txt && git commit -m x && git push"]) places(evaluate(command, work), "`a.txt:2`");
+  for (const command of ["git add docs/a.md a.txt && git commit -m x && git push", "git add . && git commit -m x && git push", "git add -u && git commit -m x && git push", 'git add "$FILE" && git commit -m x && git push', "git add docs && git commit -qam x && git push", "git add {a.txt,docs} && git commit -m x && git push", "git commit -mtest -a && git push", "git commit -mtest a.txt && git push", "git commit --all -m x && git push", "git commit -m x a.txt && git push", "git commit -m x -- a.txt && git push", "git commit -qm x -o a.txt && git push", "cd docs && git add ../a.txt && git commit -m x && git push"]) places(evaluate(command, work), "`a.txt:2`");
 });
 
 test("a commit that is not made, not pushed or made in another repository is not read", () => {
@@ -182,6 +186,7 @@ test("the end of a merge is not read, and a picked commit with a conflict names 
   git("checkout", "-q", "feat/x");
   conflict(["merge", "-q", "feat/y"]);
   assert.equal(kind(evaluate("git add -A && git commit --no-edit && git push", work)), "allow");
+  for (const command of ["git merge --abort && git add -A && git commit -m x && git push", "git reset --merge && git add -A && git commit -m x && git push", "git add a.txt && git commit --no-edit && git add -A && git commit -m x && git push"]) places(evaluate(command, work), "`docs/a.md:2`");
   git("merge", "--abort");
   conflict(["cherry-pick", "feat/y"]);
   places(evaluate("git add -A && git commit --no-edit && git push", work), "`docs/a.md:2`");
@@ -278,7 +283,9 @@ test("a removal whose path or folder the gate cannot read is sent back while any
     assert.equal(kind(result), "refuse", command);
     assert.ok(result.reason.includes("Write its path out in full") && result.reason.includes(tree), result.reason);
   }
-  for (const [command, cwd] of [[`git -C "$MAIN" worktree remove --force ${tree}`, work], [`cd "$R" && git worktree remove ${tree}`, elsewhere], [`git -C ${work} worktree remove ../work-wt-y`, elsewhere]]) {
+  mkdirSync(join(work, "work-wt-y"));
+  execFileSync("git", ["init", "-q", join(work, "work-wt-y")]);
+  for (const [command, cwd] of [["git worktree remove work-wt-y", work], [`git -C "$MAIN" worktree remove --force ${tree}`, work], [`cd "$R" && git worktree remove ${tree}`, elsewhere], [`git -C ${work} worktree remove ../work-wt-y`, elsewhere]]) {
     const result = evaluate(command, cwd);
     assert.equal(kind(result), "refuse", command);
     assert.match(result.reason, /would delete 1 file\(s\)/);

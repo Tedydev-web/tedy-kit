@@ -27,8 +27,8 @@ const PATCH_OF_LOCAL_SETTINGS = /^\+\+\+ b\/((?:.*\/)?\.(?:claude|gemini)\/setti
 const LOCAL_SETTINGS_PATH = /(?:^|\/)\.(?:claude|gemini)\/settings\.local\.json$/i;
 const SHOWN = 5;
 const MAX_NEW_FILES = 20_000;
-const COMMIT_FIRST = "run the commit first, then the push as a command of its own, so that the push is checked against the finished commit.";
-const COMMIT_VALUE_FLAG = /^(?:-[a-zA-Z]*[mFCct]|--(?:author|cleanup|date|file|fixup|message|reedit-message|reuse-message|squash|template|trailer))$/;
+const COMMIT_FIRST = "run the commit first, then the push as a command of its own, so that the push is checked against the finished commit. Before that push, changes left over in tracked files go into `git stash push -m <name>`.";
+const COMMIT_VALUE_FLAG = /^(?:-[^-mFCct]*[mFCct]|--(?:author|cleanup|date|file|fixup|message|reedit-message|reuse-message|squash|template|trailer))$/;
 const COMMITS_CHANGES = /^(?:-[a-zA-Z]*[aiop][a-zA-Z]*|--(?:all|include|interactive|only|patch|pathspec-from-file(?:=.*)?))$/;
 const APART = "The same command may move branches before this push, or the branch name is not written out, so the gate cannot tell what the push sends. Run what comes before it first, then the push as a command of its own with the name written out.";
 
@@ -164,13 +164,19 @@ function newText(path, room) {
 export function branchAtPush(dir, earlier, isHere) {
   const switches = earlier.filter((call) => movesHead(call.words) && isHere(call));
   const nameOf = (ref) => tryGit(dir, ["rev-parse", "--abbrev-ref", ref])?.trim() || undefined;
-  const isPath = (from, name) => existsSync(resolve(from, name)) && !commitsAmong([name], dir)?.length;
+  const isPath = (from, name) => existsSync(resolve(from, name)) && !commitsAmong([name, `origin/${name}`], dir)?.length;
   return switches.length ? branchAfter(switches, nameOf("HEAD"), nameOf("@{-1}"), isPath) : undefined;
+}
+
+function endsMerge(top, calls) {
+  const verbs = calls.map((call) => call.words[0]);
+  return verbs.filter((verb) => verb === "commit").length === 1 && !verbs.some((verb) => verb === "merge" || verb === "reset") && tryGit(top, ["rev-parse", "--quiet", "--verify", "MERGE_HEAD"]) !== null;
 }
 
 export function commitRefusal(dir, earlier, isHere, maxBytes = MAX_PATCH, maxFiles = MAX_NEW_FILES) {
   const top = tryGit(dir, ["rev-parse", "--show-toplevel"])?.trimEnd();
-  if (!top || tryGit(top, ["rev-parse", "--quiet", "--verify", "MERGE_HEAD"])) return null;
+  const here = earlier.filter(isHere);
+  if (!top || endsMerge(top, here)) return null;
   let tooLarge = false;
   const readIn = (folder) => (command, env) => {
     try {
@@ -180,7 +186,7 @@ export function commitRefusal(dir, earlier, isHere, maxBytes = MAX_PATCH, maxFil
       return null;
     }
   };
-  const calls = earlier.filter((call) => /^(?:add|stage|commit)$/.test(call.words[0] ?? "") && isHere(call)).map(taken);
+  const calls = here.filter((call) => /^(?:add|stage|commit)$/.test(call.words[0] ?? "")).map(taken);
   const changed = calls.filter((call) => call.paths.length).map((call) => patchOf(["--", ...call.paths], readIn(call.dir), ["diff"]));
   const patch = [patchOf(["--"], readIn(top), ["diff", "--cached"]), ...changed].join("\n");
   const added = [...new Set(calls.flatMap((call) => call.created))];

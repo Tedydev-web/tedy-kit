@@ -3,7 +3,7 @@ const CREATES = {
   switch: /^(?:-[a-zA-Z]*?[cC]|--(?:force-)?create(?:=|$)|--orphan(?:=|$))(.*)$/,
 };
 const SWITCH_VALUE_FLAGS = new Set(["--conflict", "--inter-hunk-context", "--pathspec-from-file", "--unified", "-U"]);
-const REBASE_VALUE_FLAGS = new Set(["--empty", "--exec", "--onto", "--strategy", "--strategy-option", "-C", "-X", "-s", "-x"]);
+const REBASE_VALUE_FLAGS = new Set(["--empty", "--exec", "--onto", "--strategy", "--strategy-option", "--whitespace", "-C", "-X", "-s", "-x"]);
 const TRACKS = /^(?:--track(?:=|$)|-[a-z]*t[a-z]*$)/;
 const DETACHES = /^(?:--detach$|-[a-z]*d[a-z]*$)/;
 const RENAMES = /^(?:--move$|-[a-zA-Z]*[mM][a-zA-Z]*$)/;

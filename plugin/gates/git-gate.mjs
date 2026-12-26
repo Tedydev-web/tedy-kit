@@ -396,7 +396,7 @@ function plansLostWithWorktree(after, dir) {
   const [name] = [...positionals, ...afterSep];
   if (!name || flags.some((flag) => flag === "-h" || flag === "--help")) return null;
   const wanted = resolve(dir, expandHome(name));
-  let from = existsSync(wanted) ? wanted : dir;
+  let from = existsSync(dir) ? dir : wanted;
   while (!existsSync(from)) from = dirname(from);
   const [main, ...trees] = (tryGit(from, ["worktree", "list", "--porcelain"]) ?? "").split("\n").filter((line) => line.startsWith("worktree ")).map((line) => line.slice("worktree ".length));
   const writtenOut = !/[$`]/.test(name) && (from === wanted || from === dir);
