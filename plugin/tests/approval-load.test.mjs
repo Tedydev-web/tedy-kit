@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { approvalLoad, formatLoad } from "../lib/approval-load.mjs";
 import { extractGhPrIntent } from "../lib/action-grant.mjs";
@@ -196,4 +196,14 @@ test("approval load tells the cards written with the advice line in the context 
   const load = approvalLoad({ state: tempDir("tedy-load-state-"), projects, since: "2026-12-20" });
   assert.deepEqual(load.advice, { userStep: { given: 2, followed: 2, withLine: 1 }, other: { given: 5, followed: 5, withLine: 2 } });
   assert.match(formatLoad(load), /written with the advice line of decision-points\.md in the context: 1 of 3; without it: 1 of 4/);
+});
+
+test("the advice line that approval load looks for stands in decision-points.md", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "shared", "decision-points.md"), "utf8");
+  const projects = folder({ s1: [
+    { type: "user", timestamp: "2026-12-24T08:00:00Z", sessionId: "s1", message: { content: [{ type: "tool_result", tool_use_id: "read", content: page }] } },
+    asks("2026-12-24T08:01:00Z", "s1", "one", [card("Merge?")]),
+    answered("2026-12-24T08:02:00Z", "s1", "one", { "Merge?": "Merge (Recommended)" }),
+  ] });
+  assert.equal(approvalLoad({ state: tempDir("tedy-load-state-"), projects, since: "2026-12-20" }).advice.other.withLine, 1);
 });
