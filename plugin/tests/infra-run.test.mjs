@@ -81,6 +81,15 @@ test("read refuses anything but R0 and R1, and nothing runs", () => {
   assert.equal(ws.audit()[0].decision, "refused");
 });
 
+test("read takes a check of a host that only looks, and refuses the same program when it changes something", () => {
+  const ws = workspace();
+  const read = (remote) => ws.run(["read", "shop/prod", "--", "ssh", "prod-box", remote]);
+  for (const remote of ["sudo sshd -T | sort | uniq -c", "for f in /srv/a /srv/b; do cut -c1-5 $f; done", "curl -s http://127.0.0.1:3000/health"]) assert.equal(read(remote).status, 0, remote);
+  const ran = ws.calls().length;
+  for (const remote of ["sort -o /etc/x /srv/a", "ip link set eth0 down", "uptime; curl -s -X POST http://127.0.0.1:3000/x"]) assert.equal(read(remote).status, 3, remote);
+  assert.equal(ws.calls().length, ran);
+});
+
 test("gpg that decrypts, exports a secret key or changes a key is refused by the runner too, on read and on run, and nothing runs", () => {
   const ws = workspace();
   const rows = [

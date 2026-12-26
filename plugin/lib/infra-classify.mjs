@@ -1,10 +1,11 @@
 import { basename, join } from "node:path";
-import { TOO_LONG, decodedFileExecCause, strippedWords, tooLongToCheck, unreadable } from "./shell-unreadable.mjs";
+import { STDIN_WRAPPERS, TOO_LONG, WRAPPERS, decodedFileExecCause, plainArguments, strippedWords, tooLongToCheck, unreadable } from "./shell-unreadable.mjs";
 import { readInfra } from "./deploy-inventory.mjs";
 import { tierOf } from "./deploy-tiers.mjs";
 import { classifyAws } from "./infra-classify-aws.mjs";
 import { classifyCompose, classifyDocker, classifyKubectl } from "./infra-classify-containers.mjs";
 import { classifyAnsible, classifyCopy, classifyGpg, classifyHttp, classifyPass, classifyRemote, classifyTerraform, writeRedirect } from "./infra-classify-tools.mjs";
+import { classifyHostForm, unclearLine } from "./infra-classify-host-forms.mjs";
 import { packAwsOperations, packClassifiers, packPrograms } from "./deployers.mjs";
 import { profileDir } from "./profile-config.mjs";
 import { loadMaps, sharedNames } from "./project-map-files.mjs";
@@ -97,7 +98,7 @@ function classifySsh(args, context) {
   if (!inner.worst) return verdict("P", `ssh ${host} runs a command the gate found no program in`);
   const top = inner.findings.find((finding) => finding.refused) ?? inner.worst;
   const secretInArgv = inner.findings.some((finding) => finding.secretInArgv);
-  return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, unchecked: top.unchecked, deploy: inner.worst.deploy, ...(secretInArgv && { secretInArgv: true }), inner: inner.findings });
+  return verdict(inner.worst.cls, `on ${host}: ${top.why}`, { refused: top.refused, prodRefused: top.prodRefused, prodWhy: top.prodWhy, unchecked: top.unchecked, deploy: inner.worst.deploy, ...(secretInArgv && { secretInArgv: true }), inner: inner.findings });
 }
 
 const looksUp = (wrappers) =>
@@ -136,13 +137,18 @@ function classifyWords(program, args, context, env) {
   if (program === "terraform") return classifyTerraform(args);
   if (ANSIBLE.includes(program)) return classifyAnsible(program, args);
   if (program === "pass") return classifyPass(args);
-  if (program === "curl" || program === "wget") return classifyHttp(program, args, [CLOUDFLARE_API]);
-  if (program === "scp" || program === "rsync") return classifyCopy(program, args);
+  const sent = program === "curl" || program === "wget" ? classifyHttp(program, args, [CLOUDFLARE_API]) : program === "scp" || program === "rsync" ? classifyCopy(program, args) : null;
+  if (sent) return sent;
   if (program === "ssh") return classifySsh(args, context);
   if (context.host) return { ...classifyRemote(program, args, context.word ?? program), target: hostTarget };
   if (RUNNERS.has(program) && args.some((word) => INFRA_PROGRAMS.has(basename(word)))) return { tool: program, target: null, cls: "P", why: `an infra program run through ${program}` };
   return null;
 }
+
+const setsCapitalName = (words, command) => (command.length ? /^(?:for (?:[A-Z_][A-Z0-9_]*|path) |printf -v)/.test(command.join(" ")) : words.some((word) => /^(?:[A-Z_][A-Z0-9_]*|path)\+?=/.test(word)));
+const runnerAt = (words) => words.findIndex((word, at) => ["env", "strace", "ssh-agent", "parallel"].includes(basename(word)) || (STDIN_WRAPPERS.has(basename(word)) && words.slice(at + 1).some((later) => WRAPPERS.has(basename(later)))));
+
+const harderOnHost = (form, general) => (!form || (form.cls !== "R1" && (rank(general.cls) > rank(form.cls) || (general.cls === form.cls && general.hostEdit))) ? general : form);
 
 export function guardedKind(finding) {
   if (finding.iam) return "an IAM change";
@@ -162,7 +168,7 @@ function settle(finding, inventory, contextTier = null) {
   const kind = guardedKind(settled);
   const tiers = [tier, contextTier].filter(Boolean);
   if (finding.refused || !kind || (tiers.length && tiers.every((value) => LOWER_TIERS.has(value)))) return settled;
-  return { ...settled, refused: true, prodRefused: kind, why: `${kind} on a prod-tier or unknown target (${finding.why}): the gate and the runner both refuse it on a prod-tier or unknown target. Draft the exact command and its preview for the user to run by hand` };
+  return { ...settled, refused: true, prodRefused: kind, prodWhy: finding.why, why: `${kind} on a prod-tier or unknown target (${finding.why}): the gate and the runner both refuse it on a prod-tier or unknown target. Draft the exact command and its preview for the user to run by hand` };
 }
 
 export function classifyCommand(command, cwd, inventory, { depth = 0, host = null } = {}) {
@@ -176,19 +182,29 @@ export function classifyCommand(command, cwd, inventory, { depth = 0, host = nul
   if (decodedExecWhy) {
     findings.push({ tool: "shell", cls: "X", why: decodedExecWhy, unchecked: true, segment: command.slice(0, 200), tier: "implicit" });
   }
+  const target = host && { kind: "host", name: host };
+  const unclear = Boolean(host) && (unclearLine(command) || parts.some(({ text }) => setsCapitalName(tokenize(text), strippedWords(text).tokens)));
   for (const { text, piped, changesDir, comment } of parts) {
-    if (changesDir) continue;
+    const quoted = [];
+    const all = tokenize(text, quoted);
+    const written = host ? writeRedirect(all, quoted) : null;
+    if (changesDir && !written) continue;
     if (!comment && unreadable(text, piped)) {
       findings.push({ tool: "shell", cls: "X", why: UNREADABLE_WHY, segment: text, tier: "implicit" });
       continue;
     }
-    const all = tokenize(text);
-    const { tokens } = strippedWords(text);
-    const env = Object.fromEntries(all.slice(0, all.length - tokens.length).flatMap((token) => [token.match(ENV_ASSIGNMENT)].filter(Boolean).map((match) => [match[1], match[2]])));
-    const classified = tokens.length ? classifyWords(basename(tokens[0]), tokens.slice(1), { inventory, host, depth, word: tokens[0], lookup: looksUp(all.slice(0, all.length - tokens.length)) }, env) : null;
-    const written = host ? writeRedirect(all) : null;
-    const found = written ? { ...(classified ?? { tool: basename(tokens[0] ?? "shell") }), target: { kind: "host", name: host }, cls: classified && rank(classified.cls) > rank("M") ? classified.cls : "M", why: classified?.refused ? classified.why : `a redirect on ${host} writes ${written}`, hostEdit: true } : classified;
-    if (found) findings.push(settle({ ...found, segment: text, argv: [basename(tokens[0] ?? ""), ...tokens.slice(1)] }, inventory));
+    const words = strippedWords(text);
+    const runner = host && !words.tokens.length ? runnerAt(all) : -1;
+    const { tokens, quoted: literal } = runner < 0 ? words : { tokens: all.slice(runner), quoted: quoted.slice(runner) };
+    const front = all.slice(0, all.length - tokens.length);
+    const env = Object.fromEntries(front.flatMap((token) => [token.match(ENV_ASSIGNMENT)].filter(Boolean).map((match) => [match[1], match[2]])));
+    const program = basename(tokens[0] ?? "");
+    const general = tokens.length ? classifyWords(program, tokens.slice(1), { inventory, host, depth, word: tokens[0], lookup: looksUp(front) }, env) : null;
+    const listed = host && general ? classifyHostForm(program, plainArguments({ tokens, quoted: literal }), { text, front, word: tokens[0], unclear }) : null;
+    const form = listed && { ...listed, target };
+    const [classified, also] = general?.onHost ? [harderOnHost(form, general)] : [general, form];
+    const found = written ? { ...(classified ?? { tool: program || "shell" }), target, cls: classified && rank(classified.cls) > rank("M") ? classified.cls : "M", why: classified?.refused ? classified.why : `a redirect on ${host} writes ${written}`, hostEdit: true } : classified;
+    for (const verdict of [found, also]) if (verdict) findings.push(settle({ ...verdict, segment: text, argv: [program, ...tokens.slice(1)] }, inventory));
   }
   return { worst: findings.reduce(worse, null), findings };
 }
