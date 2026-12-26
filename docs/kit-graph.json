@@ -1687,7 +1687,7 @@
       "date": "2026-11-21",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-21 (user decision: `standard` as the default); amends the asking rules of [ADR 0002](0002-publishing-and-push-approval.md) and the next-step menu of the role skills, and keeps [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (PreToolUse gates become binary allow/deny and route one-way approvals through `[AP-<8hex>]` question cards and `outbox.mjs` instead of shell `ask` prompts; `strict`, `standard`, and `light` modes remain).",
+      "statusLine": "Status: accepted 2026-11-21 (user decision: `standard` as the default); amends the asking rules of [ADR 0002](0002-publishing-and-push-approval.md) and the next-step menu of the role skills, and keeps [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (PreToolUse gates become binary allow/deny and route one-way approvals through `[AP-<8hex>]` question cards and `outbox.mjs` instead of shell `ask` prompts; `strict`, `standard`, and `light` modes remain). Extended by [ADR 0122](0122-the-advised-option-is-one-the-agent-can-carry-out-and-a-count-shows-whether-it-helps.md) (which option a card advises, and a count of how often that advice is followed).",
       "decisionBullets": [
         "**The mode lives in the profile config.** `gates.approvals` is `\"strict\"`, `\"standard\"` (the default) or `\"light\"`.",
         "Any other value is a config error, and an unreadable config gives the all-gates-on switches, where the mode is `strict`.",
@@ -1706,6 +1706,10 @@
         {
           "id": "0067",
           "kind": "amends"
+        },
+        {
+          "id": "0122",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -6622,6 +6626,35 @@
         "plugin/lib/user-words.mjs"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0122",
+      "file": "docs/adr/0122-the-advised-option-is-one-the-agent-can-carry-out-and-a-count-shows-whether-it-helps.md",
+      "title": "The advised option is one the agent can carry out, and a count shows whether it helps",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "instruction-writing",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved the line and its count before the trial below; the trial met the criteria written beforehand). Extends [ADR 0035](0035-approval-modes-and-one-approval-per-action.md).",
+      "decisionBullets": [
+        "**`approval-load.mjs` counts it (`plugin/lib/approval-load.mjs`).** One line says how many answered questions carried advice that starts with the user or with waiting, how often th",
+        "**One line in `plugin/shared/decision-points.md`:** \"Recommend an option in which the agent does the work. When only the user can do the step, send the exact command as its own blo",
+        "**No gate sends such a card back.** `15` of the `48` were followed, and a gate cannot tell a step that only the user can do from one the agent left to them."
+      ],
+      "predecessors": [
+        {
+          "id": "0035",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0122"
+      ],
+      "livePaths": [
+        "plugin/lib/approval-load.mjs",
+        "plugin/shared/decision-points.md"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -8226,6 +8259,12 @@
       "target": "0099",
       "kind": "extends",
       "clause": "Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md)"
+    },
+    {
+      "source": "0122",
+      "target": "0035",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0122](0122-the-advised-option-is-one-the-agent-can-carry-out-and-a-count-shows-whether-it-helps.md) (which option a card advises, and a count of how often that adv"
     }
   ],
   "movedPaths": {
@@ -11059,7 +11098,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -11362,7 +11402,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -11888,9 +11929,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/approval-load.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0090",
+      "totalAdrs": 7,
+      "headAdr": "0122",
       "governingAdrs": [
+        "0122",
         "0090",
         "0068",
         "0067",
@@ -11901,7 +11943,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -12703,7 +12746,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -13671,7 +13715,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -14054,7 +14099,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -14255,7 +14301,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -14583,7 +14630,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -15108,7 +15156,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -15421,7 +15470,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -15630,9 +15680,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 23,
-      "headAdr": "0099",
+      "totalAdrs": 24,
+      "headAdr": "0122",
       "governingAdrs": [
+        "0122",
         "0099",
         "0094",
         "0092",
@@ -15660,7 +15711,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -15741,7 +15793,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -16377,7 +16430,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -16794,7 +16848,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -17501,7 +17556,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -17599,7 +17655,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -17636,7 +17693,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -18164,7 +18222,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -18191,7 +18250,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         }
       ],
@@ -18612,7 +18672,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -19234,7 +19295,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -20128,7 +20190,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -20948,7 +21011,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -21051,7 +21115,8 @@
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
-            "0067 (amends)"
+            "0067 (amends)",
+            "0122 (extends)"
           ]
         },
         {
@@ -21957,6 +22022,11 @@
     },
     {
       "from": "docs/specs/approvals.md",
+      "to": "plugin/scripts/approval-load.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
       "to": "plugin/scripts/outbox.mjs",
       "kind": "specifies"
     },
@@ -21973,6 +22043,11 @@
     {
       "from": "docs/specs/approvals.md",
       "to": "plugin/scripts/undo.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/approvals.md",
+      "to": "plugin/shared/decision-points.md",
       "kind": "specifies"
     },
     {

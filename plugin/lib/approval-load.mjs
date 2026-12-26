@@ -19,6 +19,19 @@ const parse = (text) => {
 
 const WITH_CODE = /\[AP-[0-9a-f]{8}\]/;
 const ABOUT_A_MERGE = /merge|gộp|\bready\b/i;
+const ADVISED = /\((?:recommended|khuy[eêế]n|đề xuất)[^)]*\)/iu;
+const USER_STEP = /^(?:anh|chị|bạn|you|chờ|đợi|wait)(?![\p{L}\p{N}])/iu;
+const ADVICE_LINE = "Recommend an option in which the agent does the work";
+
+function tallyAdvice(advice, question, answer, hasLine) {
+  const labels = optionLabels(question);
+  const advised = labels.find((label) => ADVISED.test(label));
+  if (!advised || question.multiSelect || typeof answer !== "string" || WITH_CODE.test([question.question, ...labels].join(" "))) return;
+  const group = USER_STEP.test(advised.replace(ADVISED, "").trim()) ? advice.userStep : advice.other;
+  group.given += 1;
+  if (answer === advised) group.followed += 1;
+  if (hasLine) group.withLine += 1;
+}
 
 function meantAsApproval(question, answer) {
   const labels = optionLabels(question);
@@ -30,12 +43,14 @@ function meantAsApproval(question, answer) {
 function outcomes(sessions, log) {
   const recorded = new Set(log.filter((entry) => entry.hook === "action-grant" && ["approved", "minted"].includes(entry.decision)).map((entry) => entry.tool_use_id));
   const answers = { approved: 0, counted: 0 };
+  const advice = { userStep: { given: 0, followed: 0, withLine: 0 }, other: { given: 0, followed: 0, withLine: 0 } };
   const namedRequests = { typed: 0, asked: 0 };
   const seen = new Set();
   for (const { words, cards } of sessions.values()) {
-    for (const { id, questions, answers: given } of cards.values()) {
+    for (const { id, questions, answers: given, hasLine } of cards.values()) {
       if (!given || seen.has(id)) continue;
       seen.add(id);
+      for (const question of questions) tallyAdvice(advice, question, given[question?.question], hasLine);
       if (!questions.some((question) => meantAsApproval(question, given[question?.question]))) continue;
       answers.approved += 1;
       if (recorded.has(id)) answers.counted += 1;
@@ -59,7 +74,7 @@ function outcomes(sessions, log) {
     if (!session) typedDoors.noTranscript += 1;
     else if (!target || !new RegExp(`(?<![\\d.])${target.replaceAll(".", "\\.")}(?!\\d)`).test(words)) typedDoors.withoutWords.push(`${entry.at.slice(0, 16)} ${entry.session.slice(0, 8)}`);
   }
-  return { answers, typedDoors, namedRequests };
+  return { answers, typedDoors, namedRequests, advice };
 }
 
 function transcripts(projects, since) {
@@ -129,12 +144,14 @@ export function approvalLoad(opts = {}) {
   const sessions = new Map();
   for (const file of transcripts(projects, since)) {
     const id = basename(file, ".jsonl");
-    const session = { words: [], cards: new Map() };
+    const session = { words: [], cards: new Map(), hasLine: false };
     sessions.set(id, session);
     forEachJsonLine(file, (text) => {
       if (!text.includes('"timestamp"')) return;
       const entry = parse(text);
       if (typeof entry?.timestamp !== "string" || entry.timestamp < since) return;
+      if (entry.subtype === "compact_boundary") session.hasLine = false;
+      if (["user", "attachment"].includes(entry.type) && text.includes(ADVICE_LINE)) session.hasLine = true;
       const message = userWords(entry);
       if (message !== null) session.words.push({ at: entry.timestamp, text: withoutAskedQuestions(message, [...session.cards.values()].flatMap((card) => card.questions)) });
       if (message) {
@@ -146,7 +163,7 @@ export function approvalLoad(opts = {}) {
         if (part.type === "tool_result" && entry.toolUseResult?.answers && session.cards.has(part.tool_use_id)) session.cards.get(part.tool_use_id).answers = entry.toolUseResult.answers;
         if (part.type !== "tool_use" || part.name !== "AskUserQuestion") continue;
         const questions = questionsOf(part.input);
-        session.cards.set(part.id, { id: part.id, at: entry.timestamp, questions });
+        session.cards.set(part.id, { id: part.id, at: entry.timestamp, questions, hasLine: session.hasLine });
         if (seen.has(part.id)) continue;
         seen.add(part.id);
         day(entry.timestamp).questions += 1;
@@ -184,20 +201,24 @@ export function approvalLoad(opts = {}) {
   return { since, days: Object.fromEntries(Object.entries(days).sort()), byHook, ...outcomes(sessions, log) };
 }
 
-function outcomeLines(answers, typedDoors, namedRequests) {
+function outcomeLines({ answers, typedDoors, namedRequests, advice: { userStep, other } }) {
   const { opened, noTranscript, withoutWords } = typedDoors;
+  const given = userStep.given + other.given;
+  const withLine = userStep.withLine + other.withLine;
   return [
     "",
     `approvals on a question with a code: ${answers.approved}, counted ${answers.counted}, not counted ${answers.approved - answers.counted}`,
     `one-way doors opened by typed words: ${opened}, without words of the user that name them ${withoutWords.length}${withoutWords.length ? ` (${withoutWords.join(", ")})` : ""}${noTranscript ? `, ${noTranscript} with no transcript here` : ""}`,
     `typed requests that name a pull request: ${namedRequests.typed}, of them ${namedRequests.asked} still cost a question`,
+    `advice that starts with the user or with waiting: ${userStep.given} of ${given} answered questions with advice, followed ${userStep.followed}; other advice followed ${other.followed} of ${other.given}`,
+    `  written with the advice line of decision-points.md in the context: ${userStep.withLine} of ${withLine}; without it: ${userStep.given - userStep.withLine} of ${given - withLine}`,
   ];
 }
 
-export function formatLoad({ since, days, byHook, answers, typedDoors, namedRequests }) {
+export function formatLoad({ since, days, byHook, ...outcome }) {
   const rows = Object.entries(days).map(([date, row]) => `| ${date} | ${row.hookAsks} | ${row.questions} | ${row.asked} | ${row.prompts} |`);
   const hooks = Object.entries(byHook).sort((a, b) => b[1] - a[1]).map(([hook, count]) => `${hook} ${count}`).join(", ");
-  return [`Approval load since ${since} (hook asks from the gate log; question calls, questions and typed prompts from Claude Code and Antigravity transcripts)`, "", "| day | hook asks | AskUserQuestion calls | questions | typed prompts |", "|---|---|---|---|---|", ...rows, "", `hook asks by gate: ${hooks || "none"}`, ...outcomeLines(answers, typedDoors, namedRequests)].join("\n");
+  return [`Approval load since ${since} (hook asks from the gate log; question calls, questions and typed prompts from Claude Code and Antigravity transcripts)`, "", "| day | hook asks | AskUserQuestion calls | questions | typed prompts |", "|---|---|---|---|---|", ...rows, "", `hook asks by gate: ${hooks || "none"}`, ...outcomeLines(outcome)].join("\n");
 }
 
 export function run() {

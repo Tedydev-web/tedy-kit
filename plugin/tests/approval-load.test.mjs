@@ -145,3 +145,55 @@ test("approval load says which approvals did not count, which doors opened witho
   assert.match(text, /one-way doors opened by typed words: 7, without words of the user that name them 4 \(2026-12-24T09:10 s2, 2026-12-24T10:10 s3, 2026-12-24T11:03 s4, 2026-12-24T11:13 s4\), 1 with no transcript here/);
   assert.match(text, /typed requests that name a pull request: 4, of them 2 still cost a question/);
 });
+
+test("approval load counts how often advice that starts with the user or with waiting is followed, apart from other advice", () => {
+  const ask = (question, labels, more = {}) => ({ question, options: labels.map((label) => ({ label })), ...more });
+  const userStep = ["Anh tự merge (Recommended)", "Chị dán log (Khuyến nghị)", "Bạn mở khoá (Khuyên dùng)", "(Recommended) You paste the log", "Chờ phiên kia xong (Recommended)", "Đợi CI (đề xuất)", "Wait for the reply (Recommended, safest)"];
+  const other = ["Ảnh trơn của demo (Recommended)", "Younger accounts first (Recommended)", "Em merge #7 (Khuyên dùng)"];
+  const cards = [
+    ...userStep.map((label) => [ask(`${label}?`, ["Em làm", label]), "Em làm"]),
+    ...other.map((label) => [ask(`${label}?`, [label, "Dừng"]), label]),
+    [ask("Port?", ["Chờ cổng rảnh (Recommended)", "Dừng"]), "Chờ cổng rảnh (Recommended)"],
+    [ask("With a note?", ["Em làm (Recommended)", "Dừng"]), "Em làm (Recommended), nhưng để mai"],
+    [ask("Release?", ["Anh tự release (Recommended)", "Release [AP-aaaaaaaa]"]), "Anh tự release (Recommended)"],
+    [ask("Which apps?", ["Anh tự chọn (Recommended)", "All"], { multiSelect: true }), "All"],
+    [ask("No advice?", ["Anh tự làm", "Em làm"]), "Em làm"],
+    [ask("Not answered?", ["Anh tự làm (Recommended)", "Em làm"]), undefined],
+  ];
+  const rows = cards.flatMap(([question, answer], index) => {
+    const at = (second) => `2026-12-24T08:${String(index).padStart(2, "0")}:${second}Z`;
+    return [asks(at("00"), "s1", `q${index}`, [question]), ...(answer === undefined ? [] : [answered(at("30"), "s1", `q${index}`, { [question.question]: answer })])];
+  });
+  rows.push(
+    asks("2026-12-24T09:00:00Z", "s1", "half", [ask("First?", ["Em làm (Recommended)", "Dừng"]), ask("Second?", ["Anh tự làm (Recommended)", "Em làm"])]),
+    answered("2026-12-24T09:01:00Z", "s1", "half", { "First?": "Em làm (Recommended)" }),
+  );
+  const projects = folder({ s1: rows, s2: rows.map((row) => ({ ...row, sessionId: "s2" })) });
+  const load = approvalLoad({ state: tempDir("tedy-load-state-"), projects, since: "2026-12-20" });
+  assert.deepEqual(load.advice, { userStep: { given: 8, followed: 1, withLine: 0 }, other: { given: 5, followed: 4, withLine: 0 } });
+  assert.match(formatLoad(load), /advice that starts with the user or with waiting: 8 of 13 answered questions with advice, followed 1; other advice followed 4 of 5/);
+});
+
+test("approval load tells the cards written with the advice line in the context from the others", () => {
+  const LINE = "- Recommend an option in which the agent does the work. When only the user can do the step, send the exact command.";
+  const at = (minute) => `2026-12-24T08:${String(minute).padStart(2, "0")}:00Z`;
+  const row = (minute, value) => ({ timestamp: at(minute), sessionId: "s1", ...value });
+  const given = (minute, label, session = "s1") => [asks(at(minute), session, `${session}-${minute}`, [{ question: `${minute}?`, options: [{ label }, { label: "Dừng" }] }]), answered(at(minute + 1), session, `${session}-${minute}`, { [`${minute}?`]: label })];
+  const projects = folder({
+    s1: [
+      row(0, { type: "assistant", message: { content: [{ type: "text", text: LINE }] } }),
+      ...given(2, "Anh tự merge (Recommended)"),
+      row(4, { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "read", content: LINE }] } }),
+      ...given(6, "Anh tự merge (Recommended)"),
+      ...given(8, "Em merge (Recommended)"),
+      row(10, { type: "system", subtype: "compact_boundary", content: "Conversation compacted" }),
+      ...given(12, "Em merge (Recommended)"),
+      row(14, { type: "attachment", attachment: { type: "file", content: { type: "text", file: { content: LINE } } } }),
+      ...given(16, "Em merge (Recommended)"),
+    ],
+    s2: [...given(20, "Em merge (Recommended)", "s2"), ...given(22, "Em merge (Recommended)", "s2")],
+  });
+  const load = approvalLoad({ state: tempDir("tedy-load-state-"), projects, since: "2026-12-20" });
+  assert.deepEqual(load.advice, { userStep: { given: 2, followed: 2, withLine: 1 }, other: { given: 5, followed: 5, withLine: 2 } });
+  assert.match(formatLoad(load), /written with the advice line of decision-points\.md in the context: 1 of 3; without it: 1 of 4/);
+});
