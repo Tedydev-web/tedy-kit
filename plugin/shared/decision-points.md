@@ -19,6 +19,7 @@ Choose the form from the reader's next action without waiting for a request to v
 - Write the short analysis in the reply first: what you found, the options, and which one you recommend and why. The question then refers to analysis the user has already seen.
 - One `AskUserQuestion` call per topic, 1–4 questions per call, 2–4 options per question, header at most 12 characters.
 - The recommended option comes first with `(Recommended)` in its label. Every option description states its consequence: what happens next and what it costs.
+- Recommend an option in which the agent does the work. When only the user can do the step, send the exact command as its own block before the card, and say in the option that it is there.
 - Options come from what you found (draft numbers, PR numbers, file paths, map values), not from generic placeholders. The automatic "Other" field is where the user pastes a URL, a path or a sentence; mention that in the question when a free value is expected.
 - Use `multiSelect: true` only when choices are independent, such as which draft comments to drop.
 - Ask only frontier questions whose answers do not depend on an unanswered earlier question in the same card, wait for running read-only scouts to finish before asking so factual discoveries never ask the user what code already answers, and treat design-choice answers as inputs to the plan rather than approval to skip plan sign-off or `[AP-<8hex>]` gates.
