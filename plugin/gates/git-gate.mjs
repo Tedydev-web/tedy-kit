@@ -27,6 +27,8 @@ import {
   ENV_ASSIGNMENT,
   KIT_SCRIPTS,
   MAX_COMMAND,
+  TOO_LONG,
+  tooLongToCheck,
   PUBLISH,
   RUNNERS,
   SHELL_STRING_WRAPPERS,
@@ -787,7 +789,7 @@ function ownedGhWrite(segment, dir, projectsDir, trackers) {
 }
 
 export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, settingsFile, hostAsk = false, trackers, appRuns } = {}) {
-  if (command.length > MAX_COMMAND) return { allow: false, reason: `tedy gate: this command is longer than ${MAX_COMMAND} characters, too long to check. ${REWRITE}` };
+  if (tooLongToCheck(command)) return { allow: false, reason: `tedy gate: this command is ${TOO_LONG}: too long to check. ${REWRITE}` };
   let asked = null;
   let rewrite = null;
   let note = null;

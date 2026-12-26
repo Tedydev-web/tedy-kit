@@ -12,6 +12,7 @@ const FILLER = "A1b2C3d4E5".repeat(3);
 const SECRETS = {
   "a GitHub token": "ghp" + "_" + FILLER,
   "a fine-grained GitHub token": "github" + "_pat_" + FILLER,
+  "a Telegram bot token in an address": "https://api.telegram.org/bot" + "123456789:AA" + "Zq9X-w_7Kp2".repeat(3) + "/getMe",
   "a private key": "-----BEGIN " + "RSA PRIVATE KEY-----",
   "a quoted password": "pass" + 'word: "' + FILLER + '"',
 };
@@ -53,6 +54,33 @@ test("a push that adds a secret-looking value to any file asks, naming the file,
       }
     }
   }
+});
+
+test("a .gitattributes line that turns diffs off does not hide a secret from the push scan", () => {
+  for (const attribute of ["*.js -diff", "*.js binary"]) {
+    const { work, commit } = workRepo();
+    commit(".gitattributes", `${attribute}\n`);
+    const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+    asked(evaluate("git push", work), `\`src/config.js:1\` (commit ${sha})`, "secret-looking");
+  }
+});
+
+test("a file that only an attribute makes readable is still read, beside one that an attribute hides", () => {
+  const { work, commit } = workRepo();
+  commit(".gitattributes", "*.sql diff\n*.js -diff\n");
+  const seed = commit("seed.sql", Buffer.from(`-- first\ninsert ${SECRETS["a GitHub token"]};\n`, "utf16le").toString("latin1"));
+  const code = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  asked(evaluate("git push", work), `\`seed.sql:2\` (commit ${seed})`, `\`src/config.js:1\` (commit ${code})`);
+});
+
+test("a file that is binary by its content is not read as text, and an attribute kept outside the commits does not hide one that is text", () => {
+  const { root, work, git, commit } = workRepo();
+  commit("font.woff2", Buffer.concat([Buffer.from([0, 1, 2, 0]), Buffer.from(`${SECRETS["a GitHub token"]}\n`), Buffer.alloc(16)]));
+  assert.equal(evaluate("git push", work).allow, true);
+  writeFileSync(join(root, "attributes"), "*.js -diff\n");
+  git("config", "core.attributesFile", join(root, "attributes"));
+  const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  asked(evaluate("git push", work), `\`src/config.js:1\` (commit ${sha})`, "secret-looking");
 });
 
 test("the line number is the one in the commit that added the value, also inside an existing file", () => {

@@ -69,9 +69,12 @@ test("redact masks a URL password and the common vendor key shapes", () => {
     "google client secret": ["secret GOC" + "SPX-" + "Zq9X".repeat(7), "Zq9X".repeat(7)],
     "google aq api key": ["key AQ" + "." + "AbCd1234_-Xy".repeat(3) + " failed", "AbCd1234_-Xy".repeat(3)],
     "figma oauth": ["bearer fig" + "u_" + "Zq9X".repeat(10), "Zq9X".repeat(10)],
+    "telegram bot token in an address": ["GET https://api.telegram.org/bot" + "123456789:AA" + "Zq9X-w_7Kp2".repeat(3) + "/getMe", "Zq9X-w_7Kp2"],
     "figma oauth refresh": ["refresh fig" + "ur_" + "Zq9X".repeat(10), "Zq9X".repeat(10)],
   };
   for (const [name, [text, secret]] of Object.entries(shapes)) assert.ok(!redact(text).includes(secret), name);
+  assert.equal(redact("cookie=absent method=POST path=/orders status=500"), "cookie=*** method=POST path=/orders status=500");
+  assert.equal(redact("cursor 1700000000123:AA" + "Zq9X-w_7Kp2".repeat(3)), "cursor 1700000000123:AA" + "Zq9X-w_7Kp2".repeat(3));
   assert.equal(redact("check AQ.status ok"), "check AQ.status ok");
   assert.equal(redact("const limit = AQ.MAX_CONCURRENT_REQUESTS; AQ.getActiveQuestionCount()"), "const limit = AQ.MAX_CONCURRENT_REQUESTS; AQ.getActiveQuestionCount()");
   assert.equal(redact("git push https://github.com/o/r.git main"), "git push https://github.com/o/r.git main");

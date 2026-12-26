@@ -1,5 +1,5 @@
 import { basename, join } from "node:path";
-import { MAX_COMMAND, decodedFileExecCause, strippedWords, unreadable } from "./shell-unreadable.mjs";
+import { TOO_LONG, decodedFileExecCause, strippedWords, tooLongToCheck, unreadable } from "./shell-unreadable.mjs";
 import { readInfra } from "./deploy-inventory.mjs";
 import { tierOf } from "./deploy-tiers.mjs";
 import { classifyAws } from "./infra-classify-aws.mjs";
@@ -166,8 +166,8 @@ function settle(finding, inventory, contextTier = null) {
 }
 
 export function classifyCommand(command, cwd, inventory, { depth = 0, host = null } = {}) {
-  if (command.length > MAX_COMMAND) {
-    const finding = { tool: "shell", cls: "X", why: `longer than ${MAX_COMMAND} characters`, unchecked: true, segment: command.slice(0, 200), tier: "implicit" };
+  if (tooLongToCheck(command)) {
+    const finding = { tool: "shell", cls: "X", why: TOO_LONG, unchecked: true, segment: command.slice(0, 200), tier: "implicit" };
     return { worst: finding, findings: [finding] };
   }
   const { parts, tooDeep, unclosed } = walkCommands(command, cwd);

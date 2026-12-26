@@ -451,6 +451,20 @@ export const SOURCE_MUTANTS = [
     replace: "if (false && script && decodedFiles.has(resolve(dir, expandHome(script)))) {",
   },
   {
+    id: "shell-unreadable-code-length",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-unreadable.mjs",
+    find: "scanParts(command).parts.reduce((total, part) => total + part.text.length, 0) > MAX_COMMAND",
+    replace: "scanParts(command).unclosed",
+  },
+  {
+    id: "shell-unreadable-ansi-separator",
+    group: "shell-unreadable",
+    file: "plugin/lib/shell-unreadable.mjs",
+    find: "IFS=|",
+    replace: "IFS=|\\s|",
+  },
+  {
     id: "shell-unreadable-process-kill",
     group: "shell-unreadable",
     file: "plugin/lib/shell-unreadable.mjs",
@@ -923,6 +937,8 @@ async function runGroup(name) {
       if (!held('f() { gh api "$1" "$2" repos/o/r/issues; }; f -X POST')) fail("shell-unreadable:called-arguments");
       if (!held("case a in b) :;; $(git push origin main)) :;; esac")) fail("shell-unreadable:case-pattern-substitution");
       if (!held("V=post; node /x/github-write.mjs $V draft.md")) fail("shell-unreadable:hidden-publish-verb");
+      if (!held("echo " + "a".repeat(10_001))) fail("shell-unreadable:code-length");
+      if (!held("watch $'\\\\t' git push --force origin main")) fail("shell-unreadable:ansi-separator");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

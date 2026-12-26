@@ -584,6 +584,45 @@ test("commands the gate cannot read are sent back to the agent to rewrite, not t
   }
 });
 
+test("text a heredoc writes does not count as code, up to 40,000 characters, and the rest of the command is still judged", () => {
+  const note = (size) => `cat > /tmp/notes.md <<'EOF'\n${"it's a line of notes\n".repeat(Math.floor(size / 21))}EOF`;
+  assert.equal(evaluate(note(39_000), "/w").allow, true);
+  assert.equal(evaluate(`${note(39_000)}\ngh pr merge 12`, "/w").allow, false);
+  assert.equal(evaluate(`gh pr merge 12\n${note(39_000)}`, "/w").allow, false);
+  assert.match(evaluate(`${note(20_000)}\necho ${"a".repeat(10_001)}`, "/w").reason, /longer than 10000 characters/);
+  assert.match(evaluate(`python3 - <<'EOF'\n${"print(1)\n".repeat(1_200)}EOF`, "/w").reason, /longer than 10000 characters/);
+  assert.match(evaluate(note(41_000), "/w").reason, /than 40000 with the text its heredocs write/);
+});
+
+test("a tab or a newline written as $'...' passes only as the IFS value at the head of a command or glued to -d, -t or -F", () => {
+  for (const command of [
+    "IFS=$'\\n'; ls",
+    "cut -d$'\\t' -f1 a.tsv",
+    "sort -t$'\\t' -k2 a.tsv",
+    "awk -F$'\\t' '{print $1}' a.tsv",
+    "cat a.tsv | while IFS=$'\\t' read -r a b; do echo \"$a\"; done",
+  ]) {
+    assert.equal(evaluate(command, "/w").allow, true, command);
+  }
+  for (const command of [
+    "watch $'\\t' git push --force origin main",
+    "watch gh$'\\t' pr merge 1",
+    "trap $'\\n'\"git push --force origin main\" EXIT",
+    "tmux new -d $'\\n'\"gh pr merge 1\"",
+    "env -S $'\\n'\"git push --force origin main\"",
+    "find . -exec git$'\\t' push --force \\;",
+    "git rebase -x $'\\n'\"git push --force\" HEAD~1",
+    "node /p/scripts/github-write.mjs IFS=$'\\n' reply 12 --body-file x",
+    "x=\"push\"$'\\t'\"--force\"; git $x",
+    "cut -d$'\\t'$'\\x67it' -f1 a.tsv",
+    "sort -t$'\\t\\x67it' a.tsv",
+    "echo $'\\\\t'",
+    "rg $'\\t' a.tsv",
+  ]) {
+    assert.equal(evaluate(command, "/w").allow, false, command);
+  }
+});
+
 test("command substitution nested past the gate's depth limit is refused", () => {
   assert.equal(evaluate("echo " + "$(".repeat(30) + "gh pr view 1" + ")".repeat(30), "/w").allow, false);
   assert.equal(evaluate("echo $(echo $(gh pr view 1))", "/w").allow, true);

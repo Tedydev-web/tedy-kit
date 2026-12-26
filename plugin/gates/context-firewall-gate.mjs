@@ -16,7 +16,7 @@ const NON_VISUAL_BINARY_EXT = /\.(?:sqlite3?|db|wal|shm|wasm|zip|tar|tgz|gz|bz2|
 const VISUAL_MEDIA_EXT = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|pdf|mp4|webm|mov|wav|mp3)$/i;
 const DATA_INDEX_EXT = /\.(?:md|json|jsonl|log|txt)$/i;
 const STDOUT_FILE_REDIRECT = /^(?:1?>>?\|?|&>>?)/;
-const VIRTUAL_FS_PREFIX = /^\/(?:dev|proc|sys)(?:\/|$)/;
+const VIRTUAL_FS_PREFIX = /^\/(?:dev(?!\/shm\/)|proc(?!\/(?:cpuinfo|loadavg|meminfo|partitions|stat|swaps|uptime|version|sys\/[\w.\/-]+|(?:self|\d+|\$\$|\$\{?\w+\}?)\/(?:cgroup|cmdline|comm|limits|mounts|stat|statm|status))$)|sys)(?:\/|$)/;
 const matchesExt = (re, a, b) => re.test(a) || (typeof b === "string" && re.test(b));
 
 function formatSize(bytes) {

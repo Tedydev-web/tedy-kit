@@ -2053,7 +2053,7 @@
       "date": "2026-11-23",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date). Reviewed 2026-12-24: the question stays as it is, with no exemption for test folders (see Review below).",
+      "statusLine": "Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date). Reviewed 2026-12-24: the question stays as it is, with no exemption for test folders (see Review below). Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md).",
       "decisionBullets": [
         "**Every file is scanned, and a match asks.** For a push, the gate reads the added lines of the commits the target remote lacks and asks when one matches the pattern list the public",
         "**It asks, it does not refuse.** A pattern list cannot tell a test fixture from a live key, and in about half of the replayed questions every match sits in a test file. The user an",
@@ -2063,7 +2063,12 @@
         "**Review on 2026-12-21.** Count this question in the gate log and how often the user allowed it. If nearly every one is a fixture under a test folder, weigh leaving test folders ou"
       ],
       "predecessors": [],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0124",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0045"
       ],
@@ -6508,7 +6513,7 @@
       "date": "2026-12-24",
       "authority": "governing",
       "position": "enforcement-gates",
-      "statusLine": "Status: accepted 2026-12-24 (the maintainer chose \"loosen and tighten together\" after the counts below; `+0` changes to any `SKILL.md` or agent file). Extends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md), whose first context item left the unreadable-code refusals for a separately approved plan.",
+      "statusLine": "Status: accepted 2026-12-24 (the maintainer chose \"loosen and tighten together\" after the counts below; `+0` changes to any `SKILL.md` or agent file). Extends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md), whose first context item left the unreadable-code refusals for a separately approved plan. Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md).",
       "decisionBullets": [
         "**A quoted heredoc is the code after `-c` or `-e` (`plugin/lib/shell-segments.mjs`).** When a line holds exactly one heredoc operator, its tag is quoted and it feeds the standard i",
         "**A function body is ordinary commands, and each call is judged with its own arguments (`plugin/lib/shell-function-calls.mjs`).** The head `name() {` is set aside and the body is j",
@@ -6523,7 +6528,12 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0124",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0117"
       ],
@@ -6731,6 +6741,45 @@
       ],
       "livePaths": [
         "plugin/shared/status-flow.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0124",
+      "file": "docs/adr/0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md",
+      "title": "The gates read long data and plain separators, and the push scan sees a file that attributes hide and a bot token in an address",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Extends [ADR 0117](0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md) and [ADR 0045](0045-a-push-that-carries-a-secret-looking-value-in-any-file-asks.md); narrows the refusal of virtual files from [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md).",
+      "decisionBullets": [
+        "**Only code counts against the limit of `10,000` characters (`plugin/lib/shell-unreadable.mjs`).** `tooLongToCheck` adds up the parts that the reader treats as code and leaves out ",
+        "**`$'\\t'`, `$'\\n'` and `$'\\r'` pass where they can only be a separator:** as the value of `IFS=` at the start of a command, and glued to `-d`, `-t` or `-F` (`-t$'\\t'`). Everywhere ",
+        "**The context firewall lets ordinary files under `/dev/shm/` and a fixed list of kernel facts pass (`plugin/gates/context-firewall-gate.mjs`).** `environ`, `maps`, `fd`, `root`, `c",
+        "**The push scan reads a hidden change once more (`plugin/lib/pushed-claude-settings.mjs`).** It runs the command it always ran. When git answers `Binary files … differ`, it reads t",
+        "**A bot token is found wherever its shape stands (`plugin/lib/secret-redact.mjs`),** eight to ten digits, `:AA` and 33 characters, also right behind a letter.",
+        "**A plain limit of `40,000`.** Commands built to be slow then ran 30 to 73 seconds in the reader. The hook has 60, and on Claude Code it refuses when they are over, but the user wa"
+      ],
+      "predecessors": [
+        {
+          "id": "0045",
+          "kind": "extends"
+        },
+        {
+          "id": "0117",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0124"
+      ],
+      "livePaths": [
+        "plugin/agents/reviewer.md",
+        "plugin/gates/context-firewall-gate.mjs",
+        "plugin/lib/pushed-claude-settings.mjs",
+        "plugin/lib/secret-redact.mjs",
+        "plugin/lib/shell-unreadable.mjs"
       ],
       "historicalPaths": []
     }
@@ -8361,6 +8410,18 @@
       "target": "0025",
       "kind": "amends",
       "clause": "Amended by [ADR 0123](0123-a-status-plan-ends-in-the-one-command-that-makes-the-move.md) (`statusPreview` leaves the runtime)"
+    },
+    {
+      "source": "0124",
+      "target": "0045",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md)"
+    },
+    {
+      "source": "0124",
+      "target": "0117",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md)"
     }
   ],
   "movedPaths": {
@@ -10773,9 +10834,10 @@
       "historicalAdrs": []
     },
     "plugin/agents/reviewer.md": {
-      "totalAdrs": 28,
-      "headAdr": "0110",
+      "totalAdrs": 29,
+      "headAdr": "0124",
       "governingAdrs": [
+        "0124",
         "0110",
         "0105",
         "0104",
@@ -11154,9 +11216,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/context-firewall-gate.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0105",
+      "totalAdrs": 6,
+      "headAdr": "0124",
       "governingAdrs": [
+        "0124",
         "0105",
         "0078",
         "0077",
@@ -14487,9 +14550,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pushed-claude-settings.mjs": {
-      "totalAdrs": 7,
-      "headAdr": "0078",
+      "totalAdrs": 8,
+      "headAdr": "0124",
       "governingAdrs": [
+        "0124",
         "0078",
         "0075",
         "0058",
@@ -14901,9 +14965,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/secret-redact.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0104",
+      "totalAdrs": 3,
+      "headAdr": "0124",
       "governingAdrs": [
+        "0124",
         "0104",
         "0101"
       ],
@@ -15055,9 +15120,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/shell-unreadable.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0111",
+      "totalAdrs": 13,
+      "headAdr": "0124",
       "governingAdrs": [
+        "0124",
         "0111",
         "0108",
         "0103",
