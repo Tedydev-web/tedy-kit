@@ -93,7 +93,7 @@ const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 const CHAIN_ADDRESS = /\b0x[0-9a-fA-F]{40}\b/g;
 const LONG_HEX = /[0-9a-fA-F]{32,}/;
 const HEX_RUN = /(?<![\w-])(?:0x)?[0-9a-fA-F]{32,}(?![\w-])/g;
-const BASE64_RUN = /(?<=["'`=:]\s{0,3})(?=[\w+/]*\d)(?=[\w+/]*[a-z])(?=[\w+/]*[A-Z])[A-Za-z0-9+/]{32,}={0,2}(?![\w+/=-])/g;
+const BASE64_RUN = /(?:(?<=["'`=:]\s{0,3})|(?<![\w+/=-])(?=[A-Za-z0-9+/]{43}=(?![\w+/=-]))|(?<=^[ \t]{0,8})(?=[A-Za-z0-9+/]{32,}={0,2}[ \t]*$))(?=[\w+/]*\d)(?=[\w+/]*[a-z])(?=[\w+/]*[A-Z])[A-Za-z0-9+/]{32,}={0,2}(?![\w+/=-])/gm;
 const CODE_RUN = /(?<![\w-])(?=[\w-]*\d)(?:(?=[\w-]*[a-z])(?=[\w-]*[A-Z])[\w-]{32,}|[A-Za-z0-9]{32,})(?![\w-])/g;
 
 const filled = (value) => typeof value === "string" && value.trim() !== "";
@@ -114,7 +114,11 @@ const isKind = (kind) => (file) => MEDIA_TYPES[extname(String(file ?? "")).toLow
 const isVideo = isKind("video");
 const isText = isKind("text");
 const madeOfWords = (run) => /[G-Z]/.test(run) && (run.match(/[A-Z]?[a-z]{4,}/g) ?? []).join("").length > run.length * 0.6;
-const publicRun = (run) => /^0x[0-9a-f]{40}$/i.test(run) || madeOfWords(run);
+const isPath = (run) => {
+  const parts = run.split("/").filter(Boolean);
+  return parts.length > 2 && parts.filter((part) => /^(?:\d+|[A-Za-z]?[a-z]{2,}\d*|[A-Z]{3,}\d*)$/.test(part)).length > parts.length / 2;
+};
+const publicRun = (run) => /^0x[0-9a-f]{40}$/i.test(run) || madeOfWords(run) || isPath(run);
 const ends = (run) => (publicRun(run) ? run : `${run.slice(0, /^0x/i.test(run) ? 6 : 4)}…${run.slice(-4)}`);
 const withoutSecrets = (text) => redactCited(text.replace(HEX_RUN, ends)).replace(BASE64_RUN, ends).replace(CODE_RUN, ends);
 

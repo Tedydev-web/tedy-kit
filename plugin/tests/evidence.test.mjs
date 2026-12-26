@@ -454,6 +454,11 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
     [`{"privateKey":"${base64}","secret_key":"${word}"}`, `{"privateKey":"***","secret_key":"***"}`],
     [`POST /login {"user":"an","pass":"${word}"}\npasswd=${word}\npwd: ${word}\nmật khẩu: ${word}`, `POST /login {"user":"an","pass":"***"}\npasswd=***\npwd: ***\nmật khẩu: ***`],
     [`curl -s -u admin:${word} https://x.example/y`, "curl -s -u admin:*** https://x.example/y"],
+    [`curl -sku admin:${word} https://x.example/y\ncurl -u admin:'${word}' https://x.example/y`, "curl -sku admin:*** https://x.example/y\ncurl -u admin:'***' https://x.example/y"],
+    [`GPG_PASSPHRASE=${word}\nkeyPassphrase: "${word}"\nprivate key: ${word}\nDB_PASS: ${word}\nPASS=${word}`, 'GPG_PASSPHRASE=***\nkeyPassphrase: "***"\nprivate key: ***\nDB_PASS: ***\nPASS=***'],
+    [`aws_secret_access_key = ${word}/K7MDENG/bPx\nSecretAccessKey: ${word}`, "aws_secret_access_key = ***\nSecretAccessKey: ***"],
+    [`{"name":"DB_PASS","value":"${word}"}\n- name: DB_PASSWORD\n  value: ${word}\n- name: REGION\n  value: ${word.slice(0, 5)}7`, `{"name":"DB_PASS","value":"***"}\n- name: DB_PASSWORD\n  value: ***\n- name: REGION\n  value: ${word.slice(0, 5)}7`],
+    [`${base64}\nkeys: A, ${base64}\n| ${base64} |`, "6cvz…KjA=\nkeys: A, 6cvz…KjA=\n| 6cvz…KjA= |"],
     [`redis://:${word}@cache:6379/0`, "redis://:***@cache:6379/0"],
     ["token: 12500000 sent\nbalance 12500000", "token: *** sent\nbalance 12500000"],
     [`{"token":"${"jetton"}-usdt"}\nroute /swap/jetton-usdt opened`, '{"token":"***"}\nroute /swap/jetton-usdt opened'],
@@ -479,6 +484,9 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
     "client_secret: (set)\nauthorization: Bearer (none)\n",
     "Password: must be at least 8 characters\npassword: required\n",
     "pass: 2553\nPASS: login works\nbypass: step2\n",
+    "secretKey: undefined\nprivateKey: string;\npassphrase: null\n",
+    "--- PASS: TestOAuth2Flow (0.00s)\nPASS: login_v2\nfirst pass: 120ms\nrunning TestOAuth2Flow done\n",
+    'GET: /api/v1/Accounts/12345/Orders/67890\npath: /storage/emulated/0/DCIM/Camera/IMG20241119\n"key": "uploads/2024/11/19/UserId8841/IMG0001"\n',
     'next="/wallet/TransferHistory/Step2/details/summary"\n',
   ]) assert.deepEqual(printed(plain), [plain, false]);
 });

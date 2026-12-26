@@ -8,7 +8,7 @@ import { validatePublicUrl } from "./prior-art-sweep.mjs";
 import { readProcessStartTicks, safeStopPid } from "./process-safety.mjs";
 
 const USAGE =
-  "usage: ui-layout-check.mjs <url-or-html-file> [--width <px>] [--height <px>] [--within <css>] [--tma] [--chrome <bin>] [--json]\n       ui-layout-check.mjs --session <agent-browser session> [--within <css>] [--tma] [--json] | --help";
+  "usage: ui-layout-check.mjs <url-or-html-file> [--width <px>] [--height <px>] [--within <css>] [--tma] [--chrome <bin>] [--json]\n       ui-layout-check.mjs --session <agent-browser session> [--within <css>] [--tma] [--json] | --help\nexit: 0 nothing to repair, 1 at least one [FAIL], 2 not measured";
 const SESSION_NAME = /^[\p{L}\p{N}_-]+$/u;
 const MAX_PER_KIND = 8;
 const WIDEST_PHONE = 600;
@@ -98,7 +98,8 @@ export function computeWcagContrast(fgRgba, bgRgba) {
 const WHAT_SHOWS = `
   function isVisible(el) {
     if (!el || el.nodeType !== 1) return false;
-    if (el.getClientRects().length === 0 || el.checkVisibility?.() === false) return false;
+    const boxless = el.shadowRoot && getComputedStyle(el).display === "contents";
+    if (!boxless && (el.getClientRects().length === 0 || el.checkVisibility?.() === false)) return false;
     let cur = el;
     while (cur && cur.nodeType === 1) {
       if (cur.hasAttribute("hidden")) return false;
@@ -127,12 +128,25 @@ const WHAT_SHOWS = `
     range.selectNodeContents(el);
     return range.getBoundingClientRect();
   }
+  function withinReach(el, part) {
+    const page = document.scrollingElement || document.documentElement;
+    for (let cur = el; cur && cur !== document.documentElement; cur = cur.assignedSlot ?? cur.parentElement ?? cur.getRootNode().host) {
+      const st = getComputedStyle(cur);
+      if (cur !== el && cur !== page && /auto|scroll/.test(st.overflow) && (cur !== document.body || getComputedStyle(document.documentElement).overflow !== "visible")) {
+        const frame = cur.getBoundingClientRect();
+        if (Math.max(part.right, part.right + cur.scrollLeft) <= frame.left || part.bottom + cur.scrollTop <= frame.top) return false;
+        part = frame;
+      }
+      if (st.position === "fixed") return part.right > 0 && part.bottom > 0 && part.left < page.clientWidth && part.top < page.clientHeight;
+    }
+    return Math.max(part.right, part.right + window.scrollX) > 0 && part.bottom + window.scrollY > 0;
+  }
   function shows(root) {
     return [root, ...root.querySelectorAll("*")].some((el) => {
       if (!isVisible(el)) return false;
       if (showsInShadow(el)) return true;
       const r = box(el);
-      if (r.width <= 1 || r.height <= 1 || Math.max(r.right, r.right + window.scrollX) <= 0 || r.bottom + window.scrollY <= 0) return false;
+      if (r.width <= 1 || r.height <= 1 || !withinReach(el, r)) return false;
       return el.matches("img, svg, canvas, video, iframe, object, button, input, select, textarea") || (speaks(el) && !onlyForReaders(el));
     });
   }`;
@@ -335,8 +349,9 @@ ${WHAT_SHOWS}
       const by = Math.max(...rects.filter((r) => r.right > h.left && r.left < h.right && r.bottom > h.top && r.top < h.bottom).map((r) => Math.max(h.left - r.left, r.right - h.right)));
       return by > 2 ? { kind: "clipped-text", box: holder, by: Math.round(by), way: "across" } : null;
     }
-    function labelIsHidden(el, box) {
+    function showsItsPictureOnly(el, box) {
       const b = box.getBoundingClientRect();
+      const inside = (r) => r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       let words = 0;
       while (walker.nextNode()) {
@@ -344,13 +359,13 @@ ${WHAT_SHOWS}
         words += 1;
         const range = document.createRange();
         range.selectNodeContents(walker.currentNode);
-        if (Array.from(range.getClientRects()).some((r) => r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom)) return false;
+        if (Array.from(range.getClientRects()).some(inside)) return false;
       }
-      return words > 0;
+      return words > 0 && Array.from(el.querySelectorAll("img, svg, canvas")).some((part) => inside(part.getBoundingClientRect()));
     }
     function reportMisfit(el, rects, text) {
       const found = onlyForReaders(el) || rects.every((r) => r.right <= 0 || r.left >= viewport.width) ? null : misfit(el, rects, text !== null);
-      if (!found || (text === null && found.kind === "clipped-text" && found.box && labelIsHidden(el, found.box))) return;
+      if (!found || (text === null && found.kind === "clipped-text" && found.box && showsItsPictureOnly(el, found.box))) return;
       const what = text === null ? accessibleName(el) : text;
       const detail = found.kind === "shortened-text" ? "shown cut short with an ellipsis" : "reaches " + found.by + "px " + found.way + (found.kind === "clipped-text" ? ", cut off by " : ", outside ") + (found.box ? selectorOf(found.box) : "the edge of the screen");
       issues.push({ kind: found.kind, selector: selectorOf(el), detail, text: what.replace(/\\s+/g, " ").slice(0, 80) });
@@ -551,7 +566,11 @@ ${WHAT_SHOWS}
 
 const SETTLE_EXPRESSION = `(async () => {${WHAT_SHOWS}
   const showsYet = () => Boolean(document.body && shows(document.body));
-  const size = () => [document.getElementsByTagName("*").length, document.documentElement.scrollWidth, document.documentElement.scrollHeight].join(" ");
+  const size = () => {
+    const page = document.documentElement;
+    const places = page.scrollWidth > page.clientWidth + 1 ? Array.from(document.querySelectorAll("body *"), (el) => el.getBoundingClientRect().left) : [];
+    return [document.getElementsByTagName("*").length, page.scrollWidth, page.scrollHeight, ...places].join(" ");
+  };
   const start = performance.now();
   let last = size();
   let since = start;
@@ -563,6 +582,22 @@ const SETTLE_EXPRESSION = `(async () => {${WHAT_SHOWS}
   await Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1000))]);
   return true;
 })()`;
+
+const PHONE_WIDTH_EXPRESSION = `(() => {
+  const tag = Array.from(document.querySelectorAll('meta[name="viewport" i]')).at(-1)?.content ?? "";
+  const asked = Object.fromEntries(Array.from(tag.matchAll(/([a-z-]+)\\s*=\\s*([^\\s,=]+)/gi), ([, name, value]) => [name.toLowerCase(), value]));
+  const own = document.documentElement.clientWidth;
+  const zoomed = own / parseFloat(asked["initial-scale"]) || 0;
+  const width = /^device-width$/i.test(asked.width) ? own : parseFloat(asked.width);
+  return Math.max(width || (zoomed ? own : 980), zoomed);
+})()`;
+
+const laidOutWide = (width, screen) => new Error(`the page is laid out ${Math.round(width)}px wide in a window of ${screen}px: its viewport meta tag is missing or asks for that width, so a phone shows it small`);
+
+function plainAddress(href) {
+  const at = URL.canParse(href) ? new URL(href) : null;
+  return at && /^(?:https?|file):$/.test(at.protocol) ? `${at.protocol}//${at.host}${at.pathname}` : (at?.protocol ?? "");
+}
 
 const withoutFault = (issues) => issues.every((issue) => issue.kind === "shortened-text");
 
@@ -583,13 +618,12 @@ export function auditSession(session, { tma = false, minTapTargetPx = 24, within
     }
   };
   if (!ask(["session", "list"]).data?.sessions?.includes(session)) throw new Error(`no agent-browser session named ${session} is open; open the screen in it first`);
-  const reply = ask(["--session", session, "eval", "--stdin"], `(async () => { await ${SETTLE_EXPRESSION}; return ${buildDomAuditExpression({ minTapTargetPx, tma, within })}; })()`);
+  const reply = ask(["--session", session, "eval", "--stdin"], `(async () => { await ${SETTLE_EXPRESSION}; return { ...${buildDomAuditExpression({ minTapTargetPx, tma, within })}, phoneWidth: ${PHONE_WIDTH_EXPRESSION} }; })()`);
   if (/^(?:about|chrome-error):/.test(reply.data?.origin ?? "")) throw new Error(`session ${session} shows an empty page or one that did not load; open the screen in it again`);
-  const found = readAudit(reply.data?.result, `in session ${session}`, reply.error);
+  const { phoneWidth, ...found } = readAudit(reply.data?.result, `in session ${session}`, reply.error);
   if (tma && found.viewport.width > WIDEST_PHONE) throw new Error(`the window of session ${session} is ${found.viewport.width}px wide, and --tma measures a phone screen; run \`agent-browser --session ${session} set viewport 390 844\` first`);
-  const at = URL.canParse(reply.data.origin) ? new URL(reply.data.origin) : null;
-  const shown = at && /^(?:https?|file):$/.test(at.protocol) ? `${at.protocol}//${at.host}${at.pathname}` : (at?.protocol ?? "");
-  return { ok: withoutFault(found.issues), targetUrl: shown, tma, keyboard: "not checked in a session", ...found };
+  if (tma && phoneWidth > WIDEST_PHONE) throw laidOutWide(phoneWidth, found.viewport.width);
+  return { ok: withoutFault(found.issues), targetUrl: plainAddress(reply.data.origin), tma, keyboard: "not checked in a session", ...found };
 }
 
 function sendCdp(ws, id, method, params = {}, timeoutMs = 10000) {
@@ -671,8 +705,9 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       else child?.kill("SIGKILL");
     } catch {}
   };
-  const stopHalfway = (signal) => {
+  const stopHalfway = async (signal) => {
     killChrome();
+    await Promise.race([exited, new Promise((done) => setTimeout(done, 3000))]);
     if (profileScratch) rmSync(profileScratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     process.kill(process.pid, signal);
   };
@@ -782,29 +817,37 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       mobile: viewportWidth <= 480,
     }, timeoutMs);
     const navRes = await sendCdp(ws, seq++, "Page.navigate", { url: targetUrl }, timeoutMs);
+    if (navRes?.errorText) throw new Error(`${targetUrl} did not load: ${navRes.errorText}`);
 
-    const readyDeadline = Date.now() + timeoutMs;
-    while (Date.now() < readyDeadline) {
-      const st = await sendCdp(ws, seq++, "Runtime.evaluate", { expression: "document.readyState", returnByValue: true }, timeoutMs);
-      if (st?.result?.value === "complete") break;
-      await new Promise((r) => setTimeout(r, 50));
-    }
+    const settle = async () => {
+      const readyDeadline = Date.now() + timeoutMs;
+      while (Date.now() < readyDeadline) {
+        const st = await sendCdp(ws, seq++, "Runtime.evaluate", { expression: "document.readyState", returnByValue: true }, timeoutMs);
+        if (st?.result?.value === "complete") break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return sendCdp(ws, seq++, "Runtime.evaluate", { expression: SETTLE_EXPRESSION, awaitPromise: true, returnByValue: true }, timeoutMs).then(
+        () => true,
+        (err) => {
+          if (/target navigated/.test(err.message)) return false;
+          throw err;
+        },
+      );
+    };
+    if (!(await settle()) && !(await settle())) throw new Error("the page moved on to another address twice while it was measured; open the last one, or measure it in a session");
 
-    await sendCdp(ws, seq++, "Runtime.evaluate", { expression: SETTLE_EXPRESSION, awaitPromise: true, returnByValue: true }, timeoutMs);
-
-    const locRes = await sendCdp(ws, seq++, "Runtime.evaluate", { expression: "String(location.href)", returnByValue: true }, timeoutMs);
-    const locHref = String(locRes?.result?.value ?? "");
-    const navIssues = [];
-    if (navRes?.errorText || locHref.startsWith("chrome-error://")) {
-      navIssues.push({ kind: "navigation-error", detail: navRes?.errorText || locHref });
-    }
+    const landRes = await sendCdp(ws, seq++, "Runtime.evaluate", { expression: '[location.href, performance.getEntriesByType("navigation")[0]?.responseStatus ?? 0]', returnByValue: true }, timeoutMs);
+    const [landedHref, status] = landRes?.result?.value ?? ["", 0];
+    if (landedHref.startsWith("chrome-error://")) throw new Error(`${targetUrl} led to an address that did not load`);
+    if (status >= 400) throw new Error(`${targetUrl} answered with status ${status}, so this is an error page and not the screen`);
+    const landedOn = plainAddress(landedHref);
 
     const evalRes = await sendCdp(ws, seq++, "Runtime.evaluate", {
       expression: buildDomAuditExpression({ minTapTargetPx, tma, within }),
       returnByValue: true,
     }, timeoutMs);
     const val = readAudit(evalRes?.result?.value, `on ${targetUrl}`, evalRes?.exceptionDetails?.exception?.description);
-    if (viewportWidth <= 480 && val.viewport.width > WIDEST_PHONE && !navIssues.length) throw new Error(`the page is laid out ${val.viewport.width}px wide in a window of ${viewportWidth}px: its viewport meta tag is missing or asks for that width, so a phone shows it small`);
+    if (viewportWidth <= 480 && val.viewport.width > WIDEST_PHONE) throw laidOutWide(val.viewport.width, viewportWidth);
     const prepFocusRes = await sendCdp(ws, seq++, "Runtime.evaluate", {
       expression: `(() => {
         if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") document.activeElement.blur();
@@ -885,10 +928,10 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       }
       await sendCdp(ws, seq++, "Runtime.evaluate", { expression: "delete window.__tedyUnfocused; true", returnByValue: true }, timeoutMs);
     }
-    const allIssues = [...navIssues, ...val.issues, ...keyboardIssues];
+    const allIssues = [...val.issues, ...keyboardIssues];
     const counts = { ...val.counts };
-    for (const { kind } of [...navIssues, ...keyboardIssues]) counts[kind] = (counts[kind] ?? 0) + 1;
-    return { ok: withoutFault(allIssues), targetUrl, tma, ...val, counts, issues: allIssues };
+    for (const { kind } of keyboardIssues) counts[kind] = (counts[kind] ?? 0) + 1;
+    return { ok: withoutFault(allIssues), targetUrl, ...(landedOn !== plainAddress(targetUrl) && { landedOn }), tma, ...val, counts, issues: allIssues };
   } finally {
     try {
       if (ws && ws.readyState === WebSocket.OPEN) ws.close();
@@ -958,7 +1001,7 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd() }
     for (const iss of res.issues) {
       process.stdout.write(`[${withoutFault([iss]) ? "NOTICED" : "FAIL"}] ${iss.kind}${iss.selector ? ` (${iss.selector})` : ""}: ${iss.detail ? `${iss.detail}${iss.text ? ` · "${iss.text}"` : ""}` : `contrast ${iss.ratio}:1 < ${iss.required}:1 on "${iss.text}"`}\n`);
     }
-    if (res.ok) process.stdout.write(`ui-layout-check (${res.viewport.width}x${res.viewport.height}): clean on ${res.targetUrl}${res.notRead ? `; not read: ${res.notRead}` : ""}\n`);
+    if (res.ok) process.stdout.write(`ui-layout-check (${res.viewport.width}x${res.viewport.height}): clean on ${res.landedOn ? `${res.landedOn}, where ${res.targetUrl} led` : res.targetUrl}${res.notRead ? `; not read: ${res.notRead}` : ""}\n`);
   }
   return res.ok ? 0 : 1;
 }

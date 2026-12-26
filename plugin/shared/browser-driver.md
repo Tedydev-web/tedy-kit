@@ -6,7 +6,7 @@ For whoever runs the app when the verify recipe drives a browser. The recipe say
 
 - The `tedy:test-runner` agent always drives with `agent-browser`, because the layout measurement reads only an `agent-browser` session.
 - For any other role: when the host (such as T3 Code) exposes the shared `preview_*` browser tools, prefer `preview_*` first so the user can watch the live session: call `preview_status` first, then `preview_open` if no tab can be automated, and prefer snapshot locators over raw pixel coordinates.
-- Switch to `agent-browser` only when `preview_*` tools are absent, `preview_open` reports unsupported, the user asks, or two `preview_*` calls fail on one step — quote the error before switching.
+- Switch to `agent-browser` only when `preview_*` tools are absent, `preview_open` reports unsupported, the user asks, two `preview_*` calls fail on one step (quote the error before switching), or a changed screen has to be measured: that reads only an `agent-browser` session.
 - When driving `agent-browser`, run `agent-browser skills get core` once before the first browser command (and `agent-browser skills get core --ref <name>` for a reference) so your flags match the installed version.
 
 ## Session

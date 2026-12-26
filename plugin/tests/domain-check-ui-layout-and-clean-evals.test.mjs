@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -236,6 +237,22 @@ for (const moment of ["while Chrome starts", "halfway"]) test(`a page check that
   assert.ok(gone());
 });
 
+test("a page check that is stopped waits for the helpers of its Chrome, so none of them writes the temporary folder again", async () => {
+  const dir = tempDir("tedy-ui-helper-");
+  const temp = join(dir, "t");
+  const fakeChrome = join(dir, "chrome");
+  mkdirSync(temp);
+  writeFileSync(join(dir, "page.html"), "<!DOCTYPE html>");
+  writeFileSync(fakeChrome, '#!/bin/sh\nfor word in "$@"; do case "$word" in --user-data-dir=*) data="${word#*=}";; esac; done\n(trap "" TERM; sleep 1; mkdir -p "$data/Default"; echo state > "$data/Default/State") &\necho $$ > "$0.pid"\nexec sleep 60\n', { mode: 0o700 });
+  const check = spawn(process.execPath, [join(REPO, "plugin/scripts/ui-layout-check.mjs"), join(dir, "page.html"), "--chrome", fakeChrome], { stdio: "ignore", env: { ...process.env, TMPDIR: temp } });
+  const closed = once(check, "close");
+  for (let tries = 0; !existsSync(`${fakeChrome}.pid`) && tries < 200; tries += 1) await new Promise((done) => setTimeout(done, 25));
+  check.kill("SIGTERM");
+  assert.deepEqual(await closed, [null, "SIGTERM"]);
+  await new Promise((done) => setTimeout(done, 1200));
+  assert.deepEqual(readdirSync(temp), []);
+});
+
 const PHONE = '<meta name="viewport" content="width=device-width, initial-scale=1">';
 
 function phoneAudit(chromeBin) {
@@ -286,6 +303,66 @@ test("the page check at phone width sees a page wider than the phone, waits for 
   assert.deepEqual(await found(Array.from({ length: 3000 }, (_, at) => `<div style="font:14px/1 Arial">Row ${at} of the shop</div>`).join("")), []);
   assert.match((await audit('<style>body{overflow-x:hidden}</style><div style="width:600px">wide</div>')).issues[0].detail, /exceeds viewport 390px, and hiding it on one of html and body does not stop a finger on a phone$/);
   assert.deepEqual(await found('<style>html,body{overflow-x:hidden}</style><p id="long" style="white-space:nowrap">The other owners have a whole day to answer before this request ends</p>'), ["clipped-text p#long"]);
+  assert.deepEqual(await found('<style>@keyframes in{from{transform:translate3d(100%,0,0)}}main{animation:in .7s}</style><main style="height:100vh">Slides in from the right</main>'), []);
+});
+
+test("the page check says that a part shows only when a scroll can bring it into sight", async () => {
+  const chromeBin = findChromeBinary();
+  if (!chromeBin) return;
+  const audit = phoneAudit(chromeBin);
+  const empty = async (body, within) => (await audit(body, { within })).issues.some((issue) => issue.kind === "nothing-rendered");
+  const rows = "<p>Row</p>".repeat(90);
+  const shell = (style, to) => `<div id="shell" style="${style}"><p id="part">Balance 12.50</p>${rows}<p id="last">The end</p></div><script>document.getElementById("shell").scrollTo(0, ${to});</script>`;
+  const answers = {
+    "scrolled away in the window": [await empty(`<p id="part">Balance 12.50</p>${rows}<script>scrollTo(0, 9999);</script>`, "#part"), false],
+    "scrolled away in a shell": [await empty(shell("height:100vh;overflow-y:auto", 9999), "#part"), false],
+    "not yet reached in a shell": [await empty(shell("height:100vh;overflow-y:auto", 0), "#last"), false],
+    "scrolled away in a fixed shell": [await empty(shell("position:fixed;inset:0;overflow-y:auto", 9999), "#part"), false],
+    "not yet reached in a fixed shell": [await empty(shell("position:fixed;inset:0;overflow-y:auto", 0), "#last"), false],
+    "scrolled away in the shell of a component": [await empty(`<x-shell><p id="part">Balance 12.50</p>${rows}</x-shell><script>const root = document.querySelector("x-shell").attachShadow({ mode: "open" }); root.innerHTML = '<main style="height:100vh;overflow-y:auto"><slot></slot></main>'; root.firstChild.scrollTo(0, 9999);</script>`, "#part"), false],
+    "slide three of a row": [await empty('<div id="row" style="display:flex;overflow-x:auto"><p id="part" style="flex:none;width:390px">First</p><p style="flex:none;width:390px">Second</p><p style="flex:none;width:390px">Third</p></div><script>document.getElementById("row").scrollTo(780, 0);</script>', "#part"), false],
+    "an open sheet": [await empty('<p>Page</p><div id="part" style="position:fixed;inset:auto 0 0 0;height:300px">Confirm the transfer</div>', "#part"), false],
+    "a closed sheet": [await empty('<p>Page</p><div id="part" style="position:fixed;inset:auto 0 0 0;height:300px;transform:translateY(100%)">Confirm the transfer</div>', "#part"), true],
+    "a closed sheet in an open frame": [await empty('<p>Page</p><div style="position:fixed;inset:0;pointer-events:none"><div id="part" style="position:absolute;inset:auto 0 0 0;height:300px;transform:translateY(100%)">Confirm the transfer</div></div>', "#part"), true],
+    "a drawer closed to the right": [await empty('<p>Page</p><div id="part" style="position:fixed;inset:0 0 0 auto;width:300px;transform:translateX(100%)">Settings</div>', "#part"), true],
+    "a drawer closed to the left": [await empty('<p>Page</p><div id="part" style="position:fixed;inset:0 auto 0 0;width:300px;transform:translateX(-100%)">Settings</div>', "#part"), true],
+    "above the top of a shell": [await empty('<div style="height:100vh;overflow-y:auto;position:relative"><a id="part" href="#x" style="position:absolute;top:-60px">Skip</a><p>Page</p></div>', "#part"), true],
+    "a component without a box of its own": [await empty('<x-app style="display:contents"></x-app><script>document.querySelector("x-app").attachShadow({ mode: "open" }).innerHTML = "<p>Balance 12.50</p>";</script>'), false],
+  };
+  assert.deepEqual(Object.fromEntries(Object.entries(answers).map(([name, [got]]) => [name, got])), Object.fromEntries(Object.entries(answers).map(([name, [, want]]) => [name, want])));
+  assert.equal((await audit('<p>Page</p><x-app style="display:contents"></x-app><script>document.querySelector("x-app").attachShadow({ mode: "open" }).innerHTML = "<p>Balance 12.50</p>";</script>')).notRead, "1 web component(s)");
+});
+
+test("a page that did not load, answered with an error or moved on is never called clean at the address that was asked for", async (t) => {
+  const chromeBin = findChromeBinary();
+  if (!chromeBin) return;
+  const html = (body) => `<!DOCTYPE html><html lang="en"><head>${PHONE}</head><body>${body}</body></html>`;
+  const pages = {
+    "/lost": [404, html("<p>There is no such page</p>")],
+    "/login": [200, html("<p>Sign in</p>")],
+    "/home": [200, html('<p>One moment</p><script>setTimeout(() => location.replace("/login"), 150);</script>')],
+    "/round": [200, html('<p>One moment</p><script>setTimeout(() => location.replace("/round?" + Math.random()), 150);</script>')],
+  };
+  const server = createServer((request, reply) => {
+    const [status, body] = pages[request.url.split("?")[0]] ?? [204, ""];
+    reply.writeHead(status, { "content-type": "text/html" }).end(body);
+  });
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  t.after(() => server.close());
+  const at = (path) => `http://127.0.0.1:${server.address().port}${path}`;
+  const check = (address) => {
+    const child = spawn(process.execPath, [join(REPO, "plugin/scripts/ui-layout-check.mjs"), address, "--width", "390", "--chrome", chromeBin]);
+    let said = "";
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (said += chunk));
+    return once(child, "close").then(([code]) => [code, said]);
+  };
+  const [lost, home, round, dead] = await Promise.all([at("/lost"), at("/home"), at("/round"), "http://127.0.0.1:9/"].map(check));
+  assert.deepEqual(lost, [2, `ui-layout-check: ${at("/lost")} answered with status 404, so this is an error page and not the screen\n`]);
+  assert.deepEqual(home, [0, `ui-layout-check (390x800): clean on ${at("/login")}, where ${at("/home")} led\n`]);
+  assert.equal(round[0], 2);
+  assert.match(round[1], /^ui-layout-check: the page moved on to another address twice while it was measured; open the last one, or measure it in a session\n$/);
+  assert.equal(dead[0], 2);
+  assert.match(dead[1], /^ui-layout-check: http:\/\/127\.0\.0\.1:9\/ did not load: net::ERR_/);
 });
 
 const LAYOUT_STYLE = "<style>@keyframes run{to{transform:translateX(-100%)}}*{box-sizing:border-box}body{margin:0;font:16px/20px Arial}p{margin:0}.row{display:flex;gap:15px;width:360px}.btn{display:flex;align-items:center;justify-content:center;flex:1 1 0%;min-width:80px;min-height:44px;border:0;background:#ddd;color:#111;font:600 16px/20px Arial}.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card{background:#eee;padding:12px;width:200px}</style>";
@@ -307,6 +384,7 @@ const LAYOUT_FAULTS = [
   ["outside-box", '<button style="width:136px;height:44px;white-space:nowrap;border:0"><span style="position:relative;top:1px">Pay 1,250.00 COIN today</span></button>', "white-space:nowrap", ""],
   ["outside-box", '<div class="card"><button style="width:100px;height:44px;margin-left:120px;margin-right:-50px">Move it out</button></div>', "margin-left:120px;margin-right:-50px", ""],
   ["outside-box", '<div class="card" style="height:60px"><div style="margin:0 -4px"><p>Fee 0.05</p><button style="height:44px">Confirm the fee</button></div></div>', "height:60px", ""],
+  ["clipped-text", '<div style="display:flex;width:280px;overflow:hidden"><span style="flex:none;width:268px">A long name</span><button style="flex:none;width:100px;height:44px">Pay now</button></div>', "width:268px", "width:150px"],
 ];
 const LAYOUT_FINE = '<div class="card" style="margin-left:30px"><button style="width:44px;height:44px;margin-left:-32px" aria-label="Go back"></button>Send</div><div style="position:fixed;bottom:0;white-space:nowrap;animation:run 60s linear infinite">Coffee 4.20 up, tea 3.10 down, sugar 1.05 up, milk 0.99 down, bread 2.40 up</div><div class="card" style="position:relative;overflow:hidden">Story<a href="#a" aria-label="Read the story" style="position:absolute;inset:-8px"></a></div><div class="card" style="height:44px;padding:0"><details><summary>More</summary><p>Words that stay folded away until somebody opens them, line after line after line</p></details></div><button class="btn"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">Close this dialog now</span>Close</button><button class="btn"><span style="position:absolute;width:18px;height:18px;overflow:hidden;clip-path:inset(50%)">Copy the install command</span>Copy</button><div style="overflow:hidden;width:200px"><div style="display:flex;transform:translateX(-40px)"><p style="flex:none;width:180px">First slide</p><p style="flex:none;width:180px">Second slide</p></div></div><div style="overflow-x:auto;width:200px"><p style="width:600px">A strip that is meant to move sideways when it is dragged with a finger</p></div><div class="card" style="position:relative;margin-top:30px">Photo<button style="position:absolute;top:-8px;right:-8px;width:24px;height:24px" aria-label="Remove photo"></button></div><div style="overflow:hidden;width:300px"><div style="display:flex;width:520px;translate:0 0"><p style="width:260px">Offer number one</p><p style="width:260px;white-space:nowrap">Offer number two: free transfers all week</p></div></div><div class="card"><span style="display:inline-block;margin-top:-24px;background:#111;color:#fff">Most popular</span><p>Pro plan</p></div><div style="display:flex;justify-content:space-between;padding:0 40px"><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Address</div></div><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Shipping</div></div></div><aside style="width:64px;overflow:hidden"><a href="#h" style="display:flex;align-items:center;width:240px;height:44px"><svg width="24" height="24" style="flex:none;margin:0 20px"><path d="M4 12h16"/></svg><span>Home page</span></a></aside><nav style="display:flex;height:56px;margin-top:60px;background:#eee"><button style="width:56px;height:56px;margin-top:-32px">Pay</button></nav><div style="position:relative"><div style="display:flex;justify-content:space-between;padding:0 40px"><div style="width:32px"><div style="display:flex;justify-content:center;white-space:nowrap;font-size:12px">Exchange</div></div></div><a href="#a" aria-label="Open" style="position:absolute;inset:0"></a></div><div class="card" style="margin-top:40px"><p style="position:relative;top:-20px">Best price</p><span style="position:relative;top:-48px">Free gift</span></div><div class="card" style="position:relative;overflow:hidden"><p aria-hidden="true" style="position:absolute;left:8px;white-space:nowrap;font:48px/56px Arial">Winter offer</p>Plan</div>' + `<div style="height:100vh;background:#fff">${"<p>A line of plain text on one flat colour</p>".repeat(60)}</div><div style="overflow-x:auto;width:300px"><div style="display:flex;background:#eee"><span style="flex:none;width:200px">First cell of a wide row</span><span style="flex:none;width:200px">Second cell of a wide row</span></div></div>`;
 
@@ -358,6 +436,10 @@ cat '${dir}/reply'
   for (const origin of ["about:blank", "chrome-error://chromewebdata/"]) assert.match(refused([], (reply) => ({ ...reply, data: { ...reply.data, origin } })).stderr, /session tester-1 shows an empty page or one that did not load; open the screen in it again/);
   assert.match(refused(["--within", "#gone"], (reply) => ({ ...reply, data: { ...reply.data, result: { error: "nothing on this page matches --within #gone" } } })).stderr, /: nothing on this page matches --within #gone\n$/);
   assert.match(refused([], (reply) => ({ ...reply, data: { ...reply.data, origin: "data:text/html,private" } })).stdout, /: clean on data:\n$/);
+  const tagged = (phoneWidth) => refused(["--tma"], (reply) => ({ ...reply, data: { ...reply.data, result: { ...reply.data.result, phoneWidth } } }));
+  assert.equal(tagged(390).status, 0);
+  assert.equal(tagged(980).status, 2);
+  assert.match(tagged(980).stderr, /laid out 980px wide in a window of 390px: its viewport meta tag is missing or asks for that width/);
   const closed = check(["--session", "typo"], page([]));
   assert.equal(closed.status, 2);
   assert.match(closed.stderr, /no agent-browser session named typo is open; open the screen in it first/);
