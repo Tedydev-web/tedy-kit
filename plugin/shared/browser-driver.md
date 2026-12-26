@@ -4,7 +4,8 @@ For whoever runs the app when the verify recipe drives a browser. The recipe say
 
 ## Driver precedence (`preview_*` vs `agent-browser`)
 
-- When the host (such as T3 Code) exposes the shared `preview_*` browser tools, prefer `preview_*` first so the user can watch the live session: call `preview_status` first, then `preview_open` if no tab can be automated, and prefer snapshot locators over raw pixel coordinates.
+- The `tedy:test-runner` agent always drives with `agent-browser`: it can open a `preview_*` tab but not act in it, and the layout measurement reads only an `agent-browser` session.
+- For any other role: when the host (such as T3 Code) exposes the shared `preview_*` browser tools, prefer `preview_*` first so the user can watch the live session: call `preview_status` first, then `preview_open` if no tab can be automated, and prefer snapshot locators over raw pixel coordinates.
 - Switch to `agent-browser` only when `preview_*` tools are absent, `preview_open` reports unsupported, the user asks, or two `preview_*` calls fail on one step — quote the error before switching.
 - When driving `agent-browser`, run `agent-browser skills get core` once before the first browser command (and `agent-browser skills get core --ref <name>` for a reference) so your flags match the installed version.
 
@@ -41,7 +42,7 @@ Every `screenshot` and `record start` path is absolute and inside the evidence f
 
 ## After each screen
 
-Run `agent-browser --session <name> console` and `agent-browser --session <name> errors` once the checks of a screen are done. A line your action caused goes into that check's `seen`, in your own words and without tokens or addresses.
+Run `agent-browser --session <name> console` and `agent-browser --session <name> errors` once the checks of a screen are done. A line your action caused goes into a text file that check cites, with `***` for a token.
 
 ## Making the state a check needs
 
