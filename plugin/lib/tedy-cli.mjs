@@ -7,7 +7,7 @@ import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-ga
 import { checkAntigravityPlugin, compileRulesForAgy, precheckAntigravityTarget, resolveClaudeSource, syncAntigravity } from "./antigravity-build.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { realOsHome, runEnvSafeCli } from "./env-safe.mjs";
-import { activeCodexDirs, auditHostSecurity, checkClaudePluginCache, claudeConfigDir, cleanHostClutter, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, isManagedCodexHookCommand, precheckAllHostTargets, resolveExpectedClaudePluginDir, runCodexHookCli, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
+import { activeCodexDirs, auditHostSecurity, checkClaudePluginCache, claudeConfigDir, cleanHostClutter, collectEffectiveConfig, compileRulesForCodex, formatEffectiveConfigText, precheckAllHostTargets, removeManagedCodexHooks, resolveExpectedClaudePluginDir, saveTargetHashes, syncClaudePluginCache, syncCodex, uninstallHostTargets, verifyTargetSync } from "./host-sync.mjs";
 import { resolveDefaultKbRepo, runKbCli } from "./kb-search.mjs";
 import { collectPendingSummary, formatPendingSummary } from "./pending.mjs";
 import { CONVENTION_GATES, initProfile, loadConfig, profileDir, sharedCoreDriftWarning } from "./profile.mjs";
@@ -342,18 +342,11 @@ function computeSourceProblems({ srcDir, gemini, t3Providers, codex, profile, sh
         problems.push(`source-drift:${label} tedy-rules.codex.md differs from profile/rules.md`);
       }
     }
-    const codexHooksFile = join(cDir, "hooks.json");
-    if (!existsSync(codexHooksFile)) {
-      problems.push(`source-drift:${label} hooks.json missing (run tedy sync)`);
-    } else {
-      try {
-        const parsedHooks = JSON.parse(readFileSync(codexHooksFile, "utf8"));
-        const pre = Array.isArray(parsedHooks?.hooks?.PreToolUse) ? parsedHooks.hooks.PreToolUse : [];
-        const wired = pre.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => isManagedCodexHookCommand(h?.command)));
-        if (!wired) problems.push(`source-drift:${label} hooks.json missing tedy PreToolUse hook`);
-      } catch {
-        problems.push(`source-drift:${label} hooks.json is not valid JSON`);
-      }
+    try {
+      const left = removeManagedCodexHooks(cDir, { dryRun: true });
+      if (left) problems.push(`source-drift:${label} hooks.json still holds ${left} hook(s) of an older version (run tedy sync)`);
+    } catch (error) {
+      problems.push(`source-drift:${label} ${error.message}`);
     }
   }
   const expectedPluginDir = resolveExpectedClaudePluginDir(env, srcDir);
@@ -662,7 +655,6 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     else process.stdout.write(formatEffectiveConfigText(report));
     return 0;
   }
-  if (cmd === "codex-hook") return runCodexHookCli(rest, env);
   if (cmd === "doctor") return runDoctor(rest, env);
   if (cmd === "clean-host") {
     if (rest.includes("--help") || rest.includes("-h")) {
@@ -695,6 +687,7 @@ export function runTedyCli(argv = process.argv.slice(2), env = process.env) {
     if (json) process.stdout.write(`${JSON.stringify({ ok: true, ...res, stillImported, claudeMdUnread }, null, 2)}\n`);
     else {
       process.stdout.write(`tedy uninstall${dryRun ? " (dry-run)" : ""}: processed ${res.removed.length} host target(s); profile preserved, and so is your own text in GEMINI.md, AGENTS.md and hooks.json\n${indented(res.removed)}`);
+      for (const why of res.leftAlone) process.stdout.write(`Left as it was: ${why}\n`);
       if (stillImported.length) process.stdout.write(`Still loaded in every session through ${claudeMd}; delete the lines you no longer want:\n${indented(stillImported)}`);
       if (claudeMdUnread) process.stdout.write(`Could not read ${claudeMd} (${claudeMdUnread}); any line there that imports the kit's rules still loads\n`);
     }

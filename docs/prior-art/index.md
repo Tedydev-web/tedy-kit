@@ -12,9 +12,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 44 entries
 - frontend: 5 entries
 - governance: 42 entries
-- guardrails: 70 entries
+- guardrails: 71 entries
 - infra: 11 entries
-- platform: 45 entries
+- platform: 46 entries
 - product-pm: 10 entries
 - qa: 21 entries
 - release: 13 entries
@@ -1482,6 +1482,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scrub JSON-escaped secret forms alongside raw, base64, and URL-encoded variants so JSON error stacks never echo injected values
 - [sunduq-ai/falq](sunduq-ai-falq.md): deterministic worktree port allocation, browser-blocked port avoidance, and worktree-scoped stale dev-server cleanup
   - Exclude browser-blocked ports during dynamic allocation and scope automatic server termination strictly to the caller's own session/worktree or provably stale/orphan/overstay zombies
+- [twiss-io/tess-os](twiss-io-tess-os.md): you ship hooks to a host that runs them only after the user has approved them, or a doctor has to say whether hooks really run
+  - A hook that is installed proves nothing; a row that it wrote when it ran does
+  - Not taken
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
   - After a harness change, prove the gate still blocks by driving a synthetic forbidden action through the installed hook and witnessing whether it ran, never by reading the gate's own log (S16, S8); a run that cannot prove it is reported broken, and the probe records the measured runtime version and a sha256 of the hook source
   - A hook timeout is a unit-sensitive contract with the harness, and a cancelled hook fails open there (S16, S26)
@@ -1719,6 +1722,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+  - Not taken
+- [twiss-io/tess-os](twiss-io-tess-os.md): you ship hooks to a host that runs them only after the user has approved them, or a doctor has to say whether hooks really run
+  - A hook that is installed proves nothing; a row that it wrote when it ran does
   - Not taken
 - [twpayne/chezmoi](chezmoi.md): you synchronize compiled host configurations and plugin bundles across developer machines and detect manual drift without fragile nested symlink farms
   - Record SHA256 hashes of deployed host files (`<state>/target-hashes.json`) and verify both file integrity and T3 provider links in `tedy sync --check`

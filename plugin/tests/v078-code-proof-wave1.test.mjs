@@ -81,8 +81,8 @@ test("W1.1: tedy sync non-JSON succeeds with multiple Codex homes and fixes unde
     const res = spawnSync(process.execPath, [TEDY_BIN, "sync"], { encoding: "utf8", env });
     assert.equal(res.status, 0, res.stderr || res.stdout);
     assert.match(res.stdout, /synced Codex \(2 homes, \d+ skills\)/);
-    assert.equal(existsSync(join(codexA, "hooks.json")), true);
-    assert.equal(existsSync(join(codexB, "hooks.json")), true);
+    assert.equal(existsSync(join(codexA, "skills", "tedy-dev")), true);
+    assert.equal(existsSync(join(codexB, "skills", "tedy-dev")), true);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
