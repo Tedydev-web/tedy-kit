@@ -471,7 +471,7 @@ export function ask(reason) {
 export function normalizeAgyMcpName(rawName) {
   const name = String(rawName ?? "");
   if (name.startsWith("mcp__") || !name.startsWith("mcp_")) return name;
-  const special = /^mcp_(.+)_(ctx_(?:execute_file|execute|batch_execute|batch|fetch_and_index|index)|tool_call|send_to_user|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update)$/.exec(name);
+  const special = /^mcp_(.+)_(ctx_(?:execute_file|execute|batch_execute|batch|fetch_and_index|index)|tool_call|send_to_user|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|t3_pending_request|t3_queue)$/.exec(name);
   if (special) return `mcp__${special[1]}__${special[2]}`;
   const unambiguousWrite = /^mcp_(.+?)_((?:create|update|delete|edit|add|submit|close|reopen|resolve|dismiss|approve|assign|lock|unlock|reply|respond|set|push)_[a-z0-9_]*(?:pull_?requests?|issues?|reviews?|comments?)[a-z0-9_]*)$/.exec(name);
   if (unambiguousWrite) return `mcp__${unambiguousWrite[1]}__${unambiguousWrite[2]}`;

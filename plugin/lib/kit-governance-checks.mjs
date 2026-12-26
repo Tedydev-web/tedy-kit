@@ -46,7 +46,7 @@ const EXTRA_CLI_VERBS = {
   "review-worktree.mjs": ["create", "remove", "path"],
   "session-search.mjs": ["search", "around", "recap", "recent", "stats"],
   "studio.mjs": ["reply", "cockpit", "canvas", "risk-map", "help"],
-  "tedy-cli.mjs": ["init", "sync", "config", "codex-hook", "doctor", "compat", "clean-host", "uninstall", "release", "kb", "session", "adr", "impact", "inspect", "check", "graph-write", "map-html", "audit", "trace-slice", "sweep", "studio", "status", "handoff", "env", "runtime", "outbox", "undo", "map", "domain-check", "ui-check", "digest", "version", "help"],
+  "tedy-cli.mjs": ["init", "sync", "config", "doctor", "compat", "clean-host", "uninstall", "release", "kb", "session", "adr", "impact", "inspect", "check", "graph-write", "map-html", "audit", "trace-slice", "sweep", "studio", "status", "handoff", "env", "runtime", "outbox", "undo", "map", "domain-check", "ui-check", "digest", "version", "help"],
   "undo.mjs": ["list", "pop"],
   "verify-secret.mjs": ["init", "set", "run", "list", "has", "probe", "unlock"],
 };
@@ -364,7 +364,7 @@ function scanRepoCriticalRegexes(repo) {
 const CORE_MODULE_HOTSPOT_BASELINE = Object.freeze({
   "plugin/lib/project-map.mjs": 38,
   "plugin/gates/git-gate.mjs": 23,
-  "plugin/lib/gate-dispatch.mjs": 23,
+  "plugin/lib/gate-dispatch.mjs": 22,
   "plugin/lib/tracker.mjs": 15,
   "plugin/lib/gate-log-call.mjs": 12,
 });
@@ -660,7 +660,6 @@ export function gateEmptyCatchErrors(repo) {
     ...(existsSync(gatesDir) ? readdirSync(gatesDir).filter((f) => f.endsWith(".mjs")).sort().map((f) => `plugin/gates/${f}`) : []),
     "plugin/lib/action-grant.mjs",
     "plugin/lib/antigravity-hook.mjs",
-    "plugin/lib/codex-hook.mjs",
     "plugin/lib/gate-dispatch.mjs",
     "plugin/lib/hook-io.mjs",
   ];

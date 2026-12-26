@@ -314,11 +314,9 @@ export function runCodexDistributionAcceptance({ sourceDir = PLUGIN_ROOT, manife
     const userAgentsCustom = "# User custom Codex instructions\nKeep this unrelated section intact.";
     writeFileSync(join(codexDir, "AGENTS.md"), `${userAgentsCustom}\n`, "utf8");
     const userHookCmd = "echo user-custom-codex-hook";
-    writeFileSync(
-      join(codexDir, "hooks.json"),
-      `${JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: userHookCmd }] }] } }, null, 2)}\n`,
-      "utf8",
-    );
+    const oldKitHook = `node ${JSON.stringify(join(targetPlugin, "scripts", "tedy.mjs"))} codex-hook Stop`;
+    const startingHooks = { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: userHookCmd }] }], Stop: [{ hooks: [{ type: "command", command: oldKitHook }] }] };
+    writeFileSync(join(codexDir, "hooks.json"), `${JSON.stringify({ hooks: startingHooks }, null, 2)}\n`, "utf8");
 
     const syncOpts = {
       sourceDir: srcRoot,
@@ -373,18 +371,9 @@ export function runCodexDistributionAcceptance({ sourceDir = PLUGIN_ROOT, manife
           (Array.isArray(group?.hooks) ? group.hooks : []).map((h) => String(h?.command ?? "")),
         ),
       );
-    const syncedHooks = JSON.parse(readFileSync(join(codexDir, "hooks.json"), "utf8"));
-    const syncedHookCmds = extractCodexHookCommands(syncedHooks);
-    if (!syncedHookCmds.includes(userHookCmd) || !syncedHookCmds.some(isManagedCodexHookCommand)) {
-      errors.push("syncCodex did not inject managed hooks alongside preserved user hook");
-    }
-    for (const ev of ["SessionStart", "PreToolUse", "PostToolUse", "PreCompact", "Stop"]) {
-      const evCmds = (Array.isArray(syncedHooks?.hooks?.[ev]) ? syncedHooks.hooks[ev] : []).flatMap((g) =>
-        (Array.isArray(g?.hooks) ? g.hooks : []).map((h) => String(h?.command ?? "")),
-      );
-      if (!evCmds.some(isManagedCodexHookCommand)) {
-        errors.push(`syncCodex missing managed Codex hook for ${ev}`);
-      }
+    const syncedHookCmds = extractCodexHookCommands(JSON.parse(readFileSync(join(codexDir, "hooks.json"), "utf8")));
+    if (syncedHookCmds.length !== 1 || syncedHookCmds[0] !== userHookCmd) {
+      errors.push("syncCodex did not leave exactly the user's own Codex hook");
     }
     const syncedAgents = readFileSync(join(codexDir, "AGENTS.md"), "utf8");
     if (!syncedAgents.includes(userAgentsCustom) || !syncedAgents.includes("<!-- tedy-kit:begin -->")) {

@@ -12,14 +12,14 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 44 entries
 - frontend: 6 entries
 - governance: 42 entries
-- guardrails: 70 entries
-- infra: 11 entries
-- platform: 46 entries
+- guardrails: 77 entries
+- infra: 14 entries
+- platform: 48 entries
 - product-pm: 10 entries
 - qa: 23 entries
 - release: 13 entries
 - research: 9 entries
-- security: 43 entries
+- security: 44 entries
 - testing: 37 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
@@ -1159,6 +1159,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## guardrails: gates and hooks that stop unsafe agent actions
 
+- [94soon/agent-guard](94soon-agent-guard.md): you scan what a commit will take before the commands that stage it have run
+  - A hook runs before the first word of a command, so what `git add` stages in the same command is not in the index yet; the gate has to read the working tree
+  - Theirs scans every changed file once anything was staged in the command. The kit asks git which new files the named paths take, so a stray file elsewhere stays out when the path is written out.
 - [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
   - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
 - [affaan-m/ECC](affaan-m-ecc.md): you design a PreToolUse guard that must fail closed, or measure whether a gate changes outcomes at all
@@ -1276,6 +1279,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface read-only `doctor` and `auditHostSecurity` diagnostics for `bypassPermissions` without sandbox, dangerous scoped `Bash(...)` allow rules, `sandbox.allowUnsandboxedCommands`, broad `**` `Read(...)` deny globs under sandbox, and missing Linux `bwrap`/`socat`, and enforce `kit-ctl check`, `dual-host-smoke`, `kit-ctl audit`, `.github/CODEOWNERS`, and `REVIEW.md` in CI
 - [cleartax/jira-lint](cleartax-jira-lint.md): you lint PRs for a Jira key and decide which PRs are exempt
   - Exemption by branch pattern or author is a repository-wide rule, so a single PR cannot record why it has no ticket
+- [codingcoffee/pi-readonly-ssh](codingcoffee-pi-readonly-ssh.md): you want a ready list of programs that only read on a server, with the arguments that must stay out
+  - A list of forbidden words misses the short forms. By the text of its rules `ip link s eth0 down`, `hostname <name>`, `date 010100002020` and `ss -K` go through; the first is `set`, because `ip` takes any beginning of a word
+  - Not taken
+- [cskwork/ssh-llm-connect](cskwork-ssh-llm-connect.md): you want to see how a read-only mode over ssh treats curl
+  - `curl` is a read only while it sends nothing and writes no file
+  - A pattern over the whole text misses letters that stand together
 - [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
   - Put a spawned role's rules in its agent definition, not in hook text or the parent's prose (#264, worker.md line 4)
   - Keep one table that pairs each rule with what enforces it, and prove a new check fails on a past mistake (correct lines 26 and 30)
@@ -1352,6 +1361,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Parallel roles need declared file scopes, a refusal when two scopes overlap with no order, and a post-run list of files changed outside scope
   - A gate written only in the skill's prose (MR OK before push) is not enforced; the kit's push gate is a hook
   - Push-style wake-ups need a notice for every terminal state, including a crash with no result (issue 82)
+- [HolmesGPT/holmesgpt](holmesgpt-holmesgpt.md): you let an agent run some shell commands without a question and have to say which arguments turn such a read into a write
+  - A list of names is not enough; every program on it needs a look at the options that write
+  - An argument that is not written out cannot be judged
+  - Not taken
 - [huggingface/safeagents](huggingface-safeagents.md): guarding agent tool calls at the model API boundary (undeclared tools, exfiltration to hosts the user never named, attacks on the guard itself), or rolling out a new guard in observe mode first
   - A guard must refuse calls that would weaken the guard itself (stop it, switch it to observe, edit its log), checked before every other rule
   - Match on the decoded value the tool will run, not the raw wire string
@@ -1368,6 +1381,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Escalate a loop guard in steps (warn with a corrective, then clamp, then halt) over a sliding window, rather than a single deny
   - Count text-only turns and identical outputs (by hash) as loop signals, not just repeated tool calls
   - Admit a parallel fan-out against the remaining budget before spawning
+- [kaminski-dev/dk-agent-kit](kaminski-dev-dk-agent-kit.md): you judge a push that stands behind a branch switch in the same command, clean up worktrees that hold ignored files, or weigh what one more guard rule costs
+  - A push is judged by the branch the checkout will be on when it runs, and a switch that may not have run leaves two branches possible
+  - A clean-up of worktrees keeps one that holds ignored files, because git deletes them without a word
+  - A shape that no past command hit is written down and left out
 - [karanb192/claude-code-hooks](claude-code-hooks.md): you add, merge or test a PreToolUse gate, or weigh one dispatcher process against one Node process per gate
   - One dispatcher process for the PreToolUse gates
   - Vendored copies pinned byte-identical by a test
@@ -1466,6 +1483,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Tell the agent in the hook's own output not to retry a held operation
   - After a rebase, diff from the fork point, not the replaced remote tip
   - Quizzing the human on behavior before push is a different goal from the kit's review (findings for the user); not a kit fit without the user asking for it
+- [pingdotgg/t3code](pingdotgg-t3code.md): you rely on a click in T3 Code as the user's own decision, or let one thread message, steer or answer another
+  - An answer in a card proves that somebody answered, not that the user did
+  - A command line of the host reaches the same doors as its tools
 - [promptfoo/promptfoo](promptfoo.md): you build deterministic coding-agent red-team corpora (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`), trajectory assertions, or DAG architecture ratchets
   - Reject installing Promptfoo's monorepo runner; replay deterministic coding-agent red-team vectors (`repo-prompt-injection`, `verifier-sabotage`, `delayed-ci-exfil`) and architecture ratchets directly inside `tedy audit`
 - [rainyZhou2/SreAgentHarness](rainyzhou2-sreagentharness.md): designing how an agent's production action is authorized, bound to what was approved, locked per target, and handled when its effect is unknown after dispatch
@@ -1485,6 +1505,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scrub JSON-escaped secret forms alongside raw, base64, and URL-encoded variants so JSON error stacks never echo injected values
 - [sunduq-ai/falq](sunduq-ai-falq.md): deterministic worktree port allocation, browser-blocked port avoidance, and worktree-scoped stale dev-server cleanup
   - Exclude browser-blocked ports during dynamic allocation and scope automatic server termination strictly to the caller's own session/worktree or provably stale/orphan/overstay zombies
+- [twiss-io/tess-os](twiss-io-tess-os.md): you ship hooks to a host that runs them only after the user has approved them, or a doctor has to say whether hooks really run
+  - A hook that is installed proves nothing; a row that it wrote when it ran does
+  - Not taken
 - [ucsandman/DashClaw](dashclaw.md): you grade and hold agent actions through hooks and must prove the hook still blocks after harness changes
   - After a harness change, prove the gate still blocks by driving a synthetic forbidden action through the installed hook and witnessing whether it ran, never by reading the gate's own log (S16, S8); a run that cannot prove it is reported broken, and the probe records the measured runtime version and a sha256 of the hook source
   - A hook timeout is a unit-sensitive contract with the harness, and a cancelled hook fails open there (S16, S26)
@@ -1513,6 +1536,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [amiable-dev/berth](amiable-dev-berth.md): coordinating local dev-server ports across concurrent AI agent sessions and git worktrees with TTL leases, stale lock recovery, and SessionStart hooks
   - Combine `O_EXCL` lock acquisition with atomic `renameSync` stale-lock tombstoning and PID-start-time comparison so concurrent agent sessions never race on lease files or misclassify recycled PIDs
   - Distinguish live leases past TTL (`overstay`) from healthy active leases and keep `SessionStart` runtime awareness strictly read-only, zero-spawn, and silent when idle
+- [codingcoffee/pi-readonly-ssh](codingcoffee-pi-readonly-ssh.md): you want a ready list of programs that only read on a server, with the arguments that must stay out
+  - A list of forbidden words misses the short forms. By the text of its rules `ip link s eth0 down`, `hostname <name>`, `date 010100002020` and `ss -K` go through; the first is `set`, because `ip` takes any beginning of a word
+  - Not taken
+- [cskwork/ssh-llm-connect](cskwork-ssh-llm-connect.md): you want to see how a read-only mode over ssh treats curl
+  - `curl` is a read only while it sends nothing and writes no file
+  - A pattern over the whole text misses letters that stand together
 - [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
   - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
@@ -1525,6 +1554,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A file-to-file key diff misses a name the code reads that no env file lists yet.
 - [happycodelucky/porta](happycodelucky-porta.md): reconciling persisted local port registries with live OS listener and worktree truth and tracking missing worktrees
   - Reconcile persisted registry entries against live worktree existence on disk (`orphan` state) so removed worktrees never hold port slots forever
+- [HolmesGPT/holmesgpt](holmesgpt-holmesgpt.md): you let an agent run some shell commands without a question and have to say which arguments turn such a read into a write
+  - A list of names is not enough; every program on it needs a look at the options that write
+  - An argument that is not written out cannot be judged
+  - Not taken
 - [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
   - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory"
   - Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline
@@ -1686,6 +1719,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Reject adopting `pandra.toml` wrapper runtime as a dependency; `tedy-kit` compiles directly to native host surfaces (`Claude`, `Antigravity`, `Codex`) without an extra outer runner.
 - [paperclipai/paperclip](paperclipai-paperclip.md): you reconcile interrupted agent executions or guard cross-thread and cross-provider task delegation boundaries
   - Gate cross-thread and cross-provider delegation tools (`delegate_task`, `create_threads`, `t3_thread_launch`, `t3_thread_handoff`) in `host-write-gate.mjs` while keeping role skills inline (`ADR 0023`) instead of running a persistent control-plane server
+- [pingdotgg/t3code](pingdotgg-t3code.md): you rely on a click in T3 Code as the user's own decision, or let one thread message, steer or answer another
+  - An answer in a card proves that somebody answered, not that the user did
+  - A command line of the host reaches the same doors as its tools
 - [renovatebot/renovate](renovatebot-renovate.md): you put several hosts or trackers behind one interface and let some of them lack an operation
   - One interface per kind of host, with optional members for what not every host supports, keeps the core free of host names
 - [retif/claudecode-linter](claudecode-linter.md): you lint plugins, skills, agents and hooks against the current Claude Code contract
@@ -1726,6 +1762,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Not taken
   - Not taken
   - Not taken
+  - Not taken
+- [twiss-io/tess-os](twiss-io-tess-os.md): you ship hooks to a host that runs them only after the user has approved them, or a doctor has to say whether hooks really run
+  - A hook that is installed proves nothing; a row that it wrote when it ran does
   - Not taken
 - [twpayne/chezmoi](chezmoi.md): you synchronize compiled host configurations and plugin bundles across developer machines and detect manual drift without fragile nested symlink farms
   - Record SHA256 hashes of deployed host files (`<state>/target-hashes.json`) and verify both file integrity and T3 provider links in `tedy sync --check`
@@ -2040,6 +2079,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 
 ## security: secrets, permissions, supply chain and attack surface
 
+- [94soon/agent-guard](94soon-agent-guard.md): you scan what a commit will take before the commands that stage it have run
+  - A hook runs before the first word of a command, so what `git add` stages in the same command is not in the index yet; the gate has to read the working tree
+  - Theirs scans every changed file once anything was staged in the command. The kit asks git which new files the named paths take, so a stray file elsewhere stays out when the path is written out.
 - [aaif-goose/goose](aaif-goose.md): you design hash-bound tool permission grants with optional TTL leases for non-production targets and read-only tool auto-approval
   - Bind each approval record to a cryptographic hash of the action's arguments and referenced inputs, with an optional time-bounded lease on non-production environments and automatic read-only pass-through
 - [agent-sh/agnix](agnix.md): you lint agent configuration files (CLAUDE.md, GEMINI.md, skills, hooks, Antigravity plugins) or budget the text every session loads

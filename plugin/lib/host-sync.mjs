@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { accessSync, constants as fsConstants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
-import { activeCodexDirs, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, precheckCodexTarget, stripManagedAgentsBlock, stripManagedCodexHooks } from "./codex-build.mjs";
-export { activeCodexDirs, codexDir, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, precheckCodexTarget, syncCodex, validateManagedAgentsBlock } from "./codex-build.mjs";
-export { runCodexHookCli } from "./codex-hook.mjs";
+import { activeCodexDirs, compileRulesForCodex, discoverCodexDirs, precheckCodexTarget, removeManagedCodexHooks, stripManagedAgentsBlock } from "./codex-build.mjs";
+export { activeCodexDirs, codexDir, compileRulesForCodex, discoverCodexDirs, isManagedCodexHookCommand, precheckCodexTarget, removeManagedCodexHooks, syncCodex, validateManagedAgentsBlock } from "./codex-build.mjs";
 export { collectEffectiveConfig, formatEffectiveConfigText } from "./config-explain.mjs";
+export { claudePluginHere, codexHooksCheck, lastHookLine } from "./host-liveness.mjs";
 
 const RETIRED_MCP = new Set(["context-mode", "claude-mem"]);
 const DEAD_WIN_HOOK = /^[A-Za-z]:[\\/]|WindowsPowerShell/i;
@@ -519,6 +519,7 @@ function pointsInsideDir(linkPath, targetDir) {
 export function uninstallHostTargets({ gemini, t3Providers, codex, state, dryRun = false }) {
   const gDir = resolve(gemini);
   const removed = [];
+  const leftAlone = [];
   const pluginDir = join(gDir, "config", "plugins", "tedy");
   const compiledRules = join(gDir, "tedy-rules.agy.md");
   const compiledCore = join(gDir, "shared-core.agy.md");
@@ -610,27 +611,13 @@ export function uninstallHostTargets({ gemini, t3Providers, codex, state, dryRun
         removed.push(agentsMd);
       }
     }
-    const hooksFile = join(cDir, "hooks.json");
-    if (existsSync(hooksFile)) {
-      try {
-        const parsed = JSON.parse(readFileSync(hooksFile, "utf8"));
-        const { cleaned, removed: removedHooks } = stripManagedCodexHooks(parsed);
-        if (removedHooks > 0) {
-          if (!dryRun) {
-            const hasRemainingHooks = Object.keys(cleaned.hooks ?? {}).length > 0;
-            const otherKeys = Object.keys(cleaned).filter((k) => k !== "hooks" && k !== "description");
-            if (hasRemainingHooks || otherKeys.length > 0) {
-              writeFileSync(hooksFile, `${JSON.stringify(cleaned, null, 2)}\n`, "utf8");
-            } else {
-              rmSync(hooksFile, { force: true });
-            }
-          }
-          removed.push(hooksFile);
-        }
-      } catch {}
+    try {
+      if (removeManagedCodexHooks(cDir, { dryRun })) removed.push(join(cDir, "hooks.json"));
+    } catch (error) {
+      leftAlone.push(error.message);
     }
   }
-  return { dryRun, removed };
+  return { dryRun, removed, leftAlone };
 }
 
 function isPlainObject(value) {

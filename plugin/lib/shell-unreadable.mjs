@@ -173,6 +173,7 @@ export function strippedWords(segment, keep = new Set()) {
 }
 
 export const strippedTokens = (segment, keep) => strippedWords(segment, keep).tokens;
+export const plainArguments = ({ tokens, quoted }) => withoutRedirects(tokens.slice(1), quoted.slice(1));
 
 export function commandWords(segment, keep) {
   const { tokens, quoted, prefixCount } = strippedWords(segment, keep);

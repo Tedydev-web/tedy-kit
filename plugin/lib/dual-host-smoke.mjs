@@ -240,97 +240,11 @@ export function runContractCheck({ validateBins = true } = {}) {
     const codexRoot = join(fx.root, "codex");
     mkdirSync(codexRoot, { recursive: true });
     const codexSynced = syncCodex({ sourceDir: PLUGIN_ROOT, codex: codexRoot, profile: fx.profile, sharedCoreFile: join(PLUGIN_ROOT, "shared", "agent-core.md"), env });
-    const codexCli = join(codexSynced.pluginDir, "scripts", "tedy.mjs");
     const codexSkillText = readFileSync(join(codexSynced.pluginDir, "skills", "tedy-dev", "SKILL.md"), "utf8");
-    const codexPatchDeny = invokeJsonHook(
-      codexCli,
-      ["codex-hook", "PreToolUse"],
-      {
-        session_id: "cx1",
-        cwd: fx.ws,
-        tool_name: "apply_patch",
-        tool_input: { command: "*** Begin Patch\n*** Add File: demo.mjs\n+const x = 1; // comment\n*** End Patch" },
-      },
-      env,
-      fx.ws,
-    );
-    const codexMainHold = invokeJsonHook(
-      codexCli,
-      ["codex-hook", "PreToolUse"],
-      { session_id: "cx1", cwd: fx.ws, tool_name: "Bash", tool_input: { command: "git push origin main" } },
-      env,
-      fx.ws,
-    );
-    const cxReason = codexMainHold.out?.hookSpecificOutput?.permissionDecisionReason ?? "";
-    const cxTok = /\[AP-([0-9a-f]{8})\]/.exec(cxReason)?.[1];
-    if (cxTok) {
-      invokeJsonHook(
-        codexCli,
-        ["codex-hook", "PostToolUse"],
-        {
-          session_id: "cx1",
-          cwd: fx.ws,
-          tool_name: "request_user_input",
-          tool_input: { questions: [{ id: "q1", question: `Push [AP-${cxTok}]?`, options: [{ label: "(Recommended) Approve" }, { label: "Hold" }] }] },
-          tool_response: { answers: { q1: { answers: ["(Recommended) Approve"] } } },
-        },
-        env,
-        fx.ws,
-      );
-    }
-    const codexMainAllow = invokeJsonHook(
-      codexCli,
-      ["codex-hook", "PreToolUse"],
-      { session_id: "cx1", cwd: fx.ws, tool_name: "Bash", tool_input: { command: "git push origin main" } },
-      env,
-      fx.ws,
-    );
-    const codexTx = join(fx.root, "codex-tx.jsonl");
-    writeFileSync(
-      codexTx,
-      [
-        JSON.stringify({ timestamp: "2026-12-18T08:00:00Z", type: "session_meta", payload: { id: "cx1", cwd: fx.ws, source: "vscode" } }),
-        JSON.stringify({ timestamp: "2026-12-18T08:00:01Z", type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "$tedy-review-pr check PR #7" }] } }),
-      ].join("\n") + "\n",
-    );
-    const codexPreCompact = invokeJsonHook(
-      codexCli,
-      ["codex-hook", "PreCompact"],
-      { session_id: "cx1", cwd: fx.ws, transcript_path: codexTx, trigger: "auto" },
-      env,
-      fx.ws,
-    );
-    const codexCompactStart = invokeJsonHook(
-      codexCli,
-      ["codex-hook", "SessionStart"],
-      { session_id: "cx1", cwd: fx.ws, transcript_path: join(fx.root, "absent-after-compact.jsonl"), source: "compact" },
-      env,
-      fx.ws,
-    );
-    const codexCompactCtx = codexCompactStart.out?.hookSpecificOutput?.additionalContext ?? "";
-    const codexStopBlock = invokeJsonHook(
-      codexCli,
-      ["codex-hook", "Stop"],
-      { session_id: "cx1", cwd: fx.ws, transcript_path: codexTx, stop_hook_active: false, last_assistant_message: "Should I proceed with the merge?" },
-      env,
-      fx.ws,
-    );
+    const codexAgents = readFileSync(codexSynced.agentsMd, "utf8");
     checks.push({
-      name: "codex-hook-and-bundle-symmetry",
-      ok: Boolean(
-        !codexSkillText.includes("AskUserQuestion") &&
-          codexPatchDeny.out?.hookSpecificOutput?.permissionDecision === "deny" &&
-          codexMainHold.out?.hookSpecificOutput?.permissionDecision === "deny" &&
-          cxReason.includes("request_user_input") &&
-          cxTok &&
-          Object.keys(codexMainAllow.out).length === 0 &&
-          typeof codexPreCompact.out?.systemMessage === "string" &&
-          !("hookSpecificOutput" in codexPreCompact.out) &&
-          codexCompactCtx.includes("Active role before compaction: $tedy-review-pr") &&
-          codexStopBlock.out?.decision === "block" &&
-          String(codexStopBlock.out?.reason ?? "").includes("request_user_input") &&
-          !("hookSpecificOutput" in codexStopBlock.out),
-      ),
+      name: "codex-bundle-symmetry",
+      ok: !codexSkillText.includes("AskUserQuestion") && codexAgents.includes("`$tedy-dev`:") && codexAgents.includes("no gate of the kit runs in Codex") && !existsSync(join(codexRoot, "hooks.json")),
     });
 
     return { ok: checks.every((c) => c.ok), checks };

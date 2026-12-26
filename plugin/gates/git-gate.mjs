@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, readFileSync, readSync, realpathSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appRunFor, verifyRecipe } from "../lib/app-run-record.mjs";
 import { githubWriteDryRun, isDraft, parseFlags, prHead, stashVerdict, withoutRepoFlags } from "../lib/cli-flags.mjs";
@@ -12,7 +12,7 @@ import { batchSummary, itemCommand, MOVES_REFUSAL, movesAllowed, parseArgs, read
 import { readInfra } from "../lib/deploy-inventory.mjs";
 import { profileDir } from "../lib/profile-config.mjs";
 import { resolveMap } from "../lib/project-map.mjs";
-import { pushedSecrets, pushRefusal } from "../lib/pushed-claude-settings.mjs";
+import { branchAtPush, commitRefusal, pushedSecrets, pushRefusal } from "../lib/pushed-claude-settings.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "../lib/safe-git-env.mjs";
 import { expandHome, shellWords, splitSegments, substitutions, tokenize, walkCommands } from "../lib/shell-segments.mjs";
 import { INTERPRETER, scriptOperand, withoutRedirects } from "../lib/shell-program-arguments.mjs";
@@ -58,6 +58,7 @@ export { isDraft, CTX_TOOL, DATA_PROGRAMS, MAX_COMMAND, bashInputs, commandToken
 const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "grep", "fetch", "rev-parse", "branch", "ls-files", "remote", "describe", "blame", "reflog"]);
 const READ_ONLY_GH_ACTIONS = new Set(["view", "list", "diff", "checks", "status", "watch", "download"]);
 const READ_ONLY_GH_AREAS = new Set(["search", "status", "browse", "help", "version"]);
+const READ_ONLY_GH_COMMANDS = /^(?:event (?:listen|subscription (?:list|view))|repo read-(?:dir|file))(?: |$)/;
 const GH_HELP = new Set(["-h", "--help"]);
 const LOCAL_GH = new Set(["pr checkout", "repo clone", "auth", "config", "alias", "extension", "completion"]);
 const PROTECTED_BRANCHES = new Set(["main", "master", "dev", "develop", "production", "staging"]);
@@ -267,6 +268,7 @@ const CLEAN_VALUE_FLAGS = new Set(["-e", "--exclude"]);
 const WORKTREE_PRUNE_VALUE_FLAGS = new Set(["--expire"]);
 const CHECKOUT_VALUE_FLAGS = new Set(["-b", "-B", "--orphan", "--conflict", "-U", "--unified", "--inter-hunk-context", "--pathspec-from-file"]);
 const RESTORE_VALUE_FLAGS = new Set(["-s", "--source", "--conflict", "--pathspec-from-file"]);
+const T3_VALUE_FLAGS = new Set(["--base-dir", "--completions", "--log-level", "--output-schema"]);
 
 function parseGitSubcommandArgs(after, valueFlags = new Set()) {
   const flags = [];
@@ -372,7 +374,44 @@ function checkDirtyDestructive(subcommand, after, dir, options = []) {
   };
 }
 
+function keptIn(main, tree, file) {
+  const [here, there] = [join(tree, file), join(main, file)];
+  try {
+    const info = lstatSync(here);
+    if (info.isSymbolicLink()) return true;
+    if (!info.isFile() || realDir(there).startsWith(`${realDir(tree)}/`)) return false;
+    return info.size === statSync(there).size && readFileSync(here).equals(readFileSync(there));
+  } catch {
+    return false;
+  }
+}
+
+function plansOnlyIn(tree, main) {
+  const lists = [["ls-files", "--others", "-z"], ["diff", "HEAD", "--name-only", "--no-relative", "--diff-filter=d", "-z"]].map((list) => tryGit(tree, [...list, "--", ":/plans"]) ?? "");
+  return lists.flatMap((list) => list.split("\0")).filter((file) => file && !keptIn(main, tree, file));
+}
+
+function plansLostWithWorktree(after, dir) {
+  const { flags, positionals, afterSep } = parseGitSubcommandArgs(after);
+  const [name] = [...positionals, ...afterSep];
+  if (!name || flags.some((flag) => flag === "-h" || flag === "--help")) return null;
+  const wanted = resolve(dir, expandHome(name));
+  let from = existsSync(dir) ? dir : wanted;
+  while (!existsSync(from)) from = dirname(from);
+  const [main, ...trees] = (tryGit(from, ["worktree", "list", "--porcelain"]) ?? "").split("\n").filter((line) => line.startsWith("worktree ")).map((line) => line.slice("worktree ".length));
+  const writtenOut = !/[$`]/.test(name) && (from === wanted || from === dir);
+  const tree = writtenOut ? (trees.find((path) => realDir(path) === realDir(wanted)) ?? trees.find((path) => path.endsWith(`/${name}`))) : trees.find((path) => plansOnlyIn(path, main).length);
+  const files = tree ? plansOnlyIn(tree, main) : [];
+  if (!files.length) return null;
+  const shown = files.slice(0, 3).map((file) => `\`${file}\``).join(", ");
+  const what = `${files.length} file(s) under \`plans/\` that the main checkout does not have, or has with other content (${shown}${files.length > 3 ? ", …" : ""})`;
+  if (!writtenOut) return { rewrite: `tedy gate: the gate cannot read which worktree this \`git worktree remove\` deletes. It could be ${tree}, with ${what}. Write its path out in full, so the gate can tell which one goes.` };
+  const place = existsSync(join(main, ".git")) ? `the same place under ${join(main, "plans")}, and where that name is taken keep the file under another name` : "a checkout that stays";
+  return { rewrite: `tedy gate: \`git worktree remove\` would delete ${what}, because git deletes ignored files without a word. Move them to ${place}, or delete the ones nobody needs, then remove the worktree as a command of its own.` };
+}
+
 function sharedLocalState(subcommand, after, dir, options = []) {
+  if (subcommand === "worktree" && after[0] === "remove") return plansLostWithWorktree(after.slice(1), dir);
   if (subcommand === "worktree" && after[0] === "prune") {
     const { flags } = parseGitSubcommandArgs(after.slice(1), WORKTREE_PRUNE_VALUE_FLAGS);
     if (flags.some((w) => w === "-h" || w === "--help") || isDryRunActive(flags)) return null;
@@ -440,9 +479,13 @@ export function classify(segment, cwd) {
       if (api === "pr-open") return { kind: "github-write", dir: cwd, pr: true, verbs: ["api-pr-create"] };
       return { kind: api ?? "read", dir: cwd };
     }
-    if (plainArea && (READ_ONLY_GH_AREAS.has(area) || (plainAction && READ_ONLY_GH_ACTIONS.has(action)))) return { kind: "read", dir: cwd };
+    if (plainArea && (READ_ONLY_GH_COMMANDS.test(ghArgs.join(" ")) || READ_ONLY_GH_AREAS.has(area) || (plainAction && READ_ONLY_GH_ACTIONS.has(action)))) return { kind: "read", dir: cwd };
     if (plainArea && (LOCAL_GH.has(area) || (plainAction && LOCAL_GH.has(`${area} ${action}`)))) return { kind: "other", dir: cwd };
     return { kind: "github-write", dir: cwd, pr, verbs, unknown: plainArea && !GH_COMMANDS.has(area) };
+  }
+  if (program === "t3") {
+    const { flags, positionals } = parseGitSubcommandArgs(args, T3_VALUE_FLAGS);
+    if (positionals[0] === "thread" && positionals[1] === "send" && !flags.some((flag) => flag === "-h" || flag === "--help")) return { kind: "thread-send", dir: cwd };
   }
   return { kind: "other", dir: cwd };
 }
@@ -452,6 +495,7 @@ function tryGit(dir, args) {
     return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 64 * 1024 * 1024,
       env: scrubGitEnv(process.env),
     }).trim();
   } catch {
@@ -650,9 +694,12 @@ export function passStorePush(dir) {
   return top && realDir(top) === root ? `tedy gate: this pushes the pass store at ${root}, which publishes its encrypted secrets to the store's remote. Allow it only if the user approved this secret change.` : null;
 }
 
+const THREAD_SEND_REASON =
+  "tedy gate: `t3 thread send` puts text into another T3 thread, which takes it as the user's own words, or as the user's answer when it waits on a question. Allow it only if the user asked to message that thread.";
 const UNREAD_BRANCH = "the gate cannot read the branch this push lands on, because git could not read the repository";
+const UNREAD_SWITCH = "this command may switch to a branch that is not written out before it pushes, so the gate cannot tell where the push lands";
 
-export function pushRisk(args, dir, exempt = []) {
+export function pushRisk(args, dir, exempt = [], after = undefined) {
   const rewriting = args.find((arg) => REWRITING_PUSH.test(arg) || BUNDLED_REWRITING_PUSH.test(arg));
   if (rewriting) return `\`${rewriting}\` can rewrite or delete remote branches`;
   const unknown = args.find((arg) => arg.startsWith("-") && !PUSH_OPTIONS.has(arg) && !BUNDLED_PUSH_OPTIONS.test(arg));
@@ -665,22 +712,27 @@ export function pushRisk(args, dir, exempt = []) {
     const common = tryGit(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     return [top && realDir(top), common && realDir(resolve(common, ".."))].filter(Boolean);
   };
-  const guarded = (target) => PROTECTED_BRANCHES.has(target) && !repoRoots().some((root) => exemptRoots.has(root));
-  const refspecs = args.filter((arg) => !arg.startsWith("-")).slice(1);
-  if (!refspecs.length) {
-    const upstream = tryGit(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
-    const target = upstream ? upstream.replace(/^[^/]+\//, "") : tryGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const isExempt = () => repoRoots().some((root) => exemptRoots.has(root));
+  const guarded = (target) => PROTECTED_BRANCHES.has(target) && !isExempt();
+  const upstreamOf = (branch) => tryGit(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", `${branch}@{u}`])?.replace(/^[^/]+\//, "");
+  const headRisk = (landing) => {
+    const target = landing("") || tryGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
     if (!target) return UNREAD_BRANCH;
-    return guarded(target) ? `it pushes to \`${target}\`` : null;
-  }
+    if (guarded(target)) return `it pushes to \`${target}\``;
+    if (after === null) return isExempt() ? null : UNREAD_SWITCH;
+    const moved = after && (landing(after) || after);
+    return guarded(moved) ? `it pushes to \`${moved}\`` : null;
+  };
+  const refspecs = args.filter((arg) => !arg.startsWith("-")).slice(1);
+  if (!refspecs.length) return headRisk(upstreamOf);
   for (const refspec of refspecs) {
     if (refspec.startsWith("+")) return `\`${refspec}\` forces the update`;
     const [source, destination = source] = refspec.split(":");
     if (!source) return `\`${refspec}\` deletes a remote branch`;
     if (!destination) return `\`${refspec}\` names no destination the gate can check`;
-    const target = destination === "HEAD" ? tryGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]) : destination.replace(/^(?:refs\/)?heads\//, "");
-    if (!target) return UNREAD_BRANCH;
-    if (guarded(target)) return `it pushes to \`${target}\``;
+    const target = destination.replace(/^(?:refs\/)?heads\//, "");
+    const risk = destination === "HEAD" ? headRisk(() => null) : guarded(target) ? `it pushes to \`${target}\`` : null;
+    if (risk) return risk;
   }
   return null;
 }
@@ -888,14 +940,18 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     if (action.kind === "push") {
       gitCalls ??= parts.map((part) => (part.comment ? { dir: part.dir, words: [] } : gitCall(part.text, part.dir)));
       const earlier = gitCalls.slice(0, partIndex);
-      const refusal = pushRefusal(action.args, action.dir, earlier);
+      const committed = committedRoots.size > 0 && committedRoots.has(repoRootOf(action.dir));
+      let root;
+      const isHere = (call) => repoRootOf(call.dir) === (root ??= repoRootOf(action.dir));
+      const refusal = pushRefusal(action.args, action.dir, earlier) ?? (committed && !isDryRunActive(action.args) ? commitRefusal(action.dir, earlier, isHere) : null);
       if (refusal) return { allow: false, reason: refusal };
-      if (!committedRoots.size || !committedRoots.has(repoRootOf(action.dir))) {
+      if (!committed) {
         const dirty = dirtyTreePush(action.args, action.dir);
         if (dirty) return { allow: false, reason: dirty };
       }
-      const risk = action.risk ?? (gitEnv ? `\`${gitEnv.slice(0, 120)}\` sets a GIT_ variable that can change where this push goes` : pushRisk(action.args, action.dir, gates.pushExempt));
-      if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
+      const risk = action.risk ?? (gitEnv ? `\`${gitEnv.slice(0, 120)}\` sets a GIT_ variable that can change where this push goes` : pushRisk(action.args, action.dir, gates.pushExempt, branchAtPush(action.dir, earlier, isHere)));
+      if (risk === UNREAD_SWITCH) rewriteFor(`tedy gate: ${risk}. Run the switch first, then the push as a command of its own; to restore a file, write \`git checkout -- <file>\`.`);
+      else if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
       const store = passStorePush(action.dir);
       if (store) askFor(store);
       const secrets = pushedSecrets(action.args, action.dir, earlier);
@@ -920,6 +976,10 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     }
     if (action.kind === "push-config") {
       askFor(`tedy gate: \`${segment.slice(0, 120)}\` changes where later pushes go, which belongs to the user. Allow it only if the user asked for this change.`);
+      continue;
+    }
+    if (action.kind === "thread-send") {
+      askFor(THREAD_SEND_REASON);
       continue;
     }
     if (action.kind === "shared-local") {

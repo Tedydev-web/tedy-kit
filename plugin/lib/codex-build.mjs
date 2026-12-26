@@ -26,8 +26,18 @@ const COPY_CODE_DIRS = ["gates", "lib", "scripts", "deployers", "trackers"];
 const MANAGED_BEGIN = "<!-- tedy-kit:begin -->";
 const MANAGED_END = "<!-- tedy-kit:end -->";
 const CODEX_HOOK_MARKER = "codex-hook";
-const CODEX_PRETOOL_MATCHER = "Bash|exec|exec_command|shell|shell_command|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob|apply_patch|Agent|spawn_agent|mcp__.*";
-const CODEX_POSTTOOL_MATCHER = "Bash|exec|exec_command|shell|shell_command|request_user_input|request_user_input_async|AskUserQuestion";
+const CODEX_HOOKS_DESCRIPTION = "Codex lifecycle hooks (includes tedy-kit managed entries)";
+const CODEX_SKILL_TRIGGERS = {
+  advisor: "research, design and architecture questions, and changes to tedy-kit itself",
+  dev: "implement a task, fix a bug or a failing test, answer review comments on the user's own pull request",
+  devops: "infrastructure, deployment, CI/CD, secrets, or an incident on a running system",
+  pending: "show what waits on the user, and archive a finished draft",
+  pm: "create or update tracker tasks, draft or check Google Doc and Figma comments",
+  reconcile: "compare one scope across the PRD, Figma, the backend contract and the frontend",
+  "review-pr": "review a teammate's pull request, or go on with a review draft",
+  setup: "build or change the project map or a setting of the kit, or explain the kit",
+  tester: "test a task, a branch or a fix in the running app and capture evidence",
+};
 
 export function codexDir(env = process.env) {
   const explicit = env.TEDY_CODEX_DIR || env.CODEX_HOME;
@@ -116,7 +126,7 @@ export function rewriteMarkdownBodyForCodex(text, targetDir, roles = discoverRol
     .replaceAll("tedy:reviewer", "tedy-reviewer")
     .replaceAll("tedy:test-runner", "tedy-test-runner")
     .replaceAll("AskUserQuestion", "request_user_input")
-    .replaceAll("run /reload-plugins in this session", "run `tedy sync` and re-trust hooks in `/hooks`")
+    .replaceAll("run /reload-plugins in this session", "run `tedy sync`")
     .replaceAll("/reload-plugins", "tedy sync");
 }
 
@@ -158,45 +168,6 @@ function copyTree(src, dst, transform) {
       if (mode & 0o111) chmodSync(to, 0o755);
     }
   }
-}
-
-export function buildCodexHooksConfig(targetDir) {
-  const cli = join(resolve(targetDir), "scripts", "tedy.mjs");
-  const cmd = (event) => `node ${JSON.stringify(cli)} ${CODEX_HOOK_MARKER} ${event}`;
-  return {
-    description: "tedy-kit lifecycle hooks for OpenAI Codex CLI",
-    hooks: {
-      SessionStart: [
-        {
-          matcher: "startup|resume|clear|compact|fork",
-          hooks: [{ type: "command", command: cmd("SessionStart"), timeout: 15, statusMessage: "Loading tedy-kit context" }],
-        },
-      ],
-      PreToolUse: [
-        {
-          matcher: CODEX_PRETOOL_MATCHER,
-          hooks: [{ type: "command", command: cmd("PreToolUse"), timeout: 15, onFailure: "block", statusMessage: "Checking tedy-kit gates" }],
-        },
-      ],
-      PostToolUse: [
-        {
-          matcher: CODEX_POSTTOOL_MATCHER,
-          hooks: [{ type: "command", command: cmd("PostToolUse"), timeout: 10 }],
-        },
-      ],
-      PreCompact: [
-        {
-          matcher: "manual|auto",
-          hooks: [{ type: "command", command: cmd("PreCompact"), timeout: 10 }],
-        },
-      ],
-      Stop: [
-        {
-          hooks: [{ type: "command", command: cmd("Stop"), timeout: 10 }],
-        },
-      ],
-    },
-  };
 }
 
 export function buildCodexPlugin(targetDir, { sourceDir = DEFAULT_SOURCE } = {}) {
@@ -251,7 +222,7 @@ export function buildCodexPlugin(targetDir, { sourceDir = DEFAULT_SOURCE } = {})
           skills: "./skills/",
           interface: {
             displayName: "Tedy Kit",
-            shortDescription: "Role workflows, verification gates, and project maps",
+            shortDescription: "Role workflows and project maps",
             category: "Developer Tools",
           },
         },
@@ -282,46 +253,52 @@ export function isManagedCodexHookCommand(command) {
   return cmd.includes(` ${CODEX_HOOK_MARKER} `) && (cmd.includes("tedy.mjs") || cmd.includes("/plugins/tedy/"));
 }
 
-export function stripManagedCodexHooks(existingRaw) {
+function stripManagedCodexHooks(existingRaw) {
   const base = existingRaw && typeof existingRaw === "object" && !Array.isArray(existingRaw) ? existingRaw : {};
   const existingHooks = base.hooks && typeof base.hooks === "object" && !Array.isArray(base.hooks) ? base.hooks : {};
   const nextHooks = {};
   let removed = 0;
   for (const [event, groups] of Object.entries(existingHooks)) {
-    if (!Array.isArray(groups)) continue;
-    const keptGroups = groups
-      .map((group) => {
-        if (!Array.isArray(group?.hooks)) return group;
-        const keptHandlers = group.hooks.filter((h) => {
-          const managed = isManagedCodexHookCommand(h?.command);
-          if (managed) removed += 1;
-          return !managed;
-        });
-        return keptHandlers.length ? { ...group, hooks: keptHandlers } : null;
-      })
-      .filter(Boolean);
-    if (keptGroups.length) nextHooks[event] = keptGroups;
+    const before = removed;
+    const keptGroups = !Array.isArray(groups) ? groups : groups.flatMap((group) => {
+      if (!Array.isArray(group?.hooks)) return [group];
+      const keptHandlers = group.hooks.filter((h) => !isManagedCodexHookCommand(h?.command));
+      if (keptHandlers.length === group.hooks.length) return [group];
+      removed += group.hooks.length - keptHandlers.length;
+      return keptHandlers.length ? [{ ...group, hooks: keptHandlers }] : [];
+    });
+    if (removed === before || keptGroups.length) nextHooks[event] = keptGroups;
   }
   return { cleaned: { ...base, hooks: nextHooks }, removed };
 }
 
-export function mergeCodexUserHooks(existingRaw, targetDir) {
-  const { cleaned } = stripManagedCodexHooks(existingRaw);
-  const existingHooks = cleaned.hooks;
-  const desired = buildCodexHooksConfig(targetDir).hooks;
-  const mergedHooks = {};
-  const allEvents = new Set([...Object.keys(existingHooks), ...Object.keys(desired)]);
-  for (const event of allEvents) {
-    const userGroups = Array.isArray(existingHooks[event]) ? existingHooks[event] : [];
-    const managedGroups = desired[event] ?? [];
-    const combined = [...userGroups, ...managedGroups];
-    if (combined.length) mergedHooks[event] = combined;
+function readCodexHooks(file) {
+  try {
+    if (!statSync(file).isFile()) throw new Error("it is not a regular file");
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("it holds no JSON object");
+    return parsed;
+  } catch (error) {
+    throw new Error(`invalid Codex hooks file ${file}: ${error.message}`);
   }
-  return {
-    ...cleaned,
-    description: cleaned.description || "Codex lifecycle hooks (includes tedy-kit managed entries)",
-    hooks: mergedHooks,
-  };
+}
+
+export function removeManagedCodexHooks(codex, { dryRun = false } = {}) {
+  const file = join(codex, "hooks.json");
+  if (!existsSync(file)) return 0;
+  const { cleaned, removed } = stripManagedCodexHooks(readCodexHooks(file));
+  if (!removed || dryRun) return removed;
+  if (cleaned.description === CODEX_HOOKS_DESCRIPTION) delete cleaned.description;
+  const nothingLeft = Object.keys(cleaned).length === 1 && !Object.keys(cleaned.hooks).length;
+  if (nothingLeft && !lstatSync(file).isSymbolicLink()) {
+    rmSync(file);
+    return removed;
+  }
+  const real = realpathSync(file);
+  const { mode } = statSync(real);
+  writeAtomicText(real, `${JSON.stringify(cleaned, null, 2)}\n`);
+  chmodSync(real, mode & 0o777);
+  return removed;
 }
 
 function ensureSymlink(linkPath, targetPath) {
@@ -402,16 +379,9 @@ export function precheckCodexTarget({ sourceDir, codex = codexDir() } = {}) {
   const hooksFile = join(cDir, "hooks.json");
   if (existsSync(hooksFile)) {
     try {
-      if (!statSync(hooksFile).isFile()) {
-        errors.push(`refusing to overwrite non-file Codex hooks path ${hooksFile}`);
-      } else {
-        const parsed = JSON.parse(readFileSync(hooksFile, "utf8"));
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          errors.push(`refusing to overwrite non-object Codex hooks file ${hooksFile}`);
-        }
-      }
+      readCodexHooks(hooksFile);
     } catch (error) {
-      errors.push(`refusing to overwrite invalid Codex hooks file ${hooksFile}: ${error.message}`);
+      errors.push(`refusing to overwrite ${error.message}`);
     }
   }
   const agentsMd = join(cDir, "AGENTS.md");
@@ -448,7 +418,7 @@ function upsertManagedAgentsMd(existing, lines, filePath = "AGENTS.md") {
     const start = existing.indexOf(MANAGED_BEGIN);
     const end = existing.indexOf(MANAGED_END);
     const before = existing.slice(0, start).trimEnd();
-    const after = existing.slice(end + MANAGED_END.length).trimStart();
+    const after = existing.slice(end + MANAGED_END.length).trim();
     return `${[before, block, after].filter(Boolean).join("\n\n")}\n`;
   }
   const rest = existing.trim();
@@ -468,6 +438,7 @@ export function syncCodex({
   if (!precheck.ok) throw new Error(precheck.errors.join("; "));
   const src = resolve(sourceDir ?? DEFAULT_SOURCE);
   const pluginTarget = join(cDir, "plugins", "tedy");
+  removeManagedCodexHooks(cDir);
   const built = buildCodexPlugin(pluginTarget, { sourceDir: src });
   const skillsDir = join(cDir, "skills");
   mkdirSync(skillsDir, { recursive: true });
@@ -504,26 +475,17 @@ export function syncCodex({
     "# Tedy Kit (Codex managed rules)",
     existsSync(compiledCoreFile) ? `- Read and follow \`${compiledCoreFile}\`.` : null,
     existsSync(compiledRulesFile) ? `- Read and follow \`${compiledRulesFile}\`.` : null,
-    `- Skills live under \`${skillsDir}/tedy-*\` (\`$tedy-dev\`, \`$tedy-review-pr\`, \`$tedy-advisor\`, etc.).`,
+    `- Skills live under \`${skillsDir}/tedy-*\`. Open the one whose line fits before you start on:`,
+    ...built.roles.filter((role) => CODEX_SKILL_TRIGGERS[role] && skillsLinked.includes(`tedy-${role}`)).map((role) => `  - \`$tedy-${role}\`: ${CODEX_SKILL_TRIGGERS[role]}.`),
+    "- No hook and no gate of the kit runs in Codex. Nothing stops a push, a merge, a publish, a deploy, a delete, or a run of code from somebody else's pull request: ask the user first. Where a page says that a gate refuses or asks, or that a hook records an answer, keep to the rule yourself, and take the user's answer in this thread as the record.",
+    `- Read the chat language and \`gates.approvals\` in \`${join(profile, "config.json")}\`; nothing tells you them at the start of a session.`,
   ].filter(Boolean);
   writeAtomicText(agentsMd, upsertManagedAgentsMd(existingAgents, managedLines, agentsMd));
-
-  const hooksFile = join(cDir, "hooks.json");
-  let existingHooksObj = {};
-  if (existsSync(hooksFile)) {
-    try {
-      existingHooksObj = JSON.parse(readFileSync(hooksFile, "utf8"));
-    } catch (error) {
-      throw new Error(`refusing to overwrite invalid Codex hooks file ${hooksFile}: ${error.message}`);
-    }
-  }
-  writeAtomicText(hooksFile, `${JSON.stringify(mergeCodexUserHooks(existingHooksObj, pluginTarget), null, 2)}\n`);
   return {
     pluginDir: pluginTarget,
     version: built.version,
     skillsLinked,
     ...(skillsSkipped.length ? { skillsSkipped } : {}),
-    hooksFile,
     agentsMd,
   };
 }

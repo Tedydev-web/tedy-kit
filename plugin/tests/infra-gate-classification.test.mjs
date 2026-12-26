@@ -12,6 +12,80 @@ const REFUSED = "refused";
 const PROD = "refused on prod";
 const NO_RUNNER = /^(?:echo \$\()?(?:pass(?! insert| git push)|kubectl|curl|wget|java)\b/;
 
+const URL_ON_HOST = "http://127.0.0.1:3000/x";
+const ON_PROD = {
+  R0: [
+    "ip -4 -br addr show", "ip a s eth0", "ip route get 10.0.0.1", "ip neigh show dev eth0", "ip rule", "ip addr show $x", "ip route list",
+    "ip -n blue addr", "ip -netns blue addr", "ip -f inet a", "ip -rc 1000000 a", "ip -r route get 10.0.0.1",
+    'date -u "+%F %T"', "date -Iseconds; date -d yesterday +%F; date -r /srv/a", "date -ud @1700000000", "date --reference /srv/a", "date --rfc-3339 seconds", "date -j -f %Y 2020 +%s", 'date -d "$x days ago" +%F',
+    "ss -Htnp state established", "hostname -f", "curl --version", "curl -V", "uptime 2>&1", "uptime >& /dev/null", "uptime | xargs", "ls /srv | xargs -I{} date -d {}",
+    "ip r g 10.0.0.1", "ip ro ge 10.0.0.1", "hostname --fqdn", "ls /srv | xargs -i date -r {}",
+  ],
+  R1: [
+    "sudo -n sshd -T -C user=a,host=b,addr=127.0.0.1", "sshd -t", "sudo ufw status verbose", "ufw status numbered", "sudo -n iptables -S DOCKER-USER", "sudo iptables -t nat -L PREROUTING -n -v --line-numbers",
+    "ssh-keygen -lf /srv/key.pub", "ssh-keygen -lvf /srv/key.pub", "sudo -n crontab -l -u deploy 2>/dev/null", "tailscale status", "tailscale status --json", "sudo fail2ban-client status sshd", "dpkg -l openssh-server auditd", "command -v certbot 2>/dev/null",
+    "last -20 | cut -c1-40 | sort -k1,1 | uniq -c -f3 | sort -rn", "uniq -c -f 1 /srv/a", "uniq -w 10 /srv/a", "sort -t : -k 3 /srv/a", "sort /var/log/*.log",
+    "for f in /srv/a /srv/b; do cat $f; done", "if pgrep api; then diff -u /srv/a /srv/b; else exit 1; fi", "zgrep -h x /var/log/a.gz | tr -d ' '",
+    "pgrep -fl api; getent passwd deploy; sw_vers; shasum -a 256 /srv/a; cksum /srv/a; od -c /srv/a; jq .x /srv/a.json",
+    "sudo -u deploy cut -c1 /srv/a", "timeout -k 1 5 cut -c1 /srv/a", "nice -n 19 sort /srv/a", "ionice -c3 cut -c1 /srv/a", "/usr/bin/cut -c1 /srv/a", "(cut -c1 /srv/a)", "! pgrep api", 'n=3; cut -c$n "${n}"', "echo A=1; cut -c1 /srv/a",
+    `curl -sS -m 10 -o /dev/null -w "%{http_code}" ${URL_ON_HOST}`, `curl -sI --max-time 5 -H "Accept: text/plain" ${URL_ON_HOST}`, `uptime; curl -s ${URL_ON_HOST}`, `curl -sXGET -m10 ${URL_ON_HOST}`,
+    `curl -sg -D - -r 0-99 -A me -e http://a.example -b a=1 -u a:b --retry 2 ${URL_ON_HOST}`, "curl -s localhost:3000/health", "curl -s 'http://[::1]:3000/x?a=1&b=2'",
+    "curl -s https://api.cloudflare.com/client/v4/ips", `curl -s ${JENKINS}/api/json`,
+    "env", "sudo env -0", "uptime; env", "env -u A", "printenv", "ls /srv | xargs cat", "find $x -newer $y", 'journalctl -u $x --since "$y" -n 5', "grep '<>' /srv/a", "cat <> /dev/tcp/127.0.0.1/80",
+    "/usr/bin/env", "/usr/local/bin/cut -c1 /srv/a", "command -V x", "sort -V /srv/a", 'ssh-keygen -lf "/srv/a b.pub"', "cat <> /dev/udp/127.0.0.1/80",
+    'for f in /srv/a /srv/b; do echo "== $f"; ssh-keygen -lf "$f"; done', 'crontab -u "$x" -l', 'getent passwd "$x"', 'iptables -t "$x" -L',
+  ],
+  P: [
+    ...["-X POST", "-X PUT", "-X PATCH", "-sXPOST", "-s --data-raw a=1", "-K /srv/x", "-s $x", "-s -X POST -A -XGET", "-s -X POST -A -sXGET", "-s -X POST -e --request=GET", "-s -H @/srv/x", "-s -b /srv/x", "-s -w @/srv/x", '-s -w "$x"', "-s -A 'a\nDELETE /x'", "-s -c /etc/x", "-s --cookie-jar /etc/x", "-s --trace /etc/x", "-s --stderr /etc/x", "-s --hsts /etc/x", "-s -Q x", "-sG"].map((words) => `uptime; curl ${words} ${URL_ON_HOST}`),
+    ...["gopher://127.0.0.1:6379/_FLUSHALL", "GOPHER://127.0.0.1:6379/_FLUSHALL", "gopher:/127.0.0.1:6379/_FLUSHALL", "[g-g]opher://127.0.0.1:6379/_FLUSHALL", "g{o,o}pher://127.0.0.1:6379/_FLUSHALL", "dict:/127.0.0.1:6379/FLUSHALL", "telnet://127.0.0.1:6379", "dict.example.com/x", "file:///srv/x", "http://127.0.0.1:3000/$x"].map((address) => `curl -s '${address}'`),
+    `curl -s ${URL_ON_HOST} gopher://127.0.0.1:6379/_FLUSHALL`, "curl https://api.cloudflare.com/client/v4/ips gopher://127.0.0.1:6379/_FLUSHALL",
+    `uptime; wget ${URL_ON_HOST}`, `wget -qO- ${URL_ON_HOST}`, `wget ${JENKINS}/api/json`,
+    "ip link set eth0 down", "ip link s eth0 down", "ip l s eth0 down", "ip addr add 10.0.0.2/24 dev eth0", "ip addr flush dev eth0", "ip route restore", "ip -batch /srv/x", "ip --batch /srv/x", "ip -b /srv/x", "ip netns exec blue reboot", "ip $x", "ip -$x",
+    "ip -fam inet li set eth0 down", "ip --family inet l set eth0 down", "ip --netns blue l set eth0 down", "ip -lo 3 li set eth0 down", "ip -rcv 1000 li set eth0 down",
+    "hostname other", "hostname -F/srv/name", "hostname --file=/srv/name", "hostname -b", "hostname --boot",
+    "date -s 2020-01-01", "date -us2020-01-01", "date --set=2020-01-01", "date 010100002020", "date $x", "date -$x",
+    "ss -K dst 10.0.0.1", "ss -tnK dst 10.0.0.1", "ss --kill dst 10.0.0.1", "ss -D /etc/x", "ss --diag=/etc/x", "ss -tn $x", "ss -$x",
+    ...["rotate", "fl", "rel", "se", "sm", "syn", "up"].map((option) => `journalctl --${option}`), "journalctl $x", "find /srv -type f $x", "find /srv -$x", "find {/srv,-delete}",
+    "sort --compress-program=/srv/x /srv/a", "sort $x /srv/a", "sort -$x /srv/a", "sort /srv/a$x", "sort {-o,/etc/x} /srv/a", "sort `cat /srv/x`", "sort *",
+    "uniq $x", "uniq /srv/*", "uniq /srv/a?", "uniq /srv/a{,.bak}", "uniq --count /srv/a",
+    "ls /srv/a /srv/b | xargs uniq", "echo set eth0 down | xargs ip link", "echo other | xargs hostname", "echo /srv -delete | xargs find", "echo reboot | xargs nice", "echo reboot | xargs env",
+    "PATH=/srv/bin cut -c1 /srv/a", "PATH=/srv/bin; cut -c1 /srv/a", "x=1 PATH=/srv/bin; cut -c1 /srv/a", "for PATH in /srv/bin; do cut -c1 /srv/a; done", "printf -v PATH /srv/bin; cut -c1 /srv/a", "x=1 cut -c1 /srv/a",
+    "env -S 'rm -rf /srv'", "env --split-string='rm -rf /srv'", "env -iS'touch /etc/x' uptime", "env -S 'touch /etc/x' uptime", "flock /srv/lock env",
+    "/usr/bin/time -o /etc/x uptime", "time --output=/etc/x uptime", "strace -o /etc/x uptime", "watch uptime ';' reboot", "flock /srv/lock cut -c1 /srv/a", "./cut /srv/a", "/srv/bin/cut /srv/a", "exec -a pkill pgrep -x api",
+    "[ -f /srv/a ] && cat /srv/a", "[[ $x -gt 0 ]]", "{ cut -c1 /srv/a; }", 'cut -c1 "${b:x}"', 'cut -c1 "${!x}"', "cut -c$((x)) /srv/a", 'cut -c"$((x))" /srv/a', "cut -c$[x] /srv/a",
+    "sshd -T -f /srv/x", "sshd -D", "ufw disable", "ufw reset", "iptables -F", "iptables -X", "iptables -Z", "iptables -L -Z", "iptables -L -F", "ssh-keygen -lf /srv/a -R host", "ssh-keygen -Rf host", "crontab -l -r", "tailscale down", "tailscale up",
+    "fail2ban-client set sshd unbanip 10.0.0.1", "fail2ban-client status sshd unbanip", "dpkg -i /srv/x.deb", "dpkg -r nginx", "dpkg -l --unpack /srv/x.deb", "command certbot renew", "for s in api web; do docker restart $s; done",
+    "rsync -a $x /srv/ dev-box:/srv/",
+    ...["-X GETx", "-X OPTIONS", "--config /srv/x", "--write-out @/srv/x", "-T /srv/x", "--cookie /srv/x", "-H 'a\\nb'", "-#", '-H "Host: $x"', "-m $x", "-H {a:b,-o/etc/x'{'}", "-H {a:b,-XDELETE,-A'{'}", "-A {a,-da=1,-A\\{}", "-m {3,-o/etc/x,-A'{'}", "-H\r -o /etc/x", "-H\r -sXDELETE", "-H\r -sd1", "-H\u00a0 -sXDELETE", "-A\ufeff -so /etc/x"].map((words) => `curl -s ${words} ${URL_ON_HOST}`),
+    ...["ftp.example.com/x", "ldap.example.com/x", "imap.example.com/x", "https://smtp.example.com/x", "localhost:x", "http://127.0.0.1:3000/a\\\\b"].map((address) => `curl -s ${address}`), `curl -s ${URL_ON_HOST} >'&9'`,
+    "sort -t\r -o /etc/x /srv/a", "sort -t\f -o/etc/x /srv/a", "sort -t\r --output=/etc/x /srv/a", "sort {-o/etc/x,-t'{'} /srv/a", "sort {'}',-o/etc/x} /srv/a", "sort [ab]", "sort -T /srv/tmp /srv/a", "uniq {/srv/a,/etc/x'{'}", "uniq /srv/a{1..2}",
+    "cut() ( for x do rm /srv/a; done ); cut b", "uptime() if true; then for f do rm $f; done; fi; uptime /srv/a", "cat /srv/a | while read l; do echo $l; done",
+    "x=' rm b'; timeout 5$x cut -c1 /srv/a", "timeout -k {1,2,rm} 5 cut -c1 /srv/a", "timeout -s {9,5,rm,b} 5 cut -c1 /srv/a", "timeout -k $x 5 cut -c1 /srv/a", "sudo -u $x cut -c1 /srv/a", "sudo -u {root,rm} cut -c1 /srv/a", "sudo -E cut -c1 /srv/a", "nohup cut -c1 /srv/a",
+    "cut -c1 $((a=x)) /srv/a", "exit $((a=x))", "for i in $((a=x)); do cut -c1 /srv/a; done", "cut -c1 <<E\n$((a=x))\nE", "echo $[x]; cut -c1 /srv/a", "echo $((a=PATH=5)); cut -c1 /srv/a",
+    "printf 'DELETE /x' | tr a a 1<>/dev/tcp/127.0.0.1/80", "exec 3<>/dev/tcp/127.0.0.1/80; env >&3", "cut -c1- /srv/a >'&1'", "cut -c1- /srv/a >\\&2", "cut -c1- /srv/a >> '&'", "env >'&9'",
+    "x=PATH; printf -v $x %s /srv/bin; cut -c1 /srv/a", "printf -v 'BASH_CMDS[cut]' %s /srv/x; cut -c1 /srv/a", "printf -vPATH /srv/bin; cut -c1 /srv/a", "path=/srv/bin; cut -c1 /srv/a", "for path in /srv/bin; do cut -c1 /srv/a; done", "path=/srv/bin; curl -s localhost", "_X=1; cut -c1 /srv/a", "X1=1; cut -c1 /srv/a", "PATH=/srv/bin; curl --version", "PATH=/srv/bin; curl -V",
+    "ssh-keygen -lf {/srv/a.pub,-D/srv/x.so}", "ssh-keygen -lf $x", "ssh-keygen -E md5 -lf /srv/key.pub", "iptables -t {filter,-Z} -L", "iptables -t $x -L", "sshd -T -C $x", "sshd -T -C {user=root,-E/etc/x}", "getent -s x/y passwd root", "getent passwd $x", "tailscale status --active", "fail2ban-client status -x",
+    "ip xfrm s flush", "ip x s deleteall", "ip mptcp l set subflow 3", "ip link se eth0 down", "ip monitor link", "ip netns monitor", "ip -s -{o,b} batch", "ip --{force,batch} batch", "ss -4K dst 10.0.0.1", "ss --disp", "ss --{kill,tcp}", "ss -n -t{K,n}", "ss -tn `cat /srv/x`", 'ss -tn dst "$x"',
+    "date @1700000000", "date -ns 2020-01-01", "ss -{J..L} dst 10.0.0.1", "hostname -vF/srv/name", "hostname --{file=name,file=name}", "date -z UTC", "date --d yesterday", "date --{set=2001-01-01,utc}", "date --$x", "date -u -{s2001-01-01,R}", "journalctl --{rotate,utc}", "journalctl --no-pager --{vacuum-size=1M,utc}", "journalctl {_PID=1,_PID=2}",
+    "find /srv $x -name y", "find /srv -x{a,b}", "find /srv -depth -{delete,print}", "find /srv -name {one,-delete}", "find /srv -type {f,-delete}",
+    ...["--no-run-if-empty find /srv", "--no-run-if-empty date", "--no-run-if-empty hostname", "--no-run-if-empty ip", "--no-run-if-empty ss", "-r date", "-n1 ip route get", "-I% find /srv %", "find /srv"].map((words) => `cat /srv/x | xargs ${words}`), "ls /srv | /usr/bin/xargs date -r", "ls /srv | parallel date -r", "echo rm a | parallel",
+    "env --split-string='touch /etc/x' uptime", "env -0S 'rm -rf /srv'", "echo reboot | /usr/bin/xargs env", "/usr/bin/time -ao /etc/x date", "ionice -c{3,rm} cut -c1 /srv/a", "PATH+=:/srv/bin; cut -c1 /srv/a", "ufw reload", "env -a uptime rm /srv/a", "env --argv0 uptime rm /srv/a", "env -a cat rm /srv/a", "/usr/bin/time -a -o /etc/x date", "uptime; strace -o/etc/x -p 1", "uptime; sudo strace -p 1 -o /etc/x", "cut -c1 /srv/a; ssh-agent -a /etc/x",
+  ],
+  X: ["env $x"],
+  [REFUSED]: [`curl -s ${JENKINS}/scriptText`],
+  [PROD]: [
+    ...["-sX DELETE", "-s -X DELETE -A -XGET", "-so /etc/x", "-so/etc/x", "-sD /etc/x", '-s -w "a%output{/etc/x}"', "-sO", "-s --remote-name-all"].map((words) => `uptime; curl ${words} ${URL_ON_HOST}`),
+    "curl -so /etc/x https://api.cloudflare.com/client/v4/ips", `curl -so /etc/x ${JENKINS}/api/json`,
+    "uptime; rsync -a /srv/a/ /srv/b/", "uptime; rsync -a --delete /srv/a/ /srv/b/", "rsync -a backup:/srv/ /srv/", "rsync -a --del backup:/srv/ /srv/", "rsync -a --remove-source-files /srv/ dev-box:/srv/", "uptime; scp /srv/a /srv/b", "scp backup:/srv/a /etc/x",
+    "journalctl --vacuum-size=1M", "journalctl -n 5 --cursor-file=/etc/x", "find /srv -name x -fprint /etc/x", "find /srv -fls /etc/x", "dd if=/srv/a of=/etc/x",
+    "sort -o /etc/x /srv/a", "sort -uo /etc/x /srv/a", "sort --output=/etc/x /srv/a", "uniq /srv/a /etc/x", "uniq - /etc/x", "uniq /srv/a -- -x", "base64 -do /etc/x /srv/a", "base64 --output /etc/x /srv/a",
+    "uptime >& /etc/x", "cut -c1 /srv/a >& /etc/x", "sort /srv/a 1<>/etc/x", "cut -c1 /srv/a <> /etc/x", "flock -w 9 /srv/lock tee -a /etc/x", "env -S x tee /etc/x", "env -S x rm -rf /srv", "curl -X POST -d {} https://api.cloudflare.com/client/v4/zones/z/dns_records",
+    ...["-o /dev/nullx", "-D /dev/stderr", "--remote-name", "--dump-header /etc/x"].map((words) => `curl -s ${words} ${URL_ON_HOST}`), "cut -c1- /srv/a >/dev/udp/127.0.0.1/80 2>&1",
+    "cut -c1 /srv/a; cd . >/etc/x", "uptime; cd . 2>/etc/x", "uptime; popd >/etc/x", "uptime; pushd . >>/etc/x", "cut -c1 /srv/a; cd . <>/etc/x", "cat <> /dev/nullx", "uptime | tee /etc/x",
+    "journalctl --vac 1", "journalctl --vacuum-time=1d", "journalctl --vacuum-files=1", "journalctl --cursor-file /etc/x", "sort --o=/etc/x /srv/a", "base64 --o=/etc/x /srv/a",
+  ],
+};
+
 const ROWS = {
   aws: [
     ["aws sts get-caller-identity", "R0"],
@@ -125,9 +199,41 @@ const ROWS = {
     ["scp ./build.tgz dev-box:/tmp/", "M"],
     ["rsync -av ./dist/ prod-box:/srv/www/", PROD],
     ["rsync -av --delete ./dist/ dev-box:/srv/www/", "D"],
+    ["rsync -av --del ./dist/ dev-box:/srv/www/", "D"],
+    ["rsync -avz --remove-sent-files prod-box:/srv/a .", PROD],
+    ...["-P 22"].map((words) => [`scp ./a prod-box:/srv/a ${words}`, PROD]),
+    ...["-e ssh", "-T /tmp", "--temp-dir /tmp"].map((words) => [`rsync -av ./a prod-box:/srv/a ${words}`, PROD]),
+  ],
+  "a host": [
+    ...Object.entries(ON_PROD).flatMap(([expected, remotes]) => remotes.map((remote) => [`ssh prod-box '${remote.replaceAll("'", "'\\''")}'`, expected])),
+    ["ssh dev-box 'uptime; rsync -a --delete /srv/a/ /srv/b/'", "D"],
+    ["ssh dev-box 'sort -o /srv/b /srv/a'", "M"],
+    ["ssh dev-box 'uptime; wget http://127.0.0.1:3000/x'", "M"],
+    ["ssh dev-box 'scp /srv/a prod-box:/srv/a'", PROD],
+    ["ssh dev-box 'uptime; rsync -a --delay-updates /srv/a /srv/b'", "M"],
   ],
   jenkins: [
     [`curl ${JENKINS}/api/json`, "R0"],
+    [`curl -su me:tok ${JENKINS}/api/json`, "R1"],
+    [`curl -X get ${JENKINS}/api/json`, "R0"],
+    [`curl --url=${JENKINS}/job/Other/build -X POST`, "P"],
+    ...["z", "h", "Q"].map((letter) => [`curl -sd a=1 -${letter} -G ${JENKINS}/job/Other/build`, "P"]),
+    [`curl -sX POST ${JENKINS}/job/Other/build`, "P"],
+    [`curl -sXPOST ${JENKINS}/job/Other/build`, "P"],
+    [`curl -sda=1 ${JENKINS}/job/Other/build`, "P"],
+    [`curl -#XPOST ${JENKINS}/job/Other/build`, "P"],
+    [`curl -d -XGET ${JENKINS}/job/Other/build`, "P"],
+    [`curl -X DELETE -A -sXGET ${JENKINS}/job/Old`, PROD],
+    [`curl -X DELETE ${JENKINS}/job/Old --next -X GET ${JENKINS}/api/json`, PROD],
+    [`curl -sH 'Authorization: Basic x' ${JENKINS}/api/json`, "R1"],
+    [`curl -HAuthorization:x ${JENKINS}/api/json`, "R1"],
+    [`curl -G -d tree=x ${JENKINS}/api/json`, "P"],
+    [`curl --data -sXGET ${JENKINS}/job/Other/build`, "P"],
+    [`curl -X POST ${JENKINS}/job/Old/x --next -X DELETE ${JENKINS}/job/Old`, PROD],
+    [`curl -sGd tree=x ${JENKINS}/api/json`, "R0"],
+    [`curl --get -sd tree=x ${JENKINS}/api/json`, "R0"],
+    [`curl -sd a=1 -A -G ${JENKINS}/job/Other/build`, "P"],
+    [`curl -sGT /srv/x ${JENKINS}/job/Other/build`, "P"],
     [`curl -u me:tok ${JENKINS}/api/json`, "R1"],
     [`curl ${JENKINS}/job/Shop/job/api-promote/lastBuild/consoleText`, "R1"],
     [`curl -X POST '${JENKINS}/job/Shop/job/api-promote/buildWithParameters?PROMOTE_TO=dev&IMAGE_TAG=abc'`, "P"],
@@ -222,6 +328,8 @@ const ROWS = {
     ["dig shop.example.com", null],
     ["curl -X POST https://api.cloudflare.com/client/v4/zones/z/dns_records -d '{}'", PROD],
     ["curl -X DELETE https://api.cloudflare.com/client/v4/zones/z/dns_records/r", PROD],
+    ["curl -sX DELETE https://api.cloudflare.com/client/v4/zones/z/dns_records/r", PROD],
+    ["curl -X DELETE -A -sXGET https://api.cloudflare.com/client/v4/zones/z/dns_records/r", PROD],
   ],
   pass: [
     ["pass", "R0"],
@@ -383,9 +491,17 @@ test("every refusal outside R0 names the runner form or says it is refused every
       else if (/^pass (?:insert|git push)\b/.test(command)) assert.match(verdict.reason, /infra-run\.mjs input <map>\/<environment> -- pass insert|`git -C <pass store> push` as a plain command/, command);
       else if (NO_RUNNER.test(command)) assert.match(verdict.reason, /infra-run\.mjs has no path for/, command);
       else assert.match(verdict.reason, new RegExp(`infra-run\\.mjs ${expected === "R1" ? "read" : "run"} <map>/<environment> -- `), command);
-      if ((expected === "P" || expected === "D") && !NO_RUNNER.test(command) && !/^pass (?:insert|git push)\b/.test(command)) assert.match(verdict.reason, /infra-run\.mjs preview <map>\/<environment> -- .*--preview <hash>/, command);
+      if ((expected === "P" || expected === "D") && !NO_RUNNER.test(command) && !/^pass (?:insert|git push)\b/.test(command)) assert.match(verdict.reason, /infra-run\.mjs preview <map>\/<environment> -- .*--preview <hash>/s, command);
     }
   }
+});
+
+test("the suggested runner line is the command as it was typed, and a prod refusal says what the command does", () => {
+  for (const [front, typed] of [["", "ssh prod-box 'uptime; cat /srv/a'"], ["timeout 9 ", 'ssh -o ControlPath=$HOME/.ssh/s prod-box "cut -c1 $x | sort"'], ["SSH_ASKPASS=/usr/bin/ssh-askpass ", "ssh prod-box last"], ["AWS_PROFILE=shop_aws ", "aws ecs update-service --cluster a --service b"], ["AWS_PROFILE=dev_aws ", "aws logs tail /x"], ["DOCKER_CONFIG=/srv/docker ", "docker compose -f 'a b.yml' up"], ["sudo -u ssh ", "ssh prod-box 'cut -c1 a'"], ['SSH_AUTH_SOCK="/tmp/ssh x" ', "ssh prod-box 'cut -c1 a'"], ["", "ssh"]]) {
+    assert.equal(evaluate(`${front}${typed}`, "/", inventory).reason.match(/ (?:read|run) <map>\/<environment> -- ([^`]*)`/)[1], typed);
+  }
+  assert.match(evaluate('"aws" logs tail /x', "/", inventory).reason, / -- aws logs tail \/x`/);
+  assert.match(evaluate("ssh prod-box 'sort -o /etc/x /srv/a'", "/", inventory).reason, /is a host file edit on host prod-box, tier prod \(sort as written here writes a file on the host\)/);
 });
 
 test("a secret value flag accepts only a pass: entry or a file the runner made, and the refusal never repeats the value", () => {

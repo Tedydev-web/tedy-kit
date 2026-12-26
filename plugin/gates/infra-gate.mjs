@@ -32,20 +32,26 @@ const NO_RUNNER = {
 
 const targetText = (finding) => (finding.target?.name ? `${finding.target.kind} ${finding.target.name}, tier ${finding.tier}` : finding.tier === "implicit" ? "no explicit target, so it counts as prod" : `tier ${finding.tier}`);
 
+function typedFrom(segment, argv) {
+  const words = argv.join(" ");
+  for (let at = segment.indexOf(`${argv[0]} `); at >= 0; at = segment.indexOf(`${argv[0]} `, at + 1)) if (strippedWords(segment.slice(at)).tokens.join(" ") === words) return segment.slice(at);
+  return words;
+}
+
 export function reasonFor(finding) {
   if (finding.cls === "X") return finding.unchecked ? `tedy infra gate: the gate cannot check this command: ${finding.why}. ${REWRITE}` : UNREADABLE_REASON;
   const shown = finding.secretInArgv ? `\`${finding.argv[0]} …\` (its secret value is not repeated here)` : `\`${finding.segment.slice(0, 160)}\``;
-  if (finding.prodRefused) return `tedy infra gate: ${shown} is ${finding.prodRefused} on ${targetText(finding)}. The gate and the runner both refuse it on a prod-tier or unknown target, in every form. Draft the exact command and its preview for the user to run by hand, quote both in the reply, and do not route around this gate.`;
+  if (finding.prodRefused) return `tedy infra gate: ${shown} is ${finding.prodRefused} on ${targetText(finding)} (${finding.prodWhy}). The gate and the runner both refuse it on a prod-tier or unknown target, in every form. Draft the exact command and its preview for the user to run by hand, quote both in the reply, and do not route around this gate.`;
   if (finding.refused) return `tedy infra gate: ${shown} is refused in every form, the runner included: ${finding.why}. Tell the user what you need and let them run it.`;
   const [program, verb] = finding.argv;
+  const typed = typedFrom(finding.segment, finding.argv).slice(0, 160);
   if (program === "pass" && verb === "git" && finding.argv.includes("push")) return `tedy infra gate: ${shown} publishes the pass store. Never run it through pass: run \`git -C <pass store> push\` as a plain command of its own; git-gate holds it for one-way [AP-<8hex>] approval.`;
-  if (program === "pass" && verb === "insert") return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}). Write a mapped pass entry through the runner: \`node ${RUNNER} input <map>/<environment> -- ${finding.argv.join(" ").slice(0, 160)}\` makes a 0600 file and the user fills it in their own editor, then \`preview <map>/<environment> --input <file> -- …\`, its output quoted to the user, then \`run <map>/<environment> --preview <hash> --input <file> -- …\`. Do not route around this gate.`;
+  if (program === "pass" && verb === "insert") return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}). Write a mapped pass entry through the runner: \`node ${RUNNER} input <map>/<environment> -- ${typed}\` makes a 0600 file and the user fills it in their own editor, then \`preview <map>/<environment> --input <file> -- …\`, its output quoted to the user, then \`run <map>/<environment> --preview <hash> --input <file> -- …\`. Do not route around this gate.`;
   const blocked = NO_RUNNER[program];
   if (blocked) return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}; ${targetText(finding)}), and infra-run.mjs has no path for ${finding.argv[0]}: ${blocked}. Tell the user what you need and let them run it; do not route around this gate.`;
   const mode = finding.cls === "R1" ? "read" : "run";
-  const argv = finding.argv.join(" ").slice(0, 160);
-  const pinned = finding.cls === "P" || finding.cls === "D" ? `. A ${finding.cls} run first needs \`node ${RUNNER} preview <map>/<environment> -- ${argv}\`, its output quoted to the user, then \`run <map>/<environment> --preview <hash>${finding.deploy ? " --sha <40-hex>" : ""} -- …\`` : "";
-  return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}; ${targetText(finding)}). Only metadata reads run raw. Run it through the runner with the deploy environment it targets: \`node ${RUNNER} ${mode} <map>/<environment> -- ${argv}\`${pinned}. Do not route around this gate.`;
+  const pinned = finding.cls === "P" || finding.cls === "D" ? `. A ${finding.cls} run first needs \`node ${RUNNER} preview <map>/<environment> -- ${typed}\`, its output quoted to the user, then \`run <map>/<environment> --preview <hash>${finding.deploy ? " --sha <40-hex>" : ""} -- …\`` : "";
+  return `tedy infra gate: ${shown} is class ${finding.cls}, ${MEANING[finding.cls]} (${finding.why}; ${targetText(finding)}). Only metadata reads run raw. Run it through the runner with the deploy environment it targets: \`node ${RUNNER} ${mode} <map>/<environment> -- ${typed}\`${pinned}. Do not route around this gate.`;
 }
 
 export function runnerCall(segment) {
