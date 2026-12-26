@@ -15,7 +15,7 @@ const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4));
 
 export function readBurstNote(count, minBytes = READ_BURST_MIN_BYTES) {
   const kb = Math.round(minBytes / 1024);
-  return `tedy read-burst: ${count} unbounded Read calls on >=${kb} KB files within 2 min. Narrow targets with Grep (-n) first and pass Read offset/limit to prevent context pressure spikes.`;
+  return `tedy read-burst: ${count} unbounded Read calls on >=${kb} KB files within 2 min. Narrow targets with \`grep -n\` first and pass Read offset/limit to prevent context pressure spikes.`;
 }
 
 function readBurstFile(sessionId, state) {

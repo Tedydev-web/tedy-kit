@@ -3,7 +3,7 @@ import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, readdirSyn
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MORE, worksText } from "./pending-works.mjs";
-import { atomicWriteSync, currentTurn, logGate, openRegularFileReadOnly, readHookInput, readTranscriptTail, redact, safeSliceUtf16, spillHookOutput, toolUses } from "./hook-io.mjs";
+import { atomicWriteSync, currentTurn, fillPluginPath, logGate, openRegularFileReadOnly, readHookInput, readTranscriptTail, redact, safeSliceUtf16, spillHookOutput, toolUses } from "./hook-io.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { loadMaps, PROJECTS_DIR, resolveMap } from "./project-map.mjs";
 import { agendaLine } from "./prior-art-index.mjs";
@@ -308,6 +308,7 @@ function summarizeExternalWrite(cmd) {
 }
 
 const ANSWER_CUT = 140;
+const cutAnswer = (text, max) => (text.length <= max ? text : `${safeSliceUtf16(text, max - 1).trimEnd()}…`);
 
 export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
   if (!Array.isArray(entries) || !entries.length) return "";
@@ -383,7 +384,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
     let room = ANSWER_CUT - 2 * (kept.length - 1);
     const shortestFirst = [...kept.keys()].sort((a, b) => kept[a].length - kept[b].length);
     shortestFirst.forEach((index, done) => {
-      kept[index] = safeSliceUtf16(kept[index], Math.floor(room / (kept.length - done))).trim();
+      kept[index] = cutAnswer(kept[index], Math.floor(room / (kept.length - done)));
       room -= kept[index].length;
     });
     return kept.filter(Boolean).join("; ");
@@ -415,7 +416,7 @@ export function buildCompactionCarryover(entries, { maxChars = 1500 } = {}) {
         text = String(raw ?? "");
       }
     }
-    return safeSliceUtf16(
+    return cutAnswer(
       text
         .replace(/^(?:(?:Created|Completed)\s+At|Duration):[^\n]*\n?/gim, "")
         .replace(/\s+/g, " ")
@@ -692,7 +693,7 @@ function runRoleReminder() {
   const text = lines.filter(Boolean).join("\n");
   logGate({ hook: "role-reminder", decision: text ? "injected-claude" : "empty", role: role ?? null, fastPath: reusedFreshAnchor, session: input?.session_id });
   if (text) {
-    const bounded = spillHookOutput(text, { prefix: "role-reminder" }).text;
+    const bounded = spillHookOutput(fillPluginPath(text), { prefix: "role-reminder" }).text;
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));
   }
 }
@@ -846,7 +847,7 @@ function runPendingHandoffs() {
     const cwd = input.cwd ?? process.cwd();
     const notice = buildSessionStartContext(cwd, { host: "claude", env: process.env });
     if (notice) {
-      const bounded = spillHookOutput(notice, { prefix: "session-start" }).text;
+      const bounded = spillHookOutput(fillPluginPath(notice), { prefix: "session-start" }).text;
       process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: bounded } }));
     }
   } catch (error) {

@@ -1,6 +1,6 @@
 # Working on tedy-kit
 
-This file is the canonical maintainer guide for sessions that evolve `tedy-kit` (or a fork of it) on Claude Code and Google Antigravity (`agy` CLI, Desktop IDE, and T3 Code). `CLAUDE.md` imports this file via `@AGENTS.md`.
+This file is the canonical maintainer guide for sessions that evolve `tedy-kit` (or a fork of it) on Claude Code, Google Antigravity (`agy` CLI, Desktop IDE, and T3 Code) and Codex CLI. `CLAUDE.md` imports this file via `@AGENTS.md`.
 
 For any research, architecture, kit-component change (`triage`, `new`, `update`, `upgrade`, `cut`, `delete`, `audit`), or model-generation calibration, invoke `/tedy:advisor` (`/tedy-advisor` on Antigravity) and follow [plugin/skills/advisor/SKILL.md](plugin/skills/advisor/SKILL.md).
 

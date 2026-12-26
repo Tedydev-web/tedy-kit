@@ -78,7 +78,7 @@ export function evaluate(input, options = {}) {
     if (typeof toolInput.limit === "number" && toolInput.limit > 0) return null;
     const limitBytes = matchesExt(DATA_INDEX_EXT, rawPath, info.target) ? maxDataBytes : maxBytes;
     if (size <= limitBytes) return null;
-    return `tedy context-firewall: reading all of ${rawPath} (${formatSize(size)} > ${formatSize(limitBytes)} limit) without a line bound would flood the session context. Narrow it first with Grep (-n) to locate lines, then call Read with explicit offset and limit.`;
+    return `tedy context-firewall: reading all of ${rawPath} (${formatSize(size)} > ${formatSize(limitBytes)} limit) without a line bound would flood the session context. Narrow it first with \`grep -n\` to locate lines, then call Read with explicit offset and limit.`;
   }
   if (tool !== "Bash" && tool !== "Monitor") return null;
   const command = toolInput.command;
