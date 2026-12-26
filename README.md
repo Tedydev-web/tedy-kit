@@ -14,11 +14,11 @@ The plugin holds no personal or project data. Everything that belongs to one use
 ## Install
 
 ```text
-/plugin marketplace add Tedydev-web/tedy-kit#v0.89.0
+/plugin marketplace add Tedydev-web/tedy-kit#v0.90.0
 /plugin install tedy@tedy-kit
 ```
 
-The `#v0.89.0` pins a release. To move to another one, run `/plugin marketplace remove tedy-kit`, then the two lines above with the new tag; `marketplace update` does not move a pin. Your profile and approvals stay.
+The `#v0.90.0` pins a release. To move to another one, run `/plugin marketplace remove tedy-kit`, then the two lines above with the new tag; `marketplace update` does not move a pin. Your profile and approvals stay.
 
 ### Local release worktree
 
