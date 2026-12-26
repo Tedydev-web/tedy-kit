@@ -1,6 +1,6 @@
 # 0025: The tracker is a port, OpenProject is one pack, and "no tracker" is an adapter
 
-Status: accepted 2026-11-16 (user decision); amends the tracker parts of [ADR 0004](0004-pull-requests-follow-work-packages.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md) and [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md). The kit freeze to 2026-11-26 is lifted for this work by the user's choice.
+Status: accepted 2026-11-16 (user decision); amends the tracker parts of [ADR 0004](0004-pull-requests-follow-work-packages.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md) and [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md). The kit freeze to 2026-11-26 is lifted for this work by the user's choice. Amended by [ADR 0123](0123-a-status-plan-ends-in-the-one-command-that-makes-the-move.md) (`statusPreview` leaves the runtime).
 
 ## Context
 - The user wants the kit to work with OpenProject or with no tracker, wants OpenProject's process and rules kept apart so they are easy to maintain and upgrade, and wants a new tracker to be easy to add later.

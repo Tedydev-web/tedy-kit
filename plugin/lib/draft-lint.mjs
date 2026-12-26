@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, parse, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STATE_DIR } from "./hook-io.mjs";
 import { chatLanguage } from "./labels.mjs";
@@ -106,6 +106,8 @@ export const mapLanguage = (field) => {
 };
 
 export const mapLocator = () => prdLocator(resolveMap(process.cwd())?.map);
+
+export const mapFileName = () => parse(resolveMap(process.cwd())?.file ?? "").name;
 
 async function sourcePins(text, extra, options) {
   const { pins, problems, warnings } = await pinSourcesOf(text, extra, options);

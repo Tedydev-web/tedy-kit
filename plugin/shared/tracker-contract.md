@@ -11,7 +11,7 @@ A tracker is a pack under `plugin/trackers/<type>/`, registered in `plugin/lib/t
 ## The port
 
 - `adapter.mjs`, data only and no I/O (gates import it statically): `type`, `label`, `cli` (the shim name under `plugin/scripts/`, kept stable because settings ask rules and batch files name it), `writeVerbs`, `applyVerbs`, `ref` (`example`, `noneExample`, `hasRef`, `hasNone`, `first`, `format`), `linkedIds`, `token` (`file`, `patterns`, `host`, `reason`) and `summarize` for `publish-batch.mjs --summary`; `runtime` loads the rest. Optional: `ownsGhWrite(args)` with `rawWriteReason`, for a pack whose items GitHub holds, so git-gate denies a raw `gh` write of them in that pack's projects whatever `gates.ghWrites` says.
-- The runtime, imported only by the status scripts and `github-write.mjs pr-body`: `connect`, `gatherFacts` (gets the map's `tracker` block and returns a neutral item `{ id, subject, lock, author, assigneeId }` and the status facts), `statusPreview` (the command line shown before a write), `statusItem` (the batch item that writes one step) and `generatedFor`; optional: `doctor(tracker)`, the pack's rows for `project-map.mjs doctor`. Lock handling stays inside it. Planning stays in core, in `plugin/lib/status-plan.mjs` and `plugin/lib/status-flow.mjs`, so every pack gets the same rules.
+- The runtime, imported only by the status scripts and `github-write.mjs pr-body`: `connect`, `gatherFacts` (gets the map's `tracker` block and returns a neutral item `{ id, subject, lock, author, assigneeId }` and the status facts), `statusItem` (the batch item that writes one step) and `generatedFor`; optional: `doctor(tracker)`, the pack's rows for `project-map.mjs doctor`. Lock handling stays inside it. Planning stays in core, in `plugin/lib/status-plan.mjs` and `plugin/lib/status-flow.mjs`, so every pack gets the same rules.
 - `reference.md`: what the skills call (read one item, the PR body, the reference forms, the no-item line) and everything else specific to the tracker.
 
 ## Required and optional commands
@@ -96,6 +96,6 @@ Read-only without `--apply`: lists the items the last `apply` created, with stat
 
 ## Guarantees
 
-- Every write is preceded by a read-only run of the same command whose `WRITE →` line the user approved.
+- Every write is preceded by a read-only run of the same command whose `WRITE →` line the user approved. A planned status move has its line from `op-status.mjs` or `merged-sweep.mjs` instead, which the user approves in `strict` mode and otherwise reads after the move.
 - An item that changed in the tracker after the preview is never overwritten; the command refuses and asks for a new preview.
 - Exit codes: 0 success, 1 refused or partly failed, 2 usage error.

@@ -58,6 +58,7 @@ test("a batch is moves only when every item sets just status, assignee or accoun
   assert.equal(movesOnly([["openproject.mjs", "set", "1", "--status", "Merged", "--estimate", "4", "--apply"]]), false);
   assert.equal(movesOnly([["openproject.mjs", "set", "1", "2", "--status", "Merged", "--apply"]]), false);
   assert.equal(movesOnly([["github-issues.mjs", "set", "7", "--assignee", "x", "--apply"]]), true);
+  assert.equal(movesOnly([["github-issues.mjs", "set", "7", "--repo", "acme/other", "--status", "closed", "--apply"]]), false);
   assert.equal(movesOnly([["github-write.mjs", "set", "7", "--assignee", "x", "--apply"]]), false);
   assert.equal(movesOnly([]), false);
 });

@@ -8,3 +8,5 @@ export const stateDir = (env = process.env) => env.TEDY_STATE_DIR ?? xdgDir(env.
 export const STATE_DIR = stateDir();
 
 export const KILL_FILE = "infra-off";
+
+export const statusBatchDir = () => join(stateDir(), "status-batches");

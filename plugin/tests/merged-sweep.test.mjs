@@ -179,7 +179,7 @@ async function inboxWorld({ sessions }) {
   return { run, files, repo, state, env, close: () => server.close() };
 }
 
-test("a sweep writes one ready batch under plans/drafts with an item per update, prints its --summary command, which publish-batch runs, and moves the mark; a sweep with nothing new writes none", async () => {
+test("a sweep writes one ready batch under plans/drafts with an item per update, prints the command that runs it, and moves the mark; a sweep with nothing new writes none", async () => {
   const { execFileSync } = await import("node:child_process");
   const world = await inboxWorld({ sessions: [{ name: "PM - Shop", role: "pm" }] });
   try {
@@ -192,13 +192,14 @@ test("a sweep writes one ready batch under plans/drafts with an item per update,
       ["openproject.mjs", "set", "21", "--status", "Closed", "--apply", "--lock", "1"],
       ["openproject.mjs", "set", "22", "--status", "Closed", "--apply", "--lock", "1"],
     ]);
-    const command = out.split("\n").find((line) => line.startsWith("node ") && line.endsWith(" --summary"));
+    const command = out.split("\n").find((line) => line.startsWith("node "));
     assert.ok(command, out);
-    const [, script, batch] = command.split(" ");
+    const [, script, batch, flag] = command.split(" ");
     assert.match(script, /\/scripts\/publish-batch\.mjs$/);
     assert.equal(batch, drafts[0]);
-    const summary = execFileSync(process.execPath, [script, batch, "--summary"], { cwd: world.repo, env: world.env, encoding: "utf8" });
-    assert.match(summary, /OP #21 set status=Closed; 2\) OP #22 set status=Closed/);
+    assert.equal(flag, "--moves");
+    assert.match(command, /OP #21 set status=Closed; 2\) OP #22 set status=Closed"$/);
+    assert.ok(execFileSync(process.execPath, [script, batch, "--summary"], { cwd: world.repo, env: world.env, encoding: "utf8" }).includes(command));
     assert.doesNotMatch(out, /^card: /m);
     assert.deepEqual(await world.files("reports"), []);
     assert.notEqual(readSince("shop", world.state), null);

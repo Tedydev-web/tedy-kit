@@ -1,21 +1,36 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { join, parse } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { atomicWriteSync } from "./hook-io.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { mapRepos } from "./source-pin-git.mjs";
 import { flowOf } from "./status-flow.mjs";
 import { trackerOf } from "./tracker.mjs";
-import { planLines } from "./status-plan.mjs";
+import { batchItems, moveOf, planLine } from "./status-plan.mjs";
+import { statusBatchDir } from "./state-dir.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 
 export function listPullRequests(repo, id) {
   return JSON.parse(execFileSync("gh", ["pr", "list", "--state", "all", "--search", `${id} in:body`, "--limit", "50", "--json", "number,state,baseRefName,title,mergedAt,body,url"], { cwd: repo.dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
 }
 
+const PUBLISH_BATCH = fileURLToPath(new URL("../scripts/publish-batch.mjs", import.meta.url));
+
+export const readyCommand = (file) => execFileSync(process.execPath, [PUBLISH_BATCH, file, "--summary"], { encoding: "utf8" }).trimEnd();
+
+function writeStatusBatch(project, moves, runtime) {
+  const text = `${JSON.stringify({ project, items: batchItems(moves, runtime) }, null, 2)}\n`;
+  const file = join(statusBatchDir(), `${createHash("sha256").update(text).digest("hex").slice(0, 12)}.json`);
+  atomicWriteSync(file, text);
+  return file;
+}
+
 async function main(argv) {
   const at = argv.indexOf("--merging");
   const mergingNumber = at >= 0 ? Number(argv[at + 1]) : null;
-  const ids = argv.filter((arg, index) => /^\d+$/.test(arg) && index !== at + 1);
+  const ids = [...new Set(argv.filter((arg, index) => /^\d+$/.test(arg) && index !== at + 1))];
   if (argv[0] !== "plan" || !ids.length || (at >= 0 && !Number.isInteger(mergingNumber))) {
     console.error("usage: op-status.mjs plan <work package id>... [--started] [--merging <PR number of the repo checked out here>]");
     return 2;
@@ -42,11 +57,23 @@ async function main(argv) {
     if (!here) throw new Error(`--merging needs the checkout of a map repository; ${top} is not one`);
     merging = { repo: here.name, number: mergingNumber };
   }
+  const moves = [];
+  let unread = false;
   for (const id of ids) {
-    const gathered = await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, tracker: map.tracker, started: argv.includes("--started"), merging });
-    for (const line of planLines(gathered, map.tracker, runtime)) console.log(line);
+    let gathered;
+    try {
+      gathered = await runtime.gatherFacts(id, { request: client.request, listPrs: listPullRequests, repos, project: map.tracker.project, tracker: map.tracker, started: argv.includes("--started"), merging });
+    } catch (error) {
+      console.log(`#${id} not planned: ${error.message}`);
+      unread = true;
+      continue;
+    }
+    const move = moveOf(gathered, map.tracker);
+    console.log(planLine(gathered, move));
+    if (!move.skip && !merging) moves.push(move);
   }
-  return 0;
+  if (moves.length) console.log(readyCommand(writeStatusBatch(parse(resolved.file).name, moves, runtime)));
+  return unread ? 1 : 0;
 }
 
 export function run() {

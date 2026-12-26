@@ -11,8 +11,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - cost: 47 entries
 - evals: 44 entries
 - frontend: 5 entries
-- governance: 41 entries
-- guardrails: 69 entries
+- governance: 42 entries
+- guardrails: 70 entries
 - infra: 11 entries
 - platform: 45 entries
 - product-pm: 10 entries
@@ -1064,6 +1064,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [MrLesk/Backlog.md](mrlesk-backlog-md.md): you show a person what waits on them across repositories, or decide where finished work files go
   - Show what waits on the person apart from the full list, and move a finished file out of the working folder without deleting it
   - Its tasks carry an id in the file, so grouping is given. Drafts here carry none, so the chat that makes a file is recorded instead.
+- [opentofu/opentofu](opentofu-opentofu.md): a command plans a change to a shared record and another command applies it
+  - The plan is saved, and its output ends in the complete command that applies this very file
+  - A saved plan is refused once the state has moved on, so a ready command is safe to leave lying
+  - Without a saved plan the output says that nothing guarantees the same actions
 - [openwt-vn/owlet-lens](openwt-vn-owlet-lens.md): building review follow-up that reads replies, closes or reopens threads, or turns repeated dismissals into proposed rules
   - Auto-close only when the bot has the last word and the thread's line is in the current diff. A finding that vanishes because of sampling drift or a model swap is no proof of a fix
   - A dev reply that says only "no" is not a dismissal. Require a reason, and default to still open when unsure
@@ -1438,6 +1442,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Honor Codex `0.179.0` strict hook wire envelopes (`SessionStart(compact)` queued after compaction, `#[serde(deny_unknown_fields)]` on `PostToolUse` and matcher-less `Stop` `{ decision
 - [openqodex/openqodex](openqodex.md): you verify reviewer source quotes deterministically (`±2` line window), compare planted-bug vs real-PR recall, or prevent fail-open `incomplete` review receipts
   - Verify reviewer source quotes mechanically within a `±2` line window (`verifyFindingQuotes`), never treat planted-bug scores as real-PR proof, and keep errored/`BLOCKED` reviewer lenses fail-visible (`ADR 0057`)
+- [opentofu/opentofu](opentofu-opentofu.md): a command plans a change to a shared record and another command applies it
+  - The plan is saved, and its output ends in the complete command that applies this very file
+  - A saved plan is refused once the state has moved on, so a ready command is safe to leave lying
+  - Without a saved plan the output says that nothing guarantees the same actions
 - [oraios/serena](oraios-serena.md): you consider a hook that nudges or refuses a tool call to change which tool the agent picks, or weigh what a refusal costs when the command also did other work
   - A refusal drops the whole command, so a gate should refuse for what a command does and not for how it is spelled
 - [orwa-mahmoud/nightshift](orwa-mahmoud-nightshift.md): designing an unattended or long agent run that must not stop early, must park owner decisions instead of asking, and must leave a per-item receipt

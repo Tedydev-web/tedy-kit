@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { evaluate } from "../gates/git-gate.mjs";
 import { ALL_GATES_ON } from "../lib/hook-io.mjs";
 import { TRACKERS } from "../lib/tracker.mjs";
-import { batchItems, planLines, sweepPlan } from "../lib/status-plan.mjs";
+import { batchItems, moveOf, planLine, sweepPlan } from "../lib/status-plan.mjs";
 import { fakeTracker } from "./fake-tracker-for-tests.mjs";
 import { mappedProfile, tempDir } from "./temp-dir-for-tests.mjs";
 import { spawnSync } from "node:child_process";
@@ -106,11 +106,7 @@ test("a fake tracker's items run through the core plan, sweep and batch with its
   const ids = fakeTracker.linkedIds("GH-7 and GH-8, not OP#9");
   assert.deepEqual(ids, [7, 8]);
   const gathered = await Promise.all(ids.map(async (id) => ({ id, ...(await runtime.gatherFacts(id, { issues })) })));
-  assert.deepEqual(planLines(gathered[0], tracker, runtime), [
-    "#7 Issue [Review] → Verified → Done · merged: fe#3 · Fee shows twice",
-    'node <plugin>/scripts/fake-tracker.mjs move 7 "Verified"',
-    'node <plugin>/scripts/fake-tracker.mjs move 7 "Done"',
-  ]);
+  assert.equal(planLine(gathered[0], moveOf(gathered[0], tracker)), "#7 Issue [Review] → Verified → Done · merged: fe#3 · Fee shows twice");
   const { updates, skipped } = sweepPlan({ gathered, meId: await runtime.connect().me(), tracker });
   assert.deepEqual(skipped, [{ id: 8, why: "assigned to someone else" }]);
   assert.deepEqual(batchItems(updates, runtime), [

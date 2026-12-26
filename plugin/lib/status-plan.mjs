@@ -2,17 +2,17 @@ import { planStatus } from "./status-flow.mjs";
 
 const openPrs = (facts) => facts.prs.filter((pr) => pr.base === pr.integration && pr.state !== "closed");
 
-export function planLines({ item, facts }, tracker, runtime) {
+export function moveOf({ item, facts }, tracker) {
   const plan = planStatus(facts, tracker);
+  if (plan.skip) return { skip: plan.skip };
+  return { id: item.id, subject: item.subject, type: facts.type, from: facts.status, via: plan.via ?? [], to: plan.to, assign: plan.assign === "author" ? item.author : null, lock: item.lock, event: plan.event, prs: openPrs(facts) };
+}
+
+export function planLine({ item, facts }, move) {
   const head = `#${item.id} ${facts.type} [${facts.status}]`;
-  if (plan.skip) return [`${head} skip: ${plan.skip} · ${item.subject}`];
-  const prs = openPrs(facts).map((pr) => `${pr.repo}#${pr.number}`);
-  const assignee = plan.assign === "author" ? item.author : null;
-  const steps = [...(plan.via ?? []), plan.to];
-  return [
-    `${head} → ${steps.join(" → ")}${assignee ? `, assign ${assignee}` : ""} · ${plan.event}${prs.length ? `: ${prs.join(", ")}` : ""} · ${item.subject}`,
-    ...steps.map((status) => runtime.statusPreview(item, status, status === plan.to ? assignee : null)),
-  ];
+  if (move.skip) return `${head} skip: ${move.skip} · ${item.subject}`;
+  const prs = move.prs.map((pr) => `${pr.repo}#${pr.number}`);
+  return `${head} → ${[...move.via, move.to].join(" → ")}${move.assign ? `, assign ${move.assign}` : ""} · ${move.event}${prs.length ? `: ${prs.join(", ")}` : ""} · ${item.subject}`;
 }
 
 export function sweepPlan({ gathered, meId, tracker }) {
@@ -27,9 +27,9 @@ export function sweepPlan({ gathered, meId, tracker }) {
       skipped.push({ id, why: "assigned to someone else" });
       continue;
     }
-    const plan = planStatus(facts, tracker);
-    if (plan.skip) skipped.push({ id, why: plan.skip });
-    else updates.push({ id, subject: item.subject, type: facts.type, from: facts.status, via: plan.via ?? [], to: plan.to, assign: plan.assign === "author" ? item.author : null, lock: item.lock, event: plan.event, prs: openPrs(facts) });
+    const move = moveOf({ item, facts }, tracker);
+    if (move.skip) skipped.push({ id, why: move.skip });
+    else updates.push(move);
   }
   return { updates, skipped };
 }

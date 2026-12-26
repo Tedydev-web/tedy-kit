@@ -35,8 +35,6 @@ export async function gatherFacts(id, { request, listPrs, repos, tracker, starte
   return { item: itemOf(issue, labels), facts };
 }
 
-export const statusPreview = (item, status, assignee) => `node <plugin>/scripts/github-issues.mjs set ${item.id} --status "${status}"${assignee ? ` --assignee "${assignee}"` : ""}`;
-
 export const statusItem = (update, status, assignee, step) => ["github-issues.mjs", "set", String(update.id), "--status", status, ...(assignee ? ["--assignee", assignee] : []), "--apply", "--lock", [update.from, ...(update.via ?? []), update.to][step]];
 
 export function doctor(tracker) {

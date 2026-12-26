@@ -33,6 +33,4 @@ export async function gatherFacts(id, { request, listPrs, repos, project, starte
   return { item: itemOf(workPackage), facts };
 }
 
-export const statusPreview = (item, status, assignee) => `node <plugin>/scripts/openproject.mjs set ${item.id} --status "${status}"${assignee ? ` --assignee "${assignee}"` : ""}`;
-
 export const statusItem = (update, status, assignee, step) => ["openproject.mjs", "set", String(update.id), "--status", status, ...(assignee ? ["--assignee", assignee] : []), "--apply", "--lock", String(update.lock + step)];
