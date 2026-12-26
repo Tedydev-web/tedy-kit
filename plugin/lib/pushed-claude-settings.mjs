@@ -2,25 +2,26 @@ import { execFileSync } from "node:child_process";
 import { secretShaped } from "./public-scan.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
-const LOCAL_SETTINGS = [":(glob,icase)**/.claude/settings.local.json", ":(glob,icase)**/.gemini/settings.local.json"];
+const LOCAL_SETTINGS = [":(top,glob,icase)**/.claude/settings.local.json", ":(top,glob,icase)**/.gemini/settings.local.json"];
 const SETTINGS = [
-  ":(glob,icase)**/.claude/settings*.json",
-  ":(glob,icase)**/.gemini/settings*.json",
-  ":(glob,icase)**/.mcp.json",
-  ":(glob,icase)**/mcp_config.json",
-  ":(glob,icase)**/.agents/hooks.json",
-  ":(glob,icase)**/.agent/hooks.json",
-  ":(glob,icase)**/_agents/hooks.json",
-  ":(glob,icase)**/_agent/hooks.json",
-  ":(glob,icase)**/.antigravity-plugin/*.json",
+  ":(top,glob,icase)**/.claude/settings*.json",
+  ":(top,glob,icase)**/.gemini/settings*.json",
+  ":(top,glob,icase)**/.mcp.json",
+  ":(top,glob,icase)**/mcp_config.json",
+  ":(top,glob,icase)**/.agents/hooks.json",
+  ":(top,glob,icase)**/.agent/hooks.json",
+  ":(top,glob,icase)**/_agents/hooks.json",
+  ":(top,glob,icase)**/_agent/hooks.json",
+  ":(top,glob,icase)**/.antigravity-plugin/*.json",
 ];
+const MAKES_NAME = { branch: /^/, tag: /^/, checkout: /^-[a-zA-Z]*[bB]$/, switch: /^(?:-[a-zA-Z]*[cC]|--(?:force-)?create)$/, worktree: /^-[bB]$/ };
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 const MAX_PATCH = 64 * 1024 * 1024;
-const PATCH = ["-c", "core.bigFileThreshold=512m", "log", "-p", "-U0", "--root", "--no-relative", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
+const PATCH = ["-c", "core.bigFileThreshold=512m", "log", "-p", "-U0", "--inter-hunk-context=0", "--root", "--no-relative", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
 const SHOWN = 5;
 
 function git(dir, args, maxBuffer = MAX_PATCH, extraEnv = {}) {
-  return execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], {
+  return execFileSync("git", [...SAFE_GIT_FLAGS, "--no-replace-objects", "-C", dir, ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
     maxBuffer,
@@ -43,17 +44,25 @@ function patchOf(args, run) {
   return patch + (run(["-c", "core.attributesFile=/dev/null", ...PATCH, ...args], { GIT_ATTR_SOURCE }) ?? "");
 }
 
-function pushedRange(args, dir) {
+function pushedRange(args, dir, earlier) {
   const words = args.filter((arg, at) => !arg.startsWith("-") && !PUSH_VALUE_FLAGS.has(args[at - 1]));
   const upstream = tryGit(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])?.trim();
   const remote = words[0] ?? upstream?.split("/")[0] ?? "origin";
   const refspecs = words.slice(1).filter((word) => word !== "tag").map((refspec) => refspec.replace(/^\+/, ""));
-  const sent = refspecs.filter((refspec) => !/^:./.test(refspec));
-  const deletes = args.some((arg, at) => (arg === "-d" || arg === "--delete") && !PUSH_VALUE_FLAGS.has(args[at - 1]));
-  if (deletes || (refspecs.length && !sent.length)) return null;
-  const commitOrHead = (name) => (tryGit(dir, ["rev-parse", "--verify", "--quiet", `${name}^{commit}`]) ? name : "HEAD");
-  const sources = args.some((arg) => /^--(?:all|branches|mirror)$/.test(arg)) ? ["--branches"] : sent.map((refspec) => refspec.split(":")[0]).filter(Boolean).map(commitOrHead);
-  return [...(sources.length ? sources : ["HEAD"]), "--not", `--remotes=${remote}`];
+  const sent = refspecs.filter((refspec) => !/^:[^:]+$/.test(refspec));
+  const deletes = args.findLast((arg, at) => /^(?:-d|--(?:no-)?delete)$/.test(arg) && !PUSH_VALUE_FLAGS.has(args[at - 1]));
+  if ((deletes && deletes !== "--no-delete") || (refspecs.length && !sent.length)) return null;
+  const isCommit = (name) => tryGit(dir, ["rev-parse", "--verify", "--quiet", `${name}^{commit}`]) !== null;
+  const startOf = (name) => {
+    if (isCommit(name)) return [name];
+    if (name.includes("*")) return ["--branches"];
+    const made = earlier.findLast(([verb, ...rest]) => rest.includes(name) && rest.some((word) => MAKES_NAME[verb]?.test(word)));
+    const starts = (made ?? []).slice(1).filter((word) => word !== name && !word.startsWith("-") && isCommit(word));
+    return made && !starts.length ? ["HEAD"] : starts;
+  };
+  const names = sent.map((refspec) => refspec.split(":")[0]).filter(Boolean);
+  const sources = args.some((arg) => /^--(?:all|branches|mirror)$/.test(arg)) ? ["--branches"] : names.length ? names.flatMap(startOf) : ["HEAD"];
+  return sources.length ? [...sources, "--not", `--remotes=${remote}`] : null;
 }
 
 export function secretLines(patch) {
@@ -70,7 +79,7 @@ export function secretLines(patch) {
     } else if (line.startsWith("diff --git ")) {
       file = null;
       inHunk = false;
-    } else if (!inHunk && line.startsWith("+++ b/")) file = line.slice("+++ b/".length);
+    } else if (!inHunk && line.startsWith("+++ b/")) file = line.slice("+++ b/".length).replace(/\t$/, "");
     else if (line.startsWith("@@")) {
       inHunk = true;
       number = Number(/\+(\d+)/.exec(line)?.[1] ?? 0);
@@ -82,10 +91,10 @@ export function secretLines(patch) {
   return found;
 }
 
-export function pushedSettingsLeak(args, dir) {
-  const range = pushedRange(args, dir);
+export function pushedSettingsLeak(args, dir, earlier = []) {
+  const range = pushedRange(args, dir, earlier);
   if (!range) return null;
-  const local = tryGit(dir, ["log", "--format=", "--name-only", "--no-renames", "--diff-filter=d", ...range, "--", ...LOCAL_SETTINGS])?.split("\n").find(Boolean);
+  const local = tryGit(dir, ["log", "--root", "--no-relative", "--format=", "--name-only", "--no-renames", "--diff-filter=d", ...range, "--", ...LOCAL_SETTINGS])?.split("\n").find(Boolean);
   if (local) return `tedy gate: this push is refused because its commits add or change \`${local}\`. Rule: a settings.local.json holds one person's permissions, which can carry tokens, and never goes to a remote. Remove it from the unpushed commits (\`git rm --cached\`, add it to .gitignore, then amend or rebase), and push again.`;
   const patch = patchOf([...range, "--", ...SETTINGS], (command, env) => tryGit(dir, command, env));
   const file = patch ? secretLines(patch)[0]?.file : null;
@@ -93,8 +102,8 @@ export function pushedSettingsLeak(args, dir) {
   return null;
 }
 
-export function pushedSecrets(args, dir, maxBuffer = MAX_PATCH) {
-  const range = pushedRange(args, dir);
+export function pushedSecrets(args, dir, earlier = [], maxBuffer = MAX_PATCH) {
+  const range = pushedRange(args, dir, earlier);
   if (!range) return null;
   let tooLarge = false;
   const patch = patchOf([...range, "--"], (command, env) => {
