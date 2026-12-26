@@ -7,7 +7,7 @@ const ALL_EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const MAKES_FILES = new Set(["Write", "Bash"]);
 const SHELL_TOOLS = new Set(["Bash", "Monitor", "PowerShell"]);
 const CTX_INDEX_TOOL = /^mcp__.*__ctx_(?:index|fetch_and_index)$/;
-const HOST_WRITE_TOOL = /^mcp__.+__(?:tool_call|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|\w*(?:pull_?requests?|issues?|reviews?|comments?)\w*)$/;
+const HOST_WRITE_TOOL = /^mcp__.+__(?:tool_call|delegate_task|schedule_task|create_threads|t3_thread_(?:launch|handoff|send|send_attachments)|t3_worktree_handoff|t3_project_clone|t3_mcp_server_update|t3_pending_request|t3_queue|\w*(?:pull_?requests?|issues?|reviews?|comments?)\w*)$/;
 
 export const GATES_IN_DISPATCH = Object.freeze([
   "no-comments-gate",
