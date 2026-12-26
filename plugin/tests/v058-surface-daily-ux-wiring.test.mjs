@@ -54,26 +54,23 @@ test("v0.58.0 Capability 1: universal domain-check, PR readiness flags, and visu
   assert.match(decisionPoints, /html_preview` \+ `html_render/);
 });
 
-test("v0.58.0 Capability 2: automatic WCAG 2.2 AA and --tma ui-layout-check verification is wired and scoped to unauthenticated/public routes", () => {
+test("v0.58.0 Capability 2: the layout check is wired to the session the tester has open, signed in or not", () => {
   const appRun = read("plugin/shared/app-run.md");
   const uiCraft = read("plugin/shared/ui-craft.md");
   const testRunner = read("plugin/agents/test-runner.md");
   const testerSkill = read("plugin/skills/tester/SKILL.md");
 
-  assert.match(appRun, /reachable without sign-in\/auth redirect/);
-  assert.match(appRun, /ui-layout-check\.mjs <url-or-html-file> --width 1280 --height 800 --json/);
-  assert.match(appRun, /--width 390 --height 844 --tma --json/);
-  assert.match(appRun, /Skip `ui-layout-check\.mjs` on auth-gated/);
+  assert.match(appRun, /Measure each changed web or Telegram Mini App screen as section 4 of `<plugin>\/shared\/ui-craft\.md` says, signed in or not/);
   assert.match(uiCraft, /--width 390 --height 844 --tma --json/);
   assert.match(uiCraft, /44x44/);
   assert.match(uiCraft, /focus-outline-suppressed/);
-  assert.match(testRunner, /reachable without sign-in or auth redirect/);
-  assert.match(testRunner, /ui-layout-check\.mjs <local-url> --width 1280 --height 800 --json/);
-  assert.match(testRunner, /--width 390 --height 844 --tma --json/);
-  assert.match(testRunner, /Skip `ui-layout-check\.mjs` on routes behind sign-in/);
-  assert.match(testerSkill, /ui-layout-check\.mjs/);
-  assert.match(testerSkill, /--tma --json/);
-  assert.match(testerSkill, /WCAG 2\.2 AA or `--tma` layout violations/);
+  assert.match(testRunner, /agent-browser --session <your session> set viewport 390 844/);
+  assert.match(testRunner, /ui-layout-check\.mjs --session <your session> --within '<css>' --tma --json/);
+  assert.match(testRunner, /A `clipped-text`, `outside-box`, `horizontal-overflow` or `nothing-rendered` you can see there is a `fail`/);
+  assert.match(testRunner, /the rest goes under `Noticed:` as `<screen>: <kind> <count>`/);
+  assert.match(uiCraft, /--session <session>/);
+  assert.match(testerSkill, /the `Noticed:` line/);
+  assert.match(testerSkill, /under `Noticed:`/);
 });
 
 test("v0.58.0 Capability 3: ADR 0061 single-owner continuity and >50 KB prd-section shard are delegated across all daily skills", () => {
@@ -208,7 +205,7 @@ test("v0.58.0 Cross-host compilation: Antigravity compiled daily skills preserve
     for (const [skillId, needles] of [
       ["tedy-dev", ["studio.mjs risk-map", "session search", "handoff.mjs"]],
       ["tedy-review-pr", ["studio.mjs risk-map", "mergeStateStatus,isCrossRepository", "session search", "handoff.mjs"]],
-      ["tedy-tester", ["ui-layout-check.mjs", "--tma --json", "session search", "handoff.mjs"]],
+      ["tedy-tester", ["the `Noticed:` line", "session search", "handoff.mjs"]],
       ["tedy-reconcile", ["prd-section.mjs shard", "session search", "handoff.mjs"]],
     ]) {
       const file = join(pluginDest, "skills", skillId, "SKILL.md");

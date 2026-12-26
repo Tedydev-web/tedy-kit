@@ -58,7 +58,7 @@ const HELP_TEXT = [
   "  undo [list|pop]                         Inspect or revert recorded reversible actions",
   "  map <resolve|get|doctor|...>            Query or validate central project maps",
   "  domain-check [--base <r>] [--head <r>]  Run deterministic domain & topology diff hazard scanner",
-  "  ui-check <url|file.html> [--width <px>] Audit live DOM overflow, tap targets, and oklch contrast via CDP",
+  "  ui-check <url|file.html> | --session <name> Audit live DOM overflow, cut text, tap targets, and oklch contrast",
   "  digest                                  Generate weekly engineering & kit outcome digest",
   "  help [--live] [--json]                  Show CLI usage or read-only live profile, map, and skill state",
 ].join("\n");

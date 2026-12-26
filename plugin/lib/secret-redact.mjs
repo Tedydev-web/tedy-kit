@@ -3,7 +3,18 @@ import { stripInvisibleAndControls } from "./unicode-safety.mjs";
 const MAX_REDACT_INPUT_CHARS = 1_048_576;
 const SECRET_ASSIGNMENT = /((?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret|token|secret|password|authorization|(?:set-)?cookie)(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?|--(?:api[_-]?key|access[_-]?token|token|secret|password)\s+(?:\\?["'])?)(?!process\.env\b|import\.meta\.env\b|os\.environ\b|env\[|(?:string|number|boolean|null|undefined)\b)((?:(?:Basic|Bearer)\s+)?[^\s"'\\&,;{}]{4,})/gi;
 export const SECRET_SHAPE = /(?:(?<=\\[nrtbf"'])|\b)(?:eyJ[\w-]{10,2000}\.[\w.-]*|[A-Fa-f0-9]{32,}|(?:Basic|Bearer) [\w.~+/=-]{16,}|gh[pousr]_\w{20,}|figd_[\w-]{20,}|figur?_[\w-]{20,}|github_pat_\w{20,}|GOCSPX-[\w-]{20,}|1\/\/[\w-]{30,}|ya29\.[\w.-]{20,}|AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{30,}|hf_[A-Za-z0-9]{20,}|xapp-[\w-]{15,}|ctx7sk-[\w-]{15,}|AGE-SECRET-KEY-1[A-Z0-9]{40,}|LS0tLS1CRUdJTi[A-Za-z0-9+/=]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}|sk-[\w-]{20,}|(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{20,}|xox[abposr]-[\w-]{10,}|npm_[A-Za-z0-9]{30,}|glpat-[\w-]{20,}|SG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}|pypi-[A-Za-z0-9_-]{20,}|dckr_pat_[A-Za-z0-9_-]{20,}|do[por]_v1_[a-f0-9]{64}|https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]{8,}\/B[A-Z0-9]{8,}\/[A-Za-z0-9]{20,}|https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{60,}|[MN][A-Za-z0-9_-]{23,27}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,38}|lin_api_[A-Za-z0-9]{30,}|pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_-]{20,}|pplx-[A-Za-z0-9]{32,}|sbp_[A-Fa-f0-9]{40})|(?<![A-Za-z0-9])[A-Fa-f0-9]{32,}|(?<!\d)\d{8,10}(?::|%3[Aa])AA[A-Za-z0-9_-]{33}|(?:(?<=\\[nrtbf"'])|\b)0x[A-Fa-f0-9]{64,}/g;
-const URL_CREDENTIALS = /([a-z][\w+.-]{0,30}:\/\/)(?:([^\s/:@\\]+:)[^\s/@\\]+|[^\s/:@\\]{16,})@/gi;
+const COOKIE_HEADER = /((?:set-)?cookie(?:\\?["'])?\s{0,8}[:=]\s{0,8})(\[(?:[^\]]|\](?==))*|\\?(["'])(?:(?!\3|\\[rn])[^\r\n])*|(?:(?!\\[rn])[^\r\n])*)/gi;
+const COOKIE_PAIR = /((?:^|[;,["'])\s{0,8}(?!(?:path|domain|expires|max-age|samesite|priority)=)[^\s=;,"'[]+=)("[^"\r\n]*"|[^\s;,"']{4,})/gi;
+const NAMED_VALUE = /("name"\s{0,40}:\s{0,40}"([^"\\]{1,80})"\s{0,40},\s{0,40}"value"\s{0,40}:\s{0,40}")((?:[^"\\]|\\.){6,})/gi;
+const SECRET_NAME = /(?:^|[_-])(?:authorization|api[_-]?key|token|secret|password|session(?:[_-]?id)?|init[_-]?data)$/i;
+const COOKIE_LIST = /("cookies"\s{0,40}:\s{0,40}\[)([^\]]+)/gi;
+const AUTH_SCHEME = /(authorization(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?)[a-z][\w-]{1,20}\s{1,8}(?=[^\s"'\\]*\d)([^\s"'\\]{8,})/gi;
+const NAMED_KEY = /((?:secret|private|auth)[_-]?key(?:\\?["'])?\s{0,8}[:=]\s{0,8}|\bpassphrase(?:\\?["'])?\s{0,8}[:=]\s{0,8})("[^"\r\n]{4,}"|'[^'\r\n]{4,}'|[^\s"'\\&,;{}]{4,})/gi;
+const NAMED_PASSWORD = /((?<![\p{L}\p{N}])(?:pass|passwd|pwd|mật khẩu)(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?)(?=[^\s"'\\&,;{}]*\d)(?=[^\s"'\\&,;{}]*[a-z])([^\s"'\\&,;{}/][^\s"'\\&,;{}]{3,})/giu;
+const CURL_USER = /(\bcurl\b[^\r\n]{0,400}?\s(?:-u|--user)[ =]?["']?[^\s:"']{1,80}:)([^\s"']+)/g;
+const PLAIN_VALUE = /^[(<[]?(?:none|missing|absent|required|invalid|expired|empty|set|unset|must|wrong|incorrect|valid|hidden|filled)[.)>\]!]*$/i;
+const COIN = /^[a-z]{2,10}[.)\]!]*$/i;
+const URL_CREDENTIALS = /([a-z][\w+.-]{0,30}:\/\/)(?:([^\s/:@\\]*:)[^\s/@\\]+|[^\s/:@\\]{16,})@/gi;
 const PINNED_GITHUB_SHA = /(github\.com\/[\w.-]+\/[\w.-]+\/(?:blob|tree|commit)\/)[0-9a-f]{40}(?![0-9A-Fa-f])/g;
 const SWEEP_RECEIPT_SHA = /^(sweep-receipt: sha256:)[0-9a-f]{16,64}(?=\s+\()/gm;
 const LONG_HEX = /\b[A-Fa-f0-9]{32,}\b/g;
@@ -131,7 +142,7 @@ function learnSecret(learned, raw, minLen = 8) {
   if (clean !== val && clean.length >= minLen && clean !== "***" && !/^\*+$/.test(clean)) learned.add(clean);
 }
 
-function redactPass(str, learned) {
+function redactPass(str, learned, { keep = () => false, learn = () => true } = {}) {
   return redactPemLines(str)
     .replace(URL_CREDENTIALS, (_, scheme, userColon, offset, full) => {
       const hit = full.slice(offset, offset + _.length);
@@ -139,9 +150,10 @@ function redactPass(str, learned) {
       learnSecret(learned, cred, 8);
       return `${scheme}${userColon ?? ""}***@`;
     })
-    .replace(SECRET_ASSIGNMENT, (_, prefix, secretVal) => {
+    .replace(SECRET_ASSIGNMENT, (whole, prefix, secretVal) => {
       const raw = String(secretVal ?? "").replace(/^(?:Basic|Bearer)\s+/i, "").trim();
-      learnSecret(learned, raw, 8);
+      if (keep(prefix, raw)) return whole;
+      if (learn(raw)) learnSecret(learned, raw, 8);
       return `${prefix}***`;
     })
     .replace(SECRET_SHAPE, (match) => {
@@ -161,17 +173,41 @@ function applyLearnedRedaction(text, learned) {
   return out;
 }
 
-export function redact(text) {
+const mixed = (value) => /\d/.test(value) && /[a-z]/i.test(value);
+const plainValue = (name, value) => PLAIN_VALUE.test(value) || (/token\W*$/i.test(name) && COIN.test(value));
+
+export function redactCited(text) {
+  const learned = new Set();
+  const hide = (value) => {
+    if (PLAIN_VALUE.test(value)) return value;
+    const secret = value.replace(/^[a-z][\w-]{1,20}\s+/i, "");
+    if (mixed(secret)) learnSecret(learned, secret);
+    return "***";
+  };
+  const hideQuoted = (value) => (/^["']/.test(value) ? value[0] + hide(value.slice(1, -1)) + value[0] : hide(value));
+  const pairs = (value) => value.replace(COOKIE_PAIR, (_, name, secret) => name + hide(secret));
+  const masked = text
+    .replace(NAMED_VALUE, (whole, head, name, value) => (/cookie$/i.test(name) ? head + pairs(value) : SECRET_NAME.test(name) ? head + hide(value) : whole))
+    .replace(COOKIE_LIST, (_, head, body) => head + body.replace(/("value"\s{0,40}:\s{0,40}")((?:[^"\\]|\\.)+)/gi, (_, before, value) => before + hide(value)))
+    .replace(COOKIE_HEADER, (_, head, body) => head + pairs(body))
+    .replace(AUTH_SCHEME, (_, head, value) => head + hide(value))
+    .replace(NAMED_KEY, (_, head, value) => head + hideQuoted(value))
+    .replace(NAMED_PASSWORD, (_, head, value) => head + hide(value))
+    .replace(CURL_USER, (_, head, value) => head + hide(value));
+  return redact(applyLearnedRedaction(masked, learned), { keep: plainValue, learn: mixed });
+}
+
+export function redact(text, rules) {
   const str = String(text ?? "");
   if (str.length > MAX_REDACT_INPUT_CHARS) {
     return `[REDACTED_OVERSIZE_PAYLOAD:${str.length}B]`;
   }
   const learned = new Set();
-  const pass1 = redactPass(str, learned);
+  const pass1 = redactPass(str, learned, rules);
   const cleaned = stripInvisibleAndControls(pass1);
   let out = pass1;
   if (cleaned !== pass1) {
-    const cleanedPass = redactPass(cleaned, learned);
+    const cleanedPass = redactPass(cleaned, learned, rules);
     const cleanedRedacted = learned.size > 0 ? applyLearnedRedaction(cleanedPass, learned) : cleanedPass;
     if (cleanedRedacted !== cleaned) out = cleanedRedacted;
   }

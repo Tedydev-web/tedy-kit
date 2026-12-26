@@ -1,10 +1,11 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { buildAntigravityPlugin, compileRulesForAgy } from "../lib/antigravity-build.mjs";
 import { dispatchAntigravityHook } from "../lib/antigravity-hook.mjs";
+import { buildCodexPlugin } from "../lib/codex-build.mjs";
 import { languageReminder } from "../lib/session-hooks.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -45,6 +46,18 @@ const CLAUDE_FORBIDDEN_IN_SKILLS_AND_AGENTS = [
   { name: "Antigravity run_command flags in Claude skills/agents", re: /\b(?:WaitMsBeforeAsync|IsDaemon)\b/ },
   { name: "Antigravity hyphen-prefixed skill slash syntax in Claude skills/agents", re: new RegExp(`/tedy-(?:${SKILL_ALT})\\b`) },
 ];
+
+test("every <plugin> path a page names exists in the build that ships the page, on each host", () => {
+  const codex = join(tempDir("tedy-paths-codex-"), "plugins", "tedy");
+  const agy = join(tempDir("tedy-paths-agy-"), "plugins", "tedy");
+  buildCodexPlugin(codex, { sourceDir: PLUGIN_ROOT });
+  buildAntigravityPlugin(agy, { sourceDir: PLUGIN_ROOT });
+  for (const root of [PLUGIN_ROOT, codex, agy]) {
+    const named = walkMarkdownFiles(root).flatMap((page) => [...readFileSync(page, "utf8").matchAll(/(?:<plugin>|\$\{CLAUDE_PLUGIN_ROOT\})\/([\w./-]*[\w-]\.(?:md|mjs|json|js))/g)].map(([, path]) => [relative(root, page), path]));
+    assert.ok(named.length > 100, `${named.length} paths in ${root}`);
+    assert.deepEqual(named.filter(([, path]) => !existsSync(join(root, path))), []);
+  }
+});
 
 test("compiled Antigravity bundle and compiled rules contain zero leaked Claude-exclusive syntax", () => {
   const bundleDir = join(tempDir("tedy-purity-agy-"), "tedy");

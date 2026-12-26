@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, readSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readSync, closeSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SECRET_SHAPE } from "./secret-redact.mjs";
+import { SECRET_SHAPE, redactCited } from "./secret-redact.mjs";
 import { appRunStatus, clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
 import { canonicalSha256 } from "./canonical-json.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -14,8 +14,10 @@ import { TRUST_STATES, isIsoCalendarDate, isValidDiffHash, normalizeTrustRecord,
 
 export { TRUST_STATES, normalizeTrustRecord, summarizeTrustGraph };
 
-const MEDIA_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4" };
+const MEDIA_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4", ".txt": "text/plain", ".log": "text/plain", ".json": "text/plain" };
 export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+const MAX_TEXT_BYTES = 20 * 1024;
+const TEXT_ENDINGS = Object.keys(MEDIA_TYPES).filter((ending) => MEDIA_TYPES[ending] === "text/plain").join(", ");
 const NARROW_PX = 520;
 const STATUSES = ["seen", "fail", "not-run", "error"];
 export const VERDICT_EXIT_CODES = Object.freeze({ pass: 0, seen: 0, fail: 1, "not-run": 3, error: 4 });
@@ -90,6 +92,9 @@ const TOKEN_SHAPE = new RegExp(SECRET_SHAPE.source);
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 const CHAIN_ADDRESS = /\b0x[0-9a-fA-F]{40}\b/g;
 const LONG_HEX = /[0-9a-fA-F]{32,}/;
+const HEX_RUN = /(?<![\w-])(?:0x)?[0-9a-fA-F]{32,}(?![\w-])/g;
+const BASE64_RUN = /(?<=["'`=:]\s{0,3})(?=[\w+/]*\d)(?=[\w+/]*[a-z])(?=[\w+/]*[A-Z])[A-Za-z0-9+/]{32,}={0,2}(?![\w+/=-])/g;
+const CODE_RUN = /(?<![\w-])(?=[\w-]*\d)(?:(?=[\w-]*[a-z])(?=[\w-]*[A-Z])[\w-]{32,}|[A-Za-z0-9]{32,})(?![\w-])/g;
 
 const filled = (value) => typeof value === "string" && value.trim() !== "";
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -98,11 +103,37 @@ const secretShaped = (text) => PRIVATE_KEY.test(text) || [TOKEN_SHAPE, LONG_HEX]
 function mediaPath(dir, file) {
   if (!filled(file) || isAbsolute(file)) return null;
   const path = resolve(dir, file);
-  const inside = relative(dir, path);
-  return inside === "" || inside.startsWith(`..${sep}`) || inside === ".." ? null : path;
+  const holds = (folder, target) => {
+    const way = relative(folder, target);
+    return way !== "" && way !== ".." && !way.startsWith(`..${sep}`);
+  };
+  return holds(dir, path) && (!existsSync(path) || holds(realpathSync(dir), realpathSync(path))) ? path : null;
 }
 
-const isVideo = (file) => MEDIA_TYPES[extname(String(file ?? "")).toLowerCase()]?.startsWith("video/") === true;
+const isKind = (kind) => (file) => MEDIA_TYPES[extname(String(file ?? "")).toLowerCase()]?.startsWith(`${kind}/`) === true;
+const isVideo = isKind("video");
+const isText = isKind("text");
+const madeOfWords = (run) => /[G-Z]/.test(run) && (run.match(/[A-Z]?[a-z]{4,}/g) ?? []).join("").length > run.length * 0.6;
+const publicRun = (run) => /^0x[0-9a-f]{40}$/i.test(run) || madeOfWords(run);
+const ends = (run) => (publicRun(run) ? run : `${run.slice(0, /^0x/i.test(run) ? 6 : 4)}…${run.slice(-4)}`);
+const withoutSecrets = (text) => redactCited(text.replace(HEX_RUN, ends)).replace(BASE64_RUN, ends).replace(CODE_RUN, ends);
+
+function plainText(path) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)).replace(ANSI_ESCAPE_RE, "");
+  } catch (error) {
+    if (error.code !== "ERR_ENCODING_INVALID_ENCODED_DATA") throw error;
+    return "\0";
+  }
+}
+
+function textFileProblem(path, file) {
+  const bytes = statSync(path).size;
+  if (bytes > MAX_TEXT_BYTES) return `${file} is ${Math.ceil(bytes / 1024)} KB, above the ${MAX_TEXT_BYTES / 1024} KB limit of a text file; keep the lines that matter`;
+  const text = plainText(path);
+  if (text.includes("\0")) return `${file} is not plain UTF-8 text`;
+  return text.trim() ? null : `${file} holds no text`;
+}
 
 function videosIn(dir, depth = 0) {
   if (depth > 3 || !existsSync(dir)) return [];
@@ -341,7 +372,7 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES, required = {
     if (item.status === "seen" || item.status === "fail") {
       text(item.seen, `${here}.seen`);
       if (!list(item.steps).length) found.push(`${here}.steps: an item marked "${item.status}" needs the steps that led to what its media shows, in order`);
-      if (!list(item.media).length) found.push(`${here}.media: an item marked "${item.status}" needs at least one screenshot or video`);
+      if (!list(item.media).length) found.push(`${here}.media: an item marked "${item.status}" needs at least one screenshot, video or text file (${TEXT_ENDINGS}: a request, a response, a console line, an exit code)`);
       for (const key of ["derived", "reason"]) if (item[key] !== undefined) found.push(`${here}.${key}: belongs to a "not-run" or "error" item`);
     }
     if (item.status === "not-run" || item.status === "error") {
@@ -360,16 +391,19 @@ export function problems(manifest, dir, maxBytes = MAX_MEDIA_BYTES, required = {
       unknown(media, MEDIA_KEYS, where);
       text(media.caption, `${where}.caption`, false);
       if (isVideo(media.file) && !filled(media.caption)) found.push(`${where}.caption: a video needs a caption that says what to watch for and at which second`);
+      if (isText(media.file) && !filled(media.caption)) found.push(`${where}.caption: a text file needs a caption that says which line to read and what it shows`);
       const path = mediaPath(dir, media.file);
-      if (!path) found.push(`${where}.file: must be a relative path inside the manifest's folder`);
+      if (!path) found.push(`${where}.file: must be a relative path inside the manifest's folder, and no link to a file elsewhere`);
       else if (!MEDIA_TYPES[extname(path).toLowerCase()]) found.push(`${where}.file: must end in ${Object.keys(MEDIA_TYPES).join(", ")}`);
       else if (!existsSync(path) || !statSync(path).isFile()) found.push(`${where}.file: ${media.file} does not exist`);
       else {
         bytes += statSync(path).size;
+        const unfit = isText(path) && textFileProblem(path, media.file);
+        if (unfit) found.push(`${where}.file: ${unfit}`);
         if (media.marks === undefined) continue;
         if (item.status !== "fail") found.push(`${where}.marks: a mark points at what is wrong, so only a "fail" item carries one`);
         const size = isContactSheet(path) ? null : pngSize(path);
-        if (!size) found.push(`${where}.marks: a mark goes on a PNG screenshot of the page, never on a video, a contact sheet or another image type`);
+        if (!size) found.push(`${where}.marks: a mark goes on a PNG screenshot of the page, never on a video, a contact sheet or another file type`);
         for (const [mark, value] of rows(media.marks, `${where}.marks`)) {
           const spot = `${where}.marks[${mark}]`;
           unknown(value, MARK_KEYS, spot);
@@ -449,8 +483,9 @@ input:checked+label.marked{max-width:var(--full)}
 .note{display:block;color:#991b1b;font-weight:600}.note b{display:inline-block;margin-right:6px}
 figure.narrow:has(input:checked){flex-basis:100%}
 input:checked+label img{max-height:none;cursor:zoom-out}
+pre{margin:0;max-height:520px;overflow:auto;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px;background:#f9fafb;font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 figcaption{font-size:13px;color:#374151}.meta{display:block;color:#6b7280}
-@media print{.card{break-inside:avoid}a{color:inherit}}`;
+@media print{.card{break-inside:avoid}pre{max-height:none}a{color:inherit}}`;
 
 export function render(manifest, dir, lang) {
   const text = labels(lang);
@@ -474,9 +509,11 @@ export function render(manifest, dir, lang) {
     const type = MEDIA_TYPES[extname(path).toLowerCase()];
     const stat = statSync(path);
     const size = type === "image/png" ? pngSize(path) : null;
-    const source = `data:${type};base64,${readFileSync(path).toString("base64")}`;
+    const source = type === "text/plain" ? null : `data:${type};base64,${readFileSync(path).toString("base64")}`;
+    const raw = source ? "" : plainText(path);
+    const printed = withoutSecrets(raw);
     const captured = fill(text["report.captured"], { at: new Date(stat.mtimeMs).toLocaleString(text["doc.locale"], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
-    const meta = [captured, size && `${size.width}×${size.height} px`, `${Math.max(1, Math.round(stat.size / 1024))} KB`, type.startsWith("image/") && text["report.zoom"]].filter(Boolean).join(" · ");
+    const meta = [captured, size && `${size.width}×${size.height} px`, `${Math.max(1, Math.round(stat.size / 1024))} KB`, type.startsWith("image/") && text["report.zoom"], printed !== raw && text["report.hidden"]].filter(Boolean).join(" · ");
     const caption = [(item.status === "not-run" || item.status === "error") && text["report.context"], media.caption].filter(Boolean).map(inline).join(" · ");
     const id = `m${item.number}-${at + 1}`;
     const percent = (part, whole) => `${Number(((part / whole) * 100).toFixed(2))}%`;
@@ -485,7 +522,7 @@ export function render(manifest, dir, lang) {
       : [];
     const notes = marks.map((_, number) => `<span class="note"><b>${number + 1}</b>${inline(media.marks[number].label)}</span>`).join("");
     const fit = marks.length ? ` class="marked" style="--fit:${Math.round(Math.min(size.width, (MAX_SHOT_PX * size.width) / size.height))}px;--full:${size.width}px"` : "";
-    const body = type.startsWith("video/") ? `<video controls preload="metadata" src="${source}"></video>` : `<input type="checkbox" id="${id}" hidden><label for="${id}"${fit}><img src="${source}" alt="${escape(media.caption ?? "")}">${marks.join("")}</label>`;
+    const body = !source ? `<pre>\n${escape(printed)}</pre>` : type.startsWith("video/") ? `<video controls preload="metadata" src="${source}"></video>` : `<input type="checkbox" id="${id}" hidden><label for="${id}"${fit}><img src="${source}" alt="${escape(media.caption ?? "")}">${marks.join("")}</label>`;
     return `<figure class="${size && size.width <= NARROW_PX ? "narrow" : "wide"}">${body}<figcaption>${notes}${caption}<span class="meta">${escape(meta)}</span></figcaption></figure>`;
   };
   const appearance = item => {

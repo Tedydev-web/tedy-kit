@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -225,7 +225,7 @@ test("the manifest is refused when the evidence does not back its claim", () => 
   const dir = folder();
   const refused = (items, pattern, extra) => assert.match(problems(manifest(items, extra), dir).join("\n"), pattern);
   assert.deepEqual(problems(manifest(), dir), []);
-  refused([seen({ media: [] })], /items\[0\]\.media: an item marked "seen" needs at least one screenshot or video/);
+  refused([seen({ media: [] })], /items\[0\]\.media: an item marked "seen" needs at least one screenshot, video or text file/);
   refused([seen({ seen: undefined })], /items\[0\]\.seen: text is missing/);
   refused([notRun({ reason: " " })], /items\[0\]\.reason: text is missing/);
   refused([notRun({ seen: "It worked" })], /items\[0\]\.seen: an item that was not run has nothing seen/);
@@ -281,7 +281,7 @@ test("a failed item needs what was seen and its media, and is shown as failed ah
   const dir = folder();
   const failed = seen({ status: "fail", title: "Header stays in view", media: [{ file: "shots/phone.png", caption: "after a scroll", marks: [{ x: 10, y: 20, width: 300, height: 40, label: "the header row is gone" }] }] });
   assert.deepEqual(problems(manifest([failed]), dir), []);
-  assert.ok(problems(manifest([{ ...failed, media: [] }]), dir).some((line) => /marked "fail" needs at least one screenshot or video/.test(line)));
+  assert.ok(problems(manifest([{ ...failed, media: [] }]), dir).some((line) => /marked "fail" needs at least one screenshot, video or text file/.test(line)));
   assert.ok(problems(manifest([{ ...failed, reason: "no clock" }]), dir).some((line) => /belongs to a "not-run" or "error" item/.test(line)));
   assert.ok(problems(manifest([{ ...failed, status: "failed" }]), dir).some((line) => /must be "seen", "fail", "not-run" or "error"/.test(line)));
   const html = render(manifest([seen(), failed, notRun()]), dir, "en");
@@ -386,6 +386,101 @@ test("a fail may point at what is wrong: a mark on a screenshot, drawn by the re
   assert.match(html, /<label for="m1-1" class="marked" style="--fit:240px;--full:390px">/);
   assert.match(html, /\.mark\{position:absolute;box-sizing:content-box;margin:-5px;padding:3px;border:2px solid #dc2626;/);
   assert.doesNotMatch(render(manifest(), dir, "en"), /<span class="mark|class="marked"/);
+});
+
+test("a result no picture can show is cited as a text file: short, captioned, from the evidence folder, printed as text", () => {
+  const dir = folder();
+  const lines = (text, media = {}, item = {}) => {
+    writeFileSync(join(dir, "reply.txt"), text);
+    return problems(manifest([seen({ media: [{ file: "reply.txt", caption: "line 1: the server refused the order", ...media }], ...item })]), dir).join("\n");
+  };
+  const reply = "POST /orders 422\n{\"error\":\"<b>limit</b>\",\"tx\":\"0x" + "ab12".repeat(16) + "\"}\n";
+  assert.equal(lines(reply), "");
+  for (const name of ["run.log", "reply.json"]) {
+    writeFileSync(join(dir, name), "exit 1\n");
+    assert.equal(lines(reply, { file: name }), "");
+  }
+  assert.match(lines(reply, { caption: undefined }), /media\[0\]\.caption: a text file needs a caption that says which line to read and what it shows/);
+  assert.match(lines(reply, { marks: [{ x: 1, y: 1, width: 10, height: 10, label: "wrong" }] }, { status: "fail" }), /marks: a mark goes on a PNG screenshot of the page/);
+  assert.match(lines(" \n"), /reply\.txt holds no text/);
+  assert.equal(lines("a line\n".repeat(2925)), "");
+  assert.match(lines("a line\n".repeat(3000)), /reply\.txt is 21 KB, above the 20 KB limit of a text file; keep the lines that matter/);
+  assert.match(lines("a\0b\0c\n"), /reply\.txt is not plain UTF-8 text/);
+  assert.match(lines(Buffer.from([0x64, 0xe9, 0x6a, 0xe0, 0x0a])), /reply\.txt is not plain UTF-8 text/);
+  assert.match(lines("a".repeat(20_481)), /reply\.txt is 21 KB, above the 20 KB limit/);
+  const elsewhere = join(tempDir("tedy-evidence-elsewhere-"), "own.txt");
+  writeFileSync(elsewhere, "exit 1\n");
+  symlinkSync(elsewhere, join(dir, "link.txt"));
+  symlinkSync(join(dir, "run.log"), join(dir, "same.txt"));
+  assert.match(lines(reply, { file: "link.txt" }), /media\[0\]\.file: must be a relative path inside the manifest's folder, and no link to a file elsewhere/);
+  assert.equal(lines(reply, { file: "same.txt" }), "");
+  lines(`\u001b[31m${reply}\u001b[0m`);
+  const html = render(manifest([seen({ media: [{ file: "reply.txt", caption: "line 1: the server refused the order" }] })]), dir, "en");
+  assert.match(html, /<figure class="wide"><pre>\nPOST \/orders 422\n\{&quot;error&quot;:&quot;&lt;b&gt;limit&lt;\/b&gt;&quot;,[^<]*<\/pre><figcaption>line 1: the server refused the order<span class="meta">saved [^<]* · 1 KB · secrets of a known shape are masked, long codes shortened<\/span>/);
+  assert.doesNotMatch(html, /<b>limit|data:text|\u001b/);
+});
+
+test("the report masks the secrets of a text file and keeps both ends of a long code", () => {
+  const dir = folder();
+  const printed = (text) => {
+    writeFileSync(join(dir, "reply.txt"), text);
+    const page = manifest([seen({ media: [{ file: "reply.txt", caption: "line 1: the reply" }] })]);
+    assert.deepEqual(problems(page, dir), []);
+    const html = render(page, dir, "en");
+    return [/<pre>\n([\s\S]*?)<\/pre>/.exec(html)[1].replaceAll("&quot;", '"').replaceAll("&#39;", "'"), html.includes("secrets of a known shape are masked, long codes shortened")];
+  };
+  const hex = "0123456789abcdef";
+  const random = "q1W2e3R4t5Y6u7I8o9P0a1S2d3F4g5H6j7";
+  const base64 = "6cvzZ/Rk1JtXo2m+" + "PqL8sYw3dNb7uEa/" + "VfG5hTi9KjA=";
+  const word = "hunter" + "2026";
+  for (const [line, left] of [
+    [`tx 0x${hex.repeat(4)}`, "tx 0x0123…cdef"],
+    [`to EQ${random}Zz9988776655`, "to EQq1…6655"],
+    [`auth_date=1&hash=${hex.repeat(4)}`, "auth_date=1&amp;hash=0123…cdef"],
+    [`authorization: Bearer ${random}`, "authorization: ***"],
+    [`Cookie: theme=dark; sid=a1b2c3d4e5f6`, "Cookie: ***; sid=***"],
+    [`Cookie: a="qu0ted v4lue"; b=z9y8x7w6`, "Cookie: ***; b=***"],
+    [`curl -H 'Cookie: a=1111; b=z9y8x7w6' -H 'Accept: a/b'`, "curl -H 'Cookie: ***; b=***' -H 'Accept: a/b'"],
+    [`"set-cookie": ["sid=a1b2c3d4e5f6; Path=/; SameSite=Strict", "refresh=z9y8x7w6; Priority=High"]`, `"set-cookie": ["sid=***; Path=/; SameSite=Strict", "refresh=***; Priority=High"]`],
+    [`{"name":"authorization","value":"Bearer abc123def456"},{"name": "x-api-key",\n              "value": "k_7h2Jd82kQm"},{"name":"accept","value":"text/html"}`, `{"name":"authorization","value":"***"},{"name": "x-api-key",\n              "value": "***"},{"name":"accept","value":"text/html"}`],
+    [`{"name":"cookie","value":"sid=a1b2c3; theme=dark"},"cookies":[{"name":"sid","value":"a1b2c3"},{"name":"t","value":"x"}]`, `{"name":"cookie","value":"sid=***; theme=***"},"cookies":[{"name":"sid","value":"***"},{"name":"t","value":"***"}]`],
+    [`authorization: tma query_id=AAH1&user=7`, "authorization: ***"],
+    [`authorization: Bearer k9x2m4p7q1w8\n{"device":"d1","session":"k9x2m4p7q1w8"}`, `authorization: ***\n{"device":"d1","session":"***"}`],
+    [`Set-Cookie: sid=k9x2m4p7q1w8; lang=vi-VN\nGET /ws?sid=k9x2m4p7q1w8&lang=vi-VN`, "Set-Cookie: ***; lang=***\nGET /ws?sid=***&amp;lang=vi-VN"],
+    [`"cookie: a=1234\\r\\nset-cookie: sid=k9x2m4p7q1w8"`, `"cookie: ***\\r\\nset-cookie: ***"`],
+    [`x-session-id: ${"18udqro4vksjyrgxql2u0wja9wcqyjwd"}`, "x-session-id: 18ud…yjwd"],
+    [`{"signature":"${base64}"}`, `{"signature":"6cvz…KjA="}`],
+    [`key = ${base64.slice(0, 40)}`, "key = 6cvz…hTi9"],
+    [`{"privateKey":"${base64}","secret_key":"${word}"}`, `{"privateKey":"***","secret_key":"***"}`],
+    [`POST /login {"user":"an","pass":"${word}"}\npasswd=${word}\npwd: ${word}\nmật khẩu: ${word}`, `POST /login {"user":"an","pass":"***"}\npasswd=***\npwd: ***\nmật khẩu: ***`],
+    [`curl -s -u admin:${word} https://x.example/y`, "curl -s -u admin:*** https://x.example/y"],
+    [`redis://:${word}@cache:6379/0`, "redis://:***@cache:6379/0"],
+    ["token: 12500000 sent\nbalance 12500000", "token: *** sent\nbalance 12500000"],
+    [`{"token":"${"jetton"}-usdt"}\nroute /swap/jetton-usdt opened`, '{"token":"***"}\nroute /swap/jetton-usdt opened'],
+    [`GET https://api.telegram.org/bot${"123456789:AA" + "q1W2e3R4t5Y".repeat(3)}/getMe`, "GET https://api.telegram.org/bot***/getMe"],
+    [`x-session-id: ${random}`, "x-session-id: q1W2…H6j7"],
+    [`x-session-id: ${"q1W2abcdefgh" + "Z9x8ijklmnop" + "Q7v6R5t4"}`, "x-session-id: q1W2…R5t4"],
+    [`request: {cookie=[a[b]=1; sid=k9x2m4p7q1w8]}`, "request: {cookie=***; sid=***]}"],
+  ]) assert.deepEqual(printed(`${line}\n`), [`${left}\n`, true]);
+  const pem = printed(`key\n-----BEGIN ${"PRIVATE KEY"}-----\n${"MIIEvQIBADANBgkqhkiG9w0BAQEFAASC".repeat(2)}\nAb+/${random}\n-----END ${"PRIVATE KEY"}-----\nend\n`)[0];
+  assert.equal(pem, "key\n***\nend\n");
+  for (const plain of [
+    'POST /orders 422\n{"id":"7f0c1f6e-3b0b-4c58-9d43-0f6b9ac1d0f3"}\n',
+    "useWithdrawConfirmationDialogController is not a function\n",
+    "at /features/wallet/withdraw-confirmation-dialog-V2-controller.test.ts:10:5\n",
+    "chunk-7f3a9b2c-WithdrawConfirmationDialogController.js 404\n",
+    `to 0x${"Ab12".repeat(10)}\n`,
+    "document.cookie = n; const total=sum(items);\n",
+    '[{"name":"token_symbol","value":"TON"},{"name":"Token amount","value":"1,250.50"},{"name":"password","value":""}]\n',
+    "\nHTTP 500\n",
+    'POST /swap {"token":"USDT","toToken":"tsTON","amount":"12.5"}\n',
+    "GET /me authorization: missing\ncookie: none\nstatus=401 token=missing path=/orders\n",
+    "cookie=absent method=POST path=/orders status=500\n",
+    "client_secret: (set)\nauthorization: Bearer (none)\n",
+    "Password: must be at least 8 characters\npassword: required\n",
+    "pass: 2553\nPASS: login works\nbypass: step2\n",
+    'next="/wallet/TransferHistory/Step2/details/summary"\n',
+  ]) assert.deepEqual(printed(plain), [plain, false]);
 });
 
 test("a check that ran says how it got there: a seen or fail item without steps is refused", () => {

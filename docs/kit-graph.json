@@ -67,6 +67,7 @@
         }
       ],
       "governingHeads": [
+        "0126",
         "0120",
         "0108",
         "0103",
@@ -179,6 +180,7 @@
         }
       ],
       "governingHeads": [
+        "0126",
         "0123",
         "0120",
         "0108",
@@ -354,6 +356,7 @@
         }
       ],
       "governingHeads": [
+        "0126",
         "0120",
         "0108",
         "0103",
@@ -1360,6 +1363,7 @@
         }
       ],
       "governingHeads": [
+        "0126",
         "0120",
         "0108",
         "0103",
@@ -1615,6 +1619,7 @@
         }
       ],
       "governingHeads": [
+        "0126",
         "0120",
         "0108",
         "0103",
@@ -2334,7 +2339,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below). Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below). Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked). Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md).",
       "decisionBullets": [
         "**A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, h",
         "**A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the c",
@@ -2385,9 +2390,14 @@
         {
           "id": "0116",
           "kind": "extends"
+        },
+        {
+          "id": "0126",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
+        "0126",
         "0061"
       ],
       "livePaths": [
@@ -3557,9 +3567,9 @@
       "file": "docs/adr/0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md",
       "title": "Domain and topology diff scanner (`domain-check`), headless Chrome CDP UI layout & `oklch` contrast verifier (`ui-check`), lazy craft pages, and clean-room eval isolation (`Q29`/`Q30`)",
       "date": "2026-12-05",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 3 `v0.48.0` of the Standalone Maturity Roadmap—wiring `domain_profile` and `topology` into `project-map.schema.json` with weakening guards and deterministic `domain-check.mjs`, shipping zero-dependency headless Chrome CDP `ui-layout-check.mjs` plus lazy `ui-craft.md` and `root-cause-debug.md` pages, and closing `Q29`/`Q30` eval leaks in `devops/evals/harness/`). Extends [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md), [ADR 0043](0043-the-devops-eval-reports-its-pass-rate-on-two-denominators.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (AST-lite JSX/template `.toFixed` filter, multiline `catch` scan, `fingerprintFinding`, 2-hop `buildDiffContextPack`, and `verifyFindingQuotes`) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (lexical string/comment masking, 2-step float taint, and optional standalone `ast-grep` wiring), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (making `domain-check.mjs scan` unconditional and wiring `ui-layout-check.mjs --tma --json` into `test-runner.md` and `/tedy:tester`).",
+      "statusLine": "Status: accepted 2026-12-05 (user decisions: approve Wave 3 `v0.48.0` of the Standalone Maturity Roadmap—wiring `domain_profile` and `topology` into `project-map.schema.json` with weakening guards and deterministic `domain-check.mjs`, shipping zero-dependency headless Chrome CDP `ui-layout-check.mjs` plus lazy `ui-craft.md` and `root-cause-debug.md` pages, and closing `Q29`/`Q30` eval leaks in `devops/evals/harness/`). Extends [ADR 0026](0026-maps-are-plain-json-edited-by-hand-and-overrides-pin-their-base.md), [ADR 0043](0043-the-devops-eval-reports-its-pass-rate-on-two-denominators.md), [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md), and [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md). Extended by [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (AST-lite JSX/template `.toFixed` filter, multiline `catch` scan, `fingerprintFinding`, 2-hop `buildDiffContextPack`, and `verifyFindingQuotes`) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (lexical string/comment masking, 2-step float taint, and optional standalone `ast-grep` wiring), and [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (making `domain-check.mjs scan` unconditional and wiring `ui-layout-check.mjs --tma --json` into `test-runner.md` and `/tedy:tester`). Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md).",
       "decisionBullets": [
         "**First-class `domain_profile` & `topology` map fields, weakening guard, shared overlay, and `domain-check.mjs` (`plugin/lib/project-map-schema.mjs`, `plugin/shared/project-map.sch",
         "Adds `domain_profile` (`web2 | fintech-ledger | cex-dex | security-critical`, default `\"web2\"`) and `topology` (`solo | feature-owner | multi-team`, default `\"feature-owner\"`) to `",
@@ -3598,10 +3608,14 @@
         {
           "id": "0085",
           "kind": "extends"
+        },
+        {
+          "id": "0126",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
-        "0073"
+        "0126"
       ],
       "livePaths": [
         "plugin/agents/reviewer.md",
@@ -4592,9 +4606,9 @@
       "file": "docs/adr/0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md",
       "title": "Surface daily user-facing UX capabilities across role skills (`domain-check`, visual PR Risk Map, `--tma` WCAG 2.2 AA auditing, session search/handoff continuity, and `>50 KB` PRD sharding)",
       "date": "2026-12-08",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-08 (user decision: wire three already-built capabilities directly onto the surface of daily `SKILL.md` skills, subagents, and shared capability pages—universal `domain-check` + visual `studio.mjs risk-map` with inline `html_preview`/`html_render`, automatic `ui-layout-check.mjs --tma --json` WCAG 2.2 AA auditing in QA runs, and `tedy.mjs session search` + `handoff.mjs` continuity plus `prd-section.mjs shard`—with zero new underground libraries, gates, or CLIs and every `SKILL.md` strictly under `9,000` characters). Extends [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (three-layer `Infra <-> BE <-> FE` contract spine, `writing-craft.md`, proportional density, and `UNVERIFIED:` compaction/handoff preservation) and [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (surfacing all 7 passive Track 3 craft assets, `Prior ruling applied:` output, `dev` pre-build intent + `## Review Focus`, and read-only `/tedy:setup help`).",
+      "statusLine": "Status: accepted 2026-12-08 (user decision: wire three already-built capabilities directly onto the surface of daily `SKILL.md` skills, subagents, and shared capability pages—universal `domain-check` + visual `studio.mjs risk-map` with inline `html_preview`/`html_render`, automatic `ui-layout-check.mjs --tma --json` WCAG 2.2 AA auditing in QA runs, and `tedy.mjs session search` + `handoff.mjs` continuity plus `prd-section.mjs shard`—with zero new underground libraries, gates, or CLIs and every `SKILL.md` strictly under `9,000` characters). Extends [ADR 0071](0071-unified-tedy-cli-sqlite-fts5-knowledge-search-sha256-bootstrap-session-handoff-and-skill-diet.md), [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md), [ADR 0079](0079-track2-multi-domain-scanning-static-architecture-forensics-search-and-studio-risk-map.md), and [ADR 0083](0083-track6-pr-safety-prd-sharding-wcag-hitl-wizard-and-eval-hardening.md). Extended by [ADR 0086](0086-three-layer-architecture-spine-writing-craft-and-proportional-density.md) (three-layer `Infra <-> BE <-> FE` contract spine, `writing-craft.md`, proportional density, and `UNVERIFIED:` compaction/handoff preservation) and [ADR 0087](0087-pre-coding-discovery-decision-briefs-track3-surfacing-and-setup-help.md) (surfacing all 7 passive Track 3 craft assets, `Prior ruling applied:` output, `dev` pre-build intent + `## Review Focus`, and read-only `/tedy:setup help`). Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md).",
       "decisionBullets": [
         "**Universal `domain-check` + Visual PR Risk Map (`plugin/shared/scripted-checks.md`, `plugin/shared/decision-points.md`, `plugin/skills/review-pr/references/stack-checks.md`, `plug",
         "Run `node <plugin>/scripts/domain-check.mjs scan --base <base> --head <head>` unconditionally across `/tedy:dev` verify (`scripted-checks.md`), `/tedy:review-pr` pre-pass (`stack-c",
@@ -4629,10 +4643,14 @@
         {
           "id": "0087",
           "kind": "extends"
+        },
+        {
+          "id": "0126",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
-        "0085"
+        "0126"
       ],
       "livePaths": [
         "docs/specs/roles.md",
@@ -6821,6 +6839,51 @@
         "plugin/lib/session-hooks.mjs"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0126",
+      "file": "docs/adr/0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md",
+      "title": "The tester measures the screen it has open, and a result no picture can show is cited as text",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "eval-gating",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Amends [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (the page check), [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (when the tester runs it and what counts as a `fail`) and [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md) (what evidence may be); for the tester agent only, the order of the browsers in [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md).",
+      "decisionBullets": [
+        "**`ui-layout-check.mjs --session <name>` measures the screen that is open in the tester's own browser (`plugin/lib/ui-layout-check.mjs`).** It reads the page through `agent-browser",
+        "**Four kinds are a `fail` when the design does not want them:** `horizontal-overflow`, `clipped-text`, `outside-box` and `nothing-rendered`. The width of the phone is the width of ",
+        "**An item in `evidence.json` may cite a text file (`plugin/lib/evidence.mjs`):** up to 20 KB, plain UTF-8, with a caption that says what to read in it. The report shows it as text ",
+        "**The pages carry it.** `plugin/agents/test-runner.md` step 3 gives the exact command, the four kinds and what the measurement cannot see; the tester sets the size of the window an",
+        "**The Chrome of the check works in a temporary folder that the check removes, also when the check is stopped halfway** (`SIGINT`, `SIGTERM`, `SIGHUP`; not `SIGKILL`). Until now eac",
+        "**A port of a layout tool, or one as a dependency.** Five were read. The kit has no runtime dependency, and the ones that find most start a browser of their own, so they meet the s"
+      ],
+      "predecessors": [
+        {
+          "id": "0054",
+          "kind": "amends"
+        },
+        {
+          "id": "0073",
+          "kind": "amends"
+        },
+        {
+          "id": "0085",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0126"
+      ],
+      "livePaths": [
+        "plugin/agents/test-runner.md",
+        "plugin/lib/evidence.mjs",
+        "plugin/lib/ui-layout-check.mjs",
+        "plugin/shared/app-run.md",
+        "plugin/shared/browser-driver.md",
+        "plugin/shared/ui-craft.md",
+        "plugin/skills/tester/SKILL.md"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -8467,6 +8530,24 @@
       "target": "0084",
       "kind": "amends",
       "clause": "Amended by [ADR 0125](0125-the-question-before-a-switch-of-the-model-goes-because-the-host-asks-it.md)"
+    },
+    {
+      "source": "0126",
+      "target": "0054",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md)"
+    },
+    {
+      "source": "0126",
+      "target": "0073",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md)"
+    },
+    {
+      "source": "0126",
+      "target": "0085",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md)"
     }
   ],
   "movedPaths": {
@@ -10688,7 +10769,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -10801,10 +10883,18 @@
         "0088",
         "0087",
         "0086",
-        "0085",
         "0069"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "docs/specs/three-layer-architecture.md": {
@@ -10908,13 +10998,11 @@
         "0098",
         "0093",
         "0087",
-        "0085",
         "0080",
         "0078",
         "0077",
         "0076",
         "0074",
-        "0073",
         "0067",
         "0061",
         "0057",
@@ -10925,6 +11013,23 @@
         "0029"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0028",
           "overriddenOrAmendedBy": [
@@ -10968,19 +11073,27 @@
       ]
     },
     "plugin/agents/test-runner.md": {
-      "totalAdrs": 9,
-      "headAdr": "0111",
+      "totalAdrs": 10,
+      "headAdr": "0126",
       "governingAdrs": [
+        "0126",
         "0111",
         "0103",
         "0095",
         "0091",
-        "0085",
         "0080",
         "0077",
         "0061"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -10989,7 +11102,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -11604,7 +11718,6 @@
         "0076",
         "0075",
         "0074",
-        "0073",
         "0072",
         "0071",
         "0070",
@@ -11624,6 +11737,15 @@
             "0091 (extends)",
             "0100 (extends)",
             "0121 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -11826,7 +11948,6 @@
         "0078",
         "0076",
         "0074",
-        "0073",
         "0067",
         "0064",
         "0048",
@@ -11836,6 +11957,15 @@
       ],
       "partiallyAmendedAdrs": [
         {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
+        {
           "id": "0054",
           "overriddenOrAmendedBy": [
             "0061 (amends)",
@@ -11843,7 +11973,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -11881,7 +12012,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -11978,7 +12110,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -12222,7 +12355,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -12489,12 +12623,20 @@
     },
     "plugin/lib/deploy-tier-edits.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0073",
+      "headAdr": "0037",
       "governingAdrs": [
-        "0073",
         "0037"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0026",
           "overriddenOrAmendedBy": [
@@ -12648,10 +12790,19 @@
         "0078",
         "0076",
         "0075",
-        "0074",
-        "0073"
+        "0074"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/domain-context.mjs": {
@@ -12798,9 +12949,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/evidence.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0104",
+      "totalAdrs": 9,
+      "headAdr": "0126",
       "governingAdrs": [
+        "0126",
         "0104",
         "0102",
         "0101",
@@ -12816,7 +12968,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -13723,7 +13876,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -14431,10 +14585,17 @@
     "plugin/lib/project-map-schema.mjs": {
       "totalAdrs": 6,
       "headAdr": "0073",
-      "governingAdrs": [
-        "0073"
-      ],
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0036",
           "overriddenOrAmendedBy": [
@@ -15071,7 +15232,6 @@
       "headAdr": "0074",
       "governingAdrs": [
         "0074",
-        "0073",
         "0072",
         "0071",
         "0070",
@@ -15079,7 +15239,17 @@
         "0068",
         "0067"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/secret-redact.mjs": {
@@ -15523,13 +15693,13 @@
       "historicalAdrs": []
     },
     "plugin/lib/ui-layout-check.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0104",
+      "totalAdrs": 6,
+      "headAdr": "0126",
       "governingAdrs": [
+        "0126",
         "0104",
         "0078",
-        "0076",
-        "0073"
+        "0076"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -15540,6 +15710,15 @@
             "0091 (extends)",
             "0100 (extends)",
             "0121 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -15784,10 +15963,18 @@
     "plugin/scripts/domain-check.mjs": {
       "totalAdrs": 1,
       "headAdr": "0073",
-      "governingAdrs": [
-        "0073"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/scripts/dual-host-smoke.mjs": {
@@ -16162,7 +16349,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -16171,10 +16359,18 @@
     "plugin/scripts/ui-layout-check.mjs": {
       "totalAdrs": 1,
       "headAdr": "0073",
-      "governingAdrs": [
-        "0073"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/scripts/undo.mjs": {
@@ -16230,20 +16426,37 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 9,
-      "headAdr": "0095",
+      "totalAdrs": 10,
+      "headAdr": "0126",
       "governingAdrs": [
+        "0126",
         "0095",
         "0094",
         "0091",
-        "0085",
         "0080",
-        "0073",
         "0068",
         "0064",
         "0061"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/shared/ast-rules/domain-hazards.yml": {
@@ -16258,9 +16471,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/browser-driver.md": {
-      "totalAdrs": 5,
-      "headAdr": "0091",
+      "totalAdrs": 6,
+      "headAdr": "0126",
       "governingAdrs": [
+        "0126",
         "0091",
         "0080",
         "0064",
@@ -16275,7 +16489,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -16292,7 +16507,6 @@
         "0091",
         "0087",
         "0086",
-        "0085",
         "0076",
         "0069",
         "0067",
@@ -16302,6 +16516,14 @@
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0062",
           "overriddenOrAmendedBy": [
@@ -16347,10 +16569,19 @@
         "0106",
         "0104",
         "0087",
-        "0080",
-        "0073"
+        "0080"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/shared/hitl-wizard.sh": {
@@ -16530,10 +16761,17 @@
     "plugin/shared/project-map.schema.json": {
       "totalAdrs": 4,
       "headAdr": "0073",
-      "governingAdrs": [
-        "0073"
-      ],
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0028",
           "overriddenOrAmendedBy": [
@@ -16589,7 +16827,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -16646,10 +16885,19 @@
       "headAdr": "0106",
       "governingAdrs": [
         "0106",
-        "0080",
-        "0073"
+        "0080"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/shared/rules-template.md": {
@@ -16679,12 +16927,28 @@
       "governingAdrs": [
         "0101",
         "0087",
-        "0085",
-        "0073",
         "0063",
         "0061"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/shared/setup-advanced.md": {
@@ -16763,7 +17027,6 @@
       "headAdr": "0106",
       "governingAdrs": [
         "0106",
-        "0085",
         "0078",
         "0064",
         "0058",
@@ -16774,6 +17037,14 @@
         "0030"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0025",
           "overriddenOrAmendedBy": [
@@ -16973,15 +17244,32 @@
       "historicalAdrs": []
     },
     "plugin/shared/ui-craft.md": {
-      "totalAdrs": 4,
-      "headAdr": "0088",
+      "totalAdrs": 5,
+      "headAdr": "0126",
       "governingAdrs": [
+        "0126",
         "0088",
-        "0085",
-        "0080",
-        "0073"
+        "0080"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/shared/writing-craft.md": {
@@ -17085,9 +17373,7 @@
         "0106",
         "0101",
         "0087",
-        "0085",
         "0080",
-        "0073",
         "0063",
         "0061",
         "0057",
@@ -17097,6 +17383,23 @@
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0035",
           "overriddenOrAmendedBy": [
@@ -17592,12 +17895,20 @@
     },
     "plugin/skills/devops/evals/harness/eval-options.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0073",
+      "headAdr": "0064",
       "governingAdrs": [
-        "0073",
         "0064"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0028",
           "overriddenOrAmendedBy": [
@@ -17609,13 +17920,21 @@
     },
     "plugin/skills/devops/evals/harness/grade-arm.mjs": {
       "totalAdrs": 4,
-      "headAdr": "0073",
+      "headAdr": "0064",
       "governingAdrs": [
-        "0073",
         "0064",
         "0043"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0028",
           "overriddenOrAmendedBy": [
@@ -17655,13 +17974,21 @@
     },
     "plugin/skills/devops/evals/harness/run-arm.mjs": {
       "totalAdrs": 4,
-      "headAdr": "0073",
+      "headAdr": "0064",
       "governingAdrs": [
-        "0073",
         "0064",
         "0043"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0028",
           "overriddenOrAmendedBy": [
@@ -17676,11 +18003,20 @@
       "headAdr": "0075",
       "governingAdrs": [
         "0075",
-        "0073",
         "0064",
         "0043"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/skills/devops/evals/other-stacks-baseline-261117.json": {
@@ -18367,7 +18703,6 @@
       "governingAdrs": [
         "0110",
         "0088",
-        "0085",
         "0067",
         "0064",
         "0061",
@@ -18379,6 +18714,14 @@
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0062",
           "overriddenOrAmendedBy": [
@@ -18498,7 +18841,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -18635,15 +18979,30 @@
       "governingAdrs": [
         "0088",
         "0087",
-        "0085",
         "0080",
         "0078",
-        "0073",
         "0064",
         "0031",
         "0029"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
+        {
+          "id": "0073",
+          "overriddenOrAmendedBy": [
+            "0074 (extends)",
+            "0075 (extends)",
+            "0085 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0033",
           "overriddenOrAmendedBy": [
@@ -18753,14 +19112,22 @@
       "historicalAdrs": []
     },
     "plugin/skills/tester/SKILL.md": {
-      "totalAdrs": 4,
-      "headAdr": "0085",
+      "totalAdrs": 5,
+      "headAdr": "0126",
       "governingAdrs": [
-        "0085",
+        "0126",
         "0064",
         "0061"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        },
         {
           "id": "0054",
           "overriddenOrAmendedBy": [
@@ -18769,7 +19136,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -19389,7 +19757,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -19464,7 +19833,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -19730,7 +20100,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -20100,7 +20471,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -20400,7 +20772,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -21874,7 +22247,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         },
         {
@@ -22245,7 +22619,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -22267,7 +22642,8 @@
             "0103 (extends)",
             "0108 (extends)",
             "0111 (extends)",
-            "0116 (extends)"
+            "0116 (extends)",
+            "0126 (amends)"
           ]
         }
       ],
@@ -22357,10 +22733,17 @@
     "plugin/tests/v058-surface-daily-ux-wiring.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0085",
-      "governingAdrs": [
-        "0085"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0085",
+          "overriddenOrAmendedBy": [
+            "0086 (extends)",
+            "0087 (extends)",
+            "0126 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/v059-three-layer-spine-and-writing-craft.test.mjs": {
@@ -29533,11 +29916,6 @@
     },
     {
       "from": "plugin/shared/app-run.md",
-      "to": "plugin/scripts/ui-layout-check.mjs",
-      "kind": "cli-call"
-    },
-    {
-      "from": "plugin/shared/app-run.md",
       "to": "plugin/scripts/verify-secret.mjs",
       "kind": "cli-call"
     },
@@ -31253,6 +31631,11 @@
     },
     {
       "from": "plugin/tests/cross-host-purity.test.mjs",
+      "to": "plugin/lib/codex-build.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/cross-host-purity.test.mjs",
       "to": "plugin/lib/session-hooks.mjs",
       "kind": "tests"
     },
@@ -31538,6 +31921,11 @@
     },
     {
       "from": "plugin/tests/domain-check-ui-layout-and-clean-evals.test.mjs",
+      "to": "plugin/lib/cli-registry.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/domain-check-ui-layout-and-clean-evals.test.mjs",
       "to": "plugin/lib/deploy-tier-edits.mjs",
       "kind": "tests"
     },
@@ -31564,6 +31952,11 @@
     {
       "from": "plugin/tests/domain-check-ui-layout-and-clean-evals.test.mjs",
       "to": "plugin/scripts/domain-check.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/domain-check-ui-layout-and-clean-evals.test.mjs",
+      "to": "plugin/scripts/ui-layout-check.mjs",
       "kind": "tests"
     },
     {
