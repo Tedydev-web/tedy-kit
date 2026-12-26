@@ -129,7 +129,7 @@ export function renderKitMapHtml(graph, manifest, { freshness = null, t3Inline =
   .badge.superseded, .badge.archived { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; background: var(--code-bg); padding: 0.1rem 0.35rem; border-radius: 4px; color: var(--text); overflow-wrap: anywhere; }
   .meta { font-size: 0.84rem; color: var(--muted); margin-top: 0.35rem; overflow-wrap: anywhere; }
-  ul.bullets { margin: 0.45rem 0 0 1.15rem; padding: 0; font-size: 0.86rem; color: var(--text); }
+  ul.bullets { margin: 0.45rem 0 0 1.15rem; padding: 0; font-size: 0.86rem; color: var(--text); overflow-wrap: anywhere; }
   .table-wrap { width: 100%; overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
   th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border); vertical-align: top; }

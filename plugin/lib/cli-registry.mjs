@@ -111,19 +111,22 @@ export function isSafeLocalUiCheckArgs(args) {
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return true;
   if (args.some((arg) => arg === "--chrome" || arg.startsWith("--chrome="))) return false;
   let target = "";
+  let session = false;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
-    if ((a === "--width" || a === "--height") && args[i + 1]) {
+    if (a === "--session" || a.startsWith("--session=")) session = true;
+    if (["--width", "--height", "--within", "--session"].includes(a) && args[i + 1]) {
       i += 1;
       continue;
     }
-    if (a.startsWith("--width=") || a.startsWith("--height=") || a === "--json" || a === "--tma") continue;
+    if (/^--(?:width|height|within|session)=/.test(a) || a === "--json" || a === "--tma") continue;
     if (!a.startsWith("-") && !target) {
       target = a;
       continue;
     }
     return false;
   }
+  if (session) return !target;
   return Boolean(target) && !/^[a-z][a-z0-9+.-]*:/i.test(target) && /\.(?:html?|xhtml)$/i.test(target);
 }
 
