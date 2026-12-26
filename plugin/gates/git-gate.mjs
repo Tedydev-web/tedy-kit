@@ -623,6 +623,11 @@ export function commitAttributionRefusal(segment, dir, rawCommand = segment, { c
   return null;
 }
 
+function gitWords(segment, dir) {
+  const [program, ...words] = commandTokens(segment);
+  return program === "git" ? words.slice(gitOptions(words, dir).index) : [];
+}
+
 const repoRootOf = (dir) => realDir(tryGit(dir, ["rev-parse", "--show-toplevel"]) ?? dir);
 
 export function dirtyTreePush(args, dir) {
@@ -878,7 +883,8 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       continue;
     }
     if (action.kind === "push") {
-      const leak = pushedSettingsLeak(action.args, action.dir);
+      const earlier = parts.slice(0, partIndex).filter((part) => !part.comment).map((part) => gitWords(part.text, part.dir));
+      const leak = pushedSettingsLeak(action.args, action.dir, earlier);
       if (leak) return { allow: false, reason: leak };
       if (!committedRoots.size || !committedRoots.has(repoRootOf(action.dir))) {
         const dirty = dirtyTreePush(action.args, action.dir);
@@ -888,7 +894,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (risk) askFor(`tedy gate: ${risk}, which belongs to the user. Allow it only if the user asked for this push.`);
       const store = passStorePush(action.dir);
       if (store) askFor(store);
-      const secrets = pushedSecrets(action.args, action.dir);
+      const secrets = pushedSecrets(action.args, action.dir, earlier);
       if (secrets) asked = { allow: false, ask: true, reason: asked ? `${secrets}\n${asked.reason}` : secrets };
       continue;
     }

@@ -92,15 +92,52 @@ test("the name in a push is read as a commit: a branch named like a folder, a ta
   for (const command of ["git push -u origin docs", "git push origin tag v1", "git checkout -b fix/new && git push -u origin fix/new"]) asked(evaluate(command, work), `\`docs/a.js:1\` (commit ${sha})`);
 });
 
-test("a setting of the user does not hide a commit from the push scan", () => {
-  for (const setting of ["log.showRoot=false", "diff.relative=true", "core.bigFileThreshold=1"]) {
+test("a branch that this very command creates is read from where it starts, and a name that git does not know sends nothing", () => {
+  const { work, git, commit } = workRepo();
+  git("checkout", "-q", "-b", "wip");
+  commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  commit(".claude/settings.local.json", "{}\n");
+  git("push", "-q", "origin", "origin/feat:refs/heads/release");
+  git("fetch", "-q", "origin");
+  for (const start of ["git checkout -q -b fix/new origin/feat", "git switch -q -c fix/new origin/feat", "git branch fix/new origin/feat", "git worktree add -q -b fix/new ../new origin/feat", "git checkout -q --no-track -b fix/new origin/feat && git cherry-pick wip"]) {
+    assert.equal(evaluate(`${start} && git push -u origin fix/new`, work).allow, true, start);
+  }
+  assert.equal(evaluate("git checkout -q release && git push origin release", work).allow, true);
+  assert.equal(evaluate("git push origin nosuch", work).allow, true);
+  git("checkout", "-q", "release");
+  assert.equal(evaluate("git checkout -b fix/new && git push -u origin fix/new", work).allow, true);
+  for (const start of ["git checkout -b fix/new wip", "git switch -c fix/new wip", "git branch fix/new wip", "git branch -m wip fix/new", "git worktree add -b fix/new ../new wip"]) {
+    const result = evaluate(`${start} && git push -u origin fix/new`, work);
+    assert.equal(result.allow, false, start);
+    assert.match(result.reason, /settings\.local\.json/, start);
+  }
+});
+
+test("a setting of the user or a folder below the top does not hide a commit from the push scan", () => {
+  for (const setting of ["log.showRoot=false", "diff.relative=true", "core.bigFileThreshold=1", "diff.interHunkContext=9"]) {
     const { work, git, commit } = workRepo();
     git("checkout", "-q", "--orphan", "first");
     mkdirSync(join(work, "sub"));
     const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
     git("config", ...setting.split("="));
     asked(evaluate("cd sub && git push -u origin first", work), `\`src/config.js:1\` (commit ${sha})`);
+    commit(".claude/settings.local.json", "{}\n");
+    assert.match(evaluate("cd sub && git push -u origin first", work).reason, /is refused because its commits add or change `\.claude\/settings\.local\.json`/, setting);
   }
+});
+
+test("the place is right beside unchanged lines, in a name with a blank, and in a commit that git shows as another one", () => {
+  const { work, git, commit } = workRepo();
+  git("config", "diff.interHunkContext", "9");
+  const token = SECRETS["a GitHub token"];
+  const near = commit("a.txt", `ONE\ntwo\nthree\nfour\nkey ${token}\n`);
+  const blank = commit("my notes.md", `token ${token}\n`);
+  asked(evaluate("git push", work), `\`a.txt:5\` (commit ${near})`, `\`my notes.md:1\` (commit ${blank})`);
+  git("push", "-q", "origin", "feat");
+  const kept = commit("kept.js", `const value = ${token};\n`);
+  git("replace", "HEAD", "HEAD~1");
+  git("reset", "-q", "--hard");
+  asked(evaluate("git push", work), `\`kept.js:1\` (commit ${kept})`);
 });
 
 test("a hidden file that is too large to read does not hide the places found before it", () => {
@@ -108,7 +145,7 @@ test("a hidden file that is too large to read does not hide the places found bef
   commit(".gitattributes", "*.sql -diff\n");
   const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
   commit("dump.sql", "insert into t values (1);\n".repeat(2000));
-  const question = pushedSecrets([], work, 20000);
+  const question = pushedSecrets([], work, [], 20000);
   assert.ok(question.includes(`\`src/config.js:1\` (commit ${sha})`), question);
   assert.match(question, /too large to scan/);
 });
@@ -117,7 +154,7 @@ test("a push that only deletes branches on the remote sends nothing, so the scan
   const { work, git, commit } = workRepo();
   commit("src/config.js", `const value = "${SECRETS["a GitHub token"]}";\n`);
   for (const args of [["origin", "--delete", "old"], ["-d", "origin", "old"], ["origin", ":old"], ["origin", "+:old"]]) assert.equal(pushedSecrets(args, work), null, args.join(" "));
-  for (const args of [["origin", ":old", "feat"], ["origin", ":"], ["-o", "-d", "origin", "feat"]]) assert.match(pushedSecrets(args, work), /src\/config\.js:1/, args.join(" "));
+  for (const args of [["origin", ":old", "feat"], ["origin", ":"], ["-o", "-d", "origin", "feat"], ["origin", ":/change:refs/heads/x"], ["--delete", "--no-delete", "origin", "feat"]]) assert.match(pushedSecrets(args, work), /src\/config\.js:1/, args.join(" "));
   git("checkout", "-q", "-b", "clean", "origin/feat");
   for (const flag of ["--all", "--branches", "--mirror"]) assert.match(pushedSecrets([flag, "origin"], work), /src\/config\.js:1/, flag);
 });
@@ -125,7 +162,7 @@ test("a push that only deletes branches on the remote sends nothing, so the scan
 test("one very long line does not hold up the push scan", () => {
   const { work, commit } = workRepo();
   commit(".gitattributes", "*.data.js -diff\n");
-  commit("a.data.js", `export default "${"aB3-dE5_".repeat(60_000)}";\n`);
+  commit("a.data.js", `export default "${"aB3-dE5_".repeat(60_000)}";\n${"-eyJabcdefghij".repeat(8_000)}\n`);
   const started = process.hrtime.bigint();
   assert.equal(evaluate("git push", work).allow, true);
   const ms = Number(process.hrtime.bigint() - started) / 1e6;
@@ -175,7 +212,7 @@ test("a push that is risky for another reason keeps that reason beside the secre
 test("commits too large to read ask instead of passing unscanned, and a folder that is no repository does not ask", () => {
   const { work, commit } = workRepo();
   commit("big.txt", "x".repeat(20000) + "\n");
-  const question = pushedSecrets([], work, 1024);
+  const question = pushedSecrets([], work, [], 1024);
   assert.match(question, /too large to scan for secret-looking values/);
   assert.equal(pushedSecrets([], work), null);
   assert.equal(pushedSecrets([], tempDir("tedy-no-repo-")), null);
