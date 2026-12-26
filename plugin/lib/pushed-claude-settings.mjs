@@ -16,11 +16,12 @@ const SETTINGS = [
   ":(top,glob,icase)**/.antigravity-plugin/*.json",
 ];
 const MOVES_BRANCHES = new Set(["branch", "checkout", "cherry-pick", "merge", "rebase", "reset", "switch", "symbolic-ref", "tag", "update-ref", "worktree"]);
+const LISTS_OR_DELETES = /^(?:-[dDl]|--(?:contains|delete|list|merged|no-merged|points-at))$/;
 const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 const MAX_PATCH = 64 * 1024 * 1024;
 const PATCH = ["-c", "core.bigFileThreshold=512m", "log", "-p", "-U0", "--inter-hunk-context=0", "--root", "--no-relative", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
 const SHOWN = 5;
-const APART = "The same command moves branches before this push, or the branch name is not written out, so the gate cannot tell what the push sends. Run what comes before it first, then the push as a command of its own with the name written out.";
+const APART = "The same command may move branches before this push, or the branch name is not written out, so the gate cannot tell what the push sends. Run what comes before it first, then the push as a command of its own with the name written out.";
 
 function git(dir, args, maxBuffer = MAX_PATCH, extraEnv = {}, input = "") {
   return execFileSync("git", [...SAFE_GIT_FLAGS, "--no-replace-objects", "-C", dir, ...args], {
@@ -47,23 +48,33 @@ function patchOf(args, run) {
   return patch + (run(["-c", "core.attributesFile=/dev/null", ...PATCH, ...args], { GIT_ATTR_SOURCE }) ?? "");
 }
 
+function movesBranches([verb, ...rest]) {
+  if (!MOVES_BRANCHES.has(verb) || !rest.some((word) => word === "-" || !word.startsWith("-"))) return false;
+  if (verb === "worktree") return rest[0] === "add";
+  if (verb === "branch" || verb === "tag") return !rest.some((word) => LISTS_OR_DELETES.test(word));
+  return !((verb === "checkout" || verb === "reset") && rest.includes("--") && rest.at(-1) !== "--");
+}
+
+function commitsAmong(words, dir) {
+  const kinds = tryGit(dir, ["cat-file", "--batch-check=%(objecttype)"], {}, words.map((word) => `${word}^{commit}\n`).join(""))?.split("\n");
+  return kinds && words.filter((_, at) => kinds[at] === "commit");
+}
+
 function pushOf(args, dir, earlier) {
   const words = args.filter((arg, at) => !arg.startsWith("-") && !PUSH_VALUE_FLAGS.has(args[at - 1]));
   const refspecs = words.slice(1).filter((word) => word !== "tag").map((refspec) => refspec.replace(/^\+/, ""));
   const sent = refspecs.filter((refspec) => !/^:[^:]+$/.test(refspec));
   const deletes = args.findLast((arg, at) => /^(?:-d|--(?:no-)?delete)$/.test(arg) && !PUSH_VALUE_FLAGS.has(args[at - 1]));
   if ((deletes && deletes !== "--no-delete") || (refspecs.length && !sent.length)) return null;
-  const moves = earlier.filter(({ words: [verb, ...rest] }) => MOVES_BRANCHES.has(verb) && rest.some((word) => word === "-" || !word.startsWith("-")));
+  const moves = earlier.filter((call) => movesBranches(call.words));
   const repository = existsSync(dir) ? dir : moves.findLast((move) => move.words[0] === "worktree")?.dir;
   if (!repository) return null;
   const names = sent.map((refspec) => refspec.split(":")[0]).filter(Boolean);
-  const unread = (word) => /[$`]/.test(word);
-  const unsure = moves.length > 0 || names.some(unread);
+  const unsure = moves.length > 0 || names.some((name) => /[$`]/.test(name));
   const heads = [...new Set(moves.map((move) => move.dir))].filter((folder) => folder !== repository).map((folder) => tryGit(folder, ["rev-parse", "HEAD"])?.trim());
   const asked = ["HEAD", ...names, ...heads, ...moves.flatMap((move) => move.words.slice(1))].map((word) => (word === "-" ? "@{-1}" : word)).filter((word) => word && !word.includes("\n"));
-  const kinds = tryGit(repository, ["cat-file", "--batch-check=%(objecttype)"], {}, asked.map((word) => `${word}^{commit}\n`).join(""))?.split("\n") ?? [];
-  const commits = new Set(asked.filter((_, at) => kinds[at] === "commit"));
-  const branches = args.some((arg) => /^--(?:all|branches|mirror)$/.test(arg)) || names.some((name) => name.includes("*")) || moves.some((move) => move.words.some(unread)) ? ["--branches"] : [];
+  const commits = new Set(commitsAmong(asked, repository) ?? commitsAmong(asked.filter((word) => word === "@{-1}" || !/[{:]/.test(word)), repository));
+  const branches = args.some((arg) => /^--(?:all|branches|mirror)$/.test(arg)) || names.some((name) => name.includes("*")) ? ["--branches"] : [];
   const known = unsure || !(names.length || branches.length) ? [...commits] : names.filter((name) => commits.has(name));
   const sources = [...known, ...branches];
   if (!sources.length) return null;
