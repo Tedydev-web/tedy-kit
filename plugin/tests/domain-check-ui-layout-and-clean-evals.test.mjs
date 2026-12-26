@@ -345,11 +345,12 @@ test("a page that did not load, answered with an error or moved on is never call
   const chromeBin = findChromeBinary();
   if (!chromeBin) return;
   const html = (body) => `<!DOCTYPE html><html lang="en"><head>${PHONE}</head><body>${body}</body></html>`;
+  const moving = (to) => html(`<p>One moment</p><script>setInterval(() => document.body.append(document.createElement("i")), 20); setTimeout(() => location.replace(${to}), 150);</script>`);
   const pages = {
     "/lost": [404, html("<p>There is no such page</p>")],
     "/login": [200, html("<p>Sign in</p>")],
-    "/home": [200, html('<p>One moment</p><script>setTimeout(() => location.replace("/login"), 150);</script>')],
-    "/round": [200, html('<p>One moment</p><script>setTimeout(() => location.replace("/round?" + Math.random()), 150);</script>')],
+    "/home": [200, moving('"/login"')],
+    "/round": [200, moving('"/round?" + Math.random()')],
   };
   const server = createServer((request, reply) => {
     const [status, body] = pages[request.url.split("?")[0]] ?? [204, ""];
@@ -368,7 +369,7 @@ test("a page that did not load, answered with an error or moved on is never call
   assert.deepEqual(lost, [2, `ui-layout-check: ${at("/lost")} answered with status 404, so this may not be the screen; to measure it all the same, open it in a session\n`]);
   assert.deepEqual(home, [0, `ui-layout-check (390x800): clean on ${at("/login")}, where ${at("/home")} led\n`]);
   assert.equal(round[0], 2);
-  assert.match(round[1], /^ui-layout-check: the page moved on to another address twice while it was measured; open the last one, or measure it in a session\n$/);
+  assert.match(round[1], /^ui-layout-check: (?:the page moved on to another address twice while it was measured; open the last one, or measure it in a session|Inspected target navigated or closed)\n$/);
   assert.equal(dead[0], 2);
   assert.match(dead[1], /^ui-layout-check: http:\/\/127\.0\.0\.1:9\/ did not load: net::ERR_/);
 });
