@@ -440,7 +440,7 @@ cat '${dir}/reply'
   const refused = (args, change) => check(["--session", "tester-1", ...args], change(page([])));
   const desktop = refused(["--tma"], (reply) => { reply.data.result.viewport.width = 1280; return reply; });
   assert.equal(desktop.status, 2);
-  assert.match(desktop.stderr, /session tester-1 is 1280px wide, and --tma measures a phone screen; run `agent-browser --session tester-1 set viewport 390 844` first/);
+  assert.match(desktop.stderr, /session tester-1 is 1280px wide, and --tma measures a phone screen; run `agent-browser --session tester-1 set viewport 390 664` first/);
   for (const origin of ["about:blank", "chrome-error://chromewebdata/"]) assert.match(refused([], (reply) => ({ ...reply, data: { ...reply.data, origin } })).stderr, /session tester-1 shows an empty page or one that did not load; open the screen in it again/);
   assert.match(refused(["--within", "#gone"], (reply) => ({ ...reply, data: { ...reply.data, result: { error: "nothing on this page matches --within #gone" } } })).stderr, /: nothing on this page matches --within #gone\n$/);
   assert.match(refused([], (reply) => ({ ...reply, data: { ...reply.data, origin: "data:text/html,private" } })).stdout, /: clean on data:\n$/);

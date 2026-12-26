@@ -633,7 +633,7 @@ export function auditSession(session, { tma = false, minTapTargetPx = 24, within
   const reply = ask(["--session", session, "eval", "--stdin"], `(async () => { await ${SETTLE_EXPRESSION}; return { ...${buildDomAuditExpression({ minTapTargetPx, tma, within })}, phoneWidth: ${PHONE_WIDTH_EXPRESSION} }; })()`);
   if (/^(?:about|chrome-error):/.test(reply.data?.origin ?? "")) throw new Error(`session ${session} shows an empty page or one that did not load; open the screen in it again`);
   const { phoneWidth, ...found } = readAudit(reply.data?.result, `in session ${session}`, reply.error);
-  if (tma && found.viewport.width > WIDEST_PHONE) throw new Error(`the window of session ${session} is ${found.viewport.width}px wide, and --tma measures a phone screen; run \`agent-browser --session ${session} set viewport 390 844\` first`);
+  if (tma && found.viewport.width > WIDEST_PHONE) throw new Error(`the window of session ${session} is ${found.viewport.width}px wide, and --tma measures a phone screen; run \`agent-browser --session ${session} set viewport 390 664\` first`);
   if (tma && phoneWidth > WIDEST_PHONE) throw laidOutWide(phoneWidth, found.viewport.width);
   return { ok: withoutFault(found.issues), targetUrl: plainAddress(reply.data.origin), tma, keyboard: "not checked in a session", ...found };
 }
@@ -994,7 +994,7 @@ export async function main(argv = process.argv.slice(2), { cwd = process.cwd() }
     }
   }
   const finalWidth = viewportWidth ?? (tma ? 390 : 1280);
-  const finalHeight = viewportHeight ?? (tma ? 844 : 800);
+  const finalHeight = viewportHeight ?? (tma ? 664 : 800);
   const ownWindow = target || viewportWidth !== null || viewportHeight !== null || chromeBin !== undefined;
   if (session === undefined ? !target : ownWindow) {
     process.stderr.write(`${USAGE}\n`);

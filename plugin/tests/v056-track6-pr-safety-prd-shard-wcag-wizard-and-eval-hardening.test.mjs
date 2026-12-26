@@ -317,7 +317,7 @@ test("ui-layout-check WCAG 2.2 AA contracts, --tma script contract, second-eleme
   assert.equal(cliTma.status, 0, cliTma.stderr);
   const cliParsed = JSON.parse(cliTma.stdout);
   assert.equal(cliParsed.ok, true);
-  assert.deepEqual(cliParsed.viewport, { width: 390, height: 844 });
+  assert.deepEqual(cliParsed.viewport, { width: 390, height: 664 });
 });
 
 test("hitl-wizard.sh passes bash -n, guards options/symlinks/modes/reset-dry-run/prompt_secret, and resumes idempotently", () => {

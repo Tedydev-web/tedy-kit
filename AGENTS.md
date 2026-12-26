@@ -24,7 +24,7 @@ For any research, architecture, kit-component change (`triage`, `new`, `update`,
 - Each `plugin/scripts/<name>.mjs` is a two-line shim; logic lives in `plugin/lib/`, gates in `plugin/gates/`. Use `node scripts/kit-ctl.mjs scaffold <cli|skill> <id>` and `delete <cli|skill> <id>` so `kit.manifest.json`, shims, and tests stay synchronized.
 - Every `plugin/skills/*/SKILL.md` stays at 9,000 characters or fewer (`plugin/tests/skill-size.test.mjs`); move overflow detail into `references/`.
 - Tests start with `import "./test-isolation.mjs"`, allocate scratch directories with `tempDir`, and spawn Node via `process.execPath`.
-- Write multi-line scripts to files (`plans/reports/<task>/probes/` for one-off probes; promote to `plugin/` on second real use) because kit gates reject code they cannot read (a heredoc fed to a shell or with an unquoted tag, a command word built at run time).
+- Write multi-line scripts to files (`plans/reports/<task>/probes/` for one-off probes; promote to `plugin/` on second real use) because kit gates reject code they cannot read (a heredoc fed to a shell or with an unquoted tag, a command word built at run time). Run a probe that deletes files or tries to get out of a sandbox only through `sh scripts/probe-box.sh <folder> <command>`, where the network is off, `$HOME` shows only this repository and the `node` file, read only, and only `<folder>` keeps what is written. Fill `<folder>` with `cp -r`: a local `git clone` makes hard links, and a write through one reaches the original. A socket file outside `$HOME`, `/run` and `/tmp` stays reachable.
 
 ## Checks
 
@@ -36,6 +36,8 @@ npm test
 node plugin/scripts/dual-host-smoke.mjs check
 node plugin/scripts/public-scan.mjs tree . --denylist <your-profile>/public-denylist.txt
 ```
+
+This repository is public, and a commit message or a PR body cannot be taken back: scan the file that holds it with `public-scan.mjs file <path> --denylist …` before `git commit -F` and `gh pr create --body-file` (a `long-hex` hit on a commit id may stay). A release reads the messages since the last tag again.
 
 `npm test` lints commit trailers since the latest tag, ADR prior-art citations, living-spec links and paths, dual-host purity, and manifest sync. CI runs `npm test` on Node 24 for every push and pull request. `release.mjs` (and `--check`) runs `public-scan.mjs` against `docs/public-scan-known.txt` ([ADR 0042](docs/adr/0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md)); clean forks without a personal denylist file pass `--no-denylist` to run built-in secret, email, home-path, and hex scans.
 

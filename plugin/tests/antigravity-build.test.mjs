@@ -83,6 +83,7 @@ test("antigravity-build compiles a complete, self-contained Antigravity plugin b
   assert.match(reviewer, /\n  - manage_task\n/);
   assert.doesNotMatch(reviewer, /call_mcp_tool|grep_search|find_by_name|list_dir/);
   assert.match(reviewer, /send_message/);
+  assert.match(reviewer, /\n## Antigravity delivery\n\nTake the line number of every finding from `rg -n`: `read_file` prints none\.\n/);
 
   const runner = readFileSync(join(target, "agents", "tedy-test-runner.md"), "utf8");
   assert.match(runner, /^---\nname: tedy-test-runner\n/);
@@ -90,6 +91,7 @@ test("antigravity-build compiles a complete, self-contained Antigravity plugin b
   assert.match(runner, /\nmodel: inherit\n/);
   assert.match(runner, /\n  - write_file\n/);
   assert.match(runner, /\n  - edit_file\n/);
+  assert.doesNotMatch(runner, /Take the line number of every finding/);
 
   for (const mdFile of walkMarkdown(target)) {
     const text = readFileSync(mdFile, "utf8");

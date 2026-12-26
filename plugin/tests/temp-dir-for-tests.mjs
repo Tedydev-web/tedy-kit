@@ -8,8 +8,8 @@ process.on("exit", () => {
   for (const dir of made) rmSync(dir, { recursive: true, force: true });
 });
 
-export function tempDir(prefix) {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
+export function tempDir(prefix, parent = tmpdir()) {
+  const dir = mkdtempSync(join(parent, prefix));
   made.push(dir);
   return dir;
 }

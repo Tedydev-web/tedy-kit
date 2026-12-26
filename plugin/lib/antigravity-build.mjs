@@ -157,7 +157,8 @@ function compileAgentFile(text, targetDir, kind) {
     ...tools.map((tool) => `  - ${tool}`),
     "---",
   ].join("\n");
-  const nextBody = `${rewriteMarkdownBody(body, targetDir).trimEnd()}\n\n## Antigravity delivery\n\nSend your complete report back to the spawning conversation with \`send_message\` (passing its conversation ID as \`Recipient\`) before ending your turn.\n`;
+  const lines = isReviewer ? "Take the line number of every finding from `rg -n`: `read_file` prints none.\n\n" : "";
+  const nextBody = `${rewriteMarkdownBody(body, targetDir).trimEnd()}\n\n## Antigravity delivery\n\n${lines}Send your complete report back to the spawning conversation with \`send_message\` (passing its conversation ID as \`Recipient\`) before ending your turn.\n`;
   return `${yaml}\n${nextBody}`;
 }
 

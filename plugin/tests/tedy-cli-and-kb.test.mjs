@@ -14,7 +14,7 @@ import {
 } from "../gates/profile-guard-gate.mjs";
 import { dispatchPreToolUse } from "../lib/gate-dispatch.mjs";
 import { createHandoff, lintHandoffText } from "../lib/handoff.mjs";
-import { getKnowledgeDoc, queryKnowledgeBase, resolveDefaultKbRepo } from "../lib/kb-search.mjs";
+import { getKnowledgeDoc, notesElsewhere, queryKnowledgeBase, resolveDefaultKbRepo } from "../lib/kb-search.mjs";
 import { inspectKit, traceSlice } from "../lib/kit-ctl.mjs";
 import { queryImpact } from "../lib/kit-graph.mjs";
 import { waitingText } from "../lib/pending.mjs";
@@ -359,4 +359,26 @@ test("kb uses the current kit checkout and can retrieve public and private notes
   assert.equal(hits.length, 2);
   for (const hit of hits) assert.equal(getKnowledgeDoc(repo, [hit.id]).docs[0].path, hit.path);
   assert.equal(getKnowledgeDoc(repo, ["note:example"]).docs[0].path, overlay);
+});
+
+test("kb says where the private notes are when the folder it searched has none", () => {
+  const repo = tempDir("tedy-kb-worktree-");
+  const main = tempDir("tedy-kb-main-");
+  for (const dir of [join(repo, "docs/prior-art/notes"), join(main, "docs/prior-art/private/notes")]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(repo, "kit.manifest.json"), "{}");
+  writeFileSync(join(repo, "docs/prior-art/notes/sample.md"), "---\ntitle: Sample note\nread: 2026-12-01\ndomains: evals\n---\nUseful.");
+  const ask = (...words) => spawnSync(process.execPath, [join(REPO, "plugin/scripts/kb-search.mjs"), ...words], { cwd: repo, encoding: "utf8", env: { ...process.env, TEDY_DEV_DIR: main } });
+  const missing = `kb: the private notes were not searched: this folder has none, and ${main} has them\n`;
+  assert.deepEqual([ask("search", "nothing at all").stderr, ask("search", "Sample").stderr, ask("agenda", "Sample").stderr], [missing, missing, missing]);
+  const json = ask("search", "Sample", "--json");
+  assert.equal(json.stderr, missing);
+  const { hits } = JSON.parse(json.stdout);
+  assert.equal(hits.length, 1);
+  const got = ask("get", "note:only-in-the-other-folder");
+  assert.deepEqual([got.status, got.stdout, got.stderr], [1, "kb get: not found (note:only-in-the-other-folder)\n", missing]);
+  assert.deepEqual([["note:only-in-the-other-folder", "--json"], [hits[0].id, "note:only-in-the-other-folder"], [hits[0].id]].map((ids) => ask("get", ...ids).stderr), [missing, missing, ""]);
+  const fork = tempDir("tedy-kb-fork-");
+  assert.deepEqual([[repo, fork], [repo, fork, main], [repo, main, fork]].map((places) => notesElsewhere(repo, places)), [null, main, main]);
+  mkdirSync(join(repo, "docs/prior-art/private"));
+  assert.deepEqual([ask("search", "Sample").stderr, ask("get", "note:missing").stderr, notesElsewhere(repo, [repo, main])], ["", "", null]);
 });

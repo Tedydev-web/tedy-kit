@@ -1,10 +1,13 @@
 import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_KEYS, SKILL_KEYS, assessDocFreshness, docReferenceErrors, frontMatterKeyErrors, hookEventErrors, kitAgents, kitHookEvents, kitTestFiles, skillModelErrors, kitDocFiles, kitRetiredNames, kitSkills, kitSourceFiles, kitTagVersions, retiredReferenceErrors, similarDescriptionErrors, skillDescriptionErrors, skillReferenceErrors, skillSectionErrors, sourceCommentErrors, tagVersionErrors, testProcessExecPathErrors } from "../lib/kit-checks.mjs";
+
+import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -98,6 +101,25 @@ test("the kit's published docs hold no dead link, missing path or out-of-range l
 
 test("no published kit file names a file the kit retired", () => {
   assert.deepEqual(retiredReferenceErrors(kitRetiredNames(REPO)), []);
+});
+
+test("a file counts as retired from the moment its deletion is staged, not only after the commit", () => {
+  const repo = tempDir("tedy-retired-");
+  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.email=t@example.com", "-c", "user.name=t", ...args], { encoding: "utf8" });
+  git("init", "-q");
+  for (const folder of ["plugin/tests", "docs"]) mkdirSync(join(repo, folder), { recursive: true });
+  for (const file of ["plugin/old-name.mjs", "plugin/moved.mjs", "docs/elsewhere.md"]) writeFileSync(join(repo, file), "1;\n");
+  writeFileSync(join(repo, "plugin/tests/uses.test.mjs"), "old-name.mjs moved.mjs elsewhere.md\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "both");
+  assert.deepEqual(retiredReferenceErrors(kitRetiredNames(repo)), []);
+  git("rm", "-q", "plugin/old-name.mjs", "plugin/moved.mjs", "docs/elsewhere.md");
+  writeFileSync(join(repo, "plugin/tests/moved.mjs"), "written again in another folder\n");
+  git("add", ".");
+  const named = ["plugin/tests/uses.test.mjs names the retired old-name.mjs"];
+  assert.deepEqual(retiredReferenceErrors(kitRetiredNames(repo)), named);
+  git("commit", "-q", "-m", "delete");
+  assert.deepEqual(retiredReferenceErrors(kitRetiredNames(repo)), named);
 });
 
 test("every kit skill opens with a persona paragraph, then iron laws, then a not-this-skill section", () => {
