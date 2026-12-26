@@ -30,8 +30,8 @@ Rejected:
 - yonatangross/orchestkit at `22dfd988` (MIT, studied 2026-12-26, via github)
   - card: orchestkit
   - https://github.com/yonatangross/orchestkit/blob/22dfd9883087a6574174cec33ffb1e6b11aa6f60/src/hooks/src/lifecycle/model-switch-consent.ts#L36 "It never asks or denies."
-  - Lesson: another kit prints one line with the price and leaves the choice alone; its author switched `113` times in a month.
-  - Not taken: the line, for two switches in ten days.
+  - Lesson: another kit prints one line with the price for most switches and asks only before one to its dearest models; its author switched `113` times in a month.
+  - Not taken: the line and the question for the dearest models, for two switches in ten days.
 - Anthropic, unhobbling agent harnesses (engineering post, studied 2026-12-26, via web)
   - https://claude.dev/blog/unhobbling-agent-harnesses "removing structure that is no longer helpful"
   - Lesson: with a new model or a new host the first question is what can go.

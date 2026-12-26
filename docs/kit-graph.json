@@ -6775,12 +6775,12 @@
       "position": "enforcement-gates",
       "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Extends [ADR 0117](0117-the-git-gate-reads-literal-heredocs-functions-and-case-branches-and-refuses-a-publish-verb-held-in-a-variable.md) and [ADR 0045](0045-a-push-that-carries-a-secret-looking-value-in-any-file-asks.md); narrows the refusal of virtual files from [ADR 0076](0076-twenty-nine-project-deep-distillation-zero-dep-session-fts-plan-diff-and-three-state-evals.md).",
       "decisionBullets": [
-        "**Only code counts against the limit of `10,000` characters (`plugin/lib/shell-unreadable.mjs`).** `tooLongToCheck` adds up the parts that the reader treats as code and leaves out ",
+        "**Only code counts against the limit of `10,000` characters (`plugin/lib/shell-unreadable.mjs`).** `tooLongToCheck` adds up the parts that the reader treats as code. The text a her",
         "**`$'\\t'`, `$'\\n'` and `$'\\r'` pass where they can only be a separator:** as the value of `IFS=` at the start of a command, and glued to `-d`, `-t` or `-F` (`-t$'\\t'`). Everywhere ",
         "**The context firewall lets ordinary files under `/dev/shm/` and a fixed list of kernel facts pass (`plugin/gates/context-firewall-gate.mjs`).** `environ`, `maps`, `fd`, `root`, `c",
         "**The push scan reads a hidden change once more (`plugin/lib/pushed-claude-settings.mjs`).** It runs the command it always ran. When git answers `Binary files … differ`, it reads t",
-        "**A bot token is found wherever its shape stands (`plugin/lib/secret-redact.mjs`),** eight to ten digits, `:AA` and 33 characters, also right behind a letter.",
-        "**A plain limit of `40,000`.** Commands built to be slow then ran 30 to 73 seconds in the reader. The hook has 60, and on Claude Code it refuses when they are over, but the user wa"
+        "**A bot token is found wherever its shape stands (`plugin/lib/secret-redact.mjs`),** eight to ten digits, `:AA` or `%3AAA`, and 33 characters, also right behind a letter.",
+        "**A gate that fails or runs out of time refuses the call on Codex too:** `onFailure: \"block\"` in `plugin/lib/codex-build.mjs`, read by Codex 0.173 and newer. Three slow shapes are "
       ],
       "predecessors": [
         {
@@ -6799,6 +6799,8 @@
       "livePaths": [
         "plugin/agents/reviewer.md",
         "plugin/gates/context-firewall-gate.mjs",
+        "plugin/lib/bounded-glob.mjs",
+        "plugin/lib/codex-build.mjs",
         "plugin/lib/pushed-claude-settings.mjs",
         "plugin/lib/secret-redact.mjs",
         "plugin/lib/shell-unreadable.mjs"
@@ -12399,9 +12401,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/bounded-glob.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0040",
+      "totalAdrs": 2,
+      "headAdr": "0124",
       "governingAdrs": [
+        "0124",
         "0040"
       ],
       "partiallyAmendedAdrs": [],
@@ -12447,9 +12450,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/codex-build.mjs": {
-      "totalAdrs": 5,
-      "headAdr": "0107",
+      "totalAdrs": 6,
+      "headAdr": "0124",
       "governingAdrs": [
+        "0124",
         "0107",
         "0103",
         "0102",

@@ -26,6 +26,18 @@ test("a path glob still matches, and a token whose braces would expand past the 
   assert.ok(ms < 500, `${ms} ms`);
 });
 
+test("a bracket that never closes is a letter, and thousands of them cost no time", () => {
+  assert.equal(boundedGlobMatch("/a/b[1/c.env", "/a/b[1/*.env"), true);
+  assert.equal(boundedGlobMatch("/a/b/c.env", "/a/[bc]/c.[e]n[v"), false);
+  assert.equal(boundedGlobMatch("/a/b/c.env", "/a/[bc]/c.[e]nv"), true);
+  const open = "a[".repeat(4900);
+  for (const pattern of [open, `${"a[b]".repeat(2400)}${open}`, `${"[".repeat(9850)}`, `${"[]".repeat(4900)}`]) {
+    const [matched, ms] = timed(() => boundedGlobMatch("/a/b/c.env", pattern));
+    assert.equal(matched, false);
+    assert.ok(ms < 500, `${ms} ms`);
+  }
+});
+
 test("the token gate and the secrets gate answer at once on a one-liner full of braces, and still catch a glob", () => {
   const root = tempDir("tedy-glob-");
   const configFile = join(root, CONFIG_NAME);

@@ -591,7 +591,18 @@ test("text a heredoc writes does not count as code, up to 40,000 characters, and
   assert.equal(evaluate(`gh pr merge 12\n${note(39_000)}`, "/w").allow, false);
   assert.match(evaluate(`${note(20_000)}\necho ${"a".repeat(10_001)}`, "/w").reason, /longer than 10000 characters/);
   assert.match(evaluate(`python3 - <<'EOF'\n${"print(1)\n".repeat(1_200)}EOF`, "/w").reason, /longer than 10000 characters/);
-  assert.match(evaluate(note(41_000), "/w").reason, /than 40000 with the text its heredocs write/);
+  assert.match(evaluate(note(41_000), "/w").reason, /than 40000 with it/);
+  assert.match(evaluate(`git commit -m "$(${note(20_000).replace(" > /tmp/notes.md", "")}\n)"`, "/w").reason, /a heredoc inside `\$\( \)` does count/);
+});
+
+test("thousands of empty lines in a heredoc do not hold up the judgement of the commits and the push behind it", () => {
+  for (const line of ["\n", "\r", " \n"]) {
+    const started = process.hrtime.bigint();
+    const result = evaluate(`git commit -F - <<'EOF'\n${line.repeat(20_000 / line.length)}\nEOF\n${"git commit -F -\n".repeat(8)}git push --force origin main`, "/w");
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    assert.equal(result.ask, true, result.reason);
+    assert.ok(ms < 1500, `${ms} ms`);
+  }
 });
 
 test("a tab or a newline written as $'...' passes only as the IFS value at the head of a command or glued to -d, -t or -F", () => {

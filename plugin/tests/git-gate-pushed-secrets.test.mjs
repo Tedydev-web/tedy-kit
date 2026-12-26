@@ -13,6 +13,7 @@ const SECRETS = {
   "a GitHub token": "ghp" + "_" + FILLER,
   "a fine-grained GitHub token": "github" + "_pat_" + FILLER,
   "a Telegram bot token in an address": "https://api.telegram.org/bot" + "123456789:AA" + "Zq9X-w_7Kp2".repeat(3) + "/getMe",
+  "a Telegram bot token whose colon is encoded": "https://api.telegram.org/bot" + "123456789%3AAA" + "Zq9X-w_7Kp2".repeat(3) + "/getMe",
   "a private key": "-----BEGIN " + "RSA PRIVATE KEY-----",
   "a quoted password": "pass" + 'word: "' + FILLER + '"',
 };
@@ -81,6 +82,54 @@ test("a file that is binary by its content is not read as text, and an attribute
   git("config", "core.attributesFile", join(root, "attributes"));
   const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
   asked(evaluate("git push", work), `\`src/config.js:1\` (commit ${sha})`, "secret-looking");
+});
+
+test("the name in a push is read as a commit: a branch named like a folder, a tag behind the word tag, and a branch that this very command creates", () => {
+  const { work, git, commit } = workRepo();
+  git("checkout", "-q", "-b", "docs");
+  const sha = commit("docs/a.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  git("tag", "v1");
+  for (const command of ["git push -u origin docs", "git push origin tag v1", "git checkout -b fix/new && git push -u origin fix/new"]) asked(evaluate(command, work), `\`docs/a.js:1\` (commit ${sha})`);
+});
+
+test("a setting of the user does not hide a commit from the push scan", () => {
+  for (const setting of ["log.showRoot=false", "diff.relative=true", "core.bigFileThreshold=1"]) {
+    const { work, git, commit } = workRepo();
+    git("checkout", "-q", "--orphan", "first");
+    mkdirSync(join(work, "sub"));
+    const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+    git("config", ...setting.split("="));
+    asked(evaluate("cd sub && git push -u origin first", work), `\`src/config.js:1\` (commit ${sha})`);
+  }
+});
+
+test("a hidden file that is too large to read does not hide the places found before it", () => {
+  const { work, commit } = workRepo();
+  commit(".gitattributes", "*.sql -diff\n");
+  const sha = commit("src/config.js", `const value = ${SECRETS["a GitHub token"]};\n`);
+  commit("dump.sql", "insert into t values (1);\n".repeat(2000));
+  const question = pushedSecrets([], work, 20000);
+  assert.ok(question.includes(`\`src/config.js:1\` (commit ${sha})`), question);
+  assert.match(question, /too large to scan/);
+});
+
+test("a push that only deletes branches on the remote sends nothing, so the scan has nothing to say", () => {
+  const { work, git, commit } = workRepo();
+  commit("src/config.js", `const value = "${SECRETS["a GitHub token"]}";\n`);
+  for (const args of [["origin", "--delete", "old"], ["-d", "origin", "old"], ["origin", ":old"], ["origin", "+:old"]]) assert.equal(pushedSecrets(args, work), null, args.join(" "));
+  for (const args of [["origin", ":old", "feat"], ["origin", ":"], ["-o", "-d", "origin", "feat"]]) assert.match(pushedSecrets(args, work), /src\/config\.js:1/, args.join(" "));
+  git("checkout", "-q", "-b", "clean", "origin/feat");
+  for (const flag of ["--all", "--branches", "--mirror"]) assert.match(pushedSecrets([flag, "origin"], work), /src\/config\.js:1/, flag);
+});
+
+test("one very long line does not hold up the push scan", () => {
+  const { work, commit } = workRepo();
+  commit(".gitattributes", "*.data.js -diff\n");
+  commit("a.data.js", `export default "${"aB3-dE5_".repeat(60_000)}";\n`);
+  const started = process.hrtime.bigint();
+  assert.equal(evaluate("git push", work).allow, true);
+  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  assert.ok(ms < 2000, `${ms} ms`);
 });
 
 test("the line number is the one in the commit that added the value, also inside an existing file", () => {

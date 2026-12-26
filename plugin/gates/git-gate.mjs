@@ -467,8 +467,8 @@ const realDir = (path) => {
   }
 };
 
-const CO_AUTHOR_TRAILER = /^\s*co-authored-by\s*:/im;
-const AI_ATTRIBUTION_LINE = /^\s*(?:🤖\s*)?(?:generated\s+(?:with|by)|authored\s+by|signed-off-by)\s*:?[^\n]*\b(?:claude|anthropic|copilot|cursor|gemini|antigravity|openai|chatgpt|windsurf|aider|codex)\b|🤖\s*generated\s+with\b/im;
+const CO_AUTHOR_TRAILER = /^[^\S\r\n\u2028\u2029]*co-authored-by\s*:/im;
+const AI_ATTRIBUTION_LINE = /^[^\S\r\n\u2028\u2029]*(?:🤖\s*)?(?:generated\s+(?:with|by)|authored\s+by|signed-off-by)\s*:?[^\n]*\b(?:claude|anthropic|copilot|cursor|gemini|antigravity|openai|chatgpt|windsurf|aider|codex)\b|🤖\s*generated\s+with\b/im;
 const MAX_COMMIT_MSG_BYTES = 65536;
 const COMMIT_BOUNDED_CHUNK = 32768;
 const COMMIT_FLAG_BOUNDARY = /^-(?:m|F|-message|-file|-trailer)(?:=|$)/;
