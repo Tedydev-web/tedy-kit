@@ -12,8 +12,8 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - evals: 44 entries
 - frontend: 5 entries
 - governance: 42 entries
-- guardrails: 74 entries
-- infra: 11 entries
+- guardrails: 77 entries
+- infra: 14 entries
 - platform: 47 entries
 - product-pm: 10 entries
 - qa: 21 entries
@@ -1276,6 +1276,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Surface read-only `doctor` and `auditHostSecurity` diagnostics for `bypassPermissions` without sandbox, dangerous scoped `Bash(...)` allow rules, `sandbox.allowUnsandboxedCommands`, broad `**` `Read(...)` deny globs under sandbox, and missing Linux `bwrap`/`socat`, and enforce `kit-ctl check`, `dual-host-smoke`, `kit-ctl audit`, `.github/CODEOWNERS`, and `REVIEW.md` in CI
 - [cleartax/jira-lint](cleartax-jira-lint.md): you lint PRs for a Jira key and decide which PRs are exempt
   - Exemption by branch pattern or author is a repository-wide rule, so a single PR cannot record why it has no ticket
+- [codingcoffee/pi-readonly-ssh](codingcoffee-pi-readonly-ssh.md): you want a ready list of programs that only read on a server, with the arguments that must stay out
+  - A list of forbidden words misses the short forms. By the text of its rules `ip link s eth0 down`, `hostname <name>`, `date 010100002020` and `ss -K` go through; the first is `set`, because `ip` takes any beginning of a word
+  - Not taken
+- [cskwork/ssh-llm-connect](cskwork-ssh-llm-connect.md): you want to see how a read-only mode over ssh treats curl
+  - `curl` is a read only while it sends nothing and writes no file
+  - A pattern over the whole text misses letters that stand together
 - [cursor/plugins pstack](cursor-plugins-pstack.md): you decide where a rule lives (check, agent definition or prose), where a spawned role's rules go, or whether docs and decision records belong in the repo
   - Put a spawned role's rules in its agent definition, not in hook text or the parent's prose (#264, worker.md line 4)
   - Keep one table that pairs each rule with what enforces it, and prove a new check fails on a past mistake (correct lines 26 and 30)
@@ -1352,6 +1358,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Parallel roles need declared file scopes, a refusal when two scopes overlap with no order, and a post-run list of files changed outside scope
   - A gate written only in the skill's prose (MR OK before push) is not enforced; the kit's push gate is a hook
   - Push-style wake-ups need a notice for every terminal state, including a crash with no result (issue 82)
+- [HolmesGPT/holmesgpt](holmesgpt-holmesgpt.md): you let an agent run some shell commands without a question and have to say which arguments turn such a read into a write
+  - A list of names is not enough; every program on it needs a look at the options that write
+  - An argument that is not written out cannot be judged
+  - Not taken
 - [huggingface/safeagents](huggingface-safeagents.md): guarding agent tool calls at the model API boundary (undeclared tools, exfiltration to hosts the user never named, attacks on the guard itself), or rolling out a new guard in observe mode first
   - A guard must refuse calls that would weaken the guard itself (stop it, switch it to observe, edit its log), checked before every other rule
   - Match on the decoded value the tool will run, not the raw wire string
@@ -1523,6 +1533,12 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [amiable-dev/berth](amiable-dev-berth.md): coordinating local dev-server ports across concurrent AI agent sessions and git worktrees with TTL leases, stale lock recovery, and SessionStart hooks
   - Combine `O_EXCL` lock acquisition with atomic `renameSync` stale-lock tombstoning and PID-start-time comparison so concurrent agent sessions never race on lease files or misclassify recycled PIDs
   - Distinguish live leases past TTL (`overstay`) from healthy active leases and keep `SessionStart` runtime awareness strictly read-only, zero-spawn, and silent when idle
+- [codingcoffee/pi-readonly-ssh](codingcoffee-pi-readonly-ssh.md): you want a ready list of programs that only read on a server, with the arguments that must stay out
+  - A list of forbidden words misses the short forms. By the text of its rules `ip link s eth0 down`, `hostname <name>`, `date 010100002020` and `ss -K` go through; the first is `set`, because `ip` takes any beginning of a word
+  - Not taken
+- [cskwork/ssh-llm-connect](cskwork-ssh-llm-connect.md): you want to see how a read-only mode over ssh treats curl
+  - `curl` is a read only while it sends nothing and writes no file
+  - A pattern over the whole text misses letters that stand together
 - [Cygnux-Labs/Tracekit-box](cygnux-labs-tracekit-box.md): isolating an agent job with no network, host-bound placeholder secrets, and a decision on every egress and file write
   - A path guard on a case-insensitive checkout must fold case and drop ignorable code points before it matches, or `.Claude/` or a zero-width variant slips past
   - Agent config and instruction files written by an agent steer the next run, so treat them as sensitive like CI workflows
@@ -1535,6 +1551,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A file-to-file key diff misses a name the code reads that no env file lists yet.
 - [happycodelucky/porta](happycodelucky-porta.md): reconciling persisted local port registries with live OS listener and worktree truth and tracking missing worktrees
   - Reconcile persisted registry entries against live worktree existence on disk (`orphan` state) so removed worktrees never hold port slots forever
+- [HolmesGPT/holmesgpt](holmesgpt-holmesgpt.md): you let an agent run some shell commands without a question and have to say which arguments turn such a read into a write
+  - A list of names is not enough; every program on it needs a look at the options that write
+  - An argument that is not written out cannot be judged
+  - Not taken
 - [KyungHwanKim-devs/kubegap](kyunghwankim-devs-kubegap.md): building an audit skill where scripts collect a snapshot and judge it, the agent writes only the prose, and a checker refuses the report on drift from the outline, unread links or wrong register
   - Refuse any URL in agent prose that the run did not open, because otherwise the link "was written from memory"
   - Code writes the numbers, ids and limits; the agent writes only the prose, and a checker refuses drift from a code-owned outline

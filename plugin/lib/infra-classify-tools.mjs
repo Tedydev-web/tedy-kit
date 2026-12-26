@@ -21,6 +21,7 @@ const GPG_PLAIN_LETTERS = new Set([..."escbkKh"]);
 const GPG_VALUE_LETTERS = new Set([..."orRuzNfF"]);
 const CURL_DATA = /^(?:-d|--data|--data-raw|--data-binary|--data-urlencode|--data-ascii|--json|-F|--form|--form-string|-T|--upload-file)(?:=|$)/;
 const CURL_AUTH = /^(?:-u|--user|-b|--cookie|-n|--netrc|--netrc-file|--netrc-optional|-K|--config|-E|--cert|--oauth2-bearer)(?:=|$)/;
+const CURL_LETTERS_WITH_VALUE = "AbcCdDeEFhHKmoPQrtTuUwxXyYz";
 const WGET_DATA = /^--(?:post-data|post-file|body-data|body-file)(?:=|$)/;
 const WGET_AUTH = /^--(?:user|password|http-user|http-password|load-cookies)(?:=|$)/;
 const REMOTE_R0 = verbs("uptime df free uname hostname whoami id date ps w who ls pwd du stat echo true printf nproc lsblk ip ss netstat which type test lsof sha256sum md5sum wc");
@@ -132,18 +133,40 @@ export function classifyGpg(args) {
   return verdict("R1", "gpg names no command, so it decrypts when the data is encrypted; name the command, and a verify recipe reads its value through `verify-secret.mjs run`");
 }
 
-export function httpRequest(program, args) {
-  const curl = program === "curl";
-  const urls = args.map((word) => word.replace(/^--url=/, "")).filter((word) => /^https?:\/\//.test(word));
-  let method = null;
-  args.forEach((word, index) => {
-    if (curl && (word === "-X" || word === "--request")) method = (args[index + 1] ?? "").toUpperCase();
-    else if (curl && /^-X./.test(word)) method = word.slice(2).toUpperCase();
-    else if (/^--(?:request|method)=/.test(word)) method = word.replace(/^--(?:request|method)=/, "").toUpperCase();
+function curlLetters(args) {
+  const words = [];
+  for (let at = 0; at < args.length; at += 1) {
+    if (!/^-[^-]/.test(args[at])) {
+      words.push(args[at]);
+      continue;
+    }
+    const end = [...args[at]].findIndex((letter) => CURL_LETTERS_WITH_VALUE.includes(letter));
+    words.push(...[...args[at].slice(1, end < 0 ? undefined : end + 1)].map((letter) => `-${letter}`));
+    if (end < 0) continue;
+    words.push((args[at].slice(end + 1) || (args[(at += 1)] ?? "")).replace(/^-/, " -"));
+  }
+  return words.includes("-G") || words.includes("--get") ? words.filter((word) => word !== "-d") : words;
+}
+
+const hardness = (method) => (method === "DELETE" ? 2 : method === "GET" || method === "HEAD" ? 0 : 1);
+const hardest = (methods) => methods.reduce((a, b) => (hardness(b) > hardness(a) ? b : a));
+
+function readRequest(curl, words) {
+  const urls = words.map((word) => word.replace(/^--url=/, "")).filter((word) => /^https?:\/\//.test(word));
+  const methods = words.flatMap((word, index) => {
+    if (curl && (word === "-X" || word === "--request")) return [words[index + 1] ?? ""];
+    if (curl && /^-X./.test(word)) return [word.slice(2)];
+    return /^--(?:request|method)=/.test(word) ? [word.replace(/^--(?:request|method)=/, "")] : [];
   });
-  const sends = args.some((word) => (curl ? CURL_DATA : WGET_DATA).test(word));
-  const auth = args.some((word, index) => (curl ? CURL_AUTH : WGET_AUTH).test(word) || (/^(?:-H|--header)$/.test(word) && /^authorization:/i.test(args[index + 1] ?? "")) || /^--header=authorization:/i.test(word));
-  return { urls, method: method ?? (sends ? "POST" : "GET"), auth };
+  const sends = words.some((word) => (curl ? CURL_DATA : WGET_DATA).test(word));
+  const auth = words.some((word, index) => (curl ? CURL_AUTH : WGET_AUTH).test(word) || (/^(?:-H|--header)$/.test(word) && /^authorization:/i.test(words[index + 1] ?? "")) || /^--header=authorization:/i.test(word));
+  return { urls, method: methods.length ? hardest(methods.map((method) => method.toUpperCase())) : sends ? "POST" : "GET", auth };
+}
+
+export function httpRequest(program, args) {
+  if (program !== "curl") return readRequest(false, args);
+  const readings = [args, curlLetters(args)].map((words) => readRequest(true, words));
+  return { urls: [...new Set(readings.flatMap(({ urls }) => urls))], method: hardest(readings.map(({ method }) => method)), auth: readings.some(({ auth }) => auth) };
 }
 
 export function classifyHttp(program, args, bases) {
@@ -158,29 +181,36 @@ export function classifyHttp(program, args, bases) {
   return verdict("P", `a ${method} to ${base}${path}`);
 }
 
+const COPY_VALUES = {
+  scp: new Set(["-P", "-i", "-o", "-F", "-c", "-l", "-S", "-J", "-D", "-X"]),
+  rsync: new Set(["-e", "--rsh", "-f", "--filter", "--exclude", "--include", "--exclude-from", "--include-from", "--files-from", "--port", "--password-file", "-T", "--temp-dir"]),
+};
+export const COPY_DELETES = /^--(?:del$|delete|remove-s)/;
 const REMOTE_SPEC = /^(?:[^@/:]+@)?([A-Za-z0-9][\w.-]*):(?!\/\/)/;
 const hostOf = (spec) => spec.match(/^rsync:\/\/(?:[^@/]+@)?([^/:]+)/)?.[1] ?? spec.match(REMOTE_SPEC)?.[1] ?? null;
 
+export const copyDestination = (program, args) => hostOf(positionals(args, COPY_VALUES[program]).at(-1) ?? "");
+
 export function classifyCopy(program, args) {
-  const values = program === "scp" ? new Set(["-P", "-i", "-o", "-F", "-c", "-l", "-S", "-J", "-D", "-X"]) : new Set(["-e", "--rsh", "-f", "--filter", "--exclude", "--include", "--exclude-from", "--include-from", "--files-from", "--port", "--password-file", "-T", "--temp-dir"]);
-  const paths = positionals(args, values);
-  const destination = paths.at(-1) ?? "";
-  const sources = paths.slice(0, -1);
-  const remoteDestination = hostOf(destination);
-  const remoteSource = sources.map(hostOf).find(Boolean);
+  const paths = positionals(args, COPY_VALUES[program]);
+  const remoteDestination = copyDestination(program, args);
+  const remoteSource = paths.slice(0, -1).map(hostOf).find(Boolean);
   const host = remoteDestination ?? remoteSource;
   const verdict = (cls, why) => ({ tool: program, target: host ? { kind: "host", name: host } : null, cls, why });
   if (!host) return null;
-  if (program === "rsync" && args.some((word) => /^--(?:delete|remove-source-files)/.test(word))) return verdict("D", "rsync --delete removes files");
+  if (program === "rsync" && args.some((word) => COPY_DELETES.test(word))) return verdict("D", "rsync --delete removes files");
   return remoteDestination ? { ...verdict("M", `${program} writes to ${host}`), hostEdit: true } : verdict("R1", `${program} copies files from ${host}`);
 }
 
-export function writeRedirect(tokens) {
+export function writeRedirect(tokens, quoted = []) {
   for (let index = 0; index < tokens.length; index += 1) {
+    const next = tokens[index + 1] ?? "";
+    const both = quoted[index] ? null : tokens[index].match(/^\d*<>(.*)$/);
+    if (both && !/^\/dev\/(?:null$|tcp\/|udp\/)/.test(both[1] || next)) return both[1] || next || "a file";
     const match = tokens[index].match(/^\d*(?:>>?|>\||&>>?)(.*)$/);
     if (!match) continue;
-    const target = match[1] || tokens[index + 1] || "";
-    if (!/^(?:\/dev\/null|&\d*-?|&-)$/.test(target)) return target || "a file";
+    const target = match[1] === "&" ? `&${next}` : match[1] || next;
+    if (!/^(?:&?\/dev\/null|&\d*-?)$/.test(target)) return target || "a file";
   }
   return null;
 }

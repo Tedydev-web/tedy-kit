@@ -1435,7 +1435,7 @@
       "date": "2026-11-17",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-17 (user decisions: the scope with credential and SSM writes and the expert reframe that morning, the prod refusals at 15:45, and the first real assess and design run on a project judged passed at 17:25). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as shipped, and the threat model. Extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env inspect|clip|run` blind `.env` broker: redacted read-only `inspect` on local `.env*` files and mapped `dev`/`staging` SSH environments, plus `clip`/`run` strictly on local non-prod paths and mapped `dev`/`staging` SSH environments verified by `infra-gate` and `tierOf`).",
+      "statusLine": "Status: accepted 2026-11-17 (user decisions: the scope with credential and SSM writes and the expert reframe that morning, the prod refusals at 15:45, and the first real assess and design run on a project judged passed at 17:25). It holds the two probe results the infra gate relies on, the design of the infra gate and of `infra-run.mjs` as shipped, and the threat model. Extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env inspect|clip|run` blind `.env` broker: redacted read-only `inspect` on local `.env*` files and mapped `dev`/`staging` SSH environments, plus `clip`/`run` strictly on local non-prod paths and mapped `dev`/`staging` SSH environments verified by `infra-gate` and `tierOf`) and by [ADR 0129](0129-on-a-server-a-program-is-judged-with-its-arguments.md) (a program on an ssh host is judged with its arguments).",
       "decisionBullets": [
         "The kit's research on DevOps guardrails left two questions open: whether a PreToolUse hook's `ask` still prompts in `bypassPermissions` mode on Claude Code 2.1.325, and whether the",
         "This machine runs `bypassPermissions` by default, so the infra gate's fallback ask and any redaction backstop depend on both answers.",
@@ -1448,6 +1448,10 @@
       "successors": [
         {
           "id": "0094",
+          "kind": "extends"
+        },
+        {
+          "id": "0129",
           "kind": "extends"
         }
       ],
@@ -7013,6 +7017,37 @@
           "status": "retired"
         }
       ]
+    },
+    {
+      "id": "0129",
+      "file": "docs/adr/0129-on-a-server-a-program-is-judged-with-its-arguments.md",
+      "title": "On a server a program is judged with its arguments",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "enforcement-gates",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer chose on a card to let the held reads through and to keep the forms that write). Extends [ADR 0029](0029-devops-role-boundary-is-credentials.md) (what counts as a read on an ssh host).",
+      "decisionBullets": [
+        "**Two lists, by what a program was before (`plugin/lib/infra-classify-host-forms.mjs`).** A program that was held passes only in the forms that are listed. A program that was a rea",
+        "**A program that was held passes only when it is written plainly:** by its bare name or from a system folder; with nothing in front but `sudo`, `timeout`, `nice`, `ionice`, `comman",
+        "**A word that is not written out may be an option.** `sort $x a`, `sort {-o,b} a`, `uniq *`, `curl $x <url>`, `ss dst $x` and `find <folder> $x` count as a change. For `sort`, `uni",
+        "**Every part of a line counts.** `curl`, `wget`, `scp`, `rsync` and `env` on a server have a class, alone and next to other commands.",
+        "**The harder verdict wins.** The letters of `curl` are read one by one, for Jenkins and Cloudflare as well, and what the old reading held stays held.",
+        "**The refusal says more.** On production it names what the command does there. The line for the runner is the command as it was typed, from the program on and up to 160 characters."
+      ],
+      "predecessors": [
+        {
+          "id": "0029",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0129"
+      ],
+      "livePaths": [
+        "plugin/lib/infra-classify-host-forms.mjs"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -8725,6 +8760,12 @@
       "target": "0124",
       "kind": "amends",
       "clause": "Amended by [ADR 0128](0128-codex-gets-the-skills-and-the-rules-and-no-gate-and-doctor-says-what-runs.md) (the sixth decision goes with the hooks of Codex)"
+    },
+    {
+      "source": "0129",
+      "target": "0029",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env inspect|clip|run` blind `.env` broker: redacted read-only `inspect` on local `.env*` file"
     }
   ],
   "movedPaths": {
@@ -13817,6 +13858,15 @@
           ]
         }
       ],
+      "historicalAdrs": []
+    },
+    "plugin/lib/infra-classify-host-forms.mjs": {
+      "totalAdrs": 1,
+      "headAdr": "0129",
+      "governingAdrs": [
+        "0129"
+      ],
+      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/infra-classify-tools.mjs": {
@@ -24836,6 +24886,11 @@
     },
     {
       "from": "docs/specs/gates.md",
+      "to": "plugin/lib/infra-classify-host-forms.mjs",
+      "kind": "specifies"
+    },
+    {
+      "from": "docs/specs/gates.md",
       "to": "plugin/lib/kit-audit-mutations.mjs",
       "kind": "specifies"
     },
@@ -27910,6 +27965,11 @@
       "kind": "imports"
     },
     {
+      "from": "plugin/lib/infra-classify-host-forms.mjs",
+      "to": "plugin/lib/infra-classify-tools.mjs",
+      "kind": "imports"
+    },
+    {
       "from": "plugin/lib/infra-classify.mjs",
       "to": "plugin/lib/deploy-inventory.mjs",
       "kind": "imports"
@@ -27932,6 +27992,11 @@
     {
       "from": "plugin/lib/infra-classify.mjs",
       "to": "plugin/lib/infra-classify-containers.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/infra-classify.mjs",
+      "to": "plugin/lib/infra-classify-host-forms.mjs",
       "kind": "imports"
     },
     {
@@ -38855,7 +38920,7 @@
     "cycleWitnesses": [],
     "boundaries": [],
     "concentration": {
-      "totalModules": 292,
+      "totalModules": 293,
       "sharedKernelExemptCount": 7,
       "hotspots": [
         {
