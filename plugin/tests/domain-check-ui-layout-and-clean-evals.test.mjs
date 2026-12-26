@@ -171,27 +171,29 @@ test("ui-layout-check computes WCAG contrast accurately and audits live DOM over
   }
 });
 
-test("the page check removes the socket folder its own Chrome made and nothing a foreign link points at", async () => {
-  const dir = tempDir("tedy-ui-socket-");
+test("the page check gives its Chrome a temporary folder of its own and removes it, unless Chrome's socket path would not fit in it", async () => {
+  const dir = tempDir("tedy-ui-temp-");
   const page = join(dir, "page.html");
+  const fakeChrome = join(dir, "chrome");
   writeFileSync(page, "<!DOCTYPE html>");
-  const leftAfter = async (profileCookie) => {
-    const folder = join(dir, `socket-${profileCookie}`);
-    const chromeBin = join(dir, `chrome-${profileCookie}`);
-    writeFileSync(
-      chromeBin,
-      `#!/bin/sh
-for arg; do case $arg in --user-data-dir=*) profile=\${arg#*=};; esac; done
-mkdir '${folder}' && : > '${folder}/SingletonSocket' && ln -s 111 '${folder}/SingletonCookie'
-ln -s '${folder}/SingletonSocket' "$profile/SingletonSocket" && ln -s ${profileCookie} "$profile/SingletonCookie"
-`,
-      { mode: 0o700 },
-    );
-    await assert.rejects(() => auditHtmlFile(page, { chromeBin, timeoutMs: 5000 }), /Chrome exited early/);
-    return existsSync(folder) ? readdirSync(folder).length : 0;
+  writeFileSync(fakeChrome, '#!/bin/sh\nmkdir "$TMPDIR/left-by-chrome"\n', { mode: 0o700 });
+  const before = process.env.TMPDIR;
+  const leftIn = async (name, audit) => {
+    const temp = join(dir, name);
+    mkdirSync(temp);
+    process.env.TMPDIR = temp;
+    try {
+      await audit();
+      return readdirSync(temp);
+    } finally {
+      if (before === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = before;
+    }
   };
-  assert.equal(await leftAfter("111"), 0);
-  assert.equal(await leftAfter("222"), 2);
+  const exitsEarly = () => assert.rejects(() => auditHtmlFile(page, { chromeBin: fakeChrome, timeoutMs: 5000 }), /Chrome exited early/);
+  assert.deepEqual(await leftIn("t", exitsEarly), []);
+  assert.deepEqual(await leftIn("t".repeat(60), exitsEarly), ["left-by-chrome"]);
+  if (findChromeBinary()) assert.deepEqual(await leftIn("real", () => auditHtmlFile(page, { timeoutMs: 45000 })), []);
 });
 
 const PHONE = '<meta name="viewport" content="width=device-width, initial-scale=1">';

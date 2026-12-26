@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readlinkSync, rmSync, rmdirSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { validatePublicUrl } from "./prior-art-sweep.mjs";
@@ -615,20 +615,12 @@ export async function resolveTargetSpec(targetArg, cwd = process.cwd()) {
   return { url: pathToFileURL(abs).href, mode: "file", hostRules: null };
 }
 
-function removeChromeSocketDir(profile) {
-  try {
-    const dir = dirname(readlinkSync(join(profile, "SingletonSocket")));
-    if (readlinkSync(join(dir, "SingletonCookie")) !== readlinkSync(join(profile, "SingletonCookie"))) return;
-    for (const name of ["SingletonSocket", "SingletonCookie"]) rmSync(join(dir, name), { force: true });
-    rmdirSync(dir);
-  } catch {}
-}
-
 export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinary(), viewportWidth = 1280, viewportHeight = 800, timeoutMs = 15000, tma = false, minTapTargetPx = 24, within = null } = {}) {
   if (!chromeBin || !existsSync(chromeBin)) throw new Error("no Chrome/Chromium binary found for headless UI audit");
   const targetSpec = typeof targetInput === "string" ? await resolveTargetSpec(targetInput) : targetInput;
   const targetUrl = targetSpec.url;
   const profileScratch = mkdtempSync(join(tmpdir(), "tedy-cdp-"));
+  const socketFits = join(profileScratch, "org.chromium.Chromium.XXXXXX", "SingletonSocket").length < 108;
   const child = spawn(
     chromeBin,
     [
@@ -643,7 +635,7 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       `--window-size=${viewportWidth},${viewportHeight}`,
       "about:blank",
     ],
-    { stdio: ["ignore", "ignore", "pipe"] },
+    { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, ...(socketFits && { TMPDIR: profileScratch }) } },
   );
   const chromeStartTicks = child.pid ? readProcessStartTicks(child.pid) : null;
   const exited = new Promise((r) => child.once("close", (code, sig) => r({ code, sig })));
@@ -847,7 +839,6 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
       else child.kill("SIGKILL");
     } catch {}
     await exited;
-    removeChromeSocketDir(profileScratch);
     rmSync(profileScratch, { recursive: true, force: true });
   }
 }

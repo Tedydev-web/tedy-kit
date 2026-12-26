@@ -6851,7 +6851,7 @@
         "**Four kinds are a `fail` when the design does not want them:** `horizontal-overflow`, `clipped-text`, `outside-box` and `nothing-rendered`. The width of the phone is the width of ",
         "**An item in `evidence.json` may cite a text file (`plugin/lib/evidence.mjs`):** up to 20 KB, plain UTF-8, with a caption that says what to read in it. The report shows it as text ",
         "**The pages carry it.** `plugin/agents/test-runner.md` step 3 gives the exact command, the four kinds and what the measurement cannot see. `plugin/shared/app-run.md` says what may ",
-        "**The check removes everything it made,** also the socket folder that Chrome leaves in the temporary folder; `9,712` empty ones lay there.",
+        "**The Chrome of the check works in a temporary folder that the check removes.** Until now each check left an empty folder of Chrome behind, and `9,712` of them lay there; now `0` o",
         "**A port of a layout tool, or one as a dependency.** Five were read. The kit has no runtime dependency, and the ones that find most start a browser of their own, so they meet the s"
       ],
       "predecessors": [
