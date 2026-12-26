@@ -7,11 +7,12 @@ const COOKIE_HEADER = /((?:set-)?cookie(?:\\?["'])?\s{0,8}[:=]\s{0,8})(\[(?:[^\]
 const COOKIE_PAIR = /((?:^|[;,["'])\s{0,8}(?!(?:path|domain|expires|max-age|samesite|priority)=)[^\s=;,"'[]+=)("[^"\r\n]*"|[^\s;,"']{4,})/gi;
 const NAMED_VALUE = /("name"\s{0,40}:\s{0,40}"([^"\\]{1,80})"\s{0,40},\s{0,40}"value"\s{0,40}:\s{0,40}")((?:[^"\\]|\\.){6,})/gi;
 const NAMED_VALUE_LINES = /(\bname:[ \t]{0,8}["']?([\w.-]{1,80})["']?[ \t]{0,8}\r?\n[ \t]{0,40}value:[ \t]{0,8}["']?)([^\s"']{4,})/gi;
-const SECRET_NAME = /(?:^|[_-])(?:authorization|api[_-]?key|token|secret|password|passwd|pwd|passphrase|session(?:[_-]?id)?|init[_-]?data)$|[_-]pass$/i;
+const SECRET_NAME = /(?:^|[_-])(?:authorization|api[_-]?key|token|secret|password|passwd|passphrase|session(?:[_-]?id)?|init[_-]?data)$/i;
+const SHORT_SECRET_NAME = /(?:^|[_-])(?:pwd|pass)$/i;
 const COOKIE_LIST = /("cookies"\s{0,40}:\s{0,40}\[)([^\]]+)/gi;
 const AUTH_SCHEME = /(authorization(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?)[a-z][\w-]{1,20}\s{1,8}(?=[^\s"'\\]*\d)([^\s"'\\]{8,})/gi;
-const NAMED_KEY = /((?:(?:secret|private|auth)[_-]?(?:access[_-]?)?key|passphrase)(?:\\?["'])?\s{0,8}[:=]\s{0,8})(?!(?:string|number|boolean|null|undefined)\b)("[^"\r\n]{4,}"|'[^'\r\n]{4,}'|[^\s"'\\&,;{}]{4,})/gi;
-const NAMED_PASSWORD = /((?<![\p{L}\p{N}])(?:(?:passwd|pwd|(?<=[_-])pass|(?:secret|private|auth) key|mật khẩu)(?:\\?["'])?\s{0,8}[:=]|pass(?:\\?["']\s{0,8}[:=]|\s{0,8}=))\s{0,8}(?:\\?["'])?)(?=[^\s"'\\&,;{}]*\d)(?=[^\s"'\\&,;{}]*[a-z])([^\s"'\\&,;{}/][^\s"'\\&,;{}]{3,})/giu;
+const NAMED_KEY = /((?:(?:secret|private|auth)[_-]?(?:access[_-]?)?key|passphrase)(?:\\?["'])?\s{0,8}[:=]\s{0,8})(?!(?:string|number|boolean|null|undefined|true|false)(?![\w-]))("[^"\r\n]{4,}"|'[^'\r\n]{4,}'|[^\s"'\\&,;{}]{4,})/gi;
+const NAMED_PASSWORD = /((?<![\p{L}\p{N}])(?!(?<![_-])(?-i:PASS):\s{0,8}[^\s"'])(?:pass|passwd|pwd|(?:secret|private|auth) key|mật khẩu)(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?)(?![\d.]+[a-z]{0,3}(?![^\s"'\\&,;{}]))(?=[^\s"'\\&,;{}]*\d)(?=[^\s"'\\&,;{}]*[a-z])([^\s"'\\&,;{}/][^\s"'\\&,;{}]{3,})/giu;
 const CURL_USER = /(\bcurl\b[^\r\n]{0,400}?\s(?:-[a-zA-Z]*u|--user)[ =]?["']?[^\s:"']{1,80}:["']?)([^\s"']+)/g;
 const PLAIN_VALUE = /^[(<[]?(?:none|missing|absent|required|invalid|expired|empty|set|unset|must|wrong|incorrect|valid|hidden|filled)[.)>\]!]*$/i;
 const COIN = /^[a-z]{2,10}[.)\]!]*$/i;
@@ -175,6 +176,7 @@ function applyLearnedRedaction(text, learned) {
 }
 
 const mixed = (value) => /\d/.test(value) && /[a-z]/i.test(value);
+const namesSecret = (name, value) => SECRET_NAME.test(name) || (SHORT_SECRET_NAME.test(name) && mixed(value) && !value.startsWith("/"));
 const plainValue = (name, value) => PLAIN_VALUE.test(value) || (/token\W*$/i.test(name) && COIN.test(value));
 
 export function redactCited(text) {
@@ -188,8 +190,8 @@ export function redactCited(text) {
   const hideQuoted = (value) => (/^["']/.test(value) ? value[0] + hide(value.slice(1, -1)) + value[0] : hide(value));
   const pairs = (value) => value.replace(COOKIE_PAIR, (_, name, secret) => name + hide(secret));
   const masked = text
-    .replace(NAMED_VALUE, (whole, head, name, value) => (/cookie$/i.test(name) ? head + pairs(value) : SECRET_NAME.test(name) ? head + hide(value) : whole))
-    .replace(NAMED_VALUE_LINES, (whole, head, name, value) => (SECRET_NAME.test(name) ? head + hide(value) : whole))
+    .replace(NAMED_VALUE, (whole, head, name, value) => (/cookie$/i.test(name) ? head + pairs(value) : namesSecret(name, value) ? head + hide(value) : whole))
+    .replace(NAMED_VALUE_LINES, (whole, head, name, value) => (namesSecret(name, value) && !plainValue(name, value) && !/^[\d.]+$/.test(value) ? head + hide(value) : whole))
     .replace(COOKIE_LIST, (_, head, body) => head + body.replace(/("value"\s{0,40}:\s{0,40}")((?:[^"\\]|\\.)+)/gi, (_, before, value) => before + hide(value)))
     .replace(COOKIE_HEADER, (_, head, body) => head + pairs(body))
     .replace(AUTH_SCHEME, (_, head, value) => head + hide(value))

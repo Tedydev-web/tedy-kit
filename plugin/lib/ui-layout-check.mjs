@@ -128,18 +128,28 @@ const WHAT_SHOWS = `
     range.selectNodeContents(el);
     return range.getBoundingClientRect();
   }
+  const scrolls = (el) => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
+  function scrolledPast(el, st) {
+    const runs = [st.direction, st.flexDirection, st.writingMode].join(" ");
+    return {
+      x: el.scrollLeft + (/rtl|row-reverse|-rl$/.test(runs) ? el.scrollWidth - el.clientWidth : 0),
+      y: el.scrollTop + (/column-reverse/.test(runs) ? el.scrollHeight - el.clientHeight : 0),
+    };
+  }
   function withinReach(el, part) {
     const page = document.scrollingElement || document.documentElement;
     for (let cur = el; cur && cur !== document.documentElement; cur = cur.assignedSlot ?? cur.parentElement ?? cur.getRootNode().host) {
       const st = getComputedStyle(cur);
-      if (cur !== el && cur !== page && /auto|scroll/.test(st.overflow) && (cur !== document.body || getComputedStyle(document.documentElement).overflow !== "visible")) {
+      if (cur !== el && cur !== page && /auto|scroll/.test(st.overflow) && scrolls(cur) && (cur !== document.body || getComputedStyle(document.documentElement).overflow !== "visible")) {
         const frame = cur.getBoundingClientRect();
-        if (Math.max(part.right, part.right + cur.scrollLeft) <= frame.left || part.bottom + cur.scrollTop <= frame.top) return false;
+        const past = scrolledPast(cur, st);
+        if (part.right + past.x <= frame.left || part.bottom + past.y <= frame.top) return false;
         part = frame;
       }
-      if (st.position === "fixed") return part.right > 0 && part.bottom > 0 && part.left < page.clientWidth && part.top < page.clientHeight;
+      if (st.position === "fixed" && !cur.offsetParent) return part.right > 0 && part.bottom > 0 && part.left < page.clientWidth && part.top < page.clientHeight;
     }
-    return Math.max(part.right, part.right + window.scrollX) > 0 && part.bottom + window.scrollY > 0;
+    const past = scrolledPast(page, getComputedStyle(document.body));
+    return part.right + past.x > 0 && part.bottom + past.y > 0;
   }
   function shows(root) {
     return [root, ...root.querySelectorAll("*")].some((el) => {
@@ -349,7 +359,7 @@ ${WHAT_SHOWS}
       const by = Math.max(...rects.filter((r) => r.right > h.left && r.left < h.right && r.bottom > h.top && r.top < h.bottom).map((r) => Math.max(h.left - r.left, r.right - h.right)));
       return by > 2 ? { kind: "clipped-text", box: holder, by: Math.round(by), way: "across" } : null;
     }
-    function showsItsPictureOnly(el, box) {
+    function showsPartsWithoutWords(el, box) {
       const b = box.getBoundingClientRect();
       const inside = (r) => r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -361,11 +371,15 @@ ${WHAT_SHOWS}
         range.selectNodeContents(walker.currentNode);
         if (Array.from(range.getClientRects()).some(inside)) return false;
       }
-      return words > 0 && Array.from(el.querySelectorAll("img, svg, canvas")).some((part) => inside(part.getBoundingClientRect()));
+      const drawn = ["::before", "::after"].some((side) => !/^(?:none|normal|"")$/.test(getComputedStyle(el, side).content));
+      return words > 0 && (drawn || Array.from(el.querySelectorAll("*")).some((part) => {
+        const r = part.getBoundingClientRect();
+        return r.width > 1 && r.height > 1 && inside(r) && !part.textContent.trim();
+      }));
     }
     function reportMisfit(el, rects, text) {
       const found = onlyForReaders(el) || rects.every((r) => r.right <= 0 || r.left >= viewport.width) ? null : misfit(el, rects, text !== null);
-      if (!found || (text === null && found.kind === "clipped-text" && found.box && showsItsPictureOnly(el, found.box))) return;
+      if (!found || (text === null && found.kind === "clipped-text" && found.box && showsPartsWithoutWords(el, found.box))) return;
       const what = text === null ? accessibleName(el) : text;
       const detail = found.kind === "shortened-text" ? "shown cut short with an ellipsis" : "reaches " + found.by + "px " + found.way + (found.kind === "clipped-text" ? ", cut off by " : ", outside ") + (found.box ? selectorOf(found.box) : "the edge of the screen");
       issues.push({ kind: found.kind, selector: selectorOf(el), detail, text: what.replace(/\\s+/g, " ").slice(0, 80) });
@@ -584,12 +598,10 @@ const SETTLE_EXPRESSION = `(async () => {${WHAT_SHOWS}
 })()`;
 
 const PHONE_WIDTH_EXPRESSION = `(() => {
-  const tag = Array.from(document.querySelectorAll('meta[name="viewport" i]')).at(-1)?.content ?? "";
-  const asked = Object.fromEntries(Array.from(tag.matchAll(/([a-z-]+)\\s*=\\s*([^\\s,=]+)/gi), ([, name, value]) => [name.toLowerCase(), value]));
-  const own = document.documentElement.clientWidth;
-  const zoomed = own / parseFloat(asked["initial-scale"]) || 0;
-  const width = /^device-width$/i.test(asked.width) ? own : parseFloat(asked.width);
-  return Math.max(width || (zoomed ? own : 980), zoomed);
+  const last = (name) => Array.from(document.querySelectorAll('meta[name="' + name + '" i][content]')).at(-1)?.content;
+  const tag = last("viewport") ?? (last("HandheldFriendly") ? "width=device-width" : "");
+  const width = parseFloat(/width\\s*=\\s*([\\d.]+)/i.exec(tag)?.[1]);
+  return width || (/width|initial-scale/i.test(tag) ? document.documentElement.clientWidth : 980);
 })()`;
 
 const laidOutWide = (width, screen) => new Error(`the page is laid out ${Math.round(width)}px wide in a window of ${screen}px: its viewport meta tag is missing or asks for that width, so a phone shows it small`);
@@ -839,7 +851,7 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
     const landRes = await sendCdp(ws, seq++, "Runtime.evaluate", { expression: '[location.href, performance.getEntriesByType("navigation")[0]?.responseStatus ?? 0]', returnByValue: true }, timeoutMs);
     const [landedHref, status] = landRes?.result?.value ?? ["", 0];
     if (landedHref.startsWith("chrome-error://")) throw new Error(`${targetUrl} led to an address that did not load`);
-    if (status >= 400) throw new Error(`${targetUrl} answered with status ${status}, so this is an error page and not the screen`);
+    if (status >= 400) throw new Error(`${targetUrl} answered with status ${status}, so this may not be the screen; to measure it all the same, open it in a session`);
     const landedOn = plainAddress(landedHref);
 
     const evalRes = await sendCdp(ws, seq++, "Runtime.evaluate", {

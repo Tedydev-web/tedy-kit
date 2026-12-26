@@ -116,7 +116,7 @@ const isText = isKind("text");
 const madeOfWords = (run) => /[G-Z]/.test(run) && (run.match(/[A-Z]?[a-z]{4,}/g) ?? []).join("").length > run.length * 0.6;
 const isPath = (run) => {
   const parts = run.split("/").filter(Boolean);
-  return parts.length > 2 && parts.filter((part) => /^(?:\d+|[A-Za-z]?[a-z]{2,}\d*|[A-Z]{3,}\d*)$/.test(part)).length > parts.length / 2;
+  return parts.length > 2 && parts.filter((part) => /^(?:\d+|[A-Za-z]?[a-z]{2,}(?:[A-Z][a-z]+)*\d*|[A-Z]{3,}\d*)$/.test(part)).length > parts.length / 2;
 };
 const publicRun = (run) => /^0x[0-9a-f]{40}$/i.test(run) || madeOfWords(run) || isPath(run);
 const ends = (run) => (publicRun(run) ? run : `${run.slice(0, /^0x/i.test(run) ? 6 : 4)}…${run.slice(-4)}`);

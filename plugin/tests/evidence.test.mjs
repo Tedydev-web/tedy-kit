@@ -459,6 +459,8 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
     [`aws_secret_access_key = ${word}/K7MDENG/bPx\nSecretAccessKey: ${word}`, "aws_secret_access_key = ***\nSecretAccessKey: ***"],
     [`{"name":"DB_PASS","value":"${word}"}\n- name: DB_PASSWORD\n  value: ${word}\n- name: REGION\n  value: ${word.slice(0, 5)}7`, `{"name":"DB_PASS","value":"***"}\n- name: DB_PASSWORD\n  value: ***\n- name: REGION\n  value: ${word.slice(0, 5)}7`],
     [`${base64}\nkeys: A, ${base64}\n| ${base64} |`, "6cvz…KjA=\nkeys: A, 6cvz…KjA=\n| 6cvz…KjA= |"],
+    [`auth: { user: 'shop@example.com', pass: '${word}' }\nsmtp:\n  pass: ${word}\nPass: ${word}\nPASS: "${word}"`, "auth: { user: 'shop@example.com', pass: '***' }\nsmtp:\n  pass: ***\nPass: ***\nPASS: \"***\""],
+    [`secret_key: string-${word}`, "secret_key: ***"],
     [`redis://:${word}@cache:6379/0`, "redis://:***@cache:6379/0"],
     ["token: 12500000 sent\nbalance 12500000", "token: *** sent\nbalance 12500000"],
     [`{"token":"${"jetton"}-usdt"}\nroute /swap/jetton-usdt opened`, '{"token":"***"}\nroute /swap/jetton-usdt opened'],
@@ -486,6 +488,9 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
     "pass: 2553\nPASS: login works\nbypass: step2\n",
     "secretKey: undefined\nprivateKey: string;\npassphrase: null\n",
     "--- PASS: TestOAuth2Flow (0.00s)\nPASS: login_v2\nfirst pass: 120ms\nrunning TestOAuth2Flow done\n",
+    '{"hasPassphrase":true,"wallets":2}\nrequiresPassphrase: false\n',
+    '- name: DEFAULT_TOKEN\n  value: "USDT"\n- name: MAX_TOKEN\n  value: 4096\n- name: PWD\n  value: /workspace/app2\nname: tests_pass\nvalue: 0.9312\n{"name":"PWD","value":"/srv/node/app2"}\n',
+    "Assets/Contents3/MiniApp/WalletKit/TonConnect\n",
     'GET: /api/v1/Accounts/12345/Orders/67890\npath: /storage/emulated/0/DCIM/Camera/IMG20241119\n"key": "uploads/2024/11/19/UserId8841/IMG0001"\n',
     'next="/wallet/TransferHistory/Step2/details/summary"\n',
   ]) assert.deepEqual(printed(plain), [plain, false]);
