@@ -130,7 +130,7 @@ test("init, sync and uninstall name every host folder they change, and a dry run
   assert.deepEqual(JSON.parse(at.run("init", "--dry-run", "--json").stdout).folders, folders);
   assert.deepEqual([readdirSync(at.home).sort(), readdirSync(provider)], [[".codex", ".gemini", "providers"], []]);
   for (const verb of ["init", "sync"]) assert.ok(at.run(verb).stdout.includes(`\nSet up in: ${folders.join(", ")}\n`), verb);
-  const places = [join(at.gemini, "config", "plugins", "tedy"), join(at.codex, "plugins", "tedy"), join(at.codex, "hooks.json"), join(at.codex, "AGENTS.md")];
+  const places = [join(at.gemini, "config", "plugins", "tedy"), join(at.codex, "plugins", "tedy"), join(at.codex, "skills", "tedy-dev"), join(at.codex, "AGENTS.md")];
   for (const [args, stays] of [[["uninstall", "--dry-run"], true], [["uninstall"], false]]) {
     const gone = at.run(...args);
     assert.equal(gone.status, 0, gone.stderr);

@@ -18,7 +18,6 @@
     },
     "codex": {
       "builder": "plugin/lib/codex-build.mjs",
-      "dispatcher": "plugin/lib/codex-hook.mjs",
       "minVersion": "0.178.0",
       "skillPrefix": "$tedy-",
       "questionTool": "request_user_input"
@@ -57,7 +56,6 @@
   ],
   "hooks": [
     { "id": "antigravity-hook", "module": "plugin/lib/antigravity-hook.mjs" },
-    { "id": "codex-hook", "module": "plugin/lib/codex-hook.mjs" },
     { "id": "gate-dispatch", "module": "plugin/lib/gate-dispatch.mjs" },
     { "id": "push-report", "module": "plugin/lib/push-report.mjs" },
     { "id": "review-run-approval", "module": "plugin/lib/review-run-approval.mjs" },

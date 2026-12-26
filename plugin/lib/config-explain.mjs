@@ -221,9 +221,8 @@ export function collectEffectiveConfig({ cwd = process.cwd(), env = process.env 
     dir: dirPath,
     present: existsSync(dirPath),
     syncedVersion: readHostVersionFile(join(dirPath, "plugins", "tedy", ".codex-plugin", "plugin.json")),
-    hooksPresent: existsSync(join(dirPath, "hooks.json")),
   }));
-  const primaryCodex = codexHomes[0] ?? { dir: join(env.HOME || homedir(), ".codex"), present: false, syncedVersion: null, hooksPresent: false };
+  const primaryCodex = codexHomes[0] ?? { dir: join(env.HOME || homedir(), ".codex"), present: false, syncedVersion: null };
   const hosts = {
     claude: {
       minVersion: manifestHosts.claude?.minVersion ?? DEFAULT_HOST_MIN_VERSIONS.claude,
@@ -239,7 +238,6 @@ export function collectEffectiveConfig({ cwd = process.cwd(), env = process.env 
       installedDir: primaryCodex.dir,
       present: codexHomes.some((h) => h.present),
       syncedVersion: primaryCodex.syncedVersion,
-      hooksPresent: primaryCodex.hooksPresent,
       homes: codexHomes,
     },
   };
@@ -290,7 +288,7 @@ export function formatEffectiveConfigText(report) {
   const codexSummary = (report.hosts.codex.homes ?? [report.hosts.codex])
     .filter((h, idx, arr) => idx === 0 || h.present || arr.length === 1)
     .map((h, idx) => {
-      const state = `${h.syncedVersion ?? "unsynced"}, hooks=${h.hooksPresent ? "yes" : "no"}`;
+      const state = h.syncedVersion ?? "unsynced";
       return idx === 0 ? state : `${basename(h.dir)}: ${state}`;
     })
     .join("; ");

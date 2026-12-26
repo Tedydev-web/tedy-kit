@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { formatCodexPreToolOutput } from "../lib/codex-hook.mjs";
 import { activeRole, buildCompactionCarryover, decideNudge, hooksLoadedSince, languageReminder, reloadHint } from "../lib/session-hooks.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -293,7 +292,6 @@ test("hook texts print the installed script path, not a placeholder, at session 
   assert.ok(start.includes(`node ${scripts}/profile.mjs doctor`), start);
   assert.ok(compacted.includes(`node ${scripts}/tedy.mjs session search`), compacted);
   assert.ok(refused.includes(`node ${scripts}/project-map.mjs get|set`), refused);
-  assert.equal(formatCodexPreToolOutput({ kind: "deny", reason: "node <plugin>/scripts/outbox.mjs" }).hookSpecificOutput.permissionDecisionReason, `node ${scripts}/outbox.mjs`);
 });
 
 const LONG_QUESTION = `P2 của đợt 3: em làm hướng nào tiếp? ${"Kế hoạch 5 dòng của phương án đề xuất và số liệu đọc tay nằm ở tin ngay phía trên. ".repeat(2)}Anh chọn một hướng.`;

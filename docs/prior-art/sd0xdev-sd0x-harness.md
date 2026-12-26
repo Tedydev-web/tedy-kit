@@ -17,7 +17,7 @@ Studied on 2026-12-17 at `27879b5c` (MIT). `sd0x-harness` pairs a compact launch
 - https://github.com/sd0xdev/sd0x-harness/blob/27879b5c67729e6f5d2cda4aa976d5c6125b9141/README.md#L13 "Full control plane on Claude Code. Skills-only distribution for Codex CLI and other compatible agents."
 
 ## Lessons
-- Do not settle for skills-only Codex distribution now that Codex `0.178.0` ships stable `hooks.json` (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreCompact`) and `.codex-plugin/plugin.json`: `tedy-kit` compiles both skills AND fail-closed `PreToolUse` gates + `PostToolUse` grant minting for Codex (`plugin/lib/codex-build.mjs`, `plugin/lib/codex-hook.mjs`, ADR 0100).
+- Do not settle for skills-only Codex distribution now that Codex `0.178.0` ships stable `hooks.json` (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreCompact`) and `.codex-plugin/plugin.json`: `tedy-kit` compiles both skills AND fail-closed `PreToolUse` gates + `PostToolUse` grant minting for Codex (`plugin/lib/codex-build.mjs`, ADR 0100). Taken back on 2026-12-26: no hook of the kit ever ran in Codex, so the kit gives it the skills only, as this project does (ADR 0128).
 - Preserve compact always-on launch rules while keeping detailed craft and procedures on-demand (consistent with ADR 0086 three-layer spine).
 
 ## Revisit trigger
