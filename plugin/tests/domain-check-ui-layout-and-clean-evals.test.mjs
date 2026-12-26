@@ -197,14 +197,27 @@ test("the page check gives its Chrome a temporary folder of its own and removes 
   if (findChromeBinary()) assert.deepEqual(await leftIn("real", () => auditHtmlFile(page, { timeoutMs: 45000 })), []);
 });
 
-test("a page check that is stopped halfway takes its Chrome and its temporary folder with it", async () => {
+const LATE_SPAWN = `import child from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+const { spawn } = child;
+child.spawn = (...args) => {
+  const started = spawn(...args);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  return started;
+};
+syncBuiltinESMExports();
+`;
+
+for (const moment of ["while Chrome starts", "halfway"]) test(`a page check that is stopped ${moment} takes its Chrome and its temporary folder with it`, async () => {
   const dir = tempDir("tedy-ui-stopped-");
+  const preload = join(dir, "late-spawn.mjs");
+  writeFileSync(preload, moment === "halfway" ? "" : LATE_SPAWN);
   const temp = join(dir, "t");
   const fakeChrome = join(dir, "chrome");
   mkdirSync(temp);
   writeFileSync(join(dir, "page.html"), "<!DOCTYPE html>");
   writeFileSync(fakeChrome, '#!/bin/sh\necho $$ > "$0.pid.part"\nmv "$0.pid.part" "$0.pid"\nexec sleep 60\n', { mode: 0o700 });
-  const check = spawn(process.execPath, [join(REPO, "plugin/scripts/ui-layout-check.mjs"), join(dir, "page.html"), "--chrome", fakeChrome], { stdio: "ignore", env: { ...process.env, TMPDIR: temp } });
+  const check = spawn(process.execPath, ["--import", preload, join(REPO, "plugin/scripts/ui-layout-check.mjs"), join(dir, "page.html"), "--chrome", fakeChrome], { stdio: "ignore", env: { ...process.env, TMPDIR: temp } });
   const closed = once(check, "close");
   for (let tries = 0; !existsSync(`${fakeChrome}.pid`) && tries < 200; tries += 1) await new Promise((done) => setTimeout(done, 25));
   const chrome = Number(readFileSync(`${fakeChrome}.pid`, "utf8"));
@@ -212,7 +225,15 @@ test("a page check that is stopped halfway takes its Chrome and its temporary fo
   check.kill("SIGTERM");
   assert.deepEqual(await closed, [null, "SIGTERM"]);
   assert.deepEqual(readdirSync(temp), []);
-  assert.throws(() => process.kill(chrome, 0), /ESRCH/);
+  const gone = () => {
+    try {
+      return !process.kill(chrome, 0);
+    } catch (error) {
+      return error.code === "ESRCH";
+    }
+  };
+  for (let tries = 0; !gone() && tries < 200; tries += 1) await new Promise((done) => setTimeout(done, 25));
+  assert.ok(gone());
 });
 
 const PHONE = '<meta name="viewport" content="width=device-width, initial-scale=1">';

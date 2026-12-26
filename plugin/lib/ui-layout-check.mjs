@@ -662,9 +662,24 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
   if (!chromeBin || !existsSync(chromeBin)) throw new Error("no Chrome/Chromium binary found for headless UI audit");
   const targetSpec = typeof targetInput === "string" ? await resolveTargetSpec(targetInput) : targetInput;
   const targetUrl = targetSpec.url;
-  const profileScratch = mkdtempSync(join(tmpdir(), "tedy-cdp-"));
+  let profileScratch = null;
+  let child = null;
+  let chromeStartTicks = null;
+  const killChrome = () => {
+    try {
+      if (child?.pid && chromeStartTicks) safeStopPid(child.pid, chromeStartTicks, { signal: "SIGKILL" });
+      else child?.kill("SIGKILL");
+    } catch {}
+  };
+  const stopHalfway = (signal) => {
+    killChrome();
+    if (profileScratch) rmSync(profileScratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    process.kill(process.pid, signal);
+  };
+  for (const signal of STOP_SIGNALS) process.once(signal, stopHalfway);
+  profileScratch = mkdtempSync(join(tmpdir(), "tedy-cdp-"));
   const socketFits = join(profileScratch, "org.chromium.Chromium.XXXXXX", "SingletonSocket").length < 108;
-  const child = spawn(
+  child = spawn(
     chromeBin,
     [
       "--headless=new",
@@ -680,20 +695,8 @@ export async function auditUrlWithCdp(targetInput, { chromeBin = findChromeBinar
     ],
     { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, ...(socketFits && { TMPDIR: profileScratch }) } },
   );
-  const chromeStartTicks = child.pid ? readProcessStartTicks(child.pid) : null;
+  chromeStartTicks = child.pid ? readProcessStartTicks(child.pid) : null;
   const exited = new Promise((r) => child.once("close", (code, sig) => r({ code, sig })));
-  const killChrome = () => {
-    try {
-      if (child.pid && chromeStartTicks) safeStopPid(child.pid, chromeStartTicks, { signal: "SIGKILL" });
-      else child.kill("SIGKILL");
-    } catch {}
-  };
-  const stopHalfway = (signal) => {
-    killChrome();
-    rmSync(profileScratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
-    process.kill(process.pid, signal);
-  };
-  for (const signal of STOP_SIGNALS) process.once(signal, stopHalfway);
 
   let ws = null;
   try {

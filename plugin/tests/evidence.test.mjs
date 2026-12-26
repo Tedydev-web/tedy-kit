@@ -456,7 +456,7 @@ test("the report masks the secrets of a text file and keeps both ends of a long 
     [`curl -s -u admin:${word} https://x.example/y`, "curl -s -u admin:*** https://x.example/y"],
     [`redis://:${word}@cache:6379/0`, "redis://:***@cache:6379/0"],
     ["token: 12500000 sent\nbalance 12500000", "token: *** sent\nbalance 12500000"],
-    ['{"token":"jetton-usdt"}\nroute /swap/jetton-usdt opened', '{"token":"***"}\nroute /swap/jetton-usdt opened'],
+    [`{"token":"${"jetton"}-usdt"}\nroute /swap/jetton-usdt opened`, '{"token":"***"}\nroute /swap/jetton-usdt opened'],
     [`GET https://api.telegram.org/bot${"123456789:AA" + "q1W2e3R4t5Y".repeat(3)}/getMe`, "GET https://api.telegram.org/bot***/getMe"],
     [`x-session-id: ${random}`, "x-session-id: q1W2…H6j7"],
     [`x-session-id: ${"q1W2abcdefgh" + "Z9x8ijklmnop" + "Q7v6R5t4"}`, "x-session-id: q1W2…R5t4"],

@@ -71,7 +71,7 @@ Of `87` lines with a made-up secret, written by a reader who looked for gaps, th
 - A page without a viewport meta tag was measured `980` px wide and called clean. A frame and a web component were left out without a word.
 - An ellipsis alone printed `[FAIL]`.
 - About half of the base64 keys and every password named `pass`, `pwd` or `mật khẩu` stayed readable, while `"token":"USDT"` and `token=missing` were masked.
-- A check that was stopped halfway left 13 processes of Chrome running.
+- A check that was stopped halfway left 13 processes of Chrome running. The first repair still left one when the stop came while Chrome was starting; the suite itself showed it, twice in `80` runs under load. The clean-up is ready before Chrome starts now: `0` of `160`.
 - `app-run.md` pointed to `agents/test-runner.md`, which the builds for Codex and Antigravity do not have.
 
 The sentences about loading the page again and about `notRead` came after the trial. No model has been tried on them.
