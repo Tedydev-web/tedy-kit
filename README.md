@@ -7,7 +7,7 @@ The plugin holds no personal or project data. Everything that belongs to one use
 ## Requirements
 
 - Claude Code 2.1.332 or later (`plugin.json` sets that floor), or Google Antigravity (`agy`) 1.5.23 or later.
-- Node.js 24 or later, `git` 2.35 or later (a PR review checks out a per-worktree sparse tree), and the GitHub CLI `gh` logged in.
+- Node.js 24 or later, `git` 2.35 or later (a PR review checks out a per-worktree sparse tree; from 2.39 the waiting list also recognises a squash-merged worktree), and the GitHub CLI `gh` logged in.
 - Optional, per channel: an OpenProject API token in `~/.config/op/config.json`, a Figma token in `~/.config/figma/token`, and an `rclone` remote named `gdrive` for Google Doc comments. Tokens are read at run time and never printed.
 - Optional, per feature: `gpg` and `pass` for a verify recipe that keeps a secret between sessions (`verify-secret.mjs`), and whatever browser driver a repository's verify recipe names for an app run.
 
@@ -18,7 +18,7 @@ The plugin holds no personal or project data. Everything that belongs to one use
 /plugin install tedy@tedy-kit
 ```
 
-The `#v0.89.0` pins a release: the plugin changes only when you move the pin and run `claude plugin marketplace update tedy-kit`.
+The `#v0.89.0` pins a release. To move to another one, run `/plugin marketplace remove tedy-kit`, then the two lines above with the new tag; `marketplace update` does not move a pin. Your profile and approvals stay.
 
 ### Local release worktree
 

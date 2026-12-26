@@ -8,13 +8,13 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - ai-models: 8 entries
 - backend: 8 entries
 - blockchain: 2 entries
-- cost: 46 entries
+- cost: 47 entries
 - evals: 44 entries
 - frontend: 5 entries
 - governance: 41 entries
 - guardrails: 69 entries
 - infra: 11 entries
-- platform: 44 entries
+- platform: 45 entries
 - product-pm: 10 entries
 - qa: 21 entries
 - release: 13 entries
@@ -575,6 +575,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Journal every settings write and undo per key only while the key still holds the value this change wrote, so a later change wins
   - Price a setting from the user's own transcripts offline and label it an upper bound, because a replay cannot see re-reads after a summary
   - Free context by eliding stale tool outputs (a file re-read or edited later) at the compaction point only, never on a turn of its own, so the prompt cache is rebuilt rarely
+- [max-sixty/worktrunk](max-sixty-worktrunk.md): you decide from local git alone whether a branch or worktree was merged, squash merges included, and how long that check may take
+  - `isSquashMergedReadOnly` compared a `git diff` with a `git diff-tree` through `patch-id --stable`, so it had both faults
+  - worktrunk diffs every commit since the fork, up to 500, in one stream. The kit first keeps only the commits that touch exactly the files of the branch, because it runs at every session start and most branches have no such commit
+  - Not taken
 - [mem0ai/mem0](mem0ai-mem0.md): you evaluate dual-store vector+SQLite memory extraction layers for cross-session agent memory
   - Not taken
 - [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
@@ -1628,6 +1632,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Split capability
   - Card-and-resume waiting for a human is the design the kit tried and removed, because subagents cannot ask and the user lost sight of the work
   - Resuming a long session for a check that finds nothing still re-reads the full history; probe with a cheap script and start fresh from a state file
+- [max-sixty/worktrunk](max-sixty-worktrunk.md): you decide from local git alone whether a branch or worktree was merged, squash merges included, and how long that check may take
+  - `isSquashMergedReadOnly` compared a `git diff` with a `git diff-tree` through `patch-id --stable`, so it had both faults
+  - worktrunk diffs every commit since the fork, up to 500, in one stream. The kit first keeps only the commits that touch exactly the files of the branch, because it runs at every session start and most branches have no such commit
+  - Not taken
 - [michael-denyer/pstack-claude](pstack-claude.md): you design a PreToolUse hook that auto-allows canonical plugin script calls with binary allow/deny decisions, enforce mechanical cross-host obligations, or choose Antigravity subagent model settings
   - Auto-allow canonical read and preview invocations of registered plugin scripts through a strict argument-shape contract, with binary `allow` or `deny` decisions and zero `ask` outputs
   - Set `model

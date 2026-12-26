@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { check, classifyCostMetrics, commitTypes, compareCacheCost, earlierWork, prOutcomes, spendBy, spendByModel, transcriptEntries } from "../lib/kit-digest.mjs";
+import { cacheReadMultiplier, check, classifyCostMetrics, commitTypes, compareCacheCost, earlierWork, prOutcomes, spendBy, spendByModel, transcriptEntries } from "../lib/kit-digest.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const SINCE = Date.parse("2026-11-15T00:00:00Z");
@@ -257,6 +257,38 @@ test("the report lists earlier-work references with at most 5 samples", async ()
   assert.match(report, /^## Earlier-work references \(typed prompts\)$/m);
   assert.match(report, /^7 prompts pointed at earlier work: digest-shop 7\.$/m);
   assert.equal(report.match(/^- digest-shop 2026-11-20: mail giống lần trước/gm).length, 5);
+});
+
+const CACHE_READ_PRICES = [
+  [0.025, ["claude-fable-5-2", "claude-mythos-5-2", "claude-fable-5-1", "claude-mythos-5-1", "claude-fable-5-2[1m]"]],
+  [0.05, ["claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-opus-5-6[1m]", "claude-sonnet-5-6-20261201", "gemini-4-neon-xhigh"]],
+  [0.1, ["claude-fable-5", "claude-mythos-5", "claude-opus-5", "claude-sonnet-5", "claude-opus-5-20260801", "claude-opus-4-8", "claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-5-5", "claude-haiku-4-5-20251001"]],
+];
+const read = (id, model, tokens) => ({ id, at: "2026-11-20T00:00:00Z", cwd: "/w", model, usage: { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: tokens, output_tokens: 1 } });
+
+test("a cache read costs the official share of the input price for every current model, and each of them counts as known", () => {
+  for (const [share, models] of CACHE_READ_PRICES) {
+    for (const model of models) {
+      assert.equal(cacheReadMultiplier(model), share, model);
+      assert.deepEqual(compareCacheCost([read("a", model, 1000)], SINCE).unpricedCacheReads, {}, model);
+    }
+  }
+});
+
+test("the report counts a model with no known price at the highest share and names it, and says nothing when it knows them all", async () => {
+  const report = async (items) => {
+    const { kit, deps } = setup();
+    assert.equal(await check(["--repo", kit], { ...deps, entries: async () => ({ items }) }), 0);
+    return readFileSync(join(kit, "plans/reports/digest-261122.md"), "utf8");
+  };
+  for (const model of ["claude-opus-6", "claude-fable-6-1", "claude-opus-5-7", "claude-sonnet-5-60", "claude-haiku-6", "other-9", "constructor", "__proto__"]) {
+    assert.equal(cacheReadMultiplier(model), 0.1, model);
+    assert.deepEqual(Object.entries(compareCacheCost([read("a", model, 1000), read("b", model, 500)], SINCE).unpricedCacheReads), [[model, 1500]]);
+  }
+  const mixed = await report([read("a", "claude-opus-6", 2_000_000), read("b", "claude-opus-5-6", 1_000_000), read("c", "claude-opus-6", 500_000)]);
+  assert.match(mixed, /effectiveInputMultiplier=0\.086x/);
+  assert.match(mixed, /^No known cache price, counted at 0\.1x: claude-opus-6 \(2\.5M tokens read\)\. Add it to CACHE_READ_PRICES in kit-digest\.mjs\.$/m);
+  assert.doesNotMatch(await report([read("a", "claude-opus-5-6", 1_000_000), read("b", "claude-opus-6", 0)]), /No known cache price/);
 });
 
 test("check needs --repo and a map that covers it", async () => {

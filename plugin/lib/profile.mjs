@@ -20,7 +20,7 @@ import { infraPathChecks, INFRA_SCHEMA_FILE, INFRA_SCHEMA_REF, readInfra, valida
 const SHARED = fileURLToPath(new URL("../shared/", import.meta.url));
 const MANIFEST_PATH = fileURLToPath(new URL("../../kit.manifest.json", import.meta.url));
 const INIT_GATES = ["ghWrites", "publishQuote"];
-const CONVENTION_GATES = ["noComments", "draftPrOnly"];
+export const CONVENTION_GATES = ["noComments", "draftPrOnly"];
 export { WIRED_OVERRIDE_PREFIXES };
 
 export { DEFAULT_CONFIG, loadConfig, profileDir };

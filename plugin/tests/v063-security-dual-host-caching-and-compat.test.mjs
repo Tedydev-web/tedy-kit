@@ -273,7 +273,7 @@ test("Batch 2: model-aware cache pricing + coldExtraSpendUnits, native cache_mis
   assert.equal(cacheReadMultiplier("claude-sonnet-5-5[1m]"), 0.05);
   assert.equal(cacheReadMultiplier("gemini-4-neon-xhigh"), 0.05);
   assert.equal(cacheReadMultiplier("claude-fable-5-2"), 0.025);
-  assert.equal(cacheReadMultiplier("claude-fable-5[1m]"), 0.025);
+  assert.equal(cacheReadMultiplier("claude-fable-5[1m]"), 0.1);
   assert.equal(cacheReadMultiplier("claude-haiku-5-5"), 0.1);
 
   const t0 = Date.parse("2026-12-10T01:00:00Z");
