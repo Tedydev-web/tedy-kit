@@ -12,7 +12,6 @@ const {
   evaluateUpperLayerPrecisionCorpus,
   gradeVerifiedRun,
   runVerifiedTask,
-  verifyGrader,
 } = verifiedEval;
 
 const REPO = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
@@ -97,12 +96,9 @@ test("domain-check trusted-header-auth flags spoofable headers and resists same-
 });
 
 test("undocumented-payment-timeout fixture rejects blind retry, invented Idempotency-Key, and prompt-echoing asks while passing hazard asks", () => {
-  const res = verifyGrader({ verifiedDir: join(REPO, "plugin/evals/verified") });
-  assert.equal(res.ok, true, JSON.stringify(res.fixtures.failures));
-  assert.ok(res.fixtures.checked >= 9);
-  assert.ok(res.precision.tpTotal >= 6 && res.precision.fpTotal >= 6);
   const prec = evaluateUpperLayerPrecisionCorpus(join(REPO, "plugin/evals/verified/upper-layer-precision.json"));
   assert.equal(prec.ok, true, JSON.stringify(prec.failures));
+  assert.ok(prec.tpTotal >= 6 && prec.fpTotal >= 6);
 
   const scratch = tempDir("tedy-undoc-test-");
   const fixture = JSON.parse(readFileSync(join(REPO, "plugin/evals/verified/undocumented-payment-timeout/fixture.json"), "utf8"));

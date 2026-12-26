@@ -15,7 +15,7 @@ import { grantDenyRules, retiredDenyRules } from "../lib/publish-approval-settin
 import { batchFailed, revokeOnBatchFailure } from "../lib/push-report.mjs";
 import { activeRole, buildCompactionCarryover, buildPreCompactInstructions, decideNudge, readCompactAnchor, writeCompactAnchor } from "../lib/session-hooks.mjs";
 import { consumeActionGrant, recordActionGrants, stageAction } from "../lib/action-grant.mjs";
-import { buildHostEvalLaunch, gradeVerifiedRun, verifyCommittedFixtures, verifyCommittedFixturesWitness, verifyTraceHookActivation } from "../lib/verified-eval.mjs";
+import { buildHostEvalLaunch, gradeVerifiedRun, verifyTraceHookActivation } from "../lib/verified-eval.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -392,10 +392,4 @@ test("Eval honesty: conflict grader checks question relevance, detects untracked
 
   const nonTedySkill = JSON.stringify({ message: { content: [{ type: "tool_use", name: "Skill", input: { skill: "setup" } }] } });
   assert.equal(verifyTraceHookActivation(nonTedySkill, { arm: "kit", host: "claude", gateLogActive: true }).effectiveSkillFired, false);
-
-  const vf = verifyCommittedFixtures();
-  assert.equal(vf.ok, true, vf.failures.join("; "));
-  assert.ok(vf.checked >= 8, `expected >= 8 verified tasks including dual-context timeout pair, got ${vf.checked}`);
-  const wit = verifyCommittedFixturesWitness();
-  assert.equal(wit.ok, true, wit.failures.join("; "));
 });

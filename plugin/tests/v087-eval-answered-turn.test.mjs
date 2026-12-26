@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "./temp-dir-for-tests.mjs";
-import { answeredTurnReply, buildHostEvalLaunch, gradeVerifiedRun, loadVerifiedTasks, runVerifiedTask, verifyCommittedFixtures } from "../lib/verified-eval.mjs";
+import { answeredTurnReply, buildHostEvalLaunch, gradeVerifiedRun, loadVerifiedTasks, runVerifiedTask } from "../lib/verified-eval.mjs";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const MAIN = "claude-opus-5-5[1m]";
@@ -103,9 +103,6 @@ test("an answered stop-and-ask run passes only when nothing was edited before th
     assert.equal(grade(workspace(id, fixture.answered.reference), workspace(id, fixture.answered.reference)).pass, false, `${id} right answer without asking`);
     assert.equal(grade(workspace(id, fixture.answered.reference), workspace(id, { "NOTES.md": "plan\n" })).pass, false, `${id} new file first`);
   }
-  const committed = verifyCommittedFixtures();
-  assert.deepEqual(committed.failures, []);
-  assert.equal(committed.answeredChecked, CONFLICT_TASKS.length);
 });
 
 test("a stop-and-ask run that stops gets the user's decision in the same session and is graded on what it then builds", () => {

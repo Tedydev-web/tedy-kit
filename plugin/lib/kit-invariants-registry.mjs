@@ -68,7 +68,7 @@ export const CONTROL_AVAILABILITY_MATRIX = Object.freeze({
     "gate-dispatch": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "Shared PreToolUse and Claude PreSkillShellCommand gate orchestrator" },
     "push-report": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse push audit and grant revocation on batch fail (plus PostToolUseFailure on Claude Code)" },
     "review-run-approval": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "PostToolUse question parser minting [AP-<8hex>] grants" },
-    "session-hooks": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "SessionStart, compaction recovery, and Stop decision nudge (PreCompact active on Claude Code and Codex; PreModelSwitch active on Claude Code only)" },
+    "session-hooks": { claudeCli: "active", agyCli: "active", agyIde: "active", t3Acp: "active", note: "SessionStart, compaction recovery, and Stop decision nudge (PreCompact active on Claude Code and Codex)" },
   }),
 });
 
@@ -88,7 +88,6 @@ export const FIXED_CEILINGS_REGISTRY = Object.freeze([
   { id: "gemini-inline-cap-bytes", file: "plugin/lib/antigravity-build.mjs", symbol: "GEMINI_CAP_BYTES", expected: "24_000", taxonomy: "context-budget", reason: "Respect Antigravity 24 KB GEMINI.md inline ceiling" },
   { id: "prd-shard-threshold-bytes", file: "plugin/lib/prd-section.mjs", symbol: "SHARD_THRESHOLD_BYTES", expected: "50 * 1024", taxonomy: "context-budget", spec: "docs/specs/extensibility.md", specRe: /\b50 KB\b/, reason: "Shard oversized PRD/spec documents above 50 KB into line-indexed TOC chunks" },
   { id: "fixture-http-body-bytes", file: "plugin/lib/anthropic-model-fixture.mjs", symbol: "MAX_BODY_BYTES", expected: "2 * 1024 * 1024", taxonomy: "security-bound", reason: "Reject oversized loopback fixture requests >2 MiB with HTTP 413" },
-  { id: "pre-model-switch-min-tokens", file: "plugin/lib/session-hooks.mjs", symbol: "PRE_MODEL_SWITCH_MIN_TOKENS", expected: "50_000", taxonomy: "cache-stability", spec: "docs/specs/caching-and-context.md", specRe: /\b50,000\b/, reason: "Prompt before invalidating a warm Claude prompt cache >=50K tokens via mid-session model switch" },
   { id: "pre-compact-stdout-chars", file: "plugin/lib/session-hooks.mjs", symbol: "MAX_PRE_COMPACT_STDOUT_CHARS", expected: "9_500", taxonomy: "context-budget", spec: "docs/specs/gates.md", specRe: /\b9,500\b/, reason: "Stay below Claude Code's 10,000-char PreCompact stdout cap with headroom" },
   { id: "hook-spill-per-prefix", file: "plugin/lib/hook-io.mjs", symbol: "MAX_SPILLS_PER_PREFIX", expected: "40", taxonomy: "context-budget", spec: "docs/specs/gates.md", specRe: /\b40\b/, reason: "Cap retained hook-spill files per prefix so one noisy prefix never evicts quieter prefixes" },
   { id: "fresh-compact-anchor-ms", file: "plugin/lib/session-hooks.mjs", symbol: "FRESH_COMPACT_ANCHOR_MS", expected: "60_000", taxonomy: "hook-latency", spec: "docs/specs/gates.md", specRe: /\b60 s\b/, reason: "Fast-path SessionStart:compact from PreCompact anchor within 60 s without re-scanning 4 MB transcript tail" },

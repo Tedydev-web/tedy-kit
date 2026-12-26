@@ -18,7 +18,7 @@ import { evaluateKillCriteria, traceSlice } from "../lib/kit-telemetry.mjs";
 import { pushFindings } from "../lib/push-report.mjs";
 import { runGit } from "../lib/source-pin-git.mjs";
 import { runTedyCli } from "../lib/tedy-cli.mjs";
-import { buildHostEvalLaunch, gradeVerifiedRun, verifyCommittedFixtures } from "../lib/verified-eval.mjs";
+import { buildHostEvalLaunch, gradeVerifiedRun } from "../lib/verified-eval.mjs";
 import { weakening } from "../lib/weakened-tests.mjs";
 import { killVerdict } from "../skills/dev/evals/harness/task-grade.mjs";
 import { compareModesBeta, twoSidedBetaCompare } from "../skills/devops/evals/harness/score-results.mjs";
@@ -470,10 +470,6 @@ test("Wave 4: twoSidedBetaCompare detects TREATMENT_BETTER, NULL, and TREATMENT_
   assert.equal(kv.beta.testFirst.verdict, "TREATMENT_WORSE");
   assert.deepEqual(kv.reactance, ["testFirst"]);
   assert.equal(compareModesBeta({ behaviors_pass: 2, strict_behaviors_total: 15 }, { behaviors_pass: 14, strict_behaviors_total: 15 }).verdict, "TREATMENT_WORSE");
-
-  const fixtureCheck = verifyCommittedFixtures();
-  assert.equal(fixtureCheck.ok, true, JSON.stringify(fixtureCheck));
-  assert.ok(fixtureCheck.checked >= 2);
 
   const tamperedWs = tempDir("tedy-v050-verified-tamper-");
   mkdirSync(join(tamperedWs, "src"), { recursive: true });

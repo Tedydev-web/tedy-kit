@@ -1,6 +1,6 @@
 # 0117: The git gate reads literal heredocs, functions and case branches, and refuses a publish verb held in a variable
 
-Status: accepted 2026-12-24 (the maintainer chose "loosen and tighten together" after the counts below; `+0` changes to any `SKILL.md` or agent file). Extends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md), whose first context item left the unreadable-code refusals for a separately approved plan.
+Status: accepted 2026-12-24 (the maintainer chose "loosen and tighten together" after the counts below; `+0` changes to any `SKILL.md` or agent file). Extends [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md), whose first context item left the unreadable-code refusals for a separately approved plan. Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md).
 
 ## Context
 

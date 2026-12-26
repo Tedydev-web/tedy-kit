@@ -11,9 +11,7 @@ import { evaluateKillCriteria } from "../lib/kit-telemetry.mjs";
 import { memoryHygieneWarnings } from "../lib/profile.mjs";
 import {
   buildPreCompactInstructions,
-  evaluatePreModelSwitch,
   MAX_PRE_COMPACT_STDOUT_CHARS,
-  PRE_MODEL_SWITCH_MIN_TOKENS,
 } from "../lib/session-hooks.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -32,102 +30,6 @@ function restoreEnv(key, prev) {
   if (prev === undefined) delete process.env[key];
   else process.env[key] = prev;
 }
-
-test("PreModelSwitch asks on warm switches >= 50K tokens and allows cold, small, identical, or null payloads", () => {
-  assert.equal(PRE_MODEL_SWITCH_MIN_TOKENS, 50_000);
-  assert.ok(FIXED_CEILINGS_REGISTRY.some((c) => c.symbol === "PRE_MODEL_SWITCH_MIN_TOKENS"));
-
-  const warmBig = evaluatePreModelSwitch({
-    from_model: "claude-opus-5-5",
-    to_model: "claude-sonnet-5-5",
-    prompt_cache_warm: true,
-    context_tokens: 182_340,
-    cache_ttl: "1h",
-    estimated_cache_write_usd: 1.1396,
-  });
-  assert.equal(warmBig.decision, "ask");
-  assert.equal(warmBig.why, "warm-cache-switch");
-  assert.match(warmBig.reason, /182340-token/);
-  assert.match(warmBig.reason, /1h TTL/);
-  assert.match(warmBig.reason, /~\$1\.14/);
-
-  const noCost = evaluatePreModelSwitch({
-    from_model: "claude-opus-5-5",
-    to_model: "claude-sonnet-5-5",
-    prompt_cache_warm: true,
-    context_tokens: 50_000,
-  });
-  assert.equal(noCost.decision, "ask");
-  assert.doesNotMatch(noCost.reason, /NaN|\$/);
-
-  assert.equal(
-    evaluatePreModelSwitch({
-      from_model: "claude-opus-5-5",
-      to_model: "claude-sonnet-5-5",
-      prompt_cache_warm: false,
-      context_tokens: 200_000,
-    }).decision,
-    "allow",
-  );
-  assert.equal(
-    evaluatePreModelSwitch({
-      from_model: "claude-opus-5-5",
-      to_model: "claude-sonnet-5-5",
-      prompt_cache_warm: true,
-      context_tokens: 49_999,
-    }).decision,
-    "allow",
-  );
-  assert.equal(
-    evaluatePreModelSwitch({
-      from_model: "claude-opus-5-5",
-      to_model: "claude-opus-5-5",
-      prompt_cache_warm: true,
-      context_tokens: 200_000,
-    }).decision,
-    "allow",
-  );
-
-  const state = tempDir("tedy-v057-pms-state-");
-  const askRes = runSessionHook(
-    "pre-model-switch",
-    {
-      session_id: "s-pms",
-      hook_event_name: "PreModelSwitch",
-      from_model: "claude-opus-5-5",
-      to_model: "claude-sonnet-5-5",
-      prompt_cache_warm: true,
-      context_tokens: 120_000,
-      cache_ttl: "1h",
-      estimated_cache_write_usd: 0.9,
-    },
-    { TEDY_STATE_DIR: state },
-  );
-  assert.equal(askRes.status, 0);
-  const parsed = JSON.parse(askRes.stdout);
-  assert.equal(parsed.hookSpecificOutput.hookEventName, "PreModelSwitch");
-  assert.equal(parsed.hookSpecificOutput.permissionDecision, "ask");
-  assert.match(parsed.hookSpecificOutput.permissionDecisionReason, /120000-token/);
-
-  const allowRes = runSessionHook(
-    "pre-model-switch",
-    {
-      session_id: "s-pms",
-      hook_event_name: "PreModelSwitch",
-      from_model: "claude-opus-5-5",
-      to_model: "claude-sonnet-5-5",
-      prompt_cache_warm: false,
-      context_tokens: 120_000,
-    },
-    { TEDY_STATE_DIR: state },
-  );
-  assert.equal(allowRes.status, 0);
-  assert.equal(allowRes.stdout, "");
-
-  const nullRes = runSessionHook("pre-model-switch", "null", { TEDY_STATE_DIR: state });
-  assert.equal(nullRes.status, 0);
-  assert.equal(nullRes.stdout, "");
-});
 
 test("PreCompact emits bounded redacted anchors, skips empty English sessions, and survives null stdin", () => {
   assert.equal(MAX_PRE_COMPACT_STDOUT_CHARS, 9_500);
@@ -342,5 +244,4 @@ test("kit-telemetry tracks standing kill criteria through ADR 0084 with ADR fide
 
   const hooksJson = JSON.parse(readFileSync(join(REPO, "plugin/hooks/hooks.json"), "utf8")).hooks;
   assert.ok(hooksJson.PreCompact?.some((g) => g.hooks.some((h) => h.command.includes("pre-compact"))));
-  assert.ok(hooksJson.PreModelSwitch?.some((g) => g.hooks.some((h) => h.command.includes("pre-model-switch"))));
 });

@@ -2,7 +2,7 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { evaluate as firewallEvaluate } from "../gates/context-firewall-gate.mjs";
 import { GRANTS_REASON, evaluate as profileGuardEvaluate } from "../gates/profile-guard-gate.mjs";
@@ -103,6 +103,22 @@ test("script-contracts auto-allows canonical read, preview, dry-run, and moves c
     }),
     GRANTS_REASON,
   );
+});
+
+test("context-firewall lets named kernel facts and plain files in shared memory through and still refuses the environment, sockets, pipes and links to them", () => {
+  const dir = tempDir("tedy-virtual-");
+  const verdict = (command) => firewallEvaluate({ tool_name: "Bash", cwd: dir, tool_input: { command } }, {});
+  for (const command of ["cat /proc/cpuinfo", "cat /proc/loadavg", "cat /proc/$PID/status", "cat /proc/1/cmdline", "cat /proc/self/cgroup", "cat /proc/sys/kernel/ostype", "cat /dev/shm/no-such-file-for-tests.txt"]) {
+    assert.equal(verdict(command), null, command);
+  }
+  for (const command of ["cat /proc/self/environ", "cat /proc/1/environ", "cat /proc/self/task/1/environ", "cat /proc/{self/environ,cpuinfo}", "cat /proc/sys/{../self/environ,kernel/ostype}", "cat /proc/sys/$x", "cat /proc/*/cmdline", "cat /proc/self/fd/0", "cat /proc/kmsg", "cat /dev/shm/../tty", "cat /dev/tty", "cat /sys/class/net/lo/mtu"]) {
+    assert.match(verdict(command) ?? "passed", /context-firewall/, command);
+  }
+  assert.equal(firewallEvaluate({ tool_name: "Read", cwd: dir, tool_input: { file_path: "/proc/self/status" } }, {}), null);
+  assert.match(firewallEvaluate({ tool_name: "Read", cwd: dir, tool_input: { file_path: "/proc/self/environ" } }, {}) ?? "passed", /context-firewall/);
+  const link = join(dir, "looks-plain.txt");
+  symlinkSync("/proc/self/environ", link);
+  assert.match(verdict(`cat ${link}`) ?? "passed", /context-firewall/);
 });
 
 test("context-firewall denies unbounded Read and cat/tail dumps over threshold while allowing bounded reads and pipes", () => {

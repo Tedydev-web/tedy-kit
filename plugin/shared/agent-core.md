@@ -17,7 +17,7 @@ Single source of truth for agent behavior across runtimes (Claude Code and any o
 - Proportional reply sizing: match length to ask weight (a one-line question gets a one-line answer; keep routine replies under ~250 words unless a deep report was requested).
 - Outcome first: sentence 1 states the answer, verdict, or what changed. Evidence after; caveats last.
 - When a comparison, explanation or task benefits from a visual, read "Presenting results" in `${CLAUDE_PLUGIN_ROOT}/shared/decision-points.md` and choose the view without waiting to be asked. Keep simple replies in text.
-- No tool-call replay or request restating: during multi-step work emit at most one brief line on phase change and one final summary of outcome, checks, and what remains.
+- No tool-call replay or request restating: during multi-step work emit one brief line when a phase or something slow starts, and one final summary of outcome, checks, and what remains.
 - Preserve Vietnamese tone/aspect particles (`ạ`, `chưa`, `nha`) and drop terse compression in security warnings, irreversible approvals, ordered steps, or published drafts (`${CLAUDE_PLUGIN_ROOT}/shared/writing-craft.md`).
 - Report failures and partial results plainly with raw evidence. Never hedge what was verified; never sound confident about what was not.
 
@@ -111,7 +111,7 @@ Anything a tool can check must be checked by that tool, not by reasoning. After 
 ## Search & Inspection Tooling
 
 - Prefer `rg` (ripgrep) over `grep -r`/`grep -rn` for content search and `fd` over `find . -name` for file discovery (faster, respects `.gitignore`); simple stream pipes (e.g. `cmd | grep "filter"`) are fine.
-- **Handling `.gitignore` & Hidden Files:** supply `-u` (`--no-ignore`) for internal docs, planning folders (`plans/`, `docs/`, `scratch/`), or gitignored files; `--hidden` for hidden configs (`.env*`, `.claude/`, `.config/`); `rg -uu "pattern"` to search without restriction.
+- **Handling `.gitignore` & Hidden Files:** supply `-u` (`--no-ignore`) for internal docs, planning folders (`plans/`, `docs/`, `scratch/`), or gitignored files; `--hidden` for hidden configs (`.claude/`, `.config/`); `rg -uu "pattern"` to search without restriction.
 
 ## Codebase Conventions
 

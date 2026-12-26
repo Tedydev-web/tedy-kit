@@ -173,6 +173,9 @@ test("git-gate blocks commit Co-Authored-By / AI attribution trailers across fla
   const msgFile = join(dir, "msg.txt");
   writeFileSync(msgFile, "fix(kit): tighten lint\n\nCo-Authored-By: Claude <noreply@example.com>\n");
 
+  const plainFile = join(dir, "plain-msg.txt");
+  writeFileSync(plainFile, "fix(kit): the text of an earlier commit\n");
+
   const hugeFile = join(dir, "huge-msg.txt");
   writeFileSync(hugeFile, `fix(kit): big body\n\n${"x".repeat(70000)}\n\nCo-Authored-By: Claude <noreply@example.com>\n`);
 
@@ -188,6 +191,10 @@ test("git-gate blocks commit Co-Authored-By / AI attribution trailers across fla
     'git commit -F - <<< "fix: x\\nCo-Authored-By: Claude <noreply@example.com>"',
     'printf "fix: x\\nCo-Authored-By: Claude <noreply@example.com>\\n" | git commit -F -',
     `cat <<'EOF' > /tmp/wave-a-msg-pending.txt\nfix: x\n\nCo-Authored-By: Claude <noreply@example.com>\nEOF\ngit commit -F /tmp/wave-a-msg-pending.txt`,
+    `cat > ${plainFile} <<'EOF'\nfix: x\n\nCo-Authored-By: Claude <noreply@example.com>\nEOF\ngit commit -F ${plainFile}`,
+    `cat >${plainFile}<<'EOF'\nfix: x\n\nCo-Authored-By: Claude <noreply@example.com>\nEOF\ngit commit -F ${plainFile}`,
+    `cat <<'EOF' >"${plainFile}"\nfix: x\n\nCo-Authored-By: Claude <noreply@example.com>\nEOF\ngit commit -F ${plainFile}`,
+    `tee -a ${plainFile} <<'EOF' >/dev/null\n\nCo-Authored-By: Claude <noreply@example.com>\nEOF\ngit commit -F ${plainFile}`,
     "git commit -am 'fix: x\\n\\n🤖 Generated with Antigravity'",
   ]) {
     const res = evaluate(cmd, dir);
@@ -201,6 +208,16 @@ test("git-gate blocks commit Co-Authored-By / AI attribution trailers across fla
     "cat <<'TEST' > notes.txt\nCo-Authored-By: fixture <dev@example.com>\nTEST\ngit commit -F - <<'MSG'\nfix(tests): add fixture\nMSG",
   ]) {
     assert.equal(commitAttributionRefusal(ok, dir, ok), null, ok);
+  }
+
+  for (const ok of [
+    "git commit -q -F plain-msg.txt && cat > doc.md <<'EOF'\nCo-Authored-By: fixture <dev@example.com>\nEOF",
+    "cat > old/plain-msg.txt <<'EOF'\nCo-Authored-By: fixture <dev@example.com>\nEOF\ngit commit -q -F plain-msg.txt",
+    "cat > bad-plain-msg.txt <<'EOF'\nCo-Authored-By: fixture <dev@example.com>\nEOF\ngit commit -q -F plain-msg.txt",
+    "cat > plain-msg.txt.bak <<'EOF'\nCo-Authored-By: fixture <dev@example.com>\nEOF\ngit commit -q -F plain-msg.txt",
+    "grep -vf - plain-msg.txt <<'EOF' > clean.txt\nCo-Authored-By: fixture <dev@example.com>\nEOF\ngit commit -q -F plain-msg.txt",
+  ]) {
+    assert.equal(evaluate(ok, dir).allow, true, ok);
   }
 });
 

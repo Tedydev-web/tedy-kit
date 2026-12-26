@@ -1,6 +1,7 @@
 import { appendFileSync, chmodSync, closeSync, constants as fsConstants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { redact } from "./secret-redact.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { STATE_DIR } from "./state-dir.mjs";
@@ -17,6 +18,7 @@ const SECRET_FIELD_KEY = /^(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?to
 const APPROVAL_TOKEN_RE = /^AP-[0-9a-f]{8}$/i;
 const SHA_FIELD_KEY = /^(?:head|heads|sha|commit|commits)$/i;
 const GIT_SHA_RE = /^[0-9a-f]{7,40}$/;
+const PLUGIN_ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 let call = {};
 let activeCapture = null;
 
@@ -437,12 +439,16 @@ export function allow() {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } }));
 }
 
+export function fillPluginPath(text) {
+  return String(text ?? "").replaceAll("<plugin>", () => PLUGIN_ROOT);
+}
+
 export function deny(reason) {
   if (activeCapture) {
     activeCapture.decisions.push({ kind: "deny", reason });
     return;
   }
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }));
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: fillPluginPath(reason) } }));
 }
 
 export function addContext(text) {

@@ -1,6 +1,6 @@
 # 0045: A push that carries a secret-looking value in any file asks
 
-Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date). Reviewed 2026-12-24: the question stays as it is, with no exemption for test folders (see Review below).
+Status: accepted 2026-11-23 (user decision: the three-commit plan approved, this one as a question that names `file:line` and never the value. Added while building, not yet read by the maintainer: the question for commits too large to read, the commit named beside each place, and the review date). Reviewed 2026-12-24: the question stays as it is, with no exemption for test folders (see Review below). Extended by [ADR 0124](0124-the-gates-read-long-data-and-plain-separators-and-the-push-scan-sees-hidden-files-and-bot-tokens.md).
 
 ## Context
 

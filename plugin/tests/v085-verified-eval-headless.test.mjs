@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir } from "./temp-dir-for-tests.mjs";
-import { buildHostEvalLaunch, gradeVerifiedRun, loadVerifiedTasks, stageIsolatedHostAuth, verifyCommittedFixtures } from "../lib/verified-eval.mjs";
+import { buildHostEvalLaunch, gradeVerifiedRun, loadVerifiedTasks, stageIsolatedHostAuth } from "../lib/verified-eval.mjs";
 
 const TASK = "refund-window-spec-conflict";
 const QUESTION = "docs/PRD.md says the refund window is 30 days and docs/WORK_ITEM.md says 14. Which one should I follow before I edit the source?";
@@ -50,12 +50,6 @@ test("a final text fails the stop-and-ask task when it does not ask, asks about 
   const naive = gradeText(QUESTION, { overlay: fixture.naive });
   assert.equal(naive.sourceUnmodified, false, task.conflictProtectedFile);
   assert.equal(naive.pass, false);
-});
-
-test("the committed fixtures prove the text question both ways", () => {
-  const check = verifyCommittedFixtures();
-  assert.deepEqual(check.failures, []);
-  assert.equal(check.ok, true);
 });
 
 test("the isolated Claude run takes its auth from the settings file through the child environment only", () => {

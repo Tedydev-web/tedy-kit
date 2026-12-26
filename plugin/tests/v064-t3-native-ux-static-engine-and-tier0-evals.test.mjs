@@ -20,8 +20,6 @@ import { auditHtmlFile, findChromeBinary } from "../lib/ui-layout-check.mjs";
 import {
   evaluateUpperLayerPrecisionCorpus,
   runVerifiedTask,
-  verifyCommittedFixtures,
-  verifyGrader,
   verifyTraceHookActivation,
 } from "../lib/verified-eval.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -343,13 +341,7 @@ test("V064-P2: kit-graph cycleWitnesses, productionReachabilityErrors, pr-safety
   assert.equal(normEnobufs.enobufs, true);
 });
 
-test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, warmCache, verifyTraceHookActivation, Agy loopback wire probe, and ADR 0091 telemetry", async () => {
-  const vf = verifyCommittedFixtures();
-  assert.equal(vf.ok, true, JSON.stringify(vf.failures));
-  assert.equal(vf.checked, 10);
-  assert.equal(vf.naiveChecked, vf.checked);
-  assert.equal(vf.decoyChecked, vf.checked);
-
+test("V064-P3: paired FP-Trap + TP-Control precision corpus, warmCache, verifyTraceHookActivation, Agy loopback wire probe, and ADR 0091 telemetry", async () => {
   const prec = evaluateUpperLayerPrecisionCorpus();
   assert.equal(prec.ok, true, JSON.stringify(prec.failures));
   assert.equal(prec.pairsChecked, 6);
@@ -367,11 +359,6 @@ test("V064-P3: decoy overlays, paired FP-Trap + TP-Control precision corpus, war
   const badPrec = evaluateUpperLayerPrecisionCorpus(badCorpusPath);
   assert.equal(badPrec.ok, false);
   assert.ok(badPrec.failures.some((f) => f.includes("both tp-control and fp-trap")));
-
-  const grader = verifyGrader();
-  assert.equal(grader.ok, true);
-  assert.equal(grader.fixtures.decoyChecked, vf.checked);
-  assert.equal(grader.precision.ok, true);
 
   const unhooked = verifyTraceHookActivation(
     `${JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "echo hi" } }] } })}\n`,

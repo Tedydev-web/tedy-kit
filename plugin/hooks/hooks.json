@@ -70,14 +70,6 @@
         ]
       }
     ],
-    "PreModelSwitch": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/session-hooks.mjs\" pre-model-switch", "timeout": 10 }
-        ]
-      }
-    ],
     "Stop": [
       {
         "hooks": [

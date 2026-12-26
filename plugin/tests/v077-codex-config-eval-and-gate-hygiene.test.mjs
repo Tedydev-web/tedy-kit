@@ -74,6 +74,7 @@ test("Codex builder compiles plugin bundle, preserves user hooks, refuses corrup
   assert.ok(mergedHooks.hooks.PreToolUse.some((g) => g.hooks[0].command === "echo user-custom-hook"));
   assert.ok(mergedHooks.hooks.PreToolUse.some((g) => g.hooks[0].command.includes("codex-hook PreToolUse")));
   assert.ok(mergedHooks.hooks.PreToolUse.some((g) => String(g.matcher).includes("exec_command") && String(g.matcher).includes("apply_patch")));
+  assert.equal(mergedHooks.hooks.PreToolUse.find((g) => g.hooks[0].command.includes("codex-hook PreToolUse")).hooks[0].onFailure, "block");
   assert.ok(Array.isArray(mergedHooks.hooks.PostToolUse));
   assert.equal(mergeCodexUserHooks(mergedHooks, synced2.pluginDir).hooks.PreToolUse.length, 2);
 

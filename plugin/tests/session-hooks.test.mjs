@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { formatCodexPreToolOutput } from "../lib/codex-hook.mjs";
 import { activeRole, buildCompactionCarryover, decideNudge, hooksLoadedSince, languageReminder, reloadHint } from "../lib/session-hooks.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -280,6 +281,21 @@ test("the compact hook restates the chat language with or without an active role
   assert.doesNotMatch(brokenCtx, /Chat language/);
 });
 
+test("hook texts print the installed script path, not a placeholder, at session start, after a compaction and in a refusal", () => {
+  const scripts = new URL("../scripts", import.meta.url).pathname;
+  const profile = profileWith("{ not json");
+  const hook = (script, args, input) =>
+    spawnSync(process.execPath, [`${scripts}/${script}`, ...args], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, TEDY_PROFILE_DIR: profile } }).stdout;
+  const decided = [askUse("ask-1", ["Q?"]), askResult("ask-1", [["Q?", "A"]])].map((entry) => JSON.stringify(entry));
+  const start = hook("session-hooks.mjs", ["pending-handoffs"], { source: "startup", cwd: profile });
+  const compacted = hook("session-hooks.mjs", ["role-reminder"], { source: "compact", session_id: "s-9", transcript_path: transcript(decided) });
+  const refused = hook("gate-dispatch.mjs", [], { tool_name: "Bash", cwd: profile, tool_input: { command: "echo {} > infra.json" } });
+  assert.ok(start.includes(`node ${scripts}/profile.mjs doctor`), start);
+  assert.ok(compacted.includes(`node ${scripts}/tedy.mjs session search`), compacted);
+  assert.ok(refused.includes(`node ${scripts}/project-map.mjs get|set`), refused);
+  assert.equal(formatCodexPreToolOutput({ kind: "deny", reason: "node <plugin>/scripts/outbox.mjs" }).hookSpecificOutput.permissionDecisionReason, `node ${scripts}/outbox.mjs`);
+});
+
 const LONG_QUESTION = `P2 của đợt 3: em làm hướng nào tiếp? ${"Kế hoạch 5 dòng của phương án đề xuất và số liệu đọc tay nằm ở tin ngay phía trên. ".repeat(2)}Anh chọn một hướng.`;
 const askUse = (id, questions) => ({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id, name: "AskUserQuestion", input: { questions: questions.map((question) => ({ question })) } }] } });
 const answeredProse = (pairs) => `Your questions have been answered: ${pairs.map(([question, answer]) => `"${question}"="${answer}"`).join(", ")}. You can now continue with these answers in mind.`;
@@ -344,6 +360,7 @@ test("the compaction carryover keeps a later chosen option when an earlier answe
   assert.match(line, /-> Anh gõ tay: làm phần này trước/);
   assert.match(line, /; Subagent chỉ-đọc, 4 nguồn mỗi đợt$/);
   assert.ok(line.split(" -> ")[1].length <= 140);
+  assert.match(line, /-> Anh gõ tay: [^;]*…; Subagent chỉ-đọc, 4 nguồn mỗi đợt$/);
 });
 
 test("the compaction carryover drops an ask when a multi-question answer holds a token shape, also where the shorter share would cut the token below its shape", () => {

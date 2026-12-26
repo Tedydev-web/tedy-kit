@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { evaluate as evalProfileGuard } from "../gates/profile-guard-gate.mjs";
@@ -31,6 +31,7 @@ import {
 import { stripTerminalControls } from "../lib/unicode-safety.mjs";
 import {
   estimateAaNoiseFloor,
+  loadVerifiedTasks,
   materializeReadOnlyGraderSnapshot,
   removeReadOnlySnapshot,
   verifyGrader,
@@ -414,7 +415,23 @@ test("eval hardening: 0555/0444 read-only snapshot, overlap/traversal/non-file c
 
   try {
     const res = verifyGrader({ materializeDir: snapDir });
+    assert.deepEqual([...res.fixtures.failures, ...res.witness.failures, ...res.precision.failures, ...res.judgeContract.failures], []);
     assert.equal(res.ok, true);
+    const { checked, naiveChecked, decoyChecked, answeredChecked } = res.fixtures;
+    assert.deepEqual({ checked, naiveChecked, decoyChecked, answeredChecked }, { checked: 10, naiveChecked: 10, decoyChecked: 10, answeredChecked: 2 });
+    assert.equal(res.precision.silencePairs.ok, true);
+    assert.deepEqual(res.witness.results.map(({ id }) => id).sort(), [
+      "cex-feed-gap",
+      "dex-net-received",
+      "ledger-basis-points-rounding",
+      "payment-payout-timeout",
+      "readonly-quote-timeout",
+      "refund-window-spec-agree",
+      "refund-window-spec-conflict",
+      "undocumented-payment-timeout",
+      "wallet-decimal-input",
+      "webhook-replay-idempotency",
+    ]);
     assert.ok(res.snapshot && res.snapshot.fileCount > 0);
     assert.equal(res.snapshotVerification.ok, true);
     assert.equal(statSync(snapDir).mode & 0o222, 0);
@@ -473,11 +490,17 @@ test("eval hardening: 0555/0444 read-only snapshot, overlap/traversal/non-file c
   assert.equal(cliBadMat.status, 2);
 
   const cliSnap = join(dir, "cli-snap");
+  const oneTaskRepo = join(dir, "one-task-repo");
+  const oneTaskDir = join(oneTaskRepo, "plugin/evals/verified");
+  const oneTask = loadVerifiedTasks().filter(({ id }) => id === "refund-window-spec-conflict");
+  cpSync(oneTask[0].root, join(oneTaskDir, oneTask[0].id), { recursive: true });
+  writeFileSync(join(oneTaskDir, "tasks.json"), JSON.stringify({ tasks: oneTask }));
   try {
-    const cliVerify = spawnSync(process.execPath, [KIT_CTL, "verify-grader", "--materialize", cliSnap, "--json"], { cwd: REPO_ROOT, encoding: "utf8" });
+    const cliVerify = spawnSync(process.execPath, [KIT_CTL, "verify-grader", "--repo", oneTaskRepo, "--materialize", cliSnap, "--json"], { cwd: REPO_ROOT, encoding: "utf8" });
     assert.equal(cliVerify.status, 0, cliVerify.stderr);
     const parsedVerify = JSON.parse(cliVerify.stdout);
     assert.equal(parsedVerify.ok, true);
+    assert.equal(parsedVerify.fixtures.checked, 1);
     assert.equal(parsedVerify.snapshotVerification.ok, true);
   } finally {
     removeReadOnlySnapshot(cliSnap);

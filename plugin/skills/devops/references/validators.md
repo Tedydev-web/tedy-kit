@@ -41,7 +41,7 @@ Derived from: `devops-skills-encode-routing-contract-mistakes-and-validators` (c
 
 ## Validators
 
-This file is the validator list. The kit's validator runner script, when it lands, emits the same PASS, FAIL or PARTIAL shape.
+This file is the validator list.
 
 ## Live sources
 
