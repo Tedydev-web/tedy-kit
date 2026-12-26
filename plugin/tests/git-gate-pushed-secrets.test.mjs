@@ -2,8 +2,8 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { evaluate } from "../gates/git-gate.mjs";
 import { pushedSecrets } from "../lib/pushed-claude-settings.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
@@ -157,6 +157,27 @@ test("a push that only deletes branches on the remote sends nothing, so the scan
   for (const args of [["origin", ":old", "feat"], ["origin", ":"], ["-o", "-d", "origin", "feat"], ["origin", ":/change:refs/heads/x"], ["--delete", "--no-delete", "origin", "feat"]]) assert.match(pushedSecrets(args, work), /src\/config\.js:1/, args.join(" "));
   git("checkout", "-q", "-b", "clean", "origin/feat");
   for (const flag of ["--all", "--branches", "--mirror"]) assert.match(pushedSecrets([flag, "origin"], work), /src\/config\.js:1/, flag);
+});
+
+test("a push of many names asks git once about all of them", () => {
+  const { root, work, git, commit } = workRepo();
+  commit("src/config.js", `const value = "${SECRETS["a GitHub token"]}";\n`);
+  const names = Array.from({ length: 12 }, (_, at) => `topic-${at}`);
+  for (const name of names) git("branch", name, "origin/feat");
+  git("branch", "last");
+  const path = process.env.PATH;
+  const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const log = join(root, "calls");
+  mkdirSync(join(root, "bin"));
+  writeFileSync(join(root, "bin", "git"), `#!/bin/sh\necho call >> "${log}"\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  process.env.PATH = `${join(root, "bin")}${delimiter}${path}`;
+  try {
+    assert.match(pushedSecrets(["origin", ...names, "no-such-name", "last"], work), /src\/config\.js:1/);
+  } finally {
+    process.env.PATH = path;
+  }
+  const calls = readFileSync(log, "utf8").split("\n").length - 1;
+  assert.ok(calls <= 4, `${calls} git processes`);
 });
 
 test("one very long line does not hold up the push scan", () => {

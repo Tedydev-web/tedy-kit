@@ -26,14 +26,23 @@ test("a path glob still matches, and a token whose braces would expand past the 
   assert.ok(ms < 500, `${ms} ms`);
 });
 
-test("a bracket that never closes is a letter, and thousands of them cost no time", () => {
+test("a word whose brackets would take too long to compare counts as a match", () => {
   assert.equal(boundedGlobMatch("/a/b[1/c.env", "/a/b[1/*.env"), true);
   assert.equal(boundedGlobMatch("/a/b/c.env", "/a/[bc]/c.[e]n[v"), false);
   assert.equal(boundedGlobMatch("/a/b/c.env", "/a/[bc]/c.[e]nv"), true);
   const open = "a[".repeat(4900);
-  for (const pattern of [open, `${"a[b]".repeat(2400)}${open}`, `${"[".repeat(9850)}`, `${"[]".repeat(4900)}`]) {
+  for (const [pattern, expected] of [
+    ["a[".repeat(256), false],
+    [`{${Array.from({ length: 999 }, (_, at) => at.toString(36)).join()}}${"a[".repeat(256)}/]`, true],
+    [open, true],
+    [`${"a[".repeat(2400)}/]`, true],
+    [`${"a[b]".repeat(2400)}${open}`, true],
+    ["[".repeat(9850), true],
+    [`${"[".repeat(9800)}[:alpha:]`, true],
+    ["[]".repeat(4900), true],
+  ]) {
     const [matched, ms] = timed(() => boundedGlobMatch("/a/b/c.env", pattern));
-    assert.equal(matched, false);
+    assert.equal(matched, expected, pattern.slice(0, 20));
     assert.ok(ms < 500, `${ms} ms`);
   }
 });

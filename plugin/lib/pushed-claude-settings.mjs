@@ -20,18 +20,19 @@ const MAX_PATCH = 64 * 1024 * 1024;
 const PATCH = ["-c", "core.bigFileThreshold=512m", "log", "-p", "-U0", "--inter-hunk-context=0", "--root", "--no-relative", "--format=commit %h", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
 const SHOWN = 5;
 
-function git(dir, args, maxBuffer = MAX_PATCH, extraEnv = {}) {
+function git(dir, args, maxBuffer = MAX_PATCH, extraEnv = {}, input = "") {
   return execFileSync("git", [...SAFE_GIT_FLAGS, "--no-replace-objects", "-C", dir, ...args], {
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
+    input,
+    stdio: ["pipe", "pipe", "ignore"],
     maxBuffer,
     env: scrubGitEnv(process.env, extraEnv),
   });
 }
 
-function tryGit(dir, args, extraEnv) {
+function tryGit(dir, args, extraEnv, input) {
   try {
-    return git(dir, args, MAX_PATCH, extraEnv);
+    return git(dir, args, MAX_PATCH, extraEnv, input);
   } catch {
     return null;
   }
@@ -52,15 +53,17 @@ function pushedRange(args, dir, earlier) {
   const sent = refspecs.filter((refspec) => !/^:[^:]+$/.test(refspec));
   const deletes = args.findLast((arg, at) => /^(?:-d|--(?:no-)?delete)$/.test(arg) && !PUSH_VALUE_FLAGS.has(args[at - 1]));
   if ((deletes && deletes !== "--no-delete") || (refspecs.length && !sent.length)) return null;
-  const isCommit = (name) => tryGit(dir, ["rev-parse", "--verify", "--quiet", `${name}^{commit}`]) !== null;
+  const names = sent.map((refspec) => refspec.split(":")[0]).filter(Boolean);
+  const asked = names.length ? [...names, ...earlier.flat()].filter((word) => !word.includes("\n")) : [];
+  const kinds = tryGit(dir, ["cat-file", "--batch-check=%(objecttype)"], {}, asked.map((word) => `${word}^{commit}\n`).join(""))?.split("\n") ?? [];
+  const commits = new Set(asked.filter((_, at) => kinds[at] === "commit"));
   const startOf = (name) => {
-    if (isCommit(name)) return [name];
+    if (commits.has(name)) return [name];
     if (name.includes("*")) return ["--branches"];
     const made = earlier.findLast(([verb, ...rest]) => rest.includes(name) && rest.some((word) => MAKES_NAME[verb]?.test(word)));
-    const starts = (made ?? []).slice(1).filter((word) => word !== name && !word.startsWith("-") && isCommit(word));
+    const starts = (made ?? []).slice(1).filter((word) => word !== name && !word.startsWith("-") && commits.has(word));
     return made && !starts.length ? ["HEAD"] : starts;
   };
-  const names = sent.map((refspec) => refspec.split(":")[0]).filter(Boolean);
   const sources = args.some((arg) => /^--(?:all|branches|mirror)$/.test(arg)) ? ["--branches"] : names.length ? names.flatMap(startOf) : ["HEAD"];
   return sources.length ? [...sources, "--not", `--remotes=${remote}`] : null;
 }
