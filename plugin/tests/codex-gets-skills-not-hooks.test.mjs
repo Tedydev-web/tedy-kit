@@ -1,7 +1,7 @@
 import "./test-isolation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -70,7 +70,8 @@ test("an uninstall takes out hooks that an older version left, and a dry run onl
 
 test("taking the hooks out keeps the user's link, the file's mode and every part that is not the kit's", () => {
   const notes = [{ matcher: "later", hooks: [] }];
-  const home = codexHome((codex) => ({ hooks: { ...asWrittenByV091(codex, { Stop: notes }).hooks, Later: [], Odd: "text" } }));
+  const shared = (codex) => [{ ...FOREIGN, hooks: [...FOREIGN.hooks, ...oldHook(codex, "PreToolUse").hooks] }, null];
+  const home = codexHome((codex) => ({ hooks: { ...asWrittenByV091(codex, { Stop: notes, PreToolUse: shared(codex) }).hooks, Later: [], Odd: "text" } }));
   const real = join(home.root, "dotfiles-hooks.json");
   renameSync(home.hooksFile, real);
   chmodSync(real, 0o600);
@@ -78,7 +79,37 @@ test("taking the hooks out keeps the user's link, the file's mode and every part
   home.sync();
   assert.equal(lstatSync(home.hooksFile).isSymbolicLink(), true);
   assert.equal(statSync(real).mode & 0o777, 0o600);
-  assert.deepEqual(read(real), { hooks: { Stop: notes, Later: [], Odd: "text" } });
+  assert.deepEqual(read(real), { hooks: { PreToolUse: [FOREIGN, null], Stop: notes, Later: [], Odd: "text" } });
+});
+
+test("a hooks file is replaced as a whole and never cut while it is written, also when it is read only", () => {
+  const home = codexHome((codex) => asWrittenByV091(codex, { Stop: [FOREIGN] }));
+  const text = readFileSync(home.hooksFile, "utf8");
+  chmodSync(home.hooksFile, 0o444);
+  const old = openSync(home.hooksFile, "r");
+  home.sync();
+  assert.equal(readFileSync(old, "utf8"), text);
+  closeSync(old);
+  assert.deepEqual(read(home.hooksFile), { hooks: { Stop: [FOREIGN] } });
+  assert.equal(statSync(home.hooksFile).mode & 0o777, 0o444);
+  assert.deepEqual(readdirSync(home.codex).filter((name) => name.startsWith("hooks.json")), ["hooks.json"]);
+});
+
+test("a hooks file behind a link that held only the kit's hooks is emptied, and the link stays", () => {
+  const home = codexHome((codex) => asWrittenByV091(codex));
+  const real = join(home.root, "dotfiles-hooks.json");
+  renameSync(home.hooksFile, real);
+  symlinkSync(real, home.hooksFile);
+  home.sync();
+  assert.equal(lstatSync(home.hooksFile).isSymbolicLink(), true);
+  assert.deepEqual(read(real), { hooks: {} });
+});
+
+test("a sync takes the hooks out before it puts the new bundle in place", () => {
+  const home = codexHome((codex) => asWrittenByV091(codex));
+  writeFileSync(join(home.codex, "plugins"), "");
+  assert.throws(() => home.sync());
+  assert.equal(existsSync(home.hooksFile), false);
 });
 
 test("a sync that stops half way leaves no hook that calls a command which is gone", () => {
@@ -189,6 +220,8 @@ test("doctor says whether the plugin is on in the folder it runs in, and what Cl
     [[kit({ enabled: true, errors: ["Hook load failed: JSON Parse error"] })], /^warn claude-plugin-here: .*Hook load failed: JSON Parse error/m],
   ];
   for (const [list, line] of rows) assert.match(doctor(home, { TEDY_CLAUDE_PLUGIN_LIST: JSON.stringify(list) }), line);
+  const offWithError = [kit({ enabled: true }), kit({ enabled: false, errors: ["an old error"] })];
+  assert.doesNotMatch(doctor(home, { TEDY_CLAUDE_PLUGIN_LIST: JSON.stringify(offWithError) }), /an old error/);
   assert.match(doctor(home, { TEDY_CLAUDE_PLUGIN_LIST: "not json" }), /^ok claude-plugin-here: unknown/m);
   assert.match(doctor(home), /^ok claude-plugin-here: unknown/m);
 });

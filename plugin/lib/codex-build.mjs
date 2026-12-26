@@ -289,8 +289,15 @@ export function removeManagedCodexHooks(codex, { dryRun = false } = {}) {
   const { cleaned, removed } = stripManagedCodexHooks(readCodexHooks(file));
   if (!removed || dryRun) return removed;
   if (cleaned.description === CODEX_HOOKS_DESCRIPTION) delete cleaned.description;
-  if (Object.keys(cleaned).length === 1 && !Object.keys(cleaned.hooks).length) rmSync(file);
-  else writeFileSync(file, `${JSON.stringify(cleaned, null, 2)}\n`, "utf8");
+  const nothingLeft = Object.keys(cleaned).length === 1 && !Object.keys(cleaned.hooks).length;
+  if (nothingLeft && !lstatSync(file).isSymbolicLink()) {
+    rmSync(file);
+    return removed;
+  }
+  const real = realpathSync(file);
+  const { mode } = statSync(real);
+  writeAtomicText(real, `${JSON.stringify(cleaned, null, 2)}\n`);
+  chmodSync(real, mode & 0o777);
   return removed;
 }
 
