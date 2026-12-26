@@ -62,6 +62,7 @@ export function canonicalCwd(cwd) {
 }
 
 const ACTIVE_LOCK_STALE_MS = 5_000;
+const MAX_SUMMARY = 1_200;
 const LOCK_SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
 
 function withActiveLock(oDir, fn) {
@@ -972,7 +973,7 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
       const gitAt = tokens.findIndex((token) => basename(token) === "git");
       if (gitAt !== -1 && tokens.includes("push")) {
         return {
-          summary: cleanReason.slice(0, 180) || `Push: ${parts[0].text.slice(0, 140)}${cwdSuffix}`,
+          summary: cleanReason.slice(0, MAX_SUMMARY) || `Push: ${parts[0].text.slice(0, 140)}${cwdSuffix}`,
           blastRadius: "Door: one-way · Updates remote git refs",
           leaseEligible: false,
           leaseScope: null,
@@ -981,7 +982,7 @@ export function describeOneWayDoor(input, reason, { state = stateDir(), profile 
     }
   }
   return {
-    summary: cleanReason.slice(0, 180) || (command ? `Run: ${command.slice(0, 140)}` : `Authorize ${tool}`),
+    summary: cleanReason.slice(0, MAX_SUMMARY) || (command ? `Run: ${command.slice(0, 140)}` : `Authorize ${tool}`),
     blastRadius: "Door: one-way · Requires explicit user confirmation",
     leaseEligible: false,
     leaseScope: null,
