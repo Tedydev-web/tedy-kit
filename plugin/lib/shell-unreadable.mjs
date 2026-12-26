@@ -3,7 +3,7 @@ import { CTX_TOOL } from "./ctx-tool-patterns.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { INTERPRETER, SHELLS, STDIN_FEED, readsUnreadableCode, redirectLength, scriptOperand, variableScriptArguments, withoutRedirects } from "./shell-program-arguments.mjs";
 import { functionHead } from "./shell-function-calls.mjs";
-import { expandHome, splitSegments, substitutions, tokenize } from "./shell-segments.mjs";
+import { expandHome, scanParts, splitSegments, substitutions, tokenize } from "./shell-segments.mjs";
 import { trackerWriters } from "./tracker.mjs";
 
 export const DATA_PROGRAMS = new Set(["printf", "echo", "cat", "tee", "mkdir", "cp", "mv", "rm", "touch", "chmod", "cd", "true"]);
@@ -60,6 +60,10 @@ const EVAL_WORDS = new Set(["eval", "source", ".", "alias", "function"]);
 export const NOT_LITERAL = /[$`(*?,{]|^\[(?!\[?$)|.}|[^[]\[/;
 export const RUNNERS = new Set(["env", "script", "ssh", "su", "runuser", "sg", "setsid", "flock", "watch", "parallel", "tmux", "screen", "expect", "unbuffer", "at", "batch", "chroot", "systemd-run", "nsenter", "unshare", "firejail", "bwrap"]);
 export const MAX_COMMAND = 10_000;
+export const MAX_COMMAND_WITH_DATA = 40_000;
+export const tooLongToCheck = (command) => command.length > MAX_COMMAND_WITH_DATA || (command.length > MAX_COMMAND && scanParts(command).parts.reduce((total, part) => total + part.text.length, 0) > MAX_COMMAND);
+export const TOO_LONG = `longer than ${MAX_COMMAND} characters of code (a heredoc that only writes text to a file or a command does not count, one that a program runs or one inside \`$( )\` or \`<( )\` does), or than ${MAX_COMMAND_WITH_DATA} in all`;
+const ANSI_SEPARATOR = /(?<=^\s*(?:(?:while|until|if|elif|then|else|do)\s+)*IFS=|\s-[dtF])\$'(?:\\[tnr])+'(?=$|\s)/g;
 const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const scriptVerbs = (table) => Object.entries(table).map(([script, verbs]) => `${escapeName(script)}["']?\\s+(?:${verbs.join("|")})`).join("|");
 export const PUBLISH = new RegExp(`(?:${scriptVerbs(KIT_PUBLISH_WRITE_VERBS)})\\b|^(?=[\\s\\S]*--apply\\b)[\\s\\S]*?(?:${scriptVerbs(KIT_PUBLISH_APPLY_VERBS)})\\b|publish-batch\\.mjs["']?\\s[\\s\\S]*?--shows\\b`);
@@ -500,7 +504,7 @@ export function unreadableCause(segment, piped = false) {
   if (NOT_LITERAL.test(word)) return `command word${dynamicWord(word)} is built at run time`;
   const program = basename(word);
   if (hasSubscriptCommandExec(program, args) && !(PUBLISH.test(segment) && !/\b(?:git|gh|aws|ssh|scp|rsync|kubectl|terraform|rm)\b/.test(segment))) return "array subscript or arithmetic evaluates a command substitution";
-  if (/\$'[^']*\\/.test(segment)) return "ANSI-C escape ($'...') can hide command names";
+  if (/\$'[^']*\\/.test(segment.replace(ANSI_SEPARATOR, ""))) return "ANSI-C escape ($'...') can hide command names";
   const rawQuoted = [];
   const raw = tokenize(segment, rawQuoted);
   const leadingStdin = raw.slice(0, raw.length - tokens.length).some((tok, idx) => !rawQuoted[idx] && STDIN_FEED.test(tok));

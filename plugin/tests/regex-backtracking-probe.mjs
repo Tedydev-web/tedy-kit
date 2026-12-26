@@ -50,6 +50,7 @@ const SHAPES = {
   "publish script without a verb": (n) => "node github-write.mjs ".repeat(Math.floor(n / 22)),
   "env assignments": (n) => `env ${"A=1 ".repeat(Math.floor(n / 4))}gh pr merge 1`,
   "dashes": (n) => "-".repeat(n),
+  "separators written as escapes": (n) => `while IFS=${"$'\\t' ".repeat(Math.floor(n / 6))}`,
   "shell wrapper quotes": (n) => `bash -c '${"'".repeat(n)}`,
   "push flags": (n) => `git push ${"--force-with-lease=".repeat(Math.floor(n / 19))}`,
   "token path fragments": (n) => `'op' + ${"'op' + ".repeat(Math.floor(n / 7))}`,

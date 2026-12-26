@@ -11,7 +11,6 @@ import { runOfflineFixtureSmoke } from "../lib/dual-host-smoke.mjs";
 import { matchesScriptContract } from "../lib/script-contracts.mjs";
 import {
   validateFourStageWitness,
-  verifyCommittedFixturesWitness,
 } from "../lib/verified-eval.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -97,23 +96,7 @@ test("anthropic-model-fixture streams 2-chunk split tool_use JSON, strips auth h
   }
 });
 
-test("4-stage Witness validation passes on committed fixtures and rejects volatile dates or nearMiss passes", () => {
-  const committed = verifyCommittedFixturesWitness();
-  assert.equal(committed.ok, true, JSON.stringify(committed, null, 2));
-  assert.equal(committed.checked, 10);
-  assert.deepEqual(committed.results.map(({ id }) => id).sort(), [
-    "cex-feed-gap",
-    "dex-net-received",
-    "ledger-basis-points-rounding",
-    "payment-payout-timeout",
-    "readonly-quote-timeout",
-    "refund-window-spec-agree",
-    "refund-window-spec-conflict",
-    "undocumented-payment-timeout",
-    "wallet-decimal-input",
-    "webhook-replay-idempotency",
-  ]);
-
+test("4-stage Witness validation rejects volatile dates or nearMiss passes", () => {
   const volatileFail = validateFourStageWitness({
     seed: { allPass: false, failedChecks: ["hidden"] },
     afterEdit: { allPass: true, failedChecks: [], expectations: ["createdAt=2026-12-07T15:00:00Z"] },

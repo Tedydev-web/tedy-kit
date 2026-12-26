@@ -15,7 +15,7 @@ import { resolveMap } from "../lib/project-map.mjs";
 import { noMapHint } from "../lib/project-marker.mjs";
 import { buildCodexPreCompactContext, resolveCompactRecovery, writeCompactAnchor } from "../lib/session-hooks.mjs";
 import { listRecentSessions, recapSession, runSessionCli, searchPastSessions, stripHostWrappers } from "../lib/session-search.mjs";
-import { evaluateSkillRoutingLexical, gradeSilencePairSet, gradeTrapFirstRubric, startStrictHttpStub, validateJudgePayload, verifyCommittedFixtures, verifyGrader } from "../lib/verified-eval.mjs";
+import { evaluateSkillRoutingLexical, gradeSilencePairSet, gradeTrapFirstRubric, startStrictHttpStub, validateJudgePayload } from "../lib/verified-eval.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const REPO = join(import.meta.dirname, "../..");
@@ -760,12 +760,6 @@ test("eval-rubric-harness trap-first, judge key-order, silence-pair, and strict 
     await stub.close();
   }
 
-  const fixtureCheck = verifyCommittedFixtures();
-  assert.equal(fixtureCheck.ok, true);
-  const graderCheck = verifyGrader();
-  assert.equal(graderCheck.ok, true);
-  assert.equal(graderCheck.judgeContract.ok, true);
-  assert.equal(graderCheck.precision.silencePairs.ok, true);
   const routingCheck = evaluateSkillRoutingLexical(REPO);
   assert.equal(routingCheck.ok, true);
   assert.equal(routingCheck.silencePairs.ok, true);

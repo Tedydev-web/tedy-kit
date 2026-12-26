@@ -8,7 +8,7 @@ import {
   normalizeCodexToolName,
   readCodexTranscriptTail,
 } from "./codex-transcripts.mjs";
-import { MAX_HOOK_STDIN_BYTES, gateSwitches, logGate, readStdinBounded, spillHookOutput } from "./hook-io.mjs";
+import { MAX_HOOK_STDIN_BYTES, fillPluginPath, gateSwitches, logGate, readStdinBounded, spillHookOutput } from "./hook-io.mjs";
 import { loadConfig, profileDir } from "./profile-config.mjs";
 import { recordRunApprovals, runApprovalsDir } from "./review-run-approval.mjs";
 import {
@@ -27,7 +27,7 @@ import { stateDir } from "./state-dir.mjs";
 export { normalizeCodexToolName };
 
 function rewriteCodexReason(reason) {
-  return String(reason ?? "")
+  return fillPluginPath(reason)
     .replaceAll("AskUserQuestion", "request_user_input")
     .replaceAll("ask_question", "request_user_input")
     .replace(/\/tedy:([a-z][a-z0-9-]*)\b/g, "$$tedy-$1");

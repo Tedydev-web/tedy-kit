@@ -109,7 +109,7 @@ export function rewriteMarkdownBody(text, targetDir, roles = discoverRoles()) {
     )
     .replaceAll("run /reload-plugins in this session", "run `profile.mjs antigravity-sync`")
     .replaceAll("/reload-plugins", "profile.mjs antigravity-sync")
-    .replaceAll("One `AskUserQuestion` call per topic, 1–4 questions per call, 2–4 options per question, header at most 12 characters.", "One `ask_question` call per topic (`questions: [{ question, options, is_multi_select }]`), 1–4 questions per call, 2–4 plain-string options per question.")
+    .replaceAll("1–4 questions per `AskUserQuestion` call, 2–4 options per question, header at most 12 characters.", "1–4 questions per `ask_question` call (`questions: [{ question, options, is_multi_select }]`), 2–4 plain-string options per question.")
     .replaceAll("The recommended option comes first with `(Recommended)` in its label. Every option description states its consequence: what happens next and what it costs.", "The recommended option comes first prefixed with `(Recommended) ` in its option string; state consequences in the reply analysis or `question` text.")
     .replaceAll("`multiSelect: true`", "`is_multi_select: true`")
     .replaceAll("Options, the recommended one first with ` (Recommended)` after its label:", "Options (`options` string array in `ask_question`), the recommended one first prefixed with `(Recommended) ` and using the exact label strings from `labels.mjs` without extra description text appended to the option strings (put changed-test counts and surface details in `question`):")
