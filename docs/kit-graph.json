@@ -179,6 +179,7 @@
         }
       ],
       "governingHeads": [
+        "0123",
         "0120",
         "0108",
         "0103",
@@ -196,7 +197,6 @@
         "0061",
         "0031",
         "0030",
-        "0025",
         "0023"
       ],
       "livePaths": [],
@@ -412,7 +412,7 @@
       "date": "2026-10-29",
       "authority": "partially-amended",
       "position": null,
-      "statusLine": "Status: accepted (2026-10-29); amended by 0015 for maps with `jobs` (removed by [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md)); amended 2026-11-16 for a merged status the tracker reaches only in steps; amended by [ADR 0025](0025-the-tracker-is-a-port-and-openproject-a-pack.md) (tracker port and packs) and [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (`--moves` auto-allowed in standard/light mode). Supersedes in part [ADR 0004](0004-pull-requests-follow-work-packages.md).",
+      "statusLine": "Status: accepted (2026-10-29); amended by 0015 for maps with `jobs` (removed by [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md)); amended 2026-11-16 for a merged status the tracker reaches only in steps; amended by [ADR 0025](0025-the-tracker-is-a-port-and-openproject-a-pack.md) (tracker port and packs) and [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (`--moves` auto-allowed in standard/light mode) and [ADR 0123](0123-a-status-plan-ends-in-the-one-command-that-makes-the-move.md) (the plan prints the one command that makes the move, in place of the preview lines). Supersedes in part [ADR 0004](0004-pull-requests-follow-work-packages.md).",
       "decisionBullets": [
         "One pure function (`plugin/lib/status-flow.mjs`) derives the target from facts: every PR whose body links the package, only those into the repo's integration branch, the package's ",
         "The map holds the flow per type (`tracker.flow`), with a per-role override that hands a package back to its author; maps that still hold `merge_status`, `open_status` and `revert_s",
@@ -438,9 +438,14 @@
         {
           "id": "0067",
           "kind": "amends"
+        },
+        {
+          "id": "0123",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
+        "0123",
         "0108",
         "0103",
         "0099",
@@ -454,7 +459,6 @@
         "0068",
         "0067",
         "0064",
-        "0025",
         "0023"
       ],
       "livePaths": [
@@ -1202,8 +1206,8 @@
         }
       ],
       "governingHeads": [
-        "0030",
-        "0025"
+        "0123",
+        "0030"
       ],
       "livePaths": [
         "plugin/lib/project-map-schema.mjs"
@@ -1215,9 +1219,9 @@
       "file": "docs/adr/0025-the-tracker-is-a-port-and-openproject-a-pack.md",
       "title": "The tracker is a port, OpenProject is one pack, and \"no tracker\" is an adapter",
       "date": "2026-11-16",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-16 (user decision); amends the tracker parts of [ADR 0004](0004-pull-requests-follow-work-packages.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md) and [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md). The kit freeze to 2026-11-26 is lifted for this work by the user's choice.",
+      "statusLine": "Status: accepted 2026-11-16 (user decision); amends the tracker parts of [ADR 0004](0004-pull-requests-follow-work-packages.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md) and [ADR 0024](0024-the-map-fits-projects-without-a-prd-figma-or-a-work-package-per-pr.md). The kit freeze to 2026-11-26 is lifted for this work by the user's choice. Amended by [ADR 0123](0123-a-status-plan-ends-in-the-one-command-that-makes-the-move.md) (`statusPreview` leaves the runtime).",
       "decisionBullets": [
         "**Three layers, each OpenProject fact in exactly one.**",
         "The pack `plugin/trackers/<type>/` holds facts about the tracker product: the `OP#<id>` reference and its `OP#none: <reason>` form, bare `#N` auto-links, the form check and `lockVe",
@@ -1240,9 +1244,14 @@
           "kind": "amends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0123",
+          "kind": "amends"
+        }
+      ],
       "governingHeads": [
-        "0025"
+        "0123"
       ],
       "livePaths": [
         "plugin/lib/status-flow.mjs",
@@ -6689,6 +6698,41 @@
         "plugin/shared/decision-points.md"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0123",
+      "file": "docs/adr/0123-a-status-plan-ends-in-the-one-command-that-makes-the-move.md",
+      "title": "A status plan ends in the one command that makes the move",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "tracker-status",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved the trial and its budget before it ran, and this change after its result). Amends [ADR 0012](0012-work-package-status-follows-pull-requests.md) and the runtime part of [ADR 0025](0025-the-tracker-is-a-port-and-openproject-a-pack.md).",
+      "decisionBullets": [
+        "**`op-status.mjs plan` writes the batch and prints the command that runs it.** For each work item it prints one line, `[<from>] → <status>` or `skip:` with the reason, then the sum",
+        "**`publish-batch.mjs` stays the only writer.** `plan` starts it with `--summary` and passes on what it prints. So the checks of the gate, the form, the lock and the undo record are",
+        "**`merged-sweep.mjs` prints that command too,** instead of the `--summary` command that led to it.",
+        "**`--merging <n>` only previews.** It prints the lines and no command, because the merge has not happened.",
+        "**`plugin/shared/status-flow.md` and the merge page of `/tedy:review-pr` say: run the printed command as it stands, then quote its lines.** They also say what to do when it is refu",
+        "**A batch names the project it was planned in,** by the file of its map, and `publish-batch.mjs` refuses to run it in a folder of another project or of none. The command holds only"
+      ],
+      "predecessors": [
+        {
+          "id": "0012",
+          "kind": "amends"
+        },
+        {
+          "id": "0025",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0123"
+      ],
+      "livePaths": [
+        "plugin/shared/status-flow.md"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -8305,6 +8349,18 @@
       "target": "0035",
       "kind": "extends",
       "clause": "Extended by [ADR 0122](0122-the-advised-option-is-one-the-agent-can-carry-out-and-a-count-shows-whether-it-helps.md) (which option a card advises, and a count of how often that adv"
+    },
+    {
+      "source": "0123",
+      "target": "0012",
+      "kind": "amends",
+      "clause": "amended by [ADR 0025](0025-the-tracker-is-a-port-and-openproject-a-pack.md) (tracker port and packs) and [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-questi"
+    },
+    {
+      "source": "0123",
+      "target": "0025",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0123](0123-a-status-plan-ends-in-the-one-command-that-makes-the-move.md) (`statusPreview` leaves the runtime)"
     }
   ],
   "movedPaths": {
@@ -10741,8 +10797,7 @@
         "0047",
         "0031",
         "0030",
-        "0029",
-        "0025"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -10759,6 +10814,12 @@
             "0034 (supersedes)",
             "0054 (amends)",
             "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -10822,24 +10883,33 @@
     "plugin/deployers/amplify-pointer/meta.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/deployers/amplify-pointer/pack.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0026",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0026",
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -10857,10 +10927,15 @@
     "plugin/deployers/jenkins-job-meta.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/deployers/jenkins-job.mjs": {
@@ -10868,8 +10943,7 @@
       "headAdr": "0059",
       "governingAdrs": [
         "0059",
-        "0029",
-        "0025"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -10877,6 +10951,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -10894,24 +10974,33 @@
     "plugin/deployers/jenkins-promote/meta.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/deployers/jenkins-promote/pack.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0026",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0026",
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -10931,10 +11020,16 @@
       "headAdr": "0059",
       "governingAdrs": [
         "0059",
-        "0029",
-        "0025"
+        "0029"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/evals/blind-labels/stop-and-ask-261222.json": {
@@ -11086,7 +11181,6 @@
         "0045",
         "0041",
         "0040",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -11156,6 +11250,12 @@
             "0054 (supersedes)",
             "0061 (reverses)",
             "0061 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -11237,8 +11337,7 @@
         "0067",
         "0064",
         "0040",
-        "0029",
-        "0025"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -11279,6 +11378,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -11382,8 +11487,7 @@
         "0064",
         "0041",
         "0040",
-        "0037",
-        "0025"
+        "0037"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -11460,6 +11564,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -11666,14 +11776,19 @@
       "governingAdrs": [
         "0064",
         "0041",
-        "0040",
-        "0025"
+        "0040"
       ],
       "partiallyAmendedAdrs": [
         {
           "id": "0056",
           "overriddenOrAmendedBy": [
             "0064 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -12187,8 +12302,7 @@
       "headAdr": "0101",
       "governingAdrs": [
         "0101",
-        "0059",
-        "0025"
+        "0059"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -12197,22 +12311,32 @@
             "0028 (amends)",
             "0073 (extends)"
           ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
         }
       ],
       "historicalAdrs": []
     },
     "plugin/lib/deploy-schema.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0026",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0026",
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -12266,18 +12390,23 @@
       "totalAdrs": 2,
       "headAdr": "0029",
       "governingAdrs": [
-        "0029",
-        "0025"
+        "0029"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/deployers.mjs": {
       "totalAdrs": 4,
       "headAdr": "0029",
       "governingAdrs": [
-        "0029",
-        "0025"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -12285,6 +12414,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -12689,7 +12824,6 @@
         "0064",
         "0058",
         "0030",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -12713,6 +12847,12 @@
             "0034 (supersedes)",
             "0054 (amends)",
             "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -12768,7 +12908,6 @@
         "0067",
         "0064",
         "0041",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -12807,6 +12946,12 @@
           "overriddenOrAmendedBy": [
             "0067 (amends)",
             "0122 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -12898,8 +13043,7 @@
       "headAdr": "0064",
       "governingAdrs": [
         "0064",
-        "0029",
-        "0025"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -12907,6 +13051,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -13050,8 +13200,7 @@
       "totalAdrs": 4,
       "headAdr": "0064",
       "governingAdrs": [
-        "0064",
-        "0025"
+        "0064"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -13059,6 +13208,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -13094,8 +13249,7 @@
       "totalAdrs": 5,
       "headAdr": "0101",
       "governingAdrs": [
-        "0101",
-        "0025"
+        "0101"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -13116,6 +13270,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0022",
           "overriddenOrAmendedBy": [
             "0023 (amends)",
@@ -13133,8 +13293,7 @@
       "governingAdrs": [
         "0064",
         "0059",
-        "0029",
-        "0025"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -13142,6 +13301,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -13374,7 +13539,6 @@
         "0102",
         "0100",
         "0061",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -13400,6 +13564,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0022",
           "overriddenOrAmendedBy": [
             "0023 (amends)",
@@ -13413,7 +13583,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -13479,16 +13650,22 @@
       "governingAdrs": [
         "0091",
         "0090",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0012",
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -13499,16 +13676,21 @@
     "plugin/lib/op-status.mjs": {
       "totalAdrs": 2,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0012",
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -13835,8 +14017,7 @@
       "headAdr": "0100",
       "governingAdrs": [
         "0100",
-        "0064",
-        "0025"
+        "0064"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -13844,6 +14025,12 @@
           "overriddenOrAmendedBy": [
             "0067 (amends)",
             "0122 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -13889,7 +14076,6 @@
         "0075",
         "0068",
         "0067",
-        "0025",
         "0023",
         "0006"
       ],
@@ -13951,6 +14137,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -14030,8 +14222,7 @@
       "totalAdrs": 4,
       "headAdr": "0059",
       "governingAdrs": [
-        "0059",
-        "0025"
+        "0059"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -14046,6 +14237,12 @@
             "0028 (amends)",
             "0073 (extends)"
           ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
         }
       ],
       "historicalAdrs": []
@@ -14054,8 +14251,7 @@
       "totalAdrs": 6,
       "headAdr": "0073",
       "governingAdrs": [
-        "0073",
-        "0025"
+        "0073"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -14075,6 +14271,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -14101,7 +14303,6 @@
         "0037",
         "0030",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -14116,6 +14317,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -14183,10 +14390,15 @@
       "governingAdrs": [
         "0103",
         "0090",
-        "0067",
-        "0025"
+        "0067"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0022",
           "overriddenOrAmendedBy": [
@@ -14219,8 +14431,7 @@
         "0092",
         "0078",
         "0074",
-        "0067",
-        "0025"
+        "0067"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -14228,6 +14439,12 @@
           "overriddenOrAmendedBy": [
             "0067 (amends)",
             "0122 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -14714,7 +14931,6 @@
         "0069",
         "0068",
         "0067",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -14776,6 +14992,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -14931,16 +15153,21 @@
     "plugin/lib/status-flow.mjs": {
       "totalAdrs": 2,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0012",
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -14949,10 +15176,15 @@
     "plugin/lib/status-plan.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/studio-render.mjs": {
@@ -14992,8 +15224,7 @@
       "governingAdrs": [
         "0097",
         "0076",
-        "0074",
-        "0025"
+        "0074"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -15007,6 +15238,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -15063,10 +15300,15 @@
     "plugin/lib/tracker.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/trust-state.mjs": {
@@ -15394,10 +15636,15 @@
     "plugin/scripts/github-issues.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/scripts/handoff.mjs": {
@@ -15516,10 +15763,15 @@
     "plugin/scripts/openproject.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/scripts/outbox.mjs": {
@@ -15854,7 +16106,6 @@
         "0064",
         "0031",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -15870,6 +16121,12 @@
           "overriddenOrAmendedBy": [
             "0067 (amends)",
             "0122 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -15923,16 +16180,20 @@
     },
     "plugin/shared/infra.schema.json": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0026",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0026",
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -15946,7 +16207,6 @@
         "0064",
         "0037",
         "0031",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -15978,6 +16238,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -16015,7 +16281,6 @@
         "0031",
         "0030",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -16039,6 +16304,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0024",
           "overriddenOrAmendedBy": [
             "0025 (amends)",
@@ -16052,7 +16323,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -16066,8 +16338,7 @@
       "totalAdrs": 4,
       "headAdr": "0073",
       "governingAdrs": [
-        "0073",
-        "0025"
+        "0073"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -16081,6 +16352,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -16108,8 +16385,7 @@
         "0050",
         "0037",
         "0031",
-        "0030",
-        "0025"
+        "0030"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -16138,6 +16414,12 @@
             "0054 (supersedes)",
             "0061 (reverses)",
             "0061 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -16236,7 +16518,6 @@
         "0037",
         "0030",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -16251,6 +16532,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -16291,10 +16578,15 @@
         "0050",
         "0048",
         "0047",
-        "0030",
-        "0025"
+        "0030"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0024",
           "overriddenOrAmendedBy": [
@@ -16319,11 +16611,11 @@
       "historicalAdrs": []
     },
     "plugin/shared/status-flow.md": {
-      "totalAdrs": 8,
-      "headAdr": "0067",
+      "totalAdrs": 9,
+      "headAdr": "0123",
       "governingAdrs": [
+        "0123",
         "0067",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -16331,6 +16623,12 @@
           "id": "0036",
           "overriddenOrAmendedBy": [
             "0037 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -16347,7 +16645,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -16361,10 +16660,15 @@
       "headAdr": "0064",
       "governingAdrs": [
         "0064",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0024",
           "overriddenOrAmendedBy": [
@@ -16404,10 +16708,8 @@
     },
     "plugin/shared/style/tracker-task.md": {
       "totalAdrs": 4,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0062",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0062",
@@ -16428,16 +16730,20 @@
             "0028 (amends)",
             "0073 (extends)"
           ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
         }
       ],
       "historicalAdrs": []
     },
     "plugin/shared/tracker-contract.md": {
       "totalAdrs": 3,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0034",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
@@ -16453,6 +16759,12 @@
             "0034 (supersedes)",
             "0054 (amends)",
             "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -16589,7 +16901,6 @@
         "0055",
         "0037",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -16626,6 +16937,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0024",
           "overriddenOrAmendedBy": [
             "0025 (amends)",
@@ -16639,7 +16956,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         },
         {
@@ -16913,9 +17231,8 @@
     },
     "plugin/skills/dev/references/pr-body-refresh.md": {
       "totalAdrs": 6,
-      "headAdr": "0025",
+      "headAdr": "0023",
       "governingAdrs": [
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -16933,6 +17250,12 @@
             "0034 (supersedes)",
             "0054 (amends)",
             "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -17717,7 +18040,6 @@
         "0050",
         "0037",
         "0031",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -17733,6 +18055,12 @@
           "overriddenOrAmendedBy": [
             "0067 (amends)",
             "0122 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -17758,7 +18086,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -17854,7 +18183,6 @@
         "0031",
         "0030",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -17883,6 +18211,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0024",
           "overriddenOrAmendedBy": [
             "0025 (amends)",
@@ -17905,7 +18239,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -18066,7 +18401,6 @@
         "0110",
         "0093",
         "0078",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -18078,6 +18412,12 @@
             "0034 (supersedes)",
             "0054 (amends)",
             "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -18136,7 +18476,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -18150,7 +18491,6 @@
         "0078",
         "0067",
         "0064",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -18162,6 +18502,12 @@
             "0054 (supersedes)",
             "0061 (reverses)",
             "0061 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -18178,7 +18524,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -18609,8 +18956,7 @@
       "headAdr": "0067",
       "governingAdrs": [
         "0067",
-        "0059",
-        "0025"
+        "0059"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -18619,22 +18965,32 @@
             "0028 (amends)",
             "0073 (extends)"
           ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
         }
       ],
       "historicalAdrs": []
     },
     "plugin/tests/deployer-structure.test.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0026",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0026",
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -18793,7 +19149,6 @@
         "0053",
         "0039",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -18881,6 +19236,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0022",
           "overriddenOrAmendedBy": [
             "0023 (amends)",
@@ -18938,18 +19299,22 @@
     "plugin/tests/fake-github-issues-for-tests.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/fake-infra-bin-for-tests.mjs": {
       "totalAdrs": 4,
       "headAdr": "0053",
       "governingAdrs": [
-        "0053",
-        "0025"
+        "0053"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -18957,6 +19322,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -18974,18 +19345,21 @@
     "plugin/tests/fake-jenkins-server-for-tests.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/fake-services-for-tests.mjs": {
       "totalAdrs": 5,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0028",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -18998,6 +19372,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -19017,10 +19397,15 @@
     "plugin/tests/fake-tracker-for-tests.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/figma-changes.test.mjs": {
@@ -19078,8 +19463,7 @@
       "totalAdrs": 3,
       "headAdr": "0064",
       "governingAdrs": [
-        "0064",
-        "0025"
+        "0064"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -19090,6 +19474,12 @@
             "0034 (supersedes)",
             "0054 (amends)",
             "0061 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -19197,10 +19587,15 @@
       "totalAdrs": 3,
       "headAdr": "0067",
       "governingAdrs": [
-        "0067",
-        "0025"
+        "0067"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0022",
           "overriddenOrAmendedBy": [
@@ -19360,15 +19755,19 @@
     },
     "plugin/tests/github-issues.test.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0034",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
           "overriddenOrAmendedBy": [
             "0052 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -19403,10 +19802,8 @@
     },
     "plugin/tests/github-write-refusals.test.mjs": {
       "totalAdrs": 5,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0034",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
@@ -19418,6 +19815,12 @@
           "id": "0028",
           "overriddenOrAmendedBy": [
             "0030 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -19574,8 +19977,7 @@
       "headAdr": "0040",
       "governingAdrs": [
         "0040",
-        "0029",
-        "0025"
+        "0029"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -19589,6 +19991,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -19692,8 +20100,7 @@
       "totalAdrs": 6,
       "headAdr": "0059",
       "governingAdrs": [
-        "0059",
-        "0025"
+        "0059"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -19717,6 +20124,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -19766,10 +20179,15 @@
     "plugin/tests/jenkins-rest-client.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/kit-checks.test.mjs": {
@@ -19831,12 +20249,17 @@
     },
     "plugin/tests/kit-publish-writes.test.mjs": {
       "totalAdrs": 3,
-      "headAdr": "0025",
+      "headAdr": "0023",
       "governingAdrs": [
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0022",
           "overriddenOrAmendedBy": [
@@ -19909,18 +20332,24 @@
     },
     "plugin/tests/merged-sweep.test.mjs": {
       "totalAdrs": 4,
-      "headAdr": "0025",
+      "headAdr": "0023",
       "governingAdrs": [
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0012",
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -19931,16 +20360,21 @@
     "plugin/tests/op-status.test.mjs": {
       "totalAdrs": 2,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0012",
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -19949,23 +20383,32 @@
     "plugin/tests/openproject-dedup.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/openproject-merge.test.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0028",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
           "overriddenOrAmendedBy": [
             "0030 (amends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -19974,28 +20417,43 @@
     "plugin/tests/openproject-read.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/openproject-relation.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/openproject-set-rollback.test.mjs": {
       "totalAdrs": 2,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": [
         "0015"
       ]
@@ -20003,10 +20461,15 @@
     "plugin/tests/openproject.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/override-base-pins.test.mjs": {
@@ -20029,10 +20492,15 @@
       "headAdr": "0067",
       "governingAdrs": [
         "0067",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0022",
           "overriddenOrAmendedBy": [
@@ -20327,7 +20795,6 @@
       "governingAdrs": [
         "0068",
         "0067",
-        "0025",
         "0023",
         "0006"
       ],
@@ -20384,6 +20851,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -20485,10 +20958,8 @@
     },
     "plugin/tests/project-map-identity.test.mjs": {
       "totalAdrs": 4,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0028",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -20501,6 +20972,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -20536,10 +21013,15 @@
       "governingAdrs": [
         "0030",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0024",
           "overriddenOrAmendedBy": [
@@ -20567,8 +21049,7 @@
       "totalAdrs": 4,
       "headAdr": "0030",
       "governingAdrs": [
-        "0030",
-        "0025"
+        "0030"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -20582,6 +21063,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -20611,10 +21098,15 @@
       "totalAdrs": 3,
       "headAdr": "0067",
       "governingAdrs": [
-        "0067",
-        "0025"
+        "0067"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0022",
           "overriddenOrAmendedBy": [
@@ -20653,7 +21145,6 @@
       "governingAdrs": [
         "0067",
         "0064",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -20668,6 +21159,12 @@
           "id": "0034",
           "overriddenOrAmendedBy": [
             "0052 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -20752,10 +21249,15 @@
       "headAdr": "0040",
       "governingAdrs": [
         "0040",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
         {
           "id": "0011",
           "overriddenOrAmendedBy": [
@@ -21132,7 +21634,6 @@
         "0053",
         "0039",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -21220,6 +21721,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0022",
           "overriddenOrAmendedBy": [
             "0023 (amends)",
@@ -21247,7 +21754,6 @@
         "0055",
         "0037",
         "0029",
-        "0025",
         "0023"
       ],
       "partiallyAmendedAdrs": [
@@ -21304,6 +21810,12 @@
           ]
         },
         {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        },
+        {
           "id": "0024",
           "overriddenOrAmendedBy": [
             "0025 (amends)",
@@ -21326,7 +21838,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         },
         {
@@ -21432,7 +21945,8 @@
           "overriddenOrAmendedBy": [
             "0015 (amends)",
             "0025 (amends)",
-            "0067 (amends)"
+            "0067 (amends)",
+            "0123 (amends)"
           ]
         }
       ],
@@ -21440,10 +21954,8 @@
     },
     "plugin/tests/task-lint.test.mjs": {
       "totalAdrs": 4,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0028",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0028",
@@ -21456,6 +21968,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -21565,28 +22083,43 @@
     "plugin/tests/tracker-contract.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/tracker-gate.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/tracker-structure.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/tracker-token-gate.test.mjs": {
@@ -21607,10 +22140,16 @@
       "totalAdrs": 2,
       "headAdr": "0067",
       "governingAdrs": [
-        "0067",
-        "0025"
+        "0067"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/tests/v052-dual-host-caching-harness.test.mjs": {
@@ -21729,10 +22268,15 @@
     "plugin/tests/work-package-refs.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers": {
@@ -21757,23 +22301,32 @@
     "plugin/trackers/github/": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/github/adapter.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0034",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
           "overriddenOrAmendedBy": [
             "0052 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -21785,41 +22338,61 @@
       "governingAdrs": [
         "0097",
         "0076",
-        "0067",
-        "0025"
+        "0067"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/trackers/github/drafts.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/github/gh.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/github/issues.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0034",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
           "overriddenOrAmendedBy": [
             "0052 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -21829,14 +22402,19 @@
       "totalAdrs": 3,
       "headAdr": "0093",
       "governingAdrs": [
-        "0093",
-        "0025"
+        "0093"
       ],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
           "overriddenOrAmendedBy": [
             "0052 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -21845,32 +22423,46 @@
     "plugin/trackers/github/status.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/none/adapter.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/openproject/adapter.mjs": {
       "totalAdrs": 2,
-      "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
-      ],
+      "headAdr": "0034",
+      "governingAdrs": [],
       "partiallyAmendedAdrs": [
         {
           "id": "0034",
           "overriddenOrAmendedBy": [
             "0052 (supersedes)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         }
       ],
@@ -21882,8 +22474,7 @@
       "governingAdrs": [
         "0097",
         "0076",
-        "0067",
-        "0025"
+        "0067"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -21897,6 +22488,12 @@
           "overriddenOrAmendedBy": [
             "0028 (amends)",
             "0073 (extends)"
+          ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
           ]
         },
         {
@@ -21915,19 +22512,30 @@
       "totalAdrs": 2,
       "headAdr": "0067",
       "governingAdrs": [
-        "0067",
-        "0025"
+        "0067"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/trackers/openproject/dedup.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/openproject/reference.md": {
@@ -21935,8 +22543,7 @@
       "headAdr": "0093",
       "governingAdrs": [
         "0093",
-        "0064",
-        "0025"
+        "0064"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -21945,6 +22552,12 @@
             "0028 (amends)",
             "0073 (extends)"
           ]
+        },
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
         }
       ],
       "historicalAdrs": []
@@ -21952,28 +22565,43 @@
     "plugin/trackers/openproject/refs.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/openproject/relation.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/trackers/openproject/status.mjs": {
       "totalAdrs": 1,
       "headAdr": "0025",
-      "governingAdrs": [
-        "0025"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0025",
+          "overriddenOrAmendedBy": [
+            "0123 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "scripts/": {
@@ -26777,11 +27405,6 @@
     },
     {
       "from": "plugin/lib/merged-sweep.mjs",
-      "to": "plugin/lib/publish-batch.mjs",
-      "kind": "imports"
-    },
-    {
-      "from": "plugin/lib/merged-sweep.mjs",
       "to": "plugin/lib/since.mjs",
       "kind": "imports"
     },
@@ -26806,13 +27429,13 @@
       "kind": "imports"
     },
     {
-      "from": "plugin/lib/merged-sweep.mjs",
-      "to": "plugin/scripts/publish-batch.mjs",
-      "kind": "cli-call"
+      "from": "plugin/lib/op-status.mjs",
+      "to": "plugin/lib/cli-exit.mjs",
+      "kind": "imports"
     },
     {
       "from": "plugin/lib/op-status.mjs",
-      "to": "plugin/lib/cli-exit.mjs",
+      "to": "plugin/lib/hook-io.mjs",
       "kind": "imports"
     },
     {
@@ -26823,6 +27446,11 @@
     {
       "from": "plugin/lib/op-status.mjs",
       "to": "plugin/lib/source-pin-git.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/op-status.mjs",
+      "to": "plugin/lib/state-dir.mjs",
       "kind": "imports"
     },
     {
@@ -33203,6 +33831,21 @@
     {
       "from": "plugin/tests/status-flow.test.mjs",
       "to": "plugin/lib/status-flow.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/status-moves-in-one-command.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/status-moves-in-one-command.test.mjs",
+      "to": "plugin/tests/fake-github-issues-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/status-moves-in-one-command.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
       "kind": "tests"
     },
     {

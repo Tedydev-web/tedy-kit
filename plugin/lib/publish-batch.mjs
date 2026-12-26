@@ -1,16 +1,16 @@
 import { trackerWriters } from "./tracker.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "./publish-args.mjs";
-import { parseDraft } from "./draft-lint.mjs";
+import { mapFileName, parseDraft } from "./draft-lint.mjs";
 import { chatLanguage, fill, labels } from "./labels.mjs";
 import { KIT_PUBLISH_APPLY_VERBS, KIT_PUBLISH_WRITE_VERBS } from "./publish-approval-settings.mjs";
 import { LINEAGE_ENV, actionFingerprint, revokeSessionGrants, stageAction } from "./action-grant.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { gateSwitches, logGate } from "./hook-io.mjs";
-import { stateDir } from "./state-dir.mjs";
+import { stateDir, statusBatchDir } from "./state-dir.mjs";
 import { collapseDisplayPadding } from "./unicode-safety.mjs";
 
 export { parseArgs };
@@ -56,6 +56,13 @@ export function readBatch(file) {
     if (error) throw new Error(`item ${index + 1} ${error}`);
   });
   return items;
+}
+
+function otherProject(file) {
+  const planned = JSON.parse(readFileSync(file, "utf8")).project;
+  if (!planned) return null;
+  const here = mapFileName();
+  return here === planned ? null : `the batch was planned in the project ${planned}, and this folder ${here ? `belongs to ${here}` : "has no project map"}; run the command in the folder the plan ran in, or plan again there`;
 }
 
 export const itemCommand = (item) => `node ${quote(join(SCRIPTS, item[0]))} ${item.slice(1).map(quote).join(" ")}`;
@@ -200,6 +207,7 @@ export function runBatch(items, { shows, summary, scriptsDir = SCRIPTS, out = pr
 }
 
 function archiveBatch(file) {
+  if (dirname(file) === statusBatchDir()) return rmSync(file, { force: true });
   if (!file.split(sep).join("/").includes("/plans/drafts/")) return;
   const done = spawnSync(process.execPath, [join(SCRIPTS, "pending.mjs"), "done", file], { cwd: dirname(file), encoding: "utf8" });
   process.stdout.write(done.status === 0 ? done.stdout : `all items published, but the batch file is not archived: ${clean(done.stderr || done.error?.message)}\n`);
@@ -262,6 +270,11 @@ export function run() {
   }
   if (moves !== null && !light) {
     console.error(`publish-batch: ${MOVES_REFUSAL}\nrefused by publish-batch: nothing was written`);
+    process.exit(2);
+  }
+  const elsewhere = otherProject(file);
+  if (elsewhere) {
+    console.error(`publish-batch: ${elsewhere}\nrefused by publish-batch: nothing was written`);
     process.exit(2);
   }
   const code = runBatch(items, { shows: moves ?? shownSummary(argv), summary });

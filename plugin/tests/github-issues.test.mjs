@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TRACKERS } from "../lib/tracker.mjs";
-import { batchItems, planLines, sweepPlan } from "../lib/status-plan.mjs";
+import { batchItems, moveOf, planLine, sweepPlan } from "../lib/status-plan.mjs";
 import { TRACKER, githubWorld, issueOf } from "./fake-github-issues-for-tests.mjs";
 
 const github = TRACKERS.github;
@@ -53,9 +53,7 @@ test("the core status plan runs on the GitHub runtime: a merged PR closes the is
   const request = async () => issue;
   const listPrs = () => [pr({ state: "MERGED", mergedAt: "2026-11-17T01:00:00Z" })];
   const gathered = await runtime.gatherFacts(5, { request, listPrs, repos: [{ name: "app", integration: "dev" }], tracker: TRACKER, started: false });
-  const lines = planLines(gathered, TRACKER, runtime);
-  assert.match(lines[0], /^#5 Issue \[status:in-review\] → closed · merged: app#30/);
-  assert.equal(lines[1], 'node <plugin>/scripts/github-issues.mjs set 5 --status "closed"');
+  assert.match(planLine(gathered, moveOf(gathered, TRACKER)), /^#5 Issue \[status:in-review\] → closed · merged: app#30/);
   const { updates } = sweepPlan({ gathered: [{ id: 5, ...gathered }], meId: 1, tracker: TRACKER });
   assert.deepEqual(batchItems(updates, runtime), [["github-issues.mjs", "set", "5", "--status", "closed", "--apply", "--lock", "status:in-review"]]);
   const chained = batchItems([{ id: 7, from: "open", via: ["status:in-progress"], to: "closed", assign: null }], runtime);
@@ -250,12 +248,11 @@ test("the merged sweep plans the user's own issue from a merged PR, and publish-
   assert.match(sweep.stdout, /^update #5 Issue status:in-review → closed · merged \.#30$/m);
   assert.match(sweep.stdout, /^skip #6: assigned to someone else$/m);
   const batch = sweep.stdout.match(/^batch: (.+)$/m)[1];
-  assert.deepEqual(JSON.parse(readFileSync(batch, "utf8")).items, [["github-issues.mjs", "set", "5", "--status", "closed", "--apply", "--lock", "status:in-review"]]);
-  const summary = world.run([batch, "--summary"], { script: "publish-batch.mjs" });
-  assert.match(summary.stdout, /1\) GitHub #5 set status=closed/);
-  const shows = summary.stdout.split("\n")[0];
+  assert.deepEqual(JSON.parse(readFileSync(batch, "utf8")), { project: "w", items: [["github-issues.mjs", "set", "5", "--status", "closed", "--apply", "--lock", "status:in-review"]] });
+  const [, moves] = sweep.stdout.match(/^node \S+publish-batch\.mjs \S+ --moves "(.+)"$/m);
+  assert.match(moves, /1\) GitHub #5 set status=closed/);
   assert.deepEqual(world.writes(), []);
-  const ran = world.run([batch, "--shows", shows], { script: "publish-batch.mjs" });
+  const ran = world.run([batch, "--moves", moves], { script: "publish-batch.mjs" });
   assert.equal(ran.status, 0, ran.stdout + ran.stderr);
   assert.equal(world.db().issues[0].state, "closed");
   assert.equal(world.db().issues[1].state, "open");

@@ -84,13 +84,15 @@ test("the review asks to run PR code with a direct AskUserQuestion on the run he
 test("every kit write a skill runs uses --moves for reversible moves or [AP-<8hex>] for one-way writes after the reply quoted it", () => {
   const flow = read("shared/status-flow.md");
   assert.doesNotMatch(flow, /ride in the|yes there approves/);
-  assert.match(flow, /show its preview line as the item \(`<plugin>\/shared\/decision-points\.md`\), then run the same command with `--apply --lock <n>` through `publish-batch\.mjs` \(`--moves` in `standard` or `light` mode with no prompt; `--shows` with `\[AP-<8hex>\]` in `strict` mode/);
+  assert.match(flow, /Run the printed command as it stands, in the folder the plan ran in \(`cd <folder> &&` in front when the shell stands elsewhere; a `strict` approval stays valid\), then quote each `<from> → <status>` line in the reply\. In `strict` mode it comes with an `\[AP-<8hex>\]`: quote the lines and ask once first/);
   const merge = read("skills/review-pr/references/status-after-merge.md");
   assert.doesNotMatch(merge, /approved those lines/);
   assert.doesNotMatch(merge, /merge\.yes|asks once more/);
   assert.match(merge, /as a command of its own: one PR per command, with no `cd`, loop or other command in it/);
   assert.match(merge, /\[AP-<8hex>\]/);
-  assert.match(merge, /as one `publish-batch\.mjs` run[\s\S]*?never `set --apply` on its own/);
+  assert.match(merge, /When it printed a batch, run that command as it stands, then quote each `update` line in the reply/);
+  assert.match(merge, /A refused `set` stops the batch: go on with step 4 of `<plugin>\/shared\/status-flow\.md`, then archive the stopped batch with `pending\.mjs done <path>`/);
+  assert.match(merge, /run `op-status\.mjs plan <id>\.\.\.` again, without `--merging`, then the one command it prints for all of them \(`<plugin>\/shared\/status-flow\.md` step 3\), never `set --apply` on its own/);
   assert.match(merge, /nothing is reported as merged or moved before its command has run/);
   const menu = /`(?:approve|post)\.[a-zA-Z]+`/;
   for (const path of ["shared/decision-points.md", "shared/status-flow.md", "skills/dev/references/rebut.md", "skills/dev/references/pr-body-refresh.md", "skills/review-pr/SKILL.md", "skills/review-pr/references/follow-up.md", "skills/review-pr/references/draft-format.md", "skills/review-pr/references/status-after-merge.md", "skills/pm/SKILL.md", "trackers/openproject/reference.md", "skills/pm/references/comment-channels.md", "skills/pending/SKILL.md"]) assert.doesNotMatch(read(path), menu, path);
@@ -98,7 +100,7 @@ test("every kit write a skill runs uses --moves for reversible moves or [AP-<8he
 
 test("every role that moves a work package's status follows one status procedure, and review merges only on the user's yes", () => {
   const procedure = read("shared/status-flow.md");
-  for (const phrase of ["op-status.mjs plan", "--started", "--merging", "without `--apply`", "--apply --lock"]) assert.ok(procedure.includes(phrase), phrase);
+  for (const phrase of ["op-status.mjs plan", "--started", "--merging", "the command that makes every move it planned", "Plan the same ids again, in the folder of their project", "stops at the first step it refuses", "the command ran in another project", "After any other refusal, such as `form errors`", "`not planned:` line goes into the reply"]) assert.ok(procedure.includes(phrase), phrase);
   assert.equal(read("skills/dev/SKILL.md").match(/shared\/status-flow\.md/g)?.length, 2);
   const merge = read("skills/review-pr/references/status-after-merge.md");
   for (const phrase of ["--merging <n>", "gh pr merge <n>", "status-flow.md"]) assert.ok(merge.includes(phrase), phrase);

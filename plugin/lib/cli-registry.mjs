@@ -244,7 +244,7 @@ export const CLI_CAPABILITIES = {
   "labels.mjs": { id: "labels", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "lens-yield.mjs": { id: "lens-yield", readVerbs: ["report", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "merged-sweep.mjs": { id: "merged-sweep", readPredicate: (args) => args.length === 1 && HELP_ONLY.includes(args[0]), effects: { writesState: true, networkWrite: true, mutatesHost: false } },
-  "op-status.mjs": { id: "op-status", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "op-status.mjs": { id: "op-status", readVerbs: "*", effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "outbox.mjs": { id: "outbox", readVerbs: ["summary", "list", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "pending.mjs": { id: "pending", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "pr-env-names.mjs": { id: "pr-env-names", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },

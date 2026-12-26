@@ -1,16 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, parse, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stamp } from "./pending.mjs";
 import { assessPrMergeReadiness } from "./pr-safety.mjs";
-import { itemCommand } from "./publish-batch.mjs";
 import { STATE_DIR, atomicWriteSync } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
 import { batchItems, sweepPlan } from "./status-plan.mjs";
 import { resolveMap } from "./project-map.mjs";
 import { notBefore, sinceTime } from "./since.mjs";
-import { listPullRequests } from "./op-status.mjs";
+import { listPullRequests, readyCommand } from "./op-status.mjs";
 import { mapRepos } from "./source-pin-git.mjs";
 import { flowOf } from "./status-flow.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
@@ -20,13 +19,13 @@ export const searchSince = (since) => `${new Date(sinceTime(since)).toISOString(
 const FIRST_RUN_DAYS = 7;
 
 
-function writeBatch(map, items) {
+function writeBatch({ file: mapFile, map }, items) {
   const dir = join(map.paths[0], "plans", "drafts");
   mkdirSync(dir, { recursive: true });
   for (let n = 1; ; n += 1) {
     const file = join(dir, `${stamp()}-status-from-prs${n === 1 ? "" : `-${n}`}.json`);
     try {
-      writeFileSync(file, `${JSON.stringify({ items }, null, 2)}\n`, { flag: "wx" });
+      writeFileSync(file, `${JSON.stringify({ project: parse(mapFile).name, items }, null, 2)}\n`, { flag: "wx" });
       return file;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -140,8 +139,8 @@ async function main(argv) {
     for (const skip of picked.skipped) console.log(`skip #${skip.id}: ${skip.why}`);
   }
   if (updates.length) {
-    const path = writeBatch(map, batchItems(updates, runtime));
-    console.log(`batch: ${path}\n${itemCommand(["publish-batch.mjs", path, "--summary"])}`);
+    const path = writeBatch(resolved, batchItems(updates, runtime));
+    console.log(`batch: ${path}\n${readyCommand(path)}`);
   }
   if (skipped.length) console.log(`mark kept at ${since}: ${skipped.length} repo(s) could not be listed`);
   else writeSince(map.name, startedAt);

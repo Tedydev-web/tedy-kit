@@ -6,15 +6,15 @@ The map's `tracker.flow` (`<plugin>/shared/project-map-schema.md`) says where ea
 
 A map without a tracker has nothing to move: `op-status.mjs` says so in one line, and these steps are skipped.
 
-1. From the checkout of a map repository: `node <plugin>/scripts/op-status.mjs plan <id>... [--started] [--merging <PR number>]`. `--started` when the work begins and no PR exists yet; `--merging <n>` previews the status as if PR `<n>` of this checkout were merged.
-2. A `skip:` line goes into the reply as one line; never force it. A skip saying the type has no flow in the map is a gap, not a decision: ask that type's flow once, as "Filling a gap mid-task" in `<plugin>/shared/setup-flow.md` says, write it with `project-map.mjs set`, and plan again.
-3. For each printed `set` command, run it without `--apply` and quote its preview line. A work item with several `set` lines (a `merged` list such as `["Fixed (Dev Done)", "Closed"]`, because the tracker allows no shortcut) previews only its first: the later steps fail the form until the one before them is saved.
-4. For each `set` command, show its preview line as the item (`<plugin>/shared/decision-points.md`), then run the same command with `--apply --lock <n>` through `publish-batch.mjs` (`--moves` in `standard` or `light` mode with no prompt; `--shows` with `[AP-<8hex>]` in `strict` mode, per `<plugin>/shared/decision-points.md`). The later steps of one work item go into the same batch, in order, each at the lock its batch item carries (`<n+1>`, `<n+2>`… for a pack that locks on a version, the status of the step before for one that locks on the status, as its reference says), each shown as its `<from> → <status>` line; a lock that moved otherwise refuses that step and the ones after it. Holding in `strict` mode leaves the status as it is.
-5. A work item handed back to its author (a tester's bug) shows the new assignee in the same preview line.
+1. From the checkout of a map repository: `node <plugin>/scripts/op-status.mjs plan <id>... [--started]`, with `--started` when the work begins and no PR exists yet. It prints one `<from> → <status>` line per work item (with the new assignee when a tester's bug goes back to its author), then the command that makes every move it planned. An item it cannot read gets a `not planned:` line and makes the exit code 1; the command still holds for the others.
+2. A `skip:` or `not planned:` line goes into the reply as one line; never force it. A skip saying the type has no flow in the map is a gap, not a decision: ask that type's flow once, as "Filling a gap mid-task" in `<plugin>/shared/setup-flow.md` says, write it with `project-map.mjs set`, and plan again.
+3. Run the printed command as it stands, in the folder the plan ran in (`cd <folder> &&` in front when the shell stands elsewhere; a `strict` approval stays valid), then quote each `<from> → <status>` line in the reply. In `strict` mode it comes with an `[AP-<8hex>]`: quote the lines and ask once first (`<plugin>/shared/decision-points.md`); holding leaves the status as it is.
+4. The run stops at the first step it refuses: the steps before it are written, also an earlier one of the same work item, and the ones after it are not. Plan the same ids again, in the folder of their project, when the item changed after the plan, the batch file is gone or the command ran in another project: what has moved is skipped. After any other refusal, such as `form errors`, quote it in the reply, say where the item stands now, and plan the ids after it.
+5. `plan <id>... --merging <PR number>` previews the status as if that PR of this checkout were merged. It prints no command: plan again once the merge is done.
 
 ## Callers
 
 - `/tedy:dev` step 3, when the work begins: `plan <id> --started`.
-- `/tedy:dev` step 8, after the draft PR opens: `plan <id>`; its status preview lines are shown and their commands run before the next-step question.
+- `/tedy:dev` step 8, after the draft PR opens: `plan <id>`, then its command, before the closing reply.
 - `/tedy:review-pr`, after a merge it was asked to make: `references/status-after-merge.md`.
-- `merged-sweep.mjs` catches what happened outside the skills (a merge on GitHub, a revert) and prints the status changes as a ready batch for `publish-batch.mjs` (`/tedy:review-pr` step 1a).
+- `merged-sweep.mjs` catches what happened outside the skills (a merge on GitHub, a revert) and prints the status changes with the command that makes them (`/tedy:review-pr` step 1a).
