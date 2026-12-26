@@ -68,7 +68,7 @@ A fourth reader, on Opus 5.6, then read only the repairs. It made `11` points: `
 
 What it costs:
 
-- **The `22,011` real commands get the same verdict as on v0.91.0, all of them.** `14,235` of them ran in folders that the sandbox does not show, so a push or a removal there had no repository to read. The slowest took `0.5` seconds on both.
+- **The `22,011` real commands get the same verdict as on v0.91.0, all of them.** `2,970` of them ran in folders that are gone and were judged in an empty one, the others in their folder as it is today. So this shows that no past command is refused anew, and not that the four checks work, which the tables above show. The slowest took `0.5` seconds on both.
 - On the maintainer's own `48` repositories and worktrees the check of a commit took at most `1.4` seconds and the check of a removal `0.5`.
 - `22` of the `23` new tests are red on v0.91.0. The last one holds what must not change.
 
@@ -112,5 +112,6 @@ position: enforcement-gates conforms
 - Not seen at the fourth: a removal through `xargs`, with `*` in the path, with `--git-dir`, or after a `git worktree move` in the same command; `rm -rf <worktree>`; and a removal by T3 Code or Claude Code without a shell. Other ignored files still go without a word.
 - Sent back although harmless: a file that the same command takes out again before it commits, a stray file when a path holds `*`, `{` or `$`, a file name in a variable behind `git checkout`, a commit that names its files while another file with a hit is staged, a new file that a git filter rewrites, as git-lfs does, a file over 2 GB under `plans/`, and a removal behind `cd "$(…)"` or `cd -` while another worktree holds such files (`5` of `185` real commands with a removal).
 - A script file that holds any of these commands is not read ([ADR 0001](0001-re-architecture-consolidation.md)).
+- Two older gaps were found on the way and stay as they are, because they are none of the four: `env -S "git push --force origin main"` passes, and a kit script that publishes text from `/dev/stdin` asks on a card but without the check that the user has seen the text. Of `378` real calls of these scripts none did that, and no real command pushes behind `env -S`.
 
 **Kill criterion.** Count on 2027-01-25, over 30 days. A check goes when it sent back or asked about more than three commands that did nothing wrong and stopped none that did: the switch, the commit, the removal and the answer each for itself. The check of the commit also goes when it takes more than five seconds in a repository of the maintainer's.
