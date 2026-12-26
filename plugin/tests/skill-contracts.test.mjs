@@ -2,7 +2,9 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { evaluate } from "../gates/infra-gate.mjs";
 import { SPARSE_PATTERNS } from "../lib/review-worktree.mjs";
+import { infraInventory } from "./infra-fixtures-for-tests.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const script = (name) => existsSync(new URL(`../scripts/${name}.mjs`, import.meta.url));
@@ -361,6 +363,19 @@ test("a re-review runs its lenses blind to the posted threads and the last repor
   const step3 = re.split("\n").find((l) => l.startsWith("3. ")) ?? "";
   assert.match(step3, /The lenses get neither the posted threads nor the last findings report/);
   assert.match(step3, /the comparison in step 4 starts only after every lens has reported/);
+});
+
+test("dev breaks each condition a change adds, and a repair of a gate gets one more reader and no third", () => {
+  const step = read("skills/dev/SKILL.md").split("\n").find((line) => line.startsWith("   - Break each condition"));
+  assert.match(step, /one by one \(three at most\), or revert a change without one:.*What no test notices gets a test or a report line\.$/);
+  const review = read("skills/advisor/SKILL.md").split("\n").find((line) => line.startsWith("4. **Independent adversarial verification"));
+  assert.match(review, /When a repair changes what a gate, a mask or a checker lets through.*give one more `tedy:reviewer` \(lens `bugs`\).*ask only what the repair made worse\. Take that part back or make it smaller, add no pattern, and start no third reader\.$/);
+});
+
+test("the slow reads that triage starts with a time limit on a host run without a card", () => {
+  assert.match(read("skills/devops/references/operate.md"), /start `du`, `find` and a recursive `grep` with `timeout 60 nice -n 19`/);
+  const onHost = (command) => evaluate(`ssh prod-box 'timeout 60 nice -n 19 ${command}'`, "/", infraInventory()).cls;
+  assert.deepEqual(["du -xsh /srv", "find /srv -size +1G", "grep -rl timeout /srv/app", "find /srv -delete"].map(onHost), ["R0", "R1", "R1", "P"]);
 });
 
 test("the plugin manifest names the oldest Claude Code that reads its engines range", () => {

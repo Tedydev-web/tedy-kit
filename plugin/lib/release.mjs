@@ -10,10 +10,10 @@ import { runArchiveExportSmoke } from "./distribution-acceptance.mjs";
 import { checkClaudePluginCache, precheckAllHostTargets, saveTargetHashes, syncClaudePluginCache } from "./host-sync.mjs";
 import { geminiDir, releaseDir, t3ProvidersDir } from "../gates/profile-guard-gate.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
-import { releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
+import { previousTag, releaseNotes, semverWarning, versionOf } from "./release-notes.mjs";
 import { profileDir } from "./profile-config.mjs";
-import { loadDenylist, scanTree } from "./public-scan.mjs";
-import { publicScanKnownRatchetErrors } from "./kit-governance-checks.mjs";
+import { loadDenylist, scanText, scanTree } from "./public-scan.mjs";
+import { parsePublicScanKnownFile, publicScanKnownRatchetErrors } from "./kit-governance-checks.mjs";
 import { SAFE_GIT_FLAGS, scrubGitEnv } from "./safe-git-env.mjs";
 
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -25,7 +25,7 @@ const networkGitEnv = (env = process.env) => {
   }
   return scrubGitEnv(env, extra);
 };
-const git = (dir, ...args) => execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: scrubGitEnv(process.env) }).trim();
+const git = (dir, ...args) => execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"], env: scrubGitEnv(process.env) }).trim();
 const gitNet = (dir, ...args) => execFileSync("git", [...SAFE_GIT_FLAGS, "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: networkGitEnv(process.env) }).trim();
 
 function tryGitNet(dir, ...args) {
@@ -124,12 +124,23 @@ export function rollback(tag, { repo = REPO, live = releaseDir(), state = stateD
 
 const KNOWN_HITS = "docs/public-scan-known.txt";
 
-function publicScanProblems(repo, denylist, { allowMissingDenylist = false } = {}) {
+function messageProblems(repo, tag, terms) {
+  const previous = previousTag(repo, tag);
+  const known = new Set(parsePublicScanKnownFile(repo, KNOWN_HITS).entries.map(({ sourcePath, ruleId }) => `${sourcePath} ${ruleId}`));
+  const hits = git(repo, "log", "-z", "--format=%H%n%B", previous ? `${previous}..HEAD` : "HEAD")
+    .split("\0")
+    .flatMap((record) => scanText(`commit:${record.slice(0, 12)}`, record.slice(record.indexOf("\n") + 1), terms))
+    .filter(({ rule }) => rule !== "long-hex")
+    .map(({ label, rule }) => `${label} ${rule}`);
+  return [...new Set(hits)].filter((hit) => !known.has(hit)).map((hit) => `${hit} in the commit message, whose first line also goes into the notes of the tag`);
+}
+
+function publicScanProblems(repo, tag, denylist, { allowMissingDenylist = false } = {}) {
   const hasDenylist = existsSync(denylist);
   if (!hasDenylist && !allowMissingDenylist) return [`no public-scan denylist at ${denylist}`];
   const terms = hasDenylist ? loadDenylist(denylist) : [];
   const hits = scanTree(repo, terms);
-  return publicScanKnownRatchetErrors(repo, hits, { knownRel: KNOWN_HITS, checkDenylistRules: hasDenylist });
+  return [...publicScanKnownRatchetErrors(repo, hits, { knownRel: KNOWN_HITS, checkDenylistRules: hasDenylist }), ...messageProblems(repo, tag, terms)];
 }
 
 export function releaseProblems(repo, tag, release = releaseDir(), { denylist = join(profileDir(), "public-denylist.txt"), fetch = true, allowMissingDenylist = false } = {}) {
@@ -163,7 +174,7 @@ export function releaseProblems(repo, tag, release = releaseDir(), { denylist = 
     const remote = tryGit(repo, "rev-parse", "--verify", "--quiet", "origin/main");
     if (remote && tryGit(repo, "merge-base", "--is-ancestor", remote, "HEAD") === null) problems.push("main does not fast-forward origin/main; pull or rebase first");
   }
-  problems.push(...publicScanProblems(repo, denylist, { allowMissingDenylist }));
+  problems.push(...publicScanProblems(repo, tag, denylist, { allowMissingDenylist }));
   return problems;
 }
 

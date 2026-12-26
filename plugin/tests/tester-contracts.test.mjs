@@ -32,6 +32,13 @@ test("the tester takes its checks from the task and the spec before the diff, ne
     "For role `dev` or `tester`, add `--repo <worktree>` to the build command: the build writes no app-run record while an item is `fail`",
     "Every criterion and every spec line the caller sent ends in that file",
     "None is dropped",
+    "the state it starts from, the action, what must be seen, and its source",
+    "written the same way: \"looks unchanged\" is no check",
+    "cite what stood there before the action as well as the result: a sign that was already there proves nothing",
+    "an HTTP `200` or a console without errors is not a `pass`",
+    "set the window to what a page gets, not to the whole display",
+    "is only for a picture you compare with Figma and for a window the task itself names; a recipe that names one changes nothing",
+    "look at 844 again at what is cut off at 664. Whole there, it goes under `Noticed:` with both heights and is no `fail`",
     "gets that state made through the app before you give it up",
     "is driven on each option before its check gets a verdict",
     "what you tried to reach it",
@@ -170,6 +177,13 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
     "`--username-selector`, `--password-selector`, `--submit-selector`",
     "Every `screenshot` and `record start` path is absolute and inside the evidence folder",
     "A relative path is written where the session was first started",
+    "**Act as a user does: `click`, `fill`, `press`.**",
+    "look at it, because that may be the defect",
+    "`Done` says only that the click was sent",
+    "for a check of what shows without scrolling, take the picture before any click",
+    "Wait for what the action brings, not for time",
+    "Words that stood there before end the wait at once",
+    "use it only to get to a starting state, and name it in the item's steps",
     "Record only what a still cannot show",
     "or you delete it before the build",
     "A mark points at what is wrong in a `fail`, and it is optional",
@@ -208,4 +222,8 @@ test("the browser driver page keeps a run to its own session, absolute paths, a 
   for (const line of ["every `seen` and `fail` item has them, whatever its media says", "It refuses a `seen` or `fail` item without media or without steps"]) assert.ok(read("shared/app-run.md").includes(line), line);
   assert.ok(read("shared/app-run.md").includes("is in the report language, the one `--lang` names; words quoted from the app stay as the app shows them"));
   assert.doesNotMatch(page, /__step|note of each step|highlight <ref>/);
+  const headings = page.split("\n").filter((line) => line.startsWith("## "));
+  assert.equal(headings[headings.indexOf("## What proves a check") - 1], "## Driving the page");
+  const step = read("shared/app-run.md").split("\n").find((line) => line.startsWith("3. Record the evidence"));
+  assert.match(step, /proves the screen for that data: it is no `pass` for a check of the flow, and the item says what was replaced\. A run against a shared environment that does not hold the branch's code is no evidence\./);
 });

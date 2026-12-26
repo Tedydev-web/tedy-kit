@@ -161,7 +161,8 @@ export function retiredReferenceErrors({ retired, scanned }) {
 export function kitRetiredNames(repo) {
   const now = git(repo, "ls-files").split("\n").filter(Boolean);
   const present = new Set(now.map((file) => basename(file)));
-  const deleted = git(repo, "log", "--diff-filter=D", "--name-only", "--format=", "--", "plugin").split("\n").filter(Boolean).map((file) => basename(file));
+  const gone = [["log", "--format="], ["diff", "HEAD"]].flatMap((command) => git(repo, ...command, "--diff-filter=D", "--name-only", "--", "plugin").split("\n"));
+  const deleted = gone.filter(Boolean).map((file) => basename(file));
   const retired = [...new Set(deleted)].filter((name) => !present.has(name) && /\.(?:mjs|md|json|sh|py)$/.test(name) && !/^(?:SKILL|README)\.md$/.test(name)).sort();
   const rootDocs = new Set(["README.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "SECURITY.md", "kit.manifest.json", ".claude-plugin/marketplace.json"]);
   const scanned = now.filter((file) => (file.startsWith("plugin/") || file.startsWith("docs/specs/") || file.startsWith("scripts/") || rootDocs.has(file)) && /\.(?:mjs|md|json|sh|py)$/.test(file))

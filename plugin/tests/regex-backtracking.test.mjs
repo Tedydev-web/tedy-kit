@@ -78,6 +78,16 @@ test("no gate module carries a regex literal with nested unbounded quantifiers",
   assert.equal(hasNestedQuantifier("(?:foo|bar)+$"), false);
 });
 
+test("no pattern of the kit switches a flag inside itself, because a hook that Node 22 runs could then load no gate", () => {
+  const switched = /\(\?(?:[ims]+(?:-[ims]*)?|-[ims]+)[:)]/;
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const hits = ["plugin/lib", "plugin/gates", "plugin/scripts", "plugin/trackers", "plugin/deployers", "bin", "scripts"]
+    .flatMap((dir) => readdirSync(join(root, dir), { recursive: true }).map((file) => join(dir, String(file))))
+    .filter((file) => file.endsWith(".mjs") && switched.test(readFileSync(join(root, file), "utf8")));
+  assert.deepEqual(hits, []);
+  assert.deepEqual(["(?-i:PASS)", "(?i)a", "(?im-s:a)", "(?:a)", "(?<!a)", "(?=a)"].map((pattern) => switched.test(pattern)), [true, true, true, false, false, false]);
+});
+
 test("the probe reports both excessive V8 regex backtracks and quadratic operation growth, and ignores a wall-clock stall", () => {
   const fixture = join(tempDir("tedy-growth-probe-"), "targets.mjs");
   writeFileSync(

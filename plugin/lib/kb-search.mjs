@@ -12,16 +12,24 @@ import { parseAdrRecord } from "./kit-graph.mjs";
 import { DOMAIN_TTL_DAYS } from "./prior-art-index.mjs";
 import { stateDir } from "./state-dir.mjs";
 
-export function resolveDefaultKbRepo(cwd = process.cwd(), env = process.env) {
-  if (existsSync(join(cwd, "kit.manifest.json")) && existsSync(join(cwd, "docs/prior-art"))) return resolve(cwd);
-  const selfRepo = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+const PRIVATE_NOTES = "docs/prior-art/private";
+const selfRepo = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+
+function kbCandidates(cwd, env) {
   const claudeSrc = resolveClaudeSource(undefined, env);
   const claudeRepo = claudeSrc ? dirname(claudeSrc) : null;
   const devCheckout = env.TEDY_DEV_DIR || join(homedir(), "Documents", "workspace", "tedy-kit");
   const live = releaseDir(env);
-  const candidates = [resolve(cwd), selfRepo, devCheckout, live, claudeRepo].filter(Boolean);
+  return [resolve(cwd), selfRepo, devCheckout, live, claudeRepo].filter(Boolean);
+}
+
+export const notesElsewhere = (repo, candidates) => (existsSync(join(repo, PRIVATE_NOTES)) ? null : (candidates.find((c) => existsSync(join(c, PRIVATE_NOTES))) ?? null));
+
+export function resolveDefaultKbRepo(cwd = process.cwd(), env = process.env) {
+  if (existsSync(join(cwd, "kit.manifest.json")) && existsSync(join(cwd, "docs/prior-art"))) return resolve(cwd);
+  const candidates = kbCandidates(cwd, env);
   for (const c of candidates) {
-    if (existsSync(join(c, "docs/prior-art/private"))) return c;
+    if (existsSync(join(c, PRIVATE_NOTES))) return c;
   }
   for (const c of candidates) {
     if (existsSync(join(c, "docs/prior-art"))) return c;
@@ -518,6 +526,10 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
     return 2;
   }
   const { sub, domain, kind, freshOnly, limit, json, words } = parsed;
+  const nameOtherNotes = () => {
+    const notes = notesElsewhere(resolvedRepo, kbCandidates(cwd, env));
+    if (notes) process.stderr.write(`kb: the private notes were not searched: this folder has none, and ${notes} has them\n`);
+  };
   if (sub === "stats" || sub === "rebuild") {
     const stats = kbStats(resolvedRepo, { state, forceRebuild: sub === "rebuild" });
     if (json) process.stdout.write(`${JSON.stringify(stats, null, 2)}\n`);
@@ -533,6 +545,7 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
       return 2;
     }
     const res = getKnowledgeDoc(resolvedRepo, words);
+    if (res.docs.length < words.length) nameOtherNotes();
     if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     else if (!res.docs.length) process.stdout.write(`kb get: not found (${words.join(", ")})\n`);
     else for (const d of res.docs) process.stdout.write(`=== ${d.id} (${d.path}) ===\n${d.content}\n`);
@@ -543,6 +556,7 @@ export function runKbCli(argv = process.argv.slice(2), { repo, state = stateDir(
     return 2;
   }
   const res = queryKnowledgeBase(resolvedRepo, words.join(" "), { state, domain, kind, freshOnly, limit });
+  nameOtherNotes();
   if (json) {
     process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     return res.unknownSelector ? 1 : 0;

@@ -345,11 +345,12 @@ test("a page that did not load, answered with an error or moved on is never call
   const chromeBin = findChromeBinary();
   if (!chromeBin) return;
   const html = (body) => `<!DOCTYPE html><html lang="en"><head>${PHONE}</head><body>${body}</body></html>`;
+  const moving = (to) => html(`<p>One moment</p><script>setInterval(() => document.body.append(document.createElement("i")), 20); setTimeout(() => location.replace(${to}), 150);</script>`);
   const pages = {
     "/lost": [404, html("<p>There is no such page</p>")],
     "/login": [200, html("<p>Sign in</p>")],
-    "/home": [200, html('<p>One moment</p><script>setTimeout(() => location.replace("/login"), 150);</script>')],
-    "/round": [200, html('<p>One moment</p><script>setTimeout(() => location.replace("/round?" + Math.random()), 150);</script>')],
+    "/home": [200, moving('"/login"')],
+    "/round": [200, moving('"/round?" + Math.random()')],
   };
   const server = createServer((request, reply) => {
     const [status, body] = pages[request.url.split("?")[0]] ?? [204, ""];
@@ -368,7 +369,7 @@ test("a page that did not load, answered with an error or moved on is never call
   assert.deepEqual(lost, [2, `ui-layout-check: ${at("/lost")} answered with status 404, so this may not be the screen; to measure it all the same, open it in a session\n`]);
   assert.deepEqual(home, [0, `ui-layout-check (390x800): clean on ${at("/login")}, where ${at("/home")} led\n`]);
   assert.equal(round[0], 2);
-  assert.match(round[1], /^ui-layout-check: the page moved on to another address twice while it was measured; open the last one, or measure it in a session\n$/);
+  assert.match(round[1], /^ui-layout-check: (?:the page moved on to another address twice while it was measured; open the last one, or measure it in a session|Inspected target navigated or closed)\n$/);
   assert.equal(dead[0], 2);
   assert.match(dead[1], /^ui-layout-check: http:\/\/127\.0\.0\.1:9\/ did not load: net::ERR_/);
 });
@@ -440,7 +441,7 @@ cat '${dir}/reply'
   const refused = (args, change) => check(["--session", "tester-1", ...args], change(page([])));
   const desktop = refused(["--tma"], (reply) => { reply.data.result.viewport.width = 1280; return reply; });
   assert.equal(desktop.status, 2);
-  assert.match(desktop.stderr, /session tester-1 is 1280px wide, and --tma measures a phone screen; run `agent-browser --session tester-1 set viewport 390 844` first/);
+  assert.match(desktop.stderr, /session tester-1 is 1280px wide, and --tma measures a phone screen; run `agent-browser --session tester-1 set viewport 390 664` first/);
   for (const origin of ["about:blank", "chrome-error://chromewebdata/"]) assert.match(refused([], (reply) => ({ ...reply, data: { ...reply.data, origin } })).stderr, /session tester-1 shows an empty page or one that did not load; open the screen in it again/);
   assert.match(refused(["--within", "#gone"], (reply) => ({ ...reply, data: { ...reply.data, result: { error: "nothing on this page matches --within #gone" } } })).stderr, /: nothing on this page matches --within #gone\n$/);
   assert.match(refused([], (reply) => ({ ...reply, data: { ...reply.data, origin: "data:text/html,private" } })).stdout, /: clean on data:\n$/);

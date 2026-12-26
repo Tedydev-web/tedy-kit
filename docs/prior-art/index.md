@@ -10,17 +10,17 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - blockchain: 2 entries
 - cost: 47 entries
 - evals: 44 entries
-- frontend: 5 entries
+- frontend: 6 entries
 - governance: 42 entries
 - guardrails: 77 entries
 - infra: 14 entries
-- platform: 47 entries
+- platform: 48 entries
 - product-pm: 10 entries
-- qa: 21 entries
+- qa: 23 entries
 - release: 13 entries
 - research: 9 entries
 - security: 44 entries
-- testing: 35 entries
+- testing: 37 entries
 
 ## agent-skills: writing skills, agents, plugins and their instructions
 
@@ -914,6 +914,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [Egonex-AI/Understand-Anything](egonex-ai-understand-anything.md): you compare LLM-built codebase knowledge graphs and React Flow dashboards against deterministic static-AST self-contained HTML graphs
   - Immutable snapshot replacement (`GraphIndex`) is the clean pattern when regenerating architecture graphs (`kit-ctl.mjs graph-write` rebuilds `docs/kit-graph.json` deterministically from AST/manifest state)
   - Not taken
+- [gbchill/layout-check](gbchill-layout-check.md): you extend the kit's page check by a new kind of layout fault, or choose the window sizes it measures at
+  - A phone is measured at 390x664, not at the 390x844 of its display
+  - Not taken yet
 - [netil/oh-my-hi](netil-oh-my-hi.md): you design read-only multi-host configuration inspection, startup context budgeting, or harness analytics across Claude Code and Codex
   - Discover installed hosts cleanly from their canonical config directories (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `~/.gemini`) and skip absent hosts without noisy errors
   - Keep configuration visibility read-only and zero-daemon (`tedy config explain` and `tedy studio cockpit`) instead of adding a local HTTP server or CRUD write daemon that expands port/CSRF/profile-guard attack surface.
@@ -1686,6 +1689,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
 - [microsoft/FreeHand](freehand.md): a long session needs measured resource feedback
   - Use a measured crossing in plugin/lib/context-pressure.mjs and keep missing cost unknown. A fixed 200K warning does not express the percentage remaining on a specific model.
   - Keep cancellation independent of provider progress. Revisit per-turn prompts only if they reduce large requests at equal task success and lower total cost.
+- [microsoft/playwright](microsoft-playwright.md): you decide at which window size a phone screen is measured, or whether a test may click through a script
+  - The list of devices keeps the size of the display and the size a page gets apart. Counted in this file
+  - A click sent by a script is for someone who does not test under real conditions
+  - Not taken
 - [mksglu/context-mode](context-mode.md): evaluating tool-output sandboxes, compaction state budgets, multi-host doctor/remove, or explicit-selector search errors
   - Reject unknown explicit search selectors instead of returning silent `0 matches` with exit `0`
   - Never rely on a passive compaction pointer line alone and avoid redundant transcript rescans on `SessionStart:compact`
@@ -1768,6 +1775,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A contact sheet is a still summary of a video with the changed region outlined
   - Read the console after acting on a screen
   - Local finding, not in the guide
+  - A click fails when its target is covered, hidden, disabled or outside the page, and says why; `eval` with `.click()` skips that check. Tried on 2026-12-27 with ten buttons at 390x664, of which a user can reach two
   - Not taken as a default
 - [vshulcz/deja-vu](deja-vu.md): you parse Antigravity transcripts, resolve subagent identity from brain/.system_generated/subagents, or normalize CLI and Desktop IDE tool payloads
   - Read `<brain>/<parentId>/.system_generated/subagents/<subId>.json` (`subagentDescriptor.typeName`) first for O(1) subagent role resolution before consulting `<state>/agy-subagents/` or bounded parent transcript tails
@@ -1847,6 +1855,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - The owner measured that the skills add about nothing where a benchmark exists, at 12 to 15 thousand tokens per agent
   - Not taken
   - Not taken
+- [gbchill/layout-check](gbchill-layout-check.md): you extend the kit's page check by a new kind of layout fault, or choose the window sizes it measures at
+  - A phone is measured at 390x664, not at the 390x844 of its display
+  - Not taken yet
 - [globalmpc/vibe-preflight](globalmpc-vibe-preflight.md): you write an audit skill whose findings go to a non-technical owner and to a fixing agent, must not anchor on its last run, and must treat repo content as hostile
   - Run this round's checks before opening the previous report, then diff by finding key, so the old verdicts cannot steer the new ones
   - Write the technical file for the fixer first and the owner's file as its plain translation, with doubts kept only in the technical file
@@ -1877,6 +1888,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Scale the review to the risk, from the bug pass alone up to all three jobs
   - The approval states what was verified and what was not
   - If this session wrote the code, it cannot review it independently
+- [microsoft/playwright](microsoft-playwright.md): you decide at which window size a phone screen is measured, or whether a test may click through a script
+  - The list of devices keeps the size of the display and the size a page gets apart. Counted in this file
+  - A click sent by a script is for someone who does not test under real conditions
+  - Not taken
 - [MiniMax-AI/mcode-stack](minimax-ai-mcode-stack.md): Tuning how review findings are allowed to block (evidence ladder, refuting verifier, round cap) or writing a checklist skill about subagent splits, long commands or per-turn context.
   - Gate blocking on how a finding was proven, not on a label
   - Cap re-review loops deterministically and hand the PR to a person after three blocking rounds
@@ -1941,6 +1956,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A contact sheet is a still summary of a video with the changed region outlined
   - Read the console after acting on a screen
   - Local finding, not in the guide
+  - A click fails when its target is covered, hidden, disabled or outside the page, and says why; `eval` with `.click()` skips that check. Tried on 2026-12-27 with ten buttons at 390x664, of which a user can reach two
   - Not taken as a default
 - [yaminivennu06/agentic-code-review-redteam-benchmark-public](review-negative-controls.md): a negative review fixture still appears to require a finding
   - Use the scenario shape with independently specified negative controls in plugin/tests/wave3-contracts.test.mjs. Reject the sample answer key. Revisit if a corrected public case explicitly scores abstention.
@@ -2252,6 +2268,7 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - A contact sheet is a still summary of a video with the changed region outlined
   - Read the console after acting on a screen
   - Local finding, not in the guide
+  - A click fails when its target is covered, hidden, disabled or outside the page, and says why; `eval` with `.click()` skips that check. Tried on 2026-12-27 with ten buttons at 390x664, of which a user can reach two
   - Not taken as a default
 
 ## testing: test-first work, verification and tests that can fail
@@ -2338,6 +2355,9 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Gate-integrity reading of every test, CI and lint-config hunk with one question, human decides
   - Generated skills from templates and shared resolvers
   - Project facts read from CLAUDE.md, asked once with AskUserQuestion, then persisted
+- [gbchill/layout-check](gbchill-layout-check.md): you extend the kit's page check by a new kind of layout fault, or choose the window sizes it measures at
+  - A phone is measured at 390x664, not at the 390x844 of its display
+  - Not taken yet
 - [happycodelucky/porta](happycodelucky-porta.md): reconciling persisted local port registries with live OS listener and worktree truth and tracking missing worktrees
   - Reconcile persisted registry entries against live worktree existence on disk (`orphan` state) so removed worktrees never hold port slots forever
 - [hindsightai/hindsight](hindsightai-hindsight.md): designing cross-host transcript cleaners, path normalization, auth-redirect guards, memory abstention, or anti-false-green evaluation harnesses
@@ -2388,6 +2408,10 @@ Every studied source and distilled finding, grouped by what it teaches. Read the
   - Commit before review, a skipped test is not a pass, and the review-fix loop has a stop (implement.md line 65, implement-spec.md line 68)
   - Delete a reversed ADR once a new one names the dropped approach, and drop the Status field (#822, ADR-FORMAT line 26)
   - Not taken
+  - Not taken
+- [microsoft/playwright](microsoft-playwright.md): you decide at which window size a phone screen is measured, or whether a test may click through a script
+  - The list of devices keeps the size of the display and the size a page gets apart. Counted in this file
+  - A click sent by a script is for someone who does not test under real conditions
   - Not taken
 - [morluto/rea](morluto-rea.md): you design one-way shrink-only quality ratchets or automated architecture checks that catch undocumented modules and duplicate headings
   - Enforce full living-spec coverage across `agents`, `hooks`, `trackers`, `deployers`, and duplicate Markdown headings in `kit-ctl.mjs check`

@@ -737,6 +737,10 @@ export function parsePublicScanKnownFile(repo, knownRel = KNOWN_PUBLIC_SCAN_FILE
   lines.forEach((line, index) => {
     const trimmed = line.trim();
     if (!trimmed) return;
+    if (trimmed.startsWith("commit:") && !/^commit:[0-9a-f]{12} \S+ 1$/.test(trimmed)) {
+      formatErrors.push(`${knownRel}:${index + 1} is not "commit:<12 hex> <rule> 1"`);
+      return;
+    }
     const match = /^(.+) (\S+) (\d+)$/.exec(trimmed);
     if (!match) {
       formatErrors.push(`${knownRel}:${index + 1} is not "<path> <rule> <count>"`);
@@ -756,7 +760,8 @@ export function publicScanKnownRatchetErrors(repo, hits = null, { knownRel = KNO
   const { entries, formatErrors } = parsePublicScanKnownFile(repo, knownRel);
   const actualHits = hits ?? scanTree(repo, []);
   const currentEntries = actualHits.map(({ label, rule }) => ({ sourcePath: label, ruleId: rule, exactCount: 1 }));
-  const ratchetErrors = exactSourceRuleRatchetErrors(currentEntries, entries, "public-scan", {
+  const inFiles = entries.filter(({ sourcePath }) => !sourcePath.startsWith("commit:"));
+  const ratchetErrors = exactSourceRuleRatchetErrors(currentEntries, inFiles, "public-scan", {
     repo,
     skipShrinkForRule: checkDenylistRules ? null : (ruleId) => ruleId.startsWith("denylist#"),
   });

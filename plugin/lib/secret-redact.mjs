@@ -12,7 +12,7 @@ const SHORT_SECRET_NAME = /(?:^|[_-])(?:pwd|pass)$/i;
 const COOKIE_LIST = /("cookies"\s{0,40}:\s{0,40}\[)([^\]]+)/gi;
 const AUTH_SCHEME = /(authorization(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?)[a-z][\w-]{1,20}\s{1,8}(?=[^\s"'\\]*\d)([^\s"'\\]{8,})/gi;
 const NAMED_KEY = /((?:(?:secret|private|auth)[_-]?(?:access[_-]?)?key|passphrase)(?:\\?["'])?\s{0,8}[:=]\s{0,8})(?!(?:string|number|boolean|null|undefined|true|false)(?![\w-]))("[^"\r\n]{4,}"|'[^'\r\n]{4,}'|[^\s"'\\&,;{}]{4,})/gi;
-const NAMED_PASSWORD = /((?<![\p{L}\p{N}])(?!(?<![_-])(?-i:PASS):\s{0,8}[^\s"'])(?:pass|passwd|pwd|(?:secret|private|auth) key|mật khẩu)(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?)(?![\d.]+[a-z]{0,3}(?![^\s"'\\&,;{}]))(?=[^\s"'\\&,;{}]*\d)(?=[^\s"'\\&,;{}]*[a-z])([^\s"'\\&,;{}/][^\s"'\\&,;{}]{3,})/giu;
+const NAMED_PASSWORD = /((?<![\p{L}\p{N}])(?!(?<![_-])PASS:\s{0,8}[^\s"'])(?:[Pp][Aa][Ss][Ss](?:[Ww][Dd])?|[Pp][Ww][Dd]|(?:[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Aa][Uu][Tt][Hh]) [Kk][Ee][Yy]|[Mm][Ậậ][Tt] [Kk][Hh][Ẩẩ][Uu])(?:\\?["'])?\s{0,8}[:=]\s{0,8}(?:\\?["'])?)(?![\d.]+[A-Za-z]{0,3}(?![^\s"'\\&,;{}]))(?=[^\s"'\\&,;{}]*\d)(?=[^\s"'\\&,;{}]*[A-Za-z])([^\s"'\\&,;{}/][^\s"'\\&,;{}]{3,})/gu;
 const CURL_USER = /(\bcurl\b[^\r\n]{0,400}?\s(?:-[a-zA-Z]*u|--user)[ =]?["']?[^\s:"']{1,80}:["']?)([^\s"']+)/g;
 const PLAIN_VALUE = /^[(<[]?(?:none|missing|absent|required|invalid|expired|empty|set|unset|must|wrong|incorrect|valid|hidden|filled)[.)>\]!]*$/i;
 const COIN = /^[a-z]{2,10}[.)\]!]*$/i;

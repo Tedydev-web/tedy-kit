@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] }).trim();
 const CONVENTIONAL = /^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/;
 const RANK = { patch: 0, minor: 1, major: 2 };
 const GROUPS = [["breaking", "Breaking:"], ["feat", "Features:"], ["fix", "Fixes:"], ["other", "Other:"]];

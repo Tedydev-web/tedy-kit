@@ -1848,6 +1848,7 @@
         }
       ],
       "governingHeads": [
+        "0130",
         "0108",
         "0103",
         "0099",
@@ -1861,8 +1862,7 @@
         "0069",
         "0068",
         "0067",
-        "0059",
-        "0042"
+        "0059"
       ],
       "livePaths": [],
       "historicalPaths": []
@@ -1952,9 +1952,9 @@
       "file": "docs/adr/0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md",
       "title": "A release stops on a public-scan hit that is not on the known list",
       "date": "2026-11-23",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-23 (user decision: maintainer plan steps 1-5 approved). Amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md): `release.mjs` and its `--check` now also run `public-scan` with the profile's denylist before anything is tagged or pushed. Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` allows clean external forks without a personal denylist file to run built-in scanners) and [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (upgrades `docs/public-scan-known.txt` to a two-way exact source-bound ratchet enforced in both `release.mjs` and `kit-ctl check`).",
+      "statusLine": "Status: accepted 2026-11-23 (user decision: maintainer plan steps 1-5 approved). Amends [ADR 0038](0038-release-script-bumps-writes-notes-into-the-tag-and-rolls-back-with-ci-running-the-tests.md): `release.mjs` and its `--check` now also run `public-scan` with the profile's denylist before anything is tagged or pushed. Extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`--no-denylist` allows clean external forks without a personal denylist file to run built-in scanners) and [ADR 0104](0104-code-proof-wave2-global-trust-states-studio-compaction-overlays-and-exact-ratchets.md) (upgrades `docs/public-scan-known.txt` to a two-way exact source-bound ratchet enforced in both `release.mjs` and `kit-ctl check`). Amended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (the commit messages since the last tag are scanned too).",
       "decisionBullets": [
         "**The release check runs the scan.** `releaseProblems` scans the working tree with `scanTree` and the denylist at `<profile>/public-denylist.txt`. Its problems stop `--check` and t",
         "**Known hits are a tracked list.** `docs/public-scan-known.txt` holds one `<path> <rule> <count>` line per file and rule. A hit in a file and rule the list does not name, or more h",
@@ -1975,10 +1975,14 @@
         {
           "id": "0104",
           "kind": "extends"
+        },
+        {
+          "id": "0130",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
-        "0042"
+        "0130"
       ],
       "livePaths": [],
       "historicalPaths": []
@@ -2351,7 +2355,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below). Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked). Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below). Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked). Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md). Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (how the tester acts and what a check says).",
       "decisionBullets": [
         "**A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, h",
         "**A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the c",
@@ -2406,6 +2410,10 @@
         {
           "id": "0126",
           "kind": "amends"
+        },
+        {
+          "id": "0130",
+          "kind": "extends"
         }
       ],
       "governingHeads": [
@@ -2430,9 +2438,9 @@
       "file": "docs/adr/0055-dev-settles-a-plausible-reviewer-finding-by-one-check-and-shows-an-open-finding-by-its-consequence.md",
       "title": "Dev settles a PLAUSIBLE reviewer finding by one check and shows an open finding by its consequence, with a removal rule fixed in advance",
       "date": "2026-12-01",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "review-independence",
-      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower-label finding before the PR and to show an open one by what the app's user sees); reverses the user's answer of 2026-11-27 to keep four lower-label findings in the report only, given to a question that called them smaller; not released as written: the replay of 2026-12-01 failed the first condition of decision 6 (decisions 12 to 15); second version accepted 2026-12-01 (user decision: settle the stated failure, with the link as the start), its rerun passed decision 18 on 2026-12-01 (decisions 16 to 22); released 2026-12-01 in v0.36.0",
+      "statusLine": "Status: accepted 2026-12-01 (user decision: the five-line plan to settle a lower-label finding before the PR and to show an open one by what the app's user sees); reverses the user's answer of 2026-11-27 to keep four lower-label findings in the report only, given to a question that called them smaller; not released as written: the replay of 2026-12-01 failed the first condition of decision 6 (decisions 12 to 15); second version accepted 2026-12-01 (user decision: settle the stated failure, with the link as the start), its rerun passed decision 18 on 2026-12-01 (decisions 16 to 22); released 2026-12-01 in v0.36.0; amended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (a repair of the kit's own gates, masks and checkers gets one more reader; the pull requests of a client keep the one round)",
       "decisionBullets": [
         "**A PLAUSIBLE finding is settled, not listed.** In dev step 7 the session checks the one link the reviewer named, once: it reads what the link points at, or runs a throwaway script",
         "**Four outcomes, one line each.** Under the finding in the dev report the session adds `Outcome: real | not real | cannot settle | pre-existing · <what was read or run>`. `real` is",
@@ -2442,9 +2450,14 @@
         "**Release gate, fixed before the replay runs.** Before release the step is replayed on recorded reviewer outputs of the three changes: every PLAUSIBLE finding that matched a known "
       ],
       "predecessors": [],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0130",
+          "kind": "amends"
+        }
+      ],
       "governingHeads": [
-        "0055"
+        "0130"
       ],
       "livePaths": [
         "plugin/skills/dev/references/settling-findings.md"
@@ -6882,7 +6895,7 @@
       "date": "2026-12-26",
       "authority": "governing",
       "position": "eval-gating",
-      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Amends [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (the page check), [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (when the tester runs it and what counts as a `fail`) and [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md) (what evidence may be); for the tester agent only, the order of the browsers in [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md).",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer approved it after the counts below). Amends [ADR 0073](0073-domain-and-topology-diff-scanner-headless-cdp-ui-layout-verifier-lazy-craft-pages-and-clean-room-eval-isolation.md) (the page check), [ADR 0085](0085-surface-daily-ux-risk-map-tma-wcag-and-continuity-in-skills.md) (when the tester runs it and what counts as a `fail`) and [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md) (what evidence may be); for the tester agent only, the order of the browsers in [ADR 0091](0091-t3-native-ux-static-engine-closure-and-tier0-evals.md). Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (a phone screen is 390x664, and the tester clicks for real).",
       "decisionBullets": [
         "**`ui-layout-check.mjs --session <name>` measures the screen that is open in the tester's own browser (`plugin/lib/ui-layout-check.mjs`).** It reads the page through `agent-browser",
         "**Four kinds are a `fail` when the design does not want them:** `horizontal-overflow`, `clipped-text`, `outside-box` and `nothing-rendered`. The width of the phone is the width of ",
@@ -6905,7 +6918,12 @@
           "kind": "amends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0130",
+          "kind": "extends"
+        }
+      ],
       "governingHeads": [
         "0126"
       ],
@@ -7046,6 +7064,67 @@
       ],
       "livePaths": [
         "plugin/lib/infra-classify-host-forms.mjs"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0130",
+      "file": "docs/adr/0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md",
+      "title": "The tester acts as a user does, at the height a page gets",
+      "date": "2026-12-26",
+      "authority": "governing",
+      "position": "test-proof",
+      "statusLine": "Status: accepted 2026-12-26 (the maintainer chose on a card: click for real instead of by script, measure at the height of a real screen, and about 15 small corrections, knowing that the benefit could not be measured beforehand). Extends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md) (how the tester acts and what a check says) and [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md) (the size of a phone). Amends [ADR 0042](0042-a-release-stops-on-a-public-scan-hit-that-is-not-on-the-known-list.md) (the scan before a release reads the commit messages too) and [ADR 0055](0055-dev-settles-a-plausible-reviewer-finding-by-one-check-and-shows-an-open-finding-by-its-consequence.md) (one more reader for a repair of the kit's own gates, masks and checkers).",
+      "decisionBullets": [
+        "**The tester acts with `click`, `fill` and `press` (`plugin/shared/browser-driver.md`, \"Driving the page\").** The tool refuses a control that is covered, hidden or outside the page",
+        "**A phone screen is 390x664 (`plugin/agents/test-runner.md`, `plugin/shared/ui-craft.md`, and the default of `--tma` in `plugin/lib/ui-layout-check.mjs`).** The whole display or a ",
+        "**A check says the state it starts from, the action and what must be seen,** a neighbouring state too. For a check of an action the tester cites what stood there before it, and wai",
+        "**A replaced API answer, the app's demo data or a part rendered alone proves the screen for that data and is no `pass` for the flow** (`plugin/shared/app-run.md`). The item says wh",
+        "**Rules for every run stand where every run reads them:** how to act and how to wait under a heading of its own, and what proves a flow where the evidence is recorded.",
+        "**A repair that changes what a gate, a mask or a checker lets through, refuses or calls clean gets one more reader (`plugin/skills/advisor/SKILL.md`, step 4).** That is the kit's r"
+      ],
+      "predecessors": [
+        {
+          "id": "0042",
+          "kind": "amends"
+        },
+        {
+          "id": "0054",
+          "kind": "extends"
+        },
+        {
+          "id": "0055",
+          "kind": "amends"
+        },
+        {
+          "id": "0126",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0130"
+      ],
+      "livePaths": [
+        "AGENTS.md",
+        "docs/specs/cross-host.md",
+        "plugin/agents/test-runner.md",
+        "plugin/lib/kb-search.mjs",
+        "plugin/lib/kit-checks.mjs",
+        "plugin/lib/release.mjs",
+        "plugin/lib/secret-redact.mjs",
+        "plugin/lib/ui-layout-check.mjs",
+        "plugin/shared/app-run.md",
+        "plugin/shared/browser-driver.md",
+        "plugin/shared/ui-craft.md",
+        "plugin/shared/visual-replies.md",
+        "plugin/skills/advisor/SKILL.md",
+        "plugin/skills/advisor/references/kit-and-model-evolution.md",
+        "plugin/skills/dev/SKILL.md",
+        "plugin/skills/dev/references/opening-the-pr.md",
+        "plugin/skills/devops/references/operate.md",
+        "plugin/skills/devops/references/validators.md",
+        "scripts/probe-box.sh"
       ],
       "historicalPaths": []
     }
@@ -8766,6 +8845,30 @@
       "target": "0029",
       "kind": "extends",
       "clause": "Extended by [ADR 0094](0094-env-safe-blind-broker-and-canonical-ap-wrappers.md) (`tedy env inspect|clip|run` blind `.env` broker: redacted read-only `inspect` on local `.env*` file"
+    },
+    {
+      "source": "0130",
+      "target": "0042",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (the commit messages since the last tag are scanned too)"
+    },
+    {
+      "source": "0130",
+      "target": "0054",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (how the tester acts and what a check says)"
+    },
+    {
+      "source": "0130",
+      "target": "0055",
+      "kind": "amends",
+      "clause": "amended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (a repair of the kit's own gates, masks and checkers gets one more reader"
+    },
+    {
+      "source": "0130",
+      "target": "0126",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (a phone screen is 390x664, and the tester clicks for real)"
     }
   ],
   "movedPaths": {
@@ -10959,9 +11062,10 @@
   },
   "surfaceOverlaps": {
     "AGENTS.md": {
-      "totalAdrs": 5,
-      "headAdr": "0128",
+      "totalAdrs": 6,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0128",
         "0102",
         "0101",
@@ -10989,7 +11093,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -11042,9 +11147,10 @@
       "historicalAdrs": []
     },
     "docs/specs/cross-host.md": {
-      "totalAdrs": 3,
-      "headAdr": "0090",
+      "totalAdrs": 4,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0090",
         "0069"
       ],
@@ -11333,9 +11439,10 @@
       ]
     },
     "plugin/agents/test-runner.md": {
-      "totalAdrs": 10,
-      "headAdr": "0126",
+      "totalAdrs": 11,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0126",
         "0111",
         "0103",
@@ -11363,7 +11470,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         }
       ],
@@ -12252,7 +12360,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -12291,7 +12400,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         }
       ],
@@ -12389,7 +12499,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -12658,7 +12769,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -13384,7 +13496,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -14113,9 +14226,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kb-search.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0079",
+      "totalAdrs": 5,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0079",
         "0076",
         "0071"
@@ -14161,9 +14275,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/kit-checks.mjs": {
-      "totalAdrs": 8,
-      "headAdr": "0102",
+      "totalAdrs": 9,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0102",
         "0079",
         "0078",
@@ -14414,7 +14529,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -15551,9 +15667,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/release.mjs": {
-      "totalAdrs": 14,
-      "headAdr": "0104",
+      "totalAdrs": 15,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0104",
         "0102",
         "0101",
@@ -15561,8 +15678,7 @@
         "0078",
         "0071",
         "0069",
-        "0059",
-        "0042"
+        "0059"
       ],
       "partiallyAmendedAdrs": [
         {
@@ -15600,6 +15716,14 @@
           "id": "0056",
           "overriddenOrAmendedBy": [
             "0064 (amends)"
+          ]
+        },
+        {
+          "id": "0042",
+          "overriddenOrAmendedBy": [
+            "0069 (extends)",
+            "0104 (extends)",
+            "0130 (amends)"
           ]
         },
         {
@@ -15891,9 +16015,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/secret-redact.mjs": {
-      "totalAdrs": 3,
-      "headAdr": "0104",
+      "totalAdrs": 4,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0104",
         "0101"
       ],
@@ -16394,9 +16519,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/ui-layout-check.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0126",
+      "totalAdrs": 7,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0126",
         "0104",
         "0078",
@@ -17069,7 +17195,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         }
       ],
@@ -17156,9 +17283,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 10,
-      "headAdr": "0126",
+      "totalAdrs": 11,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0126",
         "0095",
         "0094",
@@ -17201,9 +17329,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/browser-driver.md": {
-      "totalAdrs": 6,
-      "headAdr": "0126",
+      "totalAdrs": 7,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0126",
         "0091",
         "0080",
@@ -17220,7 +17349,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         }
       ],
@@ -17558,7 +17688,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -17991,9 +18122,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/ui-craft.md": {
-      "totalAdrs": 5,
-      "headAdr": "0126",
+      "totalAdrs": 6,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0126",
         "0088",
         "0080"
@@ -18019,6 +18151,15 @@
       ],
       "historicalAdrs": []
     },
+    "plugin/shared/visual-replies.md": {
+      "totalAdrs": 1,
+      "headAdr": "0130",
+      "governingAdrs": [
+        "0130"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
+    },
     "plugin/shared/writing-craft.md": {
       "totalAdrs": 1,
       "headAdr": "0086",
@@ -18038,9 +18179,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/advisor/SKILL.md": {
-      "totalAdrs": 6,
-      "headAdr": "0110",
+      "totalAdrs": 7,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0110",
         "0087",
         "0086",
@@ -18080,9 +18222,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/advisor/references/kit-and-model-evolution.md": {
-      "totalAdrs": 6,
-      "headAdr": "0103",
+      "totalAdrs": 7,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0103",
         "0093",
         "0091",
@@ -18114,9 +18257,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/dev/SKILL.md": {
-      "totalAdrs": 24,
-      "headAdr": "0106",
+      "totalAdrs": 25,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0106",
         "0101",
         "0087",
@@ -18124,7 +18268,6 @@
         "0063",
         "0061",
         "0057",
-        "0055",
         "0037",
         "0029",
         "0023"
@@ -18145,6 +18288,12 @@
             "0075 (extends)",
             "0085 (extends)",
             "0126 (amends)"
+          ]
+        },
+        {
+          "id": "0055",
+          "overriddenOrAmendedBy": [
+            "0130 (amends)"
           ]
         },
         {
@@ -18425,9 +18574,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/dev/references/opening-the-pr.md": {
-      "totalAdrs": 9,
-      "headAdr": "0091",
+      "totalAdrs": 10,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0091",
         "0089",
         "0088",
@@ -18564,10 +18714,15 @@
     "plugin/skills/dev/references/settling-findings.md": {
       "totalAdrs": 1,
       "headAdr": "0055",
-      "governingAdrs": [
-        "0055"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0055",
+          "overriddenOrAmendedBy": [
+            "0130 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/skills/devops/SKILL.md": {
@@ -19151,9 +19306,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/operate.md": {
-      "totalAdrs": 10,
-      "headAdr": "0094",
+      "totalAdrs": 11,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0094",
         "0093",
         "0091",
@@ -19239,9 +19395,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/devops/references/validators.md": {
-      "totalAdrs": 3,
-      "headAdr": "0080",
+      "totalAdrs": 4,
+      "headAdr": "0130",
       "governingAdrs": [
+        "0130",
         "0080",
         "0064"
       ],
@@ -19599,7 +19756,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -19894,7 +20052,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         }
       ],
@@ -20073,10 +20232,17 @@
       "totalAdrs": 4,
       "headAdr": "0067",
       "governingAdrs": [
-        "0067",
-        "0042"
+        "0067"
       ],
       "partiallyAmendedAdrs": [
+        {
+          "id": "0042",
+          "overriddenOrAmendedBy": [
+            "0069 (extends)",
+            "0104 (extends)",
+            "0130 (amends)"
+          ]
+        },
         {
           "id": "0038",
           "overriddenOrAmendedBy": [
@@ -20515,7 +20681,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -20591,7 +20758,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -20858,7 +21026,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -21231,7 +21400,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -21532,7 +21702,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -22613,10 +22784,17 @@
     "plugin/tests/release-public-scan.test.mjs": {
       "totalAdrs": 1,
       "headAdr": "0042",
-      "governingAdrs": [
-        "0042"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0042",
+          "overriddenOrAmendedBy": [
+            "0069 (extends)",
+            "0104 (extends)",
+            "0130 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/tests/release.test.mjs": {
@@ -23008,7 +23186,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         },
         {
@@ -23078,7 +23257,6 @@
         "0064",
         "0061",
         "0057",
-        "0055",
         "0037",
         "0029",
         "0023"
@@ -23112,6 +23290,12 @@
             "0075 (extends)",
             "0077 (amends)",
             "0077 (extends)"
+          ]
+        },
+        {
+          "id": "0055",
+          "overriddenOrAmendedBy": [
+            "0130 (amends)"
           ]
         },
         {
@@ -23380,7 +23564,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         }
       ],
@@ -23403,7 +23588,8 @@
             "0108 (extends)",
             "0111 (extends)",
             "0116 (extends)",
-            "0126 (amends)"
+            "0126 (amends)",
+            "0130 (extends)"
           ]
         }
       ],
@@ -23981,6 +24167,15 @@
       ],
       "partiallyAmendedAdrs": [],
       "historicalAdrs": []
+    },
+    "scripts/probe-box.sh": {
+      "totalAdrs": 1,
+      "headAdr": "0130",
+      "governingAdrs": [
+        "0130"
+      ],
+      "partiallyAmendedAdrs": [],
+      "historicalAdrs": []
     }
   },
   "moduleEdges": [
@@ -24073,6 +24268,11 @@
       "from": "AGENTS.md",
       "to": "scripts/kit-ctl.mjs",
       "kind": "cli-call"
+    },
+    {
+      "from": "AGENTS.md",
+      "to": "scripts/probe-box.sh",
+      "kind": "markdown-ref"
     },
     {
       "from": "bin/tedy.mjs",
@@ -33560,6 +33760,11 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/kit-checks.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/kit-ctl.test.mjs",
       "to": "docs/specs/roles.md",
       "kind": "tests"
@@ -34305,6 +34510,16 @@
       "kind": "tests"
     },
     {
+      "from": "plugin/tests/probe-box.test.mjs",
+      "to": "plugin/tests/temp-dir-for-tests.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/probe-box.test.mjs",
+      "to": "scripts/probe-box.sh",
+      "kind": "tests"
+    },
+    {
       "from": "plugin/tests/profile-doctor-host-tools.test.mjs",
       "to": "plugin/hooks/hooks.json",
       "kind": "tests"
@@ -34771,6 +34986,16 @@
     },
     {
       "from": "plugin/tests/release-public-scan.test.mjs",
+      "to": "plugin/lib/kit-governance-checks.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/release-public-scan.test.mjs",
+      "to": "plugin/lib/release-notes.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/release-public-scan.test.mjs",
       "to": "plugin/lib/release.mjs",
       "kind": "tests"
     },
@@ -35096,7 +35321,17 @@
     },
     {
       "from": "plugin/tests/skill-contracts.test.mjs",
+      "to": "plugin/gates/infra-gate.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/skill-contracts.test.mjs",
       "to": "plugin/lib/review-worktree.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/skill-contracts.test.mjs",
+      "to": "plugin/tests/infra-fixtures-for-tests.mjs",
       "kind": "tests"
     },
     {
@@ -35362,6 +35597,11 @@
     {
       "from": "plugin/tests/tedy-cli-and-kb.test.mjs",
       "to": "plugin/lib/script-contracts.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/tedy-cli-and-kb.test.mjs",
+      "to": "plugin/scripts/kb-search.mjs",
       "kind": "tests"
     },
     {
