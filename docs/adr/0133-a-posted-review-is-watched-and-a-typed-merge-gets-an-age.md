@@ -76,7 +76,7 @@ position: none (no position page covers waiting for a pull request)
 ## Consequences and kill criterion
 
 - `16` to `33` of the `48` typed messages in 25 days go away, if the watch works. About `100` minutes of agent time are added in the same span.
-- **Nothing here was tried live.** The GitHub login that T3 Code stores has been refused since 2026-12-24, so no watch works on this machine. Every statement about T3 Code comes from its source at the version that runs and from recorded wakes. One trial on one review thread comes before the merge of this change.
+- **Tried live once, on the pull request of this change (2026-12-27).** The watch was set without `until` on a head whose checks were done, and T3 Code answered that no wake comes for those. Then a new head was pushed and the turn ended. The checks passed after `4` minutes and the wake came `2` minutes later. The kit's reader of the user's words passed over it and still found the last message the user had typed. Not tried: a review thread, a push of a colleague, a comment. What else is said here about T3 Code comes from its source at the version that runs and from recorded wakes.
 - T3 Code's own text asks the agent to end the watch before it hands back. The guide held against it in the trial above. Whether it holds in a long thread is not known.
 - A comment posted from another account than the one T3 Code is signed in with wakes the thread, also when it is the user's own.
 - T3 Code reports checks as passed when all of them were skipped. The sentence `merge #<n>` therefore needs one check that passed.
