@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STATE_DIR, atomicWriteSync, logGate, readHookInput } from "./hook-io.mjs";
@@ -84,19 +84,33 @@ function runApprovals(input, lang) {
   });
 }
 
+function writeRunRecords(dir, records) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
+  for (const [sha, record] of records) atomicWriteSync(join(dir, `${sha}.json`), `${JSON.stringify(record)}\n`, { mode: 0o600 });
+}
+
 export function recordRunApprovals(input, { dir = runApprovalsDir(), lang, now = Date.now() } = {}) {
   const approvals = runApprovals(input, lang);
   if (!approvals.length) return [];
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  chmodSync(dir, 0o700);
-  return approvals.map(({ sha, scope }) => {
-    const file = join(dir, `${sha}.json`);
-    atomicWriteSync(file, `${JSON.stringify({ created: now, session_id: input.session_id ?? null, tool_use_id: input.tool_use_id ?? null, scope })}\n`, { mode: 0o600 });
-    return sha;
-  });
+  writeRunRecords(dir, approvals.map(({ sha, scope }) => [sha, { created: now, session_id: input.session_id ?? null, tool_use_id: input.tool_use_id ?? null, scope, source: "card" }]));
+  return approvals.map(({ sha }) => sha);
+}
+
+export function recordRuleRun({ sha, pr, base }, { dir = runApprovalsDir(), now = Date.now() } = {}) {
+  writeRunRecords(dir, [[sha, { created: now, session_id: null, tool_use_id: null, scope: "app", source: "rule", pr, base }]]);
 }
 
 export const hasRunApproval = (sha, dir = runApprovalsDir()) => existsSync(join(dir, `${sha}.json`));
+
+export function answeredOtherwise(sha, dir = runApprovalsDir()) {
+  if (!hasRunApproval(sha, dir)) return false;
+  try {
+    return JSON.parse(readFileSync(join(dir, `${sha}.json`), "utf8"))?.scope !== "app";
+  } catch {
+    return true;
+  }
+}
 
 export function run() {
   const input = readHookInput();

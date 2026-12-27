@@ -6,7 +6,7 @@ import { validateMap } from "./project-map-schema.mjs";
 import { ALL_GATES_ON, atomicWriteSync } from "./hook-io.mjs";
 
 const SETTINGS = Object.freeze({
-  ...Object.fromEntries([...PERSONAL_GATES, "pushExempt", "approvals"].map((key) => [key, ["gates", key]])),
+  ...Object.fromEntries([...PERSONAL_GATES, "pushExempt", "approvals", "reviewRuns"].map((key) => [key, ["gates", key]])),
   chat: ["language", "chat"],
   userAddress: ["voice", "userAddress"],
   agentSelf: ["voice", "agentSelf"],

@@ -419,7 +419,7 @@ export function logRefusal(layer, reason, fields = {}) {
   logGate({ hook: layer, decision: "refused", ...fields, reason });
 }
 
-export const ALL_GATES_ON = Object.freeze({ noComments: true, draftPrOnly: true, ghWrites: true, publishQuote: true, pushExempt: Object.freeze([]), approvals: "strict" });
+export const ALL_GATES_ON = Object.freeze({ noComments: true, draftPrOnly: true, ghWrites: true, publishQuote: true, pushExempt: Object.freeze([]), approvals: "strict", reviewRuns: "ask" });
 
 export function gateSwitches(dir = profileDir()) {
   try {

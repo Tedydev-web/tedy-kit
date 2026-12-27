@@ -11,9 +11,10 @@ const GATE_MODES = Object.freeze({ off: false, enforce: true, observe: "observe"
 const ALWAYS_ENFORCED = "git-gate's push, merge, PR-body and tracker issue-write checks, the tracker token gate, the profile guard, the review-run gate, the reviewer and tester gates, the infra and infra-secrets gates, and the host-write gate always enforce and take no key";
 const OBSOLETE_PUBLISH_APPROVAL = Object.freeze(["ask", "answer"]);
 export const APPROVAL_MODES = Object.freeze(["strict", "standard", "light"]);
+const REVIEW_RUN_RULES = Object.freeze(["ask", "same-repo"]);
 
 export const DEFAULT_CONFIG = Object.freeze({
-  gates: Object.freeze({ noComments: false, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: Object.freeze([]), approvals: "standard" }),
+  gates: Object.freeze({ noComments: false, draftPrOnly: false, ghWrites: false, publishQuote: false, pushExempt: Object.freeze([]), approvals: "standard", reviewRuns: "ask" }),
   language: Object.freeze({ chat: "en" }),
   voice: Object.freeze({ userAddress: "", agentSelf: "" }),
 });
@@ -113,8 +114,9 @@ export function loadConfig(dir = profileDir()) {
     if (OWNERSHIP_SWITCHES.includes(key)) throw new Error(`${file}: gates.${key} is an ownership gate: true or false, never "observe", because in observe the agent could do what belongs to the user (ADR 0027)`);
     throw new Error(`${file}: gates.${key} cannot observe: only gates.${OBSERVABLE_GATES.join(", gates.")} may. ${ALWAYS_ENFORCED} (ADR 0027)`);
   }
-  checkKeys(file, gates, [...PERSONAL_GATES, "publishApproval", "roleGate", "pushExempt", "approvals"], "gates.");
+  checkKeys(file, gates, [...PERSONAL_GATES, "publishApproval", "roleGate", "pushExempt", "approvals", "reviewRuns"], "gates.");
   if ("approvals" in gates && !APPROVAL_MODES.includes(gates.approvals)) throw new Error(`${file}: gates.approvals must be "strict", "standard" or "light"`);
+  if ("reviewRuns" in gates && !REVIEW_RUN_RULES.includes(gates.reviewRuns)) throw new Error(`${file}: gates.reviewRuns must be "ask" or "same-repo"`);
   checkKeys(file, language, ["chat"], "language.");
   checkKeys(file, voice, ["userAddress", "agentSelf"], "voice.");
   for (const key of OBSERVABLE_GATES) if (key in gates && typeof gates[key] !== "boolean" && !(gates[key] in GATE_MODES)) throw new Error(`${file}: gates.${key} must be true, false, "off", "observe" or "enforce"`);
@@ -135,6 +137,7 @@ export function loadConfig(dir = profileDir()) {
       ...Object.fromEntries(PERSONAL_GATES.map((key) => [key, typeof gates[key] === "string" ? GATE_MODES[gates[key]] : gates[key] ?? DEFAULT_CONFIG.gates[key]])),
       pushExempt: (gates.pushExempt ?? []).map(expandHome),
       approvals: gates.approvals ?? DEFAULT_CONFIG.gates.approvals,
+      reviewRuns: gates.reviewRuns ?? DEFAULT_CONFIG.gates.reviewRuns,
     },
     language: { chat: language.chat ?? DEFAULT_CONFIG.language.chat },
     voice: {

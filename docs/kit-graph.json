@@ -68,6 +68,8 @@
       ],
       "governingHeads": [
         "0133",
+        "0132",
+        "0131",
         "0126",
         "0108",
         "0103",
@@ -181,6 +183,8 @@
       ],
       "governingHeads": [
         "0133",
+        "0132",
+        "0131",
         "0126",
         "0123",
         "0108",
@@ -357,6 +361,8 @@
       ],
       "governingHeads": [
         "0133",
+        "0132",
+        "0131",
         "0126",
         "0108",
         "0103",
@@ -1364,6 +1370,8 @@
       ],
       "governingHeads": [
         "0133",
+        "0132",
+        "0131",
         "0126",
         "0108",
         "0103",
@@ -1624,6 +1632,8 @@
       ],
       "governingHeads": [
         "0133",
+        "0132",
+        "0131",
         "0126",
         "0108",
         "0103",
@@ -1682,6 +1692,8 @@
       ],
       "governingHeads": [
         "0133",
+        "0132",
+        "0131",
         "0108",
         "0103",
         "0099",
@@ -2269,7 +2281,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) (\"nothing refuses a PR without it\"). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (holds via `[AP-<8hex>]` question grant rather than a shell `ask` prompt). Amended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).",
+      "statusLine": "Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) (\"nothing refuses a PR without it\"). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (holds via `[AP-<8hex>]` question grant rather than a shell `ask` prompt). Amended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md). Decision 2 superseded by [ADR 0131](0131-a-pr-without-an-app-run-goes-back-to-the-agent-and-only-a-failed-run-asks.md) (a missing record goes back to the agent; only a failed run asks). Decision 3 amended by [ADR 0132](0132-a-colleagues-code-runs-by-a-rule-the-user-set.md) (a standing rule of the user can answer the run question).",
       "decisionBullets": [
         "**One record per branch, written by the tool.** `evidence.mjs build --repo <worktree>` records the branch, its commit, how many items were seen and the report's path under `<state>",
         "**Opening the PR asks.** git-gate asks the user before `gh pr create` in a repository whose main checkout holds a verify recipe, when the branch has no record whose commit is an an",
@@ -2291,10 +2303,20 @@
         {
           "id": "0120",
           "kind": "amends"
+        },
+        {
+          "id": "0131",
+          "kind": "supersedes"
+        },
+        {
+          "id": "0132",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
         "0133",
+        "0132",
+        "0131",
         "0108",
         "0103",
         "0099",
@@ -2355,7 +2377,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below). Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked). Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md). Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (how the tester acts and what a check says).",
+      "statusLine": "Status: accepted 2026-11-26 (user decision: a tester that checks one change before its PR, spawned by the roles themselves; then, asked whether it should be a skill like dev and pm, the user left the choice to research); adds a fifth role skill and a second subagent beside the reviewer of [ADR 0023](0023-roles-run-inline-and-the-job-layer-is-removed.md); moves the app run of [ADR 0027](0027-dev-runs-the-app-review-converges-and-gates-may-observe.md) and [ADR 0033](0033-review-checks-env-names-and-every-role-can-run-the-verify-recipe.md) out of the dev, review-pr and reconcile sessions; changes the 2026-10-18 conclusion \"no QA role\" for the app run only. Amended in decision 15's file location by [ADR 0061](0061-each-capability-the-roles-share-has-one-owner-page.md) (`browser-driver.md` moved to `plugin/shared/browser-driver.md`); extended by [ADR 0095](0095-cross-project-runtime-broker-and-verify-secret-ergonomics.md) (`tedy runtime` slot claims/ownership rails and `verify-secret` `has`/`set --update` workflow in verify runs) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (`realDeep()` symlink containment in `tester-gate.mjs` and `model: sonnet` + `maxTurns: 60` on `test-runner.md`) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (denying `pkill -P`, `killall`, and broadcast `kill` in `tester-gate.mjs`). Extended by [ADR 0111](0111-gate-false-denies-on-valid-reads-tester-temp-helpers-and-headless-eval-grading.md) (allowing tester helper files in the system temp directory outside the session's working directory, the home directory and any git worktree, dropping unquoted redirects before git and gh verdicts, and sharing the reviewer's read-only `git worktree list` and `git sparse-checkout list`). Reviewed 2026-12-24: the removal rule of decision 8, read strictly, was not met, and the maintainer kept the role (see Review below). Extended by [ADR 0116](0116-a-tester-spawn-is-refused-while-the-personal-verify-store-is-locked.md) (a tester spawn is refused while the personal verify store is locked). Amended by [ADR 0126](0126-the-tester-measures-the-screen-it-has-open-and-a-result-no-picture-can-show-is-cited-as-text.md). Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (how the tester acts and what a check says). Decisions 5, 13 and 24 amended by [ADR 0131](0131-a-pr-without-an-app-run-goes-back-to-the-agent-and-only-a-failed-run-asks.md) (a failed run leaves a record of its own).",
       "decisionBullets": [
         "**A role skill and an agent, paired like review-pr and its reviewer.** `/tedy:tester <work item | branch | commit>` runs inline: it reads the task and the spec, finds the recipe, h",
         "**A `tedy:test-runner` agent.** It gets the task text and acceptance criteria, the spec locators, the commit range, the worktree and an evidence folder, and nothing about how the c",
@@ -2414,9 +2436,14 @@
         {
           "id": "0130",
           "kind": "extends"
+        },
+        {
+          "id": "0131",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
+        "0131",
         "0126",
         "0061"
       ],
@@ -2998,7 +3025,7 @@
       "date": "2026-12-04",
       "authority": "governing",
       "position": "approval-to-absent-user",
-      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md) (strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quote preservation, and default `ipv4first` DNS across REST and batch clients) and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) (aligning remaining gate, skill, and tracker approval copy with `[AP-<8hex>]` one-way doors) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md) (natural-phrasing multi-PR user intent, implied draft `ready` for explicit `merge`, same-PR `ready && merge` pairing, `outbox.mjs stage --` multi-command guard, and mixed `--moves` batch split hints) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (retiring deprecated `Write(//...grants/**)` deny rule, guarding `Glob`, unwrapping `rtk` prefixes, preserving grants on benign annotation notes, `PostToolUseFailure` batch revocation, and fixing `profile-guard-gate` read-only CLI fast paths) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (`PreSkillShellCommand` dispatch denying one-way skill shell injections without consuming `[AP-<8hex>]` grants, base64/hex evasion closures, `~/.claude/CLAUDE.md` guard parity, and process-group kill holds). Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).",
+      "statusLine": "Status: accepted 2026-12-04 (user decisions: eliminate raw shell approval popups, stop asking for two-way or provably safe actions, turn agent-sloppiness asks into agent-facing denies, and route real one-way approvals through structured `AskUserQuestion` / `ask_question` cards with outbox batching across Claude Code and Antigravity). Amends [ADR 0002](0002-publishing-and-push-approval.md), [ADR 0012](0012-work-package-status-follows-pull-requests.md), [ADR 0022](0022-one-approval-per-publish-at-the-command-prompt.md), [ADR 0035](0035-approval-modes-and-one-approval-per-action.md), [ADR 0044](0044-the-git-gate-holds-local-commands-that-touch-state-every-session-shares.md), [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md), [ADR 0062](0062-a-text-shown-through-the-hosts-send-to-user-tool-counts-as-shown.md), [ADR 0065](0065-antigravity-plugin-bundle-and-hook-dispatcher-bring-full-gate-and-skill-parity.md) and [ADR 0066](0066-cross-host-antigravity-hardening-and-mechanical-prior-art-sweep-receipts.md). Refined by [ADR 0068](0068-semantic-antigravity-compilation-compaction-role-recovery-dual-host-metrics-and-live-contract-smoke.md) and extended by [ADR 0069](0069-super-meta-advisor-skill-honest-radar-sweep-domain-ttls-and-kit-manifest.md) (`script-contracts.mjs` `kit-ctl` and redirect hardening) and [ADR 0074](0074-declarative-cli-capability-registry-ast-lite-domain-context-and-deterministic-kit-audit.md) (`cli-registry.mjs` unified capability table and 8 gate friction fixes) and [ADR 0075](0075-oss-benchmark-gate-hardening-lexical-parsers-git-isolation-and-verified-beta-evals.md) (homogeneous `stageBundle` non-prod 30-minute leases and literal-concat `<state>/grants` hardening) and [ADR 0077](0077-dual-host-caching-forensics-checkpoint-recovery-lazy-hooks-and-mcp-hardening.md) (main-agent `auto_approve`, `512 KB` data/index cap, and `[AP-<8hex>]` `publish-quote-gate` wording) and [ADR 0081](0081-track4-offline-eval-harness-blinding-witness-and-distribution-acceptance.md) (per-`cwd` `_active.json` outbox scoping and safe `\"default\"` staging without cross-session hijacking) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md) (strict-allowlist shell canonicalization in `actionFingerprint`, `outbox.mjs stage --` quote preservation, and default `ipv4first` DNS across REST and batch clients) and [ADR 0093](0093-unhobbling-denial-contracts-reviewer-cwd-and-prompt-hygiene-audit.md) (aligning remaining gate, skill, and tracker approval copy with `[AP-<8hex>]` one-way doors) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md) (natural-phrasing multi-PR user intent, implied draft `ready` for explicit `merge`, same-PR `ready && merge` pairing, `outbox.mjs stage --` multi-command guard, and mixed `--moves` batch split hints) and [ADR 0103](0103-claude-code-reliability-security-hooks-and-honest-evals.md) (retiring deprecated `Write(//...grants/**)` deny rule, guarding `Glob`, unwrapping `rtk` prefixes, preserving grants on benign annotation notes, `PostToolUseFailure` batch revocation, and fixing `profile-guard-gate` read-only CLI fast paths) and [ADR 0108](0108-preskill-shell-gate-obfuscation-claude-md-process-kill-doctor-and-ci-hardening.md) (`PreSkillShellCommand` dispatch denying one-way skill shell injections without consuming `[AP-<8hex>]` grants, base64/hex evasion closures, `~/.claude/CLAUDE.md` guard parity, and process-group kill holds). Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md). Extended by [ADR 0131](0131-a-pr-without-an-app-run-goes-back-to-the-agent-and-only-a-failed-run-asks.md) (a missing app-run record goes back to the agent; there is no `--allow-no-app-run`).",
       "decisionBullets": [
         "**Binary `PreToolUse` dispatcher (`allow` / `deny` only) and zero `Bash` `permissions.ask` rules.**",
         "`plugin/hooks/hooks.json` routes `PreToolUse` through a single fail-closed `plugin/lib/gate-dispatch.mjs` (`plugin/scripts/gate-dispatch.mjs`) process (`onFailure: \"block\"`) shared",
@@ -3132,6 +3159,10 @@
         },
         {
           "id": "0120",
+          "kind": "extends"
+        },
+        {
+          "id": "0131",
           "kind": "extends"
         }
       ],
@@ -7138,6 +7169,83 @@
       "historicalPaths": []
     },
     {
+      "id": "0131",
+      "file": "docs/adr/0131-a-pr-without-an-app-run-goes-back-to-the-agent-and-only-a-failed-run-asks.md",
+      "title": "A PR without an app run goes back to the agent, and only a failed run asks the user",
+      "date": "2026-12-27",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-27 (the maintainer chose on a card: send the agent back to run the app, let it write the reason down when it cannot, and ask only when a run failed). Supersedes decision 2 of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md) (\"Opening the PR asks\"). Amends [ADR 0054](0054-a-tester-role-hands-the-app-run-for-one-change-to-a-fresh-context-agent-with-a-removal-rule-fixed-in-advance.md) (decisions 5, 13 and 24: a failed run now leaves a record). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (its decision 3 wanted this refusal to go to the agent; the code asked the user, and the switch `--allow-no-app-run` was never built).",
+      "decisionBullets": [
+        "**Without a record the gate sends the agent back (`plugin/gates/git-gate.mjs`).** `gh pr create` in a repository with a verify recipe is refused when the branch has no app-run reco",
+        "**The reply says first that the app was not run (`plugin/shared/app-run.md`).** This holds for a `none` record and for a run that saw nothing. The user finds out in the reply inste",
+        "**A failed run is recorded as failed (`plugin/lib/app-run-record.mjs`, `plugin/lib/evidence.mjs`).** The record stays with the branch, also when its commits are rewritten. Only a r",
+        "**Over a failed run the gate asks the user.** This is the one case where the user knows something the agent may not decide. The refusal names the branch and the report first, and t",
+        "**`/tedy:dev` without a task takes the next one (`plugin/shared/decision-points.md`).** That is the task the last reply of the thread named as next while it is open, else the user'",
+        "**A list of causes that a tool checks,** in place of a free reason. A tool could have checked `1` of the `15`. A reason of one character is accepted today and stays possible; the c"
+      ],
+      "predecessors": [
+        {
+          "id": "0052",
+          "kind": "supersedes"
+        },
+        {
+          "id": "0054",
+          "kind": "amends"
+        },
+        {
+          "id": "0067",
+          "kind": "extends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0131"
+      ],
+      "livePaths": [
+        "plugin/gates/git-gate.mjs",
+        "plugin/lib/app-run-record.mjs",
+        "plugin/lib/evidence.mjs",
+        "plugin/shared/app-run.md",
+        "plugin/shared/decision-points.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0132",
+      "file": "docs/adr/0132-a-colleagues-code-runs-by-a-rule-the-user-set.md",
+      "title": "A colleague's code runs by a rule the user set",
+      "date": "2026-12-27",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-27 (the maintainer chose on a card: the code of a colleague's pull request runs without a question; a pull request from a fork, or one that changes packages, scripts or tool config, still asks. The card named the risk: code of anyone who can push runs under the user's account with nobody reading it first). Amends decision 3 of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md) (\"The question is still asked for every head\").",
+      "decisionBullets": [
+        "**The switch is the user's: `gates.reviewRuns` in the profile's `config.json` (`plugin/lib/profile-config.mjs`),** `\"ask\"` by default or `\"same-repo\"`. The profile guard asks the u",
+        "**The script that lists what would run also applies the rule (`plugin/lib/pr-execution-surface.mjs`).** With `\"same-repo\"` it writes the run record itself and prints `run allowed b",
+        "**The record says where it came from (`plugin/lib/review-run-approval.mjs`):** `source: \"rule\"` with the pull request and the base, or `source: \"card\"`. A recorded answer of the us",
+        "**The guide says what the rule trusts (`plugin/skills/review-pr/references/checkout.md`).** It trusts the author. It is no safety check: changed tests and app code run in Node and ",
+        "**An image, font, sound, video, archive or compiled file is not searched for hidden direction marks.** Its bytes can look like one by chance. The names of these files are listed, s",
+        "**A sandbox around the tests (bubblewrap).** With the packages read-only Vitest does not start, because Vite writes its bundled config into `node_modules/.vite-temp` and falls back"
+      ],
+      "predecessors": [
+        {
+          "id": "0052",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0132"
+      ],
+      "livePaths": [
+        "plugin/lib/pr-execution-surface.mjs",
+        "plugin/lib/profile-config.mjs",
+        "plugin/lib/review-run-approval.mjs",
+        "plugin/skills/review-pr/references/checkout.md"
+      ],
+      "historicalPaths": []
+    },
+    {
       "id": "0133",
       "file": "docs/adr/0133-a-posted-review-is-watched-and-a-typed-merge-gets-an-age.md",
       "title": "A posted review is watched, and a typed merge gets an age",
@@ -8917,6 +9025,30 @@
       "target": "0126",
       "kind": "extends",
       "clause": "Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (a phone screen is 390x664, and the tester clicks for real)"
+    },
+    {
+      "source": "0131",
+      "target": "0052",
+      "kind": "supersedes",
+      "clause": "superseded by [ADR 0131](0131-a-pr-without-an-app-run-goes-back-to-the-agent-and-only-a-failed-run-asks.md) (a missing record goes back to the agent"
+    },
+    {
+      "source": "0131",
+      "target": "0054",
+      "kind": "amends",
+      "clause": "amended by [ADR 0131](0131-a-pr-without-an-app-run-goes-back-to-the-agent-and-only-a-failed-run-asks.md) (a failed run leaves a record of its own)"
+    },
+    {
+      "source": "0131",
+      "target": "0067",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0131](0131-a-pr-without-an-app-run-goes-back-to-the-agent-and-only-a-failed-run-asks.md) (a missing app-run record goes back to the agent"
+    },
+    {
+      "source": "0132",
+      "target": "0052",
+      "kind": "amends",
+      "clause": "amended by [ADR 0132](0132-a-colleagues-code-runs-by-a-rule-the-user-set.md) (a standing rule of the user can answer the run question)"
     },
     {
       "source": "0133",
@@ -11154,7 +11286,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -11531,7 +11664,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         }
       ],
@@ -11855,9 +11989,10 @@
       "historicalAdrs": []
     },
     "plugin/gates/git-gate.mjs": {
-      "totalAdrs": 30,
-      "headAdr": "0127",
+      "totalAdrs": 31,
+      "headAdr": "0131",
       "governingAdrs": [
+        "0131",
         "0127",
         "0108",
         "0097",
@@ -11903,7 +12038,9 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         },
         {
@@ -12426,7 +12563,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -12466,7 +12604,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         }
       ],
@@ -12565,7 +12704,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -12798,9 +12938,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/app-run-record.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0090",
+      "totalAdrs": 7,
+      "headAdr": "0131",
       "governingAdrs": [
+        "0131",
         "0090",
         "0064",
         "0061"
@@ -12836,14 +12977,17 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         }
       ],
@@ -13542,9 +13686,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/evidence.mjs": {
-      "totalAdrs": 9,
-      "headAdr": "0126",
+      "totalAdrs": 10,
+      "headAdr": "0131",
       "governingAdrs": [
+        "0131",
         "0126",
         "0104",
         "0102",
@@ -13563,14 +13708,17 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         },
         {
@@ -14597,7 +14745,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -14850,9 +14999,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pr-execution-surface.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0078",
+      "totalAdrs": 3,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0078",
         "0076"
       ],
@@ -15060,9 +15210,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/profile-config.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0064",
+      "totalAdrs": 5,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0064"
       ],
       "partiallyAmendedAdrs": [
@@ -15921,9 +16072,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-run-approval.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0090",
+      "totalAdrs": 7,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0090",
         "0067",
         "0064"
@@ -17275,7 +17427,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         }
       ],
@@ -17362,9 +17515,10 @@
       "historicalAdrs": []
     },
     "plugin/shared/app-run.md": {
-      "totalAdrs": 11,
-      "headAdr": "0130",
+      "totalAdrs": 12,
+      "headAdr": "0131",
       "governingAdrs": [
+        "0131",
         "0130",
         "0126",
         "0095",
@@ -17429,16 +17583,18 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         }
       ],
       "historicalAdrs": []
     },
     "plugin/shared/decision-points.md": {
-      "totalAdrs": 24,
-      "headAdr": "0122",
+      "totalAdrs": 25,
+      "headAdr": "0131",
       "governingAdrs": [
+        "0131",
         "0122",
         "0099",
         "0094",
@@ -17768,14 +17924,17 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         },
         {
@@ -19418,7 +19577,9 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         },
         {
@@ -19788,9 +19949,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/review-pr/references/checkout.md": {
-      "totalAdrs": 12,
-      "headAdr": "0064",
+      "totalAdrs": 13,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0064",
         "0061",
         "0023"
@@ -19836,14 +19998,17 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         },
         {
@@ -20134,7 +20299,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         }
       ],
@@ -20763,7 +20929,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -20840,7 +21007,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -21108,14 +21276,17 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         }
       ],
@@ -21482,7 +21653,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -21784,7 +21956,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -23268,7 +23441,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         },
         {
@@ -23646,7 +23820,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         }
       ],
@@ -23670,7 +23845,8 @@
             "0111 (extends)",
             "0116 (extends)",
             "0126 (amends)",
-            "0130 (extends)"
+            "0130 (extends)",
+            "0131 (amends)"
           ]
         }
       ],
@@ -23812,7 +23988,9 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0131 (supersedes)",
+            "0132 (amends)"
           ]
         },
         {
@@ -29172,7 +29350,17 @@
     },
     {
       "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
       "to": "plugin/lib/labels.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/review-run-approval.mjs",
       "kind": "imports"
     },
     {
@@ -33282,7 +33470,17 @@
     },
     {
       "from": "plugin/tests/git-gate-app-run-record.test.mjs",
+      "to": "plugin/lib/action-grant.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-app-run-record.test.mjs",
       "to": "plugin/lib/app-run-record.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/git-gate-app-run-record.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
       "kind": "tests"
     },
     {

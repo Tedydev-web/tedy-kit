@@ -46,8 +46,10 @@ test("an app run ends in an evidence report and a record for the branch, and rev
     "no video, and no screenshot, of a sign-in, PIN, one-time code or recovery screen",
     "add `--repo <worktree>` to the build command",
     "evidence.mjs none --repo <worktree> --reason",
-    "asks the user when the branch has no record on a commit under HEAD",
-    "When the user declines that `[AP-<8hex>]` confirmation, run the app or record the reason, then open the PR again",
+    "goes back to you, with no question to the user, when the branch has no record on a commit under HEAD",
+    "Over a failed run it asks the user",
+    "A locked store or a missing environment file is settled first and is no reason to skip the run",
+    "the reply says so first: the app was not run, and why",
     "The check is on the PR, not on the role",
     "the findings cite what was seen and its path",
   ]) assert.ok(run.includes(phrase), phrase);
@@ -131,7 +133,7 @@ test("the scripted checks have one owner page that dev and review-pr point to in
   const runLine = (key) => checkout.split("\n").find((line) => line.includes(`- \`${key}\`:`)) ?? "";
   for (const key of ["run.lint", "run.all"]) assert.match(runLine(key), /`<plugin>\/shared\/scripted-checks\.md`/, key);
   assert.match(runLine("run.all"), /format check/);
-  assert.match(checkout, /3\. Run only what the answer allows from `<plugin>\/shared\/scripted-checks\.md`/);
+  assert.match(checkout, /3\. Run only what the answer or the rule allows from `<plugin>\/shared\/scripted-checks\.md`/);
 });
 
 test("dev's verify step requires the untracked red test to pass after the fix, or to be fixed or deleted and reported", () => {

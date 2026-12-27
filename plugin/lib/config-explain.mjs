@@ -150,7 +150,7 @@ export function collectEffectiveConfig({ cwd = process.cwd(), env = process.env 
   }
 
   const globalSettings = [];
-  for (const key of [...PERSONAL_GATES, "pushExempt", "approvals"]) {
+  for (const key of [...PERSONAL_GATES, "pushExempt", "approvals", "reviewRuns"]) {
     globalSettings.push({
       key: `gates.${key}`,
       value: effective.gates[key],

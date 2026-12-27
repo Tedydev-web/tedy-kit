@@ -33,6 +33,7 @@ export const DATA_FLOWS_INVENTORY = Object.freeze([
   { path: "plugin/lib/merged-sweep.mjs", scope: "outbound-cli", purpose: "Merged PR sweep via gh" },
   { path: "plugin/lib/op-status.mjs", scope: "outbound-cli", purpose: "PR status check via gh" },
   { path: "plugin/lib/pending.mjs", scope: "outbound-cli", purpose: "Draft PR listing via gh" },
+  { path: "plugin/lib/pr-execution-surface.mjs", scope: "outbound-cli", purpose: "PR state check via gh when the user's rule for review runs is on" },
   { path: "plugin/lib/prior-art-sweep.mjs", scope: "outbound-http", purpose: "SSRF-guarded multi-channel research sweep" },
   { path: "plugin/lib/prior-art-verify.mjs", scope: "outbound-cli", purpose: "Pinned GitHub blob line excerpt verification via gh api" },
   { path: "plugin/lib/project-discover.mjs", scope: "outbound-cli", purpose: "Project repository discovery via gh" },
