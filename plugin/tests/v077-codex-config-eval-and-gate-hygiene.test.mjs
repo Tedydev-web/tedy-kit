@@ -162,6 +162,7 @@ test("Voice config validation, fail-safe languageReminder, effective config expl
   const env = { ...process.env, TEDY_PROFILE_DIR: profile, TEDY_CODEX_DIR: codexHome, TEDY_GEMINI_DIR: geminiHome, TEDY_CLAUDE_VERSION: "2.1.320", TEDY_CODEX_VERSION: "0.178.0" };
   const report = collectEffectiveConfig({ cwd: projDir, env });
   assert.deepEqual(report.overrides.wired, ["style/pr-comment.md"]);
+  assert.deepEqual(report.globalSettings.find((item) => item.key === "gates.reviewRuns"), { key: "gates.reviewRuns", value: "ask", source: "default" });
   assert.deepEqual(report.overrides.unwired, ["writing-craft.md"]);
   assert.equal(report.project.languages.pr_review.value, "en");
   assert.equal(report.project.languages.doc_figma.value, "vi");

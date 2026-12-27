@@ -251,7 +251,7 @@ export const CLI_CAPABILITIES = {
   "outbox.mjs": { id: "outbox", readVerbs: ["summary", "list", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "pending.mjs": { id: "pending", readVerbs: ["list", ...HELP_ONLY], effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "pr-env-names.mjs": { id: "pr-env-names", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
-  "pr-execution-surface.mjs": { id: "pr-execution-surface", readVerbs: "*", effects: { writesState: false, networkWrite: false, mutatesHost: false } },
+  "pr-execution-surface.mjs": { id: "pr-execution-surface", readVerbs: "*", effects: { writesState: true, networkWrite: false, mutatesHost: false } },
   "prd-section.mjs": { id: "prd-section", readVerbs: ["find", "index", "shard", ...HELP_ONLY], reviewerVerbs: ["find", "index", "shard"], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "prior-art-index.mjs": { id: "prior-art-index", readVerbs: ["check", ...HELP_ONLY], effects: { writesState: false, networkWrite: false, mutatesHost: false } },
   "prior-art-sweep.mjs": { id: "prior-art-sweep", readPredicate: (args) => args.length === 1 && ["--list-domains", ...HELP_ONLY].includes(args[0]), trustedFastPath: true, effects: { writesState: false, networkWrite: false, mutatesHost: false } },

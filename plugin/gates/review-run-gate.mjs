@@ -156,7 +156,7 @@ function reviewCheckout(dir) {
 }
 
 const refusal = ({ top, sha, refs }) =>
-  `tedy review-run gate: ${top} is a PR review checkout at head ${sha}${refs.length ? ` (${refs.join(", ")})` : ""}, and the user has not approved running its code at that head, so this command, which runs code from the checkout, is refused. Follow step 3 of /tedy:review-pr (${CHECKOUT}): run pr-execution-surface.mjs origin/<base> refs/pr/<n>, quote it, and ask one AskUserQuestion with header \`run.header\` naming that full head sha; then run only what the answer allows. A new head asks again.`;
+  `tedy review-run gate: ${top} is a PR review checkout at head ${sha}${refs.length ? ` (${refs.join(", ")})` : ""}, and the user has not approved running its code at that head, so this command, which runs code from the checkout, is refused. Follow step 3 of /tedy:review-pr (${CHECKOUT}): run pr-execution-surface.mjs origin/<base> refs/pr/<n>, quote it and, unless it ends with \`run allowed by rule: app\`, ask one AskUserQuestion with header \`run.header\` naming that full head sha; then run only what the answer or the rule allows. A new head starts again.`;
 
 export function reviewRunVerdict(input, { dir = runApprovalsDir() } = {}) {
   const checked = new Map();

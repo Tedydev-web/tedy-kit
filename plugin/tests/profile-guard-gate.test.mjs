@@ -26,6 +26,7 @@ test("writes to the profile config or rules and checkouts in the release worktre
     assert.ok(check(tool, { file_path: join(profile, "config.json") }), tool);
     assert.ok(check(tool, { file_path: join(profile, "rules.md") }), tool);
   }
+  assert.equal(check("Edit", { file_path: join(profile, "config.json"), old_string: "{}", new_string: '{"gates":{"reviewRuns":"same-repo"}}' }), REASON);
   assert.ok(check("NotebookEdit", { notebook_path: join(profile, "rules.md") }));
   assert.ok(check("Edit", { file_path: "rules.md" }, profile));
   for (const command of [

@@ -2,9 +2,9 @@ import "./test-isolation.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { hasRunApproval, recordRunApprovals, runApprovalsDir } from "../lib/review-run-approval.mjs";
+import { hasRunApproval, recordRuleRun, recordRunApprovals, runApprovalsDir } from "../lib/review-run-approval.mjs";
 import { LABELS } from "../lib/labels.mjs";
 import { profileWith, tempDir } from "./temp-dir-for-tests.mjs";
 
@@ -25,12 +25,22 @@ test("an approving run answer records its head sha and scope, whichever option c
   assert.deepEqual(lint.heads, [SHA]);
   assert.ok(hasRunApproval(SHA, lint.dir));
   assert.ok(!hasRunApproval(OTHER, lint.dir));
-  assert.deepEqual(JSON.parse(readFileSync(join(lint.dir, `${SHA}.json`), "utf8")), { created: 1_000, session_id: "s1", tool_use_id: "toolu_1", scope: "lint" });
+  assert.deepEqual(JSON.parse(readFileSync(join(lint.dir, `${SHA}.json`), "utf8")), { created: 1_000, session_id: "s1", tool_use_id: "toolu_1", scope: "lint", source: "card" });
   assert.equal(statSync(join(lint.dir, `${SHA}.json`)).mode & 0o777, 0o600);
   const all = record(hookInput([question()], { [TEXT]: EN["run.all"] }));
   assert.equal(JSON.parse(readFileSync(join(all.dir, `${SHA}.json`), "utf8")).scope, "all");
   const app = record(hookInput([question({ options: [...question().options, { label: EN["run.app"], description: "d" }] })], { [TEXT]: EN["run.app"] }));
   assert.equal(JSON.parse(readFileSync(join(app.dir, `${SHA}.json`), "utf8")).scope, "app");
+});
+
+test("a run the user's rule allows is recorded for its head as scope app from the rule, with the modes of a card's record", () => {
+  const dir = join(tempDir("tedy-review-runs-"), "review-runs");
+  mkdirSync(dir, { mode: 0o755 });
+  recordRuleRun({ sha: SHA, pr: 12, base: "origin/main" }, { dir, now: 1_000 });
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, `${SHA}.json`), "utf8")), { created: 1_000, session_id: null, tool_use_id: null, scope: "app", source: "rule", pr: 12, base: "origin/main" });
+  assert.deepEqual([statSync(dir).mode & 0o777, statSync(join(dir, `${SHA}.json`)).mode & 0o777], [0o700, 0o600]);
+  assert.ok(hasRunApproval(SHA, dir));
+  assert.ok(!hasRunApproval(OTHER, dir));
 });
 
 test("no run approval is recorded for run nothing, a typed answer, a note, a timeout, another header, two shas or none", () => {

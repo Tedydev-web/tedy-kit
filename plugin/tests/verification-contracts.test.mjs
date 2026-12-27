@@ -131,7 +131,7 @@ test("the scripted checks have one owner page that dev and review-pr point to in
   const runLine = (key) => checkout.split("\n").find((line) => line.includes(`- \`${key}\`:`)) ?? "";
   for (const key of ["run.lint", "run.all"]) assert.match(runLine(key), /`<plugin>\/shared\/scripted-checks\.md`/, key);
   assert.match(runLine("run.all"), /format check/);
-  assert.match(checkout, /3\. Run only what the answer allows from `<plugin>\/shared\/scripted-checks\.md`/);
+  assert.match(checkout, /3\. Run only what the answer or the rule allows from `<plugin>\/shared\/scripted-checks\.md`/);
 });
 
 test("dev's verify step requires the untracked red test to pass after the fix, or to be fixed or deleted and reported", () => {

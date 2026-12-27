@@ -477,7 +477,7 @@ export function syncCodex({
     existsSync(compiledRulesFile) ? `- Read and follow \`${compiledRulesFile}\`.` : null,
     `- Skills live under \`${skillsDir}/tedy-*\`. Open the one whose line fits before you start on:`,
     ...built.roles.filter((role) => CODEX_SKILL_TRIGGERS[role] && skillsLinked.includes(`tedy-${role}`)).map((role) => `  - \`$tedy-${role}\`: ${CODEX_SKILL_TRIGGERS[role]}.`),
-    "- No hook and no gate of the kit runs in Codex. Nothing stops a push, a merge, a publish, a deploy, a delete, or a run of code from somebody else's pull request: ask the user first. Where a page says that a gate refuses or asks, or that a hook records an answer, keep to the rule yourself, and take the user's answer in this thread as the record.",
+    "- No hook and no gate of the kit runs in Codex. Nothing stops a push, a merge, a publish, a deploy, a delete, or a run of code from somebody else's pull request: ask the user first (only a run that `pr-execution-surface.mjs` ends with `run allowed by rule: app` needs no question). Where a page says that a gate refuses or asks, or that a hook records an answer, keep to the rule yourself, and take the user's answer in this thread as the record.",
     `- Read the chat language and \`gates.approvals\` in \`${join(profile, "config.json")}\`; nothing tells you them at the start of a session.`,
   ].filter(Boolean);
   writeAtomicText(agentsMd, upsertManagedAgentsMd(existingAgents, managedLines, agentsMd));

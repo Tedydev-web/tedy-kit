@@ -60,6 +60,7 @@ test("a package-manager command in a review worktree without an approval for its
     assert.ok(result.reason.includes(setup.head), command);
     assert.ok(result.reason.includes("step 3 of /tedy:review-pr"), command);
     assert.ok(result.reason.includes("pr-execution-surface.mjs"), command);
+    assert.ok(result.reason.includes("unless it ends with `run allowed by rule: app`"), command);
     assert.ok(result.reason.includes("`run.header`"), command);
   }
 });

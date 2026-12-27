@@ -67,6 +67,7 @@
         }
       ],
       "governingHeads": [
+        "0132",
         "0126",
         "0120",
         "0108",
@@ -180,6 +181,7 @@
         }
       ],
       "governingHeads": [
+        "0132",
         "0126",
         "0123",
         "0120",
@@ -356,6 +358,7 @@
         }
       ],
       "governingHeads": [
+        "0132",
         "0126",
         "0120",
         "0108",
@@ -1363,6 +1366,7 @@
         }
       ],
       "governingHeads": [
+        "0132",
         "0126",
         "0120",
         "0108",
@@ -1623,6 +1627,7 @@
         }
       ],
       "governingHeads": [
+        "0132",
         "0126",
         "0120",
         "0108",
@@ -1681,6 +1686,7 @@
         }
       ],
       "governingHeads": [
+        "0132",
         "0120",
         "0108",
         "0103",
@@ -2269,7 +2275,7 @@
       "date": "2026-11-26",
       "authority": "partially-amended",
       "position": "none",
-      "statusLine": "Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) (\"nothing refuses a PR without it\"). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (holds via `[AP-<8hex>]` question grant rather than a shell `ask` prompt). Amended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).",
+      "statusLine": "Status: accepted 2026-11-26 (user decisions: with no record the gate asks the user rather than refusing; review recommends `run.app`); supersedes decision 4 of [ADR 0034](0034-the-pr-body-is-written-for-the-reviewer.md) (\"nothing refuses a PR without it\"). Amended by [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) (holds via `[AP-<8hex>]` question grant rather than a shell `ask` prompt). Amended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md). Decision 3 amended by [ADR 0132](0132-a-colleagues-code-runs-by-a-rule-the-user-set.md) (a standing rule of the user can answer the run question).",
       "decisionBullets": [
         "**One record per branch, written by the tool.** `evidence.mjs build --repo <worktree>` records the branch, its commit, how many items were seen and the report's path under `<state>",
         "**Opening the PR asks.** git-gate asks the user before `gh pr create` in a repository whose main checkout holds a verify recipe, when the branch has no record whose commit is an an",
@@ -2291,9 +2297,14 @@
         {
           "id": "0120",
           "kind": "amends"
+        },
+        {
+          "id": "0132",
+          "kind": "amends"
         }
       ],
       "governingHeads": [
+        "0132",
         "0120",
         "0108",
         "0103",
@@ -7127,6 +7138,40 @@
         "scripts/probe-box.sh"
       ],
       "historicalPaths": []
+    },
+    {
+      "id": "0132",
+      "file": "docs/adr/0132-a-colleagues-code-runs-by-a-rule-the-user-set.md",
+      "title": "A colleague's code runs by a rule the user set",
+      "date": "2026-12-27",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-27 (the maintainer chose on a card: the code of a colleague's pull request runs without a question; a pull request from a fork, or one that changes packages, scripts or tool config, still asks. The card named the risk: code of anyone who can push runs under the user's account with nobody reading it first). Amends decision 3 of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md) (\"The question is still asked for every head\").",
+      "decisionBullets": [
+        "**The switch is the user's: `gates.reviewRuns` in the profile's `config.json` (`plugin/lib/profile-config.mjs`),** `\"ask\"` by default or `\"same-repo\"`. The profile guard asks the u",
+        "**The script that lists what would run also applies the rule (`plugin/lib/pr-execution-surface.mjs`).** With `\"same-repo\"` it writes the run record itself and prints `run allowed b",
+        "**The record says where it came from (`plugin/lib/review-run-approval.mjs`):** `source: \"rule\"` with the pull request and the base, or `source: \"card\"`. A recorded answer of the us",
+        "**The guide says what the rule trusts (`plugin/skills/review-pr/references/checkout.md`).** It trusts the author. It is no safety check: changed tests and app code run in Node and ",
+        "**An image, font, sound, video, archive or compiled file is not searched for hidden direction marks.** Its bytes can look like one by chance. The names of these files are listed, s",
+        "**A sandbox around the tests (bubblewrap).** With the packages read-only Vitest does not start, because Vite writes its bundled config into `node_modules/.vite-temp` and falls back"
+      ],
+      "predecessors": [
+        {
+          "id": "0052",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0132"
+      ],
+      "livePaths": [
+        "plugin/lib/pr-execution-surface.mjs",
+        "plugin/lib/profile-config.mjs",
+        "plugin/lib/review-run-approval.mjs",
+        "plugin/skills/review-pr/references/checkout.md"
+      ],
+      "historicalPaths": []
     }
   ],
   "adrEdges": [
@@ -8869,6 +8914,12 @@
       "target": "0126",
       "kind": "extends",
       "clause": "Extended by [ADR 0130](0130-the-tester-acts-as-a-user-does-at-the-height-a-page-gets.md) (a phone screen is 390x664, and the tester clicks for real)"
+    },
+    {
+      "source": "0132",
+      "target": "0052",
+      "kind": "amends",
+      "clause": "amended by [ADR 0132](0132-a-colleagues-code-runs-by-a-rule-the-user-set.md) (a standing rule of the user can answer the run question)"
     }
   ],
   "movedPaths": {
@@ -11838,7 +11889,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         },
         {
@@ -12777,7 +12829,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         }
       ],
@@ -13504,7 +13557,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         },
         {
@@ -14783,9 +14837,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/pr-execution-surface.mjs": {
-      "totalAdrs": 2,
-      "headAdr": "0078",
+      "totalAdrs": 3,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0078",
         "0076"
       ],
@@ -14993,9 +15048,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/profile-config.mjs": {
-      "totalAdrs": 4,
-      "headAdr": "0064",
+      "totalAdrs": 5,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0064"
       ],
       "partiallyAmendedAdrs": [
@@ -15854,9 +15910,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/review-run-approval.mjs": {
-      "totalAdrs": 6,
-      "headAdr": "0090",
+      "totalAdrs": 7,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0090",
         "0067",
         "0064"
@@ -17696,7 +17753,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         },
         {
@@ -19339,7 +19397,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         },
         {
@@ -19709,9 +19768,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/review-pr/references/checkout.md": {
-      "totalAdrs": 12,
-      "headAdr": "0064",
+      "totalAdrs": 13,
+      "headAdr": "0132",
       "governingAdrs": [
+        "0132",
         "0064",
         "0061",
         "0023"
@@ -19764,7 +19824,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         },
         {
@@ -21034,7 +21095,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         }
       ],
@@ -23731,7 +23793,8 @@
           "id": "0052",
           "overriddenOrAmendedBy": [
             "0067 (amends)",
-            "0120 (amends)"
+            "0120 (amends)",
+            "0132 (amends)"
           ]
         },
         {
@@ -29091,7 +29154,17 @@
     },
     {
       "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/hook-io.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
       "to": "plugin/lib/labels.mjs",
+      "kind": "imports"
+    },
+    {
+      "from": "plugin/lib/pr-execution-surface.mjs",
+      "to": "plugin/lib/review-run-approval.mjs",
       "kind": "imports"
     },
     {
