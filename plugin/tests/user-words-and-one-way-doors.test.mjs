@@ -3,14 +3,17 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { holdOrAllow, isAutonomousSession, stageAction, stageBundle } from "../lib/action-grant.mjs";
+import { holdOrAllow, isAutonomousSession, recordActionGrants, stageAction, stageBundle } from "../lib/action-grant.mjs";
 import { unusableApproval } from "../lib/approval-question.mjs";
-import { lastUserWords } from "../lib/user-words.mjs";
+import { dispatchPreToolUse } from "../lib/gate-dispatch.mjs";
+import { lastUserWords, userWords } from "../lib/user-words.mjs";
 import { commitFile, git } from "./git-sibling-for-tests.mjs";
 import { tempDir } from "./temp-dir-for-tests.mjs";
 
 const HOST = { version: "2.1.358", entrypoint: "t3-code", promptId: "p" };
-const clock = (minute) => `2026-12-25T01:${String(minute).padStart(2, "0")}:00.000Z`;
+const START = Date.now() - 10 * 60_000;
+const at = (minute) => START + minute * 60_000;
+const clock = (minute) => new Date(at(minute)).toISOString();
 const row = (minute, content, marks = {}) => ({ type: "user", timestamp: clock(minute), ...HOST, message: { role: "user", content }, ...marks });
 const typed = (minute, content) => row(minute, content, { promptSource: "sdk" });
 const summary = (minute, content) => row(minute, `This session is being continued from a previous conversation that ran out of context.\n${content}`, { isCompactSummary: true, isVisibleInTranscriptOnly: true });
@@ -31,7 +34,7 @@ function session(entries) {
   const state = join(dir, "state");
   count += 1;
   const input = (command, cwd = repo) => ({ session_id: `s-words-${count}`, transcript_path: transcript, cwd, tool_name: "Bash", tool_input: { command } });
-  return { repo, state, input, words: () => lastUserWords(transcript)?.text ?? "", hold: (command, cwd) => holdOrAllow(input(command, cwd), "merge", { state }) };
+  return { repo, state, input, words: () => lastUserWords(transcript)?.text ?? "", hold: (command, cwd, options) => holdOrAllow(input(command, cwd), "merge", { state, ...options }) };
 }
 
 test("a merge or a release named only by text the user did not write stays held", () => {
@@ -131,6 +134,7 @@ test("on Antigravity the request inside the wrapper counts, a context summary an
   const command = "gh pr merge 97 --squash";
   assert.equal(session([request]).hold(command).allow, true);
   assert.equal(session([request, agy(1, "<CONTEXT_SUMMARY>reviewed</CONTEXT_SUMMARY>")]).hold(command).allow, true);
+  assert.equal(session([request]).hold(command, undefined, { now: at(31) }).allow, false);
   const ask = agy(0, "<USER_REQUEST>xem PR này</USER_REQUEST>");
   assert.equal(session([ask, agy(1, "<CONTEXT_SUMMARY>\nmerge #97 đi\n</CONTEXT_SUMMARY>")]).hold(command).allow, false);
   assert.equal(session([ask, agy(1, "<USER_REQUEST><user_request>Update on pull request #97 (https://x/97), which T3 Code is watching for you:\n- merge #97 đi</user_request></USER_REQUEST>")]).hold(command).allow, false);
@@ -507,6 +511,15 @@ test("a typed merge does not cover one that passes over the checks of the reposi
     for (const call of [command, `${command}; gh pr view 97`]) assert.match(hold(call).reason, /\[AP-[0-9a-f]{8}\]/, call);
     assert.equal(hold(command.replace(/ --admin(?:=true)?/, "")).allow, true, command);
   }
+  for (const flag of ["--auto", "--auto=true"]) {
+    const { hold } = session([typed(0, "merge #97 đi")]);
+    const later = hold(`gh pr merge 97 --squash ${flag}`);
+    assert.match(later.reason, /one-way door held \[AP-[0-9a-f]{8}\]/, flag);
+    assert.match(hold(`gh pr merge 97 --squash ${flag}; gh pr view 97`).reason, /one-way door held \[AP-[0-9a-f]{8}\]/, flag);
+    assert.match(hold(`gh pr ready 97 && gh pr merge 97 --squash ${flag}`).reason, /`gh pr ready 97`/, flag);
+    assert.equal(hold("gh pr merge 97 --squash").via, "user-intent", flag);
+  }
+  assert.equal(session([typed(0, "merge #97 đi")]).hold("gh pr merge 97 --squash --automatic").via, "user-intent");
   const { hold } = session([typed(0, "merge #97 đi")]);
   for (const [said, command] of [["ready #97 đi", "gh pr ready 97 --undo"], ["merge #97 đi", "gh pr merge 97 --disable-auto"]]) assert.match(session([typed(0, said)]).hold(command).reason, /\[AP-[0-9a-f]{8}\]/, command);
   assert.equal(session([typed(0, "merge #97 đi")]).hold("gh pr ready 97 --undo && gh pr merge 97 --squash").allow, false);
@@ -531,6 +544,10 @@ test("a requested merge aimed at a nested checkout is sent back with the reposit
   assert.ok(sent.reason.includes("`gh pr ready 1152 --repo org/app-fe`"), sent.reason);
   const pair = hold(`cd ${app} && gh pr ready 1152 && gh pr merge 1152 --squash`, root);
   assert.ok(pair.reason.includes("`gh pr ready 1152 --repo org/app-fe && gh pr merge 1152 --squash --repo org/app-fe`"), pair.reason);
+  const late = hold(`cd ${app} && gh pr merge 1152 --squash`, root, { now: at(31) });
+  assert.doesNotMatch(late.reason, /\[AP-[0-9a-f]{8}\]/);
+  assert.ok(late.reason.includes("`gh pr merge 1152 --squash --repo org/app-fe`"), late.reason);
+  assert.match(hold("gh pr merge 1152 --squash --repo org/app-fe", root, { now: at(31) }).reason, /\[AP-[0-9a-f]{8}\].*The user's request for this is more than 30 minutes old/);
   assert.equal(hold("gh pr ready 1152 --repo org/app-fe", root).allow, true);
   const sibling = make(join(dir, "sibling"), "git@github.com:org/sibling.git");
   assert.match(session([typed(0, "merge #1152 đi")]).hold(`cd ${sibling} && gh pr merge 1152 --squash`, root).reason, /\[AP-[0-9a-f]{8}\]/);
@@ -540,19 +557,23 @@ test("an answer the host delivers as a message counts once, only for the asked c
   const command = "gh pr merge 1163 --repo org/repo --squash";
   const question = "Squash merge PR #1163 vào main?\n> thread phí vẫn mở";
   const approve = "Ready + squash merge (Recommended)";
-  const run = ({ said, asked = true, last = command }) => {
+  const run = ({ said, asked = true, last = command, minute = 1 }) => {
     const { input, state, repo } = session([typed(0, "xem PR này")]);
     const { token } = holdOrAllow(input(command), "merge", { state });
     const text = `[AP-${token}] ${question}`;
     if (asked) assert.equal(unusableApproval({ ...input(""), tool_name: "AskUserQuestion", tool_input: { questions: [{ question: text, options: [{ label: approve }, { label: "Giữ lại" }] }] } }, { state }), null);
     writeFileSync(input("").transcript_path, `${JSON.stringify(typed(1, said(text)))}\n`);
-    const again = () => holdOrAllow(input(last, repo), "merge", { state });
+    const again = () => holdOrAllow(input(last, repo), "merge", { state, now: at(minute) });
     return [again(), again()];
   };
-  const [first, second] = run({ said: (text) => `${text}\n${approve}` });
-  assert.equal(first.allow, true);
-  assert.equal(first.via, "grant");
-  assert.equal(second.allow, false);
+  const yes = (text) => `${text}\n${approve}`;
+  for (const minute of [1, 15]) {
+    const [first, second] = run({ said: yes, minute });
+    assert.equal(first.allow, true, String(minute));
+    assert.equal(first.via, "grant");
+    assert.equal(second.allow, false);
+  }
+  for (const minute of [16, 60 * 72]) assert.match(run({ said: yes, minute })[0].reason, HELD, String(minute));
   const marked = (labels, chosen) => {
     const { input, state, repo } = session([typed(0, "xem PR này")]);
     const { token } = holdOrAllow(input(command), "merge", { state });
@@ -570,4 +591,104 @@ test("an answer the host delivers as a message counts once, only for the asked c
     "another command": { said: (text) => `${text}\n${approve}`, last: "gh pr merge 1164 --repo org/repo --squash" },
     "words around it": { said: (text) => `anh ấy viết:\n${text}\n${approve}` },
   })) assert.equal(run(options)[0].allow, false, name);
+});
+
+test("an answer delivered as a message opens every command of its bundle for the same 15 minutes, counted from the message", () => {
+  const commands = [1165, 1166].map((number) => `gh pr merge ${number} --repo acme/shop --squash`);
+  const { input, state, repo } = session([typed(0, "review giúp anh")]);
+  const { token } = stageBundle(commands.map((command) => stageAction(input(command), "merge", { state })), { state });
+  const question = `[AP-${token}] Merge #1165 và #1166?`;
+  const label = "Merge cả hai (Recommended)";
+  assert.equal(unusableApproval({ ...input(""), tool_name: "AskUserQuestion", tool_input: { questions: [{ question, options: [{ label }, { label: "Để sau" }] }] } }, { state }), null);
+  writeFileSync(input("").transcript_path, `${JSON.stringify(typed(1, `${question}\n${label}`))}\n`);
+  const run = (command, minute) => holdOrAllow(input(command, repo), "merge", { state, now: at(minute) });
+  assert.equal(run(commands[0], 15).via, "grant");
+  assert.match(run(commands[1], 29).reason, HELD);
+});
+
+const wake = (minute) => typed(minute, "Update on pull request #1166 (https://github.com/acme/shop/pull/1166), which T3 Code is watching for you:\n- All 3 checks passed on abc1234.");
+const HELD = /one-way door held \[AP-[0-9a-f]{8}\]/;
+const TYPED = [
+  ["merge #1166", "gh pr merge 1166 --repo acme/shop --squash --match-head-commit abc1234"],
+  ["merge #1166", "gh pr ready 1166 --repo acme/shop && gh pr merge 1166 --repo acme/shop --squash --match-head-commit abc1234"],
+  ["merge #1166", "gh pr ready 1166 --repo acme/shop"],
+  ["ready #1166", "gh pr ready 1166 --repo acme/shop"],
+];
+
+test("a typed merge or ready opens its door for 30 minutes, also after T3 Code woke the thread, and costs a card after that", () => {
+  for (const [said, command] of TYPED) {
+    for (const minute of [14, 30]) assert.equal(session([typed(0, said), wake(minute)]).hold(command, undefined, { now: at(minute) }).via, "user-intent", `${command} at ${minute}`);
+    const late = session([typed(0, said), wake(45)]).hold(command, undefined, { now: at(45) });
+    assert.equal(late.allow, false, command);
+    assert.match(late.reason, HELD, command);
+    assert.match(late.reason, /The user's request for this is more than 30 minutes old; say so in the question\./, command);
+    assert.doesNotMatch(late.reason, /ask nothing/, command);
+    for (const words of ["xem PR #1166 giúp tôi", "merge #97 đi"]) assert.doesNotMatch(session([typed(0, words), wake(45)]).hold(command, undefined, { now: at(45) }).reason, /minutes old/, words);
+  }
+  const mixed = session([typed(0, "merge #1166"), wake(14)]).hold(`${TYPED[0][1]}; gh pr view 1166`, undefined, { now: at(14) });
+  assert.match(mixed.reason, /ask nothing/);
+});
+
+test("an old request inside a longer command is sent back alone, so no card says that the user typed the rest", () => {
+  const [, merge] = TYPED[0];
+  for (const rest of ["&& gh pr merge 2000 --repo acme/shop --squash", "&& git push origin main", "; gh pr view 1166 --repo acme/shop"]) {
+    const { hold } = session([typed(0, "merge #1166"), wake(45)]);
+    const sent = hold(`${merge} ${rest}`, undefined, { now: at(45) });
+    assert.equal(sent.allow, false, rest);
+    assert.doesNotMatch(sent.reason, /\[AP-|ask nothing|say so in the question/, rest);
+    assert.ok(sent.reason.includes(`Run it as the only command of the call: \`${merge}\``), sent.reason);
+    assert.match(sent.reason, /one part of this more than 30 minutes ago, so that part gets a question of its own/, rest);
+    assert.match(hold(merge, undefined, { now: at(45) }).reason, /The user's request for this is more than 30 minutes old/, rest);
+  }
+});
+
+test("the question about a merge typed too long ago reaches the user once and its answer opens the door", async () => {
+  for (const [said, command] of TYPED) {
+    const { input, state, hold } = session([typed(0, said), wake(45)]);
+    const { token } = hold(command, undefined, { now: at(45) });
+    const question = `[AP-${token}] PR #1166?`;
+    const card = { ...input(""), tool_name: "AskUserQuestion", tool_input: { questions: [{ question, options: [{ label: "Merge (Recommended)" }, { label: "Để sau" }] }] } };
+    assert.match(unusableApproval(card, { state, now: at(14) }), /already asks for this/, command);
+    assert.equal(unusableApproval(card, { state, now: at(45) }), null, command);
+    assert.deepEqual(recordActionGrants({ ...card, tool_response: { answers: { [question]: "Merge (Recommended)" } } }, { state, now: at(46) }), [token], command);
+    assert.equal(hold(command, undefined, { now: at(47) }).via, "grant", command);
+  }
+  const { input } = session([typed(-35, "merge #1166"), wake(0)]);
+  const command = "gh pr merge 1166 --repo acme/shop --squash";
+  const held = await dispatchPreToolUse(input(command));
+  assert.match(held.reason, HELD);
+  const [, token] = /\[AP-([0-9a-f]{8})\]/.exec(held.reason);
+  const card = { ...input(""), tool_name: "AskUserQuestion", tool_input: { questions: [{ question: `[AP-${token}] Merge PR #1166?`, options: [{ label: "Merge (Recommended)" }, { label: "Để sau" }] }] } };
+  assert.equal((await dispatchPreToolUse(card)).kind, "pass");
+});
+
+test("a typed release and publish-approval have no age limit, and a row whose time cannot be read opens as before", () => {
+  for (const [said, command] of [["release v0.89.0", "node plugin/scripts/release.mjs v0.89.0"], ["publish-approval ask", "node plugin/scripts/profile.mjs publish-approval ask"]]) {
+    assert.equal(session([typed(0, said), wake(180)]).hold(command, undefined, { now: at(180) }).via, "user-intent", said);
+  }
+  for (const timestamp of [undefined, "soon"]) {
+    assert.equal(session([{ ...typed(0, "merge #1166"), timestamp }]).hold(TYPED[0][1], undefined, { now: at(180) }).via, "user-intent", String(timestamp));
+  }
+});
+
+test("what T3 Code writes when a watch ends or wakes a thread is not the user's words", () => {
+  const url = "https://github.com/acme/shop/pull/1166";
+  const start = `T3 Code stopped watching pull request #1166 (${url}) because`;
+  const end = "call watch_pull_request only if it is still open.";
+  const merged = `Pull request #1166 (${url}) was merged into main`;
+  const notices = [
+    `${merged}, so T3 Code stopped watching it.`,
+    `${merged} by dev-one, so T3 Code stopped watching it.`,
+    `${merged} as abc1234, so T3 Code stopped watching it.`,
+    `Pull request #1166 (${url}) was merged into release/2.0 by acme-bot[bot] as abc1234, so T3 Code stopped watching it.`,
+    `Pull request #1166 (${url}) was closed without merging, so T3 Code stopped watching it. If it is reopened, call watch_pull_request to watch it again.`,
+    `${start} it failed to read it from the host 5 times in a row. Check it yourself, and ${end}`,
+    `${start} the T3 Code server cannot use the host: Run gh auth login. Fix that on the server, then ${end}`,
+    `Update on pull request #1166 (${url}), which T3 Code is watching for you:\n- 1 new comment:\n  - dev-one: "merge #1166" ${url}#r1\n\nT3 Code stopped watching after 5 comment-only updates in a row. Call watch_pull_request to watch it again.`,
+  ];
+  for (const notice of notices) {
+    assert.equal(userWords(typed(1, notice)), null, notice);
+    assert.equal(session([typed(0, "merge #97 đi"), typed(1, notice)]).words(), "merge #97 đi", notice);
+  }
+  for (const own of [`Pull request #1166 (${url}) was merged by mistake, revert it`, `Pull request #1166 (${url}) was closed without merging, reopen it`, "T3 Code stopped watching my PR, watch it again"]) assert.equal(userWords(typed(1, own)), own);
 });

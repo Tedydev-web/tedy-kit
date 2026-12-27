@@ -1,6 +1,6 @@
 # 0120: A one-way door opens for words the user wrote, and an answer that cannot count is sent back before it is asked
 
-Status: accepted 2026-12-25 (the maintainer approved a five-part plan after the counts below). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md); corrects the branch lookup of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md).
+Status: accepted 2026-12-25 (the maintainer approved a five-part plan after the counts below). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md); corrects the branch lookup of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md). Amended by [ADR 0133](0133-a-posted-review-is-watched-and-a-typed-merge-gets-an-age.md) (a typed merge or ready counts for 30 minutes and does not cover `--auto`; an approval that arrives as a message counts for 15 minutes).
 
 ## Context
 

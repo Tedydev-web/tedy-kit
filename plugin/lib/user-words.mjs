@@ -1,6 +1,6 @@
 import { isUserPrompt, readTranscriptTail } from "./hook-io.mjs";
 
-const MACHINE_MESSAGE = /^(?:<(?:task-notification|local-command-\w+|cross-session-message|teammate-message)\b|Another Claude session sent a message|\[SYSTEM NOTIFICATION|\[T3 Code: |Delegated task |Update on pull request #\d+ \(|Note: (?:the T3 server restarted|the agent runtime process exited|Stop on this thread also stopped|T3 Code stopped)|This thread was (?:just )?moved here)/;
+const MACHINE_MESSAGE = /^(?:<(?:task-notification|local-command-\w+|cross-session-message|teammate-message)\b|Another Claude session sent a message|\[SYSTEM NOTIFICATION|\[T3 Code: |Delegated task |Update on pull request #\d+ \(|Note: (?:the T3 server restarted|the agent runtime process exited|Stop on this thread also stopped|T3 Code stopped)|This thread was (?:just )?moved here|Pull request #\d+ \(\S+\) was (?:merged into \S+(?: by \S+)?(?: as [0-9a-f]+)?|closed without merging), so T3 Code stopped watching it\.|T3 Code stopped watching pull request #\d+ \()/;
 const CARRIED_CONTEXT = /^(?:Context handoff \(|You are in a side chat beside the main thread|The preceding assistant response in this thread came from a separate scheduled run)/;
 const JOINED_AGENT_MESSAGE = "\n\n[T3 Code: ";
 const USER_MESSAGE_MARK = "\nUser message:\n";

@@ -249,7 +249,7 @@ test("v0.64.1: leading cd && respects repo scope in userTurnAuthorized, annotate
   assert.match(descWithoutRepo.summary, new RegExp(`in ${repoB.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 
   const tx = join(parent, "intent.jsonl");
-  writeFileSync(tx, `${JSON.stringify({ type: "user", timestamp: "2026-12-10T11:00:00Z", message: { content: "merge PR 32 đi em" } })}\n`);
+  writeFileSync(tx, `${JSON.stringify({ type: "user", timestamp: new Date().toISOString(), message: { content: "merge PR 32 đi em" } })}\n`);
   const crossDirNoRepo = holdOrAllow(
     {
       session_id: "s-intent-cross-norepo",
