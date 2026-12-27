@@ -14,6 +14,7 @@ test("show prints every setting with its value and whether it is the default or 
   assert.match(text, /^noComments +true +set in config\.json$/m);
   assert.match(text, /^draftPrOnly +false +default$/m);
   assert.match(text, /^chat +en +default$/m);
+  assert.match(text, /^reviewRuns +ask +default$/m);
   assert.match(text, /config\.json/);
 });
 
@@ -23,6 +24,9 @@ test("set writes one config key, validates it, reports before and after, and ref
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")), { gates: { ghWrites: true, approvals: "light" } });
   assert.deepEqual(setConfig(dir, "chat", "vi"), { key: "language.chat", before: "en", after: "vi" });
   assert.deepEqual(setConfig(dir, "gates.pushExempt", '["~/work/kit"]').after, ["~/work/kit"]);
+  assert.deepEqual(setConfig(dir, "reviewRuns", "same-repo"), { key: "gates.reviewRuns", before: "ask", after: "same-repo" });
+  assert.match(showConfig(dir), /^reviewRuns +same-repo +set in config\.json$/m);
+  assert.throws(() => setConfig(dir, "reviewRuns", "always"), /gates\.reviewRuns must be "ask" or "same-repo"; nothing was written/);
   assert.throws(() => setConfig(dir, "approvals", "yolo"), /gates\.approvals must be "strict", "standard" or "light"; nothing was written/);
   assert.throws(() => setConfig(dir, "colour", "red"), /unknown setting "colour"/);
   assert.equal(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).gates.approvals, "light");
@@ -37,6 +41,7 @@ test("with rules.md but no config.json, or a config.json that does not parse, sh
   assert.match(showConfig(rulesOnly), /warning: config\.json is missing while rules\.md exists, so every gate is on and the mode is strict/);
   assert.match(showConfig(rulesOnly), /^noComments +true +fallback$/m);
   assert.match(showConfig(rulesOnly), /^approvals +strict +fallback$/m);
+  assert.match(showConfig(rulesOnly), /^reviewRuns +ask +fallback$/m);
   assert.throws(() => setConfig(rulesOnly, "approvals", "light"), /run profile\.mjs init to create it; nothing was written/);
   assert.equal(existsSync(join(rulesOnly, "config.json")), false);
   const broken = profileWith("{ not json");
@@ -61,6 +66,7 @@ test("project-map set changes one map value by its dotted path, deletes it with 
 
 test("the profile guard asks once for profile.mjs set and lets show through", () => {
   assert.match(String(guard({ tool_name: "Bash", tool_input: { command: "node /k/plugin/scripts/profile.mjs set approvals light" }, cwd: "/w" })), /changes the profile config or rules/);
+  assert.match(String(guard({ tool_name: "Bash", tool_input: { command: "node /k/plugin/scripts/profile.mjs set reviewRuns same-repo" }, cwd: "/w" })), /changes the profile config or rules/);
   assert.equal(guard({ tool_name: "Bash", tool_input: { command: "node /k/plugin/scripts/profile.mjs show" }, cwd: "/w" }), null);
   assert.match(String(guard({ tool_name: "Bash", tool_input: { command: "node /k/plugin/scripts/project-map.mjs set w deploy.targets.0.tier dev" }, cwd: "/w" })), /cannot diff for a lowered deploy tier/);
   assert.equal(guard({ tool_name: "Bash", tool_input: { command: "node /k/plugin/scripts/project-map.mjs set w language.tracker en" }, cwd: "/w" }), null);

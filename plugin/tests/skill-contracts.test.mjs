@@ -135,12 +135,15 @@ test("a bug fix sweeps for siblings of the same defect, and a sibling outside th
   assert.ok(dev.includes("the red run, the sibling sweep, verify output"));
 });
 
-test("review asks before any script runs PR code, names the execution surface, and asks again on a new head", () => {
+test("review asks before any script runs PR code unless the user's rule allows it, names the execution surface, and starts again on a new head", () => {
   const review = read("skills/review-pr/SKILL.md");
   const step = review.slice(review.indexOf("3. **Checkout and verify.**"), review.indexOf("4. **Read.**"));
-  for (const phrase of ["`references/checkout.md`", "`run.header`", "a new head asks again"]) assert.ok(step.includes(phrase), phrase);
+  for (const phrase of ["`references/checkout.md`", "`run.header`", "or run by the user's rule", "a new head starts again"]) assert.ok(step.includes(phrase), phrase);
   const checkout = read("skills/review-pr/references/checkout.md");
   for (const phrase of ["pr-execution-surface.mjs origin/<baseRefName> refs/pr/<n>", "header `run.header`", "full head sha", "running any project script (tests, typecheck, lint, format) executes code from this PR", "only what the kit can see, not a complete list", "Recommended unless the review needs a local run", "`run.lint`", "`run.all`", "`run.none`", "gh pr checks <n>", "never `npm install`", "ask again", "verify_gotchas", "verify not run", "<state>/review-runs/", "decision-points.md"]) assert.ok(checkout.includes(phrase), phrase);
+  for (const phrase of ["`git fetch -q origin`, then `node <plugin>/scripts/pr-execution-surface.mjs origin/<baseRefName> refs/pr/<n>`", "When the last line is `run allowed by rule: app`, ask nothing", "otherwise read `gh pr checks <n>` and run the scripted checks only when a finding needs one", "The rule trusts the author, who can push to this repository", "print the surface again and follow it"]) assert.ok(checkout.includes(phrase), phrase);
+  assert.match(read("shared/scripted-checks.md"), /`\/tedy:review-pr` runs only what the user's run answer or the user's rule allows/);
+  assert.match(read("lib/codex-build.mjs"), /ask the user first \(only a run that `pr-execution-surface\.mjs` ends with `run allowed by rule: app` needs no question\)/);
   for (const claim of [/run no file/, /Recommended while/, /surface is unchanged/]) assert.doesNotMatch(checkout + step, claim);
   assert.ok(script("pr-execution-surface"));
 });

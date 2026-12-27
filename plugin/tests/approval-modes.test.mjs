@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../lib/profile-config.mjs";
-import { ALL_GATES_ON } from "../lib/hook-io.mjs";
+import { ALL_GATES_ON, gateSwitches } from "../lib/hook-io.mjs";
 import { batchSummary, movesOnly, readBatch } from "../lib/publish-batch.mjs";
 import { approvalNotice } from "../lib/session-hooks.mjs";
 import { evaluate as guard } from "../gates/profile-guard-gate.mjs";
@@ -39,6 +39,17 @@ test("gates.approvals is strict, standard or light, defaults to standard, and a 
   for (const mode of ["strict", "standard", "light"]) assert.equal(loadConfig(profileWith({ gates: { approvals: mode } })).gates.approvals, mode);
   for (const bad of ["auto", true, ""]) assert.throws(() => loadConfig(profileWith({ gates: { approvals: bad } })), /gates\.approvals must be "strict", "standard" or "light"/);
   assert.equal(ALL_GATES_ON.approvals, "strict");
+});
+
+test("gates.reviewRuns is ask or same-repo, defaults to ask, and a config the kit cannot read counts as ask", () => {
+  assert.equal(loadConfig(profileWith({})).gates.reviewRuns, "ask");
+  assert.equal(loadConfig(tempDir("tedy-profile-empty-")).gates.reviewRuns, "ask");
+  for (const value of ["ask", "same-repo"]) assert.equal(loadConfig(profileWith({ gates: { reviewRuns: value } })).gates.reviewRuns, value);
+  for (const bad of ["always", true, "", null]) assert.throws(() => loadConfig(profileWith({ gates: { reviewRuns: bad } })), /gates\.reviewRuns must be "ask" or "same-repo"/);
+  assert.equal(ALL_GATES_ON.reviewRuns, "ask");
+  assert.equal(gateSwitches(profileWith({ gates: { reviewRuns: "same-repo" } })).reviewRuns, "same-repo");
+  assert.equal(gateSwitches(profileWith('{"gates":{"reviewRuns":"same-repo"},')).reviewRuns, "ask");
+  assert.equal(gateSwitches(profileWith({ gates: { reviewRuns: "same-repo", approvals: "yolo" } })).reviewRuns, "ask");
 });
 
 test("SessionStart names the approval mode only when it is not the default", () => {

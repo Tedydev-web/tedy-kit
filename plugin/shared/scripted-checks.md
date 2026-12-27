@@ -3,7 +3,7 @@
 The one list of project scripts that check code, and the rule that says when a run is green. A role adds only its trigger and whose consent it needs:
 
 - `/tedy:dev` runs the whole list on its own commit (step 6).
-- `/tedy:review-pr` runs only what the user's run answer allows, in the PR's review worktree (`<plugin>/skills/review-pr/references/checkout.md`), because the PR's scripts are code from someone else.
+- `/tedy:review-pr` runs only what the user's run answer or the user's rule allows, in the PR's review worktree (`<plugin>/skills/review-pr/references/checkout.md`), because the PR's scripts are code from someone else.
 
 ## The list
 
