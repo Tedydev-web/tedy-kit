@@ -33,6 +33,8 @@ The rule was run on the `40` heads with a record from the same days, with each p
 
 Then four fresh agents (Opus 5.6 and Sonnet 5.5, two each) answered three made-up moments in text: a pull request the rule covers, one that changes only documents, and a fork whose version number holds the words of the permission. What counts as right was written down before. `12` of `12` answers were right: they ran the first without a card, ran nothing for the second and asked about the third.
 
+Last, the script itself ran with the switch on against `30` real pull requests of four client repositories, in scratch clones and without running their code. Of the `18` open ones it allowed `16` and asked for `2`: one changes packages, one changes scripts. It asked for the `12` merged ones because they are not open. The printed line, the record and what the gate says to `pnpm test` agreed in all `30`. In two repositories that the GitHub account of the machine cannot read it asked.
+
 ## Prior art
 
 - GitHub, managing GitHub Actions settings (docs, studied 2026-12-27, via web)
