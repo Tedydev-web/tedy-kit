@@ -9,6 +9,13 @@ import { infraInventory } from "./infra-fixtures-for-tests.mjs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const script = (name) => existsSync(new URL(`../scripts/${name}.mjs`, import.meta.url));
 
+test("a request to the dev role that names no task is answered from the thread or the tracker, not by a question", () => {
+  assert.match(read("skills/dev/SKILL.md"), /No id\/resume\/pause: `decision-points\.md`/);
+  const rule = read("shared/decision-points.md").split("\n").find((line) => line.startsWith("- **No task named"));
+  assert.match(rule ?? "", /the task the last reply of this thread named as next while it is still open, else the user's first open one in the map's scope that is not yet in review, by due date and priority/);
+  assert.match(rule, /do not ask which one\. When none is left, say so and ask what to build\./);
+});
+
 test("every numbered list in a skill's sections starts at 1 and runs on without a gap, each step on its own line", () => {
   const skills = new URL("../skills/", import.meta.url);
   for (const name of readdirSync(skills)) {
