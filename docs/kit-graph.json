@@ -67,10 +67,10 @@
         }
       ],
       "governingHeads": [
+        "0133",
         "0132",
         "0131",
         "0126",
-        "0120",
         "0108",
         "0103",
         "0099",
@@ -182,11 +182,11 @@
         }
       ],
       "governingHeads": [
+        "0133",
         "0132",
         "0131",
         "0126",
         "0123",
-        "0120",
         "0108",
         "0103",
         "0099",
@@ -360,10 +360,10 @@
         }
       ],
       "governingHeads": [
+        "0133",
         "0132",
         "0131",
         "0126",
-        "0120",
         "0108",
         "0103",
         "0099",
@@ -1369,10 +1369,10 @@
         }
       ],
       "governingHeads": [
+        "0133",
         "0132",
         "0131",
         "0126",
-        "0120",
         "0108",
         "0103",
         "0099",
@@ -1631,10 +1631,10 @@
         }
       ],
       "governingHeads": [
+        "0133",
         "0132",
         "0131",
         "0126",
-        "0120",
         "0108",
         "0103",
         "0099",
@@ -1691,9 +1691,9 @@
         }
       ],
       "governingHeads": [
+        "0133",
         "0132",
         "0131",
-        "0120",
         "0108",
         "0103",
         "0099",
@@ -2314,9 +2314,9 @@
         }
       ],
       "governingHeads": [
+        "0133",
         "0132",
         "0131",
-        "0120",
         "0108",
         "0103",
         "0099",
@@ -5567,7 +5567,7 @@
       "date": "2026-12-17",
       "authority": "governing",
       "position": "none",
-      "statusLine": "Status: accepted 2026-12-17 (user request following live session friction on `#1146`–`#1151` and `#66` where draft PR merges triggered 2–4 confirmation cards per turn despite explicit user prompts). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md). Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md).",
+      "statusLine": "Status: accepted 2026-12-17 (user request following live session friction on `#1146`–`#1151` and `#66` where draft PR merges triggered 2–4 confirmation cards per turn despite explicit user prompts). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0092](0092-canonical-action-grant-fingerprints-outbox-quoting-and-ipv4first.md). Extended by [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md). Extended by [ADR 0133](0133-a-posted-review-is-watched-and-a-typed-merge-gets-an-age.md) (30 minutes for a typed merge or ready).",
       "decisionBullets": [
         "**Harden and expand user-provenance PR intent (`extractGhPrIntent`, `userTurnAuthorized`, `plainPromptText` in `plugin/lib/action-grant.mjs`).**",
         "Strip `<t3_code_instructions>...</t3_code_instructions>` and `<t3_context...>...</t3_context>` wrappers in `plainPromptText` before intent matching.",
@@ -5593,6 +5593,10 @@
       "successors": [
         {
           "id": "0120",
+          "kind": "extends"
+        },
+        {
+          "id": "0133",
           "kind": "extends"
         }
       ],
@@ -6706,9 +6710,9 @@
       "file": "docs/adr/0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md",
       "title": "A one-way door opens for words the user wrote, and an answer that cannot count is sent back before it is asked",
       "date": "2026-12-25",
-      "authority": "governing",
+      "authority": "partially-amended",
       "position": "approval-to-absent-user",
-      "statusLine": "Status: accepted 2026-12-25 (the maintainer approved a five-part plan after the counts below). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md); corrects the branch lookup of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md).",
+      "statusLine": "Status: accepted 2026-12-25 (the maintainer approved a five-part plan after the counts below). Extends [ADR 0067](0067-binary-gates-script-contracts-user-intent-and-outbox-question-grants-replace-shell-asks.md) and [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md); corrects the branch lookup of [ADR 0052](0052-opening-a-pr-asks-when-the-branch-has-no-app-run-record.md). Amended by [ADR 0133](0133-a-posted-review-is-watched-and-a-typed-merge-gets-an-age.md) (a typed merge or ready counts for 30 minutes and does not cover `--auto`; an approval that arrives as a message counts for 15 minutes).",
       "decisionBullets": [
         "**Only the user's own words count (`plugin/lib/user-words.mjs`).** `lastUserWords` walks back over rows that the host or another agent wrote and stops at the last message the user ",
         "**The whole message must be the request and words from closed lists (`plugin/lib/typed-request.mjs`).** `asksNow` starts at the request and takes the message apart to both sides. N",
@@ -6731,9 +6735,14 @@
           "kind": "extends"
         }
       ],
-      "successors": [],
+      "successors": [
+        {
+          "id": "0133",
+          "kind": "amends"
+        }
+      ],
       "governingHeads": [
-        "0120"
+        "0133"
       ],
       "livePaths": [
         "plugin/gates/approval-question-gate.mjs",
@@ -7233,6 +7242,45 @@
         "plugin/lib/profile-config.mjs",
         "plugin/lib/review-run-approval.mjs",
         "plugin/skills/review-pr/references/checkout.md"
+      ],
+      "historicalPaths": []
+    },
+    {
+      "id": "0133",
+      "file": "docs/adr/0133-a-posted-review-is-watched-and-a-typed-merge-gets-an-age.md",
+      "title": "A posted review is watched, and a typed merge gets an age",
+      "date": "2026-12-27",
+      "authority": "governing",
+      "position": "none",
+      "statusLine": "Status: accepted 2026-12-27 (the maintainer chose on a card: all five parts of the plan, with merging, resolving and posting left to the user). Amends [ADR 0120](0120-a-one-way-door-opens-for-words-the-user-wrote-and-an-answer-that-cannot-count-is-sent-back.md) (decisions 1 and 2: a typed merge had no limit of time and covered `--auto`, an approval that arrived as a message had no limit either, and the notices at the end of a watch counted as the user's words). Extends [ADR 0099](0099-merge-approval-ergonomics-user-intent-ready-merge-bundling-and-moves-split.md).",
+      "decisionBullets": [
+        "**A typed merge or ready counts for 30 minutes (`plugin/lib/action-grant.mjs`).** After that the command needs a card, and the refusal tells the agent to say in the question that t",
+        "**`--auto` is beyond a typed merge.** GitHub then merges later, at a head nobody named.",
+        "**All watch messages of T3 Code count as a machine's words (`plugin/lib/user-words.mjs`):** the wake, the notice that a pull request was merged or closed, and the notice that the w",
+        "**A posted review names the watch as the next step (`plugin/lib/github-write.mjs`).** Only in T3 Code and only when every comment was posted. The line arrives at the moment of the ",
+        "**A wake has its own page (`plugin/skills/review-pr/references/follow-up.md`, \"On a wake\").** A wake adds no order and no approval. Work the user ordered before, such as a merge wa",
+        "**The reply offers the sentence that merges (`plugin/skills/review-pr/references/status-after-merge.md`).** In the user's own turn a re-review that leaves nothing open asks for the"
+      ],
+      "predecessors": [
+        {
+          "id": "0099",
+          "kind": "extends"
+        },
+        {
+          "id": "0120",
+          "kind": "amends"
+        }
+      ],
+      "successors": [],
+      "governingHeads": [
+        "0133"
+      ],
+      "livePaths": [
+        "plugin/lib/action-grant.mjs",
+        "plugin/lib/github-write.mjs",
+        "plugin/lib/user-words.mjs",
+        "plugin/skills/review-pr/references/follow-up.md",
+        "plugin/skills/review-pr/references/status-after-merge.md"
       ],
       "historicalPaths": []
     }
@@ -9001,6 +9049,18 @@
       "target": "0052",
       "kind": "amends",
       "clause": "amended by [ADR 0132](0132-a-colleagues-code-runs-by-a-rule-the-user-set.md) (a standing rule of the user can answer the run question)"
+    },
+    {
+      "source": "0133",
+      "target": "0099",
+      "kind": "extends",
+      "clause": "Extended by [ADR 0133](0133-a-posted-review-is-watched-and-a-typed-merge-gets-an-age.md) (30 minutes for a typed merge or ready)"
+    },
+    {
+      "source": "0133",
+      "target": "0120",
+      "kind": "amends",
+      "clause": "Amended by [ADR 0133](0133-a-posted-review-is-watched-and-a-typed-merge-gets-an-age.md) (a typed merge or ready counts for 30 minutes and does not cover `--auto`"
     }
   ],
   "movedPaths": {
@@ -11888,10 +11948,15 @@
     "plugin/gates/approval-question-gate.mjs": {
       "totalAdrs": 1,
       "headAdr": "0120",
-      "governingAdrs": [
-        "0120"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0120",
+          "overriddenOrAmendedBy": [
+            "0133 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/gates/context-firewall-gate.mjs": {
@@ -12686,9 +12751,10 @@
       "historicalAdrs": []
     },
     "plugin/lib/action-grant.mjs": {
-      "totalAdrs": 12,
-      "headAdr": "0103",
+      "totalAdrs": 13,
+      "headAdr": "0133",
       "governingAdrs": [
+        "0133",
         "0103",
         "0099",
         "0094",
@@ -13799,9 +13865,10 @@
       ]
     },
     "plugin/lib/github-write.mjs": {
-      "totalAdrs": 15,
-      "headAdr": "0098",
+      "totalAdrs": 16,
+      "headAdr": "0133",
       "governingAdrs": [
+        "0133",
         "0098",
         "0097",
         "0076",
@@ -16664,10 +16731,15 @@
     "plugin/lib/typed-request.mjs": {
       "totalAdrs": 1,
       "headAdr": "0120",
-      "governingAdrs": [
-        "0120"
+      "governingAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0120",
+          "overriddenOrAmendedBy": [
+            "0133 (amends)"
+          ]
+        }
       ],
-      "partiallyAmendedAdrs": [],
       "historicalAdrs": []
     },
     "plugin/lib/ui-layout-check.mjs": {
@@ -16736,12 +16808,19 @@
       "historicalAdrs": []
     },
     "plugin/lib/user-words.mjs": {
-      "totalAdrs": 1,
-      "headAdr": "0120",
+      "totalAdrs": 2,
+      "headAdr": "0133",
       "governingAdrs": [
-        "0120"
+        "0133"
       ],
-      "partiallyAmendedAdrs": [],
+      "partiallyAmendedAdrs": [
+        {
+          "id": "0120",
+          "overriddenOrAmendedBy": [
+            "0133 (amends)"
+          ]
+        }
+      ],
       "historicalAdrs": []
     },
     "plugin/lib/verified-eval.mjs": {
@@ -20012,9 +20091,10 @@
       ]
     },
     "plugin/skills/review-pr/references/follow-up.md": {
-      "totalAdrs": 10,
-      "headAdr": "0110",
+      "totalAdrs": 11,
+      "headAdr": "0133",
       "governingAdrs": [
+        "0133",
         "0110",
         "0093",
         "0078",
@@ -20116,9 +20196,10 @@
       "historicalAdrs": []
     },
     "plugin/skills/review-pr/references/status-after-merge.md": {
-      "totalAdrs": 11,
-      "headAdr": "0099",
+      "totalAdrs": 12,
+      "headAdr": "0133",
       "governingAdrs": [
+        "0133",
         "0099",
         "0078",
         "0067",
@@ -35950,6 +36031,11 @@
     {
       "from": "plugin/tests/user-words-and-one-way-doors.test.mjs",
       "to": "plugin/lib/approval-question.mjs",
+      "kind": "tests"
+    },
+    {
+      "from": "plugin/tests/user-words-and-one-way-doors.test.mjs",
+      "to": "plugin/lib/gate-dispatch.mjs",
       "kind": "tests"
     },
     {

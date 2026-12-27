@@ -429,7 +429,7 @@ test("negated user prompts never auto-authorize merge, ready or release, and --r
     );
   }
 
-  writeFileSync(tx, `${JSON.stringify({ type: "user", timestamp: "2026-12-04T10:05:00Z", message: { content: "merge #1051 đi em" } })}\n`);
+  writeFileSync(tx, `${JSON.stringify({ type: "user", timestamp: new Date().toISOString(), message: { content: "merge #1051 đi em" } })}\n`);
   const repoFirst = holdOrAllow(
     { session_id: "s-pos", transcript_path: tx, cwd: dir, tool_name: "Bash", tool_input: { command: "gh pr merge --repo org/repo 1051 --squash" } },
     "merge",

@@ -11,8 +11,8 @@ import { tempDir } from "./temp-dir-for-tests.mjs";
 const OUTBOX_SCRIPT = new URL("../scripts/outbox.mjs", import.meta.url).pathname;
 const PUBLISH_BATCH_SCRIPT = new URL("../scripts/publish-batch.mjs", import.meta.url).pathname;
 
-function writeUserPrompt(file, content, timestamp = "2026-12-17T04:48:58.000Z") {
-  writeFileSync(file, `${JSON.stringify({ type: "user", timestamp, message: { content } })}\n`);
+function writeUserPrompt(file, content) {
+  writeFileSync(file, `${JSON.stringify({ type: "user", timestamp: new Date().toISOString(), message: { content } })}\n`);
 }
 
 test("userTurnAuthorized handles Vietnamese/English merge fillers, Unicode multi-PR lists, implied draft ready, workspace-child cd, separator boundaries, and T3 wrappers", () => {
@@ -22,7 +22,7 @@ test("userTurnAuthorized handles Vietnamese/English merge fillers, Unicode multi
   mkdirSync(join(childRepo, ".git"), { recursive: true });
   const tx = join(workspace, "session.jsonl");
 
-  writeUserPrompt(tx, "merged luôn #1148 #1149 và update status task cho tôi đi", "2026-12-17T03:49:55.000Z");
+  writeUserPrompt(tx, "merged luôn #1148 #1149 và update status task cho tôi đi");
 
   for (const pr of ["1148", "1149"]) {
     const ready = holdOrAllow(
@@ -87,7 +87,6 @@ test("userTurnAuthorized handles Vietnamese/English merge fillers, Unicode multi
   writeUserPrompt(
     tx,
     "<t3_code_instructions version=\"1\">Never auto-merge without consent. Stop and wait.</t3_code_instructions>\n\n#1152 merge luôn giúp anh nhé\n<t3_context version=\"1\">don't merge #1152</t3_context>",
-    "2026-12-17T05:00:00.000Z",
   );
   const t3Wrapped = holdOrAllow(
     {
@@ -104,7 +103,7 @@ test("userTurnAuthorized handles Vietnamese/English merge fillers, Unicode multi
   assert.equal(t3Wrapped.via, "user-intent");
   assert.equal(t3Wrapped.target, "pr-ready-merge:1152");
 
-  writeUserPrompt(tx, "merge #1153 đi em", "2026-12-17T05:05:00.000Z");
+  writeUserPrompt(tx, "merge #1153 đi em");
   const readyFirst = holdOrAllow(
     { session_id: "s-noburn", transcript_path: tx, cwd: childRepo, tool_name: "Bash", tool_input: { command: "gh pr ready 1153" } },
     "ready",
@@ -184,7 +183,7 @@ test("userTurnAuthorized fails closed on implicit prompts, questions, noun/past/
   ];
 
   blockedPrompts.forEach(([prompt, command], idx) => {
-    writeUserPrompt(tx, prompt, `2026-12-17T06:00:${String(idx).padStart(2, "0")}.000Z`);
+    writeUserPrompt(tx, prompt);
     const verdict = holdOrAllow(
       { session_id: `s-adv-${idx}`, transcript_path: tx, cwd: repoA, tool_name: "Bash", tool_input: { command } },
       "merge",
@@ -193,7 +192,7 @@ test("userTurnAuthorized fails closed on implicit prompts, questions, noun/past/
     assert.equal(verdict.allow, false, `prompt "${prompt}" must NOT authorize "${command}"`);
   });
 
-  writeUserPrompt(tx, "merge org/repo-a#1151 đi em", "2026-12-17T06:10:00.000Z");
+  writeUserPrompt(tx, "merge org/repo-a#1151 đi em");
   const qualifiedMatch = holdOrAllow(
     { session_id: "s-qual-ok", transcript_path: tx, cwd: repoA, tool_name: "Bash", tool_input: { command: "gh pr merge 1151 --repo org/repo-a --squash" } },
     "merge",
@@ -201,7 +200,7 @@ test("userTurnAuthorized fails closed on implicit prompts, questions, noun/past/
   );
   assert.equal(qualifiedMatch.allow, true);
 
-  writeUserPrompt(tx, "merge #1151 đi em", "2026-12-17T06:11:00.000Z");
+  writeUserPrompt(tx, "merge #1151 đi em");
   for (const [label, cwd, command] of [
     ["sibling repo", repoA, `cd "${repoB}" && gh pr merge 1151 --squash`],
     ["nested repo inside ancestor .git", nestedPkg, `cd "${nestedSubRepo}" && gh pr merge 1151 --squash`],

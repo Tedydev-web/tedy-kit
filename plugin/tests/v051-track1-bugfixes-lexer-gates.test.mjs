@@ -326,7 +326,7 @@ test("Track 1 Step 3: git-gate dirty-tree guard & --no-dry-run, reviewer-gate --
 
   const grantState = tempDir("tedy-grant-lineage-");
   const txFile = join(grantState, "tx.jsonl");
-  writeFileSync(txFile, `${JSON.stringify({ type: "user", timestamp: "2026-12-07T00:00:00Z", message: { content: "merge PR #42" } })}\n`);
+  writeFileSync(txFile, `${JSON.stringify({ type: "user", timestamp: new Date().toISOString(), message: { content: "merge PR #42" } })}\n`);
   const mergeInput = { session_id: "s-lin", cwd: REPO, transcript_path: txFile, tool_name: "Bash", tool_input: { command: "gh pr merge 42 --squash" } };
   assert.equal(userTurnAuthorized(mergeInput, { state: grantState, env: { [LINEAGE_ENV]: "publish-batch" } }), null);
   assert.equal(userTurnAuthorized(mergeInput, { state: grantState, env: {} })?.allow, true);

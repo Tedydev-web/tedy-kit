@@ -1070,14 +1070,14 @@ function isWithinAuthorizedPrCwd(callerCwd, canonCwd, repo) {
   return !hasGitAncestor(callerCwd);
 }
 
-const beyondTheRequest = (action) => action.tokens.some((token) => /^--(?:admin|undo|disable-auto)(?:=|$)/.test(token));
+const beyondTheRequest = (action) => action.tokens.some((token) => /^--(?:admin|undo|disable-auto|auto)(?:=|$)/.test(token));
 
-function requestedDoor(command, callerCwd, words) {
+function requestedDoor(command, { callerCwd, words, stale }) {
   const { command: canonCommand, cwd: canonCwd } = canonicalizeShellForFingerprint(command, callerCwd);
   const sameCwd = canonCwd === callerCwd;
   const pair = parseGhPrReadyAndMergePair(canonCommand, canonCwd);
   if (pair) {
-    if (beyondTheRequest(pair.merge) || beyondTheRequest(pair.ready) || !isWithinAuthorizedPrCwd(callerCwd, canonCwd, pair.repo)) return null;
+    if (stale || beyondTheRequest(pair.merge) || beyondTheRequest(pair.ready) || !isWithinAuthorizedPrCwd(callerCwd, canonCwd, pair.repo)) return null;
     const intent = extractGhPrIntent(words);
     if (!matchesPrIntent(intent.merge, pair.pr, pair.repo)) return null;
     return { target: `pr-ready-merge:${pair.pr}`, claims: [`pr-merge:${pair.pr}`, `pr-ready:${pair.pr}`] };
@@ -1087,7 +1087,7 @@ function requestedDoor(command, callerCwd, words) {
   const tokens = tokenize(parts[0].text);
   const ghAction = parseGhPrAction(parts[0].text);
   if (ghAction) {
-    if (beyondTheRequest(ghAction) || !isWithinAuthorizedPrCwd(callerCwd, canonCwd, ghAction.repo)) return null;
+    if (stale || beyondTheRequest(ghAction) || !isWithinAuthorizedPrCwd(callerCwd, canonCwd, ghAction.repo)) return null;
     const { verb, pr, repo } = ghAction;
     if (!/^\d+$/.test(pr)) return null;
     const intent = extractGhPrIntent(words);
@@ -1111,13 +1111,16 @@ function requestedDoor(command, callerCwd, words) {
   return null;
 }
 
-function userRequest(input, env) {
+function userRequest(input, env, now = Date.now()) {
   if (input?.agent_id || input?.agent_type || String(env?.[LINEAGE_ENV] ?? "").trim() || String(input?.tool_name ?? "") !== "Bash") return null;
   const said = lastUserWords(input?.transcript_path);
   if (!said) return null;
+  const age = now - Date.parse(said.entry.timestamp);
   return {
     words: said.text.normalize("NFC"),
     message: said.message,
+    age,
+    stale: age > LEASE_TTL_MS,
     turn: `${rootSession(input)}:${String(said.entry.timestamp ?? sha256(said.text).slice(0, 12))}`,
     command: String(input?.tool_input?.command ?? "").trim(),
     callerCwd: canonicalCwd(input?.cwd ?? process.cwd()),
@@ -1125,8 +1128,8 @@ function userRequest(input, env) {
 }
 
 export function userTurnAuthorized(input, { state = stateDir(), now = Date.now(), env = process.env } = {}) {
-  const request = userRequest(input, env);
-  const door = request && requestedDoor(request.command, request.callerCwd, request.words);
+  const request = userRequest(input, env, now);
+  const door = request && requestedDoor(request.command, request);
   if (!door) return null;
   const claimed = [];
   for (const key of door.claims.map((claim) => `${request.turn}:${claim}`)) {
@@ -1141,12 +1144,12 @@ export function userTurnAuthorized(input, { state = stateDir(), now = Date.now()
 }
 
 function opensNow(command, request, state) {
-  const door = requestedDoor(command, request.callerCwd, request.words);
+  const door = requestedDoor(command, request);
   return Boolean(door) && !door.claims.some((claim) => hasTurnIntent(`${request.turn}:${claim}`, { state }));
 }
 
-export function requestedCommands(staged, input, { state = stateDir(), env = process.env } = {}) {
-  const request = userRequest({ ...input, tool_name: "Bash" }, env);
+export function requestedCommands(staged, input, { state = stateDir(), now = Date.now(), env = process.env } = {}) {
+  const request = userRequest({ ...input, tool_name: "Bash" }, env, now);
   if (!request) return null;
   const commands = (staged.commands ?? [staged]).map(({ command, cwd }) => (!cwd || cwd === request.callerCwd ? command : `cd ${JSON.stringify(cwd)} && ${command}`));
   return commands.every((command) => opensNow(command, request, state)) ? commands : null;
@@ -1157,8 +1160,8 @@ function readsStandardInput(text) {
   return tokenize(text, quoted).some((token, index) => /^(?:--[a-z-]+=|-F)?(?:-|\/dev\/(?:stdin|fd\/0))$/.test(token) || (!quoted[index] && /^\d*</.test(token)));
 }
 
-function requestedDoorAlone(input, { state = stateDir(), env = process.env } = {}) {
-  const request = userRequest(input, env);
+function requestedDoorAlone(input, { state = stateDir(), now = Date.now(), env = process.env } = {}) {
+  const request = userRequest(input, env, now);
   if (!request) return null;
   const { parts, tooDeep, unclosed } = walkCommands(request.command, request.callerCwd);
   if (tooDeep || unclosed) return null;
@@ -1168,14 +1171,17 @@ function requestedDoorAlone(input, { state = stateDir(), env = process.env } = {
     const action = parseGhPrAction(text);
     return action && part.dir && !readsStandardInput(text) ? [{ ...action, text, dir: part.dir, after: index > starts }] : [];
   });
+  const asked = { ...request, stale: false };
+  const { stale } = request;
+  const late = stale && opensNow(request.command, asked, state);
   const pairs = doors.flatMap((ready) => (ready.verb === "ready" ? doors.filter((merge) => merge.verb === "merge" && merge.pr === ready.pr && merge.dir === ready.dir).map((merge) => [ready, merge]) : []));
   for (const group of [...pairs, ...doors.map((door) => [door])]) {
     const { dir, after } = group[0];
     const alone = `${canonicalCwd(dir) === request.callerCwd ? "" : `cd ${JSON.stringify(dir)} && `}${group.map((door) => door.text).join(" && ")}`;
-    if (opensNow(alone, request, state)) return { command: alone, after };
+    if (opensNow(alone, asked, state)) return { command: alone, after, stale, late };
     const slug = canonicalCwd(dir).startsWith(`${request.callerCwd}/`) ? originSlug(dir) : null;
     const named = slug && group.map((door) => `${door.text} --repo ${slug}`).join(" && ");
-    if (named && opensNow(named, request, state)) return { command: named, after };
+    if (named && opensNow(named, asked, state)) return { command: named, after, stale, late };
   }
   return null;
 }
@@ -1445,13 +1451,14 @@ export function rememberAsked(token, session, { question, approve }, { state = s
 }
 
 function grantAnswerSentAsMessage(input, { state, now, env = process.env }) {
-  const request = userRequest(input, env);
+  const request = userRequest(input, env, now);
+  if (request?.age > GRANT_TTL_MS) return;
   const session = rootSession(input);
   const approved = approvalCodes(request?.message).filter((token) => {
     const asked = waitingApproval(token, session, { state, now })?.asked;
     return asked?.approve.some((label) => request.message === withoutOtherVoices(`${asked.question}\n${label}`));
   });
-  mintGrants(approved.map((token) => ({ token })), session, null, { state, now });
+  mintGrants(approved.map((token) => ({ token })), session, null, { state, now: now - (request?.age || 0) });
 }
 
 export function recordActionGrants(input, { state = stateDir(), now = Date.now() } = {}) {
@@ -1502,13 +1509,14 @@ export function holdOrAllow(input, reason, { state = stateDir(), profile = profi
   if (byGrant?.allow) return byGrant;
   const byLease = hasInfraLease(input, { state, profile, now });
   if (byLease?.allow) return byLease;
-  const alone = requestedDoorAlone(input, { state });
-  if (alone) {
+  const alone = requestedDoorAlone(input, { state, now });
+  if (alone && !alone.late) {
     const run = alone.after ? "Run what comes before it in a call of its own, and go on only when that went well. Then run" : "Run";
     const values = alone.command.includes("$") ? ", with the value in place of each variable" : "";
+    const why = alone.stale ? `the user asked for one part of this more than ${LEASE_TTL_MS / 60_000} minutes ago, so that part gets a question of its own` : "the user's last message already asks for this, so ask nothing";
     return {
       allow: false,
-      reason: `tedy gate: the user's last message already asks for this, so ask nothing. ${run} it as the only command of the call${values}: \`${alone.command}\`. Read the result in the next call.`,
+      reason: `tedy gate: ${why}. ${run} it as the only command of the call${values}: \`${alone.command}\`. Read the result in the next call.`,
     };
   }
   const staged = stageAction(input, reason, { state, profile, now });
@@ -1520,12 +1528,13 @@ export function holdOrAllow(input, reason, { state = stateDir(), profile = profi
     };
   }
   const leaseHint = staged.leaseEligible ? `; or put "(Recommended) Allow on ${staged.leaseScope} for 30 min" first when multiple non-prod runs follow` : "";
+  const lateHint = alone ? ` The user's request for this is more than ${LEASE_TTL_MS / 60_000} minutes old; say so in the question.` : "";
   const mergeBundleHint = staged.prReadyOnly
     ? "; if you will also merge this PR next, bundle both into one [AP-<8hex>] via `outbox.mjs stage --cmd \"<ready>\" --cmd \"<merge>\"` or `gh pr ready <n> --repo <owner/repo> && gh pr merge <n> --repo <owner/repo> ...` so the user confirms once instead of twice"
     : "";
   return {
     allow: false,
     token: staged.token,
-    reason: `tedy gate: one-way door held [AP-${staged.token}] — ${staged.summary} (${staged.blastRadius}). Local drafts and changes remain untouched; nothing was published or pushed. Ask the user once with AskUserQuestion including [AP-${staged.token}] in the question text (option 1 "(Recommended)" approves, option 2 edits or holds${leaseHint}${mergeBundleHint}); once approved, re-run this exact call.`,
+    reason: `tedy gate: one-way door held [AP-${staged.token}] — ${staged.summary} (${staged.blastRadius}). Local drafts and changes remain untouched; nothing was published or pushed.${lateHint} Ask the user once with AskUserQuestion including [AP-${staged.token}] in the question text (option 1 "(Recommended)" approves, option 2 edits or holds${leaseHint}${mergeBundleHint}); once approved, re-run this exact call.`,
   };
 }

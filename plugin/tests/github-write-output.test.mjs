@@ -25,6 +25,33 @@ test("post prints each posted comment's line, taking the drafted line when the A
   assert.doesNotMatch(posted.out, /undefined/);
 });
 
+test("in T3 Code a complete post ends with the call that leaves a watch on the PR, and prints no such line elsewhere, on a dry run or on a partial post", async () => {
+  const comment = { id: 41, path: "src/a.ts", body: BODY, commit_id: "c".repeat(40) };
+  const outside = Object.fromEntries(Object.keys(process.env).filter((name) => /^T3/.test(name)).map((name) => [name, undefined]));
+  const run = async ({ host, reviewComments = [comment], args = [] }) => {
+    const { w } = await linted({ reviewComments, write: { id: 9, html_url: "https://x/9" } });
+    Object.assign(w.env, outside, host);
+    return w.run("github-write", ["post", "d.md", "--repo", "o/r", ...args]);
+  };
+  for (const host of [{ CLAUDE_CODE_ENTRYPOINT: "t3-code" }, { T3CODE_THREAD_ID: "thread:1" }]) {
+    const posted = await run({ host });
+    assert.equal(posted.code, 0, posted.out);
+    const [last, before] = posted.out.trimEnd().split("\n").reverse();
+    assert.equal(before, "posted 1/1: https://x/9");
+    assert.equal(last, 'next in T3 Code: finish the closing steps of the review (archive the draft, remove the worktree, name the next step), then call watch_pull_request on https://github.com/o/r/pull/701 without `until` as the last call of the turn; a wake is handled by "On a wake" in review-pr\'s references/follow-up.md');
+  }
+  const t3 = { CLAUDE_CODE_ENTRYPOINT: "t3-code" };
+  for (const [name, code, options] of [
+    ["a terminal", 0, { host: { CLAUDE_CODE_ENTRYPOINT: "cli" } }],
+    ["a dry run", 0, { host: t3, args: ["--dry-run"] }],
+    ["a partial post", 1, { host: t3, reviewComments: [] }],
+  ]) {
+    const result = await run(options);
+    assert.equal(result.code, code, `${name}: ${result.out}`);
+    assert.doesNotMatch(result.out, /watch_pull_request/, name);
+  }
+});
+
 test("a failure says whether anything was written: nothing before the first write call, and a check on GitHub once one was sent", () => {
   const dir = tempDir("tedy-gw-fail-");
   const sent = runWithFakeGh(GITHUB_WRITE, ["minimize", "IC_x"], { fixture: { graphql: { errors: [{ message: "fetch failed" }] } }, cwd: dir });

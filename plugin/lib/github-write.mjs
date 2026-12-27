@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { GITHUB_WRITE_DRY_RUN_VERBS, githubWriteDryRun, parseFlags } from "./cli-flags.mjs";
 import { lintComment, lintDraft, mapLanguage, parseDraft, PRD_HEADER, readDiff, snapshotPath, SPEC_HEADER } from "./draft-lint.mjs";
 import { fetchTab, indexTab, prdFormat, quoteInText } from "./prd-section.mjs";
-import { logGate, logRefusal, refusedLine } from "./hook-io.mjs";
+import { isT3Host, logGate, logRefusal, refusedLine } from "./hook-io.mjs";
 import { trackerOf } from "./tracker.mjs";
 import { prdFiles, resolveMap } from "./project-map.mjs";
 import { secretShaped } from "./public-scan.mjs";
@@ -291,6 +291,7 @@ async function postDraft(file, flags, repo, recorded) {
     return 1;
   }
   console.log(`posted ${posted.length}/${final.comments.length}: ${review.html_url}`);
+  if (isT3Host()) console.log(`next in T3 Code: finish the closing steps of the review (archive the draft, remove the worktree, name the next step), then call watch_pull_request on https://github.com/${repo}/pull/${final.pr} without \`until\` as the last call of the turn; a wake is handled by "On a wake" in review-pr's references/follow-up.md`);
   return 0;
 }
 
