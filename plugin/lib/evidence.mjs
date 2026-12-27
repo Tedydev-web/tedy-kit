@@ -3,7 +3,7 @@ import { existsSync, readSync, closeSync, readdirSync, readFileSync, realpathSyn
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SECRET_SHAPE, redactCited } from "./secret-redact.mjs";
-import { appRunStatus, clearAppRun, commitWithoutBranch, recordAppRun } from "./app-run-record.mjs";
+import { appRunStatus, clearAppRun, commitWithoutBranch, failedAppRun, recordAppRun } from "./app-run-record.mjs";
 import { canonicalSha256 } from "./canonical-json.mjs";
 import { exitAfterOutput } from "./cli-exit.mjs";
 import { parseFlags } from "./cli-flags.mjs";
@@ -584,13 +584,18 @@ function main(args) {
   }
   const noRecord = (repo) => {
     const sha = commitWithoutBranch(repo);
-    if (sha) process.stdout.write(`evidence: no app-run record kept: ${repo} is at commit ${sha.slice(0, 8)} with no branch; the record of a branch that holds this commit is left as it is\n`);
+    if (sha) process.stdout.write(`evidence: no app-run record kept: ${repo} is at commit ${sha.slice(0, 8)} with no branch; the record of a branch that holds this commit is left as it is. A pull request needs the record of its own branch, made in a worktree that has it checked out\n`);
     else process.stderr.write(`evidence: no app-run record written: ${repo} is not a git checkout on a branch\n`);
     return sha ? 0 : 1;
   };
   if (command === "none" && filled(flags.repo) && filled(flags.reason)) {
     if (secretShaped(flags.reason)) {
       process.stderr.write("evidence: refused, the reason holds text shaped like a secret\n");
+      return 1;
+    }
+    const last = failedAppRun(flags.repo);
+    if (last) {
+      process.stderr.write(`evidence: refused, the last app run of ${last.branch} had a failed check (${last.report}): fix it and run again, or open the pull request and let the user decide\n`);
       return 1;
     }
     const key = recordAppRun(flags.repo, { outcome: "none", reason: flags.reason.trim() });
@@ -637,16 +642,22 @@ function main(args) {
   writeFileSync(out, html);
   process.stdout.write(`evidence: wrote ${out} (${Math.round(html.length / 1024)} KB), ${counts}\nevidence: trust ${trust.summaryLine}\n`);
   if (command !== "build" || flags.repo === undefined) return 0;
-  if (failed || errored) {
-    const cleared = clearAppRun(flags.repo);
-    const issueSummary = [failed && `${failed} item(s) failed`, errored && `${errored} item(s) errored`].filter(Boolean).join(", ");
-    process.stdout.write(`evidence: no app-run record written: ${issueSummary}, so the fix gets its own run${cleared ? `; the earlier record for ${cleared.branch} is removed` : ""}\n`);
+  const last = failedAppRun(flags.repo);
+  if (!failed && (errored || (last && !ran))) {
+    const cleared = last ? null : clearAppRun(flags.repo);
+    const kept = last ? `; the failed run of ${last.branch} stays recorded` : "";
+    process.stdout.write(`evidence: no app-run record written: ${errored ? `${errored} item(s) errored, so the fix gets its own run` : "no item was seen"}${cleared ? `; the earlier record for ${cleared.branch} is removed` : kept}\n`);
     return 0;
   }
   const evidenceId = computeEvidenceId(manifest, dirname(path));
   const reportSha256 = createHash("sha256").update(html).digest("hex");
-  const key = recordAppRun(flags.repo, { outcome: ran ? "seen" : "none", seen: ran, notRun, report: out, evidenceId, reportSha256 });
+  const outcome = failed ? "fail" : ran ? "seen" : "none";
+  const key = recordAppRun(flags.repo, { outcome, seen: ran, notRun, ...(failed ? { failed } : {}), report: out, evidenceId, reportSha256 });
   if (!key) return noRecord(flags.repo);
+  if (failed) {
+    process.stdout.write(`evidence: recorded as failed for ${key.branch}@${key.sha.slice(0, 8)}: ${failed} item(s) failed${errored ? `, ${errored} errored` : ""}; until a run sees a check and fails none, opening the pull request asks the user\n`);
+    return 0;
+  }
   process.stdout.write(`evidence: recorded for ${key.branch}@${key.sha.slice(0, 8)} (${evidenceId})\n`);
   return 0;
 }
