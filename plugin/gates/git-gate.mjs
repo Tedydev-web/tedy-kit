@@ -854,6 +854,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
   let gitEnv = null;
   const committedRoots = new Set();
   const readMessages = new Set();
+  const failedRuns = [];
   let gitCalls = null;
   const askFor = (reason) => {
     asked ??= { allow: false, ask: true, reason };
@@ -964,7 +965,11 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
       if (refusal) return refusal;
       const recipe = verifyRecipe(action.dir);
       const head = prHead(action.args);
-      if (recipe && !appRunFor(action.dir, appRuns, head)) askFor(`tedy gate: this repository has a verify recipe (${recipe}) and ${head === null ? "this branch has no app-run record on a commit under HEAD" : `branch \`${head}\` has no app-run record on a commit under its tip`}. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`, or record why it did not run with \`evidence.mjs none --repo <worktree> --reason <text>\`. Allow this only if the user says to open the PR without an app run.`);
+      const appRun = recipe && appRunFor(action.dir, appRuns, head);
+      if (recipe && !appRun) return { allow: false, reason: `tedy gate: this repository has a verify recipe (${recipe}) and ${head === null ? "this branch has no app-run record on a commit under HEAD" : `branch \`${head}\` has no app-run record on a commit under its pushed tip (push it in a call of its own first, and record from a worktree that has \`${head}\` checked out)`}. Do not ask the user. Run the app as the dev skill's shared/app-run.md says and build the evidence with \`--repo <worktree>\`; a locked store or a missing environment file is settled first and is no reason to skip. When the run cannot reach the flow, the change has no runtime surface or the user said to skip the run, record that with \`evidence.mjs none --repo <worktree> --reason <text>\` and say first in the reply that the app was not run and why. Open the PR in the next call, because this gate reads the record before a call runs.` };
+      if (appRun?.outcome === "fail") {
+        failedRuns.push(`tedy gate: the last app run of \`${appRun.branch}\` had a failed check (${appRun.report}). Fix it and run again first. Ask only when the fix loop of shared/app-run.md has ended: name the branch and this report in the question, recommend the fix, and put the code only in the label of the option that opens the PR.`);
+      }
       continue;
     }
     if (action.kind === "github-write" && action.pr && action.verbs.includes("edit")) {
@@ -1020,6 +1025,7 @@ export function evaluate(command, cwd, { gates = ALL_GATES_ON, projectsDir, sett
     }
     return { allow: false, reason: "tedy gate: publish to GitHub through github-write.mjs after the user approves the draft. Reading with gh (view, diff, list, GET, GraphQL queries) stays open." };
   }
+  if (failedRuns.length) asked = { allow: false, ask: true, reason: [...failedRuns, ...(asked ? [asked.reason] : [])].join("\n") };
   return rewrite ?? asked ?? (note ? { allow: true, note } : { allow: true });
 }
 

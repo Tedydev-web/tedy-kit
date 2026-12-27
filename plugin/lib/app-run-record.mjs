@@ -73,6 +73,11 @@ export function appRunFor(dir, runs = appRunsDir(), head = null) {
   return readRecord(dir, runs, branchKey(dir, head));
 }
 
+export function failedAppRun(dir, runs = appRunsDir()) {
+  const record = appRunFor(dir, runs);
+  return record?.outcome === "fail" ? record : null;
+}
+
 function readRecord(dir, runs, key) {
   if (!key || !existsSync(join(runs, key.file))) return null;
   let record;
@@ -82,6 +87,7 @@ function readRecord(dir, runs, key) {
     return null;
   }
   if (!/^[0-9a-f]{40}$/.test(record?.sha ?? "")) return null;
+  if (record.outcome === "fail") return record;
   return git(dir, ["merge-base", "--is-ancestor", record.sha, key.sha]) === null ? null : record;
 }
 
@@ -107,7 +113,8 @@ export function appRunStatus(dir, runs = appRunsDir()) {
   if (!key) return { status: commitWithoutBranch(dir) ? "detached" : "no-checkout" };
   const record = readRecord(dir, runs, key);
   if (!record) return { status: "no-record" };
-  const { sha, outcome, report, seen, notRun, reason } = record;
+  const { sha, outcome, report, seen, notRun, reason, failed } = record;
+  if (outcome === "fail") return { status: "failed", commit: sha === key.sha ? "current" : "earlier", sha, outcome, report, seen, notRun, failed };
   const commit = sha === key.sha ? "current" : "ancestor";
   if (outcome === "none" && !report && typeof reason === "string" && reason.trim()) {
     return { status: "skipped", commit, sha, outcome, reason };
