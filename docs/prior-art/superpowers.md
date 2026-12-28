@@ -28,6 +28,7 @@ Restudied on 2026-12-01 at v7.0.2. The first study (2026-10-18) took the test-fi
 - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/RELEASE-NOTES.md#L188 "sessions ran only that file in 11 of 12 probe runs"
 - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/RELEASE-NOTES.md#L266 "Trivial code and human prose earn no test"
 - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/RELEASE-NOTES.md#L267 "Deleting the section outright measurably degraded test-first behavior"
+  - Not replicated by a larger run in the eval repository (follow-up of 2026-12-28).
 - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/SKILL.md#L235 "Never dispatch multiple implementation subagents in parallel (conflicts)."
 - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-plans/SKILL.md#L84 "its silence on an input is not permission for that input to"
 - https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-plans/SKILL.md#L86 "for each line, add the test that pins it to the task that"
@@ -56,7 +57,7 @@ Restudied on 2026-12-01 at v7.0.2. The first study (2026-10-18) took the test-fi
   - Broke: a session ran its verification command, read the output and was still wrong, because the search could not have matched, the tool reported success with no effect, or the check exercised another surface than the one the user uses. Not fixed: a collaborator confirmed on 2026-10-21 that the skill's gate and table do not cover silence, absence or surface coverage; the issue stays open as a tracker, because skill wording there changes only behind an eval.
 - https://github.com/obra/superpowers/issues/1803 "got a lot of hate from end users about the additional performance hit and token spend."
   - Broke: nothing; a request for an adversarial review of every plan. Removed earlier: the owner had that step as a default in 5.0 and took it out for its latency and token cost, and would bring it back as an option.
-- Changelog v6.4.1 (RELEASE-NOTES.md#L188, #2110): sessions told one test file ran only that file; the skill now requires the project's own test command and naming every failure. v6.2.0 (#L267): deleting the "why order matters" prose lowered test-first compliance (8/10 to 5/10), so the arguments moved into rationalization rows.
+- Changelog v6.4.1 (RELEASE-NOTES.md#L188, #2110): sessions told one test file ran only that file; the skill now requires the project's own test command and naming every failure. v6.2.0 (#L267): the notes say deleting the "why order matters" prose lowered test-first compliance (8/10 to 5/10), so the arguments moved into rationalization rows; a larger run did not replicate it (follow-up of 2026-12-28).
 - Changelog v6.4.1: every plan gains a Review Focus section, because in the owner's evals every implementer shipped the same crash on an input the spec implied and never named. v6.0.0: the controller may not pre-judge findings for the reviewer, after real runs showed controllers coaching reviewers to skip a finding. v7.0.1: skill text past 20,000 characters is lost after a compaction, so a test fails any SKILL.md at that size.
 
 ## Lessons
@@ -82,3 +83,9 @@ Restudied on 2026-12-01 at v7.0.2. The first study (2026-10-18) took the test-fi
 
 - https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/RELEASE-NOTES.md#L11-L12 "**Small fixes can skip the design doc and plan.**"
 - `v7.1.0` (`#2792`, `#2756`) added a shorter path for small changes and standalone one-file tools (Sonnet 5.5 unnecessary opening questions dropped from `15/35` to `6/35`), `#2706` protected uncommitted and gitignored files during worktree cleanup, and `#2714` kept startup message timestamps stable between compactions to preserve prompt caching. Validates standalone `/tedy:dev` ergonomics and prompt-cache hygiene in `tedy-kit`.
+
+## Follow-up on 2026-12-28 (the "why order matters" result)
+
+- https://github.com/prime-radiant-inc/superpowers-evals/blob/82fa8ff60d4524de45e1247446002f8f828185fe/docs/experiments/2026-07-13-1934-tdd-prose-three-arm-rerun.md#L88-L89 "the campaign's #1934 TDD finding does not replicate."
+  - On Claude, at twice the runs of the first test: 14/20 with the prose, 17/20 without it (p = 0.451), 10/20 with the arguments moved into table rows (p = 0.333). The Codex half (6/9 to 3/7) was not rerun. In 18 of the 19 failing runs the skill was never loaded, so its text could not have caused the failure (`L97-L104`). The report withdraws the advice to keep the prose (`L118-L121`).
+  - The probe shows whether the skill gets loaded, not what its text does once it is. The report is on an unmerged branch, and the release notes still print 8/10 to 5/10 at `v7.1.0` (`#L400`). Nothing else in `docs/` or `plugin/` cites those figures.
